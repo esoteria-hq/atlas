@@ -490,7 +490,6 @@ export function SessionPage() {
                       chatMode={state.chatMode}
                       codeSession={codeSession}
                       teammate={teammate}
-                      teammateId={teammate?.id ?? null}
                       highlightedMessageId={highlightedMessageId}
                       unreadAfterMs={
                         openedUnread?.sessionId === state.sessionId ? openedUnread.afterMs : null

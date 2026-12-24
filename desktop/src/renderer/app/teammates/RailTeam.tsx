@@ -172,6 +172,7 @@ function TeammateRow({
     voiceCall.active && voiceCall.active.sessionId === teammate.session_id,
   );
   const waiting = teammate.waiting_count ?? 0;
+  const codingCount = teammate.coding_count ?? 0;
 
   const commitRename = (nextName: string | null) => {
     setRenaming(false);
@@ -201,9 +202,11 @@ function TeammateRow({
                 ? `${teammate.name}, ${waiting} waiting`
                 : unread && !current
                   ? `${teammate.name}, unread`
-                  : teammate.working
-                    ? `${teammate.name}, working`
-                    : teammate.name
+                  : codingCount > 0
+                    ? `${teammate.name}, coding`
+                    : teammate.working
+                      ? `${teammate.name}, working`
+                      : teammate.name
           }
           aria-current={current ? "page" : undefined}
           onClick={onOpen}
@@ -223,7 +226,7 @@ function TeammateRow({
           <TeammateAvatar
             color={teammate.avatar_color}
             size="sm"
-            working={Boolean(teammate.working)}
+            working={Boolean(teammate.working) || codingCount > 0}
           />
           <span className="min-w-0 flex-1 truncate">
             {teammate.pinned && (
@@ -242,6 +245,7 @@ function TeammateRow({
           ) : (
             <TeammateRowStatus
               working={Boolean(teammate.working)}
+              coding={codingCount > 0}
               waiting={waiting}
               unread={unread && !current}
               hideOnHover
@@ -397,26 +401,30 @@ function FoldedTeam({
             <RailIcon name="plus" size="s" />
             New teammate
           </DropdownMenuItem>
-          {teammates.map((member) => (
-            <DropdownMenuItem
-              key={member.id}
-              aria-current={member.session_id === here ? "page" : undefined}
-              onSelect={() => onOpen(member)}
-              className="min-w-0"
-            >
-              <TeammateAvatar
-                color={member.avatar_color}
-                size="xs"
-                working={Boolean(member.working)}
-              />
-              <span className="min-w-0 flex-1 truncate">{member.name}</span>
-              <TeammateRowStatus
-                working={Boolean(member.working)}
-                waiting={member.waiting_count ?? 0}
-                unread={member.session_id !== here && (isUnread?.(member.session_id) ?? false)}
-              />
-            </DropdownMenuItem>
-          ))}
+          {teammates.map((member) => {
+            const memberCoding = (member.coding_count ?? 0) > 0;
+            return (
+              <DropdownMenuItem
+                key={member.id}
+                aria-current={member.session_id === here ? "page" : undefined}
+                onSelect={() => onOpen(member)}
+                className="min-w-0"
+              >
+                <TeammateAvatar
+                  color={member.avatar_color}
+                  size="xs"
+                  working={Boolean(member.working) || memberCoding}
+                />
+                <span className="min-w-0 flex-1 truncate">{member.name}</span>
+                <TeammateRowStatus
+                  working={Boolean(member.working)}
+                  coding={memberCoding}
+                  waiting={member.waiting_count ?? 0}
+                  unread={member.session_id !== here && (isUnread?.(member.session_id) ?? false)}
+                />
+              </DropdownMenuItem>
+            );
+          })}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -425,32 +433,62 @@ function FoldedTeam({
 
 function TeammateRowStatus({
   working,
+  coding = false,
   waiting,
   unread,
   hideOnHover = false,
 }: {
   working: boolean;
+  coding?: boolean | undefined;
   waiting: number;
   unread: boolean;
   hideOnHover?: boolean | undefined;
 }) {
-  if (!working && waiting === 0 && !unread) return null;
-  if (working || waiting > 0) {
+  if (!working && !coding && waiting === 0 && !unread) return null;
+  if (waiting > 0) {
     return (
       <span
         className={cn(
           "inline-flex flex-none items-center gap-1.5",
-          waiting === 0 && "mr-0.5",
           hideOnHover && "group-hover/row:hidden",
         )}
       >
-        {working && (
+        {(working || coding) && (
           // Their mark turns while they work; with motion off, this says it instead.
           <span data-teammate-working-still="" className="hidden motion-reduce:inline-flex">
             <WorkingDots />
           </span>
         )}
-        {waiting > 0 && <RailCount tone="ink">{waiting}</RailCount>}
+        <RailCount tone="ink">{waiting}</RailCount>
+      </span>
+    );
+  }
+  if (coding) {
+    return (
+      <span
+        data-teammate-coding=""
+        data-working=""
+        className={cn(
+          "flex-none text-faint font-medium text-work",
+          hideOnHover && "group-hover/row:hidden",
+        )}
+      >
+        Coding
+      </span>
+    );
+  }
+  if (working) {
+    return (
+      <span
+        className={cn(
+          "mr-0.5 inline-flex flex-none items-center gap-1.5",
+          hideOnHover && "group-hover/row:hidden",
+        )}
+      >
+        {/* Their mark turns while they work; with motion off, this says it instead. */}
+        <span data-teammate-working-still="" className="hidden motion-reduce:inline-flex">
+          <WorkingDots />
+        </span>
       </span>
     );
   }

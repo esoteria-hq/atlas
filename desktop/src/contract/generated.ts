@@ -16999,6 +16999,7 @@ export interface TeammateView {
   skill_count?: number;
   template_slug?: string | null;
   working?: boolean;
+  coding_count?: number;
   waiting_count?: number;
   last_activity_at?: number | null;
 }

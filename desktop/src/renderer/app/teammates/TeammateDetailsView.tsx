@@ -75,9 +75,12 @@ const errorText = (error: unknown, fallback: string) =>
 
 function profileSubtitle(teammate: TeammateView, activeRoutineCount: number): string {
   const routineLabel = `${activeRoutineCount} active ${activeRoutineCount === 1 ? "routine" : "routines"}`;
-  if (teammate.working) return `Working · ${routineLabel}`;
-  if (teammate.is_primary) return `Primary · ${routineLabel}`;
-  return routineLabel;
+  const codingCount = teammate.coding_count ?? 0;
+  const codingSuffix =
+    codingCount > 1 ? ` · Coding · ${codingCount}` : codingCount === 1 ? " · Coding" : "";
+  if (teammate.working) return `Working · ${routineLabel}${codingSuffix}`;
+  if (teammate.is_primary) return `Primary · ${routineLabel}${codingSuffix}`;
+  return `${routineLabel}${codingSuffix}`;
 }
 
 export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
@@ -185,7 +188,7 @@ function ProfileSection({
           <TeammateAvatar
             color={editing ? mark : teammate.avatar_color}
             size="lg"
-            working={Boolean(teammate.working)}
+            working={Boolean(teammate.working) || (teammate.coding_count ?? 0) > 0}
           />
           <div className="min-w-0 flex-1">
             <div className="truncate text-body font-medium text-ink">{teammate.name}</div>

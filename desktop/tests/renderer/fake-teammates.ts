@@ -34,6 +34,7 @@ export class FakeTeammates {
       template_slug: null,
       working: false,
       waiting_count: 0,
+      coding_count: 0,
       last_activity_at: null,
     },
   ];
@@ -168,6 +169,7 @@ export class FakeTeammates {
         template_slug: null,
         working: false,
         waiting_count: 0,
+        coding_count: 0,
         last_activity_at: null,
       };
       this.teammates.push(created);
@@ -337,6 +339,7 @@ export class FakeTeammates {
         template_slug: found.summary.slug,
         working: false,
         waiting_count: 0,
+        coding_count: 0,
         last_activity_at: null,
       };
       this.teammates.push(created);

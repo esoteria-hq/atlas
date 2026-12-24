@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { TeammateView } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
 import { Modal } from "../../components/modal";
+import { WorkingDots } from "../../components/working-dots";
 import { TeammateAvatar } from "../teammates/TeammateAvatar";
 import { TeammateDetailsView } from "../teammates/TeammateDetailsView";
 
@@ -16,6 +17,7 @@ export function TeammateHeader({
 }) {
   const [open, setOpen] = useState(false);
   const description = teammate.description.trim();
+  const codingCount = teammate.coding_count ?? 0;
   return (
     <>
       <button
@@ -31,7 +33,7 @@ export function TeammateHeader({
         <TeammateAvatar
           color={teammate.avatar_color}
           size={description ? "xl" : "lg"}
-          working={Boolean(teammate.working) || working}
+          working={Boolean(teammate.working) || codingCount > 0 || working}
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="inline-flex min-w-0 items-center gap-1">
@@ -46,6 +48,16 @@ export function TeammateHeader({
               size="s"
               className="flex-none text-ink-3 transition-colors duration-150 group-hover/tm:text-ink"
             />
+            {codingCount > 0 && (
+              <span
+                data-teammate-coding-status=""
+                data-working=""
+                className="ml-1.5 inline-flex flex-none items-center gap-1.5 rounded-full bg-work-soft px-2 py-0.5 text-faint font-medium text-work"
+              >
+                <WorkingDots />
+                <span>{codingCount > 1 ? `Coding · ${codingCount}` : "Coding"}</span>
+              </span>
+            )}
           </span>
           {description && <span className="truncate text-meta text-ink-3">{description}</span>}
         </span>
