@@ -25,7 +25,10 @@ from atlas.api.code_git_handlers import remote_device
 from atlas.api.code_git_ops import GitOpError, WorkspaceIdentity
 from atlas.api.contracts.code_tools import CodeGitContextParams, CodeGitContextResult
 from atlas.api.contracts.events import MessagePostedPayload
-from atlas.api.contracts.teammates import MessageHandoffView, TeammateChangedPayload
+from atlas.api.contracts.teammates import (
+    MessageHandoffView,
+    TeammateChangedPayload,
+)
 from atlas.api.live_sessions import LiveSessions
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.harness.agent import Agent
@@ -356,6 +359,7 @@ async def _reply(call: _Call) -> str:
         and current.status == "running"
         and call.agent.steer(current.id, prompt) is not None
     ):
+        _notify_ui(call.live_sessions, bound.teammate_id or call.caller.id)
         return json.dumps(
             {
                 "status": "steered",
@@ -405,7 +409,7 @@ async def _reply(call: _Call) -> str:
 
     _notify_ui(
         call.live_sessions,
-        call.caller.id,
+        bound.teammate_id or call.caller.id,
         code_session_id=code_session_id,
         message_id=queued.message_id,
     )
@@ -554,7 +558,7 @@ async def _stop_session(call: _Call) -> str:
             ensure_ascii=False,
         )
     _stop_running_task(call, code_session_id, current, now=call.context.clock().timestamp())
-    _notify_ui(call.live_sessions, call.caller.id)
+    _notify_ui(call.live_sessions, bound.teammate_id or call.caller.id)
     return json.dumps(
         {
             "status": "stopped",
