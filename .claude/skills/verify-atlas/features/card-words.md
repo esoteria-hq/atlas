@@ -9,7 +9,7 @@ do. An uncertain outcome never claims nothing was sent.
 - `cards-reconnect-need` the connection card says `Reconnect Slack so Atlas can carry on with 2
   things it holds.`: the Acme draft and the Globex card its send turned back, both waiting on the
   lost Slack, and no held run ([A lost connection](./lost-connection.md) drives the rest).
-- `cards-row-title` a row has at most six words and 60 characters; its open card keeps the heading.
+- `cards-row-title` a row has at most 14 words and 90 characters (`atlas/api/row_titles.py`); its open card keeps the full heading.
 - `cards-row-twins` the Slack rows identify Acme and Globex; indistinguishable shortened titles
   have a visible detail beneath them. Long identical details must differ on screen at the normal
   1280-pixel window width; a differing suffix hidden by clipping does not pass.
@@ -43,7 +43,7 @@ engine-authored words and provider wiring, with no live-model judgment or real S
 6. Check `Post in #deals: Acme pilot update` and `Post in #deals: Globex renewal note` on the
    page and in `approval.list`. Both are pending under the connection's card, the second with
    `failed_before`.
-7. Both invitation rows read `Invite Priya Shah and 2 others…`, with distinct visible detail.
+7. Both invitation rows read `Invite Priya Shah and 2 others to Q4 enterprise security architecture, compliance scope…`, with distinct visible detail.
    Save both rows, open one and Discard it. Before any reload or RPC read, observe the remaining
    row's detail disappear. Then read approval.list to confirm one card dismissed and the
    remaining card's row_detail null. A typed edit in an open draft is local until its decision;
@@ -86,11 +86,7 @@ snapshots, and RPC reads before `down`. A fresh engine is required after Python 
 ## Gotchas
 
 - Read the full `Needs you, …` rail name from `snapshot` and pass `--exact --in navigation:Atlas`.
-  `Connectors` is no longer a top-level rail button: it lives in the closed-by-default account
-  menu (`button "account and settings" --in navigation:Atlas`), where the foot row uses
-  `connectors need a look` and `menuitem "Connectors, 1 needs you"` only renders while that menu
-  is open. Work areas with `N need you` likewise live inside the closed-by-default `Work` menu
-  (`menu "Work"`).
+  `Connectors` is no longer a top-level rail button: healthy access lives under `Plugins` › `Connectors`, while the closed-by-default account menu (`button "account and settings" --in navigation:Atlas`) shows `Connectors need a look` (`aria-label="Connectors, <N> needs you"`) only while `lost > 0`. Work areas with `N need you` likewise live inside the closed-by-default `Work` menu (`menu "Work"`).
 - A card already open has a heading and keys, not its own row button. Close it before selecting
   its row, or use its current open-card controls.
 - Ordinary sample-world Slack rows use a nonexistent shared connection. The lost-Slack seed

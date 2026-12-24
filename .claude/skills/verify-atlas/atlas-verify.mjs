@@ -39,6 +39,7 @@ import { openAppPage } from "./app-page.mjs";
 import { engineArgs, restart, restartEnvironment } from "./restart.mjs";
 import { menuCommand } from "./menu-command.mjs";
 import { recordCommand, stopRecording } from "./record.mjs";
+import { audioCheckCommand, framesCommand } from "./media.mjs";
 import { publish } from "./publish.mjs";
 import { upInstalled } from "./installed.mjs";
 import { doctorBeforeInstall, firstLaunchEngine, uninstallFirstLaunch, upFirstLaunch } from "./first-launch.mjs";
@@ -88,6 +89,9 @@ const { values: flags, positionals } = parseArgs({
     "time-limit": { type: "string" },
     ms: { type: "string" },
     diff: { type: "string" },
+    count: { type: "string" },
+    cols: { type: "string" },
+    out: { type: "string" },
     upload: { type: "boolean", default: false },
   },
 });
@@ -734,6 +738,12 @@ switch (command) {
     break;
   case "record":
     console.log(await recordCommand(readState(), args, withMain, recordTools));
+    break;
+  case "frames":
+    console.log(framesCommand(args, flags, { fail, root: REPO }));
+    break;
+  case "audio-check":
+    console.log(audioCheckCommand(args, { fail, root: REPO }));
     break;
   case "publish":
     console.log(publish(args, { fail, root: REPO, upload: flags.upload }).join("\n"));

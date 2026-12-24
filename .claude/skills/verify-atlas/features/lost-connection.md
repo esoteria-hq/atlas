@@ -26,9 +26,9 @@ card says `This didn't send. Slack is back.` and `Send now` posts it once.
   (`fixture evidence` one post, the card `sent` with its Slack link).
 
 - `lost-chat-connect-card` a Slack draft in a chat, sent while Slack refuses: it waits again
-  saying only `This didn't send.`, keeps its `Send now` key, and a `Slack` row with `Connect`
-  sits under it (`connect_card.list`: one card, `slack`, `waiting`, the draft's call); its say
-  line invites no `Send`.
+  saying only `This didn't send.`, keeps its `Send now` key, and a `Sign in again to Slack` card
+  (heading `Slack`, pill `Needs sign-in`, button `Sign in again`) sits under it (`connect_card.list`:
+  one card, `slack`, `reconnect: true`, `waiting`, the draft's call); its say line invites no `Send`.
 - `lost-chat-spoken-refused` `say "send it"` over the chat answers `refused: Reconnect Slack
   first.`; the card stays `pending` and the post attempts stay at one.
 - `lost-chat-reconnected` after `--reconnect` the row reads `Slack connected` with the account and

@@ -194,11 +194,57 @@ def test_long_twins_seed_creates_separate_unsent_invites_without_a_fixture_resta
     cards = [
         card for card in rpc.call("approval.list")["cards"] if card["id"] in result["approval_ids"]
     ]
-    assert {card["heading"] for card in cards} == {
-        "Invite Priya Shah and 2 others to Acme pilot kickoff",
-        "Invite Priya Shah and 2 others to Globex renewal review",
-    }
     assert {card["status"] for card in cards} == {"pending"}
     assert len({card["session_id"] for card in cards}) == 2
+    titles = {card["row_title"] for card in cards}
+    assert len(titles) == 1
+    [truncated] = titles
+    assert truncated.endswith("…")
+    details = [card["row_detail"] for card in cards]
+    assert all(detail is not None for detail in details)
+    assert len(set(details)) == 2
     runpy.run_path(str(seed), run_name="__main__")
     assert json.loads(capsys.readouterr().out) == result
+
+    first, second = cards
+    rpc.call(
+        "approval.decide",
+        {
+            "approval_id": first["id"],
+            "decision": "dismiss",
+            "expected_revision": first["content_revision"],
+        },
+    )
+    remaining = [card for card in rpc.call("approval.list")["cards"] if card["id"] == second["id"]]
+    assert len(remaining) == 1
+    assert remaining[0]["row_detail"] is None
+
+
+def test_rolodex_scenes_matches_delete_from_people_card_wake(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.harness.card_wakes import after_decision
+    from atlas.store.approvals import Card
+
+    monkeypatch.setattr(sys, "path", [str(SKILL), *sys.path])
+    scenes = runpy.run_path(str(SKILL / "rolodex_scenes.py"))["SCENES"]
+    card = Card(
+        id="card-1",
+        session_id="sess-1",
+        tool_call_id="tc-1",
+        connection_id="rolodex",
+        account="People",
+        kind="tool.action",
+        payload={},
+        proposed_payload=None,
+        summary="Delete from People: Leo Grant, Brightwater",
+        status="sent",
+        problem=None,
+        result_id=None,
+        result_link=None,
+        outcome={"deleted": ["Leo Grant", "Brightwater"]},
+        created_at=1.0,
+        decided_at=2.0,
+    )
+    wake = after_decision(card, allowed="Allow", provider="People").lower()
+    assert any(key in wake for key in scenes)

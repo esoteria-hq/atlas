@@ -111,7 +111,8 @@ def evidence(slack: FakeSlack) -> dict[str, object]:
 
 
 def long_twins() -> dict[str, object]:
-    """Two unsent calendar drafts in separate non-chat sessions with the same six-word prefix.
+    """Two unsent calendar drafts in separate non-chat sessions sharing a prefix past the
+    14-word / 90-character row-title cap so both truncate identically and require row_detail.
 
     This seed is local data only, so an existing productivity engine needs no restart. Repeating
     it returns the same cards; it never approves either invitation.
@@ -138,9 +139,13 @@ def long_twins() -> dict[str, object]:
             why="verification invitation titles",
             from_code=True,
         )
+    shared = (
+        "Q4 enterprise security architecture, compliance scope, and vendor procurement sign-off"
+    )
     cards = []
     with closing(connect()) as database:
-        for key, topic in (("acme", "Acme pilot kickoff"), ("globex", "Globex renewal review")):
+        for key, suffix in (("acme", "Acme pilot kickoff"), ("globex", "Globex renewal review")):
+            topic = f"{shared}: {suffix}"
             card_id = f"verify-v2-long-twin-{key}"
             if approvals.find_card(database, card_id) is None:
                 session_id = f"verify-v2-long-twin-session-{key}"
@@ -157,7 +162,7 @@ def long_twins() -> dict[str, object]:
                     card_id=card_id,
                     session_id=session_id,
                     tool_call_id=card_id,
-                    connection_id="verify-unconnected-calendar",
+                    connection_id=f"verify-unconnected-calendar-{key}",
                     account=USER.email,
                     kind="calendar.change",
                     summary=f"Invite Priya Shah and 2 others: {topic}",
@@ -178,4 +183,7 @@ def long_twins() -> dict[str, object]:
                     now=now,
                 )
             cards.append(card_id)
-    return {"approval_ids": cards, "base_prefix": "Invite Priya Shah and 2 others"}
+    return {
+        "approval_ids": cards,
+        "base_prefix": f"Invite Priya Shah and 2 others to {shared}",
+    }

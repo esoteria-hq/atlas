@@ -397,6 +397,19 @@ describe("ShortcutsModal editable Code & Workspace section", () => {
     expect($codeShortcuts.get()).toEqual(DEFAULT_CODE_SHORTCUTS);
     expect(within(section).queryByRole("button", { name: "Reset defaults" })).toBeNull();
   });
+
+  it("shows the actual Toggle sidebar shortcut per platform", () => {
+    setPlatform("darwin");
+    const macRender = render(<ShortcutsModal open onClose={() => {}} />);
+    const macRow = screen.getByText("Toggle sidebar").closest("li");
+    expect(macRow).toHaveTextContent("Toggle sidebar⌃⌘S");
+    macRender.unmount();
+
+    setPlatform("linux");
+    render(<ShortcutsModal open onClose={() => {}} />);
+    const linuxRow = screen.getByText("Toggle sidebar").closest("li");
+    expect(linuxRow).toHaveTextContent("Toggle sidebarCtrlB");
+  });
 });
 
 describe("SessionPage live custom Code shortcuts", () => {

@@ -519,8 +519,8 @@ SCENES: dict[str, Callable[[str], list[Step]]] = {
     "theo prefers calls": _theo_calls,
     "undo the last change": _undo,
     "priya has left northwind": _stranger,
-    "pressed allow on your approval card for delete from your rolodex": lambda _words: [
-        lambda _results: say("Leo Grant and Brightwater are deleted from your Rolodex.")
+    "pressed allow on your approval card for delete from people": lambda _words: [
+        lambda _results: say("Leo Grant and Brightwater are deleted from People.")
     ],
     "add someone to my rolodex": lambda _words: [
         lambda _results: say("Who should I add? Tell me their name, company and how you know them.")

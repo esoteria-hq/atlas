@@ -1,6 +1,6 @@
 # The capsule
 
-The capsule is the small floating panel the Compose key and the Dictate key open over every app: a void bar with the orb, the wave while Atlas listens, one line while it works or when something went wrong, and a chalk sheet above it when there is an answer to read, a card to decide or questions to answer. It stays non-focusable except in Point and Chat (`point-ask`), where it takes focus so the user can type into the capsule prompt, and is hidden from screen recordings by default.
+The capsule is the small floating panel the Compose key and the Dictate key open over every app: a void bar with the orb, the wave while Atlas listens (plus a `Point` button, `aria-label="Point at screen"`), one line while it works or when something went wrong, and a chalk sheet above it when there is an answer to read, a card to decide, questions to answer, a meeting offer/check-in (`meeting-offer`, `meeting-check-in`), a foreground `screen-control` `Stop` pill, or `done`. It stays non-focusable except in Point and Chat (`point-ask`), where it takes focus so the user can type into the capsule prompt, and is hidden from screen recordings by default.
 
 ## Sub-features
 
@@ -10,18 +10,18 @@ The capsule is the small floating panel the Compose key and the Dictate key open
 
 ## How to get to it (user POV)
 
-- Hold the Compose key (⌥Space by default on macOS, Alt+Shift+Space on Windows) or the Dictate key (fn) over any app, or choose `Compose`, `Start dictation (fn)` / `Start dictation` (changing to `Stop Compose` / `Finishing Compose…` and `Stop dictation` / `Finishing dictation…` while active), or `Point and Chat…` in the tray, macOS Voice menu, or Dock menu (`Talk to Atlas` is only used in Settings › Shortcuts and in-window UI).
+- Hold the Compose key (⌥Space by default on macOS, Alt+Shift+Space on Windows) or the Dictate key (fn) over any app, or choose `Compose`, `Start dictation (fn)` / `Start dictation` (changing to `Stop Compose` / `Finishing Compose…` and `Stop dictation` / `Finishing dictation…` while active), or `Point and Chat…` in the tray, macOS Voice menu, or Dock menu (`Talk to Atlas` is only used in Settings › Voice & keys › Shortcuts and in-window UI).
 - In a verify run, `$V say` hands words to Compose over Atlas's window. With `--over-app "<name>"` it captures that exact front app. The key and microphone are not driven. `$V capsule show` hands the capsule window a view. Words go straight to Compose with no Send gate: an ordinary Compose press over another app prints `press: ran as an ordinary Compose press`, and a press on a card requiring first-3 spoken confirmation prints `asked: confirming on the card; the capsule closed` (a second spoken yes acts). `$V capsule press <name>` presses a named button in the capsule's sheet (for example `Close` or `Insert in <App>`) as the user clicks it.
 
 ## Driving it with atlas-verify
 
 Preconditions: a run from `$V up` (any fixture; nothing here calls the model), `$V doctor` clean. Unpackaged and started with `--atlas-verify`, as `up` starts it.
 
-- **Show a view.** `$V capsule show answer` prints the window's state once its renderer drew it: `{"bounds":…,"opacity":1,"view":"answer","display":…,"settledMs":…,"footOnWorkArea":true}`. The views: `listening`, `listening-bead`, `working`, `answer`, `notice`, `hidden`.
+- **Show a view.** `$V capsule show answer` prints the window's state once its renderer drew it: `{"bounds":…,"opacity":1,"view":"answer","display":…,"settledMs":…,"footOnWorkArea":true}`. The driver's views: `listening`, `listening-bead`, `working`, `answer`, `notice`, `hidden` (the full renderer also handles `point-ask`, `meeting-offer`, `meeting-check-in`, `screen-control`, and `done`; a click-only card shows `Open in Needs you`). Driven 2026-12-24, run `2026-12-24-17-04-23-35` (Linux container, scripted productivity fixture: `answer` shown and `hidden`).
 - **Hide it.** `$V capsule show hidden` prints `"opacity":0` once the exit ran and main parked the window (`settledMs` is how long that took).
-- **Read it.** `$V capsule state` prints the same without changing anything. Its `press` is the last bead's timing: `sentAfterPressMs`, `paintedAfterSentMs`, and `fromKey`, true when it counts from the moment the real key went down (the helper's `at_ns`), false when from main's call (every `capsule show listening-bead`).
+- **Read it.** `$V capsule state` prints the same without changing anything. Its `press` is the last bead's timing: `sentAfterPressMs`, `paintedAfterSentMs`, and `fromKey`, true when it counts from the moment the real key went down (the helper's `at_ns`), false when from main's call (every `capsule show listening-bead`); `answer` also carries `{ paintedAfterSentMs }` when marks are enabled.
 - **The window while the capsule holds the words.** `$V capsule holds on|off` tells Atlas's window what questions standing in the capsule tell it: with it on, a lit card's `[data-card-say]` and the page's say lines compute `visibility: hidden` and nothing moves.
-- **Picture it.** `$V capsule screenshot capsule/<step>` saves the capsule page's own screenshot (transparent background) under `evidence/`. It is the page as its renderer draws it, not the window: content protection keeps the capsule out of the operating system's captures (unless Settings' `Show the capsule in recordings` is on), never out of CDP's, so the picture shows; a parked capsule is a blank picture because its renderer draws nothing then, whatever the window's opacity.
+- **Picture it.** `$V capsule screenshot capsule/<step>` saves the capsule page's own screenshot (transparent background) under `evidence/`. It is the page as its renderer draws it, not the window: content protection keeps the capsule out of the operating system's captures (unless Settings › Voice & keys › `Show capsule in recordings` — switch `aria-label="Show the capsule in recordings"` — is on), never out of CDP's, so the picture shows; a parked capsule is a blank picture because its renderer draws nothing then, whatever the window's opacity.
 
 ## To type or to read (V11)
 
@@ -67,7 +67,7 @@ In the Linux container, with `up --real-helper` (the stand-in helper arms the ke
 backup is held):
 
 1. `up --real-helper` with no Deepgram key: the engine hears the take on this computer with
-   Parakeet, downloading it (about 700 MB, about a minute) once the app is on the line. A press
+   the default local speech model (`Nemotron multilingual`, ~741.5 MB, streaming via `nemo-speech serve`; historical 2026-12 runs below used `Parakeet` / `PARAKEET_V3` via `nemo-speech transcribe`), downloading it once the app is on the line. A press
    before it is ready shows `Speech is still downloading. Try again soon.` For the Deepgram case,
    set `speech_model: deepgram-nova-3` under `voice:` in the run's `config.yaml` and start the
    engine with the key: `verify` passes none in, so call `docker exec -e DEEPGRAM_API_KEY -e
@@ -82,7 +82,7 @@ backup is held):
    -d voice_in sentence.wav`, `xdotool key alt+shift+space` again. The capsule reads `Speak, then
    tap again` with the wave moving while the sentence plays, then `Copied. Press Ctrl+V.`;
    `xclip -o -selection clipboard` holds the words, and `xdotool key ctrl+v` pastes them into the
-   field. The engine logs `Parakeet dictation take … N words returned` (`Deepgram …` on Deepgram) and
+   field. The engine logs `Nemotron multilingual dictation take … N words returned` (`Parakeet …` when `PARAKEET_V3` is selected; `Deepgram …` on Deepgram) and
    the profile's `takes`
    row says `left_on_clipboard`. A tap with nothing played says `Tap Alt Shift Space and speak`.
 
@@ -111,8 +111,8 @@ container (`uv run python -c "...local_models.install(PARAKEET_V3)"`; the produc
 no download loop), then put the runtime behind a script that sleeps 1.5 s before each `transcribe`
 while `/tmp/slow-all` exists and 35 s more while `/tmp/slow-final` exists. A tapped press with a
 second of silence before a 4 s sentence, every look about 2.5 s, still listened 4.8 s after the tap
-and left the whole sentence on the clipboard. Holding the last part, the capsule said "Still hearing
-you" with the esc keycap at 4 s, and Esc closed it with nothing copied or saved; past 30 s the engine
+and left the whole sentence on the clipboard. Holding the last part, the capsule says "Still hearing
+you" with the esc keycap at 3 s (`STILL_HEARING_MS = 3_000`; historically 4 s in the 2026-12-07 run), and Esc closed it with nothing copied or saved; past 30 s the engine
 gave up (`stalled: no text within 30 s of finishing`) and the capsule kept the first look's guess
 with "Some words may be missing", the clipboard untouched. A desktop change needs
 `bun run --cwd desktop build` in the container before `restart app`. For the Deepgram key, restart
