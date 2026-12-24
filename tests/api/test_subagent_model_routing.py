@@ -608,12 +608,59 @@ def test_codex_subscription_background_slot_routes_to_dedicated_model_and_effort
     assert _runs(fake_openai) == []
 
 
+def _seed_routing_tasks(db: Any, now: float) -> dict[str, Any]:
+    from atlas.store import sessions, tasks
+
+    def _make_task(
+        sid: str,
+        trigger: str,
+        toolset: str,
+        *,
+        parent_id: str | None = None,
+        subagent_type: str | None = None,
+    ) -> tasks.Task:
+        sessions.create_session(
+            db, sid, source="chat" if trigger == "chat" else "job", model="gpt-6-luna", now=now
+        )
+        mid = sessions.add_message(db, sid, sessions.Message("user", "go"), now=now)
+        return tasks.begin(
+            db,
+            session_id=sid,
+            message_id=mid,
+            instruction="go",
+            trigger=trigger,
+            toolset=toolset,
+            owner="test",
+            now=now,
+            parent_id=parent_id,
+            subagent_type=subagent_type,
+        )
+
+    chat_task = _make_task("s-chat", "chat", "chat")
+    bg_task = _make_task("s-bg", "job", "routine")
+    return {
+        "chat": chat_task,
+        "bg": bg_task,
+        "sub": _make_task(
+            "s-sub", "job", "child", parent_id=chat_task.id, subagent_type="executor"
+        ),
+        "bg_sub": _make_task(
+            "s-bg-sub", "job", "child", parent_id=bg_task.id, subagent_type="executor"
+        ),
+        "clone_chat": _make_task(
+            "s-clone-chat", "job", "child", parent_id=chat_task.id, subagent_type="clone"
+        ),
+        "clone_bg": _make_task(
+            "s-clone-bg", "job", "child", parent_id=bg_task.id, subagent_type="clone"
+        ),
+    }
+
+
 def test_deepseek_and_kimi_own_keys_default_background_and_subagent_effort_to_low(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     from atlas import config
     from atlas.harness.subagent_routing import TurnRouter
-    from atlas.store import sessions, tasks
 
     del rpc, fake_openai
     now = NOW.timestamp()
@@ -625,75 +672,58 @@ def test_deepseek_and_kimi_own_keys_default_background_and_subagent_effort_to_lo
             database=db,
             clock=lambda: NOW,
         )
-
-        def _make_task(
-            sid: str,
-            trigger: str,
-            toolset: str,
-            *,
-            parent_id: str | None = None,
-            subagent_type: str | None = None,
-        ) -> tasks.Task:
-            sessions.create_session(
-                db, sid, source="chat" if trigger == "chat" else "job", model="gpt-6-luna", now=now
-            )
-            mid = sessions.add_message(db, sid, sessions.Message("user", "go"), now=now)
-            return tasks.begin(
-                db,
-                session_id=sid,
-                message_id=mid,
-                instruction="go",
-                trigger=trigger,
-                toolset=toolset,
-                owner="test",
-                now=now,
-                parent_id=parent_id,
-                subagent_type=subagent_type,
-            )
-
-        chat_task = _make_task("s-chat", "chat", "chat")
-        bg_task = _make_task("s-bg", "job", "routine")
-        worker_sub = _make_task(
-            "s-sub", "job", "child", parent_id=chat_task.id, subagent_type="executor"
-        )
-        bg_worker_sub = _make_task(
-            "s-bg-sub", "job", "child", parent_id=bg_task.id, subagent_type="executor"
-        )
-        clone_of_chat = _make_task(
-            "s-clone-chat", "job", "child", parent_id=chat_task.id, subagent_type="clone"
-        )
-        clone_of_bg = _make_task(
-            "s-clone-bg", "job", "child", parent_id=bg_task.id, subagent_type="clone"
-        )
+        seeded = _seed_routing_tasks(db, now)
         model = config.language_model().model
 
         for prov, model_name in (("deepseek", "deepseek-flash"), ("kimi", "kimi-k3.1-pro")):
             model_keys.save(db, prov, model_name, SecretStr("sk-provider-key-12345678"), now=now)
-            assert router.effort_for(chat_task, model=model) == "high"
-            assert router.effort_for(bg_task, model=model) == "low"
-            assert router.effort_for(worker_sub, model=model) == "low"
-            assert router.effort_for(bg_worker_sub, model=model) == "low"
-            assert router.effort_for(clone_of_chat, model=model) == "high"
-            assert router.effort_for(clone_of_bg, model=model) == "low"
+            assert router.effort_for(seeded["chat"], model=model) == "high"
+            assert router.effort_for(seeded["bg"], model=model) == "low"
+            assert router.effort_for(seeded["sub"], model=model) == "low"
+            assert router.effort_for(seeded["bg_sub"], model=model) == "low"
+            assert router.effort_for(seeded["clone_chat"], model=model) == "high"
+            assert router.effort_for(seeded["clone_bg"], model=model) == "low"
 
         for prov, model_name in (("openai", "gpt-6-luna"), ("anthropic", "claude-sonnet-5-5")):
             model_keys.save(db, prov, model_name, SecretStr("sk-provider-key-12345678"), now=now)
-            assert router.effort_for(chat_task, model=model) == "high"
-            assert router.effort_for(bg_task, model=model) == "medium"
-            assert router.effort_for(worker_sub, model=model) == "medium"
-            assert router.effort_for(bg_worker_sub, model=model) == "medium"
-            assert router.effort_for(clone_of_chat, model=model) == "high"
-            assert router.effort_for(clone_of_bg, model=model) == "medium"
+            assert router.effort_for(seeded["chat"], model=model) == "high"
+            assert router.effort_for(seeded["bg"], model=model) == "medium"
+            assert router.effort_for(seeded["sub"], model=model) == "medium"
+            assert router.effort_for(seeded["bg_sub"], model=model) == "medium"
+            assert router.effort_for(seeded["clone_chat"], model=model) == "high"
+            assert router.effort_for(seeded["clone_bg"], model=model) == "medium"
+
+
+def test_background_and_subagent_overrides_route_effort_and_transport(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    from atlas import config
+    from atlas.harness.openai_transport import OpenAITransport
+    from atlas.harness.subagent_routing import TurnRouter
+
+    del rpc, fake_openai
+    now = NOW.timestamp()
+    with closing(connect()) as db:
+        router = TurnRouter(
+            None,
+            language_model=config.language_model(),
+            profile="test",
+            database=db,
+            clock=lambda: NOW,
+        )
+        seeded = _seed_routing_tasks(db, now)
+        model = config.language_model().model
+        model_keys.save(db, "openai", "gpt-6-luna", SecretStr("sk-provider-key-12345678"), now=now)
 
         model_keys.set_effort(db, "low", now=now)
-        assert router.effort_for(chat_task, model=model) == "low"
-        assert router.effort_for(clone_of_chat, model=model) == "low"
-        assert router.effort_for(bg_task, model=model) == "medium"
-        assert router.effort_for(worker_sub, model=model) == "medium"
+        assert router.effort_for(seeded["chat"], model=model) == "low"
+        assert router.effort_for(seeded["clone_chat"], model=model) == "low"
+        assert router.effort_for(seeded["bg"], model=model) == "medium"
+        assert router.effort_for(seeded["sub"], model=model) == "medium"
 
         model_keys.save_background_inherit(db, effort="high", now=now)
-        assert router.effort_for(bg_task, model=model) == "high"
-        assert router.effort_for(clone_of_bg, model=model) == "high"
+        assert router.effort_for(seeded["bg"], model=model) == "high"
+        assert router.effort_for(seeded["clone_bg"], model=model) == "high"
 
         model_keys.save_background_provider(
             db,
@@ -709,16 +739,14 @@ def test_deepseek_and_kimi_own_keys_default_background_and_subagent_effort_to_lo
             ),
             now=now + 2,
         )
-        from atlas.harness.openai_transport import OpenAITransport
-
         primary_transport = OpenAITransport(
             None, model=model, profile="test", database=db, clock=lambda: NOW
         )
         bg_effort, bg_transport = router.route(
-            bg_task, model=model, transport_for=lambda _: primary_transport
+            seeded["bg"], model=model, transport_for=lambda _: primary_transport
         )
         sub_effort, sub_transport = router.route(
-            bg_worker_sub, model=model, transport_for=lambda _: primary_transport
+            seeded["bg_sub"], model=model, transport_for=lambda _: primary_transport
         )
         assert bg_effort == "low"
         assert bg_transport.uses_background_model() is True
@@ -730,7 +758,7 @@ def test_deepseek_and_kimi_own_keys_default_background_and_subagent_effort_to_lo
             db, "claude", "claude-sonnet-5-5", effort="low", now=now + 4
         )
         sub_bg_effort, sub_bg_transport = router.route(
-            bg_task, model=model, transport_for=lambda _: primary_transport
+            seeded["bg"], model=model, transport_for=lambda _: primary_transport
         )
         assert sub_bg_effort == "low"
         assert sub_bg_transport is primary_transport

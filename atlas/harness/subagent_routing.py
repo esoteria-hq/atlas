@@ -104,41 +104,45 @@ class TurnRouter:
             )
         return self._primary_slot_effort("background_run", model=model)
 
+    def _subagent_effort(self, task: tasks.Task, *, model: str) -> Effort:
+        active_sub = _active_subagent_model(
+            self._database,
+            task,
+            model=model,
+            default_model=self._language_model.model,
+        )
+        if active_sub is None:
+            return self._primary_slot_effort("subagent_run", model=model)
+        if active_sub.effort is not None:
+            return active_sub.effort
+        provider_name = active_sub.provider if active_sub.mode == "provider" else None
+        return model_keys.default_slot_effort(
+            "subagent_run", model=active_sub.model, provider_name=provider_name
+        )
+
+    def _clone_effort(self, task: tasks.Task, *, model: str) -> Effort:
+        assert task.parent_id is not None
+        parent = tasks.find(self._database, task.parent_id)
+        if parent is not None:
+            if parent.parent_id is None:
+                parent_session = sessions.find_session(self._database, parent.session_id)
+                if parent_session is not None and parent_session.effort_override is not None:
+                    return parent_session.effort_override
+            return self.effort_for(parent, model=model)
+        if run_kind.started_by_the_user(self._database, task):
+            return model_keys.effort(self._database) or self._language_model.effort.run
+        return self._background_effort(model=model)
+
     def effort_for(self, task: tasks.Task, *, model: str) -> Effort:
         if task.trigger == "compose":
             return self._language_model.effort.compose
-        if task.parent_id is not None and task.subagent_type != "clone":
-            active_sub = _active_subagent_model(
-                self._database,
-                task,
-                model=model,
-                default_model=self._language_model.model,
-            )
-            if active_sub is not None:
-                if active_sub.effort is not None:
-                    return active_sub.effort
-                if active_sub.mode == "subscription":
-                    return model_keys.default_slot_effort("subagent_run", model=active_sub.model)
-                return model_keys.default_slot_effort(
-                    "subagent_run", model=active_sub.model, provider_name=active_sub.provider
-                )
-            return self._primary_slot_effort("subagent_run", model=model)
-        if task.parent_id is not None and task.subagent_type == "clone":
-            parent = tasks.find(self._database, task.parent_id)
-            if parent is not None:
-                if parent.parent_id is None:
-                    parent_session = sessions.find_session(self._database, parent.session_id)
-                    if parent_session is not None and parent_session.effort_override is not None:
-                        return parent_session.effort_override
-                return self.effort_for(parent, model=model)
-            if run_kind.started_by_the_user(self._database, task):
-                return model_keys.effort(self._database) or self._language_model.effort.run
-            return self._background_effort(model=model)
+        if task.parent_id is not None:
+            if task.subagent_type == "clone":
+                return self._clone_effort(task, model=model)
+            return self._subagent_effort(task, model=model)
         if task.trigger != "chat":
             return self._background_effort(model=model)
-        if chosen := model_keys.effort(self._database):
-            return chosen
-        return self._language_model.effort.run
+        return model_keys.effort(self._database) or self._language_model.effort.run
 
     def route(
         self,

@@ -32,6 +32,7 @@ import {
   type SubscriptionName,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
+import { saveBackgroundView } from "./fake-model-key-background";
 import {
   approvePaidFallbackView,
   leaveTargetedView,
@@ -358,93 +359,21 @@ export class FakeModelKey {
       };
       answer(structuredClone(this.view));
     },
-    "model_key.save_background": (
-      { mode = "provider", subscription, provider, model, key = null, address, effort },
-      { answer, refuse },
-    ) => {
-      const cleanEffort: ReasoningEffort = effort ?? "medium";
-      if (mode === "inherit") {
-        this.view = {
-          ...this.view,
-          background: { mode: "inherit", effort: cleanEffort, saved_at: NOW },
-        };
-        return answer(structuredClone(this.view));
-      }
-      const cleanModel = (model ?? "").trim();
-      if (!cleanModel)
-        return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Choose a model." });
-      if (mode === "subscription") {
-        const subName = subscription ?? this.view.subscription?.name ?? null;
-        if (!this.view.subscription || !subName || this.view.subscription.name !== subName)
-          return refuse({
-            code: RPC_ERROR_CODES.INVALID_PARAMS,
-            message: "Connect a Claude or ChatGPT subscription first.",
-          });
-        this.view = {
-          ...this.view,
-          background: {
-            mode: "subscription",
-            subscription: subName,
-            model: cleanModel,
-            saved_at: NOW,
-            effort: cleanEffort,
-          },
-        };
-        return answer(structuredClone(this.view));
-      }
-      if (!provider)
-        return refuse({
-          code: RPC_ERROR_CODES.INVALID_PARAMS,
-          message: "Choose a provider for background tasks.",
-        });
-      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
-      if (provider === "model-server") {
-        const typed = address ?? "";
-        const has = this.servers.get(typed);
-        if (!has)
-          return refuse({
-            code: RPC_ERROR_CODES.UNAVAILABLE,
-            message: `Atlas couldn't reach a model server at ${typed}.`,
-          });
-        if (!has.includes(cleanModel))
-          return refuse({
-            code: RPC_ERROR_CODES.INVALID_PARAMS,
-            message: `Your model server has no model named ${cleanModel}.`,
-          });
-        this.view = {
-          ...this.view,
-          background: {
-            mode: "provider",
-            provider,
-            model: cleanModel,
-            saved_at: NOW,
-            refused: null,
-            address: `${typed}/v1`,
-            notes: [...this.serverNotes],
-            effort: cleanEffort,
-          },
-        };
-        return answer(structuredClone(this.view));
-      }
-      const effectiveKey = key ?? (this.view.provider === provider ? this.saved : null) ?? "";
-      if (!this.takes.has(effectiveKey))
-        return refuse({
-          code: RPC_ERROR_CODES.INVALID_PARAMS,
-          message: `${shown} refused that key.`,
-        });
-      this.view = {
-        ...this.view,
-        background: {
-          mode: "provider",
-          provider,
-          model: cleanModel,
-          saved_at: NOW,
-          refused: null,
-          address: null,
-          notes: [],
-          effort: cleanEffort,
+    "model_key.save_background": (params, { answer, refuse }) => {
+      const outcome = saveBackgroundView(
+        {
+          view: this.view,
+          providers: PROVIDERS,
+          servers: this.servers,
+          serverNotes: this.serverNotes,
+          takes: this.takes,
+          saved: this.saved,
+          now: NOW,
         },
-      };
+        params,
+      );
+      if (!outcome.ok) return refuse({ code: outcome.code, message: outcome.message });
+      this.view = outcome.view;
       answer(structuredClone(this.view));
     },
     "model_key.remove_background": (_, { answer }) => {

@@ -219,42 +219,34 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
     return view(connection)
 
 
-async def save_background(
-    connection: RpcConnection, params: ModelKeySaveBackgroundParams
-) -> ModelKeyView:
-    """Check and save a dedicated model and/or effort for background runs without changing the
-    primary chat model or active subscription."""
-    now = connection.accounts.clock().timestamp()
-    if params.mode == "inherit":
-        try:
-            model_keys.save_background_inherit(connection.database, effort=params.effort, now=now)
-        except KeyRefused as error:
-            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
-        return view(connection)
+def _save_background_subscription(
+    connection: RpcConnection, params: ModelKeySaveBackgroundParams, now: float
+) -> None:
+    on = subscription_choice.chosen(connection.database)
+    if on is None:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "Connect a Claude or ChatGPT subscription first, or choose an API provider for"
+            " background tasks.",
+        )
+    if params.subscription is not None and params.subscription != on:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            f"Background tasks can only use your active {on} subscription.",
+        )
+    if not params.model:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a model.")
+    try:
+        model_keys.save_background_subscription(
+            connection.database, on, params.model, effort=params.effort, now=now
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
 
-    if params.mode == "subscription":
-        on = subscription_choice.chosen(connection.database)
-        if on is None:
-            raise RpcError(
-                RpcErrorCode.INVALID_PARAMS,
-                "Connect a Claude or ChatGPT subscription first, or choose an API provider for"
-                " background tasks.",
-            )
-        if params.subscription is not None and params.subscription != on:
-            raise RpcError(
-                RpcErrorCode.INVALID_PARAMS,
-                f"Background tasks can only use your active {on} subscription.",
-            )
-        if not params.model:
-            raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a model.")
-        try:
-            model_keys.save_background_subscription(
-                connection.database, on, params.model, effort=params.effort, now=now
-            )
-        except KeyRefused as error:
-            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
-        return view(connection)
 
+async def _save_background_provider(
+    connection: RpcConnection, params: ModelKeySaveBackgroundParams, now: float
+) -> None:
     if params.provider is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a provider for background tasks.")
     if not params.model:
@@ -276,6 +268,24 @@ async def save_background(
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+
+async def save_background(
+    connection: RpcConnection, params: ModelKeySaveBackgroundParams
+) -> ModelKeyView:
+    """Check and save a dedicated model and/or effort for background runs without changing the
+    primary chat model or active subscription."""
+    now = connection.accounts.clock().timestamp()
+    if params.mode == "inherit":
+        try:
+            model_keys.save_background_inherit(connection.database, effort=params.effort, now=now)
+        except KeyRefused as error:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    elif params.mode == "subscription":
+        _save_background_subscription(connection, params, now)
+    else:
+        await _save_background_provider(connection, params, now)
+    connection.agent.warm_chats.evict_all()
     return view(connection)
 
 

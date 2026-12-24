@@ -114,8 +114,15 @@ def test_the_shipped_deepseek_efforts_are_lunas_but_pictures_at_low(
         efforts[model] = config.language_model().effort
         monkeypatch.undo()
 
-    assert efforts[DEEPSEEK].vision == "low"
-    assert replace(efforts[DEEPSEEK], vision="medium") == efforts["gpt-6-luna"]
+    assert (
+        efforts[DEEPSEEK].vision,
+        efforts[DEEPSEEK].background_run,
+        efforts[DEEPSEEK].subagent_run,
+    ) == ("low", "low", "low")
+    assert (
+        replace(efforts[DEEPSEEK], vision="medium", background_run="medium", subagent_run="medium")
+        == efforts["gpt-6-luna"]
+    )
 
 
 def test_a_model_no_api_serves_cannot_be_run() -> None:

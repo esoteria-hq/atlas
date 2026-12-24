@@ -29,3 +29,4 @@ FROM background_model_key;
 
 DROP TABLE background_model_key;
 ALTER TABLE background_model_key_new RENAME TO background_model_key;
+PRAGMA incremental_vacuum;

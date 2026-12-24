@@ -72,3 +72,33 @@ def effort(section: dict[str, Any], task: str) -> Effort:
     if value not in _EFFORTS:
         raise ValueError(f"models.yaml llm.effort.{task} is {value!r}, not one of {_EFFORTS}")
     return cast(Effort, value)
+
+
+def efforts_from(defaults: dict[str, Any], model: str | None) -> Efforts:
+    """Resolve `llm.effort` defaults with any per-model overrides under `models:`."""
+    raw_models = defaults.get("models")
+    models = cast(dict[str, Any], raw_models) if isinstance(raw_models, dict) else {}
+    raw_override = models.get(model) if model is not None else None
+    override = cast(dict[str, Any], raw_override) if isinstance(raw_override, dict) else {}
+    merged: dict[str, Any] = {
+        "reading": "low",
+        "background_run": "medium",
+        "subagent_run": "medium",
+        "compose": "low",
+        "status_line": "none",
+        **defaults,
+        **override,
+    }
+    return Efforts(
+        run=effort(merged, "run"),
+        compression_summary=effort(merged, "compression_summary"),
+        memory_upkeep=effort(merged, "memory_upkeep"),
+        title=effort(merged, "title"),
+        rolodex=effort(merged, "rolodex"),
+        vision=effort(merged, "vision"),
+        reading=effort(merged, "reading"),
+        background_run=effort(merged, "background_run"),
+        subagent_run=effort(merged, "subagent_run"),
+        compose=effort(merged, "compose"),
+        status_line=effort(merged, "status_line"),
+    )
