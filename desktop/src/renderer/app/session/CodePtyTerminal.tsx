@@ -9,12 +9,15 @@ import { Button } from "../../components/ui/button";
 import { type Cancel, nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { focusFree } from "../shell/keep-place";
+import type { CodeTerminalPreset } from "../../store/code-presets";
 import { extractLocalhostUrl } from "./CodeBrowserTab";
+import { CodeTerminalPresets } from "./CodeTerminalPresets";
 
 interface PtyTabItem {
   readonly id: string;
   readonly label: string;
   readonly generation: number;
+  readonly initialCommand?: string;
 }
 
 type PtyTabStatus =
@@ -98,11 +101,13 @@ type PtyPaneHandles = readonly [
 function createPtyPaneController({
   bridge,
   cwd,
+  initialCommand,
   onStatus,
   onDetectedUrl,
 }: {
   bridge: CodePtyBridge;
   cwd: string;
+  initialCommand?: string;
   onStatus: (next: PtyTabStatus) => void;
   onDetectedUrl: (url: string) => void;
 }): PtyPaneHandles {
@@ -220,6 +225,7 @@ function createPtyPaneController({
       lastCols = terminal.cols;
       lastRows = terminal.rows;
       onStatus({ kind: "running", shellName: shellBasename(result.shell) });
+      if (initialCommand) bridge.write(result.ptyId, `${initialCommand}\r`);
       scheduleFit();
       if (focusFree(host.closest("main"))) terminal.focus();
     };
@@ -263,6 +269,7 @@ function createPtyPaneController({
 function PtyPane({
   bridge,
   cwd,
+  initialCommand,
   active,
   onRestart,
   onOpenAgentLog,
@@ -270,6 +277,7 @@ function PtyPane({
 }: {
   bridge: CodePtyBridge;
   cwd: string;
+  initialCommand?: string;
   active: boolean;
   onRestart: () => void;
   onOpenAgentLog: () => void;
@@ -280,6 +288,7 @@ function PtyPane({
     createPtyPaneController({
       bridge,
       cwd,
+      ...(initialCommand ? { initialCommand } : {}),
       onStatus: setStatus,
       onDetectedUrl,
     }),
@@ -359,6 +368,17 @@ export function CodePtyTerminal({
     setActiveId(id);
   };
 
+  const launchPreset = (preset: CodeTerminalPreset) => {
+    const id = `tab-${nextNumber}`;
+    setTabs((prev) => [
+      ...prev,
+      { id, label: preset.name, generation: 0, initialCommand: preset.command },
+    ]);
+    setNextNumber((count) => count + 1);
+    setActiveId(id);
+    if (preset.previewUrl) onDetectedUrl(preset.previewUrl);
+  };
+
   const closeTab = (id: string) => {
     setTabs((prev) => {
       const index = prev.findIndex((item) => item.id === id);
@@ -429,7 +449,14 @@ export function CodePtyTerminal({
             <Icon name="plus" size="xs" />
           </Button>
         </div>
-        {headerRight && <div className="flex-none">{headerRight}</div>}
+        <div className="flex flex-none items-center gap-1.5">
+          <CodeTerminalPresets
+            workspaceRoot={workspaceRoot}
+            disabled={workspaceRoot === null}
+            onLaunch={launchPreset}
+          />
+          {headerRight}
+        </div>
       </div>
 
       {workspaceRoot === null ? (
@@ -451,6 +478,7 @@ export function CodePtyTerminal({
             key={`${item.id}:${item.generation}`}
             bridge={bridge}
             cwd={workspaceRoot}
+            {...(item.initialCommand ? { initialCommand: item.initialCommand } : {})}
             active={item.id === activeId}
             onRestart={() => restartTab(item.id)}
             onOpenAgentLog={onOpenAgentLog}

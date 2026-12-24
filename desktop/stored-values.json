@@ -51,6 +51,13 @@
       "what": "Chat session ids pinned to the top of the sidebar: a JSON list of session ids."
     },
     {
+      "key": "atlas:code-terminal-presets:v1",
+      "in": "localStorage",
+      "owner": "src/renderer/store/code-presets.ts",
+      "signOut": "forget",
+      "what": "Saved Atlas Code terminal presets (per-workspace and global): a JSON list of preset entries."
+    },
+    {
       "key": "atlas.home.found-today",
       "in": "localStorage",
       "owner": "src/renderer/store/found-today.ts",
