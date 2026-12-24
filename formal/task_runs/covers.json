@@ -1,5 +1,5 @@
 {
-  "sync": "10f80c3a066c9edbdc22189fd3fac236da797b9d",
+  "sync": "bfe48d418a7104046d41b84ff38885e144720896",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
@@ -18,7 +18,7 @@
       "fail": "52d29832ae83030c",
       "stop": "595295ffbc1f0fbb",
       "continue_task": "c32158f4505f0e6b",
-      "requeue": "fa401a146beb2eac"
+      "requeue": "6e92f2634ef6f553"
     },
     "atlas/store/task_suspension.py": {
       "suspend_family": "5ed6dd70213c3d50",
@@ -42,13 +42,13 @@
     "atlas/harness/task_endings.py": {
       "lost": "b5ccea6f7726506a",
       "yielded": "19f8c412341f932f",
-      "finished": "db9cdb111fbb5a57"
+      "finished": "7eeda7843a8b58ec"
     },
     "atlas/harness/loop.py": {
       "_turns": "36890f1e42310026"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "7ce7c9c7e576d95b"
+      "Agent._task_events": "f323e0c3e831cd89"
     },
     "atlas/api/task_recovery.py": {
       "TaskRecovery.take_up_ready": "bc85cf459650388c",
