@@ -54,7 +54,9 @@ def test_code_explorer_manifest_is_strictly_readonly_and_allows_code_symbols_whe
     None
 ):
     manifest = subagent_manifest("codeExplorer")
-    assert manifest.gives == frozenset({"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill"})
+    assert manifest.gives == frozenset(
+        {"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill", "CodeSymbols"}
+    )
     for forbidden in (
         "CodeEdit",
         "CodeWrite",
@@ -152,7 +154,7 @@ async def test_code_explorer_delegation_freezes_readonly_code_tools_and_rejects_
     permitted = subagent_tools(
         connection, "codeExplorer", readonly=False, parent=parent, offered=offered
     )
-    assert permitted == frozenset({"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill"})
+    assert permitted == frozenset({"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill", "CodeSymbols"})
 
     rejected = await code_worktree_delegation.prepare_code_child(
         connection,
@@ -194,7 +196,7 @@ async def test_code_explorer_delegation_freezes_readonly_code_tools_and_rejects_
     assert child_code.workspace_root == str(workspace)
 
     tool_names = {tool["name"] for tool in frozen_tools(connection, "child-explore")}
-    assert tool_names == {"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill"}
+    assert tool_names == {"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill", "CodeSymbols"}
     frozen = frozen_system_prompt(connection, "child-explore") or ""
     assert "codeExplorer" in frozen
     assert str(workspace) in frozen
