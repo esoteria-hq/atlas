@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Callable, Sequence
 from typing import cast
 
-from atlas.harness import codex_program, codex_subscription, subscription_choice
+from atlas.harness import codex_program, codex_subscription, plan_updates, subscription_choice
 from atlas.harness.claude_history import PromptPart
 from atlas.harness.events import RunFailure
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject
 from atlas.store.usage import Usage
+
+logger = logging.getLogger(__name__)
 
 NOT_SIGNED_IN = (
     "Atlas can't use your ChatGPT subscription: Codex isn't signed in. Run `codex login` once and"
@@ -132,6 +135,21 @@ def resets_at(limits: JsonObject) -> float | None:
     return max(resets) if resets else None
 
 
+def rate_limit_reset(
+    params: JsonObject,
+    *,
+    now: float,
+    read_resets: Callable[[JsonObject], float | None] = resets_at,
+) -> float | None:
+    """Future Unix-seconds reset timestamp from an `account/rateLimits/updated` payload, or None."""
+    raw = params.get("rateLimits") if "rateLimits" in params else params.get("rate_limits")
+    if not isinstance(raw, dict):
+        return None
+    at = read_resets(cast(JsonObject, raw))
+    norm = at / 1000.0 if at is not None and at > 10_000_000_000 else at
+    return norm if norm is not None and norm > now else None
+
+
 def usage_of(reported: JsonObject) -> Usage:
     """One model call's usage as Codex reports it, at no cost: the user's plan pays for it.
 
@@ -162,3 +180,22 @@ def turn_inputs(parts: Sequence[PromptPart]) -> list[JsonObject]:
         for part in parts
     ]
     return items or [{"type": "text", "text": "", "text_elements": []}]
+
+
+def log_session_start(codex: codex_program.Opened, model: str, tool_count: int) -> None:
+    """Log the Codex subscription session banner and any Codex version notice."""
+    logger.info(
+        "ChatGPT subscription session: account=%s plan=%s codex=%s model=%s tools=%d"
+        " (Atlas's only; Codex's own off: %d)",
+        codex.account,
+        codex.plan,
+        codex.version,
+        model,
+        tool_count,
+        len(codex_program.SWITCHED_OFF),
+    )
+    if note := codex_program.version_note(codex.version):
+        if plan_updates.is_newer(codex.version, codex_program.KNOWN_GOOD):
+            logger.debug("%s", note)
+        else:
+            logger.warning("%s", note)
