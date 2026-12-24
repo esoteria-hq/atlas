@@ -4,38 +4,51 @@ multi-teammate handoff return loop, and follow-up/ownership guards."""
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from atlas.api import wake_queue
-from atlas.store import db, tasks, teammates
+import pytest
+
+from atlas.api import code_worktrees, wake_queue
+from atlas.store import (
+    approvals,
+    code_sessions,
+    db,
+    devices,
+    sessions,
+    tasks,
+    teammate_code_runs,
+    teammates,
+)
+from atlas.store.code_sessions import CodeSession
 from atlas.store.lifecycles import TASKS
+from atlas.store.teammate_code_runs import NewCodeRun
 from atlas.tools.offered_toolsets import DIRECT_CHAT_EXCLUDED
 from atlas.tools.subagent_types import SUBAGENT_TYPES, manifests
 from atlas.tools.teammates import ATLAS_CODE, TEAMMATE_TOOLS
 from atlas.tools.toolsets import TOOLSETS
 from tests.api.loop_passes import engine_acted
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import until
 
 
+def _git_run(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
 def _init_git_repo(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-b", "main"], cwd=path, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "config", "user.email", "dev@example.com"],
-        cwd=path,
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(["git", "config", "user.name", "Dev"], cwd=path, check=True, capture_output=True)
+    _git_run(path, "init", "-b", "main")
+    _git_run(path, "config", "user.email", "dev@example.com")
+    _git_run(path, "config", "user.name", "Dev")
     (path / "app.py").write_text("def greet() -> str:\n    return 'helo'\n", encoding="utf-8")
-    subprocess.run(["git", "add", "."], cwd=path, check=True, capture_output=True)
-    subprocess.run(["git", "commit", "-m", "init"], cwd=path, check=True, capture_output=True)
+    _git_run(path, "add", ".")
+    _git_run(path, "commit", "-m", "init")
     return path
 
 
@@ -67,6 +80,19 @@ def _request_text(request: dict[str, Any]) -> str:
     return json.dumps(request, ensure_ascii=False)
 
 
+def _launch_call(repo: Path, title: str, prompt: str, *, call_id: str, **extra: Any) -> ToolCall:
+    args = {"action": "launch", "workspace_root": str(repo), "title": title, "prompt": prompt}
+    return _dynamic(ATLAS_CODE, {**args, **extra}, call_id=call_id)
+
+
+def _matching_requests(fake_openai: FakeOpenAI, *needles: str) -> list[str]:
+    return [
+        text
+        for req in fake_openai.requests
+        if all(needle in (text := _request_text(req)) for needle in needles)
+    ]
+
+
 def _has_text(needle: str) -> Callable[[dict[str, Any]], bool]:
     return lambda request: needle in _request_text(request)
 
@@ -96,12 +122,7 @@ def _queue_launch_and_finish(
     launch_call_id: str,
 ) -> None:
     fake_openai.reply(
-        _dynamic(
-            ATLAS_CODE,
-            {"action": "launch", "workspace_root": str(repo), "title": title, "prompt": prompt},
-            call_id=launch_call_id,
-        ),
-        when=_has_text(ask),
+        _launch_call(repo, title, prompt, call_id=launch_call_id), when=_has_text(ask)
     )
     fake_openai.reply(
         _send("Started a coding session.", call_id=f"{launch_call_id}-ack"),
@@ -109,8 +130,7 @@ def _queue_launch_and_finish(
     )
     fake_openai.reply(code_reply, when=_has_text(prompt))
     fake_openai.reply(
-        _send(final_user_msg, call_id=f"{launch_call_id}-done"),
-        when=_has_text(code_reply),
+        _send(final_user_msg, call_id=f"{launch_call_id}-done"), when=_has_text(code_reply)
     )
 
 
@@ -166,13 +186,8 @@ def test_teammate_launches_atlas_code_session_visible_in_code_bar_and_wakes_on_c
 
     _wait_for_history(rpc, primary["session_id"], "Fixed the greeting typo in demo-repo")
 
-    code_requests = [
-        req
-        for req in fake_openai.requests
-        if "# Atlas Code" in _request_text(req) and "Fix the typo in app.py" in _request_text(req)
-    ]
-    assert code_requests
-    assert "Delegated by teammate" in _request_text(code_requests[0])
+    code_requests = _matching_requests(fake_openai, "# Atlas Code", "Fix the typo in app.py")
+    assert code_requests and "Delegated by teammate" in code_requests[0]
 
     requests_before = len(fake_openai.requests)
     wake_queue.signal_all()
@@ -212,14 +227,10 @@ def test_specialist_teammate_reports_code_completion_back_to_requesting_teammate
         when=_has_text("call-handoff-proto"),
     )
     fake_openai.reply(
-        _dynamic(
-            ATLAS_CODE,
-            {
-                "action": "launch",
-                "workspace_root": str(repo),
-                "title": "Update greeting to hi",
-                "prompt": "Change greet() in app.py to return 'hi'.",
-            },
+        _launch_call(
+            repo,
+            "Update greeting to hi",
+            "Change greet() in app.py to return 'hi'.",
             call_id="call-proto-launch",
         ),
         when=_has_text("Teammate handoff from Atlas"),
@@ -381,3 +392,406 @@ def test_atlas_code_repos_and_stop_idle_session(
     stop_out = _tool_output(fake_openai, "call-repos-stop")
     assert stop_out["status"] == "not_running"
     assert stop_out["code_session_id"] == code_session_id
+
+
+def _seed_code_session(
+    database: Any,
+    session_id: str,
+    teammate_id: str,
+    *,
+    title: str,
+    now: float,
+    device_id: str | None = None,
+    with_task: bool = True,
+) -> tasks.Task | None:
+    sessions.create_session(
+        database, session_id, source="chat", model="gpt-5", now=now, surface="code"
+    )
+    sessions.set_title(database, session_id, title, source="derived")
+    code_sessions.upsert(
+        database,
+        CodeSession(
+            session_id=session_id,
+            workspace_root=f"/tmp/{session_id}",
+            device_id=device_id,
+            repo="acme/demo",
+            branch="main",
+            approval_mode="auto",
+            updated_at=now,
+            teammate_id=teammate_id,
+        ),
+    )
+    if not with_task:
+        return None
+    msg_id = sessions.add_message(database, session_id, sessions.Message("user", title), now=now)
+    task = tasks.begin(
+        database,
+        session_id=session_id,
+        message_id=msg_id,
+        instruction=title,
+        trigger="chat",
+        toolset="code",
+        owner="engine-test",
+        now=now,
+    )
+    teammate_code_runs.record(
+        database,
+        NewCodeRun(
+            code_session_id=session_id,
+            code_task_id=task.id,
+            teammate_id=teammate_id,
+            title=title,
+        ),
+        now=now + 0.5,
+    )
+    return task
+
+
+def _must_seed_task(
+    database: sqlite3.Connection,
+    session_id: str,
+    teammate_id: str,
+    *,
+    title: str,
+    now: float,
+    device_id: str | None = None,
+) -> tasks.Task:
+    task = _seed_code_session(
+        database, session_id, teammate_id, title=title, now=now, device_id=device_id
+    )
+    assert task is not None
+    return task
+
+
+def _reload_task(database: sqlite3.Connection, task_id: str) -> tasks.Task:
+    found = tasks.find(database, task_id)
+    assert found is not None
+    return found
+
+
+def _seed_terminal_card_states(
+    database: sqlite3.Connection, primary_id: str, base: float
+) -> dict[str, tasks.Task]:
+    _seed_code_session(
+        database, "cs-idle", primary_id, title="Idle repo", now=base + 1, with_task=False
+    )
+    stopped = _must_seed_task(
+        database, "cs-stopped", primary_id, title="Stopped task", now=base + 10
+    )
+    tasks.stop(database, stopped.id, now=base + 12)
+    failed = _must_seed_task(database, "cs-failed", primary_id, title="Failed build", now=base + 20)
+    tasks.finish(
+        database, failed, "failed", result="TypeError:\n   " + ("boom " * 40), now=base + 25
+    )
+    done = _must_seed_task(database, "cs-done", primary_id, title="Finished patch", now=base + 30)
+    tasks.finish(database, done, "completed", result="All tests pass.", now=base + 35)
+    return {
+        "stopped": _reload_task(database, stopped.id),
+        "failed": _reload_task(database, failed.id),
+        "done": _reload_task(database, done.id),
+    }
+
+
+def _seed_active_card_states(
+    database: sqlite3.Connection, primary_id: str, base: float
+) -> dict[str, tasks.Task]:
+    question = _must_seed_task(
+        database, "cs-question", primary_id, title="Needs clarification", now=base + 40
+    )
+    q_args = json.dumps(
+        {"questions": [{"question": "Should we keep backward compatibility?", "options": []}]}
+    )
+    assert tasks.start_step(database, question, "call-q1", "AskUserQuestion", q_args)
+    tasks.complete_step(database, question, "call-q1", "waiting")
+    tasks.finish(database, question, "waiting", wait_reason="answer", now=base + 45)
+
+    approval = _must_seed_task(
+        database, "cs-approval", primary_id, title="Needs approval", now=base + 50
+    )
+    approvals.create_card(
+        database,
+        session_id="cs-approval",
+        tool_call_id="call-app-1",
+        connection_id=None,
+        account="local",
+        kind="tool.action",
+        payload={"command": "rm -rf build"},
+        summary="Run shell command: rm -rf build " + ("x" * 160),
+        now=base + 52,
+    )
+    tasks.finish(database, approval, "waiting", wait_reason="approval", now=base + 55)
+
+    cmd_wait = _must_seed_task(
+        database, "cs-cmd-wait", primary_id, title="Running tests", now=base + 60
+    )
+    tasks.finish(database, cmd_wait, "waiting", wait_reason="background-command", now=base + 65)
+
+    working = _must_seed_task(
+        database,
+        "cs-working",
+        primary_id,
+        title="Active refactor",
+        now=base + 70,
+        device_id="dev-mac-1",
+    )
+    return {
+        "question": _reload_task(database, question.id),
+        "approval": _reload_task(database, approval.id),
+        "cmd_wait": _reload_task(database, cmd_wait.id),
+        "working": working,
+    }
+
+
+def _seed_all_card_states(primary_id: str, other_id: str) -> dict[str, tasks.Task]:
+    base = 1_900_000_000.0
+    with closing(db.connect()) as database:
+        devices.seen(
+            database,
+            "dev-mac-1",
+            name="Work MacBook",
+            platform="macos",
+            connectors=("mac_commands",),
+            now=base,
+        )
+        seeded = _seed_terminal_card_states(database, primary_id, base)
+        seeded.update(_seed_active_card_states(database, primary_id, base))
+        _seed_code_session(
+            database, "cs-other", other_id, title="Other teammate work", now=base + 90
+        )
+    return seeded
+
+
+def _assert_card(card: dict[str, Any], state: str, **expected: Any) -> None:
+    assert card["state"] == state
+    for key, value in expected.items():
+        assert card[key] == value
+
+
+def test_teammate_code_sessions_rpc_states_ordering_and_guards(rpc: Rpc) -> None:
+    [primary] = rpc.call("teammate.list")["teammates"]
+    other = rpc.call(
+        "teammate.create",
+        {"request_key": "tm-create-other-cards", "name": "Other Bot", "label": "Ops"},
+    )["teammate"]
+    seeded = _seed_all_card_states(primary["id"], other["id"])
+
+    cards = rpc.call("teammate.code_sessions", {"teammate_id": primary["id"], "limit": 20})[
+        "sessions"
+    ]
+    expected_order = [
+        "cs-working",
+        "cs-cmd-wait",
+        "cs-approval",
+        "cs-question",
+        "cs-done",
+        "cs-failed",
+        "cs-stopped",
+        "cs-idle",
+    ]
+    assert [c["code_session_id"] for c in cards] == expected_order
+    by_id = {card["code_session_id"]: card for card in cards}
+
+    _assert_card(
+        by_id["cs-working"],
+        "working",
+        task_id=seeded["working"].id,
+        device_name="Work MacBook",
+        note="",
+        finished_at=None,
+        created_at=1_900_000_070.5,
+    )
+    _assert_card(by_id["cs-cmd-wait"], "working")
+    approval = by_id["cs-approval"]
+    _assert_card(approval, "needs_you", task_id=seeded["approval"].id, finished_at=None)
+    assert "rm -rf build" in approval["note"] and len(approval["note"]) <= 140
+    _assert_card(
+        by_id["cs-question"],
+        "needs_you",
+        task_id=seeded["question"].id,
+        note="Should we keep backward compatibility?",
+    )
+    _assert_card(by_id["cs-done"], "done", note="", finished_at=seeded["done"].updated_at)
+    failed = by_id["cs-failed"]
+    _assert_card(failed, "failed", finished_at=seeded["failed"].updated_at)
+    assert "\n" not in failed["note"] and failed["note"].startswith("TypeError: boom")
+    assert len(failed["note"]) <= 140
+    _assert_card(by_id["cs-stopped"], "stopped", finished_at=seeded["stopped"].updated_at)
+    _assert_card(by_id["cs-idle"], "idle", task_id=None, finished_at=None)
+
+    limited = rpc.call("teammate.code_sessions", {"teammate_id": primary["id"], "limit": 2})
+    assert [c["code_session_id"] for c in limited["sessions"]] == ["cs-working", "cs-cmd-wait"]
+    with pytest.raises(RpcError):
+        rpc.call("teammate.code_sessions", {"teammate_id": "tm-missing"})
+
+
+def test_teammate_code_sessions_rpc_updates_and_notifies_ui_on_launch_and_done(
+    fake_openai: FakeOpenAI, rpc: Rpc, tmp_path: Path
+) -> None:
+    repo = _init_git_repo(tmp_path / "cards-live-repo")
+    [primary] = rpc.call("teammate.list")["teammates"]
+    rpc.received()
+
+    _queue_launch_and_finish(
+        fake_openai,
+        ask="Fix live card repo.",
+        repo=repo,
+        title="Live card fix",
+        prompt="Fix app.py in cards-live-repo.",
+        code_reply="Fixed app.py in cards-live-repo.",
+        final_user_msg="Live card fix complete.",
+        launch_call_id="call-live-card-launch",
+    )
+
+    rpc.call("session.resume", {"session_id": primary["session_id"]})
+    rpc.submit(primary["session_id"], "Fix live card repo.")
+    code_session_id = _tool_output(fake_openai, "call-live-card-launch")["code_session_id"]
+    _wait_for_history(rpc, primary["session_id"], "Live card fix complete.")
+
+    cards = rpc.call("teammate.code_sessions", {"teammate_id": primary["id"]})["sessions"]
+    matched = next((c for c in cards if c["code_session_id"] == code_session_id), None)
+    assert matched is not None
+    assert (matched["title"], matched["repo"], matched["branch"], matched["state"]) == (
+        "Live card fix",
+        "cards-live-repo",
+        "main",
+        "done",
+    )
+    assert matched["finished_at"] is not None
+
+    events = rpc.received()
+    assert any(
+        e.get("type") == "teammate.changed"
+        and e.get("payload", {}).get("teammate_id") == primary["id"]
+        for e in events
+    )
+    assert any(
+        e.get("type") == "pages.changed" and "chats" in e.get("payload", {}).get("pages", [])
+        for e in events
+    )
+
+
+def test_launch_with_worktree_and_auto_create_pr_isolates_branch_and_extracts_pr_url(
+    fake_openai: FakeOpenAI, rpc: Rpc, tmp_path: Path
+) -> None:
+    repo = _init_git_repo(tmp_path / "pr-repo")
+    [primary] = rpc.call("teammate.list")["teammates"]
+    wt_root = (repo.parent / ".atlas-worktrees").resolve()
+    pr_url = "https://github.com/acme/pr-repo/pull/42"
+    fake_openai.reply(
+        _launch_call(
+            repo,
+            "Add retry logic",
+            "Add retry logic to app.py.",
+            call_id="call-wt-slug",
+            create_worktree=True,
+        ),
+        _launch_call(
+            repo,
+            "Ship draft PR",
+            "Update app.py and prepare a draft PR.",
+            call_id="call-wt-pr",
+            worktree_name="feat/custom-pr",
+            auto_create_pr=True,
+        ),
+        when=_has_text("Launch isolated coding sessions."),
+    )
+    fake_openai.reply(_send("Launched both.", call_id="call-wt-ack"), when=_has_text("call-wt-pr"))
+    fake_openai.reply("Added retry logic.", when=_has_text("Add retry logic to app.py."))
+    fake_openai.reply(
+        f"Committed and opened draft PR: {pr_url}.", when=_has_text("prepare a draft PR.")
+    )
+    fake_openai.reply(
+        _send("Draft PR #42 ready.", call_id="call-wt-pr-done"),
+        when=_has_text(f"Pull request: {pr_url}"),
+    )
+    fake_openai.reply(
+        _send("Retry complete.", call_id="call-wt-slug-done"), when=_has_text("Added retry logic.")
+    )
+
+    rpc.call("session.resume", {"session_id": primary["session_id"]})
+    rpc.submit(primary["session_id"], "Launch isolated coding sessions.")
+
+    slug_out, pr_out = (
+        _tool_output(fake_openai, "call-wt-slug"),
+        _tool_output(fake_openai, "call-wt-pr"),
+    )
+    assert slug_out["worktree"] is True and slug_out["auto_create_pr"] is False
+    assert slug_out["branch"].startswith("atlas/add-retry-logic-")
+    slug_wt, pr_wt = Path(slug_out["workspace_root"]), Path(pr_out["workspace_root"])
+    assert slug_wt.is_dir() and slug_wt.parent == wt_root
+    assert pr_out["worktree"] is True and pr_out["auto_create_pr"] is True
+    assert pr_out["branch"] == "feat/custom-pr" and pr_wt.is_dir() and pr_wt.parent == wt_root
+
+    _wait_for_history(rpc, primary["session_id"], "Draft PR #42 ready.")
+    pr_code_reqs = _matching_requests(fake_openai, "# Atlas Code", "prepare a draft PR.")
+    assert pr_code_reqs and "## Draft PR handoff" in pr_code_reqs[0]
+    assert "gh pr create --draft" in pr_code_reqs[0]
+
+    wake_reqs = _matching_requests(fake_openai, f"Pull request: {pr_url}")
+    assert wake_reqs and f"Worktree: {pr_wt}" in wake_reqs[0]
+    assert "Branch: feat/custom-pr" in wake_reqs[0]
+
+    (slug_wt / "retry.py").write_text("RETRY = 3\n", encoding="utf-8")
+    _git_run(slug_wt, "add", ".")
+    _git_run(slug_wt, "commit", "-m", "Add retry")
+    summary = code_worktrees.local_git_summary_lines(
+        workspace_root=str(slug_wt), repo="pr-repo", branch=slug_out["branch"], device_id=None
+    )
+    assert f"Worktree: {slug_wt}" in summary and "Commits on branch (1):" in summary
+    assert "Add retry" in summary
+
+
+def test_routine_triggered_code_launch_persists_provenance_and_wakes_with_digest(
+    fake_openai: FakeOpenAI, rpc: Rpc, tmp_path: Path
+) -> None:
+    repo = _init_git_repo(tmp_path / "nightly-repo")
+    pr_url = "https://github.com/acme/nightly-repo/pull/99"
+    bot = rpc.call(
+        "teammate.create",
+        {"request_key": "tm-create-build-bot", "name": "Build Bot", "label": "Engineering"},
+    )["teammate"]
+    routine = rpc.call(
+        "routine.save",
+        {
+            "request_key": "save-nightly-deps",
+            "name": "Nightly dependency check",
+            "instruction": "Check deps and open a draft PR if updates are needed.",
+            "trigger": {"kind": "schedule", "cron": "0 3 * * *"},
+            "teammate_id": bot["id"],
+        },
+    )["routine"]
+    fake_openai.reply(
+        _launch_call(
+            repo,
+            "Bump deps",
+            "Bump pinned dependencies and verify tests.",
+            call_id="call-routine-code-launch",
+            auto_create_pr=True,
+        ),
+        when=_has_text("This run of Nightly dependency check"),
+    )
+    fake_openai.reply("Queued nightly run.", when=_has_text("call-routine-code-launch"))
+    fake_openai.reply(
+        f"Updated deps and verified pytest. Opened {pr_url}",
+        when=_has_text("Bump pinned dependencies"),
+    )
+    fake_openai.reply(
+        _send("Nightly digest: PR #99 ready.", call_id="call-routine-digest"),
+        when=_has_text("Triggered by routine: “Nightly dependency check”"),
+    )
+
+    started = rpc.call(
+        "routine.run", {"request_key": "run-nightly-deps", "routine_id": routine["id"]}
+    )
+    assert started["status"] == "started"
+    _wait_for_history(rpc, bot["session_id"], "Nightly digest: PR #99 ready.")
+
+    launched = _tool_output(fake_openai, "call-routine-code-launch")
+    assert launched["worktree"] is True and launched["auto_create_pr"] is True
+    with closing(db.connect()) as database:
+        run = teammate_code_runs.latest_for_session(database, launched["code_session_id"])
+        assert run is not None and run.routine_id == routine["id"]
+        assert run.routine_name == "Nightly dependency check"
+
+    wakes = _matching_requests(fake_openai, "Triggered by routine: “Nightly dependency check”")
+    assert wakes and f"Pull request: {pr_url}" in wakes[0] and "concise routine digest" in wakes[0]

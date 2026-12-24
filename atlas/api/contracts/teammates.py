@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approvals import ApprovalKind
+from atlas.api.contracts.code_tools import CodeApprovalMode
 from atlas.api.contracts.events import Effort
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.routines import RoutineStuckFix
@@ -63,6 +64,7 @@ class TeammateView(BaseModel):
     skill_count: int = 0
     template_slug: str | None = None
     working: bool = False
+    coding_count: int = 0
     waiting_count: int = 0
     last_activity_at: float | None = None
 
@@ -505,3 +507,106 @@ class TeammateSkillsResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     skills: list[TeammateSkillView]
+
+
+type TeammateCodeSessionState = Literal["working", "needs_you", "done", "failed", "stopped", "idle"]
+
+
+class TeammateCodeSessionCard(BaseModel):
+    """Live status card for one Atlas Code session delegated by a Teammate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code_session_id: str
+    teammate_id: str
+    task_id: str | None = None
+    title: str
+    repo: str
+    branch: str
+    workspace_root: str
+    device_name: str = ""
+    approval_mode: CodeApprovalMode = "auto"
+    state: TeammateCodeSessionState
+    note: str = ""
+    created_at: float
+    updated_at: float
+    finished_at: float | None = None
+
+
+class TeammateCodeSessionsParams(BaseModel):
+    """List Atlas Code sessions delegated by one Teammate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    teammate_id: str = Field(min_length=1, max_length=128)
+    limit: Annotated[int, Field(ge=1, le=50)] = 20
+
+
+class TeammateCodeSessionsResult(BaseModel):
+    """Delegated Atlas Code session cards for a Teammate, newest activity first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: list[TeammateCodeSessionCard]
+
+
+__all__ = [
+    "HandoffDirection",
+    "MessageHandoffView",
+    "PrimaryDeliveryLink",
+    "TeammateApprovalAttention",
+    "TeammateAttentionItem",
+    "TeammateAttentionParams",
+    "TeammateAttentionResult",
+    "TeammateChangedPayload",
+    "TeammateCodeSessionCard",
+    "TeammateCodeSessionState",
+    "TeammateCodeSessionsParams",
+    "TeammateCodeSessionsResult",
+    "TeammateConnectAttention",
+    "TeammateCreateFromTemplateParams",
+    "TeammateCreateFromTemplateResult",
+    "TeammateCreateParams",
+    "TeammateCreateResult",
+    "TeammateDeleteParams",
+    "TeammateDeleteResult",
+    "TeammateGetParams",
+    "TeammateGetResult",
+    "TeammateKickstartParams",
+    "TeammateKickstartResult",
+    "TeammateListParams",
+    "TeammateListResult",
+    "TeammateLoginAttention",
+    "TeammateMemoriesParams",
+    "TeammateMemoriesResult",
+    "TeammateMemoryDeleteParams",
+    "TeammateMemoryDeleteResult",
+    "TeammateMemoryKind",
+    "TeammateMemoryView",
+    "TeammateMemoryWriteParams",
+    "TeammateMemoryWriteResult",
+    "TeammateQuestionAttention",
+    "TeammateResetParams",
+    "TeammateResetResult",
+    "TeammateSetPrimaryParams",
+    "TeammateSetPrimaryResult",
+    "TeammateSkillView",
+    "TeammateSkillsParams",
+    "TeammateSkillsResult",
+    "TeammateStuckRoutineAttention",
+    "TeammateTemplateDetailView",
+    "TeammateTemplateGetParams",
+    "TeammateTemplateGetResult",
+    "TeammateTemplateMemoryView",
+    "TeammateTemplatePluginView",
+    "TeammateTemplateRoutineView",
+    "TeammateTemplateSkillView",
+    "TeammateTemplateSummaryView",
+    "TeammateTemplatesParams",
+    "TeammateTemplatesResult",
+    "TeammateUpdateParams",
+    "TeammateUpdateResult",
+    "TeammateView",
+    "TemplateMemoryKind",
+    "TemplatePluginStatus",
+]

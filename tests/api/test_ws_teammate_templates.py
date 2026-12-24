@@ -233,4 +233,13 @@ def test_coding_templates_install_verbatim_and_map_cloud_agent_terms_to_atlas_co
     sent = _all_request_text(fake_openai.requests[0])
     assert '"Cloud Agent" / "cloud agent" / "CloudAgent"' in sent
     assert "AtlasCode tool" in sent
+    assert "call AtlasCode directly by name" in sent
+    assert "toolName='AtlasCode'" not in sent
+    assert 'toolName="AtlasCode"' not in sent
+    assert "never Task or CodingAgent for local/device repositories" in sent
+    sent_tool_names = {
+        tool["name"]
+        for tool in cast(list[dict[str, Any]], fake_openai.requests[0].get("tools") or [])
+    }
+    assert "AtlasCode" in sent_tool_names
     assert "proto-setup" in sent

@@ -162,6 +162,7 @@ CHAT_ALWAYS_SENT = {
     "UpdateMemory",
     "RecallMemory",
     "UpdateRoutine",
+    "AtlasCode",
     "Shell",
     "Read",
     "Skill",
@@ -188,13 +189,13 @@ CHAT_ALWAYS_SENT = {
 HACKER_NEWS = {"SearchHackerNews", "ListHackerNewsStories"}
 
 
-def test_a_chat_defines_exactly_the_27_always_sent_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_chat_defines_exactly_the_28_always_sent_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TAVILY_API_KEY", "test-key")
 
     tools, _ = assemble_tools("chat")
 
     # Hacker News starts on (docs/adr/2026-11-07-hacker-news-starts-on.md).
-    assert len(tools) == 27
+    assert len(tools) == 28
     assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT | HACKER_NEWS
 
 
@@ -238,9 +239,55 @@ def test_a_routines_run_defines_the_core_but_the_sign_in_hand_off_and_its_run_co
         "UpdateRoutine",
         "UpdateRoutineProgress",
         "PublishResultCard",
+        "AtlasCode",
         LEAVE_LOGIN_CARD,
         "ReportEnvironmentProblem",
     }
+
+
+def test_atlas_code_is_eager_on_teammate_chat_and_routine_and_absent_elsewhere() -> None:
+    from atlas.model_providers import PromptSize
+    from atlas.tools import discovery
+
+    assert "AtlasCode" in discovery.CHAT_ALWAYS_SENT
+    assert "AtlasCode" in discovery.SLIM_CHAT_SENT
+    assert "AtlasCode" not in discovery.DIRECT_CHAT_ALWAYS_SENT
+    assert "AtlasCode" not in discovery.SLIM_DIRECT_CHAT_SENT
+    assert "AtlasCode" not in discovery.defined("direct_chat")
+    assert "AtlasCode" not in discovery.defined("direct_chat", size="slim")
+
+    eager_cases: tuple[tuple[str, PromptSize], ...] = (
+        ("chat", "full"),
+        ("chat", "slim"),
+        ("routine", "full"),
+        ("routine", "slim"),
+    )
+    for toolset, size in eager_cases:
+        eager, catalog = assemble_tools(toolset, size=size)
+        eager_names = {tool["name"] for tool in eager}
+        catalog_names = {tool["name"] for tool in catalog}
+        assert "AtlasCode" in eager_names, (toolset, size)
+        assert "AtlasCode" in catalog_names, (toolset, size)
+
+    absent_cases: tuple[tuple[str, PromptSize], ...] = (
+        ("direct_chat", "full"),
+        ("direct_chat", "slim"),
+        ("compose", "full"),
+        ("compose", "slim"),
+        ("proactive", "full"),
+        ("proactive", "slim"),
+        ("child", "full"),
+        ("child", "slim"),
+    )
+    for toolset, size in absent_cases:
+        eager, catalog = assemble_tools(toolset, size=size)
+        eager_names = {tool["name"] for tool in eager}
+        catalog_names = {tool["name"] for tool in catalog}
+        assert "AtlasCode" not in eager_names, (toolset, size)
+        assert "AtlasCode" not in catalog_names, (toolset, size)
+
+    for subagent_type in ("executor", "knowledgeWork", "computerUse", "userComputerUse"):
+        assert "AtlasCode" not in subagent_manifest(subagent_type).gives, subagent_type
 
 
 def test_the_rest_of_a_toolset_stays_discoverable_behind_the_bridges() -> None:

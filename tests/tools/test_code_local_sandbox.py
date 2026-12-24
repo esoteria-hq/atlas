@@ -426,3 +426,107 @@ def test_sandboxed_uv_run_pytest_succeeds_in_repo_and_worktree_without_venv(
             check=False,
             capture_output=True,
         )
+
+
+def _init_repo_with_worktree(tmp_path: Path) -> tuple[Path, Path]:
+    main_repo = tmp_path / "main-repo"
+    main_repo.mkdir()
+    subprocess.run(["git", "init", "-b", "main"], cwd=main_repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=main_repo, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=main_repo, check=True)
+    (main_repo / "app.py").write_text("x = 1\n")
+    subprocess.run(["git", "add", "."], cwd=main_repo, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=main_repo, check=True, capture_output=True)
+    worktree = tmp_path / ".atlas-worktrees" / "main-repo-feat"
+    worktree.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["git", "-C", str(main_repo), "worktree", "add", "-b", "feat/x", str(worktree)],
+        check=True,
+        capture_output=True,
+    )
+    return main_repo, worktree
+
+
+def test_build_shell_invocation_binds_worktree_git_common_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    main_repo, worktree = _init_repo_with_worktree(tmp_path)
+    common_dir = (main_repo / ".git").resolve()
+
+    def ok_run(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(cmd, returncode=0, stdout=b"", stderr=b"")
+
+    reset_sandbox_probe_cache()
+    monkeypatch.setattr(code_local_sandbox.sys, "platform", "linux")
+    monkeypatch.setattr(code_local_sandbox.shutil, "which", _which_bwrap)
+    monkeypatch.setattr(code_local_sandbox.subprocess, "run", ok_run)
+    linux_plan = build_shell_invocation(worktree, worktree, "git status", unsandboxed=False)
+    assert linux_plan.backend == "bwrap"
+    assert ("--bind", str(common_dir), str(common_dir)) in zip(
+        linux_plan.argv, linux_plan.argv[1:], linux_plan.argv[2:], strict=False
+    )
+    assert str(main_repo) not in linux_plan.argv
+
+    monkeypatch.setattr(code_local_sandbox.sys, "platform", "darwin")
+    monkeypatch.setattr(code_local_sandbox.shutil, "which", _which_seatbelt)
+    mac_plan = build_shell_invocation(worktree, worktree, "git status", unsandboxed=False)
+    assert mac_plan.backend == "seatbelt"
+    assert f'(subpath "{common_dir}")' in mac_plan.argv[2]
+    assert f'(subpath "{main_repo}")' not in mac_plan.argv[2]
+
+    # Non-git .git pointer file must never be bound writable.
+    fake_root = tmp_path / "fake-root"
+    fake_target = tmp_path / "not-a-git-dir"
+    fake_root.mkdir()
+    fake_target.mkdir()
+    (fake_root / ".git").write_text(f"gitdir: {fake_target}\n")
+    monkeypatch.setattr(code_local_sandbox.sys, "platform", "linux")
+    monkeypatch.setattr(code_local_sandbox.shutil, "which", _which_bwrap)
+    fake_plan = build_shell_invocation(fake_root, fake_root, "ls", unsandboxed=False)
+    assert str(fake_target) not in fake_plan.argv
+    reset_sandbox_probe_cache()
+
+
+def test_real_sandbox_commits_in_worktree_while_keeping_main_checkout_readonly(
+    tmp_path: Path,
+) -> None:
+    reset_sandbox_probe_cache()
+    main_repo, worktree = _init_repo_with_worktree(tmp_path)
+    probe = build_shell_invocation(worktree, worktree, "true", unsandboxed=False)
+    if not probe.sandboxed:
+        pytest.skip("No OS sandbox available on this runner")
+
+    (worktree / "app.py").write_text("x = 2\n")
+    commit_plan = build_shell_invocation(
+        worktree,
+        worktree,
+        "git add app.py && git commit -m 'update x'",
+        unsandboxed=False,
+    )
+    res = subprocess.run(
+        commit_plan.argv,
+        cwd=worktree,
+        env=commit_plan.env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"stdout={res.stdout}\nstderr={res.stderr}"
+
+    # Main checkout working tree must remain strictly read-only.
+    escape_plan = build_shell_invocation(
+        worktree,
+        worktree,
+        f"echo hacked > {main_repo / 'app.py'}",
+        unsandboxed=False,
+    )
+    escape_res = subprocess.run(
+        escape_plan.argv,
+        cwd=worktree,
+        env=escape_plan.env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert escape_res.returncode != 0
+    assert (main_repo / "app.py").read_text() == "x = 1\n"

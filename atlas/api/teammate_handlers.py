@@ -135,6 +135,7 @@ def _view(
         skill_count=metrics.skill_counts.get(member.id, 0),
         template_slug=member.template_slug,
         working=status.working or (live is not None and live.running),
+        coding_count=status.coding_count,
         waiting_count=status.waiting_count,
         last_activity_at=status.last_activity_at,
     )
