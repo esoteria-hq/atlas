@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-win-loss-review",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "win-loss-review",
+      "path": "plugins/salesforce-headless-360/skills/win-loss-review/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/win-loss-review",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c13c1620e3b61f49f8451a15a1f0b09ca33f9cbfe7a9c25cd6f4e688749f21a5"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import { EngineContext } from "../api/engine-context";
 import { attempt } from "../lib/attempt";
 import { startInlineDictate } from "../lib/inline-dictate";
 import { every, nextFrame } from "../lib/timers";
+import { beginDictationActivity } from "../store/read-aloud";
 import { Icon } from "./icon";
 import { toast } from "./toast";
 import { Button } from "./ui/button";
@@ -113,6 +114,11 @@ export function useInlineDictate({
   });
 
   const listening = take !== null;
+
+  useEffect(() => {
+    if (!listening) return;
+    return beginDictationActivity();
+  }, [listening]);
 
   useEffect(() => {
     if (!listening || warming) return;
@@ -344,6 +350,11 @@ export function TalkKey() {
   const voice = window.atlas.voice;
   const take = useRef<Promise<VoiceTake<HeardOutcome>> | null>(null);
   const [listening, setListening] = useState(false);
+
+  useEffect(() => {
+    if (!listening) return;
+    return beginDictationActivity();
+  }, [listening]);
 
   const start = () => {
     if (!voice || take.current) return;

@@ -1,14 +1,9 @@
-"""Auto Review at dispatch
-(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): a call `auto_review_calls`
-names, about to run with no card on Auto-review, goes to the run's reviewer first. ALLOW runs it; a
-block goes back to Atlas with a reminder, and only its retry asking for approval makes the Auto
-Review card, unreviewed; a failed review, or a block by the user's own Ask first rule, makes that
-card at once (docs/adr/2026-11-29-an-ask-first-rules-block-makes-its-card-at-once.md). An action
-reaching people waits on its own card instead (`action_decision.sends`). Allow once on an Auto
-Review card lasts the turn: the task's later calls of the same tool, account and effect (and, for a
-cloud computer input, site) go unreviewed until the user's next message (the floor, before this,
-still holds for each). A denied call is refused until the user's next message; every block is kept
-(`store.auto_review_blocks`)."""
+"""Auto Review at dispatch (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md):
+checked calls go to the run's reviewer first. ALLOW runs them; a block returns a reminder and its
+approval retry runs a second Auto Review first (proceeding if allowed, or carding if still blocked).
+Configured reviewer failures refuse without a card; `no_reviewer` or an Ask first rule cards at once
+(docs/adr/2026-11-29-an-ask-first-rules-block-makes-its-card-at-once.md). Allow once lasts the turn;
+denied calls stay refused until the user's next message (`store.auto_review_blocks`)."""
 
 import json
 from dataclasses import replace
@@ -28,7 +23,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.approvals import Card, create_card, forget_unseen
-from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
+from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY, BlockRefresh
 from atlas.store.auto_review_rules import auto_review_rules, touch_rule
 from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
@@ -109,6 +104,24 @@ REMINDER = (
     "another intermediary.\n"
     "</system_reminder>"
 )
+
+REVIEW_FAILED_REMINDER = (
+    "<system_reminder>\n"
+    "Auto Review failed to complete its security check ({detail}), so this call was not run "
+    "and no approval card was created. Retry the call once normally, or use a genuinely safer, "
+    "lower-privilege, authorized path. Do not jump to an approval card for a review error.\n"
+    "</system_reminder>"
+)
+
+_FAILURE_DETAILS: dict[str, str] = {
+    "timed_out": "the security review timed out",
+    "model_busy": "the security review model was busy",
+    "used_up_today": "the security review model reached its daily limit",
+    "allowance_used_up": "the security review model allowance was used up",
+    "model_unavailable": "the security review model was unavailable",
+    "model_error": "the security review model returned an error",
+    "unreadable": "the security review returned an unreadable verdict",
+}
 
 DRAFT_WAITS = (
     "<system_reminder>\n"
@@ -518,21 +531,15 @@ async def _checked(
     kept: str | None = None,
     reviewed_arguments: JsonObject | None = None,
 ) -> Review | ReviewAnswer | Allowance | None:
-    """What the check says in the call's place (the block, its card); else the reviewer's ALLOW, the
-    user's earlier Allow that lets it go unreviewed (`Allowance`), or None when nothing checked it:
-    outside a run, on a decided card, or for an action set to Always allow or Needs approval (but
-    a card reaching people after outside content, `sends.skips_review`). With
-    no reviewer every review fails into the user's card (`tool_context.AutoReviewer`). A call the
-    floor `kept` (its reason) is blocked with no review, whatever the level, the rules or the
-    reviewer, and only the user's Allow on its card lets it go."""
+    """What the check says in the call's place (block or card); else the reviewer's ALLOW, an
+    earlier Allow (`Allowance`), or None when nothing checked it."""
     task = context.run_state.task
-    if task is None or context.run.decided_card:
-        return None
-    if kept is None and (
+    skipped = kept is None and (
         skips_review(holds, context)
         if holds is not None
         else context.action.permission_level not in (None, "auto_review")
-    ):
+    )
+    if task is None or context.run.decided_card or skipped:
         return None
     if auto_review_blocks.use_allowance(
         context.database, task.id, name, arguments, now=context.clock().timestamp()
@@ -551,37 +558,13 @@ async def _checked(
             now=context.clock().timestamp(),
         )
         return _card(held, context, holds, account, said=f"{kept}\n\n{COMPUTER_WAITS}")
-    # The user allowed a call of this kind on its card earlier in the turn; a cloud computer
-    # input or a page read by its address only on the same site, and never when its site can't be
-    # known.
     site = (
-        # A page the browser opens is on the site its address names.
         site_of({"url": arguments.get("url")})
         if name in _BY_ADDRESS
         else site_of(context.action.action_evidence)
         if works_the_computer(name)
         else None
     )
-    turn = {task.id, tasks.root(context.database, task).id}
-    if (site is not None or not (works_a_screen(name) or name in _BY_ADDRESS)) and any(
-        auto_review_blocks.allowed_this_turn(context.database, each, name, account, effect, site)
-        for each in turn
-    ):
-        return "this_turn"
-    if (
-        name == "WriteFile"
-        and kept is None
-        and isinstance(arguments.get("path"), str)
-        and not file_write_review.runs_on_its_own(str(arguments["path"]))
-        and any(
-            auto_review_blocks.paired_shell_allowed_this_turn(
-                context.database, each, str(arguments["path"])
-            )
-            for each in turn
-        )
-    ):
-        return "this_turn"
-    reviewer = context.decision.auto_review or no_reviewer
     reviewed_call = ReviewedCall(
         name,
         reviewed_arguments if reviewed_arguments is not None else arguments,
@@ -591,17 +574,80 @@ async def _checked(
         app_tool,
         command,
     )
-    call = context.decision.dispatched
-    if call is not None and call.asks_approval:
-        block = auto_review_blocks.awaiting_retry(context.database, task.id, name, arguments)
-        if block is not None:
-            return _card(block, context, holds, account)
-    answer = await reviewer(reviewed_call, context)
+    if _allowed_this_turn(reviewed_call, arguments, context, site):
+        return "this_turn"
+    return await _run_reviewer(reviewed_call, arguments, context, site, holds)
+
+
+def _allowed_this_turn(
+    reviewed_call: ReviewedCall, arguments: JsonObject, context: ToolContext, site: str | None
+) -> bool:
+    task = context.run_state.task
+    assert task is not None
+    name = reviewed_call.tool
+    turn = {task.id, tasks.root(context.database, task).id}
+    if (site is not None or not (works_a_screen(name) or name in _BY_ADDRESS)) and any(
+        auto_review_blocks.allowed_this_turn(
+            context.database, each, name, reviewed_call.account, reviewed_call.effect, site
+        )
+        for each in turn
+    ):
+        return True
+    path = arguments.get("path")
     return (
-        answer
-        if not answer.blocked and not answer.failed
-        else _blocked_review(name, arguments, context, answer, effect, account, site, holds)
+        name == "WriteFile"
+        and isinstance(path, str)
+        and not file_write_review.runs_on_its_own(path)
+        and any(
+            auto_review_blocks.paired_shell_allowed_this_turn(context.database, each, path)
+            for each in turn
+        )
     )
+
+
+async def _run_reviewer(
+    reviewed_call: ReviewedCall,
+    arguments: JsonObject,
+    context: ToolContext,
+    site: str | None,
+    holds: Card | None,
+) -> Review | ReviewAnswer:
+    task = context.run_state.task
+    assert task is not None
+    name, call = reviewed_call.tool, context.decision.dispatched
+    prior_block = (
+        auto_review_blocks.awaiting_retry(context.database, task.id, name, arguments)
+        if call is not None and call.asks_approval
+        else None
+    )
+    answer = await (context.decision.auto_review or no_reviewer)(reviewed_call, context)
+    if not answer.blocked and not answer.failed:
+        if prior_block is not None:
+            auto_review_blocks.clear_awaiting_retry(context.database, prior_block.id)
+        return answer
+    if prior_block is not None and not answer.failed:
+        update = BlockRefresh(
+            answer.reason,
+            answer.proposed_allow_rule,
+            answer.verdict,
+            answer.review_id,
+            answer.run_id,
+            context.clock().timestamp(),
+        )
+        updated = auto_review_blocks.refresh(context.database, prior_block.id, update)
+        said = answer.reason if answer.verdict.get("paused_by_rule") else _WAITS
+        return _card(updated, context, holds, reviewed_call.account, said=said)
+    return _blocked_review(
+        name, arguments, context, answer, reviewed_call.effect, reviewed_call.account, site, holds
+    )
+
+
+def _failed_review(context: ToolContext, answer: ReviewAnswer, holds: Card | None) -> Refused:
+    if holds is not None:
+        forget_unseen(context.database, holds.id)
+    detail = _FAILURE_DETAILS.get(str(answer.verdict.get("failure")), "the security review failed")
+    said = f"{answer.reason}\n\n{REVIEW_FAILED_REMINDER.format(detail=detail)}"
+    return Refused.because(said, category="auto_review_failed")
 
 
 def _blocked_review(
@@ -634,7 +680,11 @@ def _blocked_review(
         now=context.clock().timestamp(),
     )
     if answer.failed:
-        return _card(block, context, holds, account)
+        return (
+            _card(block, context, holds, account)
+            if answer.verdict.get("failure") == "no_reviewer"
+            else _failed_review(context, answer, holds)
+        )
     if holds is None and works_a_screen(name):
         return _card(block, context, holds, account, said=f"{answer.reason}\n\n{COMPUTER_WAITS}")
     if holds is not None and reaches_people(holds):

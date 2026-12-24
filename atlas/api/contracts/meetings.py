@@ -312,6 +312,18 @@ class UnbackedLine(Wire):
 
 
 type WriteUpVerdict = Literal["up", "down"]
+type VisualMediaType = Literal["image/png", "image/jpeg", "image/webp"]
+
+
+class MeetingVisual(Wire):
+    """A shared-screen visual kept with the meeting's write-up."""
+
+    tag: str
+    at_sec: float
+    caption: str
+    media_type: VisualMediaType
+    width: int = 0
+    height: int = 0
 
 
 class WriteUpParts(Wire):
@@ -337,6 +349,10 @@ class WriteUpParts(Wire):
             "the meeting holds nothing worth finding, null for a write-up read before Atlas "
             "wrote them."
         ),
+    )
+    visuals: list[MeetingVisual] = Field(
+        default_factory=lambda: list[MeetingVisual](),
+        description="Shared-screen visuals kept with the write-up, in timestamp order.",
     )
 
 
@@ -442,6 +458,27 @@ class MeetingHistoryResult(Wire):
 
 class RecordingUploadResult(Wire):
     recording_id: str
+    stored: bool
+
+
+class RecordingVisualParams(Wire):
+    recording_id: UUID
+    tag: str = Field(pattern=r"^S[1-9]\d{0,4}$")
+
+
+class RecordingVisualResult(Wire):
+    tag: str
+    at_sec: float
+    caption: str
+    media_type: VisualMediaType
+    data: str
+    width: int = 0
+    height: int = 0
+
+
+class RecordingVisualUploadResult(Wire):
+    recording_id: str
+    tag: str
     stored: bool
 
 

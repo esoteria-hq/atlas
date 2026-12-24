@@ -117,7 +117,7 @@ def test_a_blocked_run_now_waits_on_its_card_whose_allow_has_the_run_make_it_aga
 ) -> None:
     routine = _tip(rpc)
     run_now = {"id": routine["id"], "action": "run"}
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     fake_openai.reply(ToolCall("UpdateRoutine", run_now, call_id="call-1"))
     fake_openai.reply(
         ToolCall(

@@ -342,6 +342,7 @@ TABLES: dict[str, Fate] = {
         "briefs",
         "write_up_parts",
         "meeting_promises",
+        "meeting_visuals",
     ),
     **_all(
         _FILES,

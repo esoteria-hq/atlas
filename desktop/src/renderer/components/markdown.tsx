@@ -2,9 +2,11 @@
 // supercharged tables, and KaTeX math: no raw HTML, no images, links open outside the app.
 import "katex/dist/katex.min.css";
 import { memo, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { parseSkillHref } from "../lib/skill-links";
 import { mathRehypePlugin, mathRemarkPlugin, prepareMathMarkdown } from "../lib/markdown-math";
+import { Icon } from "./icon";
 import { MarkdownCodeBlock, MarkdownStreamingContext } from "./markdown-code";
 import { MarkdownTable } from "./markdown-table";
 
@@ -38,15 +40,59 @@ function isBareUrlLabel(href: string, children: ReactNode): boolean {
   );
 }
 
+function transformMarkdownUrl(url: string): string {
+  if (parseSkillHref(url)) return url;
+  return defaultUrlTransform(url);
+}
+
+function plainChildrenLabel(children: ReactNode): string {
+  if (typeof children === "string") return children;
+  if (typeof children === "number") return String(children);
+  if (Array.isArray(children)) return children.map(plainChildrenLabel).join("");
+  return "";
+}
+
+const SKILL_PILL_CLASS =
+  "inline-flex max-w-full items-center gap-1 rounded-full bg-paper-2 px-2.5 py-0.5 align-baseline text-meta font-medium text-ink no-underline shadow-line transition-colors duration-150";
+
+type OpenSkill = (target: { id: string; label: string }) => void;
+
 function Outside({
   href,
   children,
   linkTitle,
+  onOpenSkill,
 }: {
   href?: string | undefined;
   children?: ReactNode;
   linkTitle?: ((href: string) => string | undefined) | undefined;
+  onOpenSkill?: OpenSkill | undefined;
 }) {
+  const skill = parseSkillHref(href);
+  if (skill) {
+    const label = plainChildrenLabel(children).trim() || skill.id;
+    if (!onOpenSkill) {
+      return (
+        <span data-skill-pill="" data-skill-id={skill.id} className={SKILL_PILL_CLASS}>
+          <Icon name="spark" size="xs" className="text-ink-3" />
+          <span className="truncate">{children}</span>
+        </span>
+      );
+    }
+    return (
+      <button
+        type="button"
+        data-raw="chip"
+        data-skill-pill=""
+        data-skill-id={skill.id}
+        onClick={() => onOpenSkill({ id: skill.id, label })}
+        className={`${SKILL_PILL_CLASS} cursor-pointer hover:bg-paper-3 hover:shadow-edge`}
+      >
+        <Icon name="spark" size="xs" className="text-ink-3" />
+        <span className="truncate">{children}</span>
+      </button>
+    );
+  }
   if (href?.startsWith(PLACE_LINK) || (href && !LEAVES.test(href))) return <>{children}</>;
   if (!href) return <>{children} (link unavailable)</>;
   const resolved = linkTitle && isBareUrlLabel(href, children) ? linkTitle(href) : undefined;
@@ -90,6 +136,7 @@ export const Markdown = memo(function Markdown({
   variant = "answer",
   follow,
   linkTitle,
+  onOpenSkill,
   inner = false,
   streaming = false,
 }: {
@@ -105,15 +152,25 @@ export const Markdown = memo(function Markdown({
   follow?: Follow | undefined;
   /** Resolved title for a bare external URL, leaving explicit markdown labels untouched. */
   linkTitle?: ((href: string) => string | undefined) | undefined;
+  /** Opens a read-only skill preview when the user clicks an `atlas-skill:` or
+   * `sand-workflow:` pill. */
+  onOpenSkill?: OpenSkill | undefined;
   /** True while this markdown is actively receiving streamed deltas. */
   streaming?: boolean | undefined;
 }) {
   const base = inner ? { ...COMPONENTS, ...STEPPED } : COMPONENTS;
   const components: Components =
-    follow || linkTitle
+    follow || linkTitle || onOpenSkill
       ? {
           ...base,
           a: ({ href, children }) => {
+            if (parseSkillHref(href)) {
+              return (
+                <Outside href={href} onOpenSkill={onOpenSkill}>
+                  {children}
+                </Outside>
+              );
+            }
             const go = href && follow ? follow(href) : null;
             if (!go) {
               return (
@@ -142,6 +199,7 @@ export const Markdown = memo(function Markdown({
         <ReactMarkdown
           remarkPlugins={REMARK_PLUGINS}
           rehypePlugins={REHYPE_PLUGINS}
+          urlTransform={transformMarkdownUrl}
           components={components}
           skipHtml
         >

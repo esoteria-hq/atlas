@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-event-invite-list",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "event-invite-list",
+      "path": "plugins/salesforce-headless-360/skills/event-invite-list/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/event-invite-list",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0f2dc0ddbb69d7ffb55f98f597c5f26315ac48febdcc9363c9daf7e052678d36"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

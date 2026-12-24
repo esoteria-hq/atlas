@@ -153,14 +153,56 @@ def held_by_floor(
 def awaiting_retry(
     database: sqlite3.Connection, task_id: str, tool: str, arguments: JsonObject
 ) -> Block | None:
-    """The task's latest block of exactly this call with no card yet; None when the call changed
-    since."""
+    """The task's latest real block of exactly this call with no card yet and not cleared by a
+    passing second review; None when the call changed since."""
     return _find(
         database,
         f"task_id = ? AND tool IN {_NAMED} AND arguments = ? AND card_id IS NULL"
+        " AND review_failed = 0 AND COALESCE(json_extract(verdict, '$.retry_cleared'), 0) = 0"
         " ORDER BY created_at DESC, rowid DESC",
         (task_id, _names(tool), canonical(arguments)),
     )
+
+
+def clear_awaiting_retry(database: sqlite3.Connection, block_id: str) -> None:
+    """Mark an uncarded block as resolved after a retry's second review allowed the call."""
+    with transaction(database):
+        database.execute(
+            "UPDATE auto_review_blocks SET verdict = json_set(verdict, '$.retry_cleared', 1)"
+            " WHERE id = ? AND card_id IS NULL",
+            (block_id,),
+        )
+
+
+@dataclass(frozen=True)
+class BlockRefresh:
+    reason: str
+    proposed_allow_rule: str | None
+    verdict: JsonObject
+    review_id: str
+    run_id: str | None
+    now: float
+
+
+def refresh(database: sqlite3.Connection, block_id: str, update: BlockRefresh) -> Block:
+    """Update an uncarded block with the latest retry review's block details before carding it."""
+    with transaction(database):
+        database.execute(
+            "UPDATE auto_review_blocks SET reason = ?, proposed_allow_rule = ?, verdict = ?,"
+            " review_failed = 0, review_id = ?, run_id = ?, created_at = ? WHERE id = ?",
+            (
+                update.reason,
+                update.proposed_allow_rule,
+                json.dumps(update.verdict, ensure_ascii=False),
+                update.review_id,
+                update.run_id,
+                update.now,
+                block_id,
+            ),
+        )
+    found = _find(database, "id = ?", (block_id,))
+    assert found is not None
+    return found
 
 
 def blocked_before(

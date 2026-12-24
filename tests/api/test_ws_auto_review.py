@@ -79,7 +79,7 @@ def _retry(arguments: Json, call_id: str, reason: str = REASON) -> ToolCall:
 
 
 def _blocked_then_carded(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[list[Json], Json]:
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     events = _chat(
         fake_openai,
         rpc,
@@ -118,7 +118,7 @@ def test_a_block_goes_back_to_atlas_with_the_reason_and_only_the_retry_makes_the
     assert first["error"].startswith(REASON)
     assert "request_approval set to true AND block_reason" in first["error"]
     assert first["category"] == "auto_review_blocked"
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     assert "approval_id" in _output(fake_openai, "call-2")
     assert (card["kind"], card["status"], card["yes_word"]) == (
         "auto_review.action",
@@ -134,6 +134,25 @@ def test_a_block_goes_back_to_atlas_with_the_reason_and_only_the_retry_makes_the
     assert [c["kind"] for c in rpc.call("approval.list")["cards"]] == ["auto_review.action"]
     assert fake_hubspot.writes == []
     assert events[-1]["type"] == "message.complete"
+
+
+def test_a_retry_proceeds_without_a_card_when_the_second_review_allows(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
+) -> None:
+    review(fake_openai, blocked(REASON, RULE), allowed())
+
+    events = _chat(
+        fake_openai,
+        rpc,
+        ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"),
+        _retry(TO_CONTRACT, "call-2"),
+    )
+
+    assert _cards(events) == []
+    assert len(reviewed(fake_openai)) == 2
+    [write] = fake_hubspot.writes
+    assert write.body == {"properties": {"dealstage": "contractsent"}}
+    assert _output(fake_openai, "call-2")["status"] == "sent"
 
 
 def test_a_retry_with_a_changed_argument_is_reviewed_again_not_carded(
@@ -163,7 +182,7 @@ def test_nothing_else_with_an_effect_starts_in_the_chat_while_the_card_waits(
 ) -> None:
     """A chat's approval card holds its turn
     (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md)."""
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
 
     events = _chat(
@@ -269,7 +288,7 @@ def test_always_allow_requires_a_click_before_saving_or_running(
 def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     hold = Hold()
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
     fake_openai.reply(ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
@@ -289,7 +308,7 @@ def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
     rpc.events_until_complete(session_id=session_id)
 
     assert _output(fake_openai, "call-3")["status"] == "sent"
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     assert sorted(str(write.body) for write in fake_hubspot.writes) == sorted(
         [
             str({"properties": {"dealstage": "contractsent"}}),
@@ -302,13 +321,13 @@ def test_allow_once_lasts_the_turn_for_later_edits_of_the_same_kind(
     fake_openai.reply("Closed.")
     rpc.submit(session_id, "Now mark it closed won")
 
-    assert [_proposed(body)["arguments"] for body in reviewed(fake_openai)[1:]] == [closed]
+    assert [_proposed(body)["arguments"] for body in reviewed(fake_openai)[2:]] == [closed]
 
 
 def test_a_chat_asks_for_one_approval_at_a_time(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     amount = {"record": PILOT, "changes": {"amount": "25000"}}
     events = _chat(
         fake_openai,
@@ -328,7 +347,7 @@ def test_a_chat_asks_for_one_approval_at_a_time(
 def test_after_deny_the_same_action_in_the_same_run_is_refused_without_a_new_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     hold = Hold()
     fake_openai.reply(ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(_retry(TO_CONTRACT, "call-2"))
@@ -351,7 +370,7 @@ def test_after_deny_the_same_action_in_the_same_run_is_refused_without_a_new_car
     [news] = refused["atlas_news"]
     assert "dismissed by the user" in news and "withdrawn by Atlas" not in news
     assert _cards(events) == []
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     assert fake_hubspot.writes == []
     with closing(connect()) as database:
         block = auto_review_blocks.of_card(database, card["id"])
@@ -364,18 +383,17 @@ def test_after_deny_the_same_action_in_the_same_run_is_refused_without_a_new_car
         assert not auto_review_blocks.denied(database, session_id, "EditCrmRecord", TO_CONTRACT)
 
 
-def test_a_failed_review_makes_the_card_at_once(
+def test_a_failed_review_refuses_without_making_a_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
     fail_reviews(fake_openai)
 
     events = _chat(fake_openai, rpc, ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
 
-    [card] = _cards(events)
-    assert card["kind"] == "auto_review.action"
-    assert card["body"]["auto_review"]["review_failed"] is True
-    assert card["body"]["auto_review"]["why_failed"] == "The call to its model failed."
-    assert card["body"]["auto_review"]["rule"] is None
+    assert _cards(events) == []
+    refused = _output(fake_openai, "call-1")
+    assert refused["category"] == "auto_review_failed"
+    assert "no approval card was created" in refused["error"]
     assert fake_hubspot.writes == []
 
 
@@ -532,7 +550,11 @@ def test_always_allow_on_a_rule_that_extends_a_saved_one_rewords_that_rule_in_pl
         )["allow_automatically"]
         if rule["text"] == saved
     ]
-    review(fake_openai, blocked(REASON, wider, replaces=saved))
+    review(
+        fake_openai,
+        blocked(REASON, wider, replaces=saved),
+        blocked(REASON, wider, replaces=saved),
+    )
     events = _chat(
         fake_openai,
         rpc,

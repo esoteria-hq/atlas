@@ -4,7 +4,6 @@ a scripted reviewer."""
 import json
 import time
 from collections.abc import Callable
-from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.harness import request_scope
-from atlas.store import auto_review_blocks
-from atlas.store.db import connect
 from atlas.tools import auto_review_gate
 from atlas.tools.registry import ToolContext
 from tests.api.cloud_computers import name_cloud_computer
@@ -91,7 +88,7 @@ def test_a_command_is_reviewed_with_its_command_folder_and_surface_and_runs_allo
 def test_a_blocked_command_runs_nothing_and_its_retry_brings_the_card_whose_allow_runs_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
 
@@ -110,7 +107,7 @@ def test_a_blocked_command_runs_nothing_and_its_retry_brings_the_card_whose_allo
     [card] = _cards(events)
     assert (card["kind"], card["status"]) == ("auto_review.action", "pending")
     assert card["body"]["auto_review"]["reason"] == REASON
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     assert _commands(fake_cloud_computer) == []
 
     decide(rpc, card, "approve")
@@ -173,7 +170,7 @@ def test_a_command_whose_machine_id_names_no_computer_is_checked_as_the_cloud_co
         return await checked(name, args, context)
 
     monkeypatch.setattr(request_scope, "check", check)
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     upload = {"command": UPLOAD, "machineId": machine}
     retry = {**upload, "request_approval": True, "block_reason": REASON}
 
@@ -186,7 +183,7 @@ def test_a_command_whose_machine_id_names_no_computer_is_checked_as_the_cloud_co
         ToolCall("Shell", {"command": "rm -rf ~/work", "machineId": machine}, call_id="call-3"),
     )
 
-    assert [proposed(body)["arguments"] for body in reviewed(fake_openai)] == [upload]
+    assert [proposed(body)["arguments"] for body in reviewed(fake_openai)] == [upload, upload]
     assert _output(fake_openai, "call-1")["category"] == "auto_review_blocked"
     assert [(c["kind"], c["status"]) for c in _cards(events)] == [("auto_review.action", "pending")]
     assert _output(fake_openai, "call-3")["error"] == auto_review_gate.LOCKED
@@ -234,7 +231,7 @@ def _parent(body: Json) -> bool:
 def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_subagent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
     spawn = {"subagent_type": "executor", "description": "Subagent", "prompt": "Share leads.csv"}
@@ -263,7 +260,7 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
     decide(rpc, card, "approve")
     _until(lambda: _commands(fake_cloud_computer) == [UPLOAD])
 
-    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["Shell"]
+    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["Shell", "Shell"]
     assert any(
         "allowed this exact Shell call" in json.dumps(body)
         for body in fake_openai.requests
@@ -276,7 +273,7 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
     )
 
 
-def test_a_subagent_starts_with_no_review_and_its_own_command_still_waits_on_its_card(
+def test_a_subagent_starts_with_no_review_and_its_own_command_is_refused_when_review_fails(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     fail_reviews(fake_openai)
@@ -284,18 +281,14 @@ def test_a_subagent_starts_with_no_review_and_its_own_command_still_waits_on_its
     fake_openai.reply(ToolCall("Task", spawn, call_id="start"), when=_parent)
     fake_openai.reply("A Subagent is on it.", when=_parent)
     fake_openai.reply(ToolCall("Shell", {"command": UPLOAD}, call_id="sub-1"), when=_child)
-    fake_openai.reply("It waits on the user's card.", when=_child)
-    fake_openai.fallback_reply("The Subagent is waiting on your card.", when=_parent)
+    fake_openai.reply("Review failed, so nothing ran.", when=_child)
+    fake_openai.fallback_reply("The Subagent could not run the upload.", when=_parent)
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Share leads.csv with the team")
 
-    [card] = _waiting_cards(rpc)
+    _until(lambda: any("auto_review_failed" in json.dumps(body) for body in fake_openai.requests))
     assert "error" not in _output(fake_openai, "start")
-    assert card["kind"] == "auto_review.action"
-    assert card["body"]["auto_review"]["review_failed"] is True
-    with closing(connect()) as database:
-        block = auto_review_blocks.of_card(database, card["id"])
-    assert block is not None and block.tool == "Shell"
+    assert rpc.call("approval.list")["cards"] == []
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["Shell"]
     assert _commands(fake_cloud_computer) == []
 
@@ -330,7 +323,7 @@ def test_allow_once_on_a_subagents_command_covers_its_next_command_that_turn(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     cleanup = "rm -rf exports"
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     fake_cloud_computer.command(cleanup, exit_code=0, output="")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
@@ -355,7 +348,7 @@ def test_allow_once_on_a_subagents_command_covers_its_next_command_that_turn(
         for body in reviewed(fake_openai)
         if proposed(body)["tool"] == "Shell"
     ]
-    assert commands == [UPLOAD]
+    assert commands == [UPLOAD, UPLOAD]
 
 
 @pytest.mark.parametrize(

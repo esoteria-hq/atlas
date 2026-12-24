@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-lead-triage",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "lead-triage",
+      "path": "plugins/salesforce-headless-360/skills/lead-triage/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/lead-triage",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5eb8f5d0b8afada2ee8559aca92551ed7edd85939c82a19a4f1774de4338f0e5"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

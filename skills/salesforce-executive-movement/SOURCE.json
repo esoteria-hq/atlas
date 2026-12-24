@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-executive-movement",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "executive-movement",
+      "path": "plugins/salesforce-headless-360/skills/executive-movement/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/executive-movement",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "61400d0c39bc088b20155f556de3d8eb807fb251293709b64307266c3cecdd7f"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

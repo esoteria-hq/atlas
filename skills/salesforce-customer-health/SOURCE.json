@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-customer-health",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "customer-health",
+      "path": "plugins/salesforce-headless-360/skills/customer-health/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/customer-health",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "82e74d9558f6173d95be83f2a24c6cc366ab017dc303fd03cc3137c0e39a0deb"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

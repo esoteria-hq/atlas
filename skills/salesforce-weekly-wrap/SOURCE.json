@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-weekly-wrap",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "weekly-wrap",
+      "path": "plugins/salesforce-headless-360/skills/weekly-wrap/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/weekly-wrap",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "34c930daa8dbb6f3cd027c960e1b795037cb2557ba6d68d1311c58ed950839f9"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

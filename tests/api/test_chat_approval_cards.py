@@ -49,7 +49,7 @@ def hubspot(fake_hubspot: FakeHubSpot) -> str:
 
 
 def _carded(fake_openai: FakeOpenAI, rpc: Rpc, *more: ToolCall) -> tuple[str, Json, list[Json]]:
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     fake_openai.reply(ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(
         ToolCall(
@@ -260,7 +260,7 @@ def test_allow_once_comes_back_to_atlas_as_the_actions_result_and_it_replies(
 def test_allow_on_a_card_with_no_always_allow_names_the_key_the_card_showed(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot
 ) -> None:
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     fake_openai.reply(ToolCall("crm_change", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(
         ToolCall(
@@ -339,7 +339,7 @@ def test_a_message_sent_while_the_turn_still_runs_cancels_the_waiting_approval_c
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot, handed: Handed
 ) -> None:
     hold = Hold()
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     fake_openai.reply(ToolCall("crm_change", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(
         ToolCall(
@@ -415,7 +415,7 @@ def test_a_card_raised_with_nobody_waiting_expires_after_30_minutes(
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Email Priya the contract.")
     draft = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
-    review(fake_openai, blocked(REASON, RULE))
+    review(fake_openai, blocked(REASON, RULE), blocked(REASON, RULE))
     fake_openai.reply(ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(
         ToolCall(

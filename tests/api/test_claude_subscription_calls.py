@@ -231,6 +231,7 @@ def test_an_action_auto_review_blocks_on_claude_becomes_its_card(
     verdict = blocked(REASON, "Let Atlas set up its own work").arguments
     assert isinstance(verdict, dict)
     fake_claude.answer(json.dumps(verdict), when=reviewing)
+    fake_claude.answer(json.dumps(verdict), when=reviewing)
     retry = {**ROUTINE, "request_approval": True, "block_reason": REASON}
     fake_claude.turn(
         Step(Use("mcp__atlas__UpdateRoutine", ROUTINE, "toolu_first")),
@@ -243,7 +244,9 @@ def test_an_action_auto_review_blocks_on_claude_becomes_its_card(
 
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     assert (card["kind"], card["status"]) == ("auto_review.action", "pending")
-    [review] = [call for call in fake_claude.calls if reviewing(call)]
+    reviews = [call for call in fake_claude.calls if reviewing(call)]
+    assert len(reviews) == 2
+    review = reviews[0]
     assert review.options.output_format is not None
     assert "blocked_effect" in json.dumps(review.options.output_format["schema"])
     assert "UpdateRoutine" in review.prompt
@@ -251,18 +254,20 @@ def test_an_action_auto_review_blocks_on_claude_becomes_its_card(
     assert rpc.call("routine.list")["routines"] == []
 
 
-def test_a_review_claude_cant_answer_becomes_a_card(rpc: Rpc, fake_claude: FakeClaude) -> None:
+def test_a_review_claude_cant_answer_refuses_without_a_card(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
     fake_claude.answer(None, when=reviewing)
     fake_claude.turn(
         Step(Use("mcp__atlas__UpdateRoutine", ROUTINE, "toolu_first")),
-        Step(_said("It waits for your Allow.")),
+        Step(_said("The review failed, so nothing was saved.")),
     )
     session = rpc.call("session.create")["session_id"]
 
     events = rpc.submit(session, "Keep an eye on Acme's pricing")
 
-    [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert card["status"] == "pending"
+    assert [e for e in events if e["type"] == "approval.request"] == []
+    assert len([call for call in fake_claude.calls if reviewing(call)]) == 1
     assert rpc.call("routine.list")["routines"] == []
 
 

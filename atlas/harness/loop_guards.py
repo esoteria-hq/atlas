@@ -33,6 +33,7 @@ _CYCLE_HISTORY = 64
 _NAVIGATION_FAILURE_LIMIT = 2
 _READ_HEAVY_TOOLSETS = frozenset({"round", "rolodex_check", "rolodex_reading", "child", "tidy_up"})
 _READ_HEAVY_PROGRESS_CAP_LIMIT = 40
+_STUCK_CLICK_TOOLS = frozenset({"ClickElement", "ClickPoint"})
 
 
 def _stagnation_inputs() -> frozenset[str]:
@@ -125,6 +126,45 @@ def noted(output: str, note: str) -> str:
 
 
 @dataclass
+class StuckPageTracker:
+    """Tracks repeated identical clicks and reloads on an unchanged browser page."""
+
+    warn_after: int = 2
+    _clicks: dict[tuple[str, str], int] = field(default_factory=dict[tuple[str, str], int])
+    _reloads: int = 0
+    _loaded_url_signature: str | None = None
+
+    def reset(self, *, loaded_url_signature: str | None = None) -> None:
+        self._clicks.clear()
+        self._reloads = 0
+        self._loaded_url_signature = loaded_url_signature
+
+    def record_unchanged(self, name: str, signature: str) -> str:
+        """Record an unchanged browser action and return a stuck-page nudge when due."""
+        if name in _STUCK_CLICK_TOOLS:
+            key = (name, signature)
+            count = self._clicks.get(key, 0) + 1
+            self._clicks[key] = count
+            if count >= self.warn_after:
+                return (
+                    f"The page stayed unchanged after {count} identical clicks on the same target. "
+                    "Stop repeating the same click; inspect the page, try a different path or "
+                    "control, or report blocked."
+                )
+        elif name == "OpenUrl" or (name == "MoveInHistory" and signature == _REFRESH_SIGNATURE):
+            if name == "OpenUrl" and self._reloads == 0 and signature == self._loaded_url_signature:
+                self._reloads = 2
+            else:
+                self._reloads += 1
+            if self._reloads >= self.warn_after:
+                return (
+                    f"The page stayed unchanged after {self._reloads} reloads on the same page. "
+                    "Stop repeating the same reload; try a different path or report blocked."
+                )
+        return ""
+
+
+@dataclass
 class _Counts:
     """Hermes's ToolCallGuardrailController state, replayed from a Task's stored observations."""
 
@@ -145,6 +185,10 @@ class _Counts:
     browser_state: str | None = None
     unchanged_inputs: int = 0
     browser_refused: bool = False
+    stuck_page: StuckPageTracker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.stuck_page = StuckPageTracker(warn_after=self.policy.repeat_warn_after)
 
     def replay(self, observation: Observation) -> str:
         key = (observation.name, observation.signature)
@@ -250,9 +294,13 @@ class _Counts:
             if len(self.control_states) > 256:
                 self.control_states.pop(next(iter(self.control_states)))
         if changed:
-            self._browser_progress()
+            loaded_url = observation.signature if observation.name == "OpenUrl" else None
+            self._browser_progress(loaded_url_signature=loaded_url)
         elif observation.name in page_inputs():
             self.unchanged_inputs += 1
+            stuck_note = self.stuck_page.record_unchanged(observation.name, observation.signature)
+            if stuck_note:
+                return stuck_note, False
             if self.unchanged_inputs >= self.policy.repeat_warn_after:
                 return (
                     f"The observed page stayed unchanged after {self.unchanged_inputs} browser "
@@ -261,9 +309,10 @@ class _Counts:
                 ), False
         return "", changed
 
-    def _browser_progress(self) -> None:
+    def _browser_progress(self, *, loaded_url_signature: str | None = None) -> None:
         self.unchanged_inputs = 0
         self.browser_refused = False
+        self.stuck_page.reset(loaded_url_signature=loaded_url_signature)
         self.history.clear()
         self.no_progress.clear()
         self.refused = {entry for entry in self.refused if entry[1] not in browser_tools()}
@@ -304,8 +353,11 @@ class LoopGuard:
     _revision: str | None = None
     _counts: _Counts | None = None
     policy_tracker: LoopPolicyTracker = field(default_factory=LoopPolicyTracker)
+    _local_browser_state: str | None = field(default=None, init=False)
+    _local_stuck_page: StuckPageTracker = field(init=False)
 
     def __post_init__(self) -> None:
+        self._local_stuck_page = StuckPageTracker(warn_after=self.policy.repeat_warn_after)
         if (
             self.task is not None
             and self.task.toolset in _READ_HEAVY_TOOLSETS
@@ -322,6 +374,8 @@ class LoopGuard:
     def record_user_turn(self) -> None:
         """Reset 5-tier loop policy counters on a fresh user turn or direction."""
         self.policy_tracker.record_user_turn()
+        self._local_browser_state = None
+        self._local_stuck_page.reset()
 
     def record_assistant_message(self, *, has_tool_calls: bool) -> LoopVerdict:
         """Record a plain assistant message against the Tier 5 message-flood guard."""
@@ -397,29 +451,15 @@ class LoopGuard:
             )
         )
         if self.task is None or (name != "ListDownloads" and exempt(name, waited=waited)):
-            return policy_note
+            local_note = self._local_browser_after(name, arguments, output, ok=ok)
+            return local_note or policy_note
         counts = self._current()
         parsed = _parsed(output)
         result_hash = _hash(parsed)
         payload = cast(dict[str, object], parsed) if isinstance(parsed, dict) else {}
-        page = payload
-        if name == "ManageBrowserTabs" and isinstance(payload.get("page"), dict):
-            page = cast(dict[str, object], payload["page"])
-        state = (
-            page.get("browser_state")
-            if name in page_inputs() | {"ReadPageElements", "WaitForPage", "ManageBrowserTabs"}
-            else None
-        )
-        result = "browser:" + state if isinstance(state, str) and len(state) == 64 else result_hash
-        if result.startswith("browser:"):
-            control = control_fingerprint(page, asked.get("ref"))
-            if control:
-                result += ":" + control
-        if name == "ListDownloads":
-            progress = transfer_fingerprint(payload.get("downloads"))
-            result, changes = "download:" + progress, bool(progress)
-            if counts.download_state == result:
-                return ""
+        result, changes = _observed_result(name, asked, payload, result_hash, changes=changes)
+        if name == "ListDownloads" and counts.download_state == result:
+            return ""
         observation = Observation(
             name=name,
             signature=_signature(arguments),
@@ -431,6 +471,21 @@ class LoopGuard:
         repeats = counts.replay(observation)
         task_progress.observe(self.database, self.task, self._revision or "", observation)
         return repeats or policy_note
+
+    def _local_browser_after(self, name: str, arguments: str, output: str, *, ok: bool) -> str:
+        if self.task is not None or not ok:
+            return ""
+        parsed = _parsed(output)
+        payload = cast(dict[str, object], parsed) if isinstance(parsed, dict) else {}
+        state = _browser_state_of(name, payload)
+        if state is None:
+            return ""
+        if self._local_browser_state != state:
+            self._local_browser_state = state
+            loaded_url = _signature(arguments) if name == "OpenUrl" else None
+            self._local_stuck_page.reset(loaded_url_signature=loaded_url)
+            return ""
+        return self._local_stuck_page.record_unchanged(name, _signature(arguments))
 
     def _policy_after(
         self,
@@ -494,6 +549,38 @@ def _recovery_hint(tool: str, count: int) -> str:
     )
 
 
+def _page_of(name: str, payload: dict[str, object]) -> dict[str, object]:
+    if name == "ManageBrowserTabs" and isinstance(payload.get("page"), dict):
+        return cast(dict[str, object], payload["page"])
+    return payload
+
+
+def _browser_state_of(name: str, payload: dict[str, object]) -> str | None:
+    if name not in page_inputs() | {"ReadPageElements", "WaitForPage", "ManageBrowserTabs"}:
+        return None
+    state = _page_of(name, payload).get("browser_state")
+    return state if isinstance(state, str) and len(state) == 64 else None
+
+
+def _observed_result(
+    name: str,
+    asked: Mapping[str, Any],
+    payload: dict[str, object],
+    result_hash: str,
+    *,
+    changes: bool,
+) -> tuple[str, bool]:
+    if name == "ListDownloads":
+        progress = transfer_fingerprint(payload.get("downloads"))
+        return "download:" + progress, bool(progress)
+    state = _browser_state_of(name, payload)
+    if state is None:
+        return result_hash, changes
+    result = "browser:" + state
+    control = control_fingerprint(_page_of(name, payload), asked.get("ref"))
+    return (f"{result}:{control}" if control else result), changes
+
+
 def _ordinal(count: int) -> str:
     suffix = "th" if 11 <= count % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(count % 10, "th")
     return f"{count}{suffix}"
@@ -521,3 +608,6 @@ def _hash(value: object) -> str:
         value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
     )
     return hashlib.sha256(canonical.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+_REFRESH_SIGNATURE = _signature('{"action":"refresh"}')

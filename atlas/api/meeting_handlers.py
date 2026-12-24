@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import asdict
 from functools import partial
 from typing import TYPE_CHECKING
@@ -24,10 +27,13 @@ from atlas.api.contracts.meetings import (
     MeetingParams,
     MeetingPromise,
     MeetingRisk,
+    MeetingVisual,
     Recording,
     RecordingRegisterParams,
     RecordingRegisterResult,
     RecordingRenameParams,
+    RecordingVisualParams,
+    RecordingVisualResult,
     UnbackedLine,
     WriteUpParts,
 )
@@ -36,7 +42,7 @@ from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.reach import Using
 from atlas.integrations.errors import ProviderError
-from atlas.store import meetings, write_ups
+from atlas.store import meeting_visuals, meetings, write_ups
 from atlas.store.approvals import Card
 
 if TYPE_CHECKING:
@@ -107,16 +113,21 @@ async def meeting_get(connection: RpcConnection, params: MeetingParams) -> Meeti
         if record
         else None
     )
-    if view:
+    if view and record:
         database = connection.database
-        view.write_up = parts_view(database, write_ups.of_meeting(database, params.meeting_id))
+        kept_visuals = meeting_visuals.of_recording(database, record["id"], kept_only=True)
+        view.write_up = parts_view(
+            database, write_ups.of_meeting(database, params.meeting_id), kept_visuals
+        )
     return MeetingGetResult(
         meeting=fresh or calendar.with_recording(using(connection), saved), recording=view
     )
 
 
 def parts_view(
-    database: sqlite3.Connection, parts: write_ups.WriteUpParts | None
+    database: sqlite3.Connection,
+    parts: write_ups.WriteUpParts | None,
+    visuals: Sequence[meeting_visuals.MeetingVisual] = (),
 ) -> WriteUpParts | None:
     if parts is None:
         return None
@@ -144,6 +155,17 @@ def parts_view(
         verdict=parts.verdict,
         rewritten=parts.rewritten,
         moments=parts.moments,
+        visuals=[
+            MeetingVisual(
+                tag=v.tag,
+                at_sec=v.at_sec,
+                caption=v.caption,
+                media_type=v.media_type,
+                width=v.width,
+                height=v.height,
+            )
+            for v in visuals
+        ],
     )
 
 
@@ -194,6 +216,26 @@ async def recording_rename(
     return await meeting_get(connection, MeetingParams(meeting_id=meeting_id))
 
 
+async def _recording_visual(
+    connection: RpcConnection, params: RecordingVisualParams
+) -> RecordingVisualResult:
+    visual = meeting_visuals.get(connection.database, str(params.recording_id), params.tag)
+    if visual is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas cannot find this meeting visual.")
+    raw = await asyncio.to_thread(meeting_visuals.read_bytes, visual)
+    if raw is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas cannot find this meeting visual.")
+    return RecordingVisualResult(
+        tag=visual.tag,
+        at_sec=visual.at_sec,
+        caption=visual.caption,
+        media_type=visual.media_type,
+        data=base64.b64encode(raw).decode(),
+        width=visual.width,
+        height=visual.height,
+    )
+
+
 MEETING_ANSWERS = (
     rpc("calendar.select", calendar_select, "Choose one connected account's calendar."),
     rpc(
@@ -234,5 +276,10 @@ MEETING_ANSWERS = (
         "recording.register",
         recording_register,
         ("Register completed audio before its authenticated upload; a repeated id is idempotent."),
+    ),
+    rpc(
+        "recording.visual",
+        _recording_visual,
+        ("One shared-screen visual kept for a recording, as base64."),
     ),
 )

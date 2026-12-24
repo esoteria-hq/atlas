@@ -156,6 +156,7 @@ describe("a meeting's ask", () => {
     unconfirmed: [],
     theirs: [],
     unbacked: [],
+    visuals: [],
     turns: [],
     review: { read },
   });

@@ -65,6 +65,7 @@ const NATIVE_CATEGORY: Readonly<Record<string, Category>> = {
   bigquery: "data",
   snowflake: "data",
   google_analytics: "data",
+  google_search_console: "data",
   shopify: "marketing",
   google_ads: "marketing",
   meta_ads: "marketing",

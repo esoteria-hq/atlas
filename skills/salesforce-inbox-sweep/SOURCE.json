@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-inbox-sweep",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "inbox-sweep",
+      "path": "plugins/salesforce-headless-360/skills/inbox-sweep/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/inbox-sweep",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d15e685b3c0ec02521e0756fe626bc119862244faac7546d9560bba71426797b"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

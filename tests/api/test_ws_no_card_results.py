@@ -129,7 +129,7 @@ def test_a_blocked_send_waits_on_its_card_and_is_no_result_until_the_users_click
 def test_allow_once_on_an_auto_review_card_is_one_receipt_on_the_users_yes(
     fake_openai: FakeOpenAI, rpc: Rpc, hubspot: str, fake_hubspot: FakeHubSpot
 ) -> None:
-    review(fake_openai, blocked(REASON))
+    review(fake_openai, blocked(REASON), blocked(REASON))
     retry = ToolCall(
         "EditCrmRecord",
         {**TO_CONTRACT, "request_approval": True, "block_reason": REASON},

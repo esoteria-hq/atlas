@@ -735,6 +735,7 @@ _TASK_WORDS = {
     "FillBrowserForm": "fill form fields many several inputs checkboxes dropdowns at once",
     "RunBrowserCode": "script playwright loop rows each many pages repetitive extract automate",
     "Computer": "click type screenshot desktop app",
+    "BoxStatus": "cloud computer box status ready starting restoring health awake",
     "WebSearch": "search internet google look up news public",
     "WebFetch": "read page article url website",
     "ReadLinkedInProfile": "profile person",

@@ -121,7 +121,8 @@ def test_an_app_atlas_doesnt_know_names_those_it_does(fake_openai: FakeOpenAI, r
         " Apify, Bright Data, Microsoft Dataverse, AgentMail, Glean, Twilio,"
         " WhatsApp Business, Zoho CRM, Zoho Desk, Okta, Gusto, DocuSign, X,"
         " LinkedIn Publishing, Datadog, PagerDuty, AWS, BigQuery, Snowflake, Shopify,"
-        " Google Analytics, Google Ads, Meta Ads, Square, Instagram, Plaid, Mixpanel, Box, Zoom,"
+        " Google Analytics, Google Search Console, Google Ads, Meta Ads, Square, Instagram,"
+        " Plaid, Mixpanel, Box, Zoom,"
         " Workday, Apollo, Clay, HubSpot,"
         " Salesforce, Pipedrive, Instantly, GitHub."
     }

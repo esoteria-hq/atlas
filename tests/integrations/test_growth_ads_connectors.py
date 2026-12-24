@@ -24,6 +24,7 @@ def test_growth_connector_apps_export_order() -> None:
     assert tuple(app.id for app in GROWTH_CONNECTOR_APPS) == (
         "shopify",
         "google_analytics",
+        "google_search_console",
         "google_ads",
         "meta_ads",
     )

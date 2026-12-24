@@ -10,9 +10,7 @@ import type {
 import { reason } from "../../api";
 import { useChatExtras } from "../../api/chat-extras";
 import { planOfModel } from "../../api/plan-usage";
-import { Icon } from "../../components/icon";
 import { useToastFloor } from "../../components/toast";
-import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { appendMarkupPrompt } from "../../lib/image-markup";
@@ -35,6 +33,7 @@ import {
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { type ChatContextUsage, ComposerUsageRing } from "./ComposerUsageRing";
 import { type ComposerVoiceAction, SendKey } from "./composer-controls";
+import { PickedChip } from "./PickedChip";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
 import type { BoxHandle, BoxHandles } from "./box-handle";
@@ -58,6 +57,8 @@ import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
 import { QuoteChip } from "./QuoteChip";
 import { formatQuotedSend, type QuotedReply } from "./quote-reply";
+import { isSecurityKeyOtp } from "./security-key-otp";
+import { SecurityKeyConfirmModal } from "./SecurityKeyConfirmModal";
 import { useMentions } from "./use-mentions";
 import { focusFree } from "../shell/keep-place";
 
@@ -146,6 +147,7 @@ export function Composer({
     query: "",
     index: 0,
   });
+  const [pendingOtp, setPendingOtp] = useState<string | null>(null);
   const sendWithModEnter = useSendWithModEnter();
   const code = useCodeSessionControls(codeSession?.session_id ?? null, onDetachRepo);
   const screen = use(ScreenContext);
@@ -189,7 +191,12 @@ export function Composer({
     emojiMatch && emojiPick.query === emojiMatch.query
       ? Math.min(emojiPick.index, Math.max(0, emojiMatch.items.length - 1))
       : 0;
-  useEscapeStops(key, inTheBox, onStop, mentionOpen || emojiOpen || codeOpen);
+  useEscapeStops(
+    key,
+    inTheBox,
+    onStop,
+    mentionOpen || emojiOpen || codeOpen || pendingOtp !== null,
+  );
   const handOver = useHandOver(sessionId, onSendFiles);
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
@@ -295,14 +302,7 @@ export function Composer({
     fieldRef: field,
   });
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (handOver.busy) return;
-    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
-    if (!words.trim() && files.files.length === 0) {
-      field.current?.focus();
-      return;
-    }
+  const completeSubmit = async (words: string) => {
     const payload = quoted && words.trim() ? formatQuotedSend(quoted, words) : words;
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
@@ -338,6 +338,21 @@ export function Composer({
     setDismissedAt(null);
     setMentionPick({ query: "", index: 0 });
     unsent.saveText();
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (handOver.busy) return;
+    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
+    if (!words.trim() && files.files.length === 0) {
+      field.current?.focus();
+      return;
+    }
+    if (files.files.length === 0 && isSecurityKeyOtp(words)) {
+      setPendingOtp(words);
+      return;
+    }
+    await completeSubmit(words);
   };
 
   const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} subtle />;
@@ -674,35 +689,15 @@ export function Composer({
           />
         )}
       </div>
-    </div>
-  );
-}
-
-export function PickedChip({
-  picked,
-  onRemove,
-}: {
-  picked: CanvasSelection;
-  onRemove?: (() => void) | undefined;
-}) {
-  const said = picked.text ? ` · ${picked.text}` : "";
-  return (
-    <div className="flex items-center gap-2 px-3.5 pt-2.5 text-meta text-ink-2">
-      <span className="min-w-0 flex-1 truncate">
-        About this part of the Canvas: {picked.block}
-        {said}
-      </span>
-      {onRemove && (
-        <Button
-          variant="plain"
-          size="icon-sm"
-          aria-label="Don't point at it"
-          title="Don't point at it"
-          onClick={onRemove}
-          type="button"
-        >
-          <Icon name="x" size="s" />
-        </Button>
+      {pendingOtp !== null && (
+        <SecurityKeyConfirmModal
+          onCancel={() => setPendingOtp(null)}
+          onSendAnyway={() => {
+            const words = pendingOtp;
+            setPendingOtp(null);
+            void completeSubmit(words);
+          }}
+        />
       )}
     </div>
   );

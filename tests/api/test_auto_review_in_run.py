@@ -58,7 +58,11 @@ def _retry(tool: str, call_id: str) -> ToolCall:
 
 
 def _carded(fake_openai: FakeOpenAI, rpc: Rpc, tool: str) -> tuple[str, Json]:
-    review(fake_openai, blocked(REASON, "Let Atlas set up its own work"))
+    review(
+        fake_openai,
+        blocked(REASON, "Let Atlas set up its own work"),
+        blocked(REASON, "Let Atlas set up its own work"),
+    )
     if tool == "UpdateRoutine":
         fake_openai.reply(READ_THE_SKILL, when=_parent)
     fake_openai.reply(ToolCall(tool, CALLS[tool], call_id="call-1"), when=_parent)
@@ -110,7 +114,7 @@ def test_allowing_an_in_run_call_carries_the_turn_on_and_the_same_call_runs_unre
 
     assert "error" not in _output(fake_openai, "call-3")
     assert _effect(rpc, tool)
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     assert any(
         e["type"] == "message.complete" and e["payload"]["text"] == "Done: it's set up."
         for e in events
@@ -155,7 +159,10 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     assert "error" not in _output(fake_openai, "call-3")
     assert "error" not in _output(fake_openai, "call-4")
     assert "error" not in _output(fake_openai, "call-5")
-    assert [_proposed(body)["tool"] for body in reviewed(fake_openai)] == ["UpdateRoutine"]
+    assert [_proposed(body)["tool"] for body in reviewed(fake_openai)] == [
+        "UpdateRoutine",
+        "UpdateRoutine",
+    ]
     with closing(connect()) as database:
         names = {row[0] for row in database.execute("SELECT name FROM routines")}
     assert {"Acme pricing watch", "Globex pricing watch"} <= names
@@ -172,7 +179,7 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
         rpc.submit(session_id, "And one for Initech")
 
     assert "error" not in _output(fake_openai, "call-6")
-    assert [_proposed(body)["arguments"]["name"] for body in reviewed(fake_openai)[1:]] == [
+    assert [_proposed(body)["arguments"]["name"] for body in reviewed(fake_openai)[2:]] == [
         "Initech pricing watch"
     ]
 
@@ -189,7 +196,7 @@ def test_deny_carries_the_turn_on_with_the_call_refused(fake_openai: FakeOpenAI,
 
     assert _output(fake_openai, "call-3")["category"] == "denied"
     assert not _done("UpdateRoutine")
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
 
 
 def test_allow_on_a_start_card_kept_from_before_starts_went_unreviewed_starts_the_subagent(
@@ -205,7 +212,7 @@ def test_allow_on_a_start_card_kept_from_before_starts_went_unreviewed_starts_th
             ),
         )
         before.setitem(declarations._TOOLS, "Task", reviewed_start)  # pyright: ignore[reportPrivateUsage] - the card a start made before starts went unreviewed
-        review(fake_openai, blocked(REASON, None))
+        review(fake_openai, blocked(REASON, None), blocked(REASON, None))
         fake_openai.reply(ToolCall("Task", HELPER, call_id="call-1"), when=_parent)
         retry = {**HELPER, "request_approval": True, "block_reason": REASON}
         fake_openai.reply(ToolCall("Task", retry, call_id="call-2"), when=_parent)
@@ -224,7 +231,7 @@ def test_allow_on_a_start_card_kept_from_before_starts_went_unreviewed_starts_th
 
     assert "error" not in _output(fake_openai, "call-3")
     assert _started()
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     with closing(connect()) as database:
         block = auto_review_blocks.of_card(database, card["id"])
     assert block is not None and (block.tool, block.decision) == ("Task", "allowed_once")

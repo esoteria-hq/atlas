@@ -110,6 +110,10 @@ The shared base, then "## Your report" (the Status line and each file's check,
     bypass a WAF, Access Denied, rate-limit, or bot-wall block, and report `Status: blocked` with
     the exact URL, HTTP status, and visible block signal so the parent can tell the user or hand
     over with RequestTakeOver.
+  - Slow third-party wait bullet: for a slow external or third-party wait (video or file
+    processing, an export, or a review), stop instead of burning turns retrying early and report
+    `Status: blocked` with `Blocker: other` and what the page showed (also mirrored in the final
+    status bullet so the blocked guidance stays consistent).
   - The human-step bullet: it can't talk to the user or hand them the screen, so it stops and says
     so clearly in its final report so the parent can take the next step. The chat hands the user
     the screen with RequestTakeOver and resumes the Subagent after the Hand back

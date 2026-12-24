@@ -5928,6 +5928,7 @@ export type KeyProvider =
   | "snowflake"
   | "shopify"
   | "google_analytics"
+  | "google_search_console"
   | "google_ads"
   | "meta_ads"
   | "square"
@@ -8590,6 +8591,8 @@ export interface FinancialEntry {
 // atlas.api.contracts.github: Selected GitHub repository access exposed without reusable
 // credentials.
 
+export type GitHubPrState = "open" | "draft" | "merged" | "closed";
+
 export interface GitHubConnectionParams {
   connection_id: string;
 }
@@ -8614,6 +8617,33 @@ export interface GitHubSelectParams {
 
 export interface GitHubSelectResult {
   accepted: boolean;
+}
+
+/** A GitHub pull request to preview in chat. */
+export interface GitHubPrPreviewParams {
+  owner: string;
+  repo: string;
+  number: number;
+}
+
+/** Read-only pull request metadata shown on a chat PR card. */
+export interface GitHubPrPreview {
+  owner: string;
+  repo: string;
+  number: number;
+  title: string;
+  state: GitHubPrState;
+  author: string;
+  head_branch: string;
+  base_branch: string;
+  additions: number;
+  deletions: number;
+  url: string;
+}
+
+/** Resolved pull request preview, or null when unauthenticated, offline, or unreachable. */
+export interface GitHubPrPreviewResult {
+  pr?: GitHubPrPreview | null;
 }
 
 // atlas.api.contracts.github_events: The answer to a GitHub App webhook delivery at the profile's
@@ -11045,6 +11075,18 @@ export interface UnbackedLine {
 
 export type WriteUpVerdict = "up" | "down";
 
+export type VisualMediaType = "image/png" | "image/jpeg" | "image/webp";
+
+/** A shared-screen visual kept with the meeting's write-up. */
+export interface MeetingVisual {
+  tag: string;
+  at_sec: number;
+  caption: string;
+  media_type: VisualMediaType;
+  width?: number;
+  height?: number;
+}
+
 /**
  * The meeting's newest write-up in parts, each decision and promise backed by the
  * transcript.
@@ -11065,6 +11107,8 @@ export interface WriteUpParts {
    * holds nothing worth finding, null for a write-up read before Atlas wrote them.
    */
   moments?: string[] | null;
+  /** Shared-screen visuals kept with the write-up, in timestamp order. */
+  visuals?: MeetingVisual[];
 }
 
 export type RecordingState = "pending" | "transcribing" | "ready" | "failed";
@@ -11162,6 +11206,27 @@ export interface MeetingHistoryResult {
 
 export interface RecordingUploadResult {
   recording_id: string;
+  stored: boolean;
+}
+
+export interface RecordingVisualParams {
+  recording_id: string;
+  tag: string;
+}
+
+export interface RecordingVisualResult {
+  tag: string;
+  at_sec: number;
+  caption: string;
+  media_type: VisualMediaType;
+  data: string;
+  width?: number;
+  height?: number;
+}
+
+export interface RecordingVisualUploadResult {
+  recording_id: string;
+  tag: string;
   stored: boolean;
 }
 
@@ -15826,6 +15891,7 @@ export interface SkillView {
   connector?: string | null;
   kind?: SkillKind | null;
   category?: string | null;
+  file_count?: number | null;
 }
 
 export type SkillListParams = Record<string, never>;
@@ -15860,6 +15926,7 @@ export interface SkillReadResult {
   connector?: string | null;
   kind?: SkillKind | null;
   category?: string | null;
+  file_count?: number | null;
   content: string;
   files: string[];
 }
@@ -15878,6 +15945,108 @@ export interface SkillImportParams {
 
 export interface SkillChangeResult {
   id: string;
+}
+
+export interface SkillFileEntry {
+  path: string;
+  size_bytes: number;
+  editable: boolean;
+}
+
+export interface SkillFileReadParams {
+  id: string;
+  file_path?: string;
+}
+
+export interface SkillFileReadResult {
+  id: string;
+  name: string;
+  origin: string;
+  version: string;
+  file_path: string;
+  editable: boolean;
+  content: string | null;
+  sha256: string;
+  size_bytes: number;
+  files: SkillFileEntry[];
+  total_bytes: number;
+  max_file_bytes: number;
+  max_package_bytes: number;
+}
+
+export interface SkillFileWriteParams {
+  id: string;
+  request_key?: string | null;
+  file_path: string;
+  content?: string | null;
+  content_base64?: string | null;
+  opened_sha256?: string | null;
+  summary?: string | null;
+}
+
+export interface SkillFileDeleteParams {
+  id: string;
+  request_key?: string | null;
+  file_path: string;
+  opened_sha256?: string | null;
+  summary?: string | null;
+}
+
+export interface SkillFileSaved {
+  status: "saved";
+  id: string;
+  file_path: string;
+  sha256?: string | null;
+  version: string;
+  revision_id: string;
+}
+
+export interface SkillFileStale {
+  status: "stale";
+  id: string;
+  file_path: string;
+  sha256?: string | null;
+  reason: string;
+}
+
+export interface SkillFileRefused {
+  status: "refused";
+  id: string;
+  file_path: string;
+  reason: string;
+}
+
+export type SkillFileOutcome = SkillFileSaved | SkillFileStale | SkillFileRefused;
+
+export interface SkillFileWriteResult {
+  outcome: SkillFileOutcome;
+}
+
+export interface SkillRevisionView {
+  id: string;
+  at_ms: number;
+  line: string;
+  paths: string[];
+  diff: string[];
+  restorable: boolean;
+}
+
+export interface SkillHistoryResult {
+  id: string;
+  revisions: SkillRevisionView[];
+}
+
+export interface SkillRollbackParams {
+  id: string;
+  request_key?: string | null;
+  revision_id: string;
+}
+
+export interface SkillRollbackResult {
+  id: string;
+  version: string;
+  revision_id: string;
+  restored_paths: string[];
 }
 
 // atlas.api.contracts.slack_events: External Slack message envelopes and strict Atlas callback
@@ -18601,6 +18770,21 @@ export interface VoiceMemoAudioResult {
   media_type: string;
 }
 
+/** One stretch of an assistant reply to synthesize on demand for Read aloud. */
+export interface VoiceReadAloudParams {
+  text: string;
+  segment?: number;
+}
+
+/** One synthesized stretch for Read aloud, plus how many stretches the reply splits into. */
+export interface VoiceReadAloudResult {
+  data: string;
+  media_type: string;
+  segment: number;
+  total_segments: number;
+  truncated: boolean;
+}
+
 // atlas.api.contracts.web_search: Settings › Search on the wire: where Atlas searches the web and
 // reads pages (`web_search.get`), the user's pick (`.choose`), and the key they bring to a cloud
 // provider, Tested before it is kept (`.save_key`), Tested again (`.test_key`) and removed
@@ -19658,6 +19842,11 @@ export interface RpcMethods {
    * only the benefits of that work area's cards and work.
    */
   "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
+  /**
+   * Read-only preview metadata for a GitHub pull request using a connected GitHub account or local
+   * `gh` CLI when available.
+   */
+  "github.pr_preview": { params: GitHubPrPreviewParams; result: GitHubPrPreviewResult };
   /** List available and selected GitHub repositories. */
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
@@ -20118,6 +20307,8 @@ export interface RpcMethods {
   "recording.rename": { params: RecordingRenameParams; result: MeetingGetResult };
   /** Retry failed transcription from retained audio, without recording the call again. */
   "recording.retry": { params: RecordingChangeParams; result: RecordingRegisterResult };
+  /** One shared-screen visual kept for a recording, as base64. */
+  "recording.visual": { params: RecordingVisualParams; result: RecordingVisualResult };
   /** Save a link, uploaded file, or pasted text reference. */
   "references.add": { params: ReferenceAddParams; result: ReferenceAddResult };
   /** Every saved reference under What Atlas knows, newest first. */
@@ -20446,6 +20637,14 @@ export interface RpcMethods {
   "share.revoke": { params: ShareRevokeParams; result: ShareRevokeResult };
   /** Enable or disable a skill. */
   "skill.enable": { params: SkillEnableParams; result: SkillChangeResult };
+  /** Remove a supporting file from a personal skill. */
+  "skill.file_delete": { params: SkillFileDeleteParams; result: SkillFileWriteResult };
+  /** Read one file and folder metadata inside a skill. */
+  "skill.file_read": { params: SkillFileReadParams; result: SkillFileReadResult };
+  /** Create or edit a file inside a personal skill. */
+  "skill.file_write": { params: SkillFileWriteParams; result: SkillFileWriteResult };
+  /** List edit history revisions for a personal skill. */
+  "skill.history": { params: SkillParams; result: SkillHistoryResult };
   /** Import a personal skill package. */
   "skill.import": { params: SkillImportParams; result: SkillChangeResult };
   /** List product skills. */
@@ -20454,6 +20653,8 @@ export interface RpcMethods {
   "skill.read": { params: SkillReadParams; result: SkillReadResult };
   /** Remove a personal skill or disable a bundled one. */
   "skill.remove": { params: SkillRemoveParams; result: SkillChangeResult };
+  /** Roll back a personal skill folder to an earlier snapshot. */
+  "skill.rollback": { params: SkillRollbackParams; result: SkillRollbackResult };
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
   /**
@@ -20714,6 +20915,11 @@ export interface RpcMethods {
   "video.save_server": { params: VideoSaveServerParams; result: VideoKeyResult };
   /** Test a typed or saved video provider key without modifying saved settings. */
   "video.test_key": { params: VideoTestKeyParams; result: VideoKeyCheckView };
+  /**
+   * Synthesize one stretch of an assistant reply using Atlas's configured TTS voice. Refused
+   * (unavailable) when speech isn't available now, with why.
+   */
+  "voice.read_aloud": { params: VoiceReadAloudParams; result: VoiceReadAloudResult };
   /**
    * One stretch of a voice memo, spoken: made by Atlas's voice the first time it is asked for and
    * kept, so playing it again costs nothing. Refused (unavailable) when the voice can't speak it
@@ -21441,6 +21647,7 @@ export const APP_SITES = {
   ],
   google_ads: ["ads.google.com"],
   google_analytics: ["analytics.google.com"],
+  google_search_console: ["search.google.com"],
   hubspot: [
     "app.hubspot.com",
     "app-eu1.hubspot.com",

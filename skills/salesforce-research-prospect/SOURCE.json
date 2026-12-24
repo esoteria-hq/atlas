@@ -1,0 +1,23 @@
+{
+  "name": "salesforce-research-prospect",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "research-prospect",
+      "path": "plugins/salesforce-headless-360/skills/research-prospect/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/research-prospect",
+      "files": [
+        "SKILL.md",
+        "references/research-workflow.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7c19da4effc128f6517a1115a264cd0209a096cefe4e65f7811452e0f6d71bcf",
+        "references/research-workflow.md": "a557e8549b9142055bab6b2c9fc225028f74dca5f7980bf20515ca00eba6536d"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

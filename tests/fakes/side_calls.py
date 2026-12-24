@@ -103,8 +103,9 @@ def is_vision_call(body: dict[str, Any]) -> bool:
 
 
 def is_write_up_parts_call(body: dict[str, Any]) -> bool:
-    """Reading a finished meeting write-up into parts: the only call sent its instructions."""
-    return body.get("instructions") == WRITE_UP_PARTS_INSTRUCTIONS
+    """Reading a finished meeting write-up into parts: the only call whose instructions open with
+    its own."""
+    return str(body.get("instructions", "")).startswith(WRITE_UP_PARTS_INSTRUCTIONS)
 
 
 def is_page_suggestions_call(body: dict[str, Any]) -> bool:

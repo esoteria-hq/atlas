@@ -71,6 +71,7 @@ function configureMeetings(client: EngineClient, engine: FakeEngine): void {
     ...(live.offerTimes !== undefined ? { offerTimes: live.offerTimes } : {}),
     ...(live.sendLink !== undefined ? { sendLink: live.sendLink } : {}),
     ...(live.selectCalendar !== undefined ? { selectCalendar: live.selectCalendar } : {}),
+    ...(live.recordingVisual !== undefined ? { recordingVisual: live.recordingVisual } : {}),
     freeTime: async (guests) => freeBusy(guests),
     // A write-up the engine wrote (world-meetings.ts) is acted on through the engine; a sample's,
     // through the samples.

@@ -140,6 +140,7 @@ export function DirectReplyView({
             newest={newest}
             rating={messageRating}
             askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
+            readAloudId={reply.id}
             containerRef={articleRef}
           />
         )}

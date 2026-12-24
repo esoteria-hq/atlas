@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-assign-target-to-sdr",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "assign-target-to-sdr",
+      "path": "plugins/salesforce-headless-360/skills/assign-target-to-sdr/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/assign-target-to-sdr",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fe93c6aa69e7b30dad29d0aac24419962b7da49ae1bb43078da9c7ffd8dd0bbf"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

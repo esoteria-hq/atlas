@@ -3,11 +3,10 @@
 import { type FormEvent, useState } from "react";
 import type { SkillKind, SkillView } from "../../../contract/generated";
 import { failureWords } from "../../api";
-import { useSkillActions, useSkillRead, useSkills } from "../../api/skills";
+import { useSkillActions, useSkills } from "../../api/skills";
 import { Modal, ModalField, ModalText } from "../../components/modal";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
-import { Markdown } from "../../components/markdown";
 import { Empty, ReadFailed, Skeleton, Tabs, SectionLabel } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -15,7 +14,8 @@ import { SearchField } from "../../components/ui/search-field";
 import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
-import { CATALOG_GRID, FactRows, PanelGroup } from "../connectors";
+import { CATALOG_GRID } from "../connectors";
+import { SkillInspectModal } from "./SkillFolderModal";
 import { PUBLISHER } from "./TeammatesTab";
 
 type SkillScope = "all" | "personal" | "builtin" | "template";
@@ -273,7 +273,12 @@ function SkillCard({ skill, onInspect }: { skill: SkillView; onInspect: () => vo
 
   const title = displayTitle(skill.name);
   const kind = skill.category === PUBLISHER ? "General" : skill.category;
-  const badge = kind ?? (skillKindOf(skill) === "personal" ? "Personal" : "Built-in");
+  const isPersonal = skillKindOf(skill) === "personal";
+  const fileLabel =
+    isPersonal && skill.file_count && skill.file_count > 0
+      ? ` · ${skill.file_count} ${skill.file_count === 1 ? "file" : "files"}`
+      : "";
+  const badge = `${kind ?? (isPersonal ? "Personal" : "Built-in")}${fileLabel}`;
 
   return (
     <article
@@ -327,118 +332,6 @@ function SkillCard({ skill, onInspect }: { skill: SkillView; onInspect: () => vo
       </div>
     </article>
   );
-}
-
-function SkillInspectModal({ skill, onClose }: { skill: SkillView; onClose: () => void }) {
-  const read = useSkillRead(skill.id);
-  const actions = useSkillActions();
-  const offline = useOffline();
-  const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState(false);
-
-  const flip = async () => {
-    setSaving(true);
-    const done = await attempt(actions.setEnabled(skill.id, !skill.enabled));
-    if (!done.ok) toast(failureWords(done.error, "Atlas could not save that. Nothing changed."));
-    setSaving(false);
-  };
-
-  const remove = async () => {
-    setRemoving(true);
-    const done = await attempt(actions.removeSkill(skill.id));
-    setRemoving(false);
-    if (!done.ok) {
-      toast(failureWords(done.error, "Atlas could not remove that skill."));
-      return;
-    }
-    toast(`${displayTitle(skill.name)} was removed.`);
-    onClose();
-  };
-
-  const kind = skillKindOf(skill);
-  const title = displayTitle(skill.name);
-  const sourceLabel =
-    kind === "personal" ? "Personal" : kind === "template" ? "Role workflow" : "Built-in";
-
-  return (
-    <Modal
-      title={title}
-      mark={
-        <span
-          aria-hidden="true"
-          className="grid size-9 flex-none place-items-center rounded-inset bg-paper text-faint font-medium text-ink-2"
-        >
-          {skillInitials(skill.name)}
-        </span>
-      }
-      sub={<code className="font-mono text-faint text-ink-3">/{skill.name}</code>}
-      onClose={onClose}
-      foot={
-        <>
-          {kind === "personal" && (
-            <Button
-              variant="sever"
-              className="mr-auto"
-              disabled={offline || removing}
-              onClick={() => void remove()}
-            >
-              {removing ? "Removing" : "Remove skill"}
-            </Button>
-          )}
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </>
-      }
-    >
-      <div className="flex items-center justify-between gap-3 rounded-paper bg-paper px-4 py-3 shadow-line">
-        <span className="text-body font-medium text-ink">
-          {skill.enabled ? "Active for Atlas" : "Off"}
-        </span>
-        <Switch
-          on={skill.enabled}
-          label={`Enable ${title}`}
-          disabled={offline || saving}
-          onFlip={() => void flip()}
-        />
-      </div>
-
-      {skill.description && <p className="m-0 text-body text-ink-2">{skill.description}</p>}
-
-      <FactRows
-        rows={[
-          [
-            "spark",
-            "Command",
-            <code key="cmd" className="font-mono">
-              /{skill.name}
-            </code>,
-          ],
-          ["book", "Source", sourceLabel],
-          ...(skill.category ? ([["layers", "Category", skill.category]] as const) : []),
-          ...(read.data?.files.length
-            ? ([["file", "Files", read.data.files.join(", ")]] as const)
-            : []),
-        ]}
-      />
-
-      <PanelGroup label="Instructions (SKILL.md)">
-        <div className="rounded-paper bg-paper p-3.5 text-meta text-ink-2 shadow-line">
-          {read.isPending ? (
-            <p className="m-0 text-faint text-ink-3">Loading instructions…</p>
-          ) : read.isError || !read.data ? (
-            <p className="m-0 text-faint text-ink-3">Could not load this skill.</p>
-          ) : (
-            <Markdown text={stripSkillFrontmatter(read.data.content)} />
-          )}
-        </div>
-      </PanelGroup>
-    </Modal>
-  );
-}
-
-function stripSkillFrontmatter(raw: string): string {
-  return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "").trim() || raw;
 }
 
 function encodeUtf8Base64(text: string): string {

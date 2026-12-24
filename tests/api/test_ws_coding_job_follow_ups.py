@@ -292,7 +292,7 @@ def test_a_follow_up_auto_review_blocks_sends_nothing_and_its_retry_brings_the_c
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     session, job_id = _launched(fake_openai, rpc)
-    review(fake_openai, blocked(BLOCK, None))
+    review(fake_openai, blocked(BLOCK, None), blocked(BLOCK, None))
     more = {"action": "reply", "job_id": job_id, "prompt": MOBILE}
     retry = {**more, "request_approval": True, "block_reason": BLOCK}
     fake_openai.reply(coding_agent(more, "first"))

@@ -7,16 +7,19 @@ The one-time card is fetched from Link into memory only
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
 
 import httpx
 
 from atlas.approvals import checkouts
+from atlas.approvals import purchases as purchase_rules
 from atlas.approvals.purchases import NOTHING_CHARGED, UNKNOWN_PURCHASE
 from atlas.config import finance_switched_on
 from atlas.connections import link_spend
 from atlas.connections.reach import Reach, Using, reach_by_id
+from atlas.integrations.cloud_computer_checkout import HandedBackCause, handed_back_explanation
 from atlas.integrations.errors import AuthorityChanged, ProviderError
 from atlas.store import action_reviews, purchases
 from atlas.store import approvals as cards
@@ -66,13 +69,18 @@ async def _follow(card: Card, using: Using, published: Published) -> str:
     try:
         action_reviews.check(database, card.id)
     except AuthorityChanged as error:
-        return _ended(card, using, published, str(error))
+        return _ended(card, using, published, _EndDetails(str(error), cause="setting_changed"))
     reach = reach_by_id(using, card.connection_id) if card.connection_id else None
     if reach is None or not finance_switched_on("link"):
         if reach is not None:
             await _cancel(reach, card)
         why = "disconnected" if reach is None else "switched off"
-        return _ended(card, using, published, f"Link was {why}, so nothing was bought.")
+        return _ended(
+            card,
+            using,
+            published,
+            _EndDetails(f"Link was {why}, so nothing was bought.", cause="setting_changed"),
+        )
     late = using.clock().timestamp() > card.created_at + WAIT_FOR_THE_REP.total_seconds()
     try:
         asked = await link_spend.status(reach, str(payload["spend_request"]))
@@ -80,12 +88,16 @@ async def _follow(card: Card, using: Using, published: Published) -> str:
         logger.warning("Link didn't say how a purchase stands: %s", type(error).__name__)
         if late:
             await _cancel(reach, card)
-            return _ended(card, using, published, _ENDED["expired"], link_status="expired")
+            return _ended(
+                card, using, published, _EndDetails(_ENDED["expired"], link_status="expired")
+            )
         return "waiting"
     if asked.status in link_spend.WAITING:
         if late:
             await _cancel(reach, card)
-            return _ended(card, using, published, _ENDED["expired"], link_status="expired")
+            return _ended(
+                card, using, published, _EndDetails(_ENDED["expired"], link_status="expired")
+            )
         if asked.status != payload.get("link_status"):
             noted = purchases.note_payload(
                 database, card.id, {**payload, "link_status": asked.status}
@@ -94,6 +106,14 @@ async def _follow(card: Card, using: Using, published: Published) -> str:
                 published(noted)
         return "waiting"
     if asked.status == "approved":
+        if prior := purchase_rules.unconfirmed_store_order_for_card(database, card):
+            await _cancel(reach, card)
+            return _ended(
+                card,
+                using,
+                published,
+                _EndDetails(purchase_rules.double_pay_blocked(prior), link_status="canceled"),
+            )
         allowed = {**payload, "link_status": "approved"}
         claimed = cards.start_sending(database, card.id, allowed, now=using.clock().timestamp())
         if claimed is None:
@@ -101,11 +121,13 @@ async def _follow(card: Card, using: Using, published: Published) -> str:
         published(claimed)
         return await _pay(claimed, reach, using, published)
     if asked.status in _ENDED:
-        return _ended(card, using, published, _ENDED[asked.status], link_status=asked.status)
+        return _ended(
+            card, using, published, _EndDetails(_ENDED[asked.status], link_status=asked.status)
+        )
     if asked.status == "failed":
         said = f": {asked.details}" if asked.details else "."
         problem = f"Link couldn't make the card{said} {NOTHING_CHARGED}"
-        return _ended(card, using, published, problem, link_status="failed")
+        return _ended(card, using, published, _EndDetails(problem, link_status="failed"))
     logger.warning("Link says a purchase Atlas didn't pay is %s", asked.status)
     settled = purchases.settle_waiting(
         database,
@@ -121,17 +143,45 @@ async def _follow(card: Card, using: Using, published: Published) -> str:
 
 
 async def _pay(card: Card, reach: Reach, using: Using, published: Published) -> str:
+    if prior := purchase_rules.unconfirmed_store_order_for_card(using.database, card):
+        await _cancel(reach, card)
+        return _finished(
+            card, using, published, "failed", problem=purchase_rules.double_pay_blocked(prior)
+        )
     computer = using.cloud_computer
     if computer is None:
         await _cancel(reach, card)
-        return _finished(card, using, published, "failed", problem=checkouts.NO_CLOUD_COMPUTER)
+        return _finished(
+            card,
+            using,
+            published,
+            "failed",
+            problem=checkouts.NO_CLOUD_COMPUTER,
+            outcome=_cause_outcome("other"),
+        )
     try:
         action_reviews.check(using.database, card.id)
         handed = await link_spend.one_time_card(reach, str(card.payload["spend_request"]))
-    except (AuthorityChanged, ProviderError, httpx.HTTPError) as error:
+    except AuthorityChanged as error:
+        return _finished(
+            card,
+            using,
+            published,
+            "failed",
+            problem=str(error),
+            outcome=_cause_outcome("setting_changed"),
+        )
+    except (ProviderError, httpx.HTTPError) as error:
         said = str(error) if isinstance(error, ProviderError) else "Link didn't answer."
         problem = f"Link didn't hand over the card: {said} {NOTHING_CHARGED}"
-        return _finished(card, using, published, "failed", problem=problem)
+        return _finished(
+            card,
+            using,
+            published,
+            "failed",
+            problem=problem,
+            outcome=_cause_outcome("card_details"),
+        )
     try:
         action_reviews.check(using.database, card.id)
         paid = await checkouts.pay(
@@ -142,12 +192,26 @@ async def _pay(card: Card, reach: Reach, using: Using, published: Published) -> 
             database=using.database,
         )
     except AuthorityChanged as error:
-        return _finished(card, using, published, "failed", problem=str(error))
+        return _finished(
+            card,
+            using,
+            published,
+            "failed",
+            problem=str(error),
+            outcome=_cause_outcome("setting_changed"),
+        )
     finally:
         del handed
     return _finished(
         card, using, published, paid.status, problem=paid.problem, outcome=paid.outcome
     )
+
+
+def _cause_outcome(cause: HandedBackCause) -> JsonObject:
+    return {
+        "handed_back_cause": cause,
+        "handed_back_reason": handed_back_explanation(cause),
+    }
 
 
 def _finished(
@@ -166,17 +230,23 @@ def _finished(
     return "paid" if status == "sent" else "ended"
 
 
-def _ended(
-    card: Card, using: Using, published: Published, problem: str, *, link_status: str = ""
-) -> str:
-    payload = {**card.payload, "link_status": link_status} if link_status else card.payload
+@dataclass(frozen=True)
+class _EndDetails:
+    problem: str
+    link_status: str = ""
+    cause: HandedBackCause | None = None
+
+
+def _ended(card: Card, using: Using, published: Published, end: _EndDetails) -> str:
+    payload = {**card.payload, "link_status": end.link_status} if end.link_status else card.payload
     settled = purchases.settle_waiting(
         using.database,
         card.id,
         "failed",
-        problem=problem,
+        problem=end.problem,
         payload=payload,
         now=using.clock().timestamp(),
+        outcome=_cause_outcome(end.cause) if end.cause is not None else None,
     )
     if settled is not None:
         published(settled)

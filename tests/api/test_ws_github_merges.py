@@ -123,7 +123,11 @@ UNASKED = "Nobody asked for pull request #9 to be merged."
 
 
 def merge_nobody_asked_for(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    review(fake_openai, unasked(UNASKED, "everyone working in acme/private"))
+    review(
+        fake_openai,
+        unasked(UNASKED, "everyone working in acme/private"),
+        unasked(UNASKED, "everyone working in acme/private"),
+    )
     fake_openai.reply(ToolCall("RunAppAction", MERGING, call_id="call-1"))
     retry = {**MERGING, "request_approval": True, "block_reason": UNASKED}
     fake_openai.reply(ToolCall("RunAppAction", retry, call_id="call-2"))

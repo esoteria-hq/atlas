@@ -1,4 +1,4 @@
-"""Growth and commerce connectors: Shopify, Google Analytics 4, Google Ads, and Meta Ads."""
+"""Growth and commerce connectors: Shopify, GA4, Search Console, Google Ads, and Meta Ads."""
 
 from atlas.apps_entry import ApiRoute, App, AppSetting, Cap, KeyCheck, KeyHelp
 
@@ -142,6 +142,66 @@ GOOGLE_ANALYTICS_APP: App = App(
         Cap("run_report", "limit", 10000),
         Cap("run_realtime_report", "limit", 10000),
     ),
+    only_listed=True,
+)
+
+# Shelf is "automation" (non-sales) like google_analytics; `only_listed=True` blocks unlisted calls.
+GOOGLE_SEARCH_CONSOLE_APP: App = App(
+    id="google_search_console",
+    name="Google Search Console",
+    what="Read-only search traffic, queries, sitemaps and URL indexing",
+    shelf="automation",
+    route=ApiRoute(
+        base="https://searchconsole.googleapis.com",
+        hosts=("searchconsole.googleapis.com",),
+        auth="bearer",
+        response_bytes=2 * 1024 * 1024,
+        withheld=(
+            "access_token",
+            "refresh_token",
+            "private_key",
+            "private_key_id",
+            "client_secret",
+            "token",
+        ),
+    ),
+    connects_by="key",
+    reads=(
+        "your Google Search Console verified sites, search analytics performance reports,"
+        " sitemaps, and URL index inspection results"
+    ),
+    may_change=None,
+    who_signed_in=None,
+    key_help=KeyHelp(
+        words=(
+            "Paste a Google OAuth Bearer access token with webmasters.readonly scope or a Google"
+            " Cloud Service Account JSON key granted access to your Search Console properties."
+            " Optionally add a default site URL."
+        ),
+        link="https://developers.google.com/webmaster-tools/v1/api_reference_index",
+    ),
+    settings=(
+        AppSetting(
+            "site_url",
+            "Default Site URL (optional)",
+            "Optional default Search Console property, for example https://example.com/ or"
+            " sc-domain:example.com.",
+            "text",
+            "with_key",
+            default="",
+        ),
+    ),
+    key_check=KeyCheck("list_sites", account=()),
+    free=(
+        "list_sites",
+        "get_site",
+        "query_search_analytics",
+        "list_sitemaps",
+        "get_sitemap",
+        "inspect_url",
+    ),
+    changes=(),
+    caps=(Cap("query_search_analytics", "rowLimit", 25000),),
     only_listed=True,
 )
 
@@ -303,6 +363,7 @@ META_ADS_APP: App = App(
 GROWTH_CONNECTOR_APPS: tuple[App, ...] = (
     SHOPIFY_APP,
     GOOGLE_ANALYTICS_APP,
+    GOOGLE_SEARCH_CONSOLE_APP,
     GOOGLE_ADS_APP,
     META_ADS_APP,
 )

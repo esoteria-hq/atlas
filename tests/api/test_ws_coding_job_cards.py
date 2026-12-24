@@ -477,7 +477,11 @@ def test_the_users_stop_of_the_chat_shows_its_job_stopped(
 
 
 def _allowed_on_its_card(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    review(fake_openai, blocked("Nobody asked for this coding job.", None))
+    review(
+        fake_openai,
+        blocked("Nobody asked for this coding job.", None),
+        blocked("Nobody asked for this coding job.", None),
+    )
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(coding_agent(LAUNCH, "first"))
     fake_openai.reply(coding_agent(retry, "retry"))

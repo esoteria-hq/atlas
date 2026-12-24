@@ -33,8 +33,8 @@ def test_catalog_is_listed_but_switched_off_before_any_vendor_contact(
     config.serve_as("hosted")
     catalog = custom_rpc.call("mcp.catalog")["presets"]
     by_id = {p["id"]: p for p in catalog}
-    assert len(catalog) == 214
-    assert len({p["service_id"] for p in catalog}) == 204
+    assert len(catalog) == 218
+    assert len({p["service_id"] for p in catalog}) == 208
     sentry = by_id["sentry"]
     assert sentry["name"] == "Sentry"
     assert sentry["url"] == "https://mcp.sentry.dev/mcp"

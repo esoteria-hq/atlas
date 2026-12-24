@@ -254,6 +254,7 @@ def test_an_action_auto_review_blocks_on_codex_becomes_its_card(
     verdict = blocked(REASON, "Let Atlas set up its own work").arguments
     assert isinstance(verdict, dict)
     fake_codex.answer(json.dumps(verdict), when=reviewing)
+    fake_codex.answer(json.dumps(verdict), when=reviewing)
     retry = {**ROUTINE, "request_approval": True, "block_reason": REASON}
     fake_codex.turn(
         Step(Call("UpdateRoutine", ROUTINE, "call_first")),
@@ -266,7 +267,9 @@ def test_an_action_auto_review_blocks_on_codex_becomes_its_card(
 
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     assert (card["kind"], card["status"]) == ("auto_review.action", "pending")
-    [review] = [call for call in fake_codex.calls if reviewing(call)]
+    reviews = [call for call in fake_codex.calls if reviewing(call)]
+    assert len(reviews) == 2
+    review = reviews[0]
     assert review.output_schema is not None
     assert "blocked_effect" in json.dumps(review.output_schema)
     assert "UpdateRoutine" in review.prompt
@@ -274,18 +277,18 @@ def test_an_action_auto_review_blocks_on_codex_becomes_its_card(
     assert rpc.call("routine.list")["routines"] == []
 
 
-def test_a_review_codex_cant_answer_becomes_a_card(rpc: Rpc, fake_codex: FakeCodex) -> None:
+def test_a_review_codex_cant_answer_refuses_without_a_card(rpc: Rpc, fake_codex: FakeCodex) -> None:
     fake_codex.answer(None, when=reviewing)
     fake_codex.turn(
         Step(Call("UpdateRoutine", ROUTINE, "call_first")),
-        Step(_said("It waits for your Allow.")),
+        Step(_said("The review failed, so nothing was saved.")),
     )
     session = rpc.call("session.create")["session_id"]
 
     events = rpc.submit(session, "Keep an eye on Acme's pricing")
 
-    [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert card["status"] == "pending"
+    assert [e for e in events if e["type"] == "approval.request"] == []
+    assert len([call for call in fake_codex.calls if reviewing(call)]) == 1
     assert rpc.call("routine.list")["routines"] == []
 
 

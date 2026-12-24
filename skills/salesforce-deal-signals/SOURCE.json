@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-deal-signals",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "deal-signals",
+      "path": "plugins/salesforce-headless-360/skills/deal-signals/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/deal-signals",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3bef4229cf06e4ccbc7b9d403a8ff98ab431af98fdd1d3684916ab8894aa5bb8"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

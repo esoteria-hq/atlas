@@ -97,6 +97,38 @@ ACCESS_REFUSAL = (
     " the user's account. The user can do it themselves."
 )
 DELETE_REFUSAL = "Atlas never deletes in the user's accounts. The user can do it themselves."
+WORKSPACE_RAW_UPDATE_REFUSAL = (
+    "Atlas won't replace raw content on a Google Doc, Sheet, or Slides deck with"
+    " drive.files.update. Edit it in place with the Docs, Sheets, or Slides methods instead."
+)
+_GOOGLE_WORKSPACE_MIMES = frozenset(
+    {
+        "application/vnd.google-apps.document",
+        "application/vnd.google-apps.spreadsheet",
+        "application/vnd.google-apps.presentation",
+    }
+)
+_RAW_CONTENT_FIELDS = frozenset({"content", "media", "data", "body"})
+_METHOD_SAFETY_NOTES: dict[str, str] = {
+    "gmail.users.messages.batchModify": (
+        " Before bulk-trashing or bulk-cleaning email, explicitly exclude travel confirmations,"
+        " receipts, and e-tickets unless the user explicitly asked to trash them."
+    ),
+    "drive.files.update": (
+        " Never delete or trash an original file as part of an edit: edit it in place or edit a"
+        " copy. Never replace raw content on a Google Doc, Sheet, or Slides deck with this"
+        " method: edit it in place with the Docs, Sheets, or Slides methods."
+    ),
+    "drive.files.create": (
+        " Before uploading or creating personal or travel files, confirm whether to use a"
+        " personal or company Drive account unless the user already named one."
+    ),
+    "drive.comments.create": (
+        " File-level Drive comments are not anchored or highlighted to a text range: when the"
+        " user wants the text itself changed, propose a Docs suggestion or edit in place with"
+        " the Docs methods."
+    ),
+}
 UNGUARDED = (
     "This edit uses positions, which move whenever the file changes. Read the file first"
     " (with fields including revisionId) and send writeControl: {requiredRevisionId: <that"
@@ -105,6 +137,11 @@ UNGUARDED = (
 )
 # What the model needs to know to edit each app's files, sent with the methods search finds.
 NOTES = {
+    "gmail": (
+        "Atlas never deletes or trashes mail. Before bulk-trashing or bulk-cleaning email,"
+        " explicitly exclude travel confirmations, receipts, and e-tickets unless the user"
+        " explicitly asked to trash them."
+    ),
     "drive": (
         "In Drive, Atlas may see only the files it made: then listing, reading, renaming, moving"
         " or sharing another file is refused by Google (404), and Atlas refuses a comment or reply"
@@ -112,7 +149,13 @@ NOTES = {
         " link is read and edited with the docs, sheets or slides methods; another of the user's"
         " files Drive won't show, ask them to send it in the chat; to share or move one, ask the"
         " user to do it; to answer a comment on it, answer the person who commented by email or"
-        " Slack, as a draft."
+        " Slack, as a draft. Never delete or trash an original file as part of an edit: edit it"
+        " in place or edit a copy. Do not replace raw content on a Google Doc, Sheet, or Slides"
+        " deck with drive.files.update: edit it in place with the Docs, Sheets, or Slides"
+        " methods. Before uploading personal or travel files, confirm whether to use a personal"
+        " or company Drive account unless the user already named one. File-level Drive comments"
+        " are not anchored or highlighted to a text range: propose a Docs suggestion when the"
+        " user wants the text itself changed."
     ),
     "docs": (
         "Read with docs.documents.get and fields using dots and parentheses (never '/'), such"
@@ -156,7 +199,7 @@ def methods() -> dict[str, Method]:
             id=entry["id"],
             http_method=entry["method"],
             url=entry["url"],
-            about=entry["about"],
+            about=entry["about"] + _METHOD_SAFETY_NOTES.get(entry["id"], ""),
             parameters={**entry["parameters"], "fields": _FIELDS},
             body=schemas.get(entry["body"]) if "body" in entry else None,
             product=apis[entry["api"]]["product"],
@@ -174,12 +217,21 @@ def methods() -> dict[str, Method]:
     return found
 
 
+def _replaces_workspace_raw_content(body: Json) -> bool:
+    return body.get("mimeType") in _GOOGLE_WORKSPACE_MIMES or any(
+        field in body for field in _RAW_CONTENT_FIELDS
+    )
+
+
 def body_refusal(method: Method, body: Json | None) -> str | None:
-    """Why Atlas won't make this call with this body: one that trashes, or an edit by position
-    that doesn't name the revision it was worked out from. None when it may."""
+    """Why Atlas won't make this call with this body: one that trashes, replaces raw Workspace
+    content via drive.files.update, or edits by position without naming the read revision. None
+    when it may."""
     body = body or {}
     if "TRASH" in body.get("addLabelIds", []) or body.get("trashed") is True:
         return DELETE_REFUSAL
+    if method.id == "drive.files.update" and _replaces_workspace_raw_content(body):
+        return WORKSPACE_RAW_UPDATE_REFUSAL
     if method.id in _GUARDED:
         requests: list[Json] = body.get("requests", [])
         positions = any(set(request) - _POSITION_FREE for request in requests)

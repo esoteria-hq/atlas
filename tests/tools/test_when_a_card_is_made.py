@@ -292,12 +292,15 @@ def test_an_edit_auto_review_blocks_is_withdrawn_and_atlas_told_how_to_ask(
     assert _status(database, card) is None
 
 
-def test_an_edit_whose_review_fails_waits_on_an_auto_review_card_holding_it(
+def test_an_edit_with_no_reviewer_waits_on_an_auto_review_card_holding_it(
     database: sqlite3.Connection,
 ) -> None:
     call = DispatchedCall("CreateLinearIssue", ISSUE["arguments"], asks_approval=False)
     context = _context(
-        database, ScriptedReviewer(otherwise=fail()), level="auto_review", dispatched=call
+        database,
+        ScriptedReviewer(otherwise=fail("no_reviewer")),
+        level="auto_review",
+        dispatched=call,
     )
     card = _card(context, "tool.action", ISSUE)
 
@@ -308,6 +311,23 @@ def test_an_edit_whose_review_fails_waits_on_an_auto_review_card_holding_it(
     held = find_card(database, str(decision.card_id))
     assert held is not None and held.kind == AUTO_REVIEW_CARD
     assert held.payload["holds"] == card.id
+
+
+def test_an_edit_whose_configured_reviewer_fails_is_withdrawn_and_refused(
+    database: sqlite3.Connection,
+) -> None:
+    call = DispatchedCall("CreateLinearIssue", ISSUE["arguments"], asks_approval=False)
+    context = _context(
+        database, ScriptedReviewer(otherwise=fail()), level="auto_review", dispatched=call
+    )
+    card = _card(context, "tool.action", ISSUE)
+
+    decision = _decide(card, context)
+
+    assert isinstance(decision, Refused)
+    assert decision.category == "auto_review_failed"
+    assert _status(database, card) is None
+    assert not _cards_of_kind(database, AUTO_REVIEW_CARD)
 
 
 def test_an_edit_whose_tasks_authority_changed_is_refused(database: sqlite3.Connection) -> None:
@@ -503,11 +523,11 @@ def test_a_rounds_card_is_withdrawn_and_left_to_its_open_items_check(
     assert _status(database, card) == "dismissed"
 
 
-def test_a_rounds_change_whose_review_fails_brings_no_card(database: sqlite3.Connection) -> None:
+def test_a_rounds_change_with_no_reviewer_brings_no_card(database: sqlite3.Connection) -> None:
     call = DispatchedCall("RunAppAction", APP_CHANGE["arguments"], asks_approval=False)
     context = _context(
         database,
-        ScriptedReviewer(otherwise=fail()),
+        ScriptedReviewer(otherwise=fail("no_reviewer")),
         task=_task(database, trigger="round"),
         level="auto_review",
         dispatched=call,
@@ -522,14 +542,14 @@ def test_a_rounds_change_whose_review_fails_brings_no_card(database: sqlite3.Con
     assert not _cards_of_kind(database, AUTO_REVIEW_CARD)
 
 
-def test_a_rounds_subagents_change_whose_review_fails_brings_no_card_either(
+def test_a_rounds_subagents_change_with_no_reviewer_brings_no_card_either(
     database: sqlite3.Connection,
 ) -> None:
     task = _task(database, parent=_task(database, trigger="round"), subagent_type="executor")
     call = DispatchedCall("RunAppAction", APP_CHANGE["arguments"], asks_approval=False)
     context = _context(
         database,
-        ScriptedReviewer(otherwise=fail()),
+        ScriptedReviewer(otherwise=fail("no_reviewer")),
         task=task,
         level="auto_review",
         dispatched=call,
@@ -611,15 +631,28 @@ def test_a_computer_use_subagents_site_send_auto_review_blocks_goes_back_to_its_
     assert json.loads(decision.output)["message"].startswith("Nothing was pressed")
 
 
-def test_a_computer_use_subagents_site_send_whose_review_fails_goes_back_as_its_draft(
+def test_a_computer_use_subagents_site_send_with_no_reviewer_goes_back_as_its_draft(
+    database: sqlite3.Connection,
+) -> None:
+    context, card, _ = _site_send(database, ScriptedReviewer(otherwise=fail("no_reviewer")), "Send")
+
+    decision = _decide(card, context)
+
+    assert isinstance(decision, Withheld)
+    assert json.loads(decision.output)["error"].startswith("Nothing was sent: Atlas sends")
+    assert _status(database, card) is None
+    assert not _cards_of_kind(database, AUTO_REVIEW_CARD)
+
+
+def test_a_computer_use_subagents_site_send_whose_configured_reviewer_fails_is_refused(
     database: sqlite3.Connection,
 ) -> None:
     context, card, _ = _site_send(database, ScriptedReviewer(otherwise=fail()), "Send")
 
     decision = _decide(card, context)
 
-    assert isinstance(decision, Withheld)
-    assert json.loads(decision.output)["error"].startswith("Nothing was sent: Atlas sends")
+    assert isinstance(decision, Refused)
+    assert decision.category == "auto_review_failed"
     assert _status(database, card) is None
     assert not _cards_of_kind(database, AUTO_REVIEW_CARD)
 

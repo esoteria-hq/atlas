@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, use, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useExecutionCards } from "../../api/executions";
-import type { Commitment, MeetingRecord } from "../../api/meeting";
+import type { Commitment, MeetingRecord, WriteUpVisual } from "../../api/meeting";
 import { useMeetingsApi } from "../../api/live-meetings";
 import type { MeetingsApi } from "../../api/meetings";
 import { Icon } from "../../components/icon";
@@ -16,6 +16,7 @@ import { useNavigator } from "../../store/nav";
 import { press } from "../../store/voice";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
+import { Segmented } from "../../components/ui/segmented";
 import { weekdayDateOf } from "../../lib/time";
 import { attempt } from "../../lib/attempt";
 import { askInBackground, useBackground } from "../session";
@@ -29,6 +30,9 @@ import {
 import { firstNameOf } from "../rolodex";
 import { FocusForPress } from "../shell/keep-place";
 import { actsOnReturn } from "../../components/fresh-press-guard";
+import { MeetingVisualCard, type VisualDensity } from "./MeetingVisualCard";
+import { MeetingVisualModal } from "./MeetingVisualModal";
+import { parseSummaryBlocks, type SummaryBlock } from "./meeting-visuals";
 
 const LABEL = "m-0 mt-3 -mb-1 text-meta font-medium text-ink-3 first:mt-0";
 const BOX =
@@ -55,6 +59,14 @@ export function WriteUpTab({
 }) {
   const unbacked = unbackedFold(record);
   const nextSteps = record.yours.length + record.unconfirmed.length + record.theirs.length > 0;
+  const visuals = record.visuals ?? [];
+  const parsed = parseSummaryBlocks(record.summary, visuals);
+  const [density, setDensity] = useState<VisualDensity>("inline");
+  const [openVisual, setOpenVisual] = useState<number | null>(null);
+  const openFor = (visual: WriteUpVisual) => {
+    const idx = visuals.findIndex((item) => item.tag === visual.tag);
+    setOpenVisual(Math.max(idx, 0));
+  };
   return (
     <>
       {captureCaveats(record).map((caveat) => (
@@ -63,8 +75,64 @@ export function WriteUpTab({
         </p>
       ))}
       {record.review?.rewritten && <PutBack recordId={record.id} onChanged={onChanged} />}
-      <h2 className={LABEL}>Summary</h2>
-      <Markdown text={record.summary} />
+      {visuals.length > 0 ? (
+        <>
+          <div className="mt-3 -mb-1 flex flex-wrap items-center justify-between gap-2 first:mt-0">
+            <h2 className="m-0 text-meta font-medium text-ink-3">Summary</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented<VisualDensity>
+                label="Visual display"
+                size="sm"
+                value={density}
+                options={[
+                  { value: "inline", label: "Inline" },
+                  { value: "compact", label: "Compact" },
+                ]}
+                onChange={setDensity}
+              />
+              <Button variant="quiet" size="sm" onClick={() => setOpenVisual(0)}>
+                <Icon name="camera" size="xs" />
+                Visuals · {visuals.length}
+              </Button>
+            </div>
+          </div>
+          <SummaryWithVisuals
+            recordingId={record.id}
+            blocks={parsed.blocks}
+            density={density}
+            onOpen={openFor}
+          />
+          {parsed.unreferenced.length > 0 && (
+            <section aria-label="Visuals" className="flex flex-col gap-2">
+              <h2 className={LABEL}>Visuals · {parsed.unreferenced.length}</h2>
+              <div
+                className={density === "compact" ? "flex flex-wrap gap-2" : "flex flex-col gap-3"}
+              >
+                {parsed.unreferenced.map((visual) => (
+                  <MeetingVisualCard
+                    key={visual.tag}
+                    recordingId={record.id}
+                    visual={visual}
+                    density={density}
+                    onOpen={() => openFor(visual)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <h2 className={LABEL}>Summary</h2>
+          <Markdown
+            text={
+              parsed.hasVisualTags
+                ? parsed.blocks.map((block) => block.text).join("\n\n")
+                : record.summary
+            }
+          />
+        </>
+      )}
       {record.decisions.length > 0 && (
         <>
           <h2 className={LABEL}>Decisions</h2>
@@ -137,7 +205,54 @@ export function WriteUpTab({
         </>
       )}
       <Verdict key={record.review?.verdict ?? "none"} record={record} onVerdict={onVerdict} />
+      {openVisual !== null && visuals.length > 0 && (
+        <MeetingVisualModal
+          recordingId={record.id}
+          visuals={visuals}
+          index={openVisual}
+          turns={record.turns}
+          onIndexChange={setOpenVisual}
+          onClose={() => setOpenVisual(null)}
+        />
+      )}
     </>
+  );
+}
+
+function SummaryWithVisuals({
+  recordingId,
+  blocks,
+  density,
+  onOpen,
+}: {
+  recordingId: string;
+  blocks: readonly SummaryBlock[];
+  density: VisualDensity;
+  onOpen: (visual: WriteUpVisual) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {blocks.map((block, index) => (
+        <div key={index} className="flex flex-col gap-2">
+          {block.text && <Markdown text={block.text} />}
+          {block.visuals.length > 0 && (
+            <div
+              className={density === "compact" ? "flex flex-wrap gap-2" : "flex flex-col gap-2.5"}
+            >
+              {block.visuals.map((visual) => (
+                <MeetingVisualCard
+                  key={visual.tag}
+                  recordingId={recordingId}
+                  visual={visual}
+                  density={density}
+                  onOpen={() => onOpen(visual)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 
