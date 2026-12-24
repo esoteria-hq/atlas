@@ -124,8 +124,13 @@ describe("CodePtyManager", () => {
       manager.write(1, created.ptyId, 'sleep 0.05; printf "SIZE:%s\\n" "$(stty size)"\n');
       await waitForOutput(created.ptyId, "SIZE:39 117");
 
-      manager.write(1, created.ptyId, 'sleep 30; printf "SHOULD_%s_FINISH\\n" "NOT"\n');
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      manager.write(
+        1,
+        created.ptyId,
+        'printf "SLEEP_%s\\n" "READY" && sleep 30 && printf "SHOULD_%s_FINISH\\n" "NOT"\n',
+      );
+      await waitForOutput(created.ptyId, "SLEEP_READY");
+      await new Promise((resolve) => setTimeout(resolve, 50));
       manager.write(1, created.ptyId, "\x03");
       manager.write(1, created.ptyId, 'printf "AFTER_%s\\n" "CTRL_C"\n');
       const afterInterrupt = await waitForOutput(created.ptyId, "AFTER_CTRL_C");
