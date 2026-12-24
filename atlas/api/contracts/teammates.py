@@ -64,6 +64,7 @@ class TeammateView(BaseModel):
     skill_count: int = 0
     template_slug: str | None = None
     working: bool = False
+    coding_count: int = 0
     waiting_count: int = 0
     last_activity_at: float | None = None
 
