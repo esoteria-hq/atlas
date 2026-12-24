@@ -7,7 +7,6 @@
     "atlas/api/contracts/mac_apps.py": 1,
     "atlas/api/contracts/meetings.py": 1,
     "atlas/api/contracts/memory.py": 1,
-    "atlas/api/contracts/model_key.py": 1,
     "atlas/api/contracts/notifications.py": 1,
     "atlas/api/contracts/plan.py": 1,
     "atlas/api/contracts/rolodex_pages.py": 1,

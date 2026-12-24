@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
@@ -38,16 +39,59 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
 
+def _session_model_for(
+    connection: sqlite3.Connection,
+    session_id: str,
+    subscription: SubscriptionName,
+    *,
+    override: str | None = None,
+) -> str | None:
+    session = stored.find_session(connection, session_id)
+    picked = override or (session.model_override if session is not None else None)
+    # At one plan's limit the other carries the chat on, on a model of its own.
+    if picked and subscription_choice.plan_of(picked) in (subscription, None):
+        return picked
+    return None
+
+
+def _background_subscription_model(
+    connection: sqlite3.Connection, trigger: str | None, subscription: SubscriptionName
+) -> str | None:
+    if trigger is None or trigger in {"chat", "compose"}:
+        return None
+    bg = model_keys.saved_background_setting(connection)
+    if bg is not None and bg.mode == "subscription" and bg.subscription == subscription:
+        return bg.model
+    return None
+
+
 def chosen_subscription_model(run: RunContext, subscription: SubscriptionName) -> str | None:
-    if not run.tool_context.run.subagent:
-        session = stored.find_session(run.connection, run.session_id)
-        picked = run.model_override or (session.model_override if session is not None else None)
-        # At one plan's limit the other carries the chat on, on a model of its own.
-        if picked and subscription_choice.plan_of(picked) in (subscription, None):
-            return picked
-    sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
-    if sub is not None and sub.mode == "subscription" and sub.subscription == subscription:
-        return sub.model
+    run_info = run.tool_context.run
+    if not run_info.subagent:
+        picked = _session_model_for(
+            run.connection, run.session_id, subscription, override=run.model_override
+        ) or _background_subscription_model(run.connection, run_info.trigger, subscription)
+    elif run_info.subagent_type == "clone":
+        task = run.tool_context.run_state.task
+        root_override = (
+            _session_model_for(
+                run.connection, tasks.root(run.connection, task).session_id, subscription
+            )
+            if task is not None
+            else None
+        )
+        picked = root_override or _background_subscription_model(
+            run.connection, run_info.root_trigger, subscription
+        )
+    else:
+        sub = model_keys.saved_subagent(run.connection)
+        picked = (
+            sub.model
+            if sub is not None and sub.mode == "subscription" and sub.subscription == subscription
+            else None
+        )
+    if picked is not None:
+        return picked
     chosen_sub = waterfall_store.subscription_for(run.connection, subscription)
     return chosen_sub.model if chosen_sub else None
 

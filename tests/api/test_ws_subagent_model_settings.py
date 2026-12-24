@@ -55,7 +55,7 @@ def test_claude_subscription_subagent_saves_appears_in_get_and_rejects_non_claud
     assert saved["subagent"]["mode"] == "subscription"
     assert saved["subagent"]["subscription"] == "claude"
     assert saved["subagent"]["model"] == "claude-haiku-5-5"
-    assert saved["subagent"]["effort"] == "low"
+    assert saved["subagent"]["effort"] == "medium"
 
     fetched = rpc.call("model_key.get", {})
     assert fetched["subagent"] == saved["subagent"]
@@ -99,7 +99,7 @@ def test_chatgpt_subscription_subagent_saves_openai_models_and_rejects_claude_mo
     assert saved["subagent"]["mode"] == "subscription"
     assert saved["subagent"]["subscription"] == "chatgpt"
     assert saved["subagent"]["model"] == "gpt-5.6-luna"
-    assert saved["subagent"]["effort"] == "low"
+    assert saved["subagent"]["effort"] == "medium"
 
     with pytest.raises(RpcError) as wrong_model:
         rpc.call(
@@ -117,7 +117,7 @@ def test_subscription_mode_rejected_without_active_subscription(rpc: Rpc) -> Non
         )
     assert exc.value.code == RpcErrorCode.INVALID_PARAMS
     assert "Connect a Claude or ChatGPT subscription first" in exc.value.message
-    assert rpc.call("model_key.get", {})["subagent"] == {"mode": "inherit"}
+    assert rpc.call("model_key.get", {})["subagent"] == {"mode": "inherit", "effort": "medium"}
 
 
 def test_provider_mode_requires_provider_name(rpc: Rpc) -> None:
@@ -214,7 +214,7 @@ def test_provider_subagent_on_claude_subscription_reports_recipient_and_removes_
     assert "deepseek" not in {each["name"] for each in refused_view["recipients"]}
 
     removed = rpc.call("model_key.remove_subagent", {})
-    assert removed["subagent"] == {"mode": "inherit"}
+    assert removed["subagent"] == {"mode": "inherit", "effort": "medium"}
     assert removed["use"] == "claude-subscription"
     assert "deepseek" not in {each["name"] for each in removed["recipients"]}
 
@@ -253,5 +253,5 @@ def test_local_model_server_subagent_on_claude_subscription_reports_notes_and_re
     }
 
     removed = rpc.call("model_key.remove_subagent", {})
-    assert removed["subagent"] == {"mode": "inherit"}
+    assert removed["subagent"] == {"mode": "inherit", "effort": "medium"}
     assert "model-server" not in {each["name"] for each in removed["recipients"]}

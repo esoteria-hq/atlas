@@ -99,7 +99,7 @@ export function LanguagePane() {
         </div>
       </Group>
       <SubagentModelSection shown={shown} programs={programs} />
-      <BackgroundModelSection shown={shown} />
+      <BackgroundModelSection shown={shown} programs={programs} />
       <UsageSummary />
     </>
   );

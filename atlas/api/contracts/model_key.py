@@ -29,6 +29,7 @@ type ModelUse = Literal[
 ]
 # The user's own subscriptions a chat can run on: Claude through Claude Code, ChatGPT through Codex.
 type SubscriptionName = Literal["claude", "chatgpt"]
+type BackgroundModelMode = Literal["inherit", "subscription", "provider"]
 type SubagentModelMode = Literal["subscription", "provider"]
 type ReasoningEffort = Literal["low", "medium", "high", "xhigh", "max", "ultra"]
 type ModelPlan = Literal["atlas-key", "own-key"]
@@ -99,30 +100,18 @@ class SubscriptionView(BaseModel):
     model: str | None = None
 
 
-class BackgroundModelView(BaseModel):
-    """A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
-    keeping chat and background runs on separate models/providers. Never the key."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    provider: ModelProviderName
-    model: str
-    saved_at: float
-    refused: str | None
-    address: str | None
-    notes: list[str]
-
-
-class SubagentInheritView(BaseModel):
-    """Interactive subagents inherit the active primary model."""
+class BackgroundInheritView(BaseModel):
+    """Background runs inherit the active primary model."""
 
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["inherit"] = "inherit"
+    effort: ReasoningEffort = "medium"
+    saved_at: float | None = None
 
 
-class SubagentSubscriptionView(BaseModel):
-    """Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription."""
+class BackgroundSubscriptionView(BaseModel):
+    """Background runs use a dedicated model on the active Claude or ChatGPT subscription."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -130,12 +119,11 @@ class SubagentSubscriptionView(BaseModel):
     subscription: SubscriptionName
     model: str
     saved_at: float
-    effort: ReasoningEffort = "low"
+    effort: ReasoningEffort = "medium"
 
 
-class SubagentProviderView(BaseModel):
-    """Interactive subagents run on a dedicated API provider or local model server. Never the
-    key."""
+class BackgroundProviderView(BaseModel):
+    """Background runs use a dedicated API provider or local model server. Never the key."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -146,7 +134,49 @@ class SubagentProviderView(BaseModel):
     refused: str | None = None
     address: str | None = None
     notes: list[str] = Field(default_factory=list)
-    effort: ReasoningEffort = "low"
+    effort: ReasoningEffort = "medium"
+
+
+type BackgroundModelView = Annotated[
+    BackgroundInheritView | BackgroundSubscriptionView | BackgroundProviderView,
+    Field(discriminator="mode"),
+]
+
+
+class SubagentInheritView(BaseModel):
+    """Subagents inherit the active primary model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["inherit"] = "inherit"
+    effort: ReasoningEffort = "medium"
+
+
+class SubagentSubscriptionView(BaseModel):
+    """Subagents run a dedicated model on the active Claude or ChatGPT subscription."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["subscription"] = "subscription"
+    subscription: SubscriptionName
+    model: str
+    saved_at: float
+    effort: ReasoningEffort = "medium"
+
+
+class SubagentProviderView(BaseModel):
+    """Subagents run on a dedicated API provider or local model server. Never the key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["provider"] = "provider"
+    provider: ModelProviderName
+    model: str
+    saved_at: float
+    refused: str | None = None
+    address: str | None = None
+    notes: list[str] = Field(default_factory=list)
+    effort: ReasoningEffort = "medium"
 
 
 type SubagentModelView = Annotated[
@@ -256,7 +286,7 @@ class ModelKeyView(BaseModel):
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
     waterfall: SubscriptionWaterfallView = Field(default_factory=SubscriptionWaterfallView)
-    background: BackgroundModelView | None = None
+    background: BackgroundModelView = Field(default_factory=BackgroundInheritView)
     subagent: SubagentModelView = Field(default_factory=SubagentInheritView)
     effort: ReasoningEffort = "high"
     recipients: list[DataRecipient] = Field(
@@ -301,6 +331,23 @@ class ModelKeySaveParams(Keyed):
     key: Annotated[SecretStr, Field(max_length=8192)] | None = SecretStr("")
     address: Annotated[str, Field(max_length=2048)] | None = None
     keep_subscription: bool = False
+
+
+class ModelKeySaveBackgroundParams(Keyed):
+    """Save a dedicated model and/or reasoning effort for background runs: inherit the primary
+    model with an explicit effort, run a dedicated model on the active Claude or ChatGPT
+    subscription, or run on any API provider or local model server (reusing the saved primary or
+    background key when `key` is null and the provider matches)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: BackgroundModelMode = "provider"
+    subscription: SubscriptionName | None = None
+    provider: ModelProviderName | None = None
+    model: Annotated[str, Field(min_length=1, max_length=4096)] | None = None
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+    address: Annotated[str, Field(max_length=2048)] | None = None
+    effort: ReasoningEffort | None = None
 
 
 class ModelKeySaveSubagentParams(Keyed):
