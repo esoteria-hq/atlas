@@ -159,7 +159,8 @@ export function CodeComposerInnerControls({
       <div className="ml-auto flex flex-none items-center gap-1.5">
         <ModelEffortPicker
           codeSession={codeSession}
-          showReviewer={isAtlasHarness}
+          showReviewer
+          reviewerNote={isAtlasHarness ? undefined : "Cross-family review over the diff"}
           onUpdate={onUpdate}
         />
         <ComposerUsageRing
@@ -255,9 +256,9 @@ export function CodeUnderComposerLine({
   return (
     <div
       data-code-under-line=""
-      className="mt-2 flex items-center justify-between gap-2 px-1.5 text-faint text-ink-3"
+      className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1.5 text-faint text-ink-3"
     >
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         <CodeMachineMenu
           deviceId={effectiveDeviceId}
           deviceName={effectiveDeviceName}

@@ -161,6 +161,21 @@ _FIND_MUTATING_FLAGS = frozenset(
     {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls", "-fprint", "-fprint0", "-fprintf"}
 )
 
+_GH_READ_ONLY_ACTIONS: dict[str, frozenset[str]] = {
+    "auth": frozenset({"status"}),
+    "pr": frozenset({"view", "list", "status", "diff", "checks"}),
+    "issue": frozenset({"view", "list", "status"}),
+    "repo": frozenset({"view", "list"}),
+    "run": frozenset({"list", "view"}),
+}
+_GH_VERSION_HELP_FLAGS = frozenset({"--help", "-h"})
+_GH_API_VALUE_FLAGS = frozenset(
+    {"-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}
+)
+_GH_API_SHORT_VALUE_CHARS = frozenset({"H", "q", "t", "p"})
+_GH_API_MUTATING_LONG_FLAGS = frozenset({"--raw-field", "--field", "--input"})
+_GH_API_MUTATING_LONG_PREFIXES = ("--raw-field=", "--field=", "--input=")
+
 _DANGEROUS_RM_TARGETS = frozenset(
     {"/", "/*", "~", "~/", "$HOME", "${HOME}", "..", "/etc", "/usr", "/bin", "/sbin", "/System"}
 )
@@ -486,6 +501,8 @@ def _is_read_only_segment(tokens: Sequence[str]) -> tuple[bool, str]:
         result = (True, "")
     elif cmd == "git":
         result = _is_read_only_git(args)
+    elif cmd == "gh":
+        result = _is_read_only_gh(args)
     elif cmd in ("rg", "sort", "uniq", "find", "sed", "awk"):
         result = _is_read_only_filtered_tool(cmd, args)
     elif cmd in ("pytest", "python", "python3"):
@@ -573,6 +590,8 @@ def _is_read_only_git_subcommand(sub: str, rest: Sequence[str]) -> tuple[bool, s
         return True, ""
     if sub == "branch":
         return _is_read_only_git_branch(rest)
+    if sub == "remote":
+        return _is_read_only_git_remote(rest)
     return False, f"`git {sub}` is not in the read-only git subcommand allowlist."
 
 
@@ -612,6 +631,95 @@ def _is_read_only_git_branch(args: Sequence[str]) -> tuple[bool, str]:
             # A positional argument without `--list` creates a branch.
             return False, "`git branch <name>` creates a branch."
     return True, ""
+
+
+def _is_read_only_git_remote(args: Sequence[str]) -> tuple[bool, str]:
+    rest = [a for a in args if a not in ("-v", "--verbose")]
+    if not rest or rest[0] in ("show", "get-url"):
+        return True, ""
+    return False, f"`git remote {rest[0]}` is not read-only."
+
+
+def _has_short_flag(args: Sequence[str], flag_char: str, long_flag: str) -> bool:
+    for arg in args:
+        if arg == "--":
+            break
+        if arg == long_flag or arg.startswith(f"{long_flag}="):
+            return True
+        if arg.startswith("-") and not arg.startswith("--") and flag_char in arg[1:]:
+            return True
+    return False
+
+
+def _check_gh_api_short_flags(arg: str, args: Sequence[str], idx: int) -> tuple[bool, int, str]:
+    flags = arg[1:]
+    for pos, ch in enumerate(flags):
+        if ch in ("f", "F"):
+            return False, idx, "`gh api` with `-f`/`-F` sends a mutating request."
+        if ch == "X":
+            rest = flags[pos + 1 :]
+            method = rest or (args[idx + 1] if idx + 1 < len(args) else "")
+            if method.upper() != "GET":
+                return False, idx, f"`gh api -X {method}` is not a read-only GET."
+            return True, idx + (1 if rest else 2), ""
+        if ch in _GH_API_SHORT_VALUE_CHARS:
+            return True, idx + (1 if pos + 1 < len(flags) else 2), ""
+    return True, idx + 1, ""
+
+
+def _step_gh_api_long_flag(arg: str, args: Sequence[str], idx: int) -> tuple[bool, int, str]:
+    if arg == "--method" or arg.startswith("--method="):
+        method = (
+            arg.split("=", 1)[1] if "=" in arg else (args[idx + 1] if idx + 1 < len(args) else "")
+        )
+        if method.upper() != "GET":
+            return False, idx, f"`gh api {arg}` is only read-only for GET."
+        return True, idx + (1 if "=" in arg else 2), ""
+    if arg in _GH_API_MUTATING_LONG_FLAGS or arg.startswith(_GH_API_MUTATING_LONG_PREFIXES):
+        return False, idx, f"`gh api {arg}` sends a mutating request body."
+    return True, idx + (2 if arg in _GH_API_VALUE_FLAGS else 1), ""
+
+
+def _is_read_only_gh_api(args: Sequence[str]) -> tuple[bool, str]:
+    idx, total, has_endpoint = 0, len(args), False
+    while idx < total:
+        arg = args[idx]
+        if arg == "--":
+            has_endpoint = has_endpoint or (idx + 1 < total)
+            break
+        if arg.startswith("--") or (arg.startswith("-") and len(arg) > 1):
+            step = _step_gh_api_long_flag if arg.startswith("--") else _check_gh_api_short_flags
+            ok, idx, reason = step(arg, args, idx)
+            if not ok:
+                return False, reason
+        else:
+            has_endpoint, idx = True, idx + 1
+    if not has_endpoint:
+        return False, "`gh api` without an endpoint cannot be verified as read-only."
+    return True, ""
+
+
+def _is_read_only_gh(args: Sequence[str]) -> tuple[bool, str]:
+    if not args:
+        return False, "`gh` without a read-only subcommand."
+    group, rest = args[0], args[1:]
+    if (group == "--version" and not rest) or (
+        group == "version" and set(rest).issubset(_GH_VERSION_HELP_FLAGS)
+    ):
+        return True, ""
+    if group == "api":
+        return _is_read_only_gh_api(rest)
+    allowed_actions = _GH_READ_ONLY_ACTIONS.get(group)
+    if allowed_actions is None or not rest or rest[0] not in allowed_actions:
+        return False, f"`gh {' '.join(args[:2])}` is not in the read-only gh allowlist."
+    action, action_args = rest[0], rest[1:]
+    if group == "auth" and action == "status" and _has_short_flag(action_args, "t", "--show-token"):
+        result = (False, "`gh auth status --show-token` prints credentials.")
+    elif _has_short_flag(action_args, "w", "--web"):
+        result = (False, f"`gh {group} {action} --web` opens an external browser.")
+    else:
+        result = (True, "")
+    return result
 
 
 def _ast_mutating_reason(analysis: _AstAnalysis, *, has_commands: bool) -> str | None:

@@ -53,6 +53,19 @@ def _add_mode_and_import_options(code: argparse.ArgumentParser) -> None:
         help="git repository or workspace directory (default: current directory)",
     )
     code.add_argument(
+        "--worktree",
+        dest="create_worktree",
+        action="store_true",
+        help="create an isolated sibling git worktree for this session",
+    )
+    code.add_argument(
+        "--worktree-name",
+        dest="worktree_name",
+        metavar="SLUG",
+        default=None,
+        help="branch/folder slug for a new isolated worktree (implies --worktree)",
+    )
+    code.add_argument(
         "-r",
         "--resume",
         nargs="?",
@@ -71,11 +84,11 @@ def _add_mode_and_import_options(code: argparse.ArgumentParser) -> None:
         "--import",
         dest="run_import",
         action="store_true",
-        help="import MCP servers, skills, and recent chats from Claude Code or Codex",
+        help="import MCP servers, skills, and recent chats from Claude Code, Codex, or Antigravity",
     )
     code.add_argument(
         "--import-source",
-        choices=("all", "claude", "codex"),
+        choices=("all", "claude", "codex", "antigravity"),
         default="all",
         help="source to scan when running --import (default: all)",
     )
@@ -121,7 +134,7 @@ def _add_model_and_connection_options(code: argparse.ArgumentParser) -> None:
     code.add_argument(
         "--harness",
         default="atlas",
-        help="coding harness id (default: atlas)",
+        help="coding harness id or alias (default: atlas; e.g. claude, codex, agy, acp:...)",
     )
     code.add_argument(
         "--connect-code",
@@ -157,8 +170,14 @@ def run_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> No
     resume_latest = resume_arg == "__latest__"
     resume_id = None if resume_latest else resume_arg
 
+    raw_wt_name: str | None = args.worktree_name
+    worktree_name = raw_wt_name.strip() or None if isinstance(raw_wt_name, str) else None
+    create_worktree = bool(args.create_worktree or worktree_name)
+
     options = CliOptions(
         workspace=(args.workspace or Path.cwd()).resolve(),
+        create_worktree=create_worktree,
+        worktree_name=worktree_name,
         prompt=args.prompt,
         print_mode=bool(args.print_mode),
         resume=resume_id,

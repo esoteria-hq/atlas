@@ -111,10 +111,12 @@ class TurnRouter:
             model=model,
             default_model=self._language_model.model,
         )
+        if active_sub is not None and active_sub.effort is not None:
+            return active_sub.effort
+        if task.subagent_type == "codeExplorer":
+            return "low"
         if active_sub is None:
             return self._primary_slot_effort("subagent_run", model=model)
-        if active_sub.effort is not None:
-            return active_sub.effort
         provider_name = active_sub.provider if active_sub.mode == "provider" else None
         return model_keys.default_slot_effort(
             "subagent_run", model=active_sub.model, provider_name=provider_name

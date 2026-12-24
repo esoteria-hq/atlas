@@ -9,9 +9,12 @@ import subprocess
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from atlas import config
+from atlas.harness import code_advisor
 from atlas.harness.code_advisor import (
     ADVISOR_INSTRUCTIONS,
     AdvisorRuntime,
@@ -19,6 +22,7 @@ from atlas.harness.code_advisor import (
 )
 from atlas.harness.code_advisor_pairing import (
     FusionCandidate,
+    effective_writer_model,
     model_family,
     pick_fusion_candidate,
     resolve_advisor_target,
@@ -26,9 +30,9 @@ from atlas.harness.code_advisor_pairing import (
 )
 from atlas.harness.code_prompt import CodePromptInput, build_code_prompt
 from atlas.harness.code_step_detail import extract_code_detail
-from atlas.harness.openai_transport import OpenAITransport
+from atlas.harness.openai_transport import ModelReply, OpenAITransport
 from atlas.memory.store import MemoryStore
-from atlas.store import code_sessions
+from atlas.store import code_sessions, model_keys
 from atlas.store.code_sessions import AUTO_ADVISOR_MODEL, DEFAULT_ADVISOR_EFFORT, CodeSession
 from atlas.store.db import connect
 from atlas.store.sessions import (
@@ -348,3 +352,117 @@ def test_code_prompt_activates_three_phase_protocol_only_when_reviewer_is_enable
     assert "tie-breaker" in active_prompt
     assert "live working-tree `git diff`" in active_prompt
     assert "tie-breaker" not in off_prompt
+
+
+def test_external_harness_fusion_pairing_across_subscriptions() -> None:
+    with closing(connect()) as connection:
+        config.save_line("model", "chatgpt-subscription")
+        assert effective_writer_model(connection, None, harness="claude_code") == "claude-opus-5-5"
+        assert effective_writer_model(connection, None, harness="codex") == "gpt-6-luna"
+        assert (
+            effective_writer_model(connection, None, harness="antigravity") == "gemini-4-hydrogen"
+        )
+
+        claude_code_advisor = suggest_fusion_advisor(
+            connection, harness="claude_code", secret_lookup=lambda _: ""
+        )
+        assert claude_code_advisor.model == "gpt-6-luna"
+        assert claude_code_advisor.family == "openai"
+        assert claude_code_advisor.cross_family is True
+        assert claude_code_advisor.source == "subscription:chatgpt"
+
+        antigravity_advisor = suggest_fusion_advisor(
+            connection, harness="antigravity", secret_lookup=lambda _: ""
+        )
+        assert antigravity_advisor.model == "gpt-6-luna"
+        assert antigravity_advisor.family == "openai"
+        assert antigravity_advisor.cross_family is True
+        assert antigravity_advisor.source == "subscription:chatgpt"
+
+        config.save_line("model", "claude-subscription")
+        codex_advisor = suggest_fusion_advisor(
+            connection, harness="codex", secret_lookup=lambda _: ""
+        )
+        assert codex_advisor.model == "claude-opus-5-5"
+        assert codex_advisor.family == "claude"
+        assert codex_advisor.cross_family is True
+        assert codex_advisor.source == "subscription:claude"
+
+        resolved_codex = resolve_advisor_target(
+            connection, AUTO_ADVISOR_MODEL, harness="codex", secret_lookup=lambda _: ""
+        )
+        assert resolved_codex.model == "claude-opus-5-5"
+        assert resolved_codex.cross_family is True
+
+
+def test_fusion_pairing_deprioritizes_unbacked_profile_default() -> None:
+    backed_openai = FusionCandidate("gpt-6-luna", "openai", "subscription:chatgpt")
+    unbacked_claude = FusionCandidate("claude-opus-5-5", "claude", "profile_default")
+    unbacked_deepseek = FusionCandidate("deepseek-flash", "deepseek", "profile_default")
+
+    for_antigravity = pick_fusion_candidate("gemini-4-hydrogen", (unbacked_claude, backed_openai))
+    assert for_antigravity.model == "gpt-6-luna"
+    assert for_antigravity.source == "subscription:chatgpt"
+    assert for_antigravity.cross_family is True
+
+    same_family_backed = pick_fusion_candidate("gpt-6-luna", (backed_openai, unbacked_deepseek))
+    assert same_family_backed.model == "gpt-6-luna"
+    assert same_family_backed.source == "subscription:chatgpt"
+    assert same_family_backed.cross_family is False
+
+    with closing(connect()) as connection:
+        model_keys.choose_subscription(
+            connection, "chatgpt", sign_in="program", model=None, now=NOW.timestamp()
+        )
+        native = suggest_fusion_advisor(connection, harness="atlas", secret_lookup=lambda _: "")
+        assert native.model == "gpt-6-luna"
+        assert native.source == "subscription:chatgpt"
+
+
+async def test_ask_code_advisor_uses_external_harness_for_fusion_pairing(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _init_git_repo(repo)
+    with closing(connect()) as connection:
+        config.save_line("model", "chatgpt-subscription")
+        create_session(
+            connection,
+            "ext-claude-1",
+            source="chat",
+            model="claude-opus-5-5",
+            now=NOW.timestamp(),
+            surface="code",
+        )
+        code_sessions.upsert(
+            connection,
+            CodeSession(
+                session_id="ext-claude-1",
+                workspace_root=str(repo),
+                branch="main",
+                repo="acme/repo",
+                approval_mode="auto",
+                advisor_model=AUTO_ADVISOR_MODEL,
+                harness="claude_code",
+                updated_at=NOW.timestamp(),
+            ),
+        )
+        fake_api = FakeOpenAI()
+        fallback = OpenAITransport(fake_api.client(), model="deepseek-flash", profile="dev")
+        runtime = AdvisorRuntime(
+            connection=connection,
+            transport_for=lambda _model: fallback,
+            fallback_transport=fallback,
+            clock=lambda: NOW,
+        )
+        mock_codex_once = AsyncMock(return_value=ModelReply("gpt-6-luna", "LGTM."))
+        with (
+            patch.object(code_advisor.codex_subscription, "once", mock_codex_once),
+            patch("atlas.harness.code_advisor_pairing.config.secret", return_value=""),
+        ):
+            reply = await ask_code_advisor(runtime, "ext-claude-1", "Verify diff.", phase="verify")
+
+    assert reply.model == "gpt-6-luna"
+    assert reply.cross_family is True
+    mock_codex_once.assert_awaited_once()
+    assert mock_codex_once.await_args is not None
+    assert mock_codex_once.await_args.kwargs["model_override"] == "gpt-6-luna"

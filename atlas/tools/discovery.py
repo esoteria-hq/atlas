@@ -16,6 +16,7 @@ from atlas import config
 from atlas.model_providers import PromptSize
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tool_names import OLD_NAMESPACES, current_call, current_name, current_tool_call
+from atlas.tools.code_local_exec import CODE_TOOLSET
 from atlas.tools.registry import (
     NAMESPACES,
     JsonObject,
@@ -263,28 +264,7 @@ _ADDED: dict[str, frozenset[str]] = {
         }
     ),
 }
-_CODE_TOOLS = frozenset(
-    {
-        "CodeRead",
-        "CodeEdit",
-        "CodeWrite",
-        "CodeGrep",
-        "CodeGlob",
-        "CodeShell",
-        "CodeTerminateJob",
-        "CodeScript",
-        "CodeSkill",
-        "CodeAdvisor",
-        "Task",
-        "CheckSubagent",
-        "MessageSubagent",
-        "StopSubagent",
-        "Skill",
-        "TodoWrite",
-        "WebSearch",
-        "WebFetch",
-    }
-)
+_CODE_TOOLS = frozenset(CODE_TOOLSET)
 DEFINED_ANYWHERE = CORE.union(
     *_ADDED.values(), CHAT_ALWAYS_SENT, DIRECT_CHAT_ALWAYS_SENT, COMPOSE_ALWAYS_SENT, _CODE_TOOLS
 )

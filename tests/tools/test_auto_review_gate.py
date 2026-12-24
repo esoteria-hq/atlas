@@ -12,9 +12,10 @@ import pytest
 
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.memory.store import MemoryStore
-from atlas.store import auto_review_blocks, sessions, tasks
+from atlas.store import action_reviews, auto_review_blocks, code_sessions, sessions, tasks
 from atlas.store.approvals import Card, create_card, find_card
 from atlas.store.auto_review_rules import add_rule
+from atlas.store.code_sessions import CodeApprovalMode, CodeSession
 from atlas.store.requested_actions import Allowed
 from atlas.store.reviewed_calls import LetGo
 from atlas.tools import auto_review_gate
@@ -388,3 +389,129 @@ def test_web_fetch_and_web_search_never_meet_auto_review(database: sqlite3.Conne
         is None
     )
     assert reviewer.asked == []
+
+
+def _bind_code_session(
+    context: ToolContext,
+    *,
+    approval_mode: CodeApprovalMode,
+) -> None:
+    code_sessions.upsert(
+        context.database,
+        CodeSession(
+            session_id=context.session_id,
+            workspace_root="/tmp/atlas-code-test",
+            approval_mode=approval_mode,
+            updated_at=NOW,
+        ),
+    )
+
+
+def test_code_auto_mode_skips_llm_auto_review_including_unsandboxed_shell(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=block("Auto Review must not run in Code auto mode."))
+    context = _context(database, reviewer)
+    _bind_code_session(context, approval_mode="auto")
+
+    for name, args in (
+        ("CodeEdit", {"path": "app.py", "old_string": "a", "new_string": "b"}),
+        ("CodeWrite", {"path": "new.py", "content": "x = 1\n"}),
+        ("CodeScript", {"code": "return 1;", "allow_mutations": True}),
+        ("CodeShell", {"command": "pytest tests/"}),
+        ("CodeShell", {"command": "gh auth status", "unsandboxed": True}),
+    ):
+        assert asyncio.run(auto_review_gate.as_it_runs(name, args, context)) is None, (name, args)
+    assert reviewer.asked == []
+
+
+def test_code_ask_mode_skips_llm_auto_review_for_read_only_grants_and_prepare_review(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = ScriptedReviewer(otherwise=block("Unexpected LLM Auto Review call."))
+    context = _context(database, reviewer)
+    _bind_code_session(context, approval_mode="ask")
+
+    for cmd in ("git remote -v", "gh auth status", "gh pr view 123", "gh api repos/o/r"):
+        assert (
+            asyncio.run(auto_review_gate.as_it_runs("CodeShell", {"command": cmd}, context)) is None
+        ), cmd
+    assert reviewer.asked == []
+
+    code_sessions.grant_session_allow(database, context.session_id, "shell_cmd", "pytest", now=NOW)
+    assert (
+        asyncio.run(auto_review_gate.as_it_runs("CodeShell", {"command": "pytest tests/"}, context))
+        is None
+    )
+    assert reviewer.asked == []
+
+    async def prepare_review(name: str, _args: JsonObject, _ctx: ToolContext) -> str:
+        return json.dumps({"approval_needed": True, "tool": name})
+
+    with_card_preparer = replace(
+        context, decision=replace(context.decision, prepare_review=prepare_review)
+    )
+    for name, args in (
+        ("CodeShell", {"command": "touch a.txt"}),
+        ("CodeShell", {"command": "gh auth status", "unsandboxed": True}),
+        ("CodeEdit", {"path": "app.py", "old_string": "a", "new_string": "b"}),
+        ("CodeWrite", {"path": "new.py", "content": "x = 1\n"}),
+        ("CodeScript", {"code": "return 1;", "allow_mutations": True}),
+    ):
+        assert asyncio.run(auto_review_gate.as_it_runs(name, args, with_card_preparer)) is None, (
+            name,
+            args,
+        )
+    assert reviewer.asked == []
+
+    without_preparer_block = asyncio.run(
+        auto_review_gate.as_it_runs("CodeShell", {"command": "touch a.txt"}, context)
+    )
+    assert isinstance(without_preparer_block, Refused)
+    assert len(reviewer.asked) == 1
+
+
+def test_pending_approval_card_never_locks_parallel_read_only_code_tools(
+    database: sqlite3.Connection,
+) -> None:
+    context = _context(database, ScriptedReviewer(otherwise=allow()))
+    assert context.run_state.task is not None
+    card = create_card(
+        database,
+        session_id=context.session_id,
+        tool_call_id="call-shell-approval",
+        connection_id=None,
+        account="Atlas",
+        kind="tool.action",
+        payload={"tool": "CodeShell", "arguments": {"command": "touch a.txt"}},
+        summary="Run a workspace command",
+        now=NOW,
+    )
+    action_reviews.bind(database, card.id, context.run_state.task)
+
+    for name, args in (
+        ("CodeRead", {"path": "README.md"}),
+        ("CodeGrep", {"pattern": "TODO"}),
+        ("CodeGlob", {"pattern": "*.py"}),
+        ("CodeSkill", {"action": "list"}),
+        ("CodeScript", {"code": "return 1;"}),
+        ("CodeScript", {"code": "return 1;", "allow_mutations": False}),
+        ("CodeShell", {"command": "git status"}),
+        ("CodeShell", {"command": "gh pr view 123"}),
+        ("CodeShell", {"job_id": "job-1"}),
+    ):
+        assert auto_review_gate.locked(name, args, context) is None, (name, args)
+
+    for name, args in (
+        ("CodeScript", {"code": "return 1;", "allow_mutations": True}),
+        ("CodeShell", {"command": "touch a.txt"}),
+        ("CodeShell", {"command": "git status", "unsandboxed": True}),
+        ("CodeEdit", {"path": "app.py", "old_string": "a", "new_string": "b"}),
+        ("CodeWrite", {"path": "new.py", "content": "x\n"}),
+        ("UpdateRoutine", {"action": "pause", "name": "daily"}),
+        ("SaveVaultEntry", {"name": "wifi", "value": "1234"}),
+    ):
+        assert auto_review_gate.locked(name, args, context) == auto_review_gate.LOCKED, (
+            name,
+            args,
+        )

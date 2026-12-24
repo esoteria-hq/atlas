@@ -112,5 +112,110 @@ def test_a_vendors_program_is_offered_only_its_own_models(tmp_path: Path) -> Non
         offered = list_code_models(db, session_id="c", secret_lookup=lambda _: "")
 
     assert offered.default_label == "Codex's own" and offered.default_model == ""
+    assert offered.suggested_advisor_model == "claude-opus-5-5"
     assert "gpt-5.4" in {each.id for each in offered.models}
     assert not [each.id for each in offered.models if each.family == "claude"]
+
+
+def test_list_code_models_external_harnesses_suggest_cross_family_subscriptions(
+    tmp_path: Path,
+) -> None:
+    from atlas import config
+
+    config.save_line("model", "chatgpt-subscription")
+    with closing(connect()) as db:
+        create_session(db, "cc", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("cc", str(tmp_path), harness="claude_code"))
+        claude_code_models = list_code_models(db, session_id="cc", secret_lookup=lambda _: "")
+        assert claude_code_models.suggested_advisor_model == "gpt-6-luna"
+
+        create_session(db, "ag", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("ag", str(tmp_path), harness="antigravity"))
+        agy_models = list_code_models(db, session_id="ag", secret_lookup=lambda _: "")
+        assert agy_models.suggested_advisor_model == "gpt-6-luna"
+
+    config.save_line("model", "claude-subscription")
+    with closing(connect()) as db:
+        create_session(db, "cx", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("cx", str(tmp_path), harness="codex"))
+        codex_models = list_code_models(db, session_id="cx", secret_lookup=lambda _: "")
+        assert codex_models.suggested_advisor_model == "claude-opus-5-5"
+
+
+def test_code_session_get_suggests_harness_aware_fusion_advisor(rpc: Rpc, tmp_path: Path) -> None:
+    from atlas import config
+
+    config.save_line("model", "chatgpt-subscription")
+    with (
+        patch("atlas.harness.code_advisor_pairing.config.secret", return_value=""),
+        patch(
+            "atlas.api.code_session_handlers.workspace_identity",
+            return_value=type("W", (), {"root": str(tmp_path), "branch": "main", "repo": "r"})(),
+        ),
+    ):
+        created = rpc.call(
+            "code_session.create",
+            {"workspace_root": str(tmp_path), "harness": "claude_code"},
+        )
+    assert created["session"]["suggested_advisor_model"] == "gpt-6-luna"
+
+
+def test_list_code_models_surfaces_config_subscription_and_cooldown_state() -> None:
+    from atlas import config
+
+    config.save_line("model", "claude-subscription")
+    reset = NOW.timestamp() + 600.0
+    with closing(connect()) as db:
+        subscription_waterfall.record_cooldown(
+            db, "claude", now=NOW.timestamp(), resets_at=reset, reason="rate_limit"
+        )
+        result = list_code_models(db, now=NOW.timestamp(), secret_lookup=lambda _: "")
+
+    by_id = {m.id: m for m in result.models}
+    assert by_id["claude-opus-5-5"].source == "subscription_claude"
+    assert by_id["claude-opus-5-5"].source_label == "Claude plan (cooling down)"
+    claude_cap = next(c for c in result.subscriptions if c.name == "claude")
+    assert claude_cap.role == "primary"
+    assert claude_cap.native_harness is True
+    assert claude_cap.external_harness == "claude_code"
+    assert claude_cap.cooling_down is True
+    assert claude_cap.resets_at == reset
+
+
+def test_list_code_models_surfaces_gemini_antigravity_capabilities(tmp_path: Path) -> None:
+    agy = tmp_path / "agy"
+    agy.write_text("#!/bin/sh\n", encoding="utf-8")
+    agy.chmod(0o755)
+
+    def _find(cmd: str) -> Path | None:
+        return agy if cmd == "agy" else None
+
+    with (
+        patch("atlas.config_coding_agents.find_code_harness_binary", side_effect=_find),
+        closing(connect()) as db,
+    ):
+        native = list_code_models(db, now=NOW.timestamp(), secret_lookup=lambda _: "")
+        gemini_native = next(c for c in native.subscriptions if c.name == "gemini")
+        assert gemini_native.role == "program"
+        assert gemini_native.cli_available is True
+        assert gemini_native.native_harness is False
+        assert gemini_native.external_harness == "antigravity"
+        assert all(m.source != "subscription_gemini" for m in native.models)
+
+        create_session(db, "agy-s", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("agy-s", str(tmp_path), harness="antigravity"))
+        ext = list_code_models(
+            db, session_id="agy-s", now=NOW.timestamp(), secret_lookup=lambda _: ""
+        )
+
+    assert ext.default_label == "Antigravity's own"
+    assert ext.default_source_label == "Gemini plan (Antigravity)"
+    assert any(
+        m.family == "gemini"
+        and m.source == "subscription_gemini"
+        and m.source_label == "Gemini plan (Antigravity)"
+        for m in ext.models
+    )
+    assert any(
+        c.name == "gemini" and c.external_harness == "antigravity" for c in ext.subscriptions
+    )

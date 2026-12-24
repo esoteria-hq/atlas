@@ -21,6 +21,7 @@ _KINDS = {
     "CodeRead": "read",
     "CodeGrep": "search",
     "CodeGlob": "search",
+    "CodeSymbols": "search",
     "CodeScript": "script",
     "Task": "task",
 }
@@ -154,7 +155,10 @@ def _read(parsed: JsonObject) -> JsonObject:
 
 def _search(parsed: JsonObject) -> JsonObject:
     count = _number(parsed, "total_matches")
-    count = count if count is not None else _number(parsed, "total_files")
+    if count is None:
+        count = _number(parsed, "total_files")
+    if count is None:
+        count = _number(parsed, "total")
     if count is None:
         return {}
     return {"match_count": count, "spilled_path": _text(parsed, "spilled_path")}

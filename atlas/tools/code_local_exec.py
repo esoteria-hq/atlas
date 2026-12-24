@@ -7,6 +7,7 @@ spill oversized outputs under `.atlas-code/outputs/`, and avoid real-clock reads
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import fnmatch
 import json
@@ -18,9 +19,9 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
+from typing import Any, Literal, cast
 
-from atlas import paths
+from atlas import paths, pictures
 from atlas.code_hashline import (
     HashlineEdit,
     apply_exact_edit,
@@ -33,11 +34,15 @@ from atlas.code_hashline import (
 from atlas.tools.code_diagnostics import collect_file_diagnostics
 
 type JsonObject = dict[str, Any]
+type MediaReadKind = Literal["text", "image", "pdf"]
 
 DEFAULT_READ_LINES = 250
 MAX_READ_LINES = 2000
 DEFAULT_SPILL_CHARS = 16_000
 READ_SPILL_CHARS = 32_000
+MAX_MEDIA_READ_BYTES = 20 * 1024 * 1024
+IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
+PDF_EXTENSION = ".pdf"
 _SPILL_HEAD_CHARS = 8_000
 _SPILL_TAIL_CHARS = 6_000
 _MAX_INSTRUCTION_BYTES = 16 * 1024
@@ -47,18 +52,23 @@ _WALK_SKIP_DIRS: frozenset[str] = frozenset(
 )
 _SAFE_PREFIX_RE = re.compile(r"[^a-z0-9_-]+")
 
-# Lean Atlas Code toolset: repo-scoped coding tools, advisor, subagents, skills, todos, and web.
+# Lean Atlas Code toolset: repo-scoped coding tools, advisor, MCP apps, user questions,
+# subagents, skills, todos, and web.
 CODE_TOOLSET: tuple[str, ...] = (
     "CodeRead",
     "CodeEdit",
     "CodeWrite",
     "CodeGrep",
     "CodeGlob",
+    "CodeSymbols",
     "CodeShell",
     "CodeTerminateJob",
     "CodeScript",
     "CodeSkill",
     "CodeAdvisor",
+    "AskUserQuestion",
+    "SearchAppActions",
+    "RunAppAction",
     "Task",
     "CheckSubagent",
     "MessageSubagent",
@@ -183,6 +193,97 @@ def _atomic_write_text(target: Path, content: str) -> None:
         raise
 
 
+def classify_read_kind(path: str) -> MediaReadKind:
+    """Classify a workspace file path as `image`, `pdf`, or `text` by its suffix."""
+    ext = PurePosixPath(path).suffix.lower()
+    if ext in IMAGE_EXTENSIONS:
+        return "image"
+    if ext == PDF_EXTENSION:
+        return "pdf"
+    return "text"
+
+
+def effective_media_limit() -> int:
+    """Safe maximum byte size for workspace image and PDF reads."""
+    from atlas import config
+
+    configured = int(config.file_reading_settings().input_mb * 1024 * 1024)
+    return min(MAX_MEDIA_READ_BYTES, configured) if configured > 0 else MAX_MEDIA_READ_BYTES
+
+
+def read_workspace_bytes(
+    workspace: str | Path,
+    path: str,
+    *,
+    max_bytes: int | None = None,
+) -> tuple[Path, str, bytes]:
+    """Read raw bytes of a workspace file while enforcing root boundaries and a byte size cap."""
+    root = resolve_workspace_root(workspace)
+    target, rel = resolve_workspace_path(root, path, must_exist=True)
+    if target.is_dir():
+        raise IsADirectoryError(f"Path is a directory, not a file: {rel}")
+    limit_bytes = effective_media_limit() if max_bytes is None else max_bytes
+    size = target.stat().st_size
+    if size > limit_bytes:
+        raise ValueError(
+            f"File exceeds the safe read limit ({size:,} bytes > {limit_bytes:,} bytes): {rel}"
+        )
+    return root, rel, target.read_bytes()
+
+
+def format_text_slice(
+    root: Path | None,
+    rel: str,
+    decoded: str,
+    *,
+    start_line: int,
+    limit: int,
+) -> JsonObject:
+    """Format a bounded `<line>:<hash>|<text>` slice, spilling to disk when `root` is local."""
+    capped_limit = max(1, min(limit, MAX_READ_LINES))
+    lines = _split_lines(decoded)
+    total_lines = len(lines)
+    if total_lines == 0 or start_line > total_lines:
+        return {
+            "path": rel,
+            "content": "",
+            "total_lines": total_lines,
+            "start_line": start_line,
+            "end_line": start_line - 1,
+            "truncated": False,
+            "binary": False,
+            "spilled_path": None,
+        }
+
+    sliced = lines[start_line - 1 : start_line - 1 + capped_limit]
+    formatted = format_hashlines(sliced, start_line=start_line)
+    if root is not None:
+        shown, spilled, spilled_path = spill_if_large(
+            root, "read", formatted, SpillLimits(READ_SPILL_CHARS, 16_000, 12_000)
+        )
+    elif len(formatted) > READ_SPILL_CHARS:
+        omitted = len(formatted) - 16_000 - 12_000
+        shown = (
+            f"{formatted[:16_000]}\n\n"
+            f"... [truncated {omitted:,} chars] ...\n\n"
+            f"{formatted[-12_000:]}"
+        )
+        spilled, spilled_path = True, None
+    else:
+        shown, spilled, spilled_path = formatted, False, None
+    end_line = start_line + len(sliced) - 1
+    return {
+        "path": rel,
+        "content": shown,
+        "total_lines": total_lines,
+        "start_line": start_line,
+        "end_line": end_line,
+        "truncated": end_line < total_lines or spilled,
+        "binary": False,
+        "spilled_path": spilled_path,
+    }
+
+
 def _binary_read_result(rel: str, byte_len: int) -> JsonObject:
     return {
         "path": rel,
@@ -206,11 +307,39 @@ def read_file(
     """Read a workspace file slice formatted with `<line>:<hash>|<text>` anchors."""
     if start_line < 1:
         raise ValueError(f"start_line must be >= 1, got {start_line}")
-    capped_limit = max(1, min(limit, MAX_READ_LINES))
     root = resolve_workspace_root(workspace)
     target, rel = resolve_workspace_path(root, path, must_exist=True)
     if target.is_dir():
         raise IsADirectoryError(f"Path is a directory, not a file: {rel}")
+
+    kind = classify_read_kind(rel)
+    if kind == "pdf":
+        _, _, raw = read_workspace_bytes(root, rel)
+        if not raw.startswith(b"%PDF-"):
+            raise ValueError(f"File bytes do not match application/pdf: {rel}")
+        return {
+            "path": rel,
+            "content": f"data:application/pdf;base64,{base64.b64encode(raw).decode('ascii')}",
+            "total_lines": 0,
+            "start_line": 1,
+            "end_line": 0,
+            "truncated": False,
+            "binary": True,
+            "spilled_path": None,
+        }
+    if kind == "image":
+        _, _, raw = read_workspace_bytes(root, rel)
+        prepared = pictures.for_model(raw)
+        return {
+            "path": rel,
+            "content": f"data:{prepared.media_type};base64,{prepared.data}",
+            "total_lines": 0,
+            "start_line": 1,
+            "end_line": 0,
+            "truncated": False,
+            "binary": True,
+            "spilled_path": None,
+        }
 
     raw = target.read_bytes()
     if b"\x00" in raw[:8192]:
@@ -220,36 +349,7 @@ def read_file(
     except UnicodeDecodeError:
         return _binary_read_result(rel, len(raw))
 
-    lines = _split_lines(decoded)
-    total_lines = len(lines)
-    if total_lines == 0 or start_line > total_lines:
-        return {
-            "path": rel,
-            "content": "",
-            "total_lines": total_lines,
-            "start_line": start_line,
-            "end_line": start_line - 1,
-            "truncated": False,
-            "binary": False,
-            "spilled_path": None,
-        }
-
-    sliced = lines[start_line - 1 : start_line - 1 + capped_limit]
-    formatted = format_hashlines(sliced, start_line=start_line)
-    shown, spilled, spilled_path = spill_if_large(
-        root, "read", formatted, SpillLimits(READ_SPILL_CHARS, 16_000, 12_000)
-    )
-    end_line = start_line + len(sliced) - 1
-    return {
-        "path": rel,
-        "content": shown,
-        "total_lines": total_lines,
-        "start_line": start_line,
-        "end_line": end_line,
-        "truncated": end_line < total_lines or spilled,
-        "binary": False,
-        "spilled_path": spilled_path,
-    }
+    return format_text_slice(root, rel, decoded, start_line=start_line, limit=limit)
 
 
 def edit_file(workspace: str | Path, path: str, request: EditRequest) -> JsonObject:

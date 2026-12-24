@@ -114,6 +114,13 @@ EVERY_KIND: dict[str, tuple[Trigger, str, Surface | None, str | None, str]] = {
         "proactiveResearcher",
         "as the proactiveResearcher Subagent",
     ),
+    "codeExplorer": (
+        "job",
+        "child",
+        None,
+        "codeExplorer",
+        "as the codeExplorer Subagent",
+    ),
 }
 
 

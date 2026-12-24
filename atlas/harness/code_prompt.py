@@ -17,7 +17,11 @@ from atlas.tools.registry import format_skill_index
 CODE_ADVISOR_TOOL = "CodeAdvisor"
 CODE_SCRIPT_TOOL = "CodeScript"
 CODE_SKILL_TOOL = "CodeSkill"
+CODE_SYMBOLS_TOOL = "CodeSymbols"
 CODE_TASK_TOOL = "Task"
+ASK_USER_QUESTION_TOOL = "AskUserQuestion"
+MCP_SEARCH_TOOL = "SearchAppActions"
+MCP_RUN_TOOL = "RunAppAction"
 MAX_INSTRUCTION_FILE_BYTES = 16_384
 REMOTE_CONTEXT_TIMEOUT_S = 5.0
 REMOTE_SKILL_INDEX_MAX_CHARS = 2_000
@@ -57,6 +61,11 @@ _PARALLEL_WORKTREE_BULLET = (
     "Subagent edits its own git worktree safely."
 )
 
+_CODE_SYMBOLS_BULLET = (
+    "- Use `CodeSymbols` (`outline`, `find`, `references`) to map large files and locate symbol "
+    "definitions or references before reading whole files or grepping broadly."
+)
+
 _SHELL_AND_VERIFICATION = (
     "# Shell and verification discipline\n"
     "- `CodeShell` runs sandboxed by default; keep commands focused and non-destructive.\n"
@@ -92,6 +101,25 @@ _ADVISOR_PAIRING_ACTIVE = (
     "is attached automatically). Give the critique serious weight; if observed test/file evidence "
     "conflicts with the reviewer, surface the conflict in one tie-breaker `CodeAdvisor` call "
     "before replying."
+)
+
+_MCP_TOOLS = (
+    "# Connected MCP servers (`SearchAppActions` and `RunAppAction`)\n"
+    "- Connected external MCP servers (including servers imported from Claude Code or Codex) "
+    "are available through `SearchAppActions` and `RunAppAction`.\n"
+    "- Call `SearchAppActions(app='custom_mcp', query=...)` (or pass a server name/query) to "
+    "discover enabled MCP actions, their `connection` id, and their exact `input_schema`.\n"
+    "- Invoke a discovered action with `RunAppAction(app='custom_mcp', connection=..., "
+    "action=..., arguments=...)`. Inspect the schema first; mutating external actions follow "
+    "Atlas's shared review policy."
+)
+
+_CLARIFYING_QUESTIONS = (
+    "# Clarifying questions (`AskUserQuestion`)\n"
+    "- Inspect the repository and make reasonable engineering choices before asking.\n"
+    "- When a real product ambiguity, architectural fork, or destructive choice genuinely needs "
+    "the user's input, call `AskUserQuestion` with 1 to 3 concise questions and 2 to 4 concrete "
+    "options instead of burying loose questions in prose."
 )
 
 _OUTPUT_DISCIPLINE = (
@@ -246,6 +274,8 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
         code_session is not None and code_session.approval_mode == "plan"
     )
     editing_lines = [_EDITING_DISCIPLINE]
+    if CODE_SYMBOLS_TOOL in names:
+        editing_lines.append(_CODE_SYMBOLS_BULLET)
     if CODE_TASK_TOOL in names:
         editing_lines.append(_PARALLEL_WORKTREE_BULLET)
     if plan_only:
@@ -255,11 +285,14 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
     advisor_section = (
         _ADVISOR_PAIRING_ACTIVE if advisor_active and CODE_ADVISOR_TOOL in names else ""
     )
+    has_mcp = MCP_SEARCH_TOOL in names and MCP_RUN_TOOL in names
     stable = [
         _IDENTITY,
         editing,
         _CODE_MODE if CODE_SCRIPT_TOOL in names else "",
         _SHELL_AND_VERIFICATION,
+        _MCP_TOOLS if has_mcp else "",
+        _CLARIFYING_QUESTIONS if ASK_USER_QUESTION_TOOL in names else "",
         advisor_section,
         _OUTPUT_DISCIPLINE,
     ]

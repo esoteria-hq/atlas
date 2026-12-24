@@ -30,6 +30,10 @@ from atlas.api.contracts.code_remote_ops import (
     CodeCheckpointSnapshotResult,
     CodeDiffSnapshotParams,
     CodeDiffSnapshotResult,
+    CodeExternalPollParams,
+    CodeExternalStartParams,
+    CodeExternalStdinParams,
+    CodeExternalStopParams,
     CodeWorktreeCreateParams,
     CodeWorktreeCreateResult,
     CodeWorktreeFinalizeParams,
@@ -74,6 +78,7 @@ from atlas.api.contracts.project_folders import (
 )
 from atlas.api.contracts.registry import DEVICE_METHODS
 from atlas.code_hashline import HashlineEdit
+from atlas.node.external_handlers import RemoteExternalRunner
 from atlas.tools import (
     code_checkpoints,
     code_local_exec,
@@ -331,6 +336,7 @@ class NodeDispatcher:
 
     def __init__(self, *, root: Path | None = None) -> None:
         self._root = root
+        self._external = RemoteExternalRunner()
         self._handlers: dict[str, _MethodHandler] = {
             "code.read": self._code_read,
             "code.edit": self._code_edit,
@@ -353,9 +359,17 @@ class NodeDispatcher:
             "code.archive_segment": self._code_archive_segment,
             "code.worktree_create": self._code_worktree_create,
             "code.worktree_finalize": self._code_worktree_finalize,
+            "code.external_start": self._code_external_start,
+            "code.external_poll": self._code_external_poll,
+            "code.external_stdin": self._code_external_stdin,
+            "code.external_stop": self._code_external_stop,
             "coding.projects": self._coding_projects,
             "coding.check": self._coding_check,
         }
+
+    async def close_all(self) -> None:
+        """Stop every running remote external harness job owned by this dispatcher."""
+        await self._external.close_all()
 
     @property
     def supported_methods(self) -> frozenset[str]:
@@ -621,6 +635,18 @@ class NodeDispatcher:
 
         installed = await asyncio.to_thread(_check)
         return CodingCheckResult(installed=installed).model_dump(mode="json")
+
+    async def _code_external_start(self, raw: BaseModel) -> JsonObject:
+        return await self._external.start(cast(CodeExternalStartParams, raw))
+
+    async def _code_external_poll(self, raw: BaseModel) -> JsonObject:
+        return await self._external.poll(cast(CodeExternalPollParams, raw))
+
+    async def _code_external_stdin(self, raw: BaseModel) -> JsonObject:
+        return await self._external.stdin(cast(CodeExternalStdinParams, raw))
+
+    async def _code_external_stop(self, raw: BaseModel) -> JsonObject:
+        return await self._external.stop(cast(CodeExternalStopParams, raw))
 
 
 __all__ = ["NodeDispatcher", "NodeRefusal"]

@@ -36,7 +36,11 @@ const switchRailMode = async (user: ReturnType<typeof userEvent.setup>, mode: "C
 function codeEngine(badges: Record<string, CodeSessionBadge>, bound: CodeSessionView[] = []) {
   const engine = new FakeEngine();
   const created: string[] = [];
-  const createdParams: { workspace_root: string; device_id?: string | null }[] = [];
+  const createdParams: {
+    workspace_root: string;
+    device_id?: string | null;
+    create_worktree?: boolean;
+  }[] = [];
   engine.handlers["session.list"] = (_params, { answer }) =>
     answer({
       sessions: engine.stored
@@ -50,15 +54,17 @@ function codeEngine(badges: Record<string, CodeSessionBadge>, bound: CodeSession
     createdParams.push({
       workspace_root: params.workspace_root,
       ...(params.device_id !== undefined ? { device_id: params.device_id } : {}),
+      ...(params.create_worktree !== undefined ? { create_worktree: params.create_worktree } : {}),
     });
     engine.stored.session(id);
-    badges[id] = { workspace: params.workspace_root, branch: "atlas/new" };
+    const branch = params.create_worktree ? "atlas/wt-new" : "atlas/new";
+    badges[id] = { workspace: params.workspace_root, branch };
     answer({
       session: {
         session_id: id,
         workspace_root: params.workspace_root,
         device_id: params.device_id ?? null,
-        branch: "atlas/new",
+        branch,
         approval_mode: "ask",
       },
       epoch: "fake-epoch",
@@ -302,6 +308,118 @@ describe("the rail's Code section", () => {
         device_id: "dev-gpu",
       }),
     );
+  });
+
+  it("shows live working and needs-approval indicators, non-main branch pills, 1-click new worktree, and split toggle", async () => {
+    const { engine, createdParams } = codeEngine(
+      {
+        "code-main": { workspace: ATLAS, branch: "main" },
+        "code-wt": { workspace: "/Users/dev/src/.atlas-worktrees/atlas-auth", branch: "feat/auth" },
+        "code-wait": {
+          workspace: "/Users/dev/src/.atlas-worktrees/atlas-tests",
+          branch: "fix/tests",
+        },
+      },
+      [
+        {
+          session_id: "code-main",
+          workspace_root: ATLAS,
+          repo: "esoteria-hq/atlas",
+          branch: "main",
+          approval_mode: "ask",
+          title: "Main thread",
+        },
+        {
+          session_id: "code-wt",
+          workspace_root: "/Users/dev/src/.atlas-worktrees/atlas-auth",
+          repo: "esoteria-hq/atlas",
+          branch: "feat/auth",
+          approval_mode: "ask",
+          title: "Auth worktree",
+        },
+        {
+          session_id: "code-wait",
+          workspace_root: "/Users/dev/src/.atlas-worktrees/atlas-tests",
+          repo: "esoteria-hq/atlas",
+          branch: "fix/tests",
+          approval_mode: "ask",
+          title: "Tests worktree",
+        },
+      ],
+    );
+    engine.handlers["session.marks"] = (_params, { answer }) =>
+      answer({
+        marks: {
+          "code-wt": "working",
+          "code-wait": "needs_you",
+        },
+      });
+    engine.handlers["code_session.get"] = (params, { answer }) =>
+      answer({
+        session:
+          params.session_id === "code-main"
+            ? {
+                session_id: "code-main",
+                workspace_root: ATLAS,
+                repo: "esoteria-hq/atlas",
+                branch: "main",
+                approval_mode: "ask",
+              }
+            : params.session_id === "code-wt"
+              ? {
+                  session_id: "code-wt",
+                  workspace_root: "/Users/dev/src/.atlas-worktrees/atlas-auth",
+                  repo: "esoteria-hq/atlas",
+                  branch: "feat/auth",
+                  approval_mode: "ask",
+                }
+              : null,
+      });
+    engine.seed("code-main", [["rep", "Main prompt"]], "Main thread");
+    engine.seed("code-wt", [["rep", "Auth prompt"]], "Auth worktree");
+    engine.seed("code-wait", [["rep", "Tests prompt"]], "Tests worktree");
+
+    const { user } = await openSessionPage(engine);
+    await switchRailMode(user, "Code");
+
+    const atlas = await waitFor(() => {
+      const repo = codeGroup().querySelector<HTMLElement>('[data-rail-repo="esoteria-hq/atlas"]');
+      expect(repo).not.toBeNull();
+      return repo as HTMLElement;
+    });
+
+    // Branch pill appears on non-main worktree threads and stays hidden on `main`.
+    const mainBtn = within(atlas).getByRole("button", { name: "Main thread" });
+    expect(mainBtn.querySelector("[data-thread-branch]")).toBeNull();
+
+    const wtBtn = await within(atlas).findByRole("button", { name: "Auth worktree, working" });
+    expect(wtBtn.querySelector('[data-thread-status="working"]')).not.toBeNull();
+    expect(wtBtn.querySelector('[data-thread-branch="feat/auth"]')).toHaveTextContent("feat/auth");
+
+    const waitBtn = within(atlas).getByRole("button", { name: "Tests worktree, waits on you" });
+    expect(waitBtn.querySelector('[data-thread-status="needs-approval"]')).not.toBeNull();
+    expect(waitBtn.querySelector('[data-thread-branch="fix/tests"]')).toHaveTextContent(
+      "fix/tests",
+    );
+
+    // 1-click "New worktree thread" creates a worktree-backed Code session.
+    await user.click(within(atlas).getByRole("button", { name: "New worktree thread in atlas" }));
+    await waitFor(() =>
+      expect(createdParams.at(-1)).toEqual({
+        workspace_root: ATLAS,
+        create_worktree: true,
+      }),
+    );
+
+    // Open Main thread, then open Auth worktree in split from its row action.
+    await user.click(mainBtn);
+    const splitBtn = await within(atlas).findByRole("button", {
+      name: "Open Auth worktree in split",
+    });
+    await user.click(splitBtn);
+    expect(
+      await screen.findByRole("region", { name: "Split thread: Auth worktree" }),
+    ).toBeInTheDocument();
   });
 
   it("shows Teammate provenance in the Code rail and jumps back to the Teammate chat", async () => {

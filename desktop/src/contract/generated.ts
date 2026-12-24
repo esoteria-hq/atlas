@@ -3450,11 +3450,11 @@ export interface CodeDeviceCreateNodeCommandResult {
 }
 
 // atlas.api.contracts.code_import: WebSocket contracts for importing MCP servers, skills, and
-// recent chats from Claude Code and Codex (`code_import.scan`, `code_import.apply`).
+// recent chats from Claude Code, Codex, and Antigravity (`code_import.scan`, `code_import.apply`).
 
-export type CodeImportSource = "claude" | "codex";
+export type CodeImportSource = "claude" | "codex" | "antigravity";
 
-export type CodeImportSourceFilter = "all" | "claude" | "codex";
+export type CodeImportSourceFilter = "all" | "claude" | "codex" | "antigravity";
 
 export type CodeImportMcpTransport = "http" | "stdio";
 
@@ -3482,18 +3482,20 @@ export interface CodeImportSkillItem {
   already_imported?: boolean;
 }
 
-/** One recent coding chat discovered in Claude Code or Codex session logs. */
+/** One recent coding chat discovered in Claude Code, Codex, or Antigravity session logs. */
 export interface CodeImportChatItem {
   id: string;
   source: CodeImportSource;
   title: string;
   workspace_root?: string;
   message_count: number;
+  total_message_count?: number | null;
+  trimmed?: boolean;
   updated_at: number;
   already_imported?: boolean;
 }
 
-/** Scan local Claude Code and Codex configurations for importable items. */
+/** Scan local Claude Code, Codex, and Antigravity configurations for importable items. */
 export interface CodeImportScanParams {
   workspace_root?: string | null;
   source?: CodeImportSourceFilter;
@@ -3515,6 +3517,7 @@ export interface CodeImportApplyParams {
   skill_ids?: string[];
   chat_ids?: string[];
   import_all?: boolean;
+  preserve_harness?: boolean | null;
 }
 
 /** Per-category counts for imported or skipped items. */
@@ -3537,6 +3540,159 @@ export interface CodeImportApplyResult {
   skipped: CodeImportCounts;
   errors?: CodeImportErrorItem[];
   imported_session_ids?: string[];
+}
+
+// atlas.api.contracts.code_pr: WebSocket contracts for Atlas Code pull request, CI checks, and
+// review threads (`code_pr.*`).
+
+export type CodePrStatusKind =
+  "ok" | "no_pr" | "gh_missing" | "gh_auth_required" | "not_git_repo" | "unavailable";
+
+export type CodePrState = "open" | "draft" | "merged" | "closed";
+
+export type CodePrCheckBucket = "pass" | "fail" | "pending" | "neutral";
+
+export type CodePrMergeMethod = "squash" | "merge" | "rebase";
+
+/** One CI check run or commit status on the current pull request. */
+export interface CodePrCheckRun {
+  name: string;
+  state: CodePrCheckBucket;
+  conclusion: string;
+  workflow?: string;
+  details_url?: string | null;
+  failed_log?: string | null;
+}
+
+/** One comment inside a pull request review thread. */
+export interface CodePrReviewComment {
+  id: string;
+  author: string;
+  body: string;
+  created_at: string;
+  url?: string | null;
+}
+
+/** One inline review thread on a pull request file and line. */
+export interface CodePrReviewThread {
+  id: string;
+  path: string;
+  line?: number | null;
+  original_line?: number | null;
+  is_resolved?: boolean;
+  is_outdated?: boolean;
+  comments?: CodePrReviewComment[];
+}
+
+/** Current branch pull request metadata from GitHub. */
+export interface CodePrInfo {
+  number: number;
+  title: string;
+  body: string;
+  state: CodePrState;
+  is_draft: boolean;
+  url: string;
+  head_branch: string;
+  base_branch: string;
+  mergeable?: string | null;
+  review_decision?: string | null;
+}
+
+/** Read current branch pull request metadata, CI checks, and review threads. */
+export interface CodePrStatusParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  include_logs?: boolean;
+}
+
+/** Pull request status for the current branch, degrading cleanly when gh or a PR is absent. */
+export interface CodePrStatusResult {
+  status: CodePrStatusKind;
+  branch: string;
+  default_base_branch: string;
+  repo: string;
+  checks: CodePrCheckRun[];
+  threads: CodePrReviewThread[];
+  detail?: string | null;
+  pr?: CodePrInfo | null;
+}
+
+/** Push the current branch if needed and open a pull request on GitHub. */
+export interface CodePrCreateParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  title: string;
+  body?: string;
+  base_branch?: string | null;
+  draft?: boolean;
+}
+
+/** Outcome of creating a pull request for the current branch. */
+export interface CodePrCreateResult {
+  ok: boolean;
+  summary: string;
+  number?: number | null;
+  url?: string | null;
+  branch?: string | null;
+}
+
+/** Post a reply to a pull request review thread, optionally resolving it. */
+export interface CodePrReplyParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  thread_id: string;
+  body: string;
+  resolve?: boolean;
+}
+
+/** Outcome of replying to a pull request review thread. */
+export interface CodePrReplyResult {
+  ok: boolean;
+  thread_id: string;
+  is_resolved: boolean;
+  summary: string;
+  comment_id?: string | null;
+  comment_url?: string | null;
+}
+
+/** Resolve or unresolve a pull request review thread via GitHub GraphQL. */
+export interface CodePrResolveThreadParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  thread_id: string;
+  resolved?: boolean;
+}
+
+/** Outcome of toggling resolution on a pull request review thread. */
+export interface CodePrResolveThreadResult {
+  ok: boolean;
+  thread_id: string;
+  is_resolved: boolean;
+  summary: string;
+}
+
+/** Merge the current branch's open pull request on GitHub. */
+export interface CodePrMergeParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  method?: CodePrMergeMethod;
+  delete_branch?: boolean;
+}
+
+/** Outcome of merging the current pull request. */
+export interface CodePrMergeResult {
+  ok: boolean;
+  method: CodePrMergeMethod;
+  summary: string;
 }
 
 // atlas.api.contracts.code_remote_ops: Remote-parity Atlas Code device methods over WS /device:
@@ -3624,13 +3780,88 @@ export interface CodeWorktreeFinalizeResult {
   summary: string;
 }
 
+export type CodeExternalHarnessKind = "claude_code" | "codex" | "pi" | "acp";
+
+export type CodeExternalApprovalMode = "plan" | "ask" | "auto";
+
+/**
+ * Start an external coding harness subprocess (`claude_code`, `codex`, `pi`, or ACP) inside
+ * a remote workspace.
+ */
+export interface CodeExternalStartParams {
+  workspace: string;
+  harness_id: string;
+  harness_name: string;
+  kind: CodeExternalHarnessKind;
+  command: string;
+  args?: string[];
+  prompt: string;
+  approval_mode: CodeExternalApprovalMode;
+  model_override?: string | null;
+  default_model?: string | null;
+  external_session_id?: string | null;
+}
+
+/** Handle for a running external coding harness turn on a remote device. */
+export interface CodeExternalStartResult {
+  job_id: string;
+  running: boolean;
+}
+
+/** Long-poll new stdout/stderr lines from a running remote external coding harness job. */
+export interface CodeExternalPollParams {
+  job_id: string;
+  cursor?: number;
+  seconds?: number;
+}
+
+/** Batch of newly emitted protocol lines and liveness state for a remote external job. */
+export interface CodeExternalPollResult {
+  job_id: string;
+  lines?: string[];
+  next_cursor?: number;
+  running?: boolean;
+  exit_code?: number | null;
+}
+
+/** Write JSON-RPC or RPC lines to a running remote external coding harness's stdin. */
+export interface CodeExternalStdinParams {
+  job_id: string;
+  lines?: string[];
+  close_stdin?: boolean;
+}
+
+/** Confirmation of lines written to a remote external coding harness's stdin. */
+export interface CodeExternalStdinResult {
+  job_id: string;
+  written?: number;
+  running?: boolean;
+}
+
+/** Cancel and terminate a remote external coding harness job and its process group. */
+export interface CodeExternalStopParams {
+  job_id: string;
+  cancel_lines?: string[];
+}
+
+/** Outcome of stopping a remote external coding harness job. */
+export interface CodeExternalStopResult {
+  job_id: string;
+  stopped: boolean;
+  exit_code?: number | null;
+}
+
 export type CodeRemoteParityMethod =
   | "code.checkpoint_snapshot"
   | "code.checkpoint_restore"
   | "code.diff_snapshot"
   | "code.archive_segment"
   | "code.worktree_create"
-  | "code.worktree_finalize";
+  | "code.worktree_finalize"
+  | "code.external_start"
+  | "code.external_poll"
+  | "code.external_stdin"
+  | "code.external_stop";
 
 export type CodeRemoteParityParams =
   | CodeCheckpointSnapshotParams
@@ -3638,7 +3869,11 @@ export type CodeRemoteParityParams =
   | CodeDiffSnapshotParams
   | CodeArchiveSegmentParams
   | CodeWorktreeCreateParams
-  | CodeWorktreeFinalizeParams;
+  | CodeWorktreeFinalizeParams
+  | CodeExternalStartParams
+  | CodeExternalPollParams
+  | CodeExternalStdinParams
+  | CodeExternalStopParams;
 
 export type CodeRemoteParityResult =
   | CodeCheckpointSnapshotResult
@@ -3646,7 +3881,11 @@ export type CodeRemoteParityResult =
   | CodeDiffSnapshotResult
   | CodeArchiveSegmentResult
   | CodeWorktreeCreateResult
-  | CodeWorktreeFinalizeResult;
+  | CodeWorktreeFinalizeResult
+  | CodeExternalStartResult
+  | CodeExternalPollResult
+  | CodeExternalStdinResult
+  | CodeExternalStopResult;
 
 // atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
 // and git workspace operations (`code_git.*`).
@@ -3660,9 +3899,18 @@ export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
 export type CodeHarnessKind = "atlas" | "claude_code" | "codex" | "pi" | "acp";
 
 export type CodeModelSource =
-  "subscription_claude" | "subscription_chatgpt" | "saved_key" | "api_key" | "profile_default";
+  | "subscription_claude"
+  | "subscription_chatgpt"
+  | "subscription_gemini"
+  | "saved_key"
+  | "api_key"
+  | "profile_default";
 
 export type CodeModelFamily = "claude" | "openai" | "gemini" | "deepseek" | "kimi" | "other";
+
+export type CodeSubscriptionPlan = "claude" | "chatgpt" | "gemini";
+
+export type CodeSubscriptionRole = "primary" | "backup" | "program";
 
 /** The persistent Teammate that launched an Atlas Code session. */
 export interface CodeSessionTeammate {
@@ -3705,6 +3953,8 @@ export interface CodeSessionCreateParams {
   model_override?: string | null;
   step_budget?: number;
   harness?: string;
+  create_worktree?: boolean;
+  worktree_name?: string | null;
 }
 
 /** The created or attached Atlas Code session and its live event epoch. */
@@ -3982,13 +4232,29 @@ export interface CodeSessionModelsParams {
   session_id?: string | null;
 }
 
-/** Selectable writer and reviewer models plus the active default and suggested Fusion critic. */
+/** One connected or locally available $0 subscription plan and its Atlas Code capabilities. */
+export interface CodeSubscriptionCapability {
+  name: CodeSubscriptionPlan;
+  role: CodeSubscriptionRole;
+  cli_available: boolean;
+  native_harness: boolean;
+  external_harness: string;
+  cooling_down?: boolean;
+  resets_at?: number | null;
+  active_fallback?: CodeSubscriptionPlan | null;
+}
+
+/**
+ * Selectable writer and reviewer models plus the active default, suggested Fusion critic,
+ * and connected subscription capabilities.
+ */
 export interface CodeSessionModelsResult {
   default_model: string;
   default_label: string;
   default_source_label: string;
   suggested_advisor_model: string;
   models?: CodeModelChoice[];
+  subscriptions?: CodeSubscriptionCapability[];
 }
 
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
@@ -18991,13 +19257,32 @@ export interface RpcMethods {
   "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
   /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
   "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
-  /** Import selected MCP servers, skills, and recent chats from Claude Code or Codex into Atlas. */
+  /**
+   * Import selected MCP servers, skills, and recent chats from Claude Code, Codex, or Antigravity
+   * into Atlas.
+   */
   "code_import.apply": { params: CodeImportApplyParams; result: CodeImportApplyResult };
   /**
-   * Scan local Claude Code and Codex configurations for importable MCP servers, skills, and recent
-   * chats.
+   * Scan local Claude Code, Codex, and Antigravity configurations for importable MCP servers,
+   * skills, and recent chats.
    */
   "code_import.scan": { params: CodeImportScanParams; result: CodeImportScanResult };
+  /** Push the current branch if needed and open a pull request on GitHub. */
+  "code_pr.create": { params: CodePrCreateParams; result: CodePrCreateResult };
+  /** Merge the current branch's open pull request using squash, merge, or rebase. */
+  "code_pr.merge": { params: CodePrMergeParams; result: CodePrMergeResult };
+  /** Post a reply to a pull request review thread and optionally resolve it. */
+  "code_pr.reply": { params: CodePrReplyParams; result: CodePrReplyResult };
+  /** Resolve or reopen a pull request review thread via GitHub GraphQL. */
+  "code_pr.resolve_thread": {
+    params: CodePrResolveThreadParams;
+    result: CodePrResolveThreadResult;
+  };
+  /**
+   * Read the current branch's pull request metadata, CI checks (with failing log excerpts), and
+   * GitHub review threads for an Atlas Code workspace.
+   */
+  "code_pr.status": { params: CodePrStatusParams; result: CodePrStatusResult };
   /** List turn-level workspace checkpoints recorded for an Atlas Code session, newest first. */
   "code_session.checkpoints": {
     params: CodeSessionCheckpointsParams;
@@ -20730,6 +21015,14 @@ export interface DeviceMethods {
   "code.diff_snapshot": { params: CodeDiffSnapshotParams; result: CodeDiffSnapshotResult };
   /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
   "code.edit": { params: CodeEditParams; result: CodeEditResult };
+  /** Long-poll new protocol lines and liveness state from a remote external harness job. */
+  "code.external_poll": { params: CodeExternalPollParams; result: CodeExternalPollResult };
+  /** Start an external coding harness subprocess inside a remote workspace. */
+  "code.external_start": { params: CodeExternalStartParams; result: CodeExternalStartResult };
+  /** Write JSON-RPC or RPC lines to a running remote external harness process. */
+  "code.external_stdin": { params: CodeExternalStdinParams; result: CodeExternalStdinResult };
+  /** Cancel and terminate a remote external coding harness process group. */
+  "code.external_stop": { params: CodeExternalStopParams; result: CodeExternalStopResult };
   /**
    * Run an explicit user-triggered git action (stage, unstage, revert, revert_hunk, commit, branch,
    * checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr) inside an Atlas

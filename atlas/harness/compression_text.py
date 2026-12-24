@@ -31,8 +31,18 @@ LEGACY_RELOAD_LOADED = ". Reload one with Skill before relying on it."
 SUMMARY_END_MARKER = "--- END OF SUMMARY ---"
 
 
-def summarizer_instructions() -> str:
-    return SUMMARIZER_INSTRUCTIONS
+CODE_SUMMARY_RETENTION = """\
+This is an Atlas Code engineering session. In your checkpoint, explicitly preserve:
+- Active implementation plan and remaining checklist or milestone items.
+- Exact workspace-relative file paths edited or written, with what changed in each.
+- Key shell, build, lint, and test commands with exact pass/fail outcomes and error lines.
+- User corrections, constraints, and architectural decisions so steering is never reversed."""
+
+
+def summarizer_instructions(*, coding: bool = False) -> str:
+    if not coding:
+        return SUMMARIZER_INSTRUCTIONS
+    return f"{SUMMARIZER_INSTRUCTIONS}\n\n{CODE_SUMMARY_RETENTION}"
 
 
 def addressed_for_prefix(stored: StoredMessage) -> Message:
@@ -137,13 +147,6 @@ finished and no longer needed: resolved errors, answered questions nothing depen
 process. Keep action IDs, receipts, uncertain outcomes, the user's corrections and \
 restrictions."""
 
-SUMMARY_TARGET = """\
-Aim for about {tokens} tokens.
-Today is {today}. Write work already carried out as dated past facts, for example "Sent the \
-proposal email to John (2026-10-12)", using the date recorded in the turns; write "date unknown" \
-when there isn't one. Never date past work today and never invent an outcome. Keep exact \
-identifiers, file paths, receipts and references for finding things again."""
-
 # The last message of a compaction that reuses the run's own request as its start: everything above
 # it is the conversation to checkpoint, and the rules the summarizer's own system prompt would carry
 # come with it.
@@ -158,3 +161,10 @@ open it. Reply with the checkpoint only.
 lines: never invent an id, and say "earlier in this chat" when pointing at something older.
 
 {target}"""
+
+SUMMARY_TARGET = """\
+Aim for about {tokens} tokens.
+Today is {today}. Write work already carried out as dated past facts, for example "Sent the \
+proposal email to John (2026-10-12)", using the date recorded in the turns; write "date unknown" \
+when there isn't one. Never date past work today and never invent an outcome. Keep exact \
+identifiers, file paths, receipts and references for finding things again."""

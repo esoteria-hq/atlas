@@ -12,7 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import {
   CODE_READ_DEFAULT_LINES,
   type CodeEditResult,
@@ -36,10 +36,19 @@ import {
 } from "./workspace";
 
 const BINARY_PROBE_BYTES = 8_192;
+const MAX_MEDIA_READ_BYTES = 20 * 1024 * 1024;
 const MAX_INSTRUCTION_FILE_CHARS = 32_768;
 const MAX_STATUS_SUMMARY_CHARS = 8_000;
 const GIT_TIMEOUT_MS = 10_000;
 const INSTRUCTION_CANDIDATES = ["AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md"] as const;
+const MEDIA_MIME_BY_EXT: Readonly<Record<string, string>> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".pdf": "application/pdf",
+};
 
 type CodeFileHandlers = Pick<
   DeviceHandlers,
@@ -50,6 +59,33 @@ interface FileOpsConfig {
   env: Record<string, string | undefined>;
   offLimits?: ((real: string) => boolean) | undefined;
   maxInlineChars: number;
+  maxMediaBytes?: number | undefined;
+}
+
+function hasValidMediaHeader(mime: string, raw: Buffer): boolean {
+  if (mime === "image/png") {
+    return (
+      raw.length >= 8 && raw[0] === 0x89 && raw[1] === 0x50 && raw[2] === 0x4e && raw[3] === 0x47
+    );
+  }
+  if (mime === "image/jpeg") {
+    return raw.length >= 3 && raw[0] === 0xff && raw[1] === 0xd8 && raw[2] === 0xff;
+  }
+  if (mime === "image/gif") {
+    const sig = raw.subarray(0, 6).toString("ascii");
+    return sig === "GIF87a" || sig === "GIF89a";
+  }
+  if (mime === "image/webp") {
+    return (
+      raw.length >= 12 &&
+      raw.subarray(0, 4).toString("ascii") === "RIFF" &&
+      raw.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  if (mime === "application/pdf") {
+    return raw.length >= 5 && raw.subarray(0, 5).toString("ascii") === "%PDF-";
+  }
+  return false;
 }
 
 /** True when the first 8 KiB of `buf` contains a NUL byte. */
@@ -70,8 +106,36 @@ export function createFileOps(config: FileOpsConfig): CodeFileHandlers {
         mustExist: true,
         offLimits: config.offLimits,
       });
-      if (!statSync(target.real).isFile()) {
+      const stats = statSync(target.real);
+      if (!stats.isFile()) {
         throw new DeviceRefused("bad_request", `Path is not a file: ${params.path}`);
+      }
+      const mediaMime = MEDIA_MIME_BY_EXT[extname(target.relative).toLowerCase()];
+      if (mediaMime !== undefined) {
+        const maxBytes = config.maxMediaBytes ?? MAX_MEDIA_READ_BYTES;
+        if (stats.size > maxBytes) {
+          throw new DeviceRefused(
+            "bad_request",
+            `File exceeds the safe read limit (${stats.size} bytes > ${maxBytes} bytes): ${params.path}`,
+          );
+        }
+        const rawMedia = readFileSync(target.real);
+        if (!hasValidMediaHeader(mediaMime, rawMedia)) {
+          throw new DeviceRefused(
+            "bad_request",
+            `File bytes do not match ${mediaMime}: ${params.path}`,
+          );
+        }
+        return {
+          path: target.relative,
+          content: `data:${mediaMime};base64,${rawMedia.toString("base64")}`,
+          total_lines: 0,
+          start_line: 1,
+          end_line: 0,
+          truncated: false,
+          binary: true,
+          spilled_path: null,
+        };
       }
       const raw = readFileSync(target.real);
       if (isBinaryBuffer(raw)) {

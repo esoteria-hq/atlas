@@ -37,7 +37,7 @@ interface PaneChatFiles {
   kind: "chat_files";
   id: "chat_files";
 }
-export type CodeWorkspaceTab = "changes" | "terminal" | "browser";
+export type CodeWorkspaceTab = "changes" | "terminal" | "browser" | "pr";
 
 interface PaneCodeWorkspace {
   kind: "code_workspace";
@@ -77,6 +77,7 @@ const CODE_TAB_NAME: Record<CodeWorkspaceTab, string> = {
   changes: "Changes",
   terminal: "Terminal",
   browser: "Browser",
+  pr: "PR",
 };
 
 export const codeWorkspaceItem = (

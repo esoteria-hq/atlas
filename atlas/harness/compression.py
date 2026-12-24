@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from typing import assert_never
 
 from atlas.config import Effort, execution_policy, rep_timezone
-from atlas.harness import code_run
+from atlas.harness import code_compaction, code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
 from atlas.harness.compaction_ledger import build_ledger, strip_ledger, transport_cap
 from atlas.harness.compression_text import (
@@ -23,6 +23,7 @@ from atlas.harness.compression_text import (
     FIRST_SUMMARY_REQUEST,
     LEGACY_RELOAD_LOADED,
     LOADED_SKILLS,
+    PREFIX_SUMMARY_REQUEST,
     RELOAD_LOADED,
     SOURCE_LINES,
     SUMMARY_END_MARKER,
@@ -31,7 +32,6 @@ from atlas.harness.compression_text import (
     UPDATED_SUMMARY_REQUEST,
     summarizer_instructions,
 )
-from atlas.harness.compression_text import PREFIX_SUMMARY_REQUEST as PREFIX_SUMMARY_REQUEST
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -307,15 +307,9 @@ class Compressor:
         except ModelError:
             self._diagnostic(boundary, "rejected", started)
             raise
-        if archived := (
-            prepared.archived_path
-            or code_run.archive_compacted_segment(self._connection, session_id, plan.compacted)
-        ):
-            body += (
-                f"\nFull pre-compaction transcript archived at {archived} "
-                "(inspect with CodeRead if exact earlier output is needed)."
-            )
-            sent = f"{SUMMARY_PREFIX}\n{body}\n\n{SUMMARY_END_MARKER}"
+        body, sent = code_compaction.finalize_code_summary_for_plan(
+            self._connection, session_id, plan, (body, sent), archived_path=prepared.archived_path
+        )
         instructions = self._rebuild_prompt(session_id)
         with transaction(self._connection):
             if plan.revision and plan.revision != self._revision(session_id):
@@ -448,7 +442,7 @@ class Compressor:
                 reply = await (
                     self._summarize_reusing_prefix(session_id, plan)
                     if reuse_prefix
-                    else self._summarize(plan)
+                    else self._summarize(session_id, plan)
                 )
             except ModelError as error:
                 with transaction(self._connection):
@@ -534,10 +528,11 @@ class Compressor:
         frozen prompt or the request is too large."""
         prompt = frozen_system_prompt(self._connection, session_id)
         if not prompt:
-            return await self._summarize(plan)
-        current = _current_task(plan.revision, 8_000)
+            return await self._summarize(session_id, plan)
+        coding, code_hint = code_compaction.coding_hint_for_plan(self._connection, session_id, plan)
+        current = _current_task(plan.revision, 8_000) + code_hint
         asked = PREFIX_SUMMARY_REQUEST.format(
-            rules=summarizer_instructions(),
+            rules=summarizer_instructions(coding=coding),
             current=current,
             target=self._summary_target(plan),
             last=plan.compacted[-1].id,
@@ -563,16 +558,17 @@ class Compressor:
         try:
             return await self._transport.reply(request)
         except (ContextOverflow, InputTooLarge):
-            return await self._summarize(plan)
+            return await self._summarize(session_id, plan)
 
-    async def _summarize(self, plan: CompressionPlan) -> ModelReply:
-        instructions = summarizer_instructions()
+    async def _summarize(self, session_id: str, plan: CompressionPlan) -> ModelReply:
+        coding, code_hint = code_compaction.coding_hint_for_plan(self._connection, session_id, plan)
+        instructions = summarizer_instructions(coding=coding)
         capacity = self._transport.usable_tokens(SUMMARY_ANSWER_TOKENS, 16_000)
         room = min(
             SUMMARY_INPUT_CHARS,
             max(1_000, capacity * 4 - len(instructions.encode()) - 4_000),
         )
-        current = _current_task(plan.revision, room // 8)
+        current = _current_task(plan.revision, room // 8) + code_hint
         previous = redact(plan.previous_summary.message.content) if plan.previous_summary else ""
         if previous:
             previous = sample([previous], max(1_000, room // 4))

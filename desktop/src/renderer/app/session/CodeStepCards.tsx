@@ -18,6 +18,7 @@ export const READ_TOOLS: ReadonlySet<string> = new Set([
   "CodeRead",
   "CodeGrep",
   "CodeGlob",
+  "CodeSymbols",
   "CodeSkill",
 ]);
 export const EDIT_TOOLS: ReadonlySet<string> = new Set(["CodeEdit", "CodeWrite"]);
@@ -203,6 +204,12 @@ function readTarget(step: ToolStep): string {
       argText(step, "path")
     );
   }
+  if (step.name === "CodeSymbols") {
+    const query = argText(step, "query");
+    if (query) return query;
+    const path = argText(step, "path");
+    return path.split("/").filter(Boolean).at(-1) ?? path;
+  }
   return argText(step, "pattern") || argText(step, "glob") || argText(step, "path");
 }
 
@@ -244,23 +251,33 @@ export function CodeReadGroup({ steps }: { steps: readonly ToolStep[] }) {
   );
 }
 
+function readStepLocation(step: ToolStep): { where: string; scope: string } {
+  if (step.name === "CodeRead") {
+    return { where: readOf(step)?.path || argText(step, "path"), scope: "" };
+  }
+  if (step.name === "CodeSkill") {
+    const name = argText(step, "name");
+    const category = argText(step, "category");
+    return {
+      where: name || argText(step, "skill") || category,
+      scope: name && category ? category : "",
+    };
+  }
+  if (step.name === "CodeSymbols") {
+    const query = argText(step, "query");
+    const path = argText(step, "path");
+    return { where: query || path, scope: query ? path : "" };
+  }
+  return {
+    where: argText(step, "pattern") || argText(step, "glob"),
+    scope: argText(step, "path"),
+  };
+}
+
 function ReadStep({ step }: { step: ToolStep }) {
   const read = readOf(step);
   const search = searchOf(step);
-  const where =
-    step.name === "CodeRead"
-      ? read?.path || argText(step, "path")
-      : step.name === "CodeSkill"
-        ? argText(step, "name") || argText(step, "skill") || argText(step, "category")
-        : argText(step, "pattern") || argText(step, "glob");
-  const scope =
-    step.name === "CodeRead"
-      ? ""
-      : step.name === "CodeSkill"
-        ? argText(step, "name") && argText(step, "category")
-          ? argText(step, "category")
-          : ""
-        : argText(step, "path");
+  const { where, scope } = readStepLocation(step);
   const spilled = read?.spilled_path || search?.spilled_path;
   const matches = search?.match_count;
   return (

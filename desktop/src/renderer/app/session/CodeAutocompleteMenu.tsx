@@ -25,6 +25,34 @@ export interface CodeAutocompleteItem {
 const MAX_ITEMS = 12;
 const MAX_QUERY = 120;
 
+export const SHIP_WORKFLOW_PROMPT = [
+  "Ship the current changes on this branch:",
+  "1. Check `git status` and `git diff` for bugs or leftover debug code, and run the relevant checks and tests.",
+  "2. Stage and commit the clean changes with a clear commit message.",
+  "3. Push the branch to origin.",
+  "4. Open a draft pull request (or update the existing pull request) summarizing what changed and how it was verified.",
+  "5. Report the pull request link and current CI check status.",
+].join("\n");
+
+interface BuiltinSlashCommand extends SkillCandidate {
+  prompt: string;
+}
+
+const BUILTIN_SLASH_COMMANDS: readonly BuiltinSlashCommand[] = [
+  {
+    id: "ship",
+    name: "ship",
+    description: "Check diff, run tests, commit, push, and open a draft PR",
+    detail: "Workflow · Check diff, run tests, commit, push, and open a draft PR",
+    category: "Workflow",
+    prompt: SHIP_WORKFLOW_PROMPT,
+  },
+];
+
+const BUILTIN_SLASH_PROMPTS: Readonly<Record<string, string>> = Object.fromEntries(
+  BUILTIN_SLASH_COMMANDS.map((cmd) => [cmd.id, cmd.prompt]),
+);
+
 /** The `@query` or `/query` ending at `caret`, or null when not after start/whitespace. */
 export function activeCodeTrigger(text: string, caret: number): CodeTrigger | null {
   const end = Math.max(0, Math.min(text.length, Math.trunc(caret)));
@@ -40,14 +68,20 @@ export function activeCodeTrigger(text: string, caret: number): CodeTrigger | nu
   return null;
 }
 
-/** Puts `@path ` or `/skill ` where the trigger was, with the caret after it. */
+/** Puts `@path `, `/skill `, or a built-in workflow prompt where the trigger was. */
 export function applyCodeTrigger(
   text: string,
   trigger: CodeTrigger,
   insert: string,
 ): { text: string; caret: number } {
-  const sigil = trigger.kind === "file" ? "@" : "/";
   const after = text.slice(trigger.end).replace(/^ /, "");
+  const expanded = trigger.kind === "skill" ? BUILTIN_SLASH_PROMPTS[insert] : undefined;
+  if (expanded) {
+    const head = `${text.slice(0, trigger.start)}${expanded}`;
+    const tail = after ? ` ${after}` : "";
+    return { text: `${head}${tail}`, caret: head.length };
+  }
+  const sigil = trigger.kind === "file" ? "@" : "/";
   const head = `${text.slice(0, trigger.start)}${sigil}${insert} `;
   return { text: `${head}${after}`, caret: head.length };
 }
@@ -112,6 +146,10 @@ export function useCodeAutocomplete(
   if (!wantsSkills) return { items: [], loading: false };
   const combined: SkillCandidate[] = [];
   const seen = new Set<string>();
+  for (const cmd of BUILTIN_SLASH_COMMANDS) {
+    seen.add(cmd.id.toLowerCase());
+    combined.push(cmd);
+  }
   for (const skill of repoSkills.data?.skills ?? []) {
     const key = skill.name.toLowerCase();
     if (seen.has(key)) continue;

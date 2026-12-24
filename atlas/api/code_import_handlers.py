@@ -1,4 +1,5 @@
-"""WebSocket handlers for Claude Code and Codex import (`code_import.scan`, `code_import.apply`)."""
+"""WebSocket handlers for Claude Code, Codex, and Antigravity import
+(`code_import.scan`, `code_import.apply`)."""
 
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
 
 
 async def scan(connection: RpcConnection, params: CodeImportScanParams) -> CodeImportScanResult:
-    """Scan local Claude Code and Codex files for importable MCP servers, skills, and chats."""
+    """Scan local Claude Code, Codex, and Antigravity files for importable items."""
     existing = read_existing_state(connection.database)
     snapshot = await asyncio.to_thread(
         scan_disk_sources,
@@ -56,16 +57,16 @@ CODE_IMPORT_ANSWERS = (
         "code_import.scan",
         scan,
         (
-            "Scan local Claude Code and Codex configurations for importable MCP servers,"
-            " skills, and recent chats."
+            "Scan local Claude Code, Codex, and Antigravity configurations for importable MCP"
+            " servers, skills, and recent chats."
         ),
     ),
     rpc(
         "code_import.apply",
         apply,
         (
-            "Import selected MCP servers, skills, and recent chats from Claude Code or Codex"
-            " into Atlas."
+            "Import selected MCP servers, skills, and recent chats from Claude Code, Codex, or"
+            " Antigravity into Atlas."
         ),
     ),
 )

@@ -8,7 +8,6 @@ import type { CodeSessionView } from "../../../contract/generated";
 import { useCodeGitStatus } from "../../api/code-sessions";
 import { useTeammates } from "../../api/teammates";
 import { Icon } from "../../components/icon";
-import { useModKey } from "../../lib/use-window-key";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { type CodeWorkspaceTab, SidePaneContext, type SidePaneState } from "../../store/side-pane";
@@ -50,7 +49,6 @@ export function CodeWorktreeBar({
   browserLive?: boolean;
   onToggleTab: (tab: CodeWorkspaceTab) => void;
 }) {
-  useModKey("j", () => onToggleTab("terminal"));
   const navigator = useNavigator();
   const roster = useTeammates({ includeHidden: true }).data ?? [];
   const owner = teammateId ? (roster.find((member) => member.id === teammateId) ?? null) : null;

@@ -301,6 +301,7 @@ _NOT_TOOLS = frozenset(
         ("atlas/harness/code_external_drivers.py", "web_search"),
         ("atlas/harness/code_external_drivers.py", "tool_call"),
         ("atlas/harness/code_external_drivers.py", "terminal"),
+        ("atlas/harness/code_external_acp.py", "terminal"),
         # The profile's config.yaml setting that names the user's chosen web search provider.
         ("atlas/web_providers.py", "web_search"),
         *(

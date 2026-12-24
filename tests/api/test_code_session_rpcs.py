@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastapi.testclient import TestClient
 
 from atlas import config_coding_agents
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -17,6 +18,7 @@ from atlas.harness.agent import Agent
 from atlas.store import code_program_sessions
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.db import connect
+from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI
 
@@ -383,3 +385,142 @@ def test_harnesses_rpc_reports_installed_status_for_builtins_and_acp(
     assert by_id["acp:my-custom-acp"]["name"] == "My Custom ACP"
     assert by_id["acp:my-custom-acp"]["installed"] is True
     assert by_id["acp:my-custom-acp"]["command"] == "custom-acp-bin"
+
+
+def _committed_repo(folder: Path, branch: str = "main") -> Path:
+    root = _repo(folder, branch=branch)
+    (root / "README.md").write_text("# project\n", encoding="utf-8")
+    env = {
+        "GIT_AUTHOR_NAME": "Atlas Test",
+        "GIT_AUTHOR_EMAIL": "atlas@example.com",
+        "GIT_COMMITTER_NAME": "Atlas Test",
+        "GIT_COMMITTER_EMAIL": "atlas@example.com",
+    }
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True, shell=False, env=env)
+    subprocess.run(
+        ["git", "commit", "-q", "-m", "initial"],
+        cwd=root,
+        check=True,
+        shell=False,
+        env=env,
+    )
+    return root
+
+
+def test_create_with_worktree_binds_isolated_sibling_under_atlas_worktrees(
+    rpc: Rpc, tmp_path: Path
+) -> None:
+    repo = _committed_repo(tmp_path / "project")
+
+    created = rpc.call(
+        "code_session.create",
+        {"workspace_root": str(repo), "create_worktree": True},
+    )["session"]
+
+    wt_path = Path(created["workspace_root"])
+    assert wt_path != repo
+    assert wt_path.is_dir()
+    assert wt_path.parent == (repo.parent / ".atlas-worktrees").resolve()
+    assert created["branch"].startswith("atlas/")
+    assert created["repo"] == "project"
+
+    named = rpc.call(
+        "code_session.create",
+        {
+            "workspace_root": str(wt_path),
+            "create_worktree": True,
+            "worktree_name": "feat/split-view",
+        },
+    )["session"]
+    named_path = Path(named["workspace_root"])
+    assert named_path.is_dir()
+    assert named_path.parent == (repo.parent / ".atlas-worktrees").resolve()
+    assert named["branch"] == "feat/split-view"
+    assert named["repo"] == "project"
+    assert named_path != wt_path
+
+
+def test_create_with_worktree_fails_cleanly_for_non_git_invalid_name_or_collision(
+    rpc: Rpc, tmp_path: Path
+) -> None:
+    plain = tmp_path / "not-a-repo"
+    plain.mkdir()
+    with pytest.raises(RpcError) as non_git:
+        rpc.call("code_session.create", {"workspace_root": str(plain), "create_worktree": True})
+    assert non_git.value.code == RpcErrorCode.INVALID_PARAMS
+    assert "git" in non_git.value.message.lower()
+    assert rpc.call("code_session.list")["sessions"] == []
+
+    repo = _committed_repo(tmp_path / "project")
+    with pytest.raises(RpcError) as bad_name:
+        rpc.call(
+            "code_session.create",
+            {"workspace_root": str(repo), "create_worktree": True, "worktree_name": "bad branch"},
+        )
+    assert bad_name.value.code == RpcErrorCode.INVALID_PARAMS
+    assert rpc.call("code_session.list")["sessions"] == []
+
+    rpc.call(
+        "code_session.create",
+        {"workspace_root": str(repo), "create_worktree": True, "worktree_name": "feat/dup"},
+    )
+    with pytest.raises(RpcError) as dup:
+        rpc.call(
+            "code_session.create",
+            {"workspace_root": str(repo), "create_worktree": True, "worktree_name": "feat/dup"},
+        )
+    assert dup.value.code == RpcErrorCode.INVALID_PARAMS
+    assert "exists" in dup.value.message.lower()
+    assert len(rpc.call("code_session.list")["sessions"]) == 1
+
+
+def test_create_with_worktree_on_remote_device_uses_code_git_action(
+    client: TestClient, rpc: Rpc
+) -> None:
+    class _WorktreeDesktop:
+        def __init__(self) -> None:
+            self.asked: list[tuple[str, Json]] = []
+
+        def answer(self, frame: Json) -> Json:
+            method, params = str(frame["method"]), dict(frame["params"])
+            self.asked.append((method, params))
+            if method == "code.git_context":
+                return {
+                    "type": "answer",
+                    "id": frame["id"],
+                    "result": {"root": "/Users/dev/repo", "branch": "main"},
+                }
+            if method == "code.git_action":
+                return {
+                    "type": "answer",
+                    "id": frame["id"],
+                    "result": {
+                        "ok": True,
+                        "action": "worktree_create",
+                        "summary": "Created worktree.",
+                        "branch": params["branch"],
+                        "worktree_path": f"/Users/dev/{params['worktree_path']}",
+                    },
+                }
+            raise AssertionError(f"unexpected {method}")
+
+    desktop = _WorktreeDesktop()
+    with mac_on_the_line(client, "mac_commands") as mac, mac.serving(cast(Any, desktop)):
+        created = rpc.call(
+            "code_session.create",
+            {
+                "workspace_root": "/Users/dev/repo",
+                "device_id": "mac-1",
+                "create_worktree": True,
+                "worktree_name": "feat/remote-wt",
+            },
+        )["session"]
+
+    assert created["workspace_root"] == "/Users/dev/.atlas-worktrees/repo-feat-remote-wt"
+    assert created["branch"] == "feat/remote-wt"
+    assert created["repo"] == "repo"
+    assert created["device_id"] == "mac-1"
+    assert [method for method, _ in desktop.asked] == ["code.git_context", "code.git_action"]
+    assert desktop.asked[1][1]["action"] == "worktree_create"
+    assert desktop.asked[1][1]["branch"] == "feat/remote-wt"
+    assert desktop.asked[1][1]["worktree_path"] == ".atlas-worktrees/repo-feat-remote-wt"

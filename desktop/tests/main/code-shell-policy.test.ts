@@ -154,4 +154,87 @@ describe("hardened POSIX shell safety classifier", () => {
       expect(result.commands, command).toEqual(expectedCmds);
     }
   });
+
+  it("classifies read-only git remote and gh CLI commands while keeping mutating forms mutating", async () => {
+    await preloadShellAstParser();
+
+    const readOnlyCommands = [
+      "git remote",
+      "git remote -v",
+      "git remote --verbose",
+      "git remote get-url origin",
+      "git remote show origin",
+      "gh auth status",
+      "gh auth status -h github.com",
+      "gh --version",
+      "gh version",
+      "gh version --help",
+      "gh version -h",
+      "gh --version && git status",
+      "gh version | head -n 1",
+      "gh pr view 123",
+      "gh pr list --state open",
+      "gh pr status",
+      "gh pr diff 123",
+      "gh pr checks 123",
+      "gh issue view 42",
+      "gh issue list --limit 10",
+      "gh issue status",
+      "gh repo view owner/repo",
+      "gh run list --limit 5",
+      "gh run view 999 --log-failed",
+      "gh api repos/owner/repo/pulls",
+      "gh api -X GET repos/owner/repo/pulls",
+      "gh api --method=GET repos/owner/repo/pulls --jq '.[0].title'",
+      "gh api -H 'Accept: application/vnd.github+json' --paginate repos/owner/repo",
+    ];
+    for (const command of readOnlyCommands) {
+      expect(classifyShellCommand(command).safety, command).toBe("read_only");
+    }
+
+    const mutatingCommands = [
+      "git remote add upstream https://example.com/repo.git",
+      "git remote set-url origin https://example.com/repo.git",
+      "git remote remove origin",
+      "git remote rm origin",
+      "git remote rename origin upstream",
+      "git remote prune origin",
+      "git remote update",
+      "gh auth login",
+      "gh auth logout",
+      "gh auth token",
+      "gh auth status --show-token",
+      "gh auth status -t",
+      "gh pr create --title test",
+      "gh pr create --version",
+      "gh --version pr create",
+      "gh --version --help",
+      "gh version extra",
+      "gh version > out.txt",
+      "gh -v",
+      "gh pr merge 123",
+      "gh pr view 123 --web",
+      "gh pr view 123 -w",
+      "gh issue create --title bug",
+      "gh repo create myrepo",
+      "gh run cancel 999",
+      "gh run download 999",
+      "gh api -X POST repos/owner/repo/issues",
+      "gh api --method POST repos/owner/repo/issues",
+      "gh api --method=DELETE repos/owner/repo/issues/1",
+      "gh api -XPATCH repos/owner/repo/issues/1",
+      "gh api repos/owner/repo/issues -f title=bug",
+      "gh api repos/owner/repo/issues --raw-field title=bug",
+      "gh api repos/owner/repo/issues -F count=1",
+      "gh api repos/owner/repo/issues --field count=1",
+      "gh api repos/owner/repo/issues --input payload.json",
+      "gh api repos/owner/repo/issues --input=payload.json",
+      "gh api -if title=bug repos/owner/repo/issues",
+      "gh api",
+      "gh api -X",
+    ];
+    for (const command of mutatingCommands) {
+      expect(classifyShellCommand(command).safety, command).toBe("mutating");
+    }
+  });
 });

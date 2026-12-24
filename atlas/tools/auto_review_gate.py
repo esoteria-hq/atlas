@@ -59,6 +59,7 @@ from atlas.tools.card_claims import holds_the_turn
 from atlas.tools.code_grants import code_call_has_session_grant
 from atlas.tools.coding_place import goes_to_the_mac
 from atlas.tools.computer_commands import RUN_COMPUTER_COMMAND, chosen_computer, through_auto_review
+from atlas.tools.declarations import holds
 from atlas.tools.registry import (
     AsItRuns,
     JsonObject,
@@ -180,7 +181,10 @@ def locked(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
     A card an earlier turn left is no lock: the user's new message moved on from it."""
     if context.run.decided_card or private_work(name, parsed):
         return None
-    if not effects(name).scope_checked and not reviewed(name):
+    tool_effects = effects(name)
+    if not tool_effects.scope_checked and (
+        not reviewed(name) or (only_looks(name, parsed) and not holds(tool_effects.acts, parsed))
+    ):
         return None
     if context.run_state.task is None or not context.run.in_chat:
         return None
@@ -244,29 +248,31 @@ def _bind_computer_review(
 
 
 def _code_skips_auto_review(name: str, parsed: JsonObject, context: ToolContext) -> bool:
-    """Atlas Code sessions govern sandboxed mutations by `code_sessions.approval_mode`:
+    """Atlas Code sessions govern workspace mutations by `code_sessions.approval_mode`:
     `plan` and forbidden shell commands let the tool return its immediate refusal; `auto` runs
-    sandboxed edits, scripts, and commands directly while `unsandboxed=True` still goes through
-    review."""
+    workspace edits, scripts, and commands without LLM Auto Review; `ask` skips LLM Auto Review
+    when covered by a session grant or when the tool raises its own approval card via
+    `prepare_review`."""
     if name == "CodeScript" and not bool(parsed.get("allow_mutations")):
         return True
     if name == "CodeShell":
         raw_cmd = parsed.get("command")
-        if (
-            isinstance(raw_cmd, str)
-            and raw_cmd.strip()
-            and classify_shell_command(raw_cmd).safety == "forbidden"
-        ):
-            return True
+        if isinstance(raw_cmd, str) and raw_cmd.strip():
+            safety = classify_shell_command(raw_cmd).safety
+            if safety == "forbidden" or (
+                safety == "read_only" and not bool(parsed.get("unsandboxed"))
+            ):
+                return True
     session = code_sessions.get(context.database, context.session_id)
     if session is None:
         return False
     mode = session.approval_mode
-    if mode == "plan":
+    if mode in ("plan", "auto"):
         return True
-    if mode == "auto":
-        return not (name == "CodeShell" and bool(parsed.get("unsandboxed")))
-    return mode == "ask" and code_call_has_session_grant(name, parsed, context)
+    return mode == "ask" and (
+        code_call_has_session_grant(name, parsed, context)
+        or context.decision.prepare_review is not None
+    )
 
 
 async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:

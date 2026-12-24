@@ -4,11 +4,8 @@ from __future__ import annotations
 
 import json
 import os
-import stat
-import subprocess
-import sys
+import time
 from contextlib import closing
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +13,6 @@ import pytest
 
 from atlas import config_coding_agents
 from atlas.api.history import code_detail, history_messages
-from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
 from atlas.harness.code_external_drivers import (
     TurnLaunchConfig,
@@ -40,98 +36,42 @@ from atlas.harness.events import (
     ToolOutputDelta,
     ToolStart,
 )
-from atlas.store import code_checkpoints, code_program_sessions, code_sessions, tasks
-from atlas.store.code_sessions import CodeApprovalMode, CodeSession
+from atlas.store import code_checkpoints, code_sessions, tasks
+from atlas.store.code_sessions import CodeApprovalMode
 from atlas.store.db import connect
-from atlas.store.sessions import create_session, display_history
+from atlas.store.sessions import display_history
+from tests.harness.external_harness_helpers import (
+    NOW,
+)
+from tests.harness.external_harness_helpers import (
+    acp_mock_script as _acp_mock_script,
+)
+from tests.harness.external_harness_helpers import (
+    claude_events as _claude_events,
+)
+from tests.harness.external_harness_helpers import (
+    collect_events as _collect,
+)
+from tests.harness.external_harness_helpers import (
+    init_git_repo as _init_git_repo,
+)
+from tests.harness.external_harness_helpers import (
+    model_config as _model_config,
+)
+from tests.harness.external_harness_helpers import (
+    patch_binary as _patch_binary,
+)
+from tests.harness.external_harness_helpers import (
+    program_session as _program_session,
+)
+from tests.harness.external_harness_helpers import (
+    setup_session as _setup_session,
+)
+from tests.harness.external_harness_helpers import (
+    write_mock_cli as _write_mock_cli,
+)
 
 pytestmark = pytest.mark.anyio
-
-NOW = datetime(2026, 12, 19, 14, 0, tzinfo=UTC)
-
-
-def _model_config() -> LanguageModelConfig:
-    return LanguageModelConfig(
-        model="gpt-6-luna",
-        effort=Efforts(
-            run="high",
-            compression_summary="high",
-            memory_upkeep="high",
-            title="none",
-            rolodex="low",
-            vision="medium",
-        ),
-        compress_at_tokens=250_000,
-    )
-
-
-def _init_git_repo(root: Path) -> None:
-    root.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    subprocess.run(["git", "config", "user.email", "dev@example.com"], cwd=root, check=True)
-    subprocess.run(["git", "config", "user.name", "Atlas Dev"], cwd=root, check=True)
-    (root / "app.py").write_text("print('hi')\n", encoding="utf-8")
-    subprocess.run(["git", "add", "."], cwd=root, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=root, check=True)
-
-
-def _write_mock_cli(path: Path, body: str) -> Path:
-    path.write_text(f"#!{sys.executable}\n{body}\n", encoding="utf-8")
-    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return path
-
-
-def _patch_binary(
-    monkeypatch: pytest.MonkeyPatch, expected: str | None, binary: Path | None
-) -> None:
-    def _finder(cmd: str) -> Path | None:
-        return binary if (expected is not None and cmd == expected) else None
-
-    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _finder)
-
-
-async def _collect(agent: Agent, session_id: str, prompt: str) -> list[RunEvent]:
-    run = agent.run(session_id, prompt, trigger="chat", toolset="code", surface="code")
-    return [event async for event in run.events]
-
-
-def _setup_session(
-    connection: Any,
-    session_id: str,
-    repo: Path,
-    *,
-    harness: str,
-    approval_mode: CodeApprovalMode = "ask",
-    model_override: str | None = None,
-    device_id: str | None = None,
-) -> None:
-    create_session(
-        connection,
-        session_id,
-        source="chat",
-        model="gpt-6-luna",
-        now=NOW.timestamp(),
-        surface="code",
-    )
-    code_sessions.upsert(
-        connection,
-        CodeSession(
-            session_id=session_id,
-            workspace_root=str(repo),
-            device_id=device_id,
-            approval_mode=approval_mode,
-            model_override=model_override,
-            harness=harness,
-            updated_at=NOW.timestamp(),
-        ),
-    )
-
-
-def _program_session(connection: Any, session_id: str) -> str | None:
-    bound = code_sessions.get(connection, session_id)
-    assert bound is not None
-    kept = code_program_sessions.get(connection, session_id, bound.harness)
-    return kept.program_session_id if kept is not None else None
 
 
 def test_canonical_tool_names_and_arguments() -> None:
@@ -198,88 +138,10 @@ def test_child_environment_scrubs_atlas_secrets_and_sets_home(
     assert "sk-secret-openai" not in env.values()
     assert "sk-secret-anthropic" not in env.values()
     assert env["HOME"]
+    assert env["USER"]
+    assert env["LOGNAME"]
     assert env["DISABLE_AUTOUPDATER"] == "1"
     assert str(Path("~/.local/bin").expanduser()) in env["PATH"].split(os.pathsep)
-
-
-def _claude_events(*, resumed: bool) -> list[dict[str, Any]]:
-    prefix = "Resumed " if resumed else "Fixed "
-    full = f"{prefix}app.py."
-    return [
-        {"type": "system", "subtype": "init", "session_id": "claude-sess-42"},
-        {"type": "stream_event", "event": {"type": "message_start"}},
-        {
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_delta",
-                "delta": {"type": "thinking_delta", "thinking": "Checking app.py"},
-            },
-        },
-        {
-            "type": "assistant",
-            "message": {
-                "content": [
-                    {"type": "thinking", "thinking": "Checking app.py"},
-                    {
-                        "type": "tool_use",
-                        "id": "tu-1",
-                        "name": "Read",
-                        "input": {"file_path": "app.py"},
-                    },
-                    {
-                        "type": "tool_use",
-                        "id": "tu-2",
-                        "name": "Edit",
-                        "input": {"file_path": "app.py", "old_string": "hi", "new_string": "hello"},
-                    },
-                    {
-                        "type": "tool_use",
-                        "id": "tu-3",
-                        "name": "Bash",
-                        "input": {"command": "pytest -q"},
-                    },
-                ]
-            },
-        },
-        {
-            "type": "user",
-            "message": {
-                "content": [
-                    {"type": "tool_result", "tool_use_id": "tu-1", "content": "print('hi')"},
-                    {"type": "tool_result", "tool_use_id": "tu-2", "content": "updated"},
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": "tu-3",
-                        "content": "1 passed",
-                        "is_error": False,
-                    },
-                ]
-            },
-        },
-        {"type": "stream_event", "event": {"type": "message_start"}},
-        {
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_delta",
-                "delta": {"type": "text_delta", "text": prefix},
-            },
-        },
-        {
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_delta",
-                "delta": {"type": "text_delta", "text": "app.py."},
-            },
-        },
-        {"type": "assistant", "message": {"content": [{"type": "text", "text": full}]}},
-        {
-            "type": "result",
-            "subtype": "success",
-            "session_id": "claude-sess-42",
-            "is_error": False,
-            "result": full,
-        },
-    ]
 
 
 async def test_claude_code_e2e_streaming_tools_resume_and_history(
@@ -519,8 +381,9 @@ async def test_pi_e2e_streaming_and_plan_mode(
         "\n".join(
             [
                 "import json, sys",
+                "first = json.loads(sys.stdin.readline())",
                 f'with open({str(argv_log)!r}, "a", encoding="utf-8") as fh:',
-                '    fh.write(json.dumps(sys.argv[1:]) + "\\n")',
+                '    fh.write(json.dumps({"argv": sys.argv[1:], "stdin": first}) + "\\n")',
                 f"for ln in json.loads({payload!r}):",
                 "    print(json.dumps(ln), flush=True)",
             ]
@@ -532,7 +395,8 @@ async def test_pi_e2e_streaming_and_plan_mode(
         _setup_session(conn, "s-pi", repo, harness="pi", approval_mode="plan")
         agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
 
-        events = await _collect(agent, "s-pi", "Search for prints")
+        long_prompt = "Search for prints\n" + ("x" * 200_000)
+        events = await _collect(agent, "s-pi", long_prompt)
         completes = [e for e in events if isinstance(e, ToolComplete)]
         deltas = [e for e in events if isinstance(e, ToolOutputDelta)]
         final = next(e for e in events if isinstance(e, MessageComplete))
@@ -547,64 +411,21 @@ async def test_pi_e2e_streaming_and_plan_mode(
         await agent.aclose()
 
     logged = json.loads(argv_log.read_text(encoding="utf-8").splitlines()[0])
-    assert "--tools" in logged and "read,grep,find,ls" in logged
-
-
-def _acp_mock_script(perm_log: Path) -> str:
-    return "\n".join(
-        [
-            "import json, sys",
-            f"log_path = {str(perm_log)!r}",
-            "def send(obj): print(json.dumps(obj), flush=True)",
-            "def res(rid, val): send({'jsonrpc': '2.0', 'id': rid, 'result': val})",
-            "def log(obj):",
-            '    with open(log_path, "a", encoding="utf-8") as fh:',
-            '        fh.write(json.dumps(obj) + "\\n")',
-            "def upd(u):",
-            '    send({"jsonrpc": "2.0", "method": "session/update", "params": {"update": u}})',
-            "def ask_perm(pid, kind, title, allow_id, deny_id):",
-            '    opts = [{"optionId": allow_id, "kind": "allow_once"},',
-            '            {"optionId": deny_id, "kind": "reject_once"}]',
-            '    params = {"toolCall": {"kind": kind, "title": title}, "options": opts}',
-            '    send({"jsonrpc": "2.0", "id": pid, "method": "session/request_permission",',
-            '          "params": params})',
-            '    return json.loads(sys.stdin.readline())["result"]["outcome"]',
-            "for raw in sys.stdin:",
-            "    msg = json.loads(raw)",
-            '    method, req_id = msg.get("method"), msg.get("id")',
-            '    if method == "initialize":',
-            '        res(req_id, {"protocolVersion": 1,',
-            '                     "agentCapabilities": {"loadSession": True}})',
-            '    elif method in ("session/new", "session/load"):',
-            '        log({"session_method": method, "params": msg.get("params")})',
-            '        sid = msg["params"].get("sessionId") or "acp-sess-1"',
-            '        res(req_id, {"sessionId": sid})',
-            '    elif method == "session/set_model":',
-            '        log({"model": msg["params"]["modelId"]})',
-            "        res(req_id, {})",
-            '    elif method == "session/prompt":',
-            '        upd({"sessionUpdate": "agent_thought_chunk",',
-            '             "content": {"type": "text", "text": "Planning"}})',
-            '        r_perm = ask_perm("p1", "read", "Read app.py", "allow-1", "deny-1")',
-            '        e_perm = ask_perm("p2", "execute", "Bash", "allow-2", "deny-2")',
-            '        log({"read_perm": r_perm, "exec_perm": e_perm})',
-            '        upd({"sessionUpdate": "tool_call", "toolCallId": "tc-1", "kind": "execute",',
-            '             "title": "Bash", "rawInput": {"command": "echo hi"},',
-            '             "status": "in_progress"})',
-            '        upd({"sessionUpdate": "tool_call_update", "toolCallId": "tc-1",',
-            '             "rawOutput": "hi\\n", "status": "in_progress"})',
-            '        upd({"sessionUpdate": "tool_call_update", "toolCallId": "tc-1",',
-            '             "rawOutput": "hi\\n", "status": "completed"})',
-            '        upd({"sessionUpdate": "agent_message_chunk",',
-            '             "content": {"type": "text", "text": "OpenCode reply."}})',
-            '        res(req_id, {"stopReason": "end_turn"})',
-        ]
-    )
+    assert "--mode" in logged["argv"] and "rpc" in logged["argv"]
+    assert "--tools" in logged["argv"] and "read,grep,find,ls" in logged["argv"]
+    assert "-p" not in logged["argv"]
+    assert not any(len(arg) > 1024 for arg in logged["argv"])
+    assert logged["stdin"]["type"] == "prompt"
+    assert logged["stdin"]["message"] == long_prompt
 
 
 async def test_acp_opencode_e2e_permissions_and_resume(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    import asyncio
+
+    from atlas.store import approvals
+
     repo = tmp_path / "repo"
     _init_git_repo(repo)
     perm_log = tmp_path / "acp_perms.jsonl"
@@ -622,7 +443,23 @@ async def test_acp_opencode_e2e_permissions_and_resume(
         )
         agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
 
+        async def _deny_first_card() -> None:
+            from tests.waits import HANG_GUARD
+
+            deadline = time.monotonic() + HANG_GUARD
+            while time.monotonic() < deadline:
+                cards = [
+                    c for c in approvals.cards_of_session(conn, "s-acp") if c.status == "pending"
+                ]
+                if cards:
+                    approvals.dismiss(conn, cards[0].id, now=NOW.timestamp(), by="pressed")
+                    return
+                await asyncio.sleep(0.02)
+            raise AssertionError("Expected pending ACP approval card in ask mode")
+
+        decider = asyncio.create_task(_deny_first_card())
         turn1 = await _collect(agent, "s-acp", "Check repo")
+        await decider
         assert [e.text for e in turn1 if isinstance(e, Thinking)] == ["Planning"]
         assert [e.chunk for e in turn1 if isinstance(e, ToolOutputDelta)] == ["hi\n"]
         completes = [e for e in turn1 if isinstance(e, ToolComplete)]
@@ -729,18 +566,17 @@ async def test_missing_binary_remote_device_and_direct_stream_errors(
         remote_events = await _collect(agent, "s-remote", "hello")
         remote_final = next(e for e in remote_events if isinstance(e, MessageComplete))
         assert remote_final.status == "error"
-        assert remote_final.error is not None and "locally" in remote_final.error
+        assert remote_final.error is not None and "device" in remote_final.error.lower()
 
         task = tasks.latest_top_level(conn, "s-remote")
         assert task is not None
         bound = external_session_for(conn, task)
         assert bound is not None
-        direct_events = [
-            ev
-            async for ev in stream_external_turn(conn, bound, task, RunControl(), clock=lambda: NOW)
+        direct = [
+            e
+            async for e in stream_external_turn(conn, bound, task, RunControl(), clock=lambda: NOW)
         ]
-        assert isinstance(direct_events[-1], MessageComplete)
-        assert direct_events[-1].status == "error"
+        assert isinstance(direct[-1], MessageComplete) and direct[-1].status == "error"
         await agent.aclose()
 
 
@@ -749,23 +585,18 @@ async def test_nonzero_exit_surfaces_stderr_and_stored_detail_roundtrips(
 ) -> None:
     repo = tmp_path / "repo"
     _init_git_repo(repo)
-    cli = _write_mock_cli(
-        tmp_path / "mock-fail",
-        "\n".join(
-            [
-                "import sys",
-                'print("Error: the config file is broken", file=sys.stderr, flush=True)',
-                "sys.exit(2)",
-            ]
-        ),
+    script = (
+        'import sys\nprint("Error: the config file is broken", file=sys.stderr, flush=True)\n'
+        "sys.exit(2)"
     )
-    _patch_binary(monkeypatch, "codex", cli)
+    _patch_binary(monkeypatch, "codex", _write_mock_cli(tmp_path / "mock-fail", script))
 
     with closing(connect()) as conn:
         _setup_session(conn, "s-fail", repo, harness="codex")
         agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
-        events = await _collect(agent, "s-fail", "hello")
-        final = next(e for e in events if isinstance(e, MessageComplete))
+        final = next(
+            e for e in await _collect(agent, "s-fail", "hello") if isinstance(e, MessageComplete)
+        )
         assert final.status == "error"
         assert final.error is not None and "the config file is broken" in final.error
         await agent.aclose()

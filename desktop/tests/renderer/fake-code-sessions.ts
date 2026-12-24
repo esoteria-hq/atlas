@@ -26,7 +26,12 @@ export type CodeSessionMethods =
   | "code_device.list"
   | "code_device.connect_ssh"
   | "code_device.disconnect_ssh"
-  | "code_device.create_node_command";
+  | "code_device.create_node_command"
+  | "code_pr.status"
+  | "code_pr.create"
+  | "code_pr.reply"
+  | "code_pr.resolve_thread"
+  | "code_pr.merge";
 
 const NOT_MOCKED = { code: -32000, message: "Not mocked in unit test." };
 
@@ -137,4 +142,17 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
       token_id: "tok-fake",
       server_url: "http://127.0.0.1:8700",
     }),
+  "code_pr.status": (_params, { answer }) =>
+    answer({
+      status: "no_pr",
+      branch: "main",
+      default_base_branch: "main",
+      repo: "",
+      checks: [],
+      threads: [],
+    }),
+  "code_pr.create": (_params, { refuse }) => refuse(NOT_MOCKED),
+  "code_pr.reply": (_params, { refuse }) => refuse(NOT_MOCKED),
+  "code_pr.resolve_thread": (_params, { refuse }) => refuse(NOT_MOCKED),
+  "code_pr.merge": (_params, { refuse }) => refuse(NOT_MOCKED),
 };

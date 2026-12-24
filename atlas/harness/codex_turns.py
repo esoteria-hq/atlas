@@ -21,6 +21,7 @@ from atlas.harness import (
     conversation_notes,
     early_wake,
     plan_limit,
+    plan_updates,
     stopped_calls,
     subscription_choice,
     warm_chat_sessions,
@@ -468,7 +469,10 @@ class _Turn:
             len(codex_program.SWITCHED_OFF),
         )
         if note := codex_program.version_note(codex.version):
-            logger.warning("%s", note)
+            if plan_updates.is_newer(codex.version, codex_program.KNOWN_GOOD):
+                logger.debug("%s", note)
+            else:
+                logger.warning("%s", note)
         parts = first_message(
             cast(list[JsonObject], body["input"]), sub_common.codex_opening(self._run)
         )
@@ -577,6 +581,15 @@ class _Turn:
             waterfall_store.clear_cooldown(self._run.connection, "chatgpt")
             self._cleared_cooldown = True
 
+    def _note_rate_limits(self, params: JsonObject) -> None:
+        raw = params.get("rateLimits") if "rateLimits" in params else params.get("rate_limits")
+        if not isinstance(raw, dict):
+            return
+        at = resets_at(cast(JsonObject, raw))
+        norm = at / 1000.0 if at is not None and at > 10_000_000_000 else at
+        if norm is not None and norm > self._run.now():
+            self._resets_at = norm
+
     def _for_this_turn(self, message: JsonObject) -> bool:
         return codex_wire.matches_turn(message, self._thread, self._turn)
 
@@ -602,8 +615,8 @@ class _Turn:
                 yield self._failed(OWN_TOOL, "other")
             case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
                 self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))
-            case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**limits}}}:
-                self._resets_at = resets_at(cast(JsonObject, limits)) or self._resets_at
+            case {"method": "account/rateLimits/updated", "params": {**params}}:
+                self._note_rate_limits(cast(JsonObject, params))
             case {"method": "error", "params": {"error": {**error}, "willRetry": False}}:
                 self._error = error_kind(cast(JsonObject, error))
             case {"method": "turn/completed", "params": {"turn": {**turn}}}:
@@ -695,30 +708,34 @@ class _Turn:
             kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
             err = kind or self._error
             if err in AT_THE_PLANS_LIMIT:
+                now = self._run.now()
+                safe_reset = (
+                    self._resets_at
+                    if self._resets_at is not None and self._resets_at > now
+                    else None
+                )
                 waterfall_store.record_cooldown(
                     self._run.connection,
                     "chatgpt",
-                    now=self._run.now(),
-                    resets_at=self._resets_at,
+                    now=now,
+                    resets_at=safe_reset,
                     reason=err,
                 )
                 if self._allow_failover:
                     self._ended = True
-                    raise PlanLimitFailover("chatgpt", self._resets_at, self.total)
+                    raise PlanLimitFailover("chatgpt", safe_reset, self.total)
                 model_holds.noted(
                     self._run.connection,
                     AT_ITS_LIMIT,
                     cause="chatgpt plan limit",
-                    now=self._run.now(),
+                    now=now,
                     raises=True,
                     kind="plan_limit",
-                    resets_at=self._resets_at,
+                    resets_at=safe_reset,
                 )
-                met = PlanLimit("ChatGPT", AT_ITS_LIMIT, self._resets_at)
+                met = PlanLimit("ChatGPT", AT_ITS_LIMIT, safe_reset)
                 if waiting := plan_limit.waits(self._run, self.total, met):
-                    logger.info(
-                        "ChatGPT's plan is at its Codex usage limit until %s", self._resets_at
-                    )
+                    logger.info("ChatGPT's plan is at its Codex usage limit until %s", safe_reset)
                     return [self._end(waiting)]
             said, why = failure(err, self._sign_in)
             if why == "your_key":

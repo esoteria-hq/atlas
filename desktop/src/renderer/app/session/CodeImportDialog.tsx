@@ -1,4 +1,4 @@
-// 1-click importer dialog for Claude Code and Codex MCP servers, skills, and recent chats.
+// 1-click importer dialog for Claude Code, Codex, and Antigravity MCP servers, skills, and chats.
 import { useState } from "react";
 import type {
   CodeImportApplyResult,
@@ -12,12 +12,14 @@ import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
-import { cn } from "../../lib/utils";
 import { attempt } from "../../lib/attempt";
+import { cn } from "../../lib/utils";
 import { useChatStores } from "./chat-context";
 
 function sourceLabel(source: CodeImportSource): string {
-  return source === "codex" ? "Codex" : "Claude Code";
+  if (source === "codex") return "Codex";
+  if (source === "antigravity") return "Antigravity";
+  return "Claude Code";
 }
 
 function pathBasename(path: string): string {
@@ -67,9 +69,13 @@ export function CodeImportDialog({
   const scan = useCodeImportScan(workspaceRoot, open);
   const apply = useCodeImportApply();
   const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
+  const [preserveHarness, setPreserveHarness] = useState(true);
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) setExcluded(new Set());
+    if (!nextOpen) {
+      setExcluded(new Set());
+      setPreserveHarness(true);
+    }
     onOpenChange(nextOpen);
   };
 
@@ -97,6 +103,7 @@ export function CodeImportDialog({
         mcp_ids: selectedMcpIds,
         skill_ids: selectedSkillIds,
         chat_ids: selectedChatIds,
+        preserve_harness: preserveHarness,
       }),
     );
     if (!outcome.ok) {
@@ -123,7 +130,7 @@ export function CodeImportDialog({
         <div className="flex items-start justify-between gap-3 border-b border-hair px-5 py-4">
           <div className="min-w-0">
             <DialogTitle className="m-0 text-title font-medium text-ink">
-              Import from Claude Code &amp; Codex
+              Import from Claude Code, Codex, and Antigravity
             </DialogTitle>
             <p className="mt-0.5 text-meta text-ink-3">
               Select MCP servers, skills, and recent chats to bring into Atlas.
@@ -142,7 +149,7 @@ export function CodeImportDialog({
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
           {scan.isPending && (
             <div className="py-8 text-center text-meta text-ink-3">
-              Looking for Claude Code and Codex items…
+              Looking for Claude Code, Codex, and Antigravity items…
             </div>
           )}
           {scan.isError && (
@@ -161,8 +168,8 @@ export function CodeImportDialog({
             <div className="py-8 text-center">
               <div className="text-body font-medium text-ink">Nothing found to import</div>
               <p className="mt-1 text-meta text-ink-3">
-                Atlas checked your Claude Code and Codex folders for MCP servers, skills, and recent
-                chats.
+                Atlas checked your Claude Code, Codex, and Antigravity folders for MCP servers,
+                skills, and recent chats.
               </p>
             </div>
           )}
@@ -193,7 +200,21 @@ export function CodeImportDialog({
                 </ImportGroup>
               )}
               {chats.length > 0 && (
-                <ImportGroup title="Recent chats" count={chats.length}>
+                <ImportGroup
+                  title="Recent chats"
+                  count={chats.length}
+                  aside={
+                    <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-faint text-ink-3">
+                      <input
+                        type="checkbox"
+                        checked={preserveHarness}
+                        onChange={() => setPreserveHarness((prev) => !prev)}
+                        className="accent-ink"
+                      />
+                      Continue in original harness
+                    </label>
+                  }
+                >
                   {chats.map((item) => (
                     <ChatRow
                       key={item.id}
@@ -237,10 +258,12 @@ export function CodeImportDialog({
 function ImportGroup({
   title,
   count,
+  aside,
   children,
 }: {
   title: string;
   count: number;
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -248,6 +271,7 @@ function ImportGroup({
       <div className="flex items-center gap-2">
         <h3 className="label">{title}</h3>
         <span className="text-faint text-ink-3">{count}</span>
+        {aside}
       </div>
       <div className="flex flex-col divide-y divide-hair overflow-hidden rounded-[10px] border border-hair bg-paper-2">
         {children}
@@ -361,9 +385,11 @@ function ChatRow({
   checked: boolean;
   onToggle: () => void;
 }) {
-  const detailParts = [
-    `${item.message_count} ${item.message_count === 1 ? "message" : "messages"}`,
-  ];
+  const countLabel =
+    item.trimmed && item.total_message_count
+      ? `Latest ${item.message_count} of ${item.total_message_count} messages`
+      : `${item.message_count} ${item.message_count === 1 ? "message" : "messages"}`;
+  const detailParts = [countLabel];
   if (item.workspace_root) detailParts.push(pathBasename(item.workspace_root));
   return (
     <label

@@ -176,11 +176,23 @@ def _escape_sbpl_path(path: Path) -> str:
 
 def _build_seatbelt_profile(root: Path) -> str:
     escaped_root = _escape_sbpl_path(root)
+    # Go, Node, and uv binaries panic on macOS under `(deny default)` without `sysctl-read`,
+    # `file-ioctl`, same-sandbox signals, executable mappings, and read-only system Mach lookups.
     return (
         "(version 1)"
         "(deny default)"
         "(allow process*)"
+        "(allow signal (target same-sandbox))"
+        "(allow sysctl-read)"
         "(allow file-read*)"
+        "(allow file-map-executable)"
+        "(allow file-ioctl)"
+        "(allow ipc-posix-shm*)"
+        "(allow mach-lookup"
+        ' (global-name "com.apple.system.opendirectoryd.libinfo")'
+        ' (global-name "com.apple.system.logger")'
+        ' (global-name "com.apple.system.notification_center")'
+        ' (global-name "com.apple.SystemConfiguration.configd"))'
         "(deny file-write*)"
         f'(allow file-write* (subpath "{escaped_root}") '
         '(subpath "/tmp") (subpath "/private/tmp") (subpath "/dev/null"))'

@@ -5,6 +5,7 @@ configured engine API keys, and the profile default."""
 from __future__ import annotations
 
 import sqlite3
+import time
 from collections.abc import Callable
 
 from atlas import config, config_coding_agents
@@ -13,8 +14,10 @@ from atlas.api.contracts.code_sessions import (
     CodeModelFamily,
     CodeModelSource,
     CodeSessionModelsResult,
+    CodeSubscriptionCapability,
 )
-from atlas.harness import codex_program
+from atlas.coding_agent_kinds import ANTIGRAVITY
+from atlas.harness import codex_program, gemini_usage, subscription_waterfall
 from atlas.harness.code_advisor_pairing import (
     connected_subscription_records,
     effective_writer_model,
@@ -24,7 +27,9 @@ from atlas.harness.code_advisor_pairing import (
 from atlas.harness.code_program_limits import takes_model
 from atlas.model_providers import PROVIDERS, ProviderName
 from atlas.store import code_sessions, model_keys
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.code_sessions import DEFAULT_CODE_HARNESS
+from atlas.store.model_keys import SubscriptionName
 
 _FRIENDLY_LABELS: dict[str, str] = {
     "claude-opus-5-5": "Claude Opus 5.5",
@@ -94,17 +99,59 @@ class _CatalogBuilder:
         )
 
 
-def _add_subscriptions(builder: _CatalogBuilder, database: sqlite3.Connection) -> None:
-    for record in connected_subscription_records(database):
-        if record.name == "claude":
-            if record.model:
-                builder.add(record.model, "subscription_claude", "Claude plan")
+def _subscription_label(name: SubscriptionName, *, cooling_down: bool) -> str:
+    base = "Claude plan" if name == "claude" else "ChatGPT plan"
+    return f"{base} (cooling down)" if cooling_down else base
+
+
+def _add_subscriptions(
+    builder: _CatalogBuilder,
+    database: sqlite3.Connection,
+    *,
+    cooling: set[SubscriptionName],
+) -> None:
+    records = connected_subscription_records(database)
+    records_by_name = {record.name: record for record in records}
+    ordered: list[SubscriptionName] = list(subscription_waterfall.connected_subscriptions(database))
+    for record in records:
+        if record.name not in ordered:
+            ordered.append(record.name)
+    for name in ordered:
+        record = records_by_name.get(name)
+        label = _subscription_label(name, cooling_down=name in cooling)
+        if name == "claude":
+            if record is not None and record.model:
+                builder.add(record.model, "subscription_claude", label)
             for model_id in PROVIDERS["anthropic"].models:
-                builder.add(model_id, "subscription_claude", "Claude plan")
+                builder.add(model_id, "subscription_claude", label)
         else:
-            builder.add(codex_program.model(record.model), "subscription_chatgpt", "ChatGPT plan")
+            chosen_model = record.model if record is not None else None
+            builder.add(codex_program.model(chosen_model), "subscription_chatgpt", label)
             for model_id in PROVIDERS["openai"].models:
-                builder.add(model_id, "subscription_chatgpt", "ChatGPT plan")
+                builder.add(model_id, "subscription_chatgpt", label)
+
+
+def _add_antigravity_gemini_models(builder: _CatalogBuilder) -> None:
+    for model_id in PROVIDERS["gemini"].models:
+        builder.add(model_id, "subscription_gemini", "Gemini plan (Antigravity)")
+
+
+def _subscription_views(
+    database: sqlite3.Connection, *, now: float
+) -> list[CodeSubscriptionCapability]:
+    return [
+        CodeSubscriptionCapability(
+            name=cap.name,
+            role=cap.role or "program",
+            cli_available=cap.cli_available,
+            native_harness=cap.native_harness,
+            external_harness=cap.external_harness,
+            cooling_down=cap.cooling_down,
+            resets_at=cap.resets_at,
+            active_fallback=cap.active_fallback,
+        )
+        for cap in subscription_waterfall.subscription_capabilities(database, now=now)
+    ]
 
 
 def _add_saved_keys(builder: _CatalogBuilder, database: sqlite3.Connection) -> None:
@@ -137,14 +184,22 @@ def list_code_models(
     *,
     session_id: str | None = None,
     secret_lookup: Callable[[str], str | None] | None = None,
+    now: float | None = None,
 ) -> CodeSessionModelsResult:
     """List selectable models for an Atlas Code session from connected subscriptions, saved keys,
     configured API keys, and the profile default."""
+    current_now = (
+        now if now is not None else time.time()  # noqa: TID251 - read-only cooldown snapshot when caller omits clock
+    )
     lookup = secret_lookup or config.secret
     bound = code_sessions.get(database, session_id) if session_id else None
     harness = bound.harness if bound is not None else DEFAULT_CODE_HARNESS
+    cooling = set(waterfall_store.active_cooldowns(database, now=current_now))
+    agy_installed = gemini_usage.installed()
     builder = _CatalogBuilder()
-    _add_subscriptions(builder, database)
+    _add_subscriptions(builder, database, cooling=cooling)
+    if harness == ANTIGRAVITY and agy_installed:
+        _add_antigravity_gemini_models(builder)
     _add_saved_keys(builder, database)
     _add_env_keys(builder, lookup)
 
@@ -170,6 +225,7 @@ def list_code_models(
         suggest_fusion_advisor(
             database,
             writer_model=writer_override,
+            harness=harness,
             secret_lookup=lambda key: lookup(key) or "",
         ).model
         or ""
@@ -178,7 +234,10 @@ def list_code_models(
     program = config_coding_agents.resolve_code_harness(harness)
     if program is not None and program.id != DEFAULT_CODE_HARNESS:
         # Another program starts on its own model, and runs only those it has.
-        default_model, default_source_label = "", ""
+        default_model = ""
+        default_source_label = (
+            "Gemini plan (Antigravity)" if harness == ANTIGRAVITY and agy_installed else ""
+        )
         default_label = f"{program.name}'s own"
         final_models = [
             item.model_copy(update={"is_default": False})
@@ -192,4 +251,5 @@ def list_code_models(
         default_source_label=default_source_label,
         suggested_advisor_model=suggested,
         models=final_models,
+        subscriptions=_subscription_views(database, now=current_now),
     )

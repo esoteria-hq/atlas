@@ -31,6 +31,11 @@ from atlas.tools.code_grants import (
     shell_grant_key as shell_grant_key,
 )
 from atlas.tools.code_local_exec import EditRequest, GrepOptions, WorkspaceBoundaryError
+from atlas.tools.code_read_media import (
+    MediaReadOptions,
+    maybe_decode_remote_media,
+    read_local_code_file,
+)
 from atlas.tools.declarations import (
     ONLY_READS,
     AsItRuns,
@@ -88,7 +93,12 @@ class HashlineEditParam(BaseModel):
 
 
 class CodeReadToolParams(BaseModel):
-    path: str = Field(description="Workspace-relative or workspace-bound file path to read.")
+    path: str = Field(
+        description=(
+            "Workspace-relative or workspace-bound file path to read (UTF-8 text, images "
+            ".png/.jpg/.jpeg/.webp/.gif, or .pdf)."
+        )
+    )
     start_line: int | None = Field(
         default=None,
         ge=1,
@@ -101,6 +111,14 @@ class CodeReadToolParams(BaseModel):
         description=(
             f"Maximum lines to return (default {_DEFAULT_READ_LIMIT}, at most {_MAX_READ_LIMIT})."
         ),
+    )
+    pages: str | None = Field(
+        default=None,
+        description='For PDF files: page range to read, such as "7", "1-5", or "10-".',
+    )
+    question: str | None = Field(
+        default=None,
+        description="Optional focus question when inspecting an image file.",
     )
 
 
@@ -242,37 +260,31 @@ async def code_read(args: JsonObject, context: ToolContext) -> str:
     path = text(args, "path")
     if path is None:
         return tool_error("path is required.")
-    start_line = count(args, "start_line", 1)
-    limit = count(args, "limit", _DEFAULT_READ_LIMIT, at_most=_MAX_READ_LIMIT)
+    opts = MediaReadOptions(
+        start_line=count(args, "start_line", 1),
+        limit=count(args, "limit", _DEFAULT_READ_LIMIT, at_most=_MAX_READ_LIMIT),
+        pages=text(args, "pages"),
+        question=text(args, "question"),
+    )
 
     if use_device(session, context):
         payload: JsonObject = {
             "workspace": session.workspace_root,
             "path": path,
-            "start_line": start_line,
-            "limit": limit,
+            "start_line": opts.start_line,
+            "limit": opts.limit,
         }
-        result = await ask_code_device(context, session, DeviceCall("code.read", payload))
-        if isinstance(result, str):
-            return result
+        remote = await ask_code_device(context, session, DeviceCall("code.read", payload))
+        result = (
+            remote
+            if isinstance(remote, str)
+            else await maybe_decode_remote_media(remote, path, opts, context)
+        )
     else:
-        try:
-            result = await asyncio.to_thread(
-                code_local_exec.read_file,
-                session.workspace_root,
-                path,
-                start_line=start_line,
-                limit=limit,
-            )
-        except (
-            WorkspaceBoundaryError,
-            FileNotFoundError,
-            IsADirectoryError,
-            ValueError,
-            OSError,
-        ) as err:
-            return tool_error(str(err))
+        result = await read_local_code_file(session.workspace_root, path, opts, context)
 
+    if isinstance(result, str):
+        return result
     return json.dumps({**result, "untrusted": FROM_OTHERS}, ensure_ascii=False)
 
 
@@ -537,9 +549,11 @@ register(
     "CodeRead",
     schema_from_model(
         "Read a bounded slice of a workspace file with `<line>:<hash>|<text>` hashline anchors "
-        "used by `CodeEdit`. Prefer this over running `cat`, `head`, or `tail` in `CodeShell`; "
-        "not for searching across files (use `CodeGrep` instead). Returns the formatted content, "
-        "line range, total line count, truncation status, and any spilled output path.",
+        "used by `CodeEdit`, or inspect workspace images (`.png`, `.jpg`, `.jpeg`, `.webp`, "
+        "`.gif`) and PDF documents (`.pdf`, with optional `pages`). Prefer this over running "
+        "`cat`, `head`, or `tail` in `CodeShell`; not for searching across files (use `CodeGrep` "
+        "instead). Returns the formatted content, line range, total line count, truncation "
+        "status, and any spilled output path.",
         CodeReadToolParams,
     ),
     code_read,

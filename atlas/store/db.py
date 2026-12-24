@@ -296,6 +296,9 @@ def migrate(connection: sqlite3.Connection, folder: Path = MIGRATIONS) -> list[s
             _apply(connection, group)
     finally:
         connection.execute(f"PRAGMA foreign_keys={'ON' if enforced else 'OFF'}")
+    if pending:
+        while give_back_free_pages(connection, pages=FREE_PAGES_AT_ONCE):
+            pass
     return [migration.name for migration in pending]
 
 

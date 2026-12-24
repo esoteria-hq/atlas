@@ -13,7 +13,13 @@ from typing import Literal, cast
 
 from atlas.code_cli.client import AtlasWsClient, CliTarget, JsonObject, RpcCallError, SessionEvent
 from atlas.code_cli.render import TerminalRenderer, should_use_color
-from atlas.code_cli.slash import LineReader, SlashContext, handle_slash
+from atlas.code_cli.slash import (
+    LineReader,
+    SlashContext,
+    SubmitPrompt,
+    handle_slash,
+    resolve_harness_alias,
+)
 
 
 @dataclass(frozen=True)
@@ -21,6 +27,8 @@ class CliOptions:
     """Resolved runtime flags for `atlas code`."""
 
     workspace: Path
+    create_worktree: bool = False
+    worktree_name: str | None = None
     prompt: str | None = None
     print_mode: bool = False
     resume: str | None = None
@@ -126,8 +134,12 @@ async def _create_session(client: AtlasWsClient, options: CliOptions) -> JsonObj
     params: JsonObject = {
         "workspace_root": str(options.workspace),
         "approval_mode": options.approval_mode or ("auto" if options.print_mode else "ask"),
-        "harness": options.harness,
+        "harness": resolve_harness_alias(options.harness),
     }
+    if options.create_worktree or options.worktree_name:
+        params["create_worktree"] = True
+    if options.worktree_name:
+        params["worktree_name"] = options.worktree_name
     if device_id:
         params["device_id"] = device_id
     if options.model:
@@ -410,7 +422,9 @@ def _print_scan_preview(scan: JsonObject, ui: TerminalRenderer) -> None:
     skills = cast(list[JsonObject], scan.get("skills") or [])
     chats = cast(list[JsonObject], scan.get("chats") or [])
     if not (mcps or skills or chats):
-        ui.line("No MCP servers, skills, or recent chats found in Claude Code or Codex.")
+        ui.line(
+            "No MCP servers, skills, or recent chats found in Claude Code, Codex, or Antigravity."
+        )
         return
     if mcps:
         ui.line(f"MCP servers ({len(mcps)}):")
@@ -471,7 +485,7 @@ async def run_import_cli(client: AtlasWsClient, options: CliOptions, ui: Termina
                 + "\n"
             )
             return 0
-        ui.line("Nothing new to import from Claude Code or Codex.")
+        ui.line("Nothing new to import from Claude Code, Codex, or Antigravity.")
         return 0
 
     result = await client.call(
@@ -501,12 +515,13 @@ async def run_import_cli(client: AtlasWsClient, options: CliOptions, ui: Termina
     return 0
 
 
-async def _run_repl(
+async def run_repl(
     client: AtlasWsClient,
     session: JsonObject,
     options: CliOptions,
     io: TurnIO,
 ) -> int:
+    """Run the interactive REPL loop for a bound Atlas Code session."""
     session_id = str(session["session_id"])
     models_info = await client.call("code_session.models", {"session_id": session_id})
     io.ui.banner(session, models_info)
@@ -526,8 +541,11 @@ async def _run_repl(
         if not cleaned:
             continue
         if cleaned.startswith("/"):
-            if await handle_slash(cleaned, slash_ctx) == "quit":
+            outcome = await handle_slash(cleaned, slash_ctx)
+            if outcome == "quit":
                 return 0
+            if isinstance(outcome, SubmitPrompt):
+                await run_turn(client, slash_ctx.session_id, outcome.prompt, io)
             continue
         await run_turn(client, slash_ctx.session_id, cleaned, io)
 
@@ -554,4 +572,4 @@ async def run_cli(
             io = TurnIO(ui=ui, interactive=False, read_line=read_line)
             return await _run_print(client, str(session["session_id"]), options, io)
         io = TurnIO(ui=ui, interactive=True, read_line=read_line)
-        return await _run_repl(client, session, options, io)
+        return await run_repl(client, session, options, io)

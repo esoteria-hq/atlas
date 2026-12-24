@@ -203,6 +203,45 @@ def test_build_shell_invocation_macos_seatbelt(
     assert plan.env["UV_NO_SYNC"] == "1"
 
 
+def test_build_shell_invocation_macos_seatbelt_allows_go_runtime_primitives(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reset_sandbox_probe_cache()
+    monkeypatch.setattr(code_local_sandbox.sys, "platform", "darwin")
+    monkeypatch.setattr(code_local_sandbox.shutil, "which", _which_seatbelt)
+
+    plan = build_shell_invocation(tmp_path, tmp_path, "gh auth status", unsandboxed=False)
+    profile = plan.argv[2]
+
+    for required in (
+        "(version 1)",
+        "(deny default)",
+        "(allow process*)",
+        "(allow signal (target same-sandbox))",
+        "(allow sysctl-read)",
+        "(allow file-read*)",
+        "(allow file-map-executable)",
+        "(allow file-ioctl)",
+        "(allow ipc-posix-shm*)",
+        '(global-name "com.apple.system.opendirectoryd.libinfo")',
+        '(global-name "com.apple.system.logger")',
+        '(global-name "com.apple.system.notification_center")',
+        '(global-name "com.apple.SystemConfiguration.configd")',
+        "(deny file-write*)",
+        f'(subpath "{tmp_path}")',
+        '(subpath "/tmp")',
+        '(subpath "/private/tmp")',
+        '(subpath "/dev/null")',
+        "(deny network*)",
+    ):
+        assert required in profile, f"missing {required!r} in Seatbelt profile: {profile}"
+
+    assert "(allow network" not in profile
+    assert "(allow sysctl-write" not in profile
+    assert "com.apple.SecurityServer" not in profile
+    assert profile.index("(deny file-write*)") < profile.index("(allow file-write*")
+
+
 def test_build_shell_invocation_unsandboxed_bypasses_sandbox(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
