@@ -662,14 +662,12 @@ class _Turn:
         self._message_id = message.message_id
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
-        saw_tool_use = False
         for block in message.content:
             if isinstance(block, TextBlock):
                 self._words += block.text
             elif isinstance(block, ToolUseBlock):
                 self._seen.add(block.id)
-                saw_tool_use = True
-        if saw_tool_use:
+        if any(isinstance(block, ToolUseBlock) for block in message.content):
             self._run.guard.begin_turn(message.message_id)
 
     def _after(
