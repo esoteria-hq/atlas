@@ -22,7 +22,7 @@ send it or close a longer outcome.
 
 ## How to get to it (user POV)
 
-- Needs you in the rail holds the question card. A question stops Atlas, so Home's `Stopping Atlas` lists it too (row `Which pricing should the pilot proposal use?, needs your answer`, with `All 1`).
+- Needs you in the rail holds the question card. A question stops Atlas, so Home's `Needs you` section lists it too (row `Which pricing should the pilot proposal use?, needs your answer`, with `All 1`).
 - A question card has its options as buttons, the last `Something else…` (it opens textbox `Your answer`), then `Not now` and `Stop`, with `Answer` only once `Something else…` is open (a pick answers on its own); no `Dismiss` (the card system's question card; [Atlas cards](./cards.md)). `AskUserQuestion` asks only with options since 2026-11-02, so a new card has no `Files for this question`; a question stored before then that asked for a file still shows it.
 - A result is a row in Home's `Updates` (or `Since you were last here` when showing older unseen items; `Pilot proposal ready, new`) that opens its result card in place.
 - Private outcome checks stay in Atlas's working document; user-facing questions and results stay on cards.
@@ -96,8 +96,7 @@ Preconditions:
   top-level keys `More` (menu: `Not now`, `Pause`, `Stop`, `Stop bringing these`), `Dismiss`, and
   `Ask Atlas` (opens a new chat with the card attached; or `Open chat` once a chat is started from
   it).
-  Before the answer, Home read `Atlas is stopped on 1 thing.` with the question under `Stopping
-  Atlas`; after it, `Nothing needs you right now.` Driven 2026-11-13, run
+  Before the answer, Home read `Atlas is stopped on 1 thing.` with the question under `Needs you` (historically `Stopping Atlas`); after it, `Nothing needs you right now.` Driven 2026-12-24, run `2026-12-24-17-06-55-35` (Linux container, scripted `fixture proposal` question card on Needs you) and 2026-11-13, run
   `2026-11-13-11-08-38-19` (Linux container, scripted), the question card's names too.
   Read `execution.list` and prove the task/card ID is unchanged. The card names the Open item it
   advances, as every card of Atlas's own work must (a card naming none is refused and the task
@@ -240,7 +239,7 @@ Preconditions:
   answered `{"started": true, …, "task_id": …}`; `proactive_observations` has the start (`source`
   `atlas.round`, `origin_kind` `round`, the item and the why in `context_json`) owning a task with
   `trigger` `event`, `toolset` `wake_up` (run `surface` `wake`), and `coordinator_reports` stays
-  empty. The Wake-up's card shows on Needs you and in Home's `Stopping Atlas` (then named `Holding Atlas's work up`); the next
+  empty. The Wake-up's card shows on Needs you and in Home's `Needs you` section (historically `Stopping Atlas` / `Holding Atlas's work up`); the next
   round's first message (`messages.api_content` of its session) carries `Wake-ups the rounds started
   that began, ended or changed since the last round` with the item, the why and where it stands.
   After the card's answer, Activity › `Behind the scenes` has the result row `Started by the
@@ -309,7 +308,7 @@ Preconditions:
   productivity` (no `fixture connect` needed), then `verify exec uv run python
   .claude/skills/verify-atlas/seed-cards-log.py` (eight Wake-ups of Atlas's own work started by
   emails, each holding a draft, a Finding `Wingtip raised a Series B`, and an email left asleep
-  that the user answered: a miss) and `reload`. Home shows `Stopping Atlas` with three of the
+  that the user answered: a miss) and `reload`. Home shows `Needs you` (historically `Stopping Atlas`) with three of the
   eight drafts and `Updates` with the Finding: a few seconds later `verify exec sqlite3 -readonly
   .verify/linux/<run>/home/atlas.db 'select card, card_id from card_seen'` holds exactly those four.
   Needs you opens the first draft with four rows under it: two more are seen, the half-shown row
@@ -606,7 +605,7 @@ Preconditions:
   requests name it).
 - Driven 2026-11-07, run `2026-11-06-20-15-59-21696` (scripted: real engine and UI, no live-model
   judgment): the pricing question of options on Needs you, the answer, `Pilot proposal ready` in
-  Home's `Updates` (then `Today's output` / `Today`), and completion; the question, Home's `Stopping Atlas` and
+  Home's `Updates` (then `Today's output` / `Today`), and completion; the question, Home's `Needs you` (then `Stopping Atlas`) and
   the result card again 2026-11-13, run `2026-11-13-11-08-38-19`; quiet last driven 2026-11-03, run
   `2026-11-03-06-07-21-43335`. The file question it replaced was last driven 2026-10-25, run
   `2026-10-25-15-05-38-63349`.

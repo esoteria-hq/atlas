@@ -30,12 +30,10 @@ speaks notifies once, `Atlas wrote`, and the notice opens the chat
 
 ## How to get to it (user POV)
 
-- A chat: the rail's `New chat` (`button "Start a new chat"`, in `navigation:Atlas`), then the composer
-  `textbox "Message Atlas"`. Later messages go in the same box (its placeholder reads `Follow up`).
-- The chat's own row in the rail's `group "Chats"`: bold while it holds something new.
+- Note on routing (`atlas/store/comebacks.py`): direct chats (`chat_mode: "direct"`, started from Home or `Start a new chat`) and Atlas's own due items now route Comebacks to the Primary teammate's persistent chat (`Team` › `Atlas`, title `Atlas · Team · Atlas`, unread dot `aria-label="Atlas, unread"`, composer placeholder `Message Atlas…`) whenever `ensure_primary` has created the Primary teammate (which the desktop rail does on mount). Same-chat Comebacks occur in `chat_mode: "teammate"` sessions.
 - The in-window toast `Atlas wrote: <words>` with its `Open` key (`button "Open: Atlas wrote: …"`)
   when the computer shows no notification (the Linux container never does).
-- Needs you (rail `Needs you`), for the stuck card and the Wake-up's card.
+- Needs you (rail `Needs you`), for stuck cards (and Wake-up cards only when no Primary teammate exists).
 
 ## Driving it with atlas-verify
 

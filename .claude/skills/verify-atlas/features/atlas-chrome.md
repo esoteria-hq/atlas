@@ -4,8 +4,9 @@ A Self-hosted Atlas with no cloud computer browses in Atlas's Chrome: a Chrome o
 user's computer, hidden while it works, on a profile under the profile folder
 (`atlas-chrome/`), run by the installer as a second service (`atlas-chrome.service`, or launchd's
 `ai.esoteria.atlas.chrome`). The same browser tools, cards and Take over drive it; with no search
-key (Settings › Search left on DuckDuckGo), WebSearch goes through it, and WebFetch only for a page
-a plain request can't read.
+key and `Settings › Search` set to `DuckDuckGo` (`web_search: free`; when a Claude or ChatGPT
+subscription is connected, `Settings › Search` defaults to `"subscription"` until `Use DuckDuckGo`
+is chosen), WebSearch goes through it, and WebFetch only for a page a plain request can't read.
 
 ## Sub-features
 
@@ -39,8 +40,7 @@ a plain request can't read.
   way. Closing a watched window only hides it, with no hand-over, and the pane's watching line
   goes within a few seconds. A watched window closes within about a minute of its run ending;
   with the pane open, the pane stays live on a hidden Chrome.
-- `chrome-take-over`: `Take over` (the pane's, a press on the picture, or the main key of Atlas's
-  sign-in card) gives the user the page in the pane with no restart and no window, the pane says
+- `chrome-take-over`: `Take over` (in the pane header or the main key of Atlas's sign-in card; clicking inside the picture while idle no longer takes over) gives the user the page in the pane with no restart and no window, the pane says
   `You have Atlas's browser. Atlas waits until you press Hand back.`, and a web step meanwhile is
   refused in words that say to press Hand back in Atlas's browser pane. `Hand back` gives Atlas
   the same page and tab.
@@ -54,9 +54,7 @@ a plain request can't read.
 - `chrome-held-from-before`: a task the user still held when Atlas's Chrome's service stopped is
   Atlas's again as it starts, and the engine ends the chat's hand-over within a second, the card
   settled as Closed.
-- `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
-  beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
-  closed until the user opens it from there.
+- `chrome-entry`: when a web step reaches `ready` with a `page_url` or `task_id`, the side pane offers to open automatically unless the user already closed it in that session. Direct chats (started via `Start a new chat` or Home's `Ask Atlas`) and Teammate chats toggle it via the top-bar `button "Toggle chat panel"` and render a tabbed `SidePane` (`tablist "Chat panel"` / `"Teammate panel"` with `tab "Files"` and `tab "Browser"`, framed `BrowserStatusPill` `Awake`/`Browsing`/`Yours`/`Sleeping`, and `Take over`/`Hand back`); only legacy non-direct, non-teammate chats render the separate `CloudComputerEntry` (`Browser` + status) beside the title.
 - `chrome-names`: nothing in the app names where Atlas browses as the cloud computer: the side
   pane is `complementary "Atlas's browser"`, the fallback working line for browsing (`is using its
   browser`) displays as `Using its browser` (with animated dots) and `aria-label="Atlas is using
@@ -69,11 +67,8 @@ a plain request can't read.
   service started by hand with a `--no-sandbox` Chrome: runs `2026-12-07-19-14-48-2499712`
   and `2026-12-07-19-16-27-2518195`; on main, run `2026-12-07-19-17-32-2526009` read
   `complementary "Screen"` and `On its cloud computer`.
-- `chrome-live`: opened from the entry, the pane is a plain browser on the task's page, live:
-  `toolbar "Browser"` with `Back`, `Forward`, `Reload` (disabled) and `textbox "Address"` (the
-  shown tab's address, read-only), the page filling the pane to its foot at a readable size (laid
-  out at the pane's size between Atlas's steps), and the foot `Click the page to take over` with
-  `Open in a window`. A press on it, or `Take over`, makes it the user's with no restart: the
+- `chrome-live`: opened in the side pane, the pane is a plain browser on the task's page, live:
+  `tablist "Tabs"` (`Close <tab>`, `New tab`), `toolbar "Browser"` with `Back`, `Forward`, `Reload`, `textbox "Address"` (enabled/editable whenever idle and auto-acquiring control via `takeOver` before acting), `Copy address`, media controls, and when held `Find in page` and zoom buttons (`Zoom out`/`Reset zoom`/`Zoom in`), plus in-pane JS dialogs, file-upload modal, `Downloads` strip, and `Page actions` context menu. The page fills the pane to its foot at a readable size (laid out at the pane's size between Atlas's steps), and the foot reads `Press Take over to click inside the page.` with `Open in a window`. Pressing `Take over` makes it the user's with no restart: the
   header key reads `Hand back`, the foot `You have Atlas's browser. Atlas waits until you press
   Hand back.`, the bar's keys work
   (`click button Back --exact --in toolbar:Browser`, since the page has a `Back` of its own; `fill
@@ -142,13 +137,13 @@ Mac `Let Atlas in on this Mac.` shows `Skip for now` until all required grants a
   the customer name, and click Submit order." A `browser.send` card waits (`sqlite3 -readonly
   <home>/atlas.db "select kind, status from approvals order by rowid desc limit 1"`); httpbin's
   test form reads as an order, so it offers `Discard` and `Send it myself`. Discard it.
-- Live: open the pane from the chat's `Atlas's browser` entry (a web step opens no pane). In a new
+- Live: open the pane if closed via `button "Toggle chat panel"` › `tab "Browser"` (the side pane offers to open automatically on `ready` unless already closed in that session). In a new
   chat, "Open https://httpbin.org/forms/post in your browser. Then hand the browser over to me so
   I can type my phone number into the Telephone field myself. Wait until I hand it back, then tell
   me exactly what the Telephone field says." The ask card `Atlas needs you for a step only you can
-  do` shows and the pane draws the form. Press the picture (Playwright over the app's DevTools
-  port: `getByRole("complementary").locator("canvas")`, a click at a spot on it, then
-  `keyboard.type`), type a number in Telephone, `click button "Hand back" --exact`; Atlas answers
+  do` shows and the pane draws the form. Press `Take over` first (clicking the canvas while idle no longer takes over), then click a spot on the canvas (Playwright over the app's DevTools
+  port: `getByRole("complementary").locator("canvas")`) and
+  `keyboard.type` a number in Telephone, `click button "Hand back" --exact`; Atlas answers
   with the number exactly. Paste: put text on the clipboard (`xclip -selection clipboard`), press
   a field, `Control+V`. Copy: `Control+A`, `Control+C`, then `xclip -o -selection clipboard`.
 - Show: `click button "Open in a window" --exact`, then `DISPLAY=<the screen> xwininfo -root
@@ -181,7 +176,7 @@ Mac `Let Atlas in on this Mac.` shows `Skip for now` until all required grants a
 - Closed window: with Atlas's form open in a window from `Open in a window` and taken over
   there (`Take over`), the user closes it (`xdotool windowactivate`, then `ctrl+shift+w`). Within
   6 s the pane says `Atlas's browser is closed. It opens again when Atlas browses.` with `Take
-  over`, `rpc screen.state` reads `held_by` `atlas`, and no Chrome runs on that task's profile then
+  over`, `rpc screen.state` reads top-level `holder` `"atlas"` (`computer.held_by` `"atlas"`), and no Chrome runs on that task's profile then
   or 30 s later. A watched window closed the same way (no Take over) only hides it: nothing is
   handed back (#258).
 - Again on the branch rebased onto #251 as it builds on #227, a web step opening no pane, so each
