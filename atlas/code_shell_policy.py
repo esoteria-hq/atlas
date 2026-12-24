@@ -168,6 +168,7 @@ _GH_READ_ONLY_ACTIONS: dict[str, frozenset[str]] = {
     "repo": frozenset({"view", "list"}),
     "run": frozenset({"list", "view"}),
 }
+_GH_VERSION_HELP_FLAGS = frozenset({"--help", "-h"})
 _GH_API_VALUE_FLAGS = frozenset(
     {"-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}
 )
@@ -702,6 +703,10 @@ def _is_read_only_gh(args: Sequence[str]) -> tuple[bool, str]:
     if not args:
         return False, "`gh` without a read-only subcommand."
     group, rest = args[0], args[1:]
+    if (group == "--version" and not rest) or (
+        group == "version" and set(rest).issubset(_GH_VERSION_HELP_FLAGS)
+    ):
+        return True, ""
     if group == "api":
         return _is_read_only_gh_api(rest)
     allowed_actions = _GH_READ_ONLY_ACTIONS.get(group)
@@ -709,10 +714,12 @@ def _is_read_only_gh(args: Sequence[str]) -> tuple[bool, str]:
         return False, f"`gh {' '.join(args[:2])}` is not in the read-only gh allowlist."
     action, action_args = rest[0], rest[1:]
     if group == "auth" and action == "status" and _has_short_flag(action_args, "t", "--show-token"):
-        return False, "`gh auth status --show-token` prints credentials."
-    if _has_short_flag(action_args, "w", "--web"):
-        return False, f"`gh {group} {action} --web` opens an external browser."
-    return True, ""
+        result = (False, "`gh auth status --show-token` prints credentials.")
+    elif _has_short_flag(action_args, "w", "--web"):
+        result = (False, f"`gh {group} {action} --web` opens an external browser.")
+    else:
+        result = (True, "")
+    return result
 
 
 def _ast_mutating_reason(analysis: _AstAnalysis, *, has_commands: bool) -> str | None:

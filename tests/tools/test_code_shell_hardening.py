@@ -154,6 +154,12 @@ def test_hardened_forbidden_bypass_vectors(command: str, expected_fragment: str)
         "find . -delete",
         "find . -ok rm {} \\;",
         "find . -fprint out.txt",
+        "gh pr create --version",
+        "gh --version pr create",
+        "gh --version --help",
+        "gh version extra",
+        "gh version > out.txt",
+        "gh -v",
     ],
 )
 def test_hardened_mutating_bypass_vectors(command: str) -> None:
@@ -169,6 +175,12 @@ def test_hardened_mutating_bypass_vectors(command: str) -> None:
         "sort -u file.txt",
         "rg 'pattern' atlas/",
         "find atlas -name '*.py'",
+        "gh --version",
+        "gh version",
+        "gh version --help",
+        "gh version -h",
+        "gh --version && git status",
+        "gh version | head -n 1",
     ],
 )
 def test_safe_filtered_commands_remain_read_only(command: str) -> None:
@@ -352,6 +364,10 @@ def test_read_only_git_remote_and_gh_commands_never_pop_cards_in_ask_mode(
     for cmd in (
         "git remote -v",
         "gh auth status",
+        "gh --version",
+        "gh version",
+        "gh version --help",
+        "gh version -h",
         "gh pr view 123",
         "gh issue list",
         "gh repo view owner/repo",
@@ -362,16 +378,21 @@ def test_read_only_git_remote_and_gh_commands_never_pop_cards_in_ask_mode(
         assert res["exit_code"] == 0, (cmd, res)
         assert res["safety"] == "read_only", (cmd, res)
     assert reviewed == []
-    assert len(executed) == 7
+    assert len(executed) == 11
 
     for mutating_cmd in (
         "gh pr create --title test",
+        "gh pr create --version",
+        "gh --version pr create",
+        "gh --version --help",
+        "gh version extra",
+        "gh -v",
         "gh api -X POST repos/owner/repo/issues",
         "git remote add upstream https://example.com/repo.git",
     ):
         res = json.loads(asyncio.run(code_shell({"command": mutating_cmd}, context)))
         assert res["approval_needed"] is True, (mutating_cmd, res)
-    assert reviewed == ["CodeShell", "CodeShell", "CodeShell"]
+    assert reviewed == ["CodeShell"] * 8
 
     unsandboxed_ro = json.loads(
         asyncio.run(code_shell({"command": "gh auth status", "unsandboxed": True}, context))

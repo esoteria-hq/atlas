@@ -7,6 +7,7 @@ const GH_READ_ONLY_ACTIONS: Record<string, ReadonlySet<string>> = {
   repo: new Set(["view", "list"]),
   run: new Set(["list", "view"]),
 };
+const GH_VERSION_HELP_FLAGS = new Set(["--help", "-h"]);
 const GH_API_VALUE_FLAGS = new Set([
   "-H",
   "--header",
@@ -106,12 +107,7 @@ function isReadOnlyGhApi(args: readonly string[]): boolean {
   return hasEndpoint;
 }
 
-/** Whether a `gh` CLI invocation is an allowlisted read-only query. */
-export function isReadOnlyGh(args: readonly string[]): boolean {
-  const group = args[0];
-  if (!group) return false;
-  const rest = args.slice(1);
-  if (group === "api") return isReadOnlyGhApi(rest);
+function isReadOnlyGhAction(group: string, rest: readonly string[]): boolean {
   const allowedActions = GH_READ_ONLY_ACTIONS[group];
   const action = rest[0];
   if (!allowedActions || !action || !allowedActions.has(action)) return false;
@@ -123,6 +119,16 @@ export function isReadOnlyGh(args: readonly string[]): boolean {
   ) {
     return false;
   }
-  if (hasShortOrLongFlag(actionArgs, "w", "--web")) return false;
-  return true;
+  return !hasShortOrLongFlag(actionArgs, "w", "--web");
+}
+
+/** Whether a `gh` CLI invocation is an allowlisted read-only query. */
+export function isReadOnlyGh(args: readonly string[]): boolean {
+  const group = args[0];
+  if (!group) return false;
+  const rest = args.slice(1);
+  if (group === "--version") return rest.length === 0;
+  if (group === "version") return rest.every((arg) => GH_VERSION_HELP_FLAGS.has(arg));
+  if (group === "api") return isReadOnlyGhApi(rest);
+  return isReadOnlyGhAction(group, rest);
 }
