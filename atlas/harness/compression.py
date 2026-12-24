@@ -40,7 +40,7 @@ from atlas.harness.openai_transport import (
     ModelRequest,
     OpenAITransport,
 )
-from atlas.harness.prune import pruned, saves_chars
+from atlas.harness.prune import apply_prune, note_chars, plan_prune
 from atlas.harness.request_size import input_tokens
 from atlas.harness.skill_loads import skill_loads
 from atlas.harness.summary_sources import anchors, prefix_messages, sample
@@ -61,7 +61,6 @@ from atlas.store.sessions import (
     active_history,
     compact,
     model_task_context,
-    set_model_texts,
 )
 from atlas.store.usage import last_model_call, record_usage
 from atlas.text_security import redact
@@ -156,7 +155,12 @@ class Compressor:
         self._devices = devices
 
     def plan(
-        self, session_id: str, *, overflowed: bool = False, request: ModelRequest | None = None
+        self,
+        session_id: str,
+        *,
+        overflowed: bool = False,
+        request: ModelRequest | None = None,
+        cap: int | None = None,
     ) -> CompressionPlan | None:
         """What to compress before the session's next model call; None to send it as it is. Due when
         the next request's estimated input reaches the threshold, or whatever its size when
@@ -164,7 +168,7 @@ class Compressor:
         before the recent tail is left to summarize."""
         history = active_history(self._connection, session_id)
         estimated = self._next_request_tokens(session_id, history, request)
-        limit = self._limit(request)
+        limit = self._limit(request, cap=cap)
         if not overflowed and estimated < limit:
             return None
         plan = _plan(history)
@@ -181,13 +185,17 @@ class Compressor:
         )
 
     def plan_early(
-        self, session_id: str, *, request: ModelRequest | None = None
+        self,
+        session_id: str,
+        *,
+        request: ModelRequest | None = None,
+        cap: int | None = None,
     ) -> CompressionPlan | None:
         """What to summarize ahead of time: the plan, once the next request's estimated input is
         past `ASYNC_COMPACTION_RATIO` of the limit but short of it, where `plan` takes over."""
         history = active_history(self._connection, session_id)
         estimated = self._next_request_tokens(session_id, history, request)
-        limit = self._limit(request)
+        limit = self._limit(request, cap=cap)
         if estimated < int(limit * ASYNC_COMPACTION_RATIO) or estimated >= limit:
             return None
         plan = _plan(history)
@@ -201,15 +209,16 @@ class Compressor:
             limit=limit,
         )
 
-    def _limit(self, request: ModelRequest | None) -> int:
+    def _limit(self, request: ModelRequest | None, *, cap: int | None = None) -> int:
         capacity = (
             self._transport.usable_tokens(request.answer_tokens, 16_000)
             if request
             else self._threshold
         )
         limit = min(self._threshold, capacity)
-        cap = transport_cap(self._transport)
-        return min(limit, cap) if cap is not None else limit
+        if (transport_limit := transport_cap(self._transport)) is not None:
+            limit = min(limit, transport_limit)
+        return min(limit, cap) if cap is not None and cap > 0 else limit
 
     def try_prune(self, session_id: str, plan: CompressionPlan) -> bool:
         """Trim old tool outputs in place when that alone brings the session well below `plan.limit`
@@ -346,21 +355,21 @@ class Compressor:
             for stored in active_history(self._connection, session_id)
             if stored.id not in compacted and not stored.message.summary
         ]
-        shorter = pruned(
+        planned = plan_prune(
             session_id,
             plan.compacted,
             tail,
             now=self._clock().timestamp(),
             browser_history=browser_history_enabled(self._connection, session_id),
         )
-        after = plan.input_tokens - saves_chars(plan.compacted, shorter) // CHARS_PER_TOKEN
+        after = plan.input_tokens - planned.saved_chars // CHARS_PER_TOKEN
         effective = plan.limit if plan.limit > 0 else self._threshold
-        if not shorter or after >= PRUNE_TARGET * effective:
+        if planned.empty or after >= PRUNE_TARGET * effective:
             return False
         with transaction(self._connection):
             if plan.revision and plan.revision != self._revision(session_id):
                 return False
-            set_model_texts(self._connection, session_id, shorter)
+            apply_prune(self._connection, session_id, planned)
         return True
 
     def _boundary(self, session_id: str, plan: CompressionPlan) -> str:
@@ -755,7 +764,8 @@ def summary_body(
         body += f"\n\n{LOADED_SKILLS}{', '.join(loaded)}{RELOAD_LOADED}"
     sent = f"{SUMMARY_PREFIX}\n{body}\n\n{SUMMARY_END_MARKER}"
     original_chars = sum(
-        len(stored.message.api_content or stored.message.content) for stored in plan.compacted
+        len(stored.message.api_content or stored.message.content) + note_chars(stored.message)
+        for stored in plan.compacted
     )
     if original_chars > 16_000 and len(sent) >= original_chars * 0.8:
         raise ModelError(
