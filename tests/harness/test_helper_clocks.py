@@ -136,7 +136,7 @@ def test_loop_guard_integrates_changing_result_progress_cap_and_message_flood(
             note = guard.after("Read", json.dumps({"path": f"f{idx}.txt"}), f"body-{idx}", ok=True)
             assert note == ""
         cap_note = guard.after("Read", json.dumps({"path": "f19.txt"}), "body-19", ok=True)
-        assert "20 consecutive tool calls" in cap_note
+        assert "20 consecutive tool turns" in cap_note
         assert guard.before("Read", json.dumps({"path": "f20.txt"})) is not None
         assert guard.before("SendToUser", json.dumps({"content": "Done"})) is None
 

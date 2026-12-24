@@ -31,7 +31,7 @@ _CYCLE_NOTE_LAPS = 3
 _LONGEST_CYCLE = 4
 _CYCLE_HISTORY = 64
 _NAVIGATION_FAILURE_LIMIT = 2
-_READ_HEAVY_TOOLSETS = frozenset({"round", "rolodex_check", "rolodex_reading", "child"})
+_READ_HEAVY_TOOLSETS = frozenset({"round", "rolodex_check", "rolodex_reading", "child", "tidy_up"})
 _READ_HEAVY_PROGRESS_CAP_LIMIT = 40
 
 
@@ -314,6 +314,10 @@ class LoopGuard:
             self.policy_tracker = LoopPolicyTracker(
                 LoopPolicyConfig(progress_cap_limit=_READ_HEAVY_PROGRESS_CAP_LIMIT)
             )
+
+    def begin_turn(self, turn_id: object = None) -> None:
+        """Mark one assistant tool turn so parallel reads count as one progress-cap step."""
+        self.policy_tracker.begin_turn(turn_id)
 
     def record_user_turn(self) -> None:
         """Reset 5-tier loop policy counters on a fresh user turn or direction."""

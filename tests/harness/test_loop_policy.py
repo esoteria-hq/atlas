@@ -276,7 +276,9 @@ def test_round_and_record_keeping_writes_count_as_progress() -> None:
         assert makes_progress("UpdateRolodex", {"action": action}), action
 
 
-@pytest.mark.parametrize("toolset", ["round", "rolodex_check", "rolodex_reading", "child"])
+@pytest.mark.parametrize(
+    "toolset", ["round", "rolodex_check", "rolodex_reading", "child", "tidy_up"]
+)
 def test_loop_guard_gives_read_heavy_toolsets_higher_progress_cap(toolset: str) -> None:
     with closing(connect()) as database:
         sessions.create_session(database, f"s-{toolset}", source="round", model="m", now=10.0)
@@ -345,3 +347,74 @@ def test_loop_guard_keeps_default_progress_cap_for_chat_and_wake_up() -> None:
         bare_guard = LoopGuard(database, None, ExecutionPolicy())
         assert chat_guard.policy_tracker.config.progress_cap_limit == 20
         assert bare_guard.policy_tracker.config.progress_cap_limit == 20
+
+
+def test_tier4_progress_cap_counts_parallel_turns_not_individual_calls() -> None:
+    tracker = LoopPolicyTracker()
+
+    for turn in range(1, 20):
+        tracker.begin_turn()
+        for call in range(5):
+            args = {"path": f"t{turn}_c{call}.md"}
+            assert tracker.before_tool_call("Read", args).action == "continue"
+            verdict = tracker.record_tool_call("Read", args, f"body-{turn}-{call}", ok=True)
+            assert verdict.action == "continue"
+    assert tracker.no_progress_steps == 19
+
+    tracker.begin_turn()
+    first = tracker.record_tool_call("Read", {"path": "t20_c0.md"}, "body-20-0", ok=True)
+    assert (first.tier, first.action, first.count) == ("progress_cap", "nudge", 20)
+    for call in range(1, 5):
+        args = {"path": f"t20_c{call}.md"}
+        assert tracker.before_tool_call("Read", args).action == "continue"
+        verdict = tracker.record_tool_call("Read", args, f"body-20-{call}", ok=True)
+        assert verdict.action == "continue"
+    assert tracker.no_progress_steps == 20
+
+    tracker.begin_turn()
+    blocked = tracker.before_tool_call("Read", {"path": "t21_c0.md"})
+    assert (blocked.tier, blocked.action, blocked.count) == ("progress_cap", "stop", 21)
+    assert (
+        tracker.before_tool_call("WriteFile", {"path": "out.md"}, made_progress=True).action
+        == "continue"
+    )
+    assert (
+        tracker.record_tool_call(
+            "WriteFile", {"path": "out.md"}, {"ok": True}, ok=True, made_progress=True
+        ).action
+        == "continue"
+    )
+    assert tracker.no_progress_steps == 0
+    assert (
+        tracker.record_tool_call("Read", {"path": "t21_after_write.md"}, "body", ok=True).action
+        == "continue"
+    )
+    assert tracker.no_progress_steps == 0
+
+
+def test_tier4_begin_turn_with_same_turn_id_coalesces_streamed_chunks() -> None:
+    tracker = LoopPolicyTracker()
+
+    tracker.begin_turn("msg-1")
+    tracker.record_tool_call("Read", {"path": "a.md"}, "a", ok=True)
+    tracker.begin_turn("msg-1")
+    tracker.record_tool_call("Read", {"path": "b.md"}, "b", ok=True)
+    assert tracker.no_progress_steps == 1
+
+    tracker.begin_turn("msg-2")
+    tracker.record_tool_call("Read", {"path": "c.md"}, "c", ok=True)
+    assert tracker.no_progress_steps == 2
+
+
+def test_tier4_parallel_turn_still_catches_identical_repeats_within_same_turn() -> None:
+    tracker = LoopPolicyTracker()
+    tracker.begin_turn()
+
+    v1 = tracker.record_tool_call("Shell", {"cmd": "false"}, {"error": "exit 1"}, ok=False)
+    v2 = tracker.record_tool_call("Shell", {"cmd": "false"}, {"error": "exit 1"}, ok=False)
+    v3 = tracker.record_tool_call("Shell", {"cmd": "false"}, {"error": "exit 1"}, ok=False)
+
+    assert v1.action == "continue"
+    assert (v2.tier, v2.action, v2.count) == ("identical_repeat", "nudge", 2)
+    assert (v3.tier, v3.action, v3.count) == ("identical_repeat", "stop", 3)
+    assert tracker.no_progress_steps == 1
