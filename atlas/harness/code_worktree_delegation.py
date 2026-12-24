@@ -122,15 +122,63 @@ def _validate_isolated_request(
     parent_code: code_sessions.CodeSession | None,
     *,
     readonly: bool,
+    subagent_type: SubagentType = "executor",
     devices: DeviceLine | None = None,
 ) -> str | None:
     if parent_code is None:
         return "isolated_worktree is only available inside an Atlas Code session."
     if _is_remote_device(parent_code.device_id) and devices is None:
         return "isolated_worktree is only supported for local repository workspaces."
-    if readonly:
+    if readonly or subagent_type == "codeExplorer":
         return "readonly Subagents do not modify files and do not need isolated_worktree."
     return None
+
+
+@dataclass(frozen=True)
+class _ChildPromptSpec:
+    child_model: str
+    moment: datetime
+    tool_names: frozenset[str]
+    full_instructions: str
+    size: frozen_prompt.PromptSize
+
+
+def _build_code_child_prompt(
+    request: CodeChildRequest,
+    child_code: code_sessions.CodeSession,
+    spec: _ChildPromptSpec,
+) -> str:
+    if request.subagent_type == "codeExplorer":
+        ws_bits = [f"Workspace root: `{child_code.workspace_root}`"]
+        if child_code.branch:
+            ws_bits.append(f"Branch: `{child_code.branch}`")
+        explorer_instructions = f"{' | '.join(ws_bits)}\n\n{spec.full_instructions}"
+        return build_system_prompt(
+            kind=kind_of("child", "codeExplorer", subagent=True),
+            trigger="job",
+            model=spec.child_model,
+            started_at=spec.moment,
+            zone=rep_timezone(),
+            tool_names=spec.tool_names,
+            instructions=explorer_instructions,
+            surface=None,
+            readonly=True,
+            size=spec.size,
+            code_session=child_code,
+        )
+    return build_system_prompt(
+        kind=kind_of("code"),
+        trigger="job",
+        model=spec.child_model,
+        started_at=spec.moment,
+        zone=rep_timezone(),
+        tool_names=spec.tool_names,
+        instructions=spec.full_instructions,
+        surface="code",
+        readonly=request.readonly,
+        size=spec.size,
+        code_session=child_code,
+    )
 
 
 def _freeze_code_executor_session(
@@ -165,18 +213,17 @@ def _freeze_code_executor_session(
     )
     tools, catalog = narrow_tools(tools, catalog, request.permitted)
     moment = datetime.fromtimestamp(request.now, UTC)
-    prompt = build_system_prompt(
-        kind=kind_of("code"),
-        trigger="job",
-        model=child_model,
-        started_at=moment,
-        zone=rep_timezone(),
-        tool_names=capability_names(tools, catalog),
-        instructions=full_instructions,
-        surface="code",
-        readonly=request.readonly,
-        size=size,
-        code_session=child_code,
+    is_explorer = request.subagent_type == "codeExplorer"
+    prompt = _build_code_child_prompt(
+        request,
+        child_code,
+        _ChildPromptSpec(
+            child_model=child_model,
+            moment=moment,
+            tool_names=capability_names(tools, catalog),
+            full_instructions=full_instructions,
+            size=size,
+        ),
     )
     with transaction(database):
         create_session(
@@ -186,7 +233,7 @@ def _freeze_code_executor_session(
             model=child_model,
             now=request.now,
             instructions=full_instructions,
-            surface="code",
+            surface=None if is_explorer else "code",
         )
         freeze_tools(database, request.child_session_id, tools)
         freeze_tool_catalog(database, request.child_session_id, catalog)
@@ -218,7 +265,11 @@ def _child_session_binding(
         device_id=parent_code.device_id,
         branch=parent_code.branch,
         repo=parent_code.repo,
-        approval_mode="plan" if request.readonly else parent_code.approval_mode,
+        approval_mode=(
+            "plan"
+            if request.readonly or request.subagent_type == "codeExplorer"
+            else parent_code.approval_mode
+        ),
         model_override=parent_code.model_override,
         step_budget=parent_code.step_budget,
         updated_at=request.now,
@@ -270,7 +321,12 @@ async def prepare_code_child(
     """Validate and bind an Atlas Code child session, creating an isolated worktree if requested."""
     parent_code = code_sessions.get(database, request.parent.session_id)
     if request.isolated_worktree:
-        error = _validate_isolated_request(parent_code, readonly=request.readonly, devices=devices)
+        error = _validate_isolated_request(
+            parent_code,
+            readonly=request.readonly,
+            subagent_type=request.subagent_type,
+            devices=devices,
+        )
         if error is not None:
             return CodeChildPrepared(error=error)
         if request.resumed is not None:
@@ -304,7 +360,7 @@ async def prepare_code_child(
         )
 
     child_code = _child_session_binding(parent_code, request, worktree)
-    if request.subagent_type == "executor":
+    if request.subagent_type in ("executor", "codeExplorer"):
         _freeze_code_executor_session(database, request, child_code, note)
     if find_session(database, request.child_session_id) is not None:
         code_sessions.upsert(database, child_code)

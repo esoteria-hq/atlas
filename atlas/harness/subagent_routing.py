@@ -84,6 +84,8 @@ class TurnRouter:
         )
         if active_sub is not None and active_sub.effort is not None:
             return active_sub.effort
+        if task.subagent_type == "codeExplorer":
+            return "low"
         if chosen := model_keys.effort(self._database):
             return chosen
         if task.trigger == "chat":

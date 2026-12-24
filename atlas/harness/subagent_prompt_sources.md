@@ -204,6 +204,16 @@ The shared base, then "## Your report" (the Status line and each file's check,
   parent reads its report wrapped in `<research_report untrusted="true">`.
 - **No Your cloud computer**: this type holds no `Shell`, file write, or send tools.
 
+## codeExplorer
+
+- "You are Atlas running as the codeExplorer Subagent under Atlas Code." (a fast, strictly read-only
+  coding subagent offered only in Atlas Code runs, with `CodeRead`, `CodeGrep`, `CodeGlob`,
+  `CodeSkill`, and `CodeSymbols` when registered; routed at `low` effort by default unless the user
+  configured a subagent effort).
+- Instructs parallel read/search calls, tight scope, and a concise final report citing exact
+  workspace-relative file paths, line ranges (`path:start-end`), and symbol names observed in tool
+  results without editing files, running shell commands, or delegating further.
+
 ## routineRun ("## Routine run")
 
 - "## Routine run", "a routine", "fresh Subagent".

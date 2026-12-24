@@ -44,6 +44,7 @@ type KindName = Literal[
     "clone",
     "listenAudio",
     "proactiveResearcher",
+    "codeExplorer",
     "unknown",
 ]
 
@@ -133,6 +134,13 @@ KINDS: tuple[RunKind, ...] = (
         never_asks=True,
         drives_the_screen=False,
         brings_cards=False,
+    ),
+    RunKind(
+        "codeExplorer",
+        "child",
+        "codeExplorer",
+        subagent=True,
+        drives_the_screen=False,
     ),
 )
 _TYPED = {kind.subagent_type: kind for kind in KINDS if kind.subagent_type is not None}

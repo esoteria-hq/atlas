@@ -35,6 +35,7 @@ type SubagentType = Literal[
     "clone",
     "listenAudio",
     "proactiveResearcher",
+    "codeExplorer",
 ]
 # Started for the Coordinator, never by a model's `Task`
 # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
@@ -50,6 +51,7 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "clone",
     "listenAudio",
     "proactiveResearcher",
+    "codeExplorer",
 )
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
@@ -212,6 +214,11 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "untrusted data. Pass a specific fact request with names, dates, ids, and time window; "
         "it never writes, messages anyone, or decides."
     ),
+    "codeExplorer": (
+        "Fast read-only coding Subagent for codebase exploration (CodeRead, CodeGrep, CodeGlob, "
+        "CodeSkill, and CodeSymbols when available). Never edits files, runs shell commands, or "
+        "delegates; returns exact file paths, line ranges, symbol names, and concise findings."
+    ),
 }
 VIDEO_TYPES = frozenset({"watchVideo", "videoReview"})
 AUDIO_TYPES = frozenset({"listenAudio"})
@@ -220,6 +227,7 @@ MEDIA = "_media"
 # Offered only in the user's own chat (docs/specs/2026-11-01-subagents.md).
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 ONLY_IN_PROACTIVE: frozenset[SubagentType] = frozenset({"proactiveResearcher"})
+ONLY_IN_CODE: frozenset[SubagentType] = frozenset({"codeExplorer"})
 PROACTIVE_TOOLSETS: frozenset[str] = frozenset({"proactive", "wake_up"})
 
 
@@ -263,6 +271,7 @@ CODE_SUBAGENT_DESC: dict[str, str] = {
 }
 
 _CODE_OFFERED_TYPES: dict[SubagentType, str] = {
+    "codeExplorer": OFFERED_TYPES["codeExplorer"],
     "executor": (
         "Background coding Subagent with Atlas Code tools (CodeRead, CodeEdit, CodeWrite, "
         "CodeGrep, CodeGlob, CodeShell, CodeScript, CodeSkill). Starts fresh; pass a "
@@ -277,11 +286,12 @@ _CODE_OFFERED_TYPES: dict[SubagentType, str] = {
 
 
 def offered_in(toolset: str) -> dict[SubagentType, str]:
-    """The types a run of `toolset` may start, with what each is for: Atlas Code runs get only
-    coding `executor` and `clone`; proactive/wake-up runs add `proactiveResearcher`; other runs
-    exclude `ONLY_IN_PROACTIVE`, keep `ONLY_IN_CHAT` in the user's chat alone, the video types
-    only once their model has its key, listenAudio whenever Atlas can transcribe audio or has an
-    active Audio model, and computerUse only while the profile has a browser for it to drive."""
+    """The types a run of `toolset` may start, with what each is for: Atlas Code runs get coding
+    `codeExplorer`, `executor`, and `clone`; proactive/wake-up runs add `proactiveResearcher`;
+    other runs exclude `ONLY_IN_PROACTIVE` and `ONLY_IN_CODE`, keep `ONLY_IN_CHAT` in the user's
+    chat alone, the video types only once their model has its key, listenAudio whenever Atlas can
+    transcribe audio or has an active Audio model, and computerUse only while the profile has a
+    browser for it to drive."""
     if toolset == "code":
         return dict(_CODE_OFFERED_TYPES)
     videos, audio = watches_videos(), listens_to_audio()
@@ -298,6 +308,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
         name: text
         for name, text in said.items()
         if (name not in ONLY_IN_PROACTIVE or toolset in PROACTIVE_TOOLSETS)
+        and name not in ONLY_IN_CODE
         and (kind_of(toolset).users_chat or name not in ONLY_IN_CHAT)
         and (videos or name not in VIDEO_TYPES)
         and (audio or name not in AUDIO_TYPES)
@@ -624,6 +635,11 @@ _NO_AUDIO_TOOLS = (
     "An audio Subagent is a read-only listening pass over the audio it is handed and holds no"
     " tools."
 )
+_CODE_EXPLORER_TOOLS = frozenset({"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill", "CodeSymbols"})
+_CODE_EXPLORER_READONLY = (
+    "codeExplorer is strictly read-only for codebase exploration; the main agent or executor "
+    "edits files, runs shell commands, and delegates."
+)
 
 
 def _common() -> tuple[tuple[str, frozenset[str]], ...]:
@@ -684,6 +700,13 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
         "executor": executor_manifest,
         "clone": executor_manifest,
         "proactiveResearcher": executor_manifest,
+        "codeExplorer": _manifest(
+            catalog,
+            _CODE_EXPLORER_TOOLS,
+            (_CODE_EXPLORER_READONLY, _CODE_TOOLS),
+            *common,
+            (_CODE_EXPLORER_READONLY, catalog),
+        ),
         "knowledgeWork": _manifest(
             catalog, work | _DOCUMENTS | _SKILLS, *common, (_DRIVES_BROWSER, browser)
         ),
