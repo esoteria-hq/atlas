@@ -1,5 +1,5 @@
 // A fake of the user's calendar behind the sources; every window read and every change is recorded.
-import type { MeetingView } from "../../src/renderer/api/meeting";
+import type { MeetingView, MeetingVisualImage } from "../../src/renderer/api/meeting";
 import type { CalendarMeeting, MeetingsApi } from "../../src/renderer/api/meetings";
 
 export class FakeMeetings {
@@ -9,6 +9,8 @@ export class FakeMeetings {
   readonly calls: string[] = [];
   /** What each meeting's page adds to its calendar row. */
   readonly pages = new Map<string, Omit<MeetingView, "meeting">>();
+  /** Shared-screen visual images keyed by `${recordingId}:${tag}`. */
+  readonly visuals = new Map<string, MeetingVisualImage>();
   calendar: "connected" | "off" = "connected";
   /** True: this Atlas can't read a calendar. */
   unreadable = false;
@@ -65,6 +67,12 @@ export class FakeMeetings {
       },
       rateWriteUp: async (recordId, verdict, words) =>
         note(`verdict ${recordId} ${verdict}${words ? ` ${words}` : ""}`),
+      recordingVisual: async (recordingId, tag) => {
+        note(`visual ${recordingId} ${tag}`);
+        const visual = this.visuals.get(`${recordingId}:${tag}`);
+        if (!visual) throw new Error("Visual not found.");
+        return visual;
+      },
     };
   }
 }

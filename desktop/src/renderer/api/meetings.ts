@@ -9,7 +9,7 @@ import type {
 } from "../../contract/generated";
 import { followed } from "./followed-pages";
 import { useMeetingsApi } from "./live-meetings";
-import type { MeetingView } from "./meeting";
+import type { MeetingView, MeetingVisualImage } from "./meeting";
 import { kept } from "./page-copy";
 
 /** A stretch of time someone is taken, as a calendar's free/busy answers it. */
@@ -126,6 +126,8 @@ export interface MeetingsApi {
    * (`calendar.send_link`). Rejects with why, and then no card waits. */
   sendLink?: (meetingId: string, people: readonly string[]) => Promise<void>;
   selectCalendar?: (connectionId: string) => Promise<void>;
+  /** One shared-screen visual kept for a recording, as a data URL. */
+  recordingVisual?(recordingId: string, tag: string): Promise<MeetingVisualImage>;
 }
 
 /** Optional recording and brief retry actions served by the running engine. */

@@ -290,7 +290,7 @@ function Meeting({
       title={<span data-content="">{nameOf(view)}</span>}
       measure="wide"
       docked
-      stats={stats(dayName(at, now), when)}
+      stats={stats(dayName(at, now), when, record?.visuals?.length ?? 0)}
       right={headRight}
       line={line ? <Line line={line} onPick={moves.pick} /> : undefined}
     >
@@ -647,7 +647,7 @@ function timesOf({ meeting: m, record }: MeetingView) {
   return { at, when };
 }
 
-function stats(day: string, when: string): Stat[] {
+function stats(day: string, when: string, visualCount = 0): Stat[] {
   const said = (
     <>
       <span>{day}</span>
@@ -656,7 +656,9 @@ function stats(day: string, when: string): Stat[] {
       </span>
     </>
   );
-  return [["cal", said, when, true]];
+  const items: Stat[] = [["cal", said, when, true]];
+  if (visualCount > 0) items.push(["camera", `Visuals · ${visualCount}`]);
+  return items;
 }
 
 function momentOf(m: MeetingView["meeting"], now: number): "before" | "during" | "after" {

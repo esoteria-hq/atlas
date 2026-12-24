@@ -49,6 +49,7 @@ export const RECORD: MeetingRecord = {
   unconfirmed: [],
   theirs: [{ who: "Priya Shah", task: "Confirm the board date" }],
   unbacked: [],
+  visuals: [],
   turns: [
     { atSec: 4, speaker: "Priya Shah", text: "The board wants the renewal settled." },
     { atSec: 21, speaker: "Speaker 2", text: "You'll have it in writing by Friday." },

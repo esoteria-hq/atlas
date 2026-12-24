@@ -11075,6 +11075,18 @@ export interface UnbackedLine {
 
 export type WriteUpVerdict = "up" | "down";
 
+export type VisualMediaType = "image/png" | "image/jpeg" | "image/webp";
+
+/** A shared-screen visual kept with the meeting's write-up. */
+export interface MeetingVisual {
+  tag: string;
+  at_sec: number;
+  caption: string;
+  media_type: VisualMediaType;
+  width?: number;
+  height?: number;
+}
+
 /**
  * The meeting's newest write-up in parts, each decision and promise backed by the
  * transcript.
@@ -11095,6 +11107,8 @@ export interface WriteUpParts {
    * holds nothing worth finding, null for a write-up read before Atlas wrote them.
    */
   moments?: string[] | null;
+  /** Shared-screen visuals kept with the write-up, in timestamp order. */
+  visuals?: MeetingVisual[];
 }
 
 export type RecordingState = "pending" | "transcribing" | "ready" | "failed";
@@ -11192,6 +11206,27 @@ export interface MeetingHistoryResult {
 
 export interface RecordingUploadResult {
   recording_id: string;
+  stored: boolean;
+}
+
+export interface RecordingVisualParams {
+  recording_id: string;
+  tag: string;
+}
+
+export interface RecordingVisualResult {
+  tag: string;
+  at_sec: number;
+  caption: string;
+  media_type: VisualMediaType;
+  data: string;
+  width?: number;
+  height?: number;
+}
+
+export interface RecordingVisualUploadResult {
+  recording_id: string;
+  tag: string;
   stored: boolean;
 }
 
@@ -20168,6 +20203,8 @@ export interface RpcMethods {
   "recording.rename": { params: RecordingRenameParams; result: MeetingGetResult };
   /** Retry failed transcription from retained audio, without recording the call again. */
   "recording.retry": { params: RecordingChangeParams; result: RecordingRegisterResult };
+  /** One shared-screen visual kept for a recording, as base64. */
+  "recording.visual": { params: RecordingVisualParams; result: RecordingVisualResult };
   /** Save a link, uploaded file, or pasted text reference. */
   "references.add": { params: ReferenceAddParams; result: ReferenceAddResult };
   /** Every saved reference under What Atlas knows, newest first. */

@@ -8,6 +8,7 @@ import type {
   CalendarAccount,
   Meeting,
   Recording,
+  RecordingVisualResult,
   WriteUpParts,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
@@ -31,6 +32,8 @@ export class FakeMeetingEngine {
    * a time already past or a guest left out of every draft. */
   draftRefusal: string | null = null;
   records = new Map<string, Recording>();
+  /** Shared-screen visuals keyed by `${recordingId}:${tag}`. */
+  visuals = new Map<string, RecordingVisualResult>();
   history = new Map<string, AnsweredAsk[]>();
   chatSessions = new Map<string, string>();
   startTask: { sessionId: string; taskId: string } | null = null;
@@ -76,6 +79,7 @@ export class FakeMeetingEngine {
     | "recording.register"
     | "recording.rename"
     | "recording.retry"
+    | "recording.visual"
     | "transcript.download"
     | "transcript.rename-speaker"
     | "write_up.tell"
@@ -219,6 +223,11 @@ export class FakeMeetingEngine {
       if (!record) return refuse({ code: -32602, message: "Unknown recording." });
       record.state = "pending";
       answer({ recording: record });
+    },
+    "recording.visual": ({ recording_id, tag }, { answer, refuse }) => {
+      const visual = this.visuals.get(`${recording_id}:${tag}`);
+      if (!visual) return refuse({ code: -32602, message: "Unknown visual." });
+      answer(visual);
     },
     "transcript.download": ({ recording_id }, { answer, refuse }) => {
       const record = [...this.records.values()].find((r) => r.id === recording_id);

@@ -237,6 +237,7 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   offerTimes: MEETINGS,
   sendLink: MEETINGS,
   selectCalendar: MEETINGS,
+  recordingVisual: MEETINGS,
   // recordingActionsApi
   downloadTranscript: RECORDING_ACTIONS,
   retryRecording: RECORDING_ACTIONS,
