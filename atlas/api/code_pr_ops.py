@@ -61,6 +61,7 @@ _PR_VIEW_FIELDS = (
 _PR_URL_RE = re.compile(r"https?://[^/\s]+/([^/\s]+)/([^/\s]+)/pull/(\d+)")
 _ANY_URL_RE = re.compile(r"https?://\S+")
 _RUN_ID_RE = re.compile(r"/actions/runs/(\d+)")
+_JOB_ID_RE = re.compile(r"/actions/runs/\d+/job/(\d+)")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _FAIL_STATES = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ERROR", "ACTION_REQUIRED"})
 _PASS_STATES = frozenset({"SUCCESS"})
@@ -333,9 +334,16 @@ def _parse_checks(raw_checks: object) -> list[CodePrCheckRun]:
     return checks
 
 
-def _run_id_of(check: CodePrCheckRun) -> str | None:
-    match = _RUN_ID_RE.search(check.details_url) if check.details_url else None
-    return match.group(1) if match else None
+def _log_target_of(check: CodePrCheckRun) -> tuple[str, list[str]] | None:
+    if not check.details_url:
+        return None
+    if job_match := _JOB_ID_RE.search(check.details_url):
+        job_id = job_match.group(1)
+        return (f"job:{job_id}", ["run", "view", "--job", job_id, "--log-failed"])
+    if run_match := _RUN_ID_RE.search(check.details_url):
+        run_id = run_match.group(1)
+        return (f"run:{run_id}", ["run", "view", run_id, "--log-failed"])
+    return None
 
 
 def _clean_log_excerpt(raw: str) -> str | None:
@@ -347,32 +355,44 @@ def _clean_log_excerpt(raw: str) -> str | None:
     return cleaned
 
 
-def _attach_failed_logs(root: Path, gh: str, checks: list[CodePrCheckRun]) -> list[CodePrCheckRun]:
-    run_ids: list[str] = []
+def _failed_log_targets(checks: Sequence[CodePrCheckRun]) -> list[tuple[str, list[str]]]:
+    targets: list[tuple[str, list[str]]] = []
+    seen: set[str] = set()
     for check in checks:
-        run_id = _run_id_of(check) if check.state == "fail" else None
-        if run_id and run_id not in run_ids:
-            run_ids.append(run_id)
-            if len(run_ids) >= MAX_FAILED_LOG_RUNS:
+        target = _log_target_of(check) if check.state == "fail" else None
+        if target and target[0] not in seen:
+            seen.add(target[0])
+            targets.append(target)
+            if len(targets) >= MAX_FAILED_LOG_RUNS:
                 break
-    if not run_ids:
+    return targets
+
+
+def _fetch_failed_log(root: Path, gh: str, args: Sequence[str]) -> str | None:
+    try:
+        ran = _run_cmd(root, [gh, *args], timeout=PR_LOG_TIMEOUT_S)
+    except PrOpError:
+        return None
+    return _clean_log_excerpt(ran.stdout if ran.ok else ran.stderr)
+
+
+def _attach_failed_logs(root: Path, gh: str, checks: list[CodePrCheckRun]) -> list[CodePrCheckRun]:
+    targets = _failed_log_targets(checks)
+    if not targets:
         return checks
-    logs_by_run: dict[str, str] = {}
-    for run_id in run_ids:
-        ran = _run_cmd(root, [gh, "run", "view", run_id, "--log-failed"], timeout=PR_LOG_TIMEOUT_S)
-        excerpt = _clean_log_excerpt(ran.stdout if ran.ok else ran.stderr)
-        if excerpt:
-            logs_by_run[run_id] = excerpt
-    if not logs_by_run:
+    logs_by_key = {
+        key: excerpt
+        for key, args in targets
+        if (excerpt := _fetch_failed_log(root, gh, args)) is not None
+    }
+    if not logs_by_key:
         return checks
-    updated: list[CodePrCheckRun] = []
-    for check in checks:
-        run_id = _run_id_of(check) if check.state == "fail" else None
-        if run_id and run_id in logs_by_run:
-            updated.append(check.model_copy(update={"failed_log": logs_by_run[run_id]}))
-        else:
-            updated.append(check)
-    return updated
+    return [
+        check.model_copy(update={"failed_log": logs_by_key[target[0]]})
+        if check.state == "fail" and (target := _log_target_of(check)) and target[0] in logs_by_key
+        else check
+        for check in checks
+    ]
 
 
 def _parse_review_threads(payload: JsonObj) -> list[CodePrReviewThread]:
@@ -436,23 +456,26 @@ def _fetch_review_threads(
         owner, name = fallback_repo.split("/", 1)
     else:
         return []
-    ran = _run_cmd(
-        root,
-        [
-            gh,
-            "api",
-            "graphql",
-            "-f",
-            f"query={_THREADS_QUERY}",
-            "-F",
-            f"owner={owner}",
-            "-F",
-            f"name={name}",
-            "-F",
-            f"number={number}",
-        ],
-        timeout=PR_TIMEOUT_S,
-    )
+    try:
+        ran = _run_cmd(
+            root,
+            [
+                gh,
+                "api",
+                "graphql",
+                "-f",
+                f"query={_THREADS_QUERY}",
+                "-F",
+                f"owner={owner}",
+                "-F",
+                f"name={name}",
+                "-F",
+                f"number={number}",
+            ],
+            timeout=PR_TIMEOUT_S,
+        )
+    except PrOpError:
+        return []
     if not ran.ok:
         return []
     try:

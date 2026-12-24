@@ -166,7 +166,7 @@ def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
     def responder(argv: list[str]) -> tuple[int, str, str]:
         if argv[1:3] == ["pr", "view"]:
             return 0, json.dumps(_sample_pr_view()), ""
-        if argv[1:4] == ["run", "view", "1234567"]:
+        if argv[1:6] == ["run", "view", "--job", "99", "--log-failed"]:
             return 0, "\x1b[31mAssertionError: expected 200, got 500\x1b[0m\n", ""
         if argv[1:3] == ["api", "graphql"]:
             return 0, json.dumps(_sample_threads_payload()), ""
@@ -197,7 +197,26 @@ def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
     assert result.threads[0].line == 42
     assert result.threads[0].is_resolved is False
     assert result.threads[0].comments[0].author == "octocat"
-    assert any(cmd[1:4] == ["run", "view", "1234567"] for cmd in captured)
+    assert any(cmd[1:6] == ["run", "view", "--job", "99", "--log-failed"] for cmd in captured)
+
+
+def test_pr_status_survives_failed_log_and_thread_timeouts(
+    repo_with_remote: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _ = repo_with_remote
+
+    def responder(argv: list[str]) -> tuple[int, str, str]:
+        if argv[1:3] == ["pr", "view"]:
+            return 0, json.dumps(_sample_pr_view()), ""
+        raise subprocess.TimeoutExpired(argv, 15.0)
+
+    _stub_gh(monkeypatch, responder)
+    result = pr_status(str(repo))
+    assert result.status == "ok"
+    assert result.pr is not None and result.pr.number == 88
+    assert len(result.checks) == 3
+    assert result.checks[0].failed_log is None
+    assert result.threads == []
 
 
 def test_pr_status_degrades_gracefully_across_missing_gh_auth_no_pr_and_non_repo(
