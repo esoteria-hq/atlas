@@ -262,9 +262,7 @@ describe("Atlas Code composer controls", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Model and effort" }));
-    await user.click(
-      await screen.findByRole("menuitem", { name: /Auto \(Fusion\) · claude-opus-5-5/ }),
-    );
+    await user.click(await screen.findByRole("menuitem", { name: /Auto \(Fusion\) · GPT-5\.4/ }));
     await waitFor(() =>
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_model: "auto" }),
     );
