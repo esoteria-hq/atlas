@@ -107,3 +107,100 @@ def test_a_failed_run_records_its_error_over_earlier_text(database: sqlite3.Conn
     assert found is not None
     assert found.status == "failed"
     assert found.result == "The model broke."
+
+
+def test_an_error_after_the_lease_expired_requeues_instead_of_failing(
+    database: sqlite3.Connection,
+) -> None:
+    sessions.create_session(database, "chat", source="chat", model="", now=NOW)
+    message = sessions.add_message(
+        database, "chat", sessions.Message("user", "Check flights"), now=NOW
+    )
+    task = tasks.begin(
+        database,
+        session_id="chat",
+        message_id=message,
+        instruction="Check flights",
+        trigger="chat",
+        toolset="chat",
+        owner="test",
+        now=NOW,
+    )
+    after_sleep = task.lease_until + 600
+
+    ended = task_endings.finished(
+        database,
+        task,
+        MessageComplete("error", "", "Codex stopped before it finished this turn."),
+        None,
+        now=after_sleep,
+    )
+
+    assert ended.status == "yielded"
+    found = tasks.find(database, task.id)
+    assert found is not None
+    assert (found.status, found.owner, found.lease_until) == ("ready", None, 0.0)
+
+
+def test_a_compose_error_after_the_lease_expired_still_fails(
+    database: sqlite3.Connection,
+) -> None:
+    sessions.create_session(database, "compose", source="chat", model="", now=NOW)
+    message = sessions.add_message(
+        database, "compose", sessions.Message("user", "Draft reply"), now=NOW
+    )
+    task = tasks.begin(
+        database,
+        session_id="compose",
+        message_id=message,
+        instruction="Draft reply",
+        trigger="compose",
+        toolset="compose",
+        owner="test",
+        now=NOW,
+    )
+    after_sleep = task.lease_until + 600
+
+    ended = task_endings.finished(
+        database,
+        task,
+        MessageComplete("error", "", "The model timed out."),
+        None,
+        now=after_sleep,
+    )
+
+    assert ended.status == "error"
+    found = tasks.find(database, task.id)
+    assert found is not None and found.status == "failed"
+
+
+def test_a_paused_task_keeps_waiting_on_an_error_after_lease_expiry(
+    database: sqlite3.Connection,
+) -> None:
+    sessions.create_session(database, "chat", source="chat", model="", now=NOW)
+    message = sessions.add_message(
+        database, "chat", sessions.Message("user", "Check flights"), now=NOW
+    )
+    task = tasks.begin(
+        database,
+        session_id="chat",
+        message_id=message,
+        instruction="Check flights",
+        trigger="chat",
+        toolset="chat",
+        owner="test",
+        now=NOW,
+    )
+    tasks.pause(database, task, "provider-exhausted")
+    after_sleep = task.lease_until + 600
+
+    ended = task_endings.finished(
+        database,
+        task,
+        MessageComplete("error", "", "The AI service stayed unavailable."),
+        None,
+        now=after_sleep,
+    )
+
+    assert ended.status == "error"
+    assert _ended(database, task) == ("waiting", "provider-exhausted")

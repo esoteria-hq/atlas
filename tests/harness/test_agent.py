@@ -521,3 +521,82 @@ async def test_a_narrowed_sessions_prompt_is_built_once_and_kept_across_its_runs
     assert second["tools"] == first["tools"]
     assert "Rep prefers bullet points." in task_note(second)
     assert "Rep prefers bullet points." not in second["input"][-1]["content"]
+
+
+async def test_a_background_retryable_failure_after_sleep_defers_instead_of_sticking(
+    fake_openai: FakeOpenAI,
+) -> None:
+    from datetime import timedelta
+
+    from atlas.harness.events import MessageComplete
+    from atlas.store import stuck_cards, task_progress, tasks
+
+    clock = [NOW]
+
+    def sleep_during_call(_body: dict[str, object]) -> bool:
+        clock[0] = clock[0] + timedelta(seconds=tasks.LEASE + 600)
+        return True
+
+    fake_openai.fail(504, when=sleep_during_call)
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model("gpt-6-luna"),
+            profile="dana",
+            clock=lambda: clock[0],
+        )
+        run = agent.run(
+            "wake-sleep",
+            "Check the new email",
+            trigger="event",
+            toolset="proactive",
+            instructions=CHECK_ACME,
+        )
+        events = [event async for event in run.events]
+        await agent.aclose()
+
+        completes = [event for event in events if isinstance(event, MessageComplete)]
+        assert len(completes) == 1 and completes[0].status == "yielded"
+        found = tasks.find(connection, run.task_id)
+        assert found is not None
+        assert (found.status, found.wait_reason) == ("waiting", "provider")
+        assert task_progress.retrying(connection, run.task_id)
+        assert not stuck_cards.holds(connection, run.task_id)
+
+
+async def test_a_chat_error_after_sleep_requeues_and_yields_instead_of_failing(
+    fake_openai: FakeOpenAI,
+) -> None:
+    from datetime import timedelta
+
+    from atlas.harness.events import MessageComplete
+    from atlas.store import tasks
+
+    clock = [NOW]
+
+    def sleep_during_call(_body: dict[str, object]) -> bool:
+        clock[0] = clock[0] + timedelta(seconds=tasks.LEASE + 600)
+        return True
+
+    fake_openai.fail(400, message="Bad request after wake", when=sleep_during_call)
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model("gpt-6-luna"),
+            profile="dana",
+            clock=lambda: clock[0],
+        )
+        run = agent.run("chat-sleep", "Check flights", trigger="chat", toolset="chat")
+        events = [event async for event in run.events]
+        await agent.aclose()
+
+        completes = [event for event in events if isinstance(event, MessageComplete)]
+        assert len(completes) == 1 and completes[0].status == "yielded"
+        found = tasks.find(connection, run.task_id)
+        assert found is not None and found.status == "ready"
+        ending = connection.execute(
+            "SELECT ending FROM runs WHERE task_id = ?", (run.task_id,)
+        ).fetchone()
+        assert ending is not None and ending[0] == "yielded"
