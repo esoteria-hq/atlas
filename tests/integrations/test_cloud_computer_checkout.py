@@ -10,9 +10,14 @@ import pytest
 
 from atlas.integrations.cloud_computer import Asker, Page
 from atlas.integrations.cloud_computer_checkout import (
+    HANDED_BACK_EXPLANATIONS,
     BillingAddress,
     CheckoutResult,
+    HandedBackCause,
     OneTimeCard,
+    classify_take_over_cause,
+    handed_back_explanation,
+    handed_back_message,
 )
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 
@@ -117,3 +122,47 @@ async def test_a_checkout_the_cloud_computer_cant_pay_answers_take_over() -> Non
     assert paid == CheckoutResult(
         outcome="take_over", detail="Atlas couldn't find the card fields on this checkout."
     )
+    assert paid.handed_back_cause == "card_details"
+
+
+@pytest.mark.parametrize(
+    ("cause", "expected_text"),
+    [
+        ("checkout_total", "couldn't confirm the total on the checkout page"),
+        ("checkout_address", "couldn't confirm the shipping address on the checkout page"),
+        ("checkout_item", "couldn't confirm the item's price on the checkout page"),
+        ("store", "the checkout page wasn't this order's store"),
+        ("card_details", "couldn't enter your saved card on the checkout page"),
+        ("setting_changed", "couldn't confirm auto-approve still applies here"),
+        ("other", "the checkout didn't go through on it"),
+    ],
+)
+def test_handed_back_causes_map_to_exact_plain_explanations(
+    cause: HandedBackCause, expected_text: str
+) -> None:
+    assert HANDED_BACK_EXPLANATIONS[cause] == expected_text
+    assert handed_back_explanation(cause) == expected_text
+    message = handed_back_message(cause)
+    assert expected_text in message
+    assert "—" not in message and "!" not in message
+
+
+@pytest.mark.parametrize(
+    ("detail", "expected_cause"),
+    [
+        ("The card fields are in a frame Atlas can't type into.", "card_details"),
+        ("Atlas couldn't find the card fields on this checkout.", "card_details"),
+        ("Checkout total changed on the page before paying.", "checkout_total"),
+        ("Shipping address on checkout did not match.", "checkout_address"),
+        ("Item price on checkout differed from approved unit price.", "checkout_item"),
+        ("The page navigated to a different store domain.", "store"),
+        ("Auto-approve setting changed before payment.", "setting_changed"),
+        ("A modal blocked the checkout button.", "other"),
+    ],
+)
+def test_classify_take_over_cause_maps_detail_to_structured_cause(
+    detail: str, expected_cause: HandedBackCause
+) -> None:
+    assert classify_take_over_cause(detail) == expected_cause
+    assert CheckoutResult("take_over", detail).handed_back_cause == expected_cause
+    assert CheckoutResult("confirmed", detail).handed_back_cause is None
