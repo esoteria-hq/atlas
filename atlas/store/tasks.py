@@ -551,15 +551,16 @@ def release_owner(database: sqlite3.Connection, owner: str, *, now: float) -> No
         )
 
 
-def requeue(database: sqlite3.Connection, task: Task, *, now: float) -> None:
+def requeue(database: sqlite3.Connection, task: Task, *, now: float) -> bool:
     """Give a running execution's task back ready and unowned, unless another execution took it
     or the user stopped it meanwhile; the next claim starts a new epoch."""
     with transaction(database):
-        database.execute(
+        changed = database.execute(
             "UPDATE tasks SET status='ready',owner=NULL,lease_until=0,updated_at=? "
             "WHERE id=? AND owner=? AND epoch=? AND status='running' AND stop_requested=0",
             (now, task.id, task.owner, task.epoch),
-        )
+        ).rowcount
+    return bool(changed)
 
 
 def ready(database: sqlite3.Connection, *, now: float) -> list[Task]:

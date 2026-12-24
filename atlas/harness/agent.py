@@ -680,8 +680,8 @@ class Agent:
                         named = "\n".join(part for part in (event.held, event.text) if part)
                         await publish_named(self._tool_context(task, control), named)
                     now = self._clock().timestamp()
-                    task_endings.finished(self._connection, task, event, waiting, now=now)
-                    if self._turn_ended is not None:
+                    event = task_endings.finished(self._connection, task, event, waiting, now=now)
+                    if event.status != "yielded" and self._turn_ended is not None:
                         self._turn_ended(task.session_id)
                     current = tasks.find(self._connection, task.id)
                     if (
