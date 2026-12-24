@@ -415,9 +415,9 @@ _ON_A_MACHINE = (
     "filesystem and require the user's local-tool approval.\n\n"
 )
 _ON_THE_CLOUD_COMPUTER = (
-    "On the cloud computer a command starts in this task's folder under `/data/home` (`~`). It "
-    "runs in a sealed box with public internet (private/infra IPs blocked), python3, Node, "
-    "ffmpeg, ripgrep, and browser downloads in `~/downloads`. Commands exceeding `block_until_ms` "
+    "On the cloud computer a command starts in this task's folder under `/data/home` (`~`) with "
+    "public internet (private/infra IPs blocked), python3, Node, ffmpeg, ripgrep, and browser "
+    "downloads in `~/downloads`. Commands exceeding `block_until_ms` "
     "continue in background and notify on exit or `watch` match (don't poll; stop servers with "
     "AwaitShell). `gh`, `glab`, and `npm` stay signed in; if needed, start CLI login in "
     "background (e.g. `gh auth login --hostname github.com --git-protocol https --web`, watching "
