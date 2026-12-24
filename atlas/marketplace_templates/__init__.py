@@ -30,8 +30,8 @@ ATLAS_TERMS_NOTE = (
     "Atlas's Connectors (never connect an app without asking the user first).\n"
     '- "CreateAgent" means CreateTeammate.\n'
     '- "Cloud Agent" / "cloud agent" / "CloudAgent" / "Cursor cloud agent" means Atlas\'s native '
-    "AtlasCode tool (CallDynamicTool namespace='atlas', toolName='AtlasCode'; never CodingAgent "
-    "or Task). "
+    "AtlasCode tool (call AtlasCode directly by name; never Task or CodingAgent for "
+    "local/device repositories). "
     "Discover local repos with action='repos', launch directly on a local workspace_root with "
     "action='launch' (no GitHub owner/repo required), send follow-ups with action='reply', "
     "check status with action='get'/'list', stop with action='stop'; use approval_mode='plan' "
