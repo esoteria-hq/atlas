@@ -60,8 +60,8 @@ class AttentionBudgetSettings(BaseModel):
     strict: bool = False
     cooldown_scope: CooldownScope = "category"
     max_unsolicited_per_24h: int = Field(default=1, ge=0, le=100)
-    unanswered_cooldown_days: int = Field(default=7, ge=0, le=90)
-    declined_cooldown_days: int = Field(default=7, ge=0, le=90)
+    unanswered_cooldown_days: int = Field(default=2, ge=0, le=90)
+    declined_cooldown_days: int = Field(default=2, ge=0, le=90)
     unanswered_after_hours: float = Field(default=24.0, gt=0.0, le=168.0)
     respect_working_hours: bool = True
 
