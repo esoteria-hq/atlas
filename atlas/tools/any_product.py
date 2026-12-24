@@ -78,10 +78,16 @@ def _search_tool(provider: str) -> Handler:
             query,
             limit=count(args, "max_results", 8, at_most=15),
         )
+        runner = METHOD_TOOLS[provider][1]
+        message = (
+            f"Found {len(found)} methods. Call one with {runner}."
+            if runner in context.catalog.offered
+            else f"Found {len(found)} methods. {runner} is not available in this run."
+        )
         result: JsonObject = {
             "methods": [api_catalogue.described(method) for method in found],
             "usage_guides": usage_guides(context, [provider]),
-            "message": f"Found {len(found)} methods. Call one with {METHOD_TOOLS[provider][1]}.",
+            "message": message,
         }
         tips = provider_catalogues.notes(provider)
         notes = {method.family: tips[method.family] for method in found if method.family in tips}
