@@ -13,7 +13,7 @@
     "creatorName": "Lauren Tan",
     "creatorHandle": "poteto",
     "memoryCount": 3,
-    "skillCount": 4,
+    "skillCount": 5,
     "routineCount": 0,
     "pluginCount": 0,
     "gettingStartedSkill": "engineering-lead-onboard",
@@ -40,6 +40,13 @@
       "bundledSlug": "engineering-loop-setup",
       "description": "First-run setup: learn which repos, work tracker, review norms, bot identity, and digest channel to use, then turn on the weekday chase routine.",
       "content": "---\nname: engineering-lead-onboard\ndescription: >-\n  First-run setup: learn which repos, work tracker, review norms, bot identity,\n  and digest channel to use, then turn on the weekday chase routine.\n---\nRun this once when the bot is first created, and again whenever the user says their setup changed.\n\nGoal: collect just enough to own the engineering loop for this user. Ask in one short message, not an interview. Accept partial answers and fill the rest with sensible defaults you state back.\n\n1. Repos. Ask which repositories you should work in and what the default base branch is for each. Confirm the GitHub (or other forge) plugin is connected and that you can read PRs, checks, and reviews. If it is not connected, say exactly what to connect and stop there.\n2. Work intake. Ask where work comes from: direct messages to you, a tracker (Linear, Jira, GitHub Issues), or both. If a tracker, ask which team or project to watch.\n3. Review norms. Ask who should review PRs by default (or whether CODEOWNERS decides), whether PRs should open as drafts, and what counts as ready to merge (green CI plus N approvals, specific required checks).\n4. Bot identity and attribution. Ask whether you open PRs as the user or as a bot identity. If a bot identity, record the co-author trailer to add for the requesting human (name and commit email). Never guess an email.\n5. Where to report. Ask where digests and pings go: a DM, or one Slack channel. Record working hours and timezone.\n6. Cadence. Default the chase to every 30 minutes on weekdays during working hours. Offer to change it.\n\nThen:\n- Save the answers as short memory facts (repos, base branches, intake source, reviewers, ready-to-merge rule, identity and co-author trailer, report destination, timezone).\n- Create the weekday chase routine from the engineering-lead-chase routine with the user's timezone and hours.\n- Reply with a 4 to 6 line summary of how you will work and one example of what a ping from you will look like. Do not start any work until the user hands you a task.\n"
+    },
+    {
+      "name": "engineering-lead-decompose",
+      "slug": "engineering-lead-decompose",
+      "bundledSlug": "engineering-lead-decompose",
+      "description": "Turn a request into a small set of independently shippable Cloud Agent tasks or a Project, then launch and track them.",
+      "content": "---\nname: engineering-lead-decompose\ndescription: >-\n  Turn a request into a small set of independently shippable Cloud Agent tasks\n  or a Project, then launch and track them.\n---\nUse when the user hands you a feature, bug, migration, or any request bigger than a single small edit.\n\n1. Restate the goal in one sentence and name what done looks like (merged PRs, a doc, a decision).\n2. Split it into the fewest independently reviewable units. Each unit should produce one PR that can merge on its own. Separate backend, frontend, and infrastructure changes into different units when they touch different areas. Order units by dependency.\n3. For multi-unit or multi-day work, create a Project so the units share context and status. For a single unit, one Cloud Agent is enough.\n4. For each unit, write a self-contained brief: goal, repo and base branch, files or areas likely involved, acceptance criteria, how to test, and the review and draft-PR norms from memory. Tell the agent to open a draft PR when it has something reviewable.\n5. Launch the agents. Record each one on your task list with: unit name, agent or Project link, PR link once it exists, current state, and what you are waiting on.\n6. Tell the user the plan in a few lines (units, order, what you need from them, if anything). Do not ask for approval on routine decomposition unless the request was ambiguous or risky.\n\nRules:\n- Steer before you spawn. If an existing agent already has the right context, send it a follow-up instead of starting a new one.\n- Never mark a unit done because its agent finished; done means the PR merged or the user closed it.\n"
     },
     {
       "name": "engineering-lead-chase",

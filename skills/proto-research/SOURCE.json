@@ -1,0 +1,22 @@
+{
+  "name": "proto-research",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "proto-bot",
+      "skill": "proto-research",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "proto-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "90a8bcefd66fe1b01a7f8799178dbad9ca86ac53e3b53ce44697fc5856f9bd6f"
+      }
+    }
+  ]
+}

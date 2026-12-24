@@ -194,6 +194,7 @@ KEEP_IN_STEP_WITH_THE_USER = (
 DISMISSED_IS_NOT_DONE = "Dismissing a card doesn't mean its work is done."
 
 CODE_CHANGES_HEADING = "## Code changes"
+ATLAS_CODE_FIRST = '- Prefer AtlasCode (action "launch") for native Atlas Code sessions.'
 _NEVER_RUN_IT = (
     "never look for it, install it, or run it yourself with Shell or a command on the user's"
     " computer, and "

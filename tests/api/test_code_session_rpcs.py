@@ -199,7 +199,7 @@ def test_a_bound_session_runs_with_the_code_toolset_and_shows_its_workspace(
     assert toolsets == [("chat", None), ("code", "code")]
     listed = {each["id"]: each for each in rpc.call("session.list")["sessions"]}
     assert listed[chat]["code"] is None
-    assert listed[coding]["code"] == {"workspace": str(repo), "branch": "main"}
+    assert listed[coding]["code"] == {"workspace": str(repo), "branch": "main", "teammate": None}
 
     rpc.call("code_session.detach", {"session_id": coding})
     fake_openai.reply("Back to chat.")

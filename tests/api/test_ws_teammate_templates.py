@@ -41,21 +41,21 @@ def _all_request_text(request: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
-def test_marketplace_catalog_lists_96_grok_bots_and_excludes_cloud_agent_items(rpc: Rpc) -> None:
+def test_marketplace_catalog_lists_97_grok_bots_including_coding_templates(rpc: Rpc) -> None:
     listed = rpc.call("teammate.templates")
     templates = listed["templates"]
     slugs = {item["slug"] for item in templates}
 
-    assert len(templates) == 96
-    assert "proto-bot" not in slugs
+    assert len(templates) == 97
+    assert {"proto-bot", "engineering-lead", "nightly-audit-engineer"} <= slugs
     assert slugs.isdisjoint(REMOVED_HANDWRITTEN)
 
     catalog = load_catalog()
-    assert [b["slug"] for b in catalog.excluded["bots"]] == ["proto-bot"]
+    assert catalog.excluded["bots"] == []
+    assert catalog.excluded["routines"] == []
     excluded_skills = {(s["bot"], s["skill"]) for s in catalog.excluded["skills"]}
     assert excluded_skills == {
         ("dr-eggbot-v2", "Design a Grok Bot"),
-        ("engineering-lead", "engineering-lead-decompose"),
         ("pm-bot", "enterprise binding PRD cut"),
         ("tinkabot", "wrap-api-as-plugin"),
         ("tinkabot", "publish-cursor-plugin"),
@@ -64,6 +64,14 @@ def test_marketplace_catalog_lists_96_grok_bots_and_excludes_cloud_agent_items(r
     for slug, excluded_skill in excluded_skills:
         detail = rpc.call("teammate.template_get", {"slug": slug})["template"]
         assert excluded_skill not in {s["name"] for s in detail["skills"]}
+
+    eng_detail = rpc.call("teammate.template_get", {"slug": "engineering-lead"})["template"]
+    assert "engineering-lead-decompose" in {s["name"] for s in eng_detail["skills"]}
+    proto_detail = rpc.call("teammate.template_get", {"slug": "proto-bot"})["template"]
+    assert {"proto-setup", "proto-codebase", "proto-build"} <= {
+        s["name"] for s in proto_detail["skills"]
+    }
+    assert {"Prototype rundown", "Craft scan"} <= {r["name"] for r in proto_detail["routines"]}
 
 
 def test_create_from_template_saves_verbatim_memories_skills_paused_routines_and_setup_chat(
@@ -173,3 +181,56 @@ def test_unavailable_plugins_and_long_memories_are_preserved_and_two_bots_isolat
     # Deleting a teammate cleans up its private skills directory.
     rpc.call("teammate.delete", {"request_key": "del-ma", "id": ma_tm["id"]})
     assert hf_tm["id"] in {t["id"] for t in rpc.call("teammate.list")["teammates"]}
+
+
+def test_coding_templates_install_verbatim_and_map_cloud_agent_terms_to_atlas_code(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(
+        ToolCall(
+            "SendToUser",
+            {
+                "type": "text",
+                "content": "Hi, I'm Proto Bot. Which repository should we build prototypes in?",
+                "end_turn": True,
+            },
+            call_id="call-proto-kickstart",
+        )
+    )
+    proto = rpc.call(
+        "teammate.create_from_template",
+        {"request_key": "install-proto-bot", "slug": "proto-bot", "kickstart": True},
+    )["teammate"]
+    eng = rpc.call(
+        "teammate.create_from_template",
+        {"request_key": "install-eng-lead", "slug": "engineering-lead", "kickstart": False},
+    )["teammate"]
+    nightly = rpc.call(
+        "teammate.create_from_template",
+        {
+            "request_key": "install-nightly-audit",
+            "slug": "nightly-audit-engineer",
+            "kickstart": False,
+        },
+    )["teammate"]
+
+    assert proto["template_slug"] == "proto-bot"
+    assert proto["memory_count"] == 12
+    assert proto["skill_count"] == 9
+    assert proto["routine_count"] == 2
+    assert eng["template_slug"] == "engineering-lead"
+    assert eng["skill_count"] == 5
+    assert nightly["template_slug"] == "nightly-audit-engineer"
+    assert nightly["memory_count"] == 7
+    assert nightly["routine_count"] == 1
+
+    eng_skills = {s["name"] for s in rpc.call("teammate.skills", {"id": eng["id"]})["skills"]}
+    assert "engineering-lead-decompose" in eng_skills
+    proto_skills = {s["name"] for s in rpc.call("teammate.skills", {"id": proto["id"]})["skills"]}
+    assert {"proto-setup", "proto-codebase", "proto-build"} <= proto_skills
+
+    until(lambda: len(fake_openai.requests) >= 1)
+    sent = _all_request_text(fake_openai.requests[0])
+    assert '"Cloud Agent" / "cloud agent" / "CloudAgent"' in sent
+    assert "AtlasCode tool" in sent
+    assert "proto-setup" in sent

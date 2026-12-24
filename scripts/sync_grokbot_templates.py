@@ -30,31 +30,19 @@ OUT_DIR = ROOT / "atlas" / "marketplace_templates"
 BOTS_DIR = OUT_DIR / "bots"
 SKILLS_DIR = ROOT / "skills"
 
-# Cloud coding agent exclusions (tracked explicitly so they are auditable and listed in the PR).
-EXCLUDED_BOTS: frozenset[str] = frozenset({"proto-bot"})
+# Grok-Bot/Cursor-plugin-only exclusions (coding templates now run on native AtlasCode).
+EXCLUDED_BOTS: frozenset[str] = frozenset()
 EXCLUDED_SKILLS: frozenset[tuple[str, str]] = frozenset(
     {
         ("dr-eggbot-v2", "Design a Grok Bot"),
-        ("engineering-lead", "engineering-lead-decompose"),
         ("pm-bot", "enterprise binding PRD cut"),
         ("tinkabot", "wrap-api-as-plugin"),
         ("tinkabot", "publish-cursor-plugin"),
     }
 )
-EXCLUDED_ROUTINES: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("proto-bot", "Prototype rundown"),
-    }
-)
-# Previously imported bundled template directories that belong to excluded cloud-agent skills.
-EXCLUDED_SKILL_DIRS: frozenset[str] = frozenset(
-    {
-        "decompose-into-coding-jobs",
-        "enterprise-binding-prd-cut",
-        "proto-build",
-        "proto-codebase",
-    }
-)
+EXCLUDED_ROUTINES: frozenset[tuple[str, str]] = frozenset()
+# Previously imported bundled template directories that belong to excluded skills.
+EXCLUDED_SKILL_DIRS: frozenset[str] = frozenset({"enterprise-binding-prd-cut"})
 
 _NAME_LIMIT = 100
 

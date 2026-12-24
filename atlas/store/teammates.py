@@ -536,6 +536,12 @@ def status_by_teammate(database: sqlite3.Connection) -> dict[str, TeammateStatus
             "JOIN routines r ON r.id = ec.routine_id "
             "JOIN tasks t ON t.id = ec.task_id "
             "WHERE r.deleted = 0 AND r.teammate_id IS NOT NULL "
+            "AND t.superseded = 0 AND t.status IN ('queued', 'ready', 'running') "
+            "UNION "
+            "SELECT cr.teammate_id FROM teammate_code_runs cr "
+            "JOIN tasks t ON t.id = cr.code_task_id "
+            "JOIN teammates tm ON tm.id = cr.teammate_id "
+            "WHERE tm.deleted = 0 AND cr.delivered_at IS NULL "
             "AND t.superseded = 0 AND t.status IN ('queued', 'ready', 'running')"
         ).fetchall()
     }
@@ -561,11 +567,27 @@ def status_by_teammate(database: sqlite3.Connection) -> dict[str, TeammateStatus
         if row[1] is not None
     }
 
+    code_activity = {
+        str(row[0]): float(row[1])
+        for row in database.execute(
+            "SELECT cr.teammate_id, MAX(t.updated_at) FROM teammate_code_runs cr "
+            "JOIN tasks t ON t.id = cr.code_task_id "
+            "JOIN teammates tm ON tm.id = cr.teammate_id "
+            "WHERE tm.deleted = 0 "
+            "GROUP BY cr.teammate_id"
+        ).fetchall()
+        if row[1] is not None
+    }
+
     statuses: dict[str, TeammateStatus] = {}
     for member in members:
         timestamps = [
             ts
-            for ts in (session_activity.get(member.id), routine_activity.get(member.id))
+            for ts in (
+                session_activity.get(member.id),
+                routine_activity.get(member.id),
+                code_activity.get(member.id),
+            )
             if ts is not None
         ]
         last_activity = max(timestamps) if timestamps else member.updated_at

@@ -39,6 +39,7 @@ export function invalidateTeammates(queries: QueryClient, teammateId?: string | 
   void queries.invalidateQueries({ queryKey: TEAMMATES_KEY });
   void queries.invalidateQueries({ queryKey: TEAMMATE_ATTENTION_KEY });
   void queries.invalidateQueries({ queryKey: ROUTINES_KEY });
+  void queries.invalidateQueries({ queryKey: ["code_session.list"] });
   if (teammateId) {
     void queries.invalidateQueries({ queryKey: teammateKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateMemoriesKey(teammateId) });

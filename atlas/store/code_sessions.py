@@ -47,6 +47,7 @@ class CodeSession:
     effort_override: CodeEffort | None = None
     harness: str = DEFAULT_CODE_HARNESS
     advisor_effort: CodeAdvisorEffort | None = None
+    teammate_id: str | None = None
 
 
 def _row_to_session(row: tuple[object, ...]) -> CodeSession:
@@ -64,6 +65,7 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         raw_effort,
         raw_harness,
         raw_advisor_effort,
+        teammate_id,
     ) = row
     raw_mode = str(raw_mode_val)
     mode: CodeApprovalMode = cast(CodeApprovalMode, raw_mode if raw_mode in _VALID_MODES else "ask")
@@ -89,13 +91,14 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         effort_override=effort,
         harness=harness,
         advisor_effort=advisor_effort,
+        teammate_id=str(teammate_id) if teammate_id is not None else None,
     )
 
 
 _COLUMNS = """
     session_id, workspace_root, device_id, branch, repo, approval_mode,
     advisor_model, model_override, step_budget, updated_at, effort_override,
-    harness, advisor_effort
+    harness, advisor_effort, teammate_id
 """
 
 
@@ -113,6 +116,18 @@ def list_sessions(connection: sqlite3.Connection, limit: int = 50) -> list[CodeS
     rows = connection.execute(
         f"SELECT {_COLUMNS} FROM code_sessions ORDER BY updated_at DESC, session_id LIMIT ?",
         (max(0, limit),),
+    ).fetchall()
+    return [_row_to_session(row) for row in rows]
+
+
+def list_by_teammate(
+    connection: sqlite3.Connection, teammate_id: str, *, limit: int = 50
+) -> list[CodeSession]:
+    """Atlas Code workspace bindings owned by `teammate_id`, most recently updated first."""
+    rows = connection.execute(
+        f"SELECT {_COLUMNS} FROM code_sessions WHERE teammate_id = ? "
+        "ORDER BY updated_at DESC, session_id LIMIT ?",
+        (teammate_id, max(0, limit)),
     ).fetchall()
     return [_row_to_session(row) for row in rows]
 
@@ -155,8 +170,8 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
             INSERT INTO code_sessions (
                 session_id, workspace_root, device_id, branch, repo,
                 approval_mode, advisor_model, model_override, step_budget, updated_at,
-                effort_override, harness, advisor_effort
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                effort_override, harness, advisor_effort, teammate_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id) DO UPDATE SET
                 workspace_root = excluded.workspace_root,
                 device_id = excluded.device_id,
@@ -169,7 +184,8 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 updated_at = excluded.updated_at,
                 effort_override = excluded.effort_override,
                 harness = excluded.harness,
-                advisor_effort = excluded.advisor_effort
+                advisor_effort = excluded.advisor_effort,
+                teammate_id = COALESCE(excluded.teammate_id, code_sessions.teammate_id)
             """,
             (
                 session.session_id,
@@ -185,6 +201,7 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 session.effort_override,
                 session.harness,
                 session.advisor_effort,
+                session.teammate_id,
             ),
         )
     return session

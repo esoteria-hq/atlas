@@ -29,6 +29,15 @@ type CodeModelSource = Literal[
 type CodeModelFamily = Literal["claude", "openai", "gemini", "deepseek", "kimi", "other"]
 
 
+class CodeSessionTeammate(BaseModel):
+    """The persistent Teammate that launched an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+
+
 class CodeSessionView(BaseModel):
     """One Atlas Code session bound to a local or device workspace."""
 
@@ -52,6 +61,7 @@ class CodeSessionView(BaseModel):
     last_activity_at: float | None = None
     harness: str = "atlas"
     external_session_id: str | None = None
+    teammate: CodeSessionTeammate | None = None
 
 
 class CodeSessionCreateParams(Keyed):
@@ -501,6 +511,7 @@ __all__ = [
     "CodeSessionRunCommandResult",
     "CodeSessionSkillsParams",
     "CodeSessionSkillsResult",
+    "CodeSessionTeammate",
     "CodeSessionUpdateParams",
     "CodeSessionUpdateResult",
     "CodeSessionView",

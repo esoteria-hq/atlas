@@ -3664,6 +3664,12 @@ export type CodeModelSource =
 
 export type CodeModelFamily = "claude" | "openai" | "gemini" | "deepseek" | "kimi" | "other";
 
+/** The persistent Teammate that launched an Atlas Code session. */
+export interface CodeSessionTeammate {
+  id: string;
+  name: string;
+}
+
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
   session_id: string;
@@ -3684,6 +3690,7 @@ export interface CodeSessionView {
   last_activity_at?: number | null;
   harness?: string;
   external_session_id?: string | null;
+  teammate?: CodeSessionTeammate | null;
 }
 
 /** Create a new Atlas Code session or attach an existing `session_id` to a workspace. */
@@ -15949,6 +15956,7 @@ export interface SessionListParams {
 export interface CodeSessionBadge {
   workspace: string;
   branch?: string;
+  teammate?: CodeSessionTeammate | null;
 }
 
 /** One chat session in the user's list; its title is empty until it is named ("New chat"). */

@@ -464,6 +464,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "CreateTeammate",
         "UpdateTeammateProfile",
         "SendToTeammate",
+        "AtlasCode",
     ),
     # Compose hands no work to a Subagent
     # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md,

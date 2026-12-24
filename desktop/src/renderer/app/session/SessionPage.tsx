@@ -381,6 +381,8 @@ export function SessionPage() {
             <CodeWorktreeBar
               sessionId={state.sessionId}
               title={sessionTitle}
+              teammateId={codeSession.teammate?.id}
+              teammateName={codeSession.teammate?.name}
               lined={state.messages.length > 0 || paneShowing}
               paneTab={paneCodeTab}
               browserLive={browserLive}

@@ -214,7 +214,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         task_checkpoint_attempts task_checkpoints task_fences task_notifications
         plan_limit_waits task_progress task_resumes task_retries task_retry_starts
         task_source_origins task_source_snapshots task_sources task_step_receipts
-        task_steps task_todos
+        task_steps task_todos teammate_code_runs
         thread_touches video_answers
         """,
     ),
