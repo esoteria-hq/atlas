@@ -149,19 +149,18 @@ def test_leaving_the_plan_at_its_limit_clears_the_banner(
     assert rpc.call("model.health")["problem"] is None
 
 
-def test_auto_review_at_the_plans_limit_fails_safe_into_its_card(
+def test_auto_review_at_the_plans_limit_fails_safe_without_running(
     rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
 ) -> None:
     fake_codex.at_its_limit((clock.now + timedelta(hours=2)).timestamp(), when=reviewing)
     fake_codex.turn(
         Step(Call("UpdateRoutine", ROUTINE, "call_first")),
-        Step(_said("It waits for your Allow.")),
+        Step(_said("Auto review could not run, so nothing was scheduled.")),
     )
     session = rpc.call("session.create")["session_id"]
 
     events = rpc.submit(session, "Keep an eye on Acme's pricing")
 
-    [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert card["status"] == "pending"
+    assert [e for e in events if e["type"] == "approval.request"] == []
     assert rpc.call("routine.list")["routines"] == []
     assert any(reviewing(call) for call in fake_codex.calls)

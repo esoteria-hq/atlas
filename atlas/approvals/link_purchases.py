@@ -5,7 +5,6 @@ The one-time card is fetched from Link into memory only
 (docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
 """
 
-import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -25,7 +24,6 @@ from atlas.integrations.errors import AuthorityChanged, ProviderError
 from atlas.store import action_reviews, purchases
 from atlas.store import approvals as cards
 from atlas.store.approvals import Card, JsonObject
-from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
 
@@ -248,14 +246,8 @@ def _ended(card: Card, using: Using, published: Published, end: _EndDetails) -> 
         problem=end.problem,
         payload=payload,
         now=using.clock().timestamp(),
+        outcome=_cause_outcome(end.cause) if end.cause is not None else None,
     )
-    if settled is not None and end.cause is not None:
-        with transaction(using.database):
-            using.database.execute(
-                "UPDATE approvals SET outcome = ? WHERE id = ? AND status = 'failed'",
-                (json.dumps(_cause_outcome(end.cause)), card.id),
-            )
-        settled = cards.find_card(using.database, card.id) or settled
     if settled is not None:
         published(settled)
     return "ended"

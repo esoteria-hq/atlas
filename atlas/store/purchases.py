@@ -44,16 +44,24 @@ def settle_waiting(
     problem: str,
     payload: JsonObject,
     now: float,
+    outcome: JsonObject | None = None,
 ) -> Card | None:
     """A waiting purchase Link ended without paying (denied, expired, failed), or one Atlas can no
     longer follow. None, changing nothing, when the card no longer waits."""
+    sets: dict[str, object] = {
+        "problem": problem,
+        "payload": json.dumps(payload),
+        "decided_at": now,
+    }
+    if outcome is not None:
+        sets["outcome"] = json.dumps(outcome)
     with transaction(database):
         moved = APPROVALS.move(
             database,
             card_id,
             status,
             sources=("pending",),
-            sets={"problem": problem, "payload": json.dumps(payload), "decided_at": now},
+            sets=sets,
         )
     return find_card(database, card_id) if moved else None
 

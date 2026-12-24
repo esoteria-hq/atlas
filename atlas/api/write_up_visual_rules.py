@@ -45,7 +45,7 @@ class ParsedVisualTag:
     end: int
 
 
-def format_timestamp(at_sec: float) -> str:
+def _format_timestamp(at_sec: float) -> str:
     """Format a visual's capture offset in seconds as `MM:SS`."""
     seconds = max(0, int(at_sec))
     return f"{seconds // 60:02d}:{seconds % 60:02d}"
@@ -55,7 +55,7 @@ def format_visual_inventory(visuals: Sequence[MeetingVisual]) -> str:
     """Render captured frames as a concise timestamped inventory for the prompt."""
     lines: list[str] = []
     for visual in visuals:
-        stamp = format_timestamp(visual.at_sec)
+        stamp = _format_timestamp(visual.at_sec)
         caption = _clean_caption(visual.caption)
         if caption:
             lines.append(f"- {visual.tag} at {stamp} — {caption}")
@@ -146,7 +146,7 @@ def _clean_caption(caption: str) -> str:
 
 
 def _format_tag(tag: str, at_sec: float, caption: str) -> str:
-    stamp = format_timestamp(at_sec)
+    stamp = _format_timestamp(at_sec)
     if caption:
         return f"[screen {tag} at {stamp} - {caption}]"
     return f"[screen {tag} at {stamp}]"

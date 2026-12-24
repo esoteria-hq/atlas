@@ -308,7 +308,7 @@ class FileWriteSpec:
     summary: str | None = None
 
 
-def is_editable_file(path: str, raw: bytes) -> bool:
+def _is_editable_file(path: str, raw: bytes) -> bool:
     if PurePosixPath(path).suffix.lower() in security.DATA_SUFFIXES or b"\x00" in raw:
         return False
     try:
@@ -327,9 +327,9 @@ def read_skill_file(identity: str, file_path: str = "SKILL.md") -> dict[str, Any
     if file_path not in files:
         raise ValueError("Choose a member inside this skill package.")
     raw = files[file_path]
-    editable = is_editable_file(file_path, raw)
+    editable = _is_editable_file(file_path, raw)
     entries = [
-        {"path": p, "size_bytes": len(b), "editable": is_editable_file(p, b)}
+        {"path": p, "size_bytes": len(b), "editable": _is_editable_file(p, b)}
         for p, b in sorted(files.items())
     ]
     return {

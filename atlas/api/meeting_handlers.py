@@ -216,7 +216,7 @@ async def recording_rename(
     return await meeting_get(connection, MeetingParams(meeting_id=meeting_id))
 
 
-async def recording_visual(
+async def _recording_visual(
     connection: RpcConnection, params: RecordingVisualParams
 ) -> RecordingVisualResult:
     visual = meeting_visuals.get(connection.database, str(params.recording_id), params.tag)
@@ -279,7 +279,7 @@ MEETING_ANSWERS = (
     ),
     rpc(
         "recording.visual",
-        recording_visual,
+        _recording_visual,
         ("One shared-screen visual kept for a recording, as base64."),
     ),
 )

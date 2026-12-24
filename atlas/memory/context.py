@@ -132,16 +132,23 @@ def shown_memory(frozen_prompt: str, told: Sequence[str] = ()) -> str:
     )
 
 
+_RULE_UPDATE_BLOCK = re.compile(
+    r"<memory_context_update>\n.*?\n</memory_context_update>",
+    re.DOTALL,
+)
+
+
 def without_forgotten(text: str, forgotten: Callable[[str], bool]) -> str:
     """`text` (a frozen prompt, or a Task note's reference context) with each memory line
-    `forgotten` says is forgotten taken out of the stores' blocks it holds, a card field keeping
-    its label; every other character as it was."""
+    `forgotten` says is forgotten taken out of the stores' blocks and behavior-rule updates it
+    holds, a card field keeping its label; every other character as it was."""
 
     def kept(block: re.Match[str]) -> str:
         lines = (_unless_forgotten(line, forgotten) for line in block[0].split("\n"))
         return "\n".join(line for line in lines if line is not None)
 
-    return _BLOCK.sub(kept, text)
+    cleaned = _BLOCK.sub(kept, text)
+    return _RULE_UPDATE_BLOCK.sub(kept, cleaned)
 
 
 def _unless_forgotten(line: str, forgotten: Callable[[str], bool]) -> str | None:

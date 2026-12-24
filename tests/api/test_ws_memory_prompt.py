@@ -255,7 +255,7 @@ def test_a_chat_told_a_line_in_a_task_note_no_longer_reads_it_once_forgotten(
     assert f"- {PRIYA}" in task_note(shown)
     sent = json.dumps(after["input"], ensure_ascii=False)
     assert "Lisbon" not in sent
-    assert sent.count("- Drafts under 120 words.") == 2
+    assert sent.count("- Drafts under 120 words.") == 3
     assert "- Drafts under 120 words." in task_note(after)
 
 

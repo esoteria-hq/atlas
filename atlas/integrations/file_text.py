@@ -239,7 +239,7 @@ def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extracti
     return result
 
 
-def list_zip_entries(content: bytes, *, max_entries: int = ZIP_MAX_ENTRIES) -> ZipArchiveListing:
+def _list_zip_entries(content: bytes, *, max_entries: int = ZIP_MAX_ENTRIES) -> ZipArchiveListing:
     """Read a zip archive's central directory strictly in-memory without touching disk."""
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         members = archive.infolist()
@@ -260,7 +260,7 @@ def list_zip_entries(content: bytes, *, max_entries: int = ZIP_MAX_ENTRIES) -> Z
     )
 
 
-def format_zip_listing(listing: ZipArchiveListing) -> str:
+def _format_zip_listing(listing: ZipArchiveListing) -> str:
     """Format a bounded zip archive listing with entry sizes, folders, and totals."""
     if listing.total_entries == 0:
         return "The zip is empty (0 entries, 0 bytes uncompressed)."
@@ -350,7 +350,7 @@ def _extract_zip(content: bytes) -> Extraction:
         expanded_bytes=settings.expanded_mb * _MB,
     ):
         return failure
-    return Extraction(text=format_zip_listing(list_zip_entries(content)))
+    return Extraction(text=_format_zip_listing(_list_zip_entries(content)))
 
 
 def _converted(content: bytes, kind: str, suffix: str) -> bytes | Extraction:

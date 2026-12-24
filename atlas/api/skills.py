@@ -143,7 +143,7 @@ async def file_delete(_: Connection, params: SkillFileDeleteParams) -> SkillFile
     return _outcome_to_wire(outcome)
 
 
-async def skill_history(_: Connection, params: SkillParams) -> SkillHistoryResult:
+async def _skill_history(_: Connection, params: SkillParams) -> SkillHistoryResult:
     return SkillHistoryResult.model_validate(
         {"id": params.id, "revisions": management.list_history(params.id)}
     )
@@ -193,7 +193,7 @@ SKILL_ANSWERS = (
     rpc("skill.file_read", file_read, "Read one file and folder metadata inside a skill."),
     rpc("skill.file_write", file_write, "Create or edit a file inside a personal skill."),
     rpc("skill.file_delete", file_delete, "Remove a supporting file from a personal skill."),
-    rpc("skill.history", skill_history, "List edit history revisions for a personal skill."),
+    rpc("skill.history", _skill_history, "List edit history revisions for a personal skill."),
     rpc("skill.rollback", rollback, "Roll back a personal skill folder to an earlier snapshot."),
     rpc("skill.enable", enable, "Enable or disable a skill."),
     rpc("skill.import", import_package, "Import a personal skill package."),
