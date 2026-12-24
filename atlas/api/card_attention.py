@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from atlas import config
 from atlas.api.contracts.executions import ExecutionAttentionParams, ExecutionAttentionResult
@@ -40,8 +41,10 @@ from atlas.store import (
     execution_attention,
     execution_cards,
     next_checks,
+    open_item_stuck,
     open_items,
     routine_states,
+    stuck_cards,
     tasks,
     vault,
     wake_up_rows,
@@ -65,6 +68,30 @@ class DeskConnection(Connection, Protocol):
 
     @property
     def accounts(self) -> DeskAccounts: ...
+
+
+@dataclass(frozen=True)
+class _ItemResolution:
+    resolution: Literal["fulfilled", "dropped"]
+    evidence: str
+
+
+_STOP_BRINGING_REASON = "The user asked Atlas to stop bringing these."
+_STUCK_ITEM_KEYS = (next_checks.STUCK, open_item_stuck.STUCK_KEY)
+_DISMISS_REASON_RESOLUTIONS: dict[card_dismissals.DismissReason, _ItemResolution] = {
+    "already_handled": _ItemResolution(
+        resolution="fulfilled",
+        evidence="The user marked its card already handled.",
+    ),
+    "not_useful": _ItemResolution(
+        resolution="dropped",
+        evidence="The user marked its card not useful.",
+    ),
+    "stop_bringing": _ItemResolution(
+        resolution="dropped",
+        evidence=_STOP_BRINGING_REASON,
+    ),
+}
 
 
 async def attention(
@@ -129,10 +156,21 @@ def _non_dismiss_attention(
             after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
             return ExecutionAttentionResult(accepted=True)
         case "stop_bringing":
-            card = _own_work(database, "atlas", params.task_id)
-            return ExecutionAttentionResult(accepted=_stop_bringing(connection, [card]))
+            return _stop_bringing_from_menu(connection, params.task_id, now)
         case "dismiss":
             raise ValueError("Dismiss is handled separately.")
+
+
+def _stop_bringing_from_menu(
+    connection: RpcConnection, task_id: str, now: float
+) -> ExecutionAttentionResult:
+    database = connection.database
+    card = _own_work(database, "atlas", task_id)
+    if not _stop_bringing(connection, [card]):
+        return ExecutionAttentionResult(accepted=False)
+    if _stop_monitoring_item(database, card.open_item_id, now):
+        after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+    return ExecutionAttentionResult(accepted=True)
 
 
 def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now: float) -> bool:
@@ -156,10 +194,46 @@ def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now
             task_id="",
             now=now,
         )
-        for (routine_id,) in database.execute(
-            "SELECT routine_id FROM open_item_checks WHERE item_id=?", (item.id,)
-        ).fetchall():
-            routine_states.hold(database, routine_id, "paused" if paused else "stopped")
+        _hold_item_checks(database, item.id, "paused" if paused else "stopped")
+    return True
+
+
+def _hold_item_checks(
+    database: sqlite3.Connection, item_id: str, state: Literal["paused", "stopped"]
+) -> None:
+    for (routine_id,) in database.execute(
+        "SELECT routine_id FROM open_item_checks WHERE item_id=?", (item_id,)
+    ).fetchall():
+        routine_states.hold(database, routine_id, state)
+
+
+def _release_item_stuck_cards(database: sqlite3.Connection, item_id: str) -> None:
+    for prefix in _STUCK_ITEM_KEYS:
+        stuck_cards.release(database, prefix + item_id)
+
+
+def _stop_monitoring_item(database: sqlite3.Connection, item_id: str | None, now: float) -> bool:
+    if not item_id:
+        return False
+    item = open_items.get(database, item_id)
+    if item is None or item.status != "open" or item.monitoring != "active":
+        return False
+    with transaction(database):
+        _release_item_stuck_cards(database, item.id)
+        open_items.change(
+            database,
+            item.id,
+            item.revision,
+            {
+                "monitoring": "stopped",
+                "inactive_reason": _STOP_BRINGING_REASON,
+                "check_at": None,
+            },
+            evidence=_STOP_BRINGING_REASON,
+            task_id="",
+            now=now,
+        )
+        _hold_item_checks(database, item.id, "stopped")
     return True
 
 
@@ -234,7 +308,42 @@ async def dismiss_reason(
     with transaction(database):
         _record_dismiss_reasons(database, params)
         _apply_dismiss_reason_budget(connection, params.reason, owners, now)
+        closed = _close_dismissed_items(database, params.reason, owners, now)
+    if closed:
+        after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TrailDismissReasonResult(accepted=True)
+
+
+def _close_dismissed_items(
+    database: sqlite3.Connection,
+    reason: card_dismissals.DismissReason,
+    owners: list[execution_cards.Card],
+    now: float,
+) -> bool:
+    outcome = _DISMISS_REASON_RESOLUTIONS.get(reason)
+    if outcome is None:
+        return False
+    changed = False
+    for owner in owners:
+        if not owner.open_item_id:
+            continue
+        item = open_items.get(database, owner.open_item_id)
+        if item is None or item.status != "open":
+            continue
+        _release_item_stuck_cards(database, item.id)
+        open_items.change(
+            database,
+            item.id,
+            item.revision,
+            {},
+            evidence=outcome.evidence,
+            task_id="",
+            now=now,
+            resolution=outcome.resolution,
+        )
+        _hold_item_checks(database, item.id, "stopped")
+        changed = True
+    return changed
 
 
 def _record_dismiss_reasons(database: sqlite3.Connection, params: TrailDismissReasonParams) -> None:

@@ -454,11 +454,11 @@ def test_topic_derivation_and_config_settings_validation() -> None:
     assert default_policy.enabled is True
     assert default_policy.max_unsolicited_per_24h is None
     assert default_policy.cooldown_scope == "category"
-    assert default_policy.unanswered_cooldown_days == 7
-    assert default_policy.declined_cooldown_days == 7
+    assert default_policy.unanswered_cooldown_days == 2
+    assert default_policy.declined_cooldown_days == 2
     assert default_policy.respect_working_hours is False
     assert config.proactivity_settings().attention.max_unsolicited_per_24h == 2
-    assert AttentionBudgetSettings().unanswered_cooldown_days == 7
+    assert AttentionBudgetSettings().unanswered_cooldown_days == 2
     assert attention_budget.DAY_SECONDS == 86400.0
 
 
@@ -729,3 +729,68 @@ def test_reopen_offer_restores_pending_unanswered_state_without_marking_acted() 
         ).allow
         assert mark_acted(database, "task-reopen", now=offered_at + 240)
         assert record_approval_outcome is not None
+
+
+def test_policy_from_settings_cooldown_defaults_by_mode_and_explicit_overrides() -> None:
+    defaults, pol_default = AttentionBudgetSettings(), AttentionPolicy()
+    assert (defaults.unanswered_cooldown_days, defaults.declined_cooldown_days) == (2, 2)
+    assert defaults.unanswered_after_hours == 24.0
+    assert (pol_default.unanswered_cooldown_days, pol_default.declined_cooldown_days) == (2, 2)
+
+    wf, base = WritingFirst(), ProactivitySettings()
+    strict_cfg = ProactivitySettings(attention=AttentionBudgetSettings(strict=True))
+    exp = AttentionBudgetSettings(unanswered_cooldown_days=5, declined_cooldown_days=10)
+    s_exp = AttentionBudgetSettings(
+        strict=True, unanswered_cooldown_days=3, declined_cooldown_days=4
+    )
+    explicit, strict_exp = ProactivitySettings(attention=exp), ProactivitySettings(attention=s_exp)
+    cases = (
+        (policy_from_settings(base, wf), ("category", 2, 2)),
+        (policy_from_settings(base, wf, bringing_level="quiet"), ("category", 2, 2)),
+        (policy_from_settings(base, wf, bringing_level="eager"), ("category", 0, 0)),
+        (policy_from_settings(strict_cfg, wf), ("global", 7, 7)),
+        (policy_from_settings(base, wf, strict_override=True), ("global", 7, 7)),
+        (policy_from_settings(explicit, wf), ("category", 5, 10)),
+        (policy_from_settings(explicit, wf, bringing_level="eager"), ("category", 5, 10)),
+        (policy_from_settings(strict_exp, wf), ("global", 3, 4)),
+    )
+    for pol, expected in cases:
+        got = (pol.cooldown_scope, pol.unanswered_cooldown_days, pol.declined_cooldown_days)
+        assert got == expected
+
+
+def test_balanced_category_cooldowns_clear_after_two_days_while_topic_stays_suppressed() -> None:
+    policy = policy_from_settings(ProactivitySettings(), WritingFirst())
+    t0 = _at_ny(5, 10).timestamp()
+    declined_at = t0 + 300
+    with closing(connect()) as database:
+
+        def ask(topic: str, cat: str, day: int, hour: int) -> attention_budget.AttentionDecision:
+            now = _at_ny(day, hour).timestamp()
+            return check_offer(
+                database, topic_key=topic, category=cat, now=now, zone=NY, policy=policy
+            )
+
+        record_offer(
+            database, "t-ci", topic_key="topic:pr-101", category="ci_notifications", now=t0
+        )
+        mark_declined(
+            database, "t-ci", now=declined_at, suppress_topic=True, category="ci_notifications"
+        )
+        day1 = ask("topic:pr-102", "ci_notifications", 6, 11)
+        assert not day1.allow and day1.reason == "category_cooldown"
+        assert day1.next_allowed_at == declined_at + 2 * 86400.0
+        assert ask("topic:aws", "ops_infra", 6, 11).allow
+        assert ask("topic:pr-102", "ci_notifications", 7, 11).allow
+        same = ask("topic:pr-101", "ci_notifications", 12, 11)
+        assert not same.allow and same.reason == "topic_declined"
+        assert reopen_topic(database, "topic:pr-101", now=_at_ny(12, 11, 30).timestamp())
+        assert ask("topic:pr-101", "ci_notifications", 12, 12).allow
+
+        record_offer(database, "t-nl", topic_key="topic:digest-1", category="newsletters", now=t0)
+        card_seen.mark(database, [("t-nl", "atlas")], now=t0 + 60)
+        assert ask("topic:digest-2", "newsletters", 5, 22).allow
+        unans = ask("topic:digest-2", "newsletters", 6, 11)
+        assert not unans.allow and unans.reason == "category_cooldown"
+        assert unans.next_allowed_at == t0 + 2 * 86400.0
+        assert ask("topic:digest-2", "newsletters", 7, 10).allow

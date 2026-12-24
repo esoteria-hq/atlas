@@ -10,6 +10,7 @@ from atlas.store import (
     card_expiry,
     execution_cards,
     open_item_health,
+    open_item_stuck,
     open_items,
     open_items_cleanup,
     open_items_file,
@@ -47,6 +48,7 @@ class TidyUp:
         if open_item_health.mark_escalations(self._database, now):
             open_items_file.write(self._database, now=now)
         if config.proactivity_settings().enabled:
+            open_item_stuck.surface_stuck(self._database, now)
             if open_items_cleanup.due(self._database):
                 _clean_up_once(self._agent, self._database, now)
             _look(self._agent, self._database, now)
