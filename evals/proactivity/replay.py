@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 import httpx2
 
-from atlas import config
+from atlas import bringing, config
 from atlas.api.app import create_app
 from atlas.harness.model_apis import api_of
 from atlas.integrations.providers import Providers
@@ -206,6 +206,10 @@ def run_case(
         with tempfile.TemporaryDirectory(prefix="atlas-proactivity-eval-") as home:
             os.environ["ATLAS_HOME"] = home
             os.environ["ATLAS_VAULT_KEY"] = vault_key()
+            if (level := case.get("bringing")) is not None:
+                if level not in {"quiet", "balanced", "eager"}:
+                    raise ValueError(f"Unsupported bringing level: {level!r}")
+                bringing.save_level(level)
             result = execute(model, case, audit, key, seconds)
     finally:
         if previous is None:
