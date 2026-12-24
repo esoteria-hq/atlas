@@ -13,6 +13,7 @@ from openai import OpenAIError
 from atlas import config
 from atlas.harness.model_apis import api_of
 from evals.proactivity.replay import run_case
+from evals.proactivity.scoring import validate_cases
 from evals.runner import WEAKER_MODEL
 
 HERE = Path(__file__).parent
@@ -30,6 +31,7 @@ def main() -> None:
     parser.add_argument("--seconds", type=float, default=180)
     args = parser.parse_args()
     cases = json.loads((HERE / "cases.json").read_text())
+    validate_cases(cases)
     if args.cases:
         cases = [case for case in cases if case["id"] in args.cases]
         if {case["id"] for case in cases} != set(args.cases):

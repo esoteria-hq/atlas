@@ -6,8 +6,8 @@ the real Decision model (TypeSafe's Jev) and the live model.
 
 ## The gate: `gate.py`
 
-`gate_cases.json` holds 48 changes in a salesperson's apps (email, Slack, calendar, documents,
-Linear), each with the user's open items, rules and standing checks, labelled `wake`, `asleep` or
+`gate_cases.json` holds 56 changes across a user's apps (email, Slack, calendar, documents,
+Linear, GitHub, and custom MCP), each with the user's open items, rules and standing checks, labelled `wake`, `asleep` or
 `either`. The runner builds each change as Atlas records it, asks Jev through Atlas's own rubric
 and state (`atlas/api/ambient_decision.py`) and scores Atlas's verdict, Jev's rule plus the one
 that always wakes Atlas for news Jev matches to an item the user asked it to watch: a **miss** is a `wake`

@@ -5,12 +5,15 @@ socket reads, current provider readers, private Open items tools and ordinary du
 Every connected provider is synthetic; unprovided public HTTP reads are blocked and recorded. They do not make live sends, payments, OAuth connections
 or subscriptions. Only an explicitly opted-in model run reaches OpenAI.
 
-`cases.json` contains eight independently authored expected outcomes, card counts/categories and
-review instructions: ordinary FYI; sent receipt without an expected reply; an actual expected
-reply; a short confirmation in a different thread; PO → sent invoice → independently verified
-payment; potential $70,000 growth; a supported saving decision with unknown amount; and email →
-current Teams transcript → current CRM approver investigation. The transcript/CRM case requires
-actual provider reads, rather than accepting a model's assertion that it read them.
+`cases.json` contains eleven independently authored expected outcomes, optional per-case `bringing`
+levels (`quiet`, `balanced`, or `eager`), card counts/categories, and review instructions: ordinary
+FYI; sent receipt without an expected reply; an actual expected reply; a short confirmation in a
+different thread; PO → sent invoice → independently verified payment; potential $70,000 growth; a
+supported saving decision with unknown amount; email → current Teams transcript → current CRM
+approver investigation; an Eager standalone engineering FYI heads-up; a Quiet optional webinar
+invite; and a Balanced engineering release blocker asking for a go/no-go decision. The
+transcript/CRM case requires actual provider reads, rather than accepting a model's assertion that
+it read them.
 
 Validate the corpus without model calls:
 

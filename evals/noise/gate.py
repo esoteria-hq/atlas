@@ -34,7 +34,7 @@ class Verdict:
     picked: str | None
 
 
-def _observation(case: dict[str, Any], at: float) -> Any:
+def build_observation(case: dict[str, Any], at: float) -> Any:
     from atlas.store.observations import Observation, ObservationSource
 
     source: ObservationSource = {
@@ -43,7 +43,9 @@ def _observation(case: dict[str, Any], at: float) -> Any:
         "calendar": "google.calendar",
         "drive": "google.drive",
         "linear": "linear.issue",
-    }[case["kind"]]  # pyright: ignore[reportAssignmentType] - the five apps the cases use
+        "github": "github.event",
+        "custom_mcp": "custom_mcp.changed",
+    }[case["kind"]]  # pyright: ignore[reportAssignmentType] - the seven apps the cases use
     if case["kind"] != "mail":
         return Observation(source, "conn-1", case["id"], "1", at, {"preview": case["preview"]})
     thread = case["thread"]
@@ -88,8 +90,12 @@ def _observation(case: dict[str, Any], at: float) -> Any:
 def load(path: Path = CASES) -> dict[str, Any]:
     corpus: dict[str, Any] = json.loads(path.read_text())
     items: dict[str, Any] = corpus["items"]
+    seen: set[str] = set()
     for case in corpus["cases"]:
         name = case["id"]
+        if name in seen:
+            raise ValueError(f"{name}: duplicate case id")
+        seen.add(name)
         if case["expect"] not in EXPECT or not case["why"]:
             raise ValueError(f"{name}: expect is one of {sorted(EXPECT)}, with a why")
         if unknown := set(case.get("items", [])) - set(items):
@@ -98,8 +104,8 @@ def load(path: Path = CASES) -> dict[str, Any]:
             isinstance(each, str) for each in [*case.get("rules", []), *case.get("checks", [])]
         ):
             raise ValueError(f"{name}: rules and checks are lines of words")
-        _observation(case, 0.0)
-        _world_items(case, items)
+        build_observation(case, 0.0)
+        world_items(case, items)
     return corpus
 
 
@@ -109,10 +115,10 @@ def _world(home: Path, case: dict[str, Any], items: dict[str, Any]) -> list[Any]
     rules = "".join(f"- {rule}\n" for rule in case.get("rules", []))
     (memories / "MEMORY.md").write_text(f"# Memory\n\n## Preferences\n{rules}\n")
     (memories / "HEARTBEAT.md").write_text("".join(f"- {c}\n" for c in case.get("checks", [])))
-    return _world_items(case, items)
+    return world_items(case, items)
 
 
-def _world_items(case: dict[str, Any], items: dict[str, Any]) -> list[Any]:
+def world_items(case: dict[str, Any], items: dict[str, Any]) -> list[Any]:
     return [
         SimpleNamespace(
             id=key,
@@ -120,6 +126,7 @@ def _world_items(case: dict[str, Any], items: dict[str, Any]) -> list[Any]:
             done_when=items[key]["done_when"],
             people_json=json.dumps(items[key]["people"]),
             asked=items[key].get("asked") or None,
+            origin_task_id=None,
         )
         for key in case.get("items", [])
     ]
@@ -133,7 +140,7 @@ async def _decide(
     from atlas.integrations.typesafe import TypeSafe
 
     open_now = _world(home, case, items)
-    observation = _observation(case, time.time())
+    observation = build_observation(case, time.time())
     asked = ambient_decision.questions(observation.source, open_now)
     reads = cast(Any, SimpleNamespace(database=database, clock=lambda: datetime.now(UTC)))
     state = ambient_decision.state(reads, observation, open_now)
