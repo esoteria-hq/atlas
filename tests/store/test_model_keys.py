@@ -400,3 +400,132 @@ def test_subagent_provider_seals_key_reuses_primary_key_and_removes(
 
     assert model_keys.remove_subagent(database) is True
     assert model_keys.saved_subagent(database) is None
+
+
+def test_background_inherit_and_subscription_modes_do_not_require_vault_seal_and_clear_on_leave(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.store import vault
+
+    inherit = model_keys.save_background_inherit(database, effort="low", now=NOW)
+    assert inherit.mode == "inherit"
+    assert inherit.effort == "low"
+    assert model_keys.saved_background_setting(database) == inherit
+    assert model_keys.saved_background(database) is None
+    assert model_keys.has_working_background(database) is False
+    assert vault.holds_sealed(database) is False
+
+    model_keys.choose_subscription(database, "claude", model="claude-opus-5-5", now=NOW + 1)
+    saved_sub = model_keys.save_background_subscription(
+        database, "claude", "claude-haiku-5-5", effort="low", now=NOW + 2
+    )
+    assert saved_sub.mode == "subscription"
+    assert saved_sub.subscription == "claude"
+    assert saved_sub.model == "claude-haiku-5-5"
+    assert saved_sub.effort == "low"
+    assert model_keys.saved_background_setting(database) == saved_sub
+    assert model_keys.saved_background(database) is None
+    assert vault.holds_sealed(database) is False
+
+    with pytest.raises(KeyRefused, match="Claude subscription only runs Claude models"):
+        model_keys.save_background_subscription(database, "claude", "gpt-5.6-luna", now=NOW + 3)
+
+    model_keys.choose_subscription(database, "chatgpt", model="gpt-6.2-sol", now=NOW + 4)
+    assert model_keys.saved_background_setting(database) is None
+
+    saved_gpt = model_keys.save_background_subscription(
+        database, "chatgpt", "gpt-5.6-luna", effort="medium", now=NOW + 5
+    )
+    assert model_keys.saved_background_setting(database) == saved_gpt
+
+    model_keys.leave_subscription(database)
+    assert model_keys.saved_background_setting(database) is None
+
+    model_keys.choose_subscription(database, "claude", model="claude-opus-5-5", now=NOW + 6)
+    model_keys.save_background_subscription(
+        database, "claude", "claude-haiku-5-5", effort="low", now=NOW + 7
+    )
+    model_keys.save(database, "anthropic", "claude-sonnet-5-5", CLAUDE, now=NOW + 8)
+    assert model_keys.saved_background_setting(database) is None
+
+
+def test_background_provider_seals_key_reuses_primary_and_migrates_existing_row(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.store import vault
+
+    model_keys.save(database, "anthropic", "claude-opus-5-5", CLAUDE, now=NOW)
+    reused = model_keys.kept(database, "anthropic", None, background=True)
+    assert reused.get_secret_value() == CLAUDE.get_secret_value()
+
+    saved = model_keys.save_background_provider(
+        database,
+        model_keys.BackgroundProviderSpec("anthropic", "claude-haiku-5-5", reused, effort="low"),
+        now=NOW + 1,
+    )
+    assert saved.mode == "provider"
+    assert saved.provider == "anthropic"
+    assert saved.model == "claude-haiku-5-5"
+    assert saved.effort == "low"
+    assert model_keys.saved_background_setting(database) == saved
+    assert model_keys.saved_background(database) == OwnKey("anthropic", "claude-haiku-5-5", NOW + 1)
+    assert model_keys.has_working_background(database) is True
+    assert vault.holds_sealed(database) is True
+    opened = model_keys.opened_background(database)
+    assert opened is not None and opened.key.get_secret_value() == CLAUDE.get_secret_value()
+
+    model_keys.refused_background(database, "401", now=NOW + 2, saved_at=saved.saved_at)
+    assert model_keys.has_working_background(database) is False
+
+    assert model_keys.remove_background(database) is True
+    assert model_keys.saved_background_setting(database) is None
+    assert model_keys.saved_background(database) is None
+
+
+def test_background_model_routing_migration_preserves_existing_provider_row() -> None:
+    from pathlib import Path
+
+    from atlas.store.db import MIGRATIONS, migrate
+
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        before_files = sorted(
+            p
+            for p in MIGRATIONS.glob("*.sql")
+            if p.name < "202612231500_background_model_routing.sql"
+        )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS applied_migrations (name TEXT PRIMARY KEY, applied_at TEXT)"
+        )
+        for path in before_files:
+            conn.executescript(path.read_text(encoding="utf-8"))
+            conn.execute(
+                "INSERT INTO applied_migrations VALUES (?, '2026-12-23T00:00:00Z')", (path.name,)
+            )
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        from atlas.store.vault import sealing_key
+
+        nonce = b"\x01" * 12
+        sealed = nonce + AESGCM(sealing_key(conn)).encrypt(
+            nonce, CLAUDE.get_secret_value().encode(), b"own-model-key:anthropic"
+        )
+        conn.execute(
+            "INSERT INTO background_model_key"
+            " (id, provider, model, sealed, saved_at, address, window_tokens, acts, sees)"
+            " VALUES (1, 'anthropic', 'claude-haiku-5-5', ?, ?, NULL, NULL, NULL, NULL)",
+            (sealed, NOW + 1),
+        )
+
+        applied = migrate(conn, Path(MIGRATIONS))
+        assert "202612231500_background_model_routing.sql" in applied
+
+        setting = model_keys.saved_background_setting(conn)
+        assert setting == model_keys.BackgroundProvider(
+            provider="anthropic", model="claude-haiku-5-5", saved_at=NOW + 1, effort=None
+        )
+        assert model_keys.saved_background(conn) == OwnKey("anthropic", "claude-haiku-5-5", NOW + 1)
+        opened = model_keys.opened_background(conn)
+        assert opened is not None and opened.key.get_secret_value() == CLAUDE.get_secret_value()
+    finally:
+        conn.close()

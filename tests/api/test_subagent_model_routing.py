@@ -178,7 +178,7 @@ def test_codex_subscription_routes_subagent_to_dedicated_model_and_effort(
     assert _runs(fake_openai) == []
 
 
-def test_uncustomized_subagent_and_routine_follow_top_level_reasoning_effort(
+def test_uncustomized_subagent_and_routine_default_to_medium_independent_of_chat_effort(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_codex: FakeCodex
 ) -> None:
     with closing(connect()) as db:
@@ -202,10 +202,10 @@ def test_uncustomized_subagent_and_routine_follow_top_level_reasoning_effort(
     assert parent.models is not None and child.models is not None
     assert len(parent.prompts) == 2
     assert parent.models["models"][0]["default_reasoning_level"] == "high"
-    assert child.models["models"][0]["default_reasoning_level"] == "high"
-    assert _codex_setting(child.argv, "model_reasoning_effort") == '"high"'
+    assert child.models["models"][0]["default_reasoning_level"] == "medium"
+    assert _codex_setting(child.argv, "model_reasoning_effort") == '"medium"'
 
-    rpc.call("model_key.set_effort", {"effort": "medium"})
+    rpc.call("model_key.set_effort", {"effort": "high"})
     routine = rpc.call(
         "routine.save",
         {
@@ -478,3 +478,260 @@ def test_subagent_provider_401_records_refusal_without_refusing_primary_key(
             assert model_keys.has_working_subagent_provider(db) is False
     finally:
         own_model.use_http(None)
+
+
+def test_claude_subscription_background_slot_and_background_spawned_subagent_route_cleanly(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_claude: FakeClaude
+) -> None:
+    with closing(connect()) as db:
+        model_keys.choose_subscription(db, "claude", model="claude-opus-5-5", now=NOW.timestamp())
+        model_keys.set_effort(db, "high", now=NOW.timestamp())
+        model_keys.save_background_subscription(
+            db, "claude", "claude-sonnet-5-5", effort="low", now=NOW.timestamp()
+        )
+        model_keys.save_subagent_subscription(
+            db, "claude", "claude-haiku-5-5", effort="medium", now=NOW.timestamp()
+        )
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Deal check",
+            "instruction": "Delegate Acme lookup and log update",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+
+    hold = Hold()
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("Task", RESEARCH, "toolu_bg_task")),
+        ClaudeStep(_claude_atlas("UpdateRoutineProgress", {"action": "update", "quiet": True})),
+        ClaudeStep("Waiting for helper."),
+    )
+    fake_claude.turn(ClaudeStep(hold, REPORT), when=_claude_child)
+    fake_claude.turn(ClaudeStep("Logged Acme."), when=_claude_reported)
+
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    hold.release()
+    until(
+        lambda: all(
+            t["status"] == "completed"
+            for t in rpc.call("task.list")["tasks"]
+            if t["id"] == task_id or t["parent_id"] == task_id
+        )
+    )
+
+    bg_parent = next(s for s in fake_claude.sessions if not _claude_child(s))
+    bg_child = next(s for s in fake_claude.sessions if _claude_child(s))
+    assert bg_parent.options.model == "claude-sonnet-5-5"
+    assert bg_parent.options.effort == "low"
+    assert bg_child.options.model == "claude-haiku-5-5"
+    assert bg_child.options.effort == "medium"
+    assert _runs(fake_openai) == []
+
+
+def test_claude_subscription_clone_inherits_parent_model_and_effort_over_subagent_setting(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_claude: FakeClaude
+) -> None:
+    with closing(connect()) as db:
+        model_keys.choose_subscription(db, "claude", model="claude-opus-5-5", now=NOW.timestamp())
+        model_keys.set_effort(db, "high", now=NOW.timestamp())
+        model_keys.save_subagent_subscription(
+            db, "claude", "claude-haiku-5-5", effort="low", now=NOW.timestamp()
+        )
+
+    clone_req: Json = {
+        "subagent_type": "clone",
+        "description": "Clone check",
+        "prompt": "Check Acme from the shared context.",
+    }
+    hold = Hold()
+
+    def _is_clone(session: Session) -> bool:
+        return "Clone Subagent" in session.prompt
+
+    def _is_clone_reported(session: Session) -> bool:
+        return not _is_clone(session) and REPORT in session.prompt
+
+    fake_claude.turn(
+        ClaudeStep(_claude_atlas("Task", clone_req, "toolu_clone")),
+        ClaudeStep(_claude_said("Checking in clone.", "toolu_on_it")),
+    )
+    fake_claude.turn(ClaudeStep(hold, REPORT), when=_is_clone)
+    fake_claude.turn(ClaudeStep(_claude_said("Clone found March.")), when=_is_clone_reported)
+
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Fork a clone to check Acme")
+    hold.release()
+    rpc.events_until_complete(session_id=session)
+
+    parent, clone = fake_claude.sessions
+    assert _is_clone(clone)
+    assert parent.options.model == "claude-opus-5-5"
+    assert parent.options.effort == "high"
+    assert clone.options.model == "claude-opus-5-5"
+    assert clone.options.effort == "high"
+    assert _runs(fake_openai) == []
+
+
+def test_codex_subscription_background_slot_routes_to_dedicated_model_and_effort(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_codex: FakeCodex
+) -> None:
+    with closing(connect()) as db:
+        model_keys.choose_subscription(db, "chatgpt", model="gpt-6.2-sol", now=NOW.timestamp())
+        model_keys.set_effort(db, "high", now=NOW.timestamp())
+        model_keys.save_background_subscription(
+            db, "chatgpt", "gpt-5.6-luna", effort="low", now=NOW.timestamp()
+        )
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Digest",
+            "instruction": "Check digest",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
+        },
+    )["routine"]
+    fake_codex.turn(
+        CodexStep(Call("UpdateRoutineProgress", {"action": "update", "quiet": True})),
+        CodexStep("Nothing changed."),
+    )
+    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
+    until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
+
+    bg_run = fake_codex.runs[-1]
+    assert bg_run.models is not None
+    assert bg_run.models["models"][0]["slug"] == "gpt-5.6-luna"
+    assert _codex_setting(bg_run.argv, "model") == '"gpt-5.6-luna"'
+    assert bg_run.models["models"][0]["default_reasoning_level"] == "low"
+    assert _codex_setting(bg_run.argv, "model_reasoning_effort") == '"low"'
+    assert _runs(fake_openai) == []
+
+
+def test_deepseek_and_kimi_own_keys_default_background_and_subagent_effort_to_low(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    from atlas import config
+    from atlas.harness.subagent_routing import TurnRouter
+    from atlas.store import sessions, tasks
+
+    del rpc, fake_openai
+    now = NOW.timestamp()
+    with closing(connect()) as db:
+        router = TurnRouter(
+            None,
+            language_model=config.language_model(),
+            profile="test",
+            database=db,
+            clock=lambda: NOW,
+        )
+
+        def _make_task(
+            sid: str,
+            trigger: str,
+            toolset: str,
+            *,
+            parent_id: str | None = None,
+            subagent_type: str | None = None,
+        ) -> tasks.Task:
+            sessions.create_session(
+                db, sid, source="chat" if trigger == "chat" else "job", model="gpt-6-luna", now=now
+            )
+            mid = sessions.add_message(db, sid, sessions.Message("user", "go"), now=now)
+            return tasks.begin(
+                db,
+                session_id=sid,
+                message_id=mid,
+                instruction="go",
+                trigger=trigger,
+                toolset=toolset,
+                owner="test",
+                now=now,
+                parent_id=parent_id,
+                subagent_type=subagent_type,
+            )
+
+        chat_task = _make_task("s-chat", "chat", "chat")
+        bg_task = _make_task("s-bg", "job", "routine")
+        worker_sub = _make_task(
+            "s-sub", "job", "child", parent_id=chat_task.id, subagent_type="executor"
+        )
+        bg_worker_sub = _make_task(
+            "s-bg-sub", "job", "child", parent_id=bg_task.id, subagent_type="executor"
+        )
+        clone_of_chat = _make_task(
+            "s-clone-chat", "job", "child", parent_id=chat_task.id, subagent_type="clone"
+        )
+        clone_of_bg = _make_task(
+            "s-clone-bg", "job", "child", parent_id=bg_task.id, subagent_type="clone"
+        )
+        model = config.language_model().model
+
+        for prov, model_name in (("deepseek", "deepseek-flash"), ("kimi", "kimi-k3.1-pro")):
+            model_keys.save(db, prov, model_name, SecretStr("sk-provider-key-12345678"), now=now)
+            assert router.effort_for(chat_task, model=model) == "high"
+            assert router.effort_for(bg_task, model=model) == "low"
+            assert router.effort_for(worker_sub, model=model) == "low"
+            assert router.effort_for(bg_worker_sub, model=model) == "low"
+            assert router.effort_for(clone_of_chat, model=model) == "high"
+            assert router.effort_for(clone_of_bg, model=model) == "low"
+
+        for prov, model_name in (("openai", "gpt-6-luna"), ("anthropic", "claude-sonnet-5-5")):
+            model_keys.save(db, prov, model_name, SecretStr("sk-provider-key-12345678"), now=now)
+            assert router.effort_for(chat_task, model=model) == "high"
+            assert router.effort_for(bg_task, model=model) == "medium"
+            assert router.effort_for(worker_sub, model=model) == "medium"
+            assert router.effort_for(bg_worker_sub, model=model) == "medium"
+            assert router.effort_for(clone_of_chat, model=model) == "high"
+            assert router.effort_for(clone_of_bg, model=model) == "medium"
+
+        model_keys.set_effort(db, "low", now=now)
+        assert router.effort_for(chat_task, model=model) == "low"
+        assert router.effort_for(clone_of_chat, model=model) == "low"
+        assert router.effort_for(bg_task, model=model) == "medium"
+        assert router.effort_for(worker_sub, model=model) == "medium"
+
+        model_keys.save_background_inherit(db, effort="high", now=now)
+        assert router.effort_for(bg_task, model=model) == "high"
+        assert router.effort_for(clone_of_bg, model=model) == "high"
+
+        model_keys.save_background_provider(
+            db,
+            model_keys.BackgroundProviderSpec(
+                "openai", "gpt-5.6-luna", SecretStr("sk-bg-key-12345678"), effort="low"
+            ),
+            now=now + 1,
+        )
+        model_keys.save_subagent_provider(
+            db,
+            model_keys.SubagentProviderSpec(
+                "anthropic", "claude-haiku-5-5", SecretStr("sk-sub-key-12345678"), effort="high"
+            ),
+            now=now + 2,
+        )
+        from atlas.harness.openai_transport import OpenAITransport
+
+        primary_transport = OpenAITransport(
+            None, model=model, profile="test", database=db, clock=lambda: NOW
+        )
+        bg_effort, bg_transport = router.route(
+            bg_task, model=model, transport_for=lambda _: primary_transport
+        )
+        sub_effort, sub_transport = router.route(
+            bg_worker_sub, model=model, transport_for=lambda _: primary_transport
+        )
+        assert bg_effort == "low"
+        assert bg_transport.uses_background_model() is True
+        assert sub_effort == "high"
+        assert sub_transport.uses_subagent_model() is True
+
+        model_keys.choose_subscription(db, "claude", model="claude-opus-5-5", now=now + 3)
+        model_keys.save_background_subscription(
+            db, "claude", "claude-sonnet-5-5", effort="low", now=now + 4
+        )
+        sub_bg_effort, sub_bg_transport = router.route(
+            bg_task, model=model, transport_for=lambda _: primary_transport
+        )
+        assert sub_bg_effort == "low"
+        assert sub_bg_transport is primary_transport
+        assert sub_bg_transport.uses_background_model() is False

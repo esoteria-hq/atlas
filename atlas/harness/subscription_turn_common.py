@@ -39,15 +39,33 @@ if TYPE_CHECKING:
 
 
 def chosen_subscription_model(run: RunContext, subscription: SubscriptionName) -> str | None:
-    if not run.tool_context.run.subagent:
+    run_info = run.tool_context.run
+    if not run_info.subagent:
         session = stored.find_session(run.connection, run.session_id)
         picked = run.model_override or (session.model_override if session is not None else None)
         # At one plan's limit the other carries the chat on, on a model of its own.
         if picked and subscription_choice.plan_of(picked) in (subscription, None):
             return picked
-    sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
-    if sub is not None and sub.mode == "subscription" and sub.subscription == subscription:
-        return sub.model
+        if run_info.trigger is not None and run_info.trigger not in {"chat", "compose"}:
+            bg = model_keys.saved_background_setting(run.connection)
+            if bg is not None and bg.mode == "subscription" and bg.subscription == subscription:
+                return bg.model
+    elif run_info.subagent_type == "clone":
+        task = run.tool_context.run_state.task
+        if task is not None:
+            root = tasks.root(run.connection, task)
+            root_session = stored.find_session(run.connection, root.session_id)
+            picked = root_session.model_override if root_session is not None else None
+            if picked and subscription_choice.plan_of(picked) in (subscription, None):
+                return picked
+        if run_info.root_trigger is not None and run_info.root_trigger not in {"chat", "compose"}:
+            bg = model_keys.saved_background_setting(run.connection)
+            if bg is not None and bg.mode == "subscription" and bg.subscription == subscription:
+                return bg.model
+    else:
+        sub = model_keys.saved_subagent(run.connection)
+        if sub is not None and sub.mode == "subscription" and sub.subscription == subscription:
+            return sub.model
     chosen_sub = waterfall_store.subscription_for(run.connection, subscription)
     return chosen_sub.model if chosen_sub else None
 

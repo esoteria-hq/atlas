@@ -28,7 +28,9 @@ class Efforts:
     # Short readings of the user's words: a routine sentence, a Compose app act, a draft revision.
     reading: Effort = "low"
     # Background runs (rounds, routines, wake-ups, tidy-up, card valuation, Rolodex readings).
-    background_run: Effort = "high"
+    background_run: Effort = "medium"
+    # Non-clone worker subagents.
+    subagent_run: Effort = "medium"
     # Compose over the user's screen or Atlas window.
     compose: Effort = "low"
     # Live chat status lines written by the side model.

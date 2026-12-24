@@ -89,9 +89,11 @@ def test_background_model_slot_saves_routes_separately_and_removes(
         },
     )
     assert saved["use"] == "claude-subscription"
+    assert saved["background"]["mode"] == "provider"
     assert saved["background"]["provider"] == "model-server"
     assert saved["background"]["model"] == "qwen3:8b"
     assert saved["background"]["address"] == "http://127.0.0.1:11434/v1"
+    assert saved["background"]["effort"] == "medium"
 
     with closing(connect()) as db:
         assert vault.holds_sealed(db) is True
@@ -107,7 +109,7 @@ def test_background_model_slot_saves_routes_separately_and_removes(
         assert frozen_prompt.prompt_size(db, kind_of("job", "routine")) == "slim"
 
     removed = rpc.call("model_key.remove_background")
-    assert removed["background"] is None
+    assert removed["background"] == {"mode": "inherit", "effort": "medium", "saved_at": None}
     assert removed["use"] == "claude-subscription"
 
 

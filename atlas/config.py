@@ -242,27 +242,43 @@ def _dollars(value: object) -> float | None:
     return None if value is None else float(cast(float, value))
 
 
+def _efforts_from(llm: dict[str, Any], model: str | None) -> Efforts:
+    defaults = _section(llm, "effort")
+    effort = (
+        {**defaults, **_section(_section(defaults, "models"), model)}
+        if model is not None
+        else defaults
+    )
+    return Efforts(
+        run=_effort(effort, "run"),
+        compression_summary=_effort(effort, "compression_summary"),
+        memory_upkeep=_effort(effort, "memory_upkeep"),
+        title=_effort(effort, "title"),
+        rolodex=_effort(effort, "rolodex"),
+        vision=_effort(effort, "vision"),
+        reading=_effort({"reading": "low", **effort}, "reading"),
+        background_run=_effort({"background_run": "medium", **effort}, "background_run"),
+        subagent_run=_effort({"subagent_run": "medium", **effort}, "subagent_run"),
+        compose=_effort({"compose": "low", **effort}, "compose"),
+        status_line=_effort({"status_line": "none", **effort}, "status_line"),
+    )
+
+
+def efforts_for(model: str | None = None) -> Efforts:
+    """The effort settings from models.yaml's `llm.effort`, applying any per-model override for
+    `model` when named, or the model-independent defaults when `model` is None."""
+    llm = _section(_load(paths.models_file()), "llm")
+    return _efforts_from(llm, model)
+
+
 def language_model() -> LanguageModelConfig:
     """The model, its effort per task and its compression threshold from models.yaml's `llm:`;
     a bad effort raises."""
     llm = _section(_load(paths.models_file()), "llm")
-    # Each task's effort, any of them overridden for the configured model under `models:`.
-    defaults = _section(llm, "effort")
-    effort = {**defaults, **_section(_section(defaults, "models"), str(llm["model"]))}
+    model = str(llm["model"])
     return LanguageModelConfig(
-        model=str(llm["model"]),
-        effort=Efforts(
-            run=_effort(effort, "run"),
-            compression_summary=_effort(effort, "compression_summary"),
-            memory_upkeep=_effort(effort, "memory_upkeep"),
-            title=_effort(effort, "title"),
-            rolodex=_effort(effort, "rolodex"),
-            vision=_effort(effort, "vision"),
-            reading=_effort({"reading": "low", **effort}, "reading"),
-            background_run=_effort({"background_run": "high", **effort}, "background_run"),
-            compose=_effort({"compose": "low", **effort}, "compose"),
-            status_line=_effort({"status_line": "none", **effort}, "status_line"),
-        ),
+        model=model,
+        effort=_efforts_from(llm, model),
         compress_at_tokens=_compress_at(llm),
         reasoning_summary=_reasoning_summary(llm.get("reasoning_summary", "none")),
     )

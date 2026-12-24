@@ -91,10 +91,9 @@ def _uses_subagent_provider(
     database: sqlite3.Connection,
     kind: RunKind,
     *,
-    users_own: bool | None,
     model: str | None = None,
 ) -> bool:
-    if not kind.subagent or users_own is False:
+    if not kind.subagent or kind.subagent_type == "clone":
         return False
     if model is not None and model != language_model().model:
         return False
@@ -117,8 +116,12 @@ def prompt_size(
     (`model_keys.prompt_size`): full on every API provider and subscription, slim on the user's
     own local model server so background runs and local subagents stay inside local context
     windows."""
-    if _uses_subagent_provider(database, kind, users_own=users_own, model=model):
-        return model_keys.prompt_size(database, subagent=True)
+    if kind.subagent and kind.subagent_type != "clone":
+        if _uses_subagent_provider(database, kind, model=model):
+            return model_keys.prompt_size(database, subagent=True)
+        sub = model_keys.saved_subagent(database)
+        if sub is not None and sub.mode == "subscription":
+            return "full"
     background = (not users_own) if users_own is not None else (not kind.users_chat)
     return model_keys.prompt_size(database, background=background)
 
