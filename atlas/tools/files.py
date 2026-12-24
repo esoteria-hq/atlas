@@ -368,11 +368,31 @@ def _version_conflict_error(conflict: _FileVersionConflict) -> str:
     )
 
 
+_GOOGLE_WORKSPACE_MIMES = frozenset(
+    {google_drive.GOOGLE_DOC, google_drive.GOOGLE_SHEET, google_drive.GOOGLE_SLIDES}
+)
+_WORKSPACE_REPLACE_REFUSAL = (
+    "Can't replace raw content on a Google Doc, Sheet, or Slides file with UploadFile."
+    " Edit it in place with RunGoogleMethod using the Docs, Sheets, or Slides tools instead."
+)
+
+
+def _workspace_replace_error(reach: Reach, remote: FileItem) -> str | None:
+    if reach.connection.provider == "google" and remote.mime_type in _GOOGLE_WORKSPACE_MIMES:
+        return tool_error(_WORKSPACE_REPLACE_REFUSAL)
+    return None
+
+
 async def _guard_file_version(
     context: ToolContext, reach: Reach, given: JsonObject, args: JsonObject
 ) -> tuple[FileItem | None, str | None]:
     expected = text(args, "expected_file_version")
     if expected is None:
+        explicit = text(args, "file_id")
+        if reach.connection.provider == "google" and explicit is not None:
+            remote = await remote_item(reach, explicit)
+            if (refused := _workspace_replace_error(reach, remote)) is not None:
+                return None, refused
         return None, None
     target_id = _target_file_id(context, args, given)
     if target_id is None:
@@ -384,6 +404,8 @@ async def _guard_file_version(
             ),
         )
     remote, conflict = await _check_file_version(reach, target_id, expected)
+    if (refused := _workspace_replace_error(reach, remote)) is not None:
+        return None, refused
     if conflict is not None:
         return None, _version_conflict_error(conflict)
     return remote, None
@@ -702,9 +724,13 @@ _READ_SCHEMA: JsonObject = schema_from_model(
 _SAVE_SCHEMA: JsonObject = schema_from_model(
     "Put a file into the user's Google Drive or OneDrive when they ask, as a new file, and give"
     f" its link: {file_sources.REACHABLE}, a file brought over from the user's Mac included."
-    " The first connected drive unless account names one. Returns the new file's name,"
-    " account and link. Not for sharing a file Atlas made with people (ShareFile) or saving"
-    " to the user's Mac (CopyFromCloudComputer).",
+    " The first connected drive unless account names one. Before uploading personal or travel"
+    " files, confirm whether to use a personal or company Drive account unless the user already"
+    " named one. Never delete or trash an original file as part of an edit: edit it in place or"
+    " edit a copy. Do not use UploadFile to replace raw content on a Google Doc, Sheet, or"
+    " Slides deck: edit it in place with RunGoogleMethod (Docs, Sheets, or Slides tools)."
+    " Returns the new file's name, account and link. Not for sharing a file Atlas made with"
+    " people (ShareFile) or saving to the user's Mac (CopyFromCloudComputer).",
     UploadFileParams,
 )
 _SAVE_SCHEMA["parameters"]["properties"]["from"] = {
