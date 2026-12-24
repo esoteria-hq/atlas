@@ -7,6 +7,7 @@ bridging, and remote execution over WS `/device` (`code_external_remote`)."""
 from __future__ import annotations
 
 import asyncio
+import getpass
 import os
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping
@@ -101,11 +102,22 @@ def _name_of(harness: str) -> str:
     return descriptor.name if descriptor is not None else harness
 
 
+_IDENTITY_ENV = ("USER", "LOGNAME", "SHELL", "SSH_AUTH_SOCK")
+_XDG_ENV = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
+
+
 def build_child_environment(extra_env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Build a secret-scrubbed environment from `paths.program_environment()` with `HOME` and
-    standard user bin directories prepended to `PATH`."""
-    env = paths.program_environment()
-    env["HOME"] = str(paths.expand_user_path("~"))
+    """Secret-scrubbed child env with `HOME`, user identity/XDG vars (for Keychain), and `PATH`."""
+    env = {
+        **paths.program_environment(),
+        **{k: v for k in (*_IDENTITY_ENV, *_XDG_ENV) if (v := os.environ.get(k))},
+        "HOME": str(paths.expand_user_path("~")),
+    }
+    if "USER" not in env or "LOGNAME" not in env:
+        with suppress(OSError, KeyError):
+            if user := getpass.getuser():
+                env.setdefault("USER", user)
+                env.setdefault("LOGNAME", user)
     extra_bins = [str(paths.expand_user_path(folder)) for folder in _USER_BIN_DIRS]
     existing = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
     env["PATH"] = os.pathsep.join(dict.fromkeys(part for part in (*extra_bins, *existing) if part))

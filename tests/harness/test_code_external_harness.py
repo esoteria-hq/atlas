@@ -137,6 +137,8 @@ def test_child_environment_scrubs_atlas_secrets_and_sets_home(
     assert "sk-secret-openai" not in env.values()
     assert "sk-secret-anthropic" not in env.values()
     assert env["HOME"]
+    assert env["USER"]
+    assert env["LOGNAME"]
     assert env["DISABLE_AUTOUPDATER"] == "1"
     assert str(Path("~/.local/bin").expanduser()) in env["PATH"].split(os.pathsep)
 
