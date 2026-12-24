@@ -15,7 +15,7 @@ Build the requested change with [poteto-mode](../poteto-mode/SKILL.md) and prove
    - Write the full case list before driving (happy paths plus empty, loading, error, reload/restart, cancel/Undo/`$V fault`, and narrow/theme cases).
    - Dispatch a fresh independent verifier subagent for non-trivial changes; single-file localized edits can verify directly.
    - Run `look.sh` across `Light,Dark,Obsidian` and capture before and after screenshots whenever `desktop/src/renderer/` changes (plus `$V record` for animations, timing, or multi-step flows).
-   - Open and inspect every saved PNG and extracted video keyframe yourself before calling verification passed; fix any defect found and re-verify.
+   - Open and inspect every saved PNG and `$V frames` contact sheet yourself before calling verification passed (plus `$V audio-check` for audio features); fix any defect found and re-verify.
 3. **Commit and stop.** Commit the verified work on the task branch and stop with a clean tree (keep `.verify/` evidence on disk; do not push or publish unless asked, or under `full-stop` or `full-send`).
 
 ## Reply

@@ -1,14 +1,20 @@
-"""verify-atlas's record and publish: a recording shows each frame until the window next changed,
-and publish takes only a run's evidence and shows a picture inline and a video as a link."""
+"""verify-atlas's record, media inspection, and publish: a recording shows each frame until the
+window next changed, frames and audio-check inspect saved media directly, and publish takes only
+a run's evidence and shows a picture inline and a video as a link."""
 
+import json
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
+DRIVER = ROOT / ".claude/skills/verify-atlas/atlas-verify.mjs"
+MEDIA = (ROOT / ".claude/skills/verify-atlas/media.mjs").as_uri()
 RECORD = (ROOT / ".claude/skills/verify-atlas/record.mjs").as_uri()
 PUBLISH = (ROOT / ".claude/skills/verify-atlas/publish.mjs").as_uri()
 
@@ -99,3 +105,247 @@ assert.deepEqual(readFrames({str(tmp_path)!r}).map((f) => f.file), ['f000000.jpg
 assert.deepEqual(readFrames({str(tmp_path / "missing")!r}), []);
 """)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_media_sampling_grid_and_volume_parsing() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{
+  defaultContactSheetPath,
+  gridDimensions,
+  parseVolumeDetect,
+  sampleIndices,
+  summarizeAudio,
+}} from {MEDIA!r};
+
+assert.deepEqual(sampleIndices(0, 9), []);
+assert.deepEqual(sampleIndices(1, 9), [0]);
+assert.deepEqual(sampleIndices(4, 9), [0, 1, 2, 3]);
+assert.deepEqual(sampleIndices(100, 5), [0, 25, 50, 74, 99]);
+assert.deepEqual(sampleIndices(50, 1), [0]);
+assert.equal(sampleIndices(500, 99).length, 16);
+
+assert.deepEqual(gridDimensions(1), {{ cols: 1, rows: 1 }});
+assert.deepEqual(gridDimensions(2), {{ cols: 2, rows: 1 }});
+assert.deepEqual(gridDimensions(4), {{ cols: 2, rows: 2 }});
+assert.deepEqual(gridDimensions(6), {{ cols: 3, rows: 2 }});
+assert.deepEqual(gridDimensions(9), {{ cols: 3, rows: 3 }});
+assert.deepEqual(gridDimensions(6, 2), {{ cols: 2, rows: 3 }});
+
+assert.equal(defaultContactSheetPath('/tmp/home/flow.mp4'), '/tmp/home/flow-frames.png');
+assert.equal(defaultContactSheetPath('/tmp/home/flow.gif'), '/tmp/home/flow-frames.png');
+
+assert.deepEqual(
+  parseVolumeDetect(
+    '[Parsed_volumedetect_0] mean_volume: -18.4 dB\\n'
+    + '[Parsed_volumedetect_0] max_volume: -2.1 dB\\n',
+  ),
+  {{ meanVolumeDb: -18.4, maxVolumeDb: -2.1 }},
+);
+assert.deepEqual(
+  parseVolumeDetect('mean_volume: -inf dB\\nmax_volume: -91.0 dB\\n'),
+  {{ meanVolumeDb: null, maxVolumeDb: -91.0 }},
+);
+assert.deepEqual(parseVolumeDetect('nothing here'), {{ meanVolumeDb: null, maxVolumeDb: null }});
+
+const probe = {{
+  format: {{ format_name: 'wav', duration: '1.50' }},
+  streams: [{{ codec_name: 'pcm_s16le', channels: 2, sample_rate: '44100', duration: '1.50' }}],
+}};
+const loud = summarizeAudio(probe, 'mean_volume: -14.2 dB\\nmax_volume: -0.0 dB\\n', 'call.wav');
+assert.deepEqual(loud, {{
+  path: 'call.wav',
+  format: 'wav',
+  codec: 'pcm_s16le',
+  durationSeconds: 1.5,
+  channels: 2,
+  sampleRate: 44100,
+  meanVolumeDb: -14.2,
+  maxVolumeDb: 0,
+  silent: false,
+  clipped: true,
+}});
+const quiet = summarizeAudio(probe, 'mean_volume: -91.0 dB\\nmax_volume: -91.0 dB\\n', 'quiet.wav');
+assert.equal(quiet.silent, true);
+assert.equal(quiet.clipped, false);
+assert.throws(() => summarizeAudio({{ streams: [] }}, '', 'video.mp4'), /no audio stream/);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def _run_driver(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["node", str(DRIVER), *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    )
+
+
+def _require_ffmpeg() -> None:
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        pytest.skip("ffmpeg and ffprobe are required for end-to-end media tests")
+
+
+def test_frames_command_builds_contact_sheet_for_mp4_gif_and_single_frame(tmp_path: Path) -> None:
+    _require_ffmpeg()
+    mp4 = tmp_path / "flow.mp4"
+    gif = tmp_path / "flow.gif"
+    single = tmp_path / "one.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=320x180:rate=10:duration=2",
+            "-pix_fmt",
+            "yuv420p",
+            str(mp4),
+        ],
+        check=True,
+        timeout=HANG_GUARD,
+    )
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp4), "-vf", "fps=5", str(gif)],
+        check=True,
+        timeout=HANG_GUARD,
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=blue:s=320x180:d=0.1",
+            "-frames:v",
+            "1",
+            "-pix_fmt",
+            "yuv420p",
+            str(single),
+        ],
+        check=True,
+        timeout=HANG_GUARD,
+    )
+
+    mp4_res = _run_driver("frames", str(mp4), "--count", "6")
+    assert mp4_res.returncode == 0, mp4_res.stderr
+    mp4_sheet = tmp_path / "flow-frames.png"
+    assert mp4_sheet.is_file()
+    assert "6 frames (3x2)" in mp4_res.stdout
+
+    custom_out = tmp_path / "gif-grid.png"
+    gif_res = _run_driver("frames", str(gif), "--count", "4", "--out", str(custom_out))
+    assert gif_res.returncode == 0, gif_res.stderr
+    assert custom_out.is_file()
+    assert "4 frames (2x2)" in gif_res.stdout
+
+    one_res = _run_driver("frames", str(single))
+    assert one_res.returncode == 0, one_res.stderr
+    one_sheet = tmp_path / "one-frames.png"
+    assert one_sheet.is_file()
+    assert "1 frame (1x1)" in one_res.stdout
+
+    missing = _run_driver("frames", str(tmp_path / "missing.mp4"))
+    assert missing.returncode != 0
+    assert "doesn't exist" in missing.stderr
+
+    wrong_ext = tmp_path / "note.txt"
+    wrong_ext.write_text("hello")
+    bad = _run_driver("frames", str(wrong_ext))
+    assert bad.returncode != 0
+    assert "isn't a video" in bad.stderr
+
+    bad_count = _run_driver("frames", str(mp4), "--count", "0")
+    assert bad_count.returncode != 0
+    assert "--count needs a positive whole number" in bad_count.stderr
+
+
+def test_audio_check_command_reports_tone_silence_and_rejects_video_without_audio(
+    tmp_path: Path,
+) -> None:
+    _require_ffmpeg()
+    tone = tmp_path / "tone.wav"
+    silent = tmp_path / "silent.wav"
+    video_only = tmp_path / "mute.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=44100:duration=1",
+            "-ac",
+            "2",
+            str(tone),
+        ],
+        check=True,
+        timeout=HANG_GUARD,
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-t",
+            "1",
+            str(silent),
+        ],
+        check=True,
+        timeout=HANG_GUARD,
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=160x120:d=0.5",
+            "-pix_fmt",
+            "yuv420p",
+            str(video_only),
+        ],
+        check=True,
+        timeout=HANG_GUARD,
+    )
+
+    tone_res = _run_driver("audio-check", str(tone))
+    assert tone_res.returncode == 0, tone_res.stderr
+    tone_data = json.loads(tone_res.stdout)
+    assert tone_data["channels"] == 2
+    assert tone_data["sampleRate"] == 44100
+    assert tone_data["durationSeconds"] == pytest.approx(1.0, abs=0.1)
+    assert tone_data["silent"] is False
+    assert tone_data["maxVolumeDb"] > -30
+
+    silent_res = _run_driver("audio-check", str(silent))
+    assert silent_res.returncode == 0, silent_res.stderr
+    silent_data = json.loads(silent_res.stdout)
+    assert silent_data["channels"] == 1
+    assert silent_data["silent"] is True
+
+    mute_res = _run_driver("audio-check", str(video_only))
+    assert mute_res.returncode != 0
+    assert "no audio stream" in mute_res.stderr
+
+    missing = _run_driver("audio-check", str(tmp_path / "missing.wav"))
+    assert missing.returncode != 0
+    assert "doesn't exist" in missing.stderr

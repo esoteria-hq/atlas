@@ -193,9 +193,10 @@ on screen and in the engine via read-only `rpc` or profile reads.
   change. Add a recording (`$V record`) when pictures cannot show an animation, a timing, or a
   multi-step flow.
 - **Inspect every capture before citing it.** Open and inspect every saved PNG (`screenshot`,
-  `look.sh`, before and after) directly for layout, text, contrast, and state, and extract and
-  inspect timestamped PNG frames from every `.mp4` or `.gif` recording per `verify-atlas`, Evidence.
-  A capture you did not open and inspect is not proof.
+  `look.sh`, before and after) directly for layout, text, contrast, and state. For any `.mp4` or
+  `.gif` recording, run `$V frames <clip>` and inspect the contact-sheet PNG (`verify-atlas`,
+  Evidence). For audio evidence, run `$V audio-check <audio>` alongside transcript readback. A
+  capture you did not open and inspect is not proof.
 - When preparing a PR (`full-stop`, `full-send`, or when asked to open a PR), run `verify-atlas
   publish` before any cleanup deletes the run so the PR's `## Before and after` links survive
   (`verify-atlas`, Evidence). When stopping on a local branch without a PR, keep the run's
