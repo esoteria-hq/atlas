@@ -10,15 +10,20 @@ Build the requested change with [poteto-mode](../poteto-mode/SKILL.md) and prove
 
 ## Workflow
 
-1. **Run poteto-mode.** Read `.claude/skills/poteto-mode/SKILL.md` and follow the playbook that fits the task (`feature.md`, `bug-fix.md`, `refactoring.md`, or `perf-issue.md`) through its implementation and local checks (`scripts/check changed`). Work on a branch of its own, never `main`.
-2. **Prove it in the real app.** Read `.claude/skills/verify-atlas/SKILL.md` and drive every case the request names in the built Atlas app, using `infra/verify-linux/verify` for scripted fixtures and the Mac for live-model or Mac-only cases. Capture before and after screenshots for any screen change and confirm side effects with read-only `rpc` or profile reads. Any failure found while driving returns to the fix step before continuing.
-3. **Commit and stop.** Commit the verified work on the task branch and stop with a clean tree. Leave pushing, opening a PR, and merging to the developer, or to `full-stop` or `full-send` when asked.
+1. **Run poteto-mode.** Read `.claude/skills/poteto-mode/SKILL.md` and follow the playbook that fits the task (`feature.md`, `bug-fix.md`, `refactoring.md`, or `perf-issue.md`) on a branch of its own, never `main`, through its implementation, local checks (`scripts/check changed`), and Proof in Atlas.
+2. **Prove it in the real app.** Follow `poteto-mode`'s Proof in Atlas and `.claude/skills/verify-atlas/SKILL.md` in full:
+   - Write the full case list before driving (happy paths plus empty, loading, error, reload/restart, cancel/Undo/`$V fault`, and narrow/theme cases).
+   - Dispatch a fresh independent verifier subagent for non-trivial changes; single-file localized edits can verify directly.
+   - Run `look.sh` across `Light,Dark,Obsidian` and capture before and after screenshots whenever `desktop/src/renderer/` changes (plus `$V record` for animations, timing, or multi-step flows).
+   - Open and inspect every saved PNG and extracted video keyframe yourself before calling verification passed; fix any defect found and re-verify.
+3. **Commit and stop.** Commit the verified work on the task branch and stop with a clean tree (keep `.verify/` evidence on disk; do not push or publish unless asked, or under `full-stop` or `full-send`).
 
 ## Reply
 
-Report the outcome with evidence:
+Report the outcome with evidence (including the playbook's required sections):
 
 - What changed for the user and which playbook ran.
-- The local checks that ran (`scripts/check changed` and any desktop or cloud-computer check).
-- The `verify-atlas` run id, fixture or live mode, each case driven, and evidence paths (or the concrete reason a case could not be driven).
+- The local checks that ran (`scripts/check changed`, any desktop or cloud-computer check, and `look.sh` if UI changed).
+- Whether an independent verifier subagent ran, or why the change was a single-file localized edit.
+- The `verify-atlas` run id, fixture or live mode, every happy path and edge case outcome (driven with evidence, `n/a: <reason>`, or unverified/failed with its concrete precondition), evidence paths, and what you observed when inspecting the screenshots or extracted video frames.
 - What is done and what is left to do.
