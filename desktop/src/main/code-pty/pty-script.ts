@@ -275,9 +275,8 @@ export function buildPtyEnv(
   home: string,
 ): Record<string, string | undefined> {
   const merged = withFullPath(baseEnv, home);
-  const { ELECTRON_RUN_AS_NODE: _ignored, ...rest } = merged;
   return {
-    ...rest,
+    ...merged,
     TERM: "xterm-256color",
     COLORTERM: "truecolor",
     TERM_PROGRAM: "Atlas",

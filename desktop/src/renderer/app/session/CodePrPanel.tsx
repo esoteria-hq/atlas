@@ -496,7 +496,7 @@ const CHECK_ICON = {
   pass: ["check", "text-ink"],
   fail: ["alert", "text-ink"],
   pending: ["clock", "text-ink-3"],
-  neutral: ["minus", "text-ink-4"],
+  neutral: ["minus", "text-ink-3"],
 } as const;
 
 function CheckIcon({ state }: { state: CodePrCheckBucket }) {

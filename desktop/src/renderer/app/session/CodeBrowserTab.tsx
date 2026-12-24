@@ -620,7 +620,7 @@ function CodeBrowserSession({
         {loadedUrl ? (
           bridge ? (
             <div className="flex h-full w-full items-center justify-center text-meta text-ink-3">
-              {loading ? "Loading preview..." : ""}
+              {loading ? "Loading preview…" : ""}
             </div>
           ) : (
             <iframe

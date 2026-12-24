@@ -472,7 +472,7 @@ class CodeSubscriptionCapability(BaseModel):
     external_harness: str
     cooling_down: bool = False
     resets_at: float | None = None
-    active_fallback: Literal["claude", "chatgpt"] | None = None
+    active_fallback: CodeSubscriptionPlan | None = None
 
 
 class CodeSessionModelsResult(BaseModel):

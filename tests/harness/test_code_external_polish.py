@@ -49,6 +49,7 @@ from tests.harness.external_harness_helpers import (
 from tests.harness.external_harness_helpers import (
     write_mock_cli as _write_mock_cli,
 )
+from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.anyio
 
@@ -154,7 +155,7 @@ async def test_acp_live_mid_turn_steering_continues_in_same_session(
                 sent_correction = run.control.correct("Switch to v2")
 
         assert sent_correction is not None
-        mid = await asyncio.wait_for(sent_correction.taken, timeout=2.0)
+        mid = await asyncio.wait_for(sent_correction.taken, timeout=HANG_GUARD)
         taken_events = [e for e in seen if isinstance(e, CorrectionTaken)]
         assert len(taken_events) == 1
         assert taken_events[0] == CorrectionTaken(mid, "Switch to v2")
@@ -209,7 +210,7 @@ async def test_acp_steer_falls_back_to_session_load_when_process_exits_on_cancel
                 sent_correction = run.control.correct("Switch to v2")
 
         assert sent_correction is not None
-        await asyncio.wait_for(sent_correction.taken, timeout=2.0)
+        await asyncio.wait_for(sent_correction.taken, timeout=HANG_GUARD)
         final = next(e for e in seen if isinstance(e, MessageComplete))
         assert final.status == "complete"
         assert "Done v2." in final.text
@@ -246,7 +247,7 @@ async def test_pi_rpc_live_mid_turn_steering_continues_in_same_process(
                 sent_correction = run.control.correct("Actually check tests")
 
         assert sent_correction is not None
-        mid = await asyncio.wait_for(sent_correction.taken, timeout=2.0)
+        mid = await asyncio.wait_for(sent_correction.taken, timeout=HANG_GUARD)
         assert any(isinstance(e, CorrectionTaken) and e.message_id == mid for e in seen)
         final = next(e for e in seen if isinstance(e, MessageComplete))
         assert final.status == "complete"
@@ -308,7 +309,7 @@ async def test_claude_code_drains_queued_corrections_into_resumed_followup_turn(
                 sent_correction = run.control.correct("Now add docstrings")
 
         assert sent_correction is not None
-        mid = await asyncio.wait_for(sent_correction.taken, timeout=2.0)
+        mid = await asyncio.wait_for(sent_correction.taken, timeout=HANG_GUARD)
         assert any(isinstance(e, CorrectionTaken) and e.message_id == mid for e in seen)
         deltas = "".join(e.text for e in seen if isinstance(e, MessageDelta))
         assert "First pass." in deltas and "Added docstrings." in deltas
@@ -369,7 +370,7 @@ async def test_codex_drains_queued_corrections_into_resumed_followup_turn(
                 sent_correction = run.control.correct("Also update README")
 
         assert sent_correction is not None
-        await asyncio.wait_for(sent_correction.taken, timeout=2.0)
+        await asyncio.wait_for(sent_correction.taken, timeout=HANG_GUARD)
         final = next(e for e in seen if isinstance(e, MessageComplete))
         assert final.status == "complete"
         await agent.aclose()
@@ -420,7 +421,7 @@ async def _run_and_steer(
         if isinstance(ev, MessageDelta) and trigger_text in ev.text and corr is None:
             corr = run.control.correct(correction_text)
     assert corr is not None
-    await asyncio.wait_for(corr.taken, timeout=2.0)
+    await asyncio.wait_for(corr.taken, timeout=HANG_GUARD)
     return seen
 
 

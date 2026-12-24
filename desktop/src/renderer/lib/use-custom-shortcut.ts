@@ -342,13 +342,13 @@ export function useCodeShortcuts(handlers: CodeShortcutHandlers, enabled: boolea
         if (!handler || !matchesShortcut(event, bindings[action], mac)) continue;
         if (handler()) {
           event.preventDefault();
-          event.stopImmediatePropagation();
+          event.stopPropagation();
         }
         return;
       }
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [enabled]);
 }
 
@@ -368,7 +368,7 @@ export function useShortcutCapture(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || MODIFIER_KEYS.has(event.key.toLowerCase())) return;
       event.preventDefault();
-      event.stopImmediatePropagation();
+      event.stopPropagation();
       if (event.key === "Escape") {
         latest.current.onCancel();
         return;

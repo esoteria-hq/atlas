@@ -783,11 +783,10 @@ register(
     schema_from_model(
         "Inspect workspace AST and symbol structure without reading entire files. Use "
         "`action='outline'` with `path` to list classes, functions, methods, interfaces, types, "
-        "enums, and exported constants with line ranges and signatures; `action='find'` with "
-        "`query` to locate symbol definitions ranked by match quality; or `action='references'` "
-        "with `query` to find whole-word symbol references across the workspace. Prefer this over "
-        "reading huge files or grepping blindly for definitions. Strictly read-only and bounded "
-        "to the active workspace.",
+        "enums, and constants; `action='find'` with `query` to locate definitions; or "
+        "`action='references'` with `query` to find whole-word references. Returns matching "
+        "symbol names, kinds, file paths, line ranges, and signatures. Prefer this over reading "
+        "huge files or grepping blindly for definitions. Strictly read-only inside the workspace.",
         CodeSymbolsToolParams,
     ),
     code_symbols,

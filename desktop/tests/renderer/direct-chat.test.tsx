@@ -734,7 +734,7 @@ describe("direct chat", () => {
         name: "Code",
       }),
     );
-    await user.click(await screen.findByRole("button", { name: /Fix test/ }));
+    await user.click(await screen.findByRole("button", { name: "Fix test" }));
     const codeBox = await screen.findByRole("textbox", { name: "Message Atlas" });
     await waitFor(() =>
       expect(codeBox.closest("form")).toHaveAttribute("data-composer-layout", "two-row"),

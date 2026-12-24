@@ -96,45 +96,50 @@ afterEach(() => {
   }
 });
 
+const itPosix = process.platform === "win32" ? it.skip : it;
+
 describe("CodePtyManager", () => {
-  it("spawns a real TTY in cwd with xterm-256color, streams output, resizes, handles Ctrl-C, and reports exit code", async () => {
-    const cwd = makeTempDir();
-    const { manager, waitForOutput, waitForExit } = createManager();
+  itPosix(
+    "spawns a real TTY in cwd with xterm-256color, streams output, resizes, handles Ctrl-C, and reports exit code",
+    async () => {
+      const cwd = makeTempDir();
+      const { manager, waitForOutput, waitForExit } = createManager();
 
-    const created = await manager.create(1, { cwd, cols: 90, rows: 28 });
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-    expect(created.cwd).toBe(cwd);
-    expect(created.pid).toBeGreaterThan(0);
+      const created = await manager.create(1, { cwd, cols: 90, rows: 28 });
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+      expect(created.cwd).toBe(cwd);
+      expect(created.pid).toBeGreaterThan(0);
 
-    manager.write(
-      1,
-      created.ptyId,
-      'printf "TTY:%s TERM:%s PWD:%s\\n" "$([ -t 0 ] && echo yes || echo no)" "$TERM" "$(pwd)"\n',
-    );
-    const info = await waitForOutput(created.ptyId, `PWD:${cwd}`);
-    expect(info).toContain("TTY:yes");
-    expect(info).toContain("TERM:xterm-256color");
+      manager.write(
+        1,
+        created.ptyId,
+        'printf "TTY:%s TERM:%s PWD:%s\\n" "$([ -t 0 ] && echo yes || echo no)" "$TERM" "$(pwd)"\n',
+      );
+      const info = await waitForOutput(created.ptyId, `PWD:${cwd}`);
+      expect(info).toContain("TTY:yes");
+      expect(info).toContain("TERM:xterm-256color");
 
-    manager.resize(1, created.ptyId, 117, 39);
-    manager.write(1, created.ptyId, 'sleep 0.05; printf "SIZE:%s\\n" "$(stty size)"\n');
-    await waitForOutput(created.ptyId, "SIZE:39 117");
+      manager.resize(1, created.ptyId, 117, 39);
+      manager.write(1, created.ptyId, 'sleep 0.05; printf "SIZE:%s\\n" "$(stty size)"\n');
+      await waitForOutput(created.ptyId, "SIZE:39 117");
 
-    manager.write(1, created.ptyId, 'sleep 30; printf "SHOULD_%s_FINISH\\n" "NOT"\n');
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    manager.write(1, created.ptyId, "\x03");
-    manager.write(1, created.ptyId, 'printf "AFTER_%s\\n" "CTRL_C"\n');
-    const afterInterrupt = await waitForOutput(created.ptyId, "AFTER_CTRL_C");
-    expect(afterInterrupt).toContain("^C");
-    expect(afterInterrupt).not.toContain("SHOULD_NOT_FINISH");
+      manager.write(1, created.ptyId, 'sleep 30; printf "SHOULD_%s_FINISH\\n" "NOT"\n');
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      manager.write(1, created.ptyId, "\x03");
+      manager.write(1, created.ptyId, 'printf "AFTER_%s\\n" "CTRL_C"\n');
+      const afterInterrupt = await waitForOutput(created.ptyId, "AFTER_CTRL_C");
+      expect(afterInterrupt).toContain("^C");
+      expect(afterInterrupt).not.toContain("SHOULD_NOT_FINISH");
 
-    manager.write(1, created.ptyId, "exit 7\n");
-    const exit = await waitForExit(created.ptyId);
-    expect(exit.exitCode).toBe(7);
-    expect(manager.activeCount()).toBe(0);
-  });
+      manager.write(1, created.ptyId, "exit 7\n");
+      const exit = await waitForExit(created.ptyId);
+      expect(exit.exitCode).toBe(7);
+      expect(manager.activeCount()).toBe(0);
+    },
+  );
 
-  it("isolates sessions by ownerId and cleans up on kill and killOwner", async () => {
+  itPosix("isolates sessions by ownerId and cleans up on kill and killOwner", async () => {
     const cwd = makeTempDir();
     const { manager, waitForOutput, waitForExit } = createManager();
 
@@ -155,7 +160,7 @@ describe("CodePtyManager", () => {
     expect(manager.activeCount()).toBe(0);
   });
 
-  it("enforces maxSessions and falls back to home when cwd is empty", async () => {
+  itPosix("enforces maxSessions and falls back to home when cwd is empty", async () => {
     const home = makeTempDir();
     const { manager, waitForOutput } = createManager({ home, maxSessions: 1 });
 

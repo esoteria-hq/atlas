@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -86,7 +87,10 @@ class _FakeCardDesk:
 
 
 async def _approve_next_card(conn: Any, session_id: str, *, always: bool) -> str:
-    for _ in range(100):
+    from tests.waits import HANG_GUARD
+
+    deadline = time.monotonic() + HANG_GUARD
+    while time.monotonic() < deadline:
         pending = [c for c in approvals.cards_of_session(conn, session_id) if c.status == "pending"]
         if pending:
             card = pending[0]
@@ -206,7 +210,10 @@ async def test_acp_approval_stop_and_timeout_cleanup(
         run = agent.run("s-agy-stop", "Wait", trigger="chat", toolset="code", surface="code")
 
         async def _stop_on_card() -> str:
-            for _ in range(100):
+            from tests.waits import HANG_GUARD
+
+            deadline = time.monotonic() + HANG_GUARD
+            while time.monotonic() < deadline:
                 pending = [
                     c
                     for c in approvals.cards_of_session(conn, "s-agy-stop")

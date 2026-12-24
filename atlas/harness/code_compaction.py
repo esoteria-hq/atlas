@@ -123,7 +123,7 @@ class _PlanLike(Protocol):
     def revision(self) -> _RevisionLike | None: ...
 
 
-def is_code_session(connection: sqlite3.Connection, session_id: str) -> bool:
+def _is_code_session(connection: sqlite3.Connection, session_id: str) -> bool:
     """Whether `session_id` has an Atlas Code workspace binding."""
     return code_sessions.get(connection, session_id) is not None
 
@@ -383,7 +383,7 @@ def prompt_context(
     )
 
 
-def strip_coding_state(text: str) -> str:
+def _strip_coding_state(text: str) -> str:
     """Remove any embedded `<coding_session_state>` block so footers never duplicate."""
     return _STATE_BLOCK_RE.sub("", text).strip()
 
@@ -402,7 +402,7 @@ def coding_hint_for_plan(
     connection: sqlite3.Connection, session_id: str, plan: _PlanLike
 ) -> tuple[bool, str]:
     """Return `(is_code_session, prompt_hint)` for a compaction plan."""
-    if not is_code_session(connection, session_id):
+    if not _is_code_session(connection, session_id):
         return False, ""
     return True, prompt_context(connection, session_id, plan.compacted, _plan_context(plan))
 
@@ -420,7 +420,7 @@ def finalize_code_summary_for_plan(
     ctx = _plan_context(plan, archived_path=archived_path)
     updated = False
     if state := build_coding_state(connection, session_id, plan.compacted, ctx):
-        body = f"{strip_coding_state(body)}\n\n{state}"
+        body = f"{_strip_coding_state(body)}\n\n{state}"
         updated = True
     if archived := (
         ctx.archived_path

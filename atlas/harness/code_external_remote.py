@@ -393,7 +393,7 @@ def _poll_card_decision(
     return None
 
 
-async def resolve_acp_permission(
+async def _resolve_acp_permission(
     target: ApprovalTarget, event: PermissionRequestEvent
 ) -> acp.AcpPermissionDecision:
     """Create an Atlas approval card for `event` and wait for Allow/Always/Deny/Stop/timeout."""
@@ -435,7 +435,7 @@ async def answer_acp_permission(
 ) -> None:
     """Resolve `event` interactively and send its ACP JSON-RPC response over `write_json`."""
     try:
-        decision = await resolve_acp_permission(target, event)
+        decision = await _resolve_acp_permission(target, event)
     except CallCancelled:
         await write_json(acp.acp_permission_response(event.request_id, event.options, "cancelled"))
         raise

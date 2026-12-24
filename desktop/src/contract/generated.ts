@@ -4241,7 +4241,7 @@ export interface CodeSubscriptionCapability {
   external_harness: string;
   cooling_down?: boolean;
   resets_at?: number | null;
-  active_fallback?: "claude" | "chatgpt" | null;
+  active_fallback?: CodeSubscriptionPlan | null;
 }
 
 /**

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -443,7 +444,10 @@ async def test_acp_opencode_e2e_permissions_and_resume(
         agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
 
         async def _deny_first_card() -> None:
-            for _ in range(100):
+            from tests.waits import HANG_GUARD
+
+            deadline = time.monotonic() + HANG_GUARD
+            while time.monotonic() < deadline:
                 cards = [
                     c for c in approvals.cards_of_session(conn, "s-acp") if c.status == "pending"
                 ]

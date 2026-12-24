@@ -104,7 +104,7 @@ def _parse_option_kind(raw: str) -> AcpPermissionKind:
     return "other"
 
 
-def parse_acp_options(params: JsonObject | None) -> tuple[AcpPermissionOption, ...]:
+def _parse_acp_options(params: JsonObject | None) -> tuple[AcpPermissionOption, ...]:
     raw_opts = as_list(params.get("options")) if params else []
     parsed: list[AcpPermissionOption] = []
     for raw in raw_opts:
@@ -247,7 +247,7 @@ def acp_permission_action(
 ) -> tuple[JsonObject | None, tuple[AcpPermissionOption, ...], JsonObject | None]:
     """Return `(immediate_response, options, tool_call)` for a `session/request_permission` call."""
     params = as_dict(raw_params)
-    options = parse_acp_options(params)
+    options = _parse_acp_options(params)
     if not options:
         return acp_permission_response(req_id, (), "cancelled"), (), None
     if mode == "auto":
