@@ -160,7 +160,9 @@ def test_coding_count_tracks_running_and_at_work_waiting_over_rpcs(rpc: Rpc) -> 
         assert view["working"] is True
 
     with closing(db.connect()) as database:
-        tasks.finish(database, running_task, "waiting", wait_reason="command", now=NOW + 20)
+        tasks.finish(
+            database, running_task, "waiting", wait_reason="background-command", now=NOW + 20
+        )
 
     from_list, from_get = _teammate_views(rpc, bot["id"])
     for view in (from_list, from_get):

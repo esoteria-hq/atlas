@@ -178,6 +178,7 @@ READS = frozenset(
         "teaching.get",
         "teaching.list",
         "teammate.attention",
+        "teammate.code_sessions",
         "teammate.get",
         "teammate.list",
         "teammate.memories",

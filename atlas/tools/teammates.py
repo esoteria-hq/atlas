@@ -157,111 +157,85 @@ class SendToTeammateParams(BaseModel):
 class AtlasCodeParams(BaseModel):
     action: Literal["repos", "launch", "reply", "list", "get", "stop"] = Field(
         description=(
-            "What to do: repos (discover local and recently used git repositories), "
-            "launch (spawn a new Atlas Code session with your full instructions; wakes you "
-            "automatically when finished), reply (send follow-up instructions to an existing "
-            "Atlas Code session, keeping its workspace and context), list (list Atlas Code "
-            "sessions), get (inspect current status, last summary, and git status without "
-            "interrupting), or stop (cancel an active run)."
+            "repos (find repos), launch (start async session; wakes on end), "
+            "reply (follow up), list, get (inspect status), or stop."
         ),
     )
     workspace_root: str | None = Field(
         default=None,
         min_length=1,
-        description="Required for launch: path to the git repository or workspace folder.",
+        description="Launch: project folder path.",
     )
     device_id: str | None = Field(
         default=None,
         min_length=1,
         max_length=120,
-        description=(
-            "Optional connected desktop device id when the workspace lives on another machine."
-        ),
+        description="Optional remote desktop device id.",
     )
     prompt: str | None = Field(
         default=None,
         min_length=1,
         max_length=24000,
-        description=(
-            "Required for launch and reply: self-contained, outcome-first coding instructions "
-            "(goal, context, constraints, acceptance criteria, and how to verify)."
-        ),
+        description="Launch/reply: outcome-first instructions and verification criteria.",
     )
     title: str | None = Field(
         default=None,
         max_length=120,
-        description="Optional short title shown in the Code bar for a launched session.",
+        description="Optional short Code bar title.",
     )
     code_session_id: str | None = Field(
         default=None,
         min_length=1,
         max_length=120,
-        description="Required for reply, get, and stop: the Atlas Code session id.",
+        description="Reply/get/stop: Atlas Code session id.",
     )
     approval_mode: Literal["plan", "ask", "auto"] | None = Field(
         default=None,
-        description=(
-            "Optional for launch: 'auto' (default for delegated coding so routine workspace edits "
-            "run autonomously), 'plan' (read-only investigation), or 'ask' (prompt on mutations)."
-        ),
+        description="Launch: 'auto' (default), 'plan', or 'ask'.",
     )
     harness: str | None = Field(
         default=None,
         min_length=1,
         max_length=64,
-        description=(
-            "Optional coding harness id for launch (defaults to 'atlas', Atlas's own harness)."
-        ),
+        description="Launch: coding harness id (default 'atlas').",
     )
     model: str | None = Field(
         default=None,
         min_length=1,
         max_length=120,
-        description="Optional model override for launch, only when explicitly requested.",
+        description="Optional model override.",
     )
     create_worktree: bool = Field(
         default=False,
-        description=(
-            "Optional for launch: create an isolated sibling git worktree and branch under "
-            "`.atlas-worktrees` so coding work stays isolated from the main checkout."
-        ),
+        description="Launch: isolate work in a sibling `.atlas-worktrees` git worktree.",
     )
     worktree_name: str | None = Field(
         default=None,
         min_length=1,
         max_length=120,
-        description="Optional branch/worktree name for launch (implies create_worktree=true).",
+        description="Launch: branch/worktree name (implies create_worktree=true).",
     )
     auto_create_pr: bool = Field(
         default=False,
-        description=(
-            "Optional for launch: isolate work on a new branch/worktree and instruct Atlas Code "
-            "to commit, push, and open a draft pull request when done."
-        ),
+        description="Launch: isolate in a worktree and open a draft PR when done.",
     )
     mode: Literal["queue", "steer", "interrupt"] = Field(
         default="queue",
-        description=(
-            "For reply: 'queue' runs after the current turn, 'steer' injects mid-turn without "
-            "losing in-flight work, and 'interrupt' stops the active turn and starts fresh."
-        ),
+        description="Reply: 'queue', 'steer' (mid-turn), or 'interrupt'.",
     )
     scope: Literal["mine", "all"] = Field(
         default="mine",
-        description="For list: 'mine' (default) shows your coding sessions; 'all' shows every one.",
+        description="List: 'mine' or 'all'.",
     )
     confirm: bool = Field(
         default=False,
-        description=(
-            "Required true for reply or stop on an Atlas Code session you did not launch, "
-            "only when the user explicitly asked you to act on that session."
-        ),
+        description="Required true to reply/stop another owner's session.",
     )
     limit: int = Field(
         default=20,
         ge=1,
         le=100,
-        description="Maximum entries to return for repos or list.",
+        description="Max results for repos or list.",
     )
 
 
@@ -341,15 +315,9 @@ register(
 register(
     ATLAS_CODE,
     schema_from_model(
-        "Delegate repository coding work to Atlas's own coding harness (Atlas Code). "
-        "Spawns a dedicated Atlas Code session that runs asynchronously in the Code bar while "
-        "you stay free to keep talking to the user, and automatically wakes you with the final "
-        "report when it finishes so you can follow up or inform the user. "
-        "Not for quick non-coding questions, reading connected apps, or general subtasks "
-        "(use Task instead). "
-        "Hand off the problem and desired outcome, not line-by-line edits; never poll get. "
-        "Returns JSON with status, code_session_id, task_id, workspace details, or session "
-        "summaries.",
+        "Delegate repository coding to Atlas Code asynchronously in the Code bar; wakes you "
+        "automatically on completion (never poll get). Not for non-coding tasks (use Task). "
+        "Give an outcome-first brief, not line-by-line edits.",
         AtlasCodeParams,
     ),
     atlas_code,
