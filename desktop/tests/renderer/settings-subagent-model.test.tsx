@@ -26,9 +26,7 @@ describe("Settings › Models › Language › Subagents", () => {
     const subagents = within(await section.findByRole("region", { name: "Subagents" }));
 
     expect(subagents.getByText("Same as active model")).toBeVisible();
-    expect(
-      subagents.getByText("Use a faster or cheaper model for background helpers"),
-    ).toBeVisible();
+    expect(subagents.getByText("Subagents · Medium effort")).toBeVisible();
     expect(subagents.getByRole("button", { name: "Customize" })).toBeVisible();
   });
 
@@ -53,16 +51,16 @@ describe("Settings › Models › Language › Subagents", () => {
     expect(form.queryByLabelText(/key/i)).not.toBeInTheDocument();
 
     const effort = within(form.getByRole("radiogroup", { name: "Subagent reasoning effort" }));
-    expect(effort.getByRole("radio", { name: "Low" })).toHaveAttribute("aria-checked", "true");
+    expect(effort.getByRole("radio", { name: "Medium" })).toHaveAttribute("aria-checked", "true");
 
     await user.click(form.getByRole("button", { name: "Save subagent model" }));
     expect(await subagents.findByText("Claude subscription · claude-haiku-5-5")).toBeVisible();
-    expect(subagents.getByText("Subagents · Low effort")).toBeVisible();
+    expect(subagents.getByText("Subagents · Medium effort")).toBeVisible();
     expect(engine.modelKey.view.subagent).toMatchObject({
       mode: "subscription",
       subscription: "claude",
       model: "claude-haiku-5-5",
-      effort: "low",
+      effort: "medium",
     });
 
     await user.click(subagents.getByRole("button", { name: "Edit" }));
@@ -116,7 +114,7 @@ describe("Settings › Models › Language › Subagents", () => {
 
     await user.click(form.getByRole("button", { name: "Save subagent model" }));
     expect(await subagents.findByText("ChatGPT subscription · gpt-5.6-luna")).toBeVisible();
-    expect(subagents.getByText("Subagents · Low effort")).toBeVisible();
+    expect(subagents.getByText("Subagents · Medium effort")).toBeVisible();
 
     await user.click(subagents.getByRole("button", { name: "Edit" }));
     const editForm = within(subagents.getByRole("form", { name: "Subagent model" }));
@@ -163,7 +161,7 @@ describe("Settings › Models › Language › Subagents", () => {
     await user.click(saveButton);
 
     expect(await subagents.findByText("Anthropic · claude-haiku-5-5")).toBeVisible();
-    expect(subagents.getByText("Subagents · Low effort")).toBeVisible();
+    expect(subagents.getByText("Subagents · Medium effort")).toBeVisible();
     expect(engine.modelKey.subagentSaved).toBe(CLAUDE_KEY);
 
     await user.click(subagents.getByRole("button", { name: "Edit" }));
@@ -183,7 +181,7 @@ describe("Settings › Models › Language › Subagents", () => {
 
     await user.click(subagents.getByRole("button", { name: "Reset" }));
     expect(await subagents.findByText("Same as active model")).toBeVisible();
-    expect(engine.modelKey.view.subagent).toEqual({ mode: "inherit" });
+    expect(engine.modelKey.view.subagent).toEqual({ mode: "inherit", effort: "medium" });
   });
 
   it("supports a local model server with detected quick-pick and renders server notes", async () => {
@@ -211,7 +209,7 @@ describe("Settings › Models › Language › Subagents", () => {
     await user.click(form.getByRole("button", { name: "Save subagent model" }));
 
     expect(await subagents.findByText("Your model server · qwen3:8b")).toBeVisible();
-    expect(subagents.getByText("Subagents · Low effort · http://127.0.0.1:11434")).toBeVisible();
+    expect(subagents.getByText("Subagents · Medium effort · http://127.0.0.1:11434")).toBeVisible();
     expect(
       subagents.getByText(
         "qwen3:8b can't see images. Browser subagents stay on your main vision model.",

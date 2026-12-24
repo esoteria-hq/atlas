@@ -123,8 +123,9 @@ export function SubagentModelSection({
     setRemoving(false);
   };
 
+  const inheritEffort = shown.subagent?.effort ?? "medium";
   let title = "Same as active model";
-  let subtitle = "Use a faster or cheaper model for background helpers";
+  let subtitle = `Subagents · ${EFFORT_LABEL[inheritEffort]} effort`;
   if (sub) {
     const effortLabel = EFFORT_LABEL[sub.effort];
     if (sub.mode === "subscription") {
@@ -251,7 +252,9 @@ function SubagentForm({
         : "",
   );
   const [key, setKey] = useState("");
-  const [effort, setEffort] = useState<ReasoningEffort>(sub?.effort ?? "low");
+  const [effort, setEffort] = useState<ReasoningEffort>(
+    sub?.effort ?? shown.subagent?.effort ?? "medium",
+  );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [asked, setAsked] = useState<ModelsAsked>({ key: "", address, asked: 0 });

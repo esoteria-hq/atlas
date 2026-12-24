@@ -43,12 +43,13 @@ def test_card_valuation_defaults_on_for_own_key_and_subscription_and_toggles_via
         assert financial.valuation_enabled(database) is True
 
 
-def test_background_runs_default_to_high_effort_and_follow_chosen_effort(
+def test_background_runs_default_to_medium_effort_independent_of_chat_effort(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     efforts = config.language_model().effort
     assert efforts.run == "high"
-    assert efforts.background_run == "high"
+    assert efforts.background_run == "medium"
+    assert efforts.subagent_run == "medium"
     assert efforts.memory_upkeep == "low"
 
     fake_openai.reply("Hello from chat.")
@@ -74,9 +75,10 @@ def test_background_runs_default_to_high_effort_and_follow_chosen_effort(
     default_bg = next(
         body for body in fake_openai.requests[before_default_bg:] if not is_side_call(body)
     )
-    assert default_bg["reasoning"]["effort"] == "high"
+    assert default_bg["reasoning"]["effort"] == "medium"
 
-    rpc.call("model_key.set_effort", {"effort": "low"})
+    rpc.call("model_key.set_effort", {"effort": "high"})
+    rpc.call("model_key.save_background", {"mode": "inherit", "effort": "low"})
     before_low_bg = len(fake_openai.requests)
     fake_openai.reply(ToolCall("UpdateRoutineProgress", {"action": "update", "quiet": True}))
     fake_openai.reply("Nothing changed.")
@@ -84,6 +86,17 @@ def test_background_runs_default_to_high_effort_and_follow_chosen_effort(
     until(lambda: rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"] == "completed")
     low_bg = next(body for body in fake_openai.requests[before_low_bg:] if not is_side_call(body))
     assert low_bg["reasoning"]["effort"] == "low"
+
+
+def test_models_yaml_background_and_subagent_defaults_step_down_on_deepseek_and_kimi() -> None:
+    real_models = Path(__file__).resolve().parents[2] / "config" / "models.yaml"
+    raw = yaml.safe_load(real_models.read_text(encoding="utf-8"))
+    effort = raw["llm"]["effort"]
+    assert effort["background_run"] == "medium"
+    assert effort["subagent_run"] == "medium"
+    for model_name in ("deepseek-flash", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"):
+        assert effort["models"][model_name]["background_run"] == "low"
+        assert effort["models"][model_name]["subagent_run"] == "low"
 
 
 def test_cost_read_includes_recorded_token_totals(rpc: Rpc, fake_openai: FakeOpenAI) -> None:

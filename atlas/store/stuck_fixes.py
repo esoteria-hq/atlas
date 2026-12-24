@@ -39,6 +39,19 @@ def again(database: sqlite3.Connection, card_id: str, now: float) -> bool | None
         except ValueError:
             stuck_cards.release(database, next_checks.STUCK + key)
         return True
+    if kind == "open-item-stuck":
+        from atlas.store import next_checks, open_item_stuck
+
+        try:
+            next_checks.run_now(
+                database,
+                key,
+                "The user pressed Try again after repeated checks made no progress.",
+                now,
+            )
+        except ValueError:
+            open_item_stuck.release_for_item(database, key)
+        return True
     if kind == "promise":
         stuck_cards.release(database, "promise:" + key)
         return True

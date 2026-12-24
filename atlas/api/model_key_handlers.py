@@ -13,9 +13,13 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
-from atlas.api import data_recipients, model_key_fallback_handlers, subscription_programs
+from atlas.api import (
+    data_recipients,
+    model_key_fallback_handlers,
+    model_key_slot_views,
+    subscription_programs,
+)
 from atlas.api.contracts.model_key import (
-    BackgroundModelView,
     LocalModelServerView,
     ModelKeyGetParams,
     ModelKeyLeaveSubscriptionParams,
@@ -25,6 +29,7 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsParams,
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
+    ModelKeySaveBackgroundParams,
     ModelKeySaveParams,
     ModelKeySaveSubagentParams,
     ModelKeySetEffortParams,
@@ -36,10 +41,6 @@ from atlas.api.contracts.model_key import (
     ModelProviderName,
     ModelProviderView,
     ModelUse,
-    SubagentInheritView,
-    SubagentModelView,
-    SubagentProviderView,
-    SubagentSubscriptionView,
     SubscriptionView,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -132,11 +133,18 @@ def _kept_or_keyless(
             subagent=slot == "subagent",
         )
     except KeyRefused:
-        chosen = provider(provider_name) if slot == "subagent" else None
+        chosen = provider(provider_name) if slot in {"subagent", "background"} else None
         if chosen is not None and chosen.base_url is None and model_keys.takes(chosen):
-            sub, own = model_keys.saved_subagent(database), model_keys.saved(database)
-            saved_sub = sub is not None and sub.mode == "provider" and sub.provider == provider_name
-            if not saved_sub and not (own is not None and own.provider == provider_name):
+            own = model_keys.saved(database)
+            if slot == "subagent":
+                sub = model_keys.saved_subagent(database)
+                saved_slot = (
+                    sub is not None and sub.mode == "provider" and sub.provider == provider_name
+                )
+            else:
+                bg = model_keys.saved_background(database)
+                saved_slot = bg is not None and bg.provider == provider_name
+            if not saved_slot and not (own is not None and own.provider == provider_name):
                 return SecretStr("")
         raise
 
@@ -211,27 +219,73 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
     return view(connection)
 
 
-async def save_background(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKeyView:
-    """Check and save a dedicated model for background runs without changing the primary model
-    or active subscription."""
+def _save_background_subscription(
+    connection: RpcConnection, params: ModelKeySaveBackgroundParams, now: float
+) -> None:
+    on = subscription_choice.chosen(connection.database)
+    if on is None:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "Connect a Claude or ChatGPT subscription first, or choose an API provider for"
+            " background tasks.",
+        )
+    if params.subscription is not None and params.subscription != on:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            f"Background tasks can only use your active {on} subscription.",
+        )
+    if not params.model:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a model.")
+    try:
+        model_keys.save_background_subscription(
+            connection.database, on, params.model, effort=params.effort, now=now
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+
+
+async def _save_background_provider(
+    connection: RpcConnection, params: ModelKeySaveBackgroundParams, now: float
+) -> None:
+    if params.provider is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a provider for background tasks.")
+    if not params.model:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a model.")
     chosen, model, key, server = await _validated_save(
         connection,
         _SaveTarget(params.provider, params.model, params.key, params.address),
         slot="background",
     )
     try:
-        model_keys.save_background(
+        model_keys.save_background_provider(
             connection.database,
-            chosen.name,
-            model,
-            key,
-            now=connection.accounts.clock().timestamp(),
-            server=server,
+            model_keys.BackgroundProviderSpec(
+                chosen.name, model, key, effort=params.effort, server=server
+            ),
+            now=now,
         )
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+
+
+async def save_background(
+    connection: RpcConnection, params: ModelKeySaveBackgroundParams
+) -> ModelKeyView:
+    """Check and save a dedicated model and/or effort for background runs without changing the
+    primary chat model or active subscription."""
+    now = connection.accounts.clock().timestamp()
+    if params.mode == "inherit":
+        try:
+            model_keys.save_background_inherit(connection.database, effort=params.effort, now=now)
+        except KeyRefused as error:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    elif params.mode == "subscription":
+        _save_background_subscription(connection, params, now)
+    else:
+        await _save_background_provider(connection, params, now)
+    connection.agent.warm_chats.evict_all()
     return view(connection)
 
 
@@ -532,50 +586,12 @@ def view(connection: RpcConnection) -> ModelKeyView:
         ],
         subscription=_subscription(database),
         waterfall=model_key_fallback_handlers.waterfall_view(database, now=now),
-        background=_background(database),
-        subagent=_subagent(database),
+        background=model_key_slot_views.background_view(database),
+        subagent=model_key_slot_views.subagent_view(database),
         effort=model_keys.effort(database) or model_keys.default_effort(),
         recipients=data_recipients.recipients(
             database, on=on, atlas_key=connection.agent.atlas_key
         ),
-    )
-
-
-def _background(database: sqlite3.Connection) -> BackgroundModelView | None:
-    bg = model_keys.saved_background(database)
-    if bg is None:
-        return None
-    chosen = provider(bg.provider)
-    return BackgroundModelView(
-        provider=bg.provider,
-        model=bg.model,
-        saved_at=bg.saved_at,
-        refused=own_model.refused_words(chosen) if chosen and bg.refused_at else None,
-        address=bg.server.address if bg.server else None,
-        notes=model_server.notes(bg.model, bg.server) if bg.server else [],
-    )
-
-
-def _subagent(database: sqlite3.Connection) -> SubagentModelView:
-    sub = model_keys.saved_subagent(database)
-    if sub is None:
-        return SubagentInheritView()
-    if sub.mode == "subscription":
-        return SubagentSubscriptionView(
-            subscription=sub.subscription,
-            model=sub.model,
-            saved_at=sub.saved_at,
-            effort=sub.effort or "low",
-        )
-    chosen = provider(sub.provider)
-    return SubagentProviderView(
-        provider=sub.provider,
-        model=sub.model,
-        saved_at=sub.saved_at,
-        refused=own_model.refused_words(chosen) if chosen and sub.refused_at else None,
-        address=sub.server.address if sub.server else None,
-        notes=model_server.notes(sub.model, sub.server) if sub.server else [],
-        effort=sub.effort or "low",
     )
 
 

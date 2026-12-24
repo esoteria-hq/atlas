@@ -11795,6 +11795,8 @@ export type ModelUse =
 
 export type SubscriptionName = "claude" | "chatgpt";
 
+export type BackgroundModelMode = "inherit" | "subscription" | "provider";
+
 export type SubagentModelMode = "subscription" | "provider";
 
 export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
@@ -11861,25 +11863,44 @@ export interface SubscriptionView {
   model?: string | null;
 }
 
-/**
- * A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
- * keeping chat and background runs on separate models/providers. Never the key.
- */
-export interface BackgroundModelView {
+/** Background runs inherit the active primary model. */
+export interface BackgroundInheritView {
+  mode: "inherit";
+  effort: ReasoningEffort;
+  saved_at?: number | null;
+}
+
+/** Background runs use a dedicated model on the active Claude or ChatGPT subscription. */
+export interface BackgroundSubscriptionView {
+  mode: "subscription";
+  subscription: SubscriptionName;
+  model: string;
+  saved_at: number;
+  effort: ReasoningEffort;
+}
+
+/** Background runs use a dedicated API provider or local model server. Never the key. */
+export interface BackgroundProviderView {
+  mode: "provider";
   provider: ModelProviderName;
   model: string;
   saved_at: number;
-  refused: string | null;
-  address: string | null;
-  notes: string[];
+  refused?: string | null;
+  address?: string | null;
+  notes?: string[];
+  effort: ReasoningEffort;
 }
 
-/** Interactive subagents inherit the active primary model. */
+export type BackgroundModelView =
+  BackgroundInheritView | BackgroundSubscriptionView | BackgroundProviderView;
+
+/** Subagents inherit the active primary model. */
 export interface SubagentInheritView {
   mode: "inherit";
+  effort: ReasoningEffort;
 }
 
-/** Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription. */
+/** Subagents run a dedicated model on the active Claude or ChatGPT subscription. */
 export interface SubagentSubscriptionView {
   mode: "subscription";
   subscription: SubscriptionName;
@@ -11888,10 +11909,7 @@ export interface SubagentSubscriptionView {
   effort: ReasoningEffort;
 }
 
-/**
- * Interactive subagents run on a dedicated API provider or local model server. Never the
- * key.
- */
+/** Subagents run on a dedicated API provider or local model server. Never the key. */
 export interface SubagentProviderView {
   mode: "provider";
   provider: ModelProviderName;
@@ -11992,7 +12010,7 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   waterfall?: SubscriptionWaterfallView;
-  background?: BackgroundModelView | null;
+  background?: BackgroundModelView;
   subagent?: SubagentModelView;
   effort: ReasoningEffort;
   /**
@@ -12035,6 +12053,23 @@ export interface ModelKeySaveParams {
   key?: string | null;
   address?: string | null;
   keep_subscription?: boolean;
+}
+
+/**
+ * Save a dedicated model and/or reasoning effort for background runs: inherit the primary
+ * model with an explicit effort, run a dedicated model on the active Claude or ChatGPT
+ * subscription, or run on any API provider or local model server (reusing the saved primary or
+ * background key when `key` is null and the provider matches).
+ */
+export interface ModelKeySaveBackgroundParams {
+  request_key?: string | null;
+  mode?: BackgroundModelMode;
+  subscription?: SubscriptionName | null;
+  provider?: ModelProviderName | null;
+  model?: string | null;
+  key?: string | null;
+  address?: string | null;
+  effort?: ReasoningEffort | null;
 }
 
 /**
@@ -19845,7 +19880,7 @@ export interface RpcMethods {
    * Check and save a dedicated model for background runs (routines, wake-ups, hourly rounds, memory
    * upkeep) without changing the primary chat model or active subscription.
    */
-  "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  "model_key.save_background": { params: ModelKeySaveBackgroundParams; result: ModelKeyView };
   /**
    * Check and save a dedicated model and effort for interactive subagents: either a model on the
    * active Claude or ChatGPT subscription or any API provider or local model server, without

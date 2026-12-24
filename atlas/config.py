@@ -104,6 +104,7 @@ from atlas.model_settings import LanguageModelConfig as LanguageModelConfig
 from atlas.model_settings import ReasoningSummary as ReasoningSummary
 from atlas.model_settings import ReviewerModel as ReviewerModel
 from atlas.model_settings import effort as _effort
+from atlas.model_settings import efforts_from as _efforts_from
 from atlas.model_settings import reasoning_summary as _reasoning_summary
 from atlas.native_connectors import NATIVE_CONNECTORS
 from atlas.reading_settings import RolodexSettings as RolodexSettings
@@ -242,27 +243,19 @@ def _dollars(value: object) -> float | None:
     return None if value is None else float(cast(float, value))
 
 
+def efforts_for(model: str | None = None) -> Efforts:
+    """Efforts from models.yaml's `llm.effort`, applying any per-model override."""
+    return _efforts_from(_section(_section(_load(paths.models_file()), "llm"), "effort"), model)
+
+
 def language_model() -> LanguageModelConfig:
     """The model, its effort per task and its compression threshold from models.yaml's `llm:`;
     a bad effort raises."""
     llm = _section(_load(paths.models_file()), "llm")
-    # Each task's effort, any of them overridden for the configured model under `models:`.
-    defaults = _section(llm, "effort")
-    effort = {**defaults, **_section(_section(defaults, "models"), str(llm["model"]))}
+    model = str(llm["model"])
     return LanguageModelConfig(
-        model=str(llm["model"]),
-        effort=Efforts(
-            run=_effort(effort, "run"),
-            compression_summary=_effort(effort, "compression_summary"),
-            memory_upkeep=_effort(effort, "memory_upkeep"),
-            title=_effort(effort, "title"),
-            rolodex=_effort(effort, "rolodex"),
-            vision=_effort(effort, "vision"),
-            reading=_effort({"reading": "low", **effort}, "reading"),
-            background_run=_effort({"background_run": "high", **effort}, "background_run"),
-            compose=_effort({"compose": "low", **effort}, "compose"),
-            status_line=_effort({"status_line": "none", **effort}, "status_line"),
-        ),
+        model=model,
+        effort=_efforts_from(_section(llm, "effort"), model),
         compress_at_tokens=_compress_at(llm),
         reasoning_summary=_reasoning_summary(llm.get("reasoning_summary", "none")),
     )

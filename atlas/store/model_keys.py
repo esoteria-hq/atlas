@@ -26,6 +26,51 @@ from atlas.model_providers import (
     provider,
     server_address,
 )
+from atlas.store.background_models import (
+    BackgroundInherit as BackgroundInherit,
+)
+from atlas.store.background_models import (
+    BackgroundModel as BackgroundModel,
+)
+from atlas.store.background_models import (
+    BackgroundModelMode as BackgroundModelMode,
+)
+from atlas.store.background_models import (
+    BackgroundProvider as BackgroundProvider,
+)
+from atlas.store.background_models import (
+    BackgroundProviderSpec as BackgroundProviderSpec,
+)
+from atlas.store.background_models import (
+    BackgroundSubscription as BackgroundSubscription,
+)
+from atlas.store.background_models import (
+    has_working_background as has_working_background,
+)
+from atlas.store.background_models import (
+    opened_background as opened_background,
+)
+from atlas.store.background_models import (
+    refused_background as refused_background,
+)
+from atlas.store.background_models import (
+    remove_background as remove_background,
+)
+from atlas.store.background_models import (
+    save_background_inherit as save_background_inherit,
+)
+from atlas.store.background_models import (
+    save_background_provider as save_background_provider,
+)
+from atlas.store.background_models import (
+    save_background_subscription as save_background_subscription,
+)
+from atlas.store.background_models import (
+    saved_background as saved_background,
+)
+from atlas.store.background_models import (
+    saved_background_setting as saved_background_setting,
+)
 from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
 from atlas.store.subagent_models import (
@@ -206,7 +251,8 @@ def save(
             database.execute("DELETE FROM subscription_cooldown")
             database.execute("DELETE FROM subscription_paid_fallback")
             database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
-        _upsert_key_row(database, "own_model_key", chosen.name, model, sealed, now, server)
+            database.execute("DELETE FROM background_model_key WHERE mode = 'subscription'")
+        _upsert_own_key(database, chosen.name, model, sealed, now, server)
     remember(plain)
     return OwnKey(chosen.name, model, now, server=server)
 
@@ -219,27 +265,20 @@ def save_background(
     *,
     now: float,
     server: ServerModel | None = None,
+    effort: str | None = None,
 ) -> OwnKey:
-    """Save a dedicated model for background runs (routines, wake-ups, rounds, memory upkeep)
-    without affecting the primary chat model or active subscription."""
-    chosen, model, key = checked(provider_name, model, key)
-    if chosen.base_url is None and server is None:
-        raise KeyRefused(
-            "Type the address of your model server, such as http://localhost:11434 for Ollama."
-        )
-    if chosen.base_url is not None and server is not None:
-        raise KeyRefused(f"{chosen.shown} takes no address: Atlas knows where it is.")
-    plain = key.get_secret_value()
-    sealed = _seal(sealing_key(database), chosen.name, plain)
-    with transaction(database):
-        _upsert_key_row(database, "background_model_key", chosen.name, model, sealed, now, server)
-    remember(plain)
-    return OwnKey(chosen.name, model, now, server=server)
+    """Save a dedicated provider model for background runs (routines, wake-ups, rounds, memory
+    upkeep) without affecting the primary chat model or active subscription."""
+    saved_bg = save_background_provider(
+        database,
+        BackgroundProviderSpec(provider_name, model, key, effort=effort, server=server),
+        now=now,
+    )
+    return OwnKey(saved_bg.provider, saved_bg.model, saved_bg.saved_at, server=saved_bg.server)
 
 
-def _upsert_key_row(
+def _upsert_own_key(
     database: sqlite3.Connection,
-    table: Literal["own_model_key", "background_model_key"],
     provider_name: ProviderName,
     model: str,
     sealed: bytes,
@@ -247,7 +286,7 @@ def _upsert_key_row(
     server: ServerModel | None,
 ) -> None:
     database.execute(
-        f"INSERT INTO {table}"
+        "INSERT INTO own_model_key"
         " (id, provider, model, sealed, saved_at, address, window_tokens, acts, sees)"
         " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (id) DO UPDATE SET provider = excluded.provider,"
@@ -267,12 +306,10 @@ def _upsert_key_row(
     )
 
 
-def _saved_from(
-    database: sqlite3.Connection, table: Literal["own_model_key", "background_model_key"]
-) -> OwnKey | None:
+def saved(database: sqlite3.Connection) -> OwnKey | None:
     row = database.execute(
-        f"SELECT provider, model, saved_at, refused_at, refused_said, address, window_tokens,"
-        f" acts, sees FROM {table}"
+        "SELECT provider, model, saved_at, refused_at, refused_said, address, window_tokens,"
+        " acts, sees FROM own_model_key"
     ).fetchone()
     if row is None or (chosen := provider(str(row[0]))) is None or not takes(chosen):
         return None
@@ -282,19 +319,6 @@ def _saved_from(
     return OwnKey(
         cast(ProviderName, row[0]), str(row[1]), float(row[2]), row[3], row[4], server=server
     )
-
-
-def saved(database: sqlite3.Connection) -> OwnKey | None:
-    return _saved_from(database, "own_model_key")
-
-
-def saved_background(database: sqlite3.Connection) -> OwnKey | None:
-    return _saved_from(database, "background_model_key")
-
-
-def has_working_background(database: sqlite3.Connection) -> bool:
-    bg = saved_background(database)
-    return bg is not None and bg.refused_at is None
 
 
 def prompt_size(
@@ -319,13 +343,13 @@ def prompt_size(
     return chosen.prompt if chosen else "full"
 
 
-def _opened_from(
-    database: sqlite3.Connection, table: Literal["own_model_key", "background_model_key"]
-) -> OpenedKey | None:
-    own = _saved_from(database, table)
+def opened(database: sqlite3.Connection) -> OpenedKey | None:
+    """For the model's client alone; None when there is none, or it won't open (sealed under
+    another Vault key). Raises VaultUnavailable."""
+    own = saved(database)
     if own is None:
         return None
-    row = database.execute(f"SELECT sealed FROM {table}").fetchone()
+    row = database.execute("SELECT sealed FROM own_model_key").fetchone()
     try:
         blob = bytes(row[0])
         plain = (
@@ -337,17 +361,6 @@ def _opened_from(
         return None
     remember(plain)
     return OpenedKey(own, SecretStr(plain))
-
-
-def opened(database: sqlite3.Connection) -> OpenedKey | None:
-    """For the model's client alone; None when there is none, or it won't open (sealed under
-    another Vault key). Raises VaultUnavailable."""
-    return _opened_from(database, "own_model_key")
-
-
-def opened_background(database: sqlite3.Connection) -> OpenedKey | None:
-    """Open the sealed background model key, if one is saved and readable."""
-    return _opened_from(database, "background_model_key")
 
 
 def kept(
@@ -408,27 +421,10 @@ def refused(database: sqlite3.Connection, said: str, *, now: float, saved_at: fl
         )
 
 
-def refused_background(
-    database: sqlite3.Connection, said: str, *, now: float, saved_at: float
-) -> None:
-    """Mark a refused background model key unless a newer one was saved."""
-    with transaction(database):
-        database.execute(
-            "UPDATE background_model_key SET refused_at = ?, refused_said = ? WHERE saved_at = ?",
-            (now, said, saved_at),
-        )
-
-
 def remove(database: sqlite3.Connection) -> bool:
     """Whether there was a key."""
     with transaction(database):
         return database.execute("DELETE FROM own_model_key").rowcount > 0
-
-
-def remove_background(database: sqlite3.Connection) -> bool:
-    """Whether there was a dedicated background model key."""
-    with transaction(database):
-        return database.execute("DELETE FROM background_model_key").rowcount > 0
 
 
 def remember_plan(database: sqlite3.Connection, plan: PlanKey) -> None:
@@ -496,6 +492,10 @@ def choose_subscription(
     with transaction(database):
         database.execute(
             "DELETE FROM subagent_model WHERE mode = 'subscription' AND subscription != ?",
+            (name,),
+        )
+        database.execute(
+            "DELETE FROM background_model_key WHERE mode = 'subscription' AND subscription != ?",
             (name,),
         )
         backup_row = database.execute(
@@ -623,6 +623,7 @@ def leave_subscription(
     with transaction(database):
         if name is None:
             database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
+            database.execute("DELETE FROM background_model_key WHERE mode = 'subscription'")
             database.execute("DELETE FROM subscription_backup")
             database.execute("DELETE FROM subscription_cooldown")
             database.execute("DELETE FROM subscription_paid_fallback")
@@ -644,6 +645,10 @@ def leave_subscription(
                 (name,),
             )
             database.execute(
+                "DELETE FROM background_model_key WHERE mode = 'subscription' AND subscription = ?",
+                (name,),
+            )
+            database.execute(
                 "UPDATE model_subscription"
                 " SET name = ?, chosen_at = ?, token = ?, version = ?, atlas_sign_in = ?, model = ?"
                 " WHERE id = 1",
@@ -652,6 +657,7 @@ def leave_subscription(
             database.execute("DELETE FROM subscription_backup")
             return True
         database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
+        database.execute("DELETE FROM background_model_key WHERE mode = 'subscription'")
         database.execute("DELETE FROM subscription_paid_fallback")
         return database.execute("DELETE FROM model_subscription").rowcount > 0
 
@@ -680,14 +686,37 @@ def set_effort(database: sqlite3.Connection, value: str, *, now: float) -> Reaso
     return chosen
 
 
+_MEDIUM_PROMOTED_TO_HIGH = frozenset({"deepseek", "kimi"})
+
+
 def default_effort() -> ReasoningEffort:
-    """The default reasoning effort for chats and background runs from models.yaml."""
+    """The default reasoning effort for chats from models.yaml."""
     configured = config.language_model().effort.run
     if configured in ("none", "minimal", "low"):
         return "low"
     if configured in EFFORTS:
-        return cast(ReasoningEffort, configured)
+        return configured
     return "high"
+
+
+def default_slot_effort(
+    slot: Literal["background_run", "subagent_run"],
+    *,
+    model: str | None = None,
+    provider_name: ProviderName | None = None,
+) -> ReasoningEffort:
+    """Default reasoning effort for background runs or non-clone subagents: reads models.yaml
+    `effort.<slot>` (with any per-model override for `model`), and steps `medium` down to `low` on
+    DeepSeek/Kimi where `medium` maps to `high`."""
+    efforts = config.efforts_for(model)
+    configured = getattr(efforts, slot)
+    if configured == "medium" and provider_name in _MEDIUM_PROMOTED_TO_HIGH:
+        return "low"
+    if configured in ("none", "minimal", "low"):
+        return "low"
+    if configured in EFFORTS:
+        return configured
+    return "medium"
 
 
 def _seal(key: bytes, provider_name: str, value: str) -> bytes:
