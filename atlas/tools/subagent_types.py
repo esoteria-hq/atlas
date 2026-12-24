@@ -474,7 +474,7 @@ _CODE_TOOLS = frozenset(
 )
 _COMPUTER_FILES = frozenset(
     {
-        *("Read", "SearchFiles", "WriteFile", "EditFile", "Shell", "AwaitShell"),
+        *("BoxStatus", "Read", "SearchFiles", "WriteFile", "EditFile", "Shell", "AwaitShell"),
         "SearchPublishedFiles",
     }
 )
@@ -482,7 +482,7 @@ _COMPUTER_FILES = frozenset(
 # (docs/adr/2026-11-14-tools-are-found-by-folder.md).
 _WORK = frozenset(
     {
-        *("AppendNotionPage", "AppendOneNotePage", "AwaitShell", "CallDynamicTool"),
+        *("AppendNotionPage", "AppendOneNotePage", "AwaitShell", "BoxStatus", "CallDynamicTool"),
         *("CheckCampaignMailbox", "CheckGitHubWrite", "CloneGitHubRepository"),
         *("CopyToCloudComputer", "CreateCampaignCrmNote", "CreateFigmaComment"),
         *("CreateLinearComment", "CreateLinearIssue", "CreateLinearProject"),

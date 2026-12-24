@@ -13,7 +13,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -41,6 +43,9 @@ PAGES = file_kinds.DOCUMENTS[".pages"]
 NUMBERS = file_kinds.SPREADSHEETS[".numbers"]
 KEYNOTE = file_kinds.PRESENTATIONS[".key"]
 ZIP = file_kinds.ARCHIVES[".zip"]
+ZIP_MAX_ENTRIES = 200
+_ZIP_MIME_TYPES = frozenset({ZIP, "application/x-zip-compressed"})
+_MB = 1024 * 1024
 ICS = file_kinds.CALENDARS[".ics"]
 VCF = file_kinds.CONTACTS[".vcf"]
 OPEN_DOCUMENTS = (ODT, ODS, ODP)
@@ -127,6 +132,27 @@ class OcrPages(BaseModel):
     pages: dict[int, tuple[str, float]] = {}
 
 
+@dataclass(frozen=True)
+class ZipEntry:
+    """One entry read from a zip archive's central directory."""
+
+    path: str
+    size: int
+    is_dir: bool
+
+
+@dataclass(frozen=True)
+class ZipArchiveListing:
+    """Bounded in-memory summary of a zip archive's entries."""
+
+    entries: tuple[ZipEntry, ...]
+    total_entries: int
+    file_count: int
+    folder_count: int
+    total_bytes: int
+    truncated: int
+
+
 # Seconds the page renderer may take beyond pdftoppm's own limit.
 _RENDER_MARGIN_S = 10
 
@@ -144,6 +170,8 @@ def readable(mime_type: str, name: str) -> str | None:
     """The kind the reader reads a file as, or None: a document's own media type, else the kind
     its ending says (a provider or a computer may name the type generically or wrongly, such as
     TypeScript as video), else any text type."""
+    if mime_type in _ZIP_MIME_TYPES:
+        return ZIP
     if mime_type in _DOCUMENTS:
         return mime_type
     extension = name[name.rfind(".") :].lower() if "." in name else ""
@@ -194,6 +222,8 @@ def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extracti
     and an iWork file read by its own preview, else converted too; with no LibreOffice here it
     needs the cloud computer. Failures carry a reason, never usable text. No paths, URLs,
     plugins, network conversion or model calls are accepted."""
+    if inside is None and kind == ZIP:
+        return _extract_zip(content)
     if inside is None and kind in _CONVERTED:
         suffix, modern = _CONVERTED[kind]
         converted = _converted(content, kind, suffix)
@@ -207,6 +237,120 @@ def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extracti
             return converted
         return _extracted(converted, PDF, inside=None)
     return result
+
+
+def list_zip_entries(content: bytes, *, max_entries: int = ZIP_MAX_ENTRIES) -> ZipArchiveListing:
+    """Read a zip archive's central directory strictly in-memory without touching disk."""
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        members = archive.infolist()
+    entries = tuple(
+        ZipEntry(path=member.filename, size=member.file_size, is_dir=member.is_dir())
+        for member in members[:max_entries]
+    )
+    folder_count = sum(1 for member in members if member.is_dir())
+    file_count = len(members) - folder_count
+    total_bytes = sum(member.file_size for member in members if not member.is_dir())
+    return ZipArchiveListing(
+        entries=entries,
+        total_entries=len(members),
+        file_count=file_count,
+        folder_count=folder_count,
+        total_bytes=total_bytes,
+        truncated=max(0, len(members) - max_entries),
+    )
+
+
+def format_zip_listing(listing: ZipArchiveListing) -> str:
+    """Format a bounded zip archive listing with entry sizes, folders, and totals."""
+    if listing.total_entries == 0:
+        return "The zip is empty (0 entries, 0 bytes uncompressed)."
+    entry_word = "entry" if listing.total_entries == 1 else "entries"
+    counts: list[str] = []
+    if listing.file_count:
+        counts.append(f"{listing.file_count} {'file' if listing.file_count == 1 else 'files'}")
+    if listing.folder_count:
+        counts.append(
+            f"{listing.folder_count} {'folder' if listing.folder_count == 1 else 'folders'}"
+        )
+    detail = ", ".join(counts)
+    lines = [
+        f"The zip holds {listing.total_entries} {entry_word} ({detail}; "
+        f"{listing.total_bytes} bytes uncompressed):"
+    ]
+    for entry in listing.entries:
+        if entry.is_dir:
+            lines.append(f"- {entry.path} [folder]")
+        else:
+            lines.append(f"- {entry.path} ({entry.size} bytes)")
+    if listing.truncated:
+        more_word = "entry" if listing.truncated == 1 else "entries"
+        lines.append(f"... and {listing.truncated} more {more_word}")
+    if listing.file_count:
+        lines.append("Read one with inside, by its name as listed.")
+    return "\n".join(lines)
+
+
+def _zip_limit_failure(
+    members: Sequence[zipfile.ZipInfo],
+    *,
+    package_entries: int,
+    member_bytes: float,
+    expanded_bytes: float,
+) -> Extraction | None:
+    checks: tuple[tuple[bool, str, Literal["retryable", "unsupported"]], ...] = (
+        (len(members) > package_entries, "The archive exceeds Atlas's entry limit.", "retryable"),
+        (
+            any(member.flag_bits & 1 for member in members),
+            "Atlas can't read encrypted files: the archive is.",
+            "unsupported",
+        ),
+        (
+            any(member.file_size > member_bytes for member in members),
+            "The archive exceeds Atlas's expanded member limit.",
+            "retryable",
+        ),
+        (
+            sum(member.file_size for member in members) > expanded_bytes,
+            "The archive exceeds Atlas's expanded size limit.",
+            "retryable",
+        ),
+    )
+    for exceeded, problem, failure_kind in checks:
+        if exceeded:
+            return Extraction(status="failed", problem=problem, failure_kind=failure_kind)
+    return None
+
+
+def _extract_zip(content: bytes) -> Extraction:
+    from atlas import config
+
+    settings = config.file_reading_settings()
+    if len(content) > settings.input_mb * _MB:
+        return Extraction(
+            status="failed",
+            problem="The file exceeds Atlas's parser input limit.",
+            failure_kind="retryable",
+        )
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            members = archive.infolist()
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, OSError):
+        return Extraction(
+            status="failed",
+            problem=(
+                "Atlas couldn't read this zip archive: the file is corrupt or not a valid zip"
+                " archive."
+            ),
+            failure_kind="unsupported",
+        )
+    if failure := _zip_limit_failure(
+        members,
+        package_entries=settings.package_entries,
+        member_bytes=settings.member_mb * _MB,
+        expanded_bytes=settings.expanded_mb * _MB,
+    ):
+        return failure
+    return Extraction(text=format_zip_listing(list_zip_entries(content)))
 
 
 def _converted(content: bytes, kind: str, suffix: str) -> bytes | Extraction:

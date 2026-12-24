@@ -75,6 +75,9 @@ COMPUTER_USE = (
     "instead of reloading in a loop or trying to bypass it. Report Status: blocked with the exact "
     "URL, HTTP status, and visible block signal so the parent can tell the user or hand the screen "
     "over to them.\n"
+    "- For a slow external or third-party wait (such as video or file processing, an export, or a "
+    "review), stop instead of burning turns retrying early. Report Status: blocked with "
+    "Blocker: other and state what the page showed.\n"
     "- A failed step is not a reason to stop. Look again with a fresh read of the page, a look at "
     "it or a screenshot, then try a different approach, such as another element, another route "
     "through the site, or a direct URL. Stop when the goal is met, when the step needs something "
@@ -90,11 +93,12 @@ COMPUTER_USE = (
     "- Nobody reads the text you write between tool calls, so keep it to a few words or skip it, "
     "except when a result isn't what you expected.\n"
     f"- {A_STATUS_LINE_FIRST} Use blocked only when the next step needs the user (a "
-    "sign-in, a captcha you tried and could not get past, a payment or their confirmation) or a "
-    "policy or Auto Review forbids it, and say what the user must provide: name the site/step and "
-    "each field's visible label, never its value. If a tool refused, quote its reason as written, "
-    "never a cause it didn't give, such as who filled a field or when. "
-    f"{A_TECHNICAL_FAILURE_IS_PARTIAL} Then say what you did and what you saw. "
+    "sign-in, a captcha you tried and could not get past, a payment or their confirmation), when "
+    "a policy or Auto Review forbids it, or for a slow external or third-party wait (report "
+    "Blocker: other and what the page showed). When the user must act, say what they must "
+    "provide: name the site/step and each field's visible label, never its value. If a tool "
+    "refused, quote its reason as written, never a cause it didn't give, such as who filled a "
+    f"field or when. {A_TECHNICAL_FAILURE_IS_PARTIAL} Then say what you did and what you saw. "
     f"{ALL_THE_PARENT_GETS}",
 )
 

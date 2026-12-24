@@ -648,3 +648,11 @@ CAPTURE_COMPUTER_AUDIO = schema_from_model(
     "plus published file metadata when publish is true.",
     _CaptureComputerAudioParams,
 )
+
+BOX_STATUS = schema_from_model(
+    "Check whether the cloud computer is ready without launching a browser, waking a sleeping "
+    "machine, or running shell commands. Not for reading a web page or running commands "
+    "(ReadPageElements, Shell). Returns the computer's readiness status (ready, restoring, "
+    "starting, unavailable, or unknown) and any status detail.",
+    EmptyParams,
+)

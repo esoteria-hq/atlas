@@ -212,3 +212,75 @@ def test_without_poppler_no_page_renders_and_says_so(
 def test_a_kind_atlas_cant_read_is_none() -> None:
     assert file_text.readable("application/octet-stream", "design.sketch") is None
     assert file_text.readable("application/x-apple-diskimage", "setup.dmg") is None
+
+
+def _make_zip(entries: list[tuple[str, bytes | None]]) -> bytes:
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        for entry_name, data in entries:
+            if data is None:
+                archive.writestr(zipfile.ZipInfo(entry_name), b"")
+            else:
+                archive.writestr(entry_name, data)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("name", "media_type"),
+    [
+        ("bundle.zip", "application/zip"),
+        ("bundle.zip", "application/octet-stream"),
+        ("archive", "application/zip"),
+        ("archive", "application/x-zip-compressed"),
+    ],
+)
+def test_zip_readable_by_extension_and_mime_types(name: str, media_type: str) -> None:
+    assert file_text.readable(media_type, name) == file_text.ZIP
+
+
+def test_zip_listing_includes_files_folders_sizes_and_totals() -> None:
+    archive = _make_zip(
+        [
+            ("docs/", None),
+            ("docs/readme.txt", b"hello world"),
+            ("data.csv", b"a,b\n1,2\n"),
+        ]
+    )
+    extracted = file_text.extract(archive, file_text.ZIP)
+    assert extracted.status == "complete"
+    assert "3 entries" in extracted.text
+    assert "19 bytes uncompressed" in extracted.text
+    assert "docs/ [folder]" in extracted.text
+    assert "docs/readme.txt (11 bytes)" in extracted.text
+    assert "data.csv (8 bytes)" in extracted.text
+    assert "Read one with inside" in extracted.text
+
+
+def test_empty_zip_reports_zero_entries_cleanly() -> None:
+    archive = _make_zip([])
+    extracted = file_text.extract(archive, file_text.ZIP)
+    assert extracted.status == "complete"
+    assert "empty" in extracted.text.lower()
+    assert "0 entries" in extracted.text
+    assert "Read one with inside" not in extracted.text
+
+
+def test_corrupt_zip_fails_cleanly() -> None:
+    extracted = file_text.extract(b"PK\x03\x04not-a-valid-zip-body", file_text.ZIP)
+    assert extracted.status == "failed"
+    assert extracted.failure_kind == "unsupported"
+    assert extracted.problem is not None
+    assert "corrupt" in extracted.problem.lower() or "valid zip" in extracted.problem.lower()
+
+
+def test_large_zip_truncates_listing_at_200_entries() -> None:
+    archive = _make_zip([(f"item_{idx:03d}.txt", b"x") for idx in range(215)])
+    extracted = file_text.extract(archive, file_text.ZIP)
+    assert extracted.status == "complete"
+    assert "215 entries" in extracted.text
+    assert "item_000.txt (1 bytes)" in extracted.text
+    assert "item_199.txt (1 bytes)" in extracted.text
+    assert "item_200.txt" not in extracted.text
+    assert "... and 15 more entries" in extracted.text

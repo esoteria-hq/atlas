@@ -231,3 +231,20 @@ def test_uploads_left_a_day_with_no_message_are_dropped_from_the_disk_too(
     assert message_files.write(database, recent.id, 0, b"still") == 5
     left = {path.name.removesuffix(".partial") for path in paths.message_files_dir().iterdir()}
     assert left == {sent.id, recent.id}
+
+
+@pytest.mark.parametrize(
+    ("name", "media_type"),
+    [
+        ("exports.zip", "application/zip"),
+        ("exports.zip", "application/octet-stream"),
+        ("bundle", "application/x-zip-compressed"),
+    ],
+)
+def test_zip_message_files_are_read_by_atlas_itself(
+    database: sqlite3.Connection, name: str, media_type: str
+) -> None:
+    from atlas.tools.message_files import reads_itself
+
+    file = message_files.start(database, "s1", name, media_type, 10, now=0)
+    assert reads_itself(file) is True
