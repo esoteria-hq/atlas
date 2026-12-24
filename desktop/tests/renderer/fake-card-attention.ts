@@ -128,6 +128,8 @@ export class FakeCardAttention {
     const work = this.engine.executions.get(id);
     if (!work) return;
     work.disposition = { kind: "dismissed" };
+    const finding = this.engine.discovery.findings?.find((f) => f.task_id === id);
+    if (finding && finding.seen_at === null) finding.seen_at = Date.now() / 1000;
     this.record({ card: "atlas", id, heading: work.title });
     for (const review of work.reviews ?? []) {
       const card = this.engine.cards.get(review.id);

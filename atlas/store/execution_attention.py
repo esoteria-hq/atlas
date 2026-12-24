@@ -20,6 +20,7 @@ from atlas.store import (
     attention_budget,
     card_dismissals,
     execution_cards,
+    first_discovery,
     next_checks,
     notifications,
     question_steps,
@@ -171,6 +172,8 @@ def _dismiss(
         card_dismissals.record(
             database, task_id, "atlas", card.title, now=now, withdrawn_reason=withdrawn_reason
         )
+        if withdrawn_reason is None:
+            first_discovery.seen(database, task_id, now)
         if held.optional_opportunity and held.opportunity_key and withdrawn_reason is None:
             database.execute(
                 "INSERT INTO opportunity_declines VALUES(?,?,?) ON CONFLICT(opportunity_key) "

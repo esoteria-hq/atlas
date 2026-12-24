@@ -45,7 +45,7 @@ it("asking for the user's email, Home offers the one key that connects it", asyn
 
 it("with mail already connected, Home never asks for it, though the check hasn't started", async () => {
   const engine = new FakeEngine();
-  engine.rep = { ...engine.rep, mailbox: { provider: "google", address: "rep@acme.com" } };
+  engine.rep = { ...engine.rep, mailbox: { provider: "google", address: "user@acme.com" } }; // allow-word: rep
   engine.discovery = {
     state: "waiting",
     started_at: null,
@@ -255,3 +255,43 @@ it.each(["ready", "partial", "paused", "excluded", "empty"] as const)(
     vi.useRealTimers();
   },
 );
+
+it("clears the discovery subtitle on Home immediately when the finding is dismissed", async () => {
+  const engine = new FakeEngine();
+  engine.rep = { ...engine.rep, mailbox: { provider: "google", address: "user@acme.com" } }; // allow-word: rep
+  atlasWork(engine, "pilot", {
+    title: "Sarah wants to restart the pilot",
+    communication: "Sarah asked for pilot pricing.",
+    evidence: ["We want to start the pilot."],
+    category: "grow",
+  });
+  engine.discovery = {
+    state: "ready",
+    started_at: 1791558000,
+    window_after: 1788966000,
+    first_card_at: 1791558060,
+    target_at: 1791559800,
+    accounts: [],
+    findings: [
+      {
+        task_id: "pilot",
+        connection_id: "google-1",
+        thread_id: "pilot",
+        message_id: "pilot-1",
+        kind: "request",
+        quote: "We want to start the pilot.",
+        published_at: 1791558060,
+        seen_at: null,
+      },
+    ],
+  };
+  const { user } = await openMainWindow({ engine });
+  expect(await screen.findByText("Atlas found work in your recent conversations.")).toBeVisible();
+
+  const card = await shownCard("Sarah wants to restart the pilot");
+  await user.click(within(card).getByRole("button", { name: "Dismiss" }));
+
+  await waitFor(() =>
+    expect(screen.queryByText("Atlas found work in your recent conversations.")).toBeNull(),
+  );
+});

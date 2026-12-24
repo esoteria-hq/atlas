@@ -48,7 +48,7 @@ function shortcutGroups(
       rows: [
         { label: "Search or ask", keys: [mod, "K"] },
         { label: "Keyboard shortcuts", keys: [mod, "/"] },
-        { label: "Toggle sidebar", keys: [mod, "\\"] },
+        { label: "Toggle sidebar", keys: mac ? ["⌃", "⌘", "S"] : ["Ctrl", "B"] },
         { label: "Activity trail", keys: [mod, mac ? "⌥" : "Alt", "I"] },
         { label: "Dismiss menu, leave field, or go back", keys: ["Esc"] },
       ],

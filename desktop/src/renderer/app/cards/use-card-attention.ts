@@ -14,6 +14,7 @@ import { letGo } from "../../store/found-today";
 import type { ApprovalCard, ExecutionCard, ExecutionListResult } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { DISMISSED, EXECUTIONS } from "../../api/executions";
+import { FIRST_DISCOVERY } from "../../api/first-discovery";
 import { useRepZone } from "../../api/settings";
 import type { MoreItem } from "../../components/card-more";
 import { toast } from "../../components/toast";
@@ -102,6 +103,7 @@ export function useCardAttention(work: ExecutionCard | null) {
         approvals.refresh();
         void queries.invalidateQueries({ queryKey: DISMISSED });
       }
+      void queries.invalidateQueries({ queryKey: FIRST_DISCOVERY });
       void queries.invalidateQueries({ queryKey: EXECUTIONS });
     }, notTaken);
   }
