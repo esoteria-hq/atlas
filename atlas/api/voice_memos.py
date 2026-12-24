@@ -19,6 +19,8 @@ from atlas.api.contracts.voice_memos import (
     VoiceMemoAudioResult,
     VoiceMemoParams,
     VoiceMemoSegmentsResult,
+    VoiceReadAloudParams,
+    VoiceReadAloudResult,
 )
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
@@ -191,6 +193,34 @@ def _memo(database: sqlite3.Connection, params: VoiceMemoParams) -> SentMessage:
     raise RpcError(RpcErrorCode.INVALID_PARAMS, "No voice memo was sent there.")
 
 
+async def read_aloud(
+    connection: RpcConnection, params: VoiceReadAloudParams
+) -> VoiceReadAloudResult:
+    cleaned = params.text.strip()
+    if not cleaned:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Nothing to read aloud.")
+    cut, truncated = segments(cleaned)
+    if params.segment >= len(cut):
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "No such speech stretch.")
+    choice = config_voice.tts_choice()
+    if isinstance(choice, LocalTtsChoice):
+        connection.accounts.tts_downloads.prefetch(choice.model)
+    audio, media_type = await _speak(
+        connection.database,
+        cut[params.segment],
+        choice,
+        connection.accounts.tts_downloads,
+        connection.accounts.clock,
+    )
+    return VoiceReadAloudResult(
+        data=base64.b64encode(audio).decode(),
+        media_type=media_type,
+        segment=params.segment,
+        total_segments=len(cut),
+        truncated=truncated,
+    )
+
+
 VOICE_MEMO_ANSWERS = (
     rpc(
         "voice_memo.segments",
@@ -208,6 +238,14 @@ VOICE_MEMO_ANSWERS = (
             "One stretch of a voice memo, spoken: made by Atlas's voice the first time it is"
             " asked for and kept, so playing it again costs nothing. Refused (unavailable) when"
             " the voice can't speak it now, with why."
+        ),
+    ),
+    rpc(
+        "voice.read_aloud",
+        read_aloud,
+        (
+            "Synthesize one stretch of an assistant reply using Atlas's configured TTS voice."
+            " Refused (unavailable) when speech isn't available now, with why."
         ),
     ),
 )

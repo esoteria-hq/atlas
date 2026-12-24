@@ -1,10 +1,25 @@
-// A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs, and Ask it again.
-import type { RefObject } from "react";
+// A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs, Ask it again, and More.
+import { useStore } from "@nanostores/react";
+import { type RefObject, use } from "react";
 import type { ReplyRating } from "../../../contract/generated";
+import { EngineContext } from "../../api/engine-context";
 import { CopyKey } from "../../components/copy-key";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import {
+  $dictationActive,
+  $readAloud,
+  startReadAloud,
+  stopReadAloud,
+} from "../../store/read-aloud";
+import { $voiceCall } from "../../store/voice-call";
 
 export interface AskAgain {
   run: () => void;
@@ -24,9 +39,9 @@ const THUMBS = [
   { rating: "down", label: "Bad answer", icon: "thdn" },
 ] as const;
 
-/** The room the most keys take: Copy, Reply, both thumbs and Ask it again, each `icon-sm` (28px),
- * with the row's `gap-0.5` (2px) between them. */
-export const WIDEST_KEYS = "w-[148px]";
+/** The room the most keys take: Copy, Reply, both thumbs, Ask it again and More, each `icon-sm`
+ * (28px), with the row's `gap-0.5` (2px) between them. */
+export const WIDEST_KEYS = "w-[178px]";
 
 export function AnswerKeys({
   text,
@@ -34,6 +49,7 @@ export function AnswerKeys({
   rating,
   askAgain,
   onQuote,
+  readAloudId,
   beside = false,
   containerRef,
 }: {
@@ -43,10 +59,23 @@ export function AnswerKeys({
   rating: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: (() => void) | undefined;
+  readAloudId?: string | undefined;
   containerRef?: RefObject<HTMLElement | null> | undefined;
 }) {
-  const canQuote = Boolean(onQuote && text.trim() !== "");
-  if (text.trim() === "" && !rating && !askAgain && !canQuote) return null;
+  const engine = use(EngineContext);
+  const readAloud = useStore($readAloud);
+  const voiceCall = useStore($voiceCall);
+  const dictationActive = useStore($dictationActive);
+
+  const hasWords = text.trim() !== "";
+  const canQuote = Boolean(onQuote && hasWords);
+  const canReadAloud = Boolean(readAloudId && engine && hasWords);
+  const isReadingThis = Boolean(
+    readAloudId && readAloud.status !== "idle" && readAloud.targetId === readAloudId,
+  );
+  const voiceBusy = voiceCall.active !== null || dictationActive > 0;
+
+  if (!hasWords && !rating && !askAgain && !canQuote && !canReadAloud) return null;
   return (
     <div
       className={cn(
@@ -54,10 +83,11 @@ export function AnswerKeys({
         !beside && "-mt-1 -ml-1.5",
         !newest &&
           !beside &&
+          !isReadingThis &&
           "opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100",
       )}
     >
-      {text.trim() !== "" && <CopyKey text={text} rich containerRef={containerRef} />}
+      {hasWords && <CopyKey text={text} rich containerRef={containerRef} />}
       {canQuote && (
         <Button variant="faint" size="icon-sm" aria-label="Reply" title="Reply" onClick={onQuote}>
           <Icon name="chat" size="xs" />
@@ -91,6 +121,46 @@ export function AnswerKeys({
         >
           <Icon name="undo" size="xs" />
         </Button>
+      )}
+      {canReadAloud && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="faint"
+              size="icon-sm"
+              aria-label="More actions"
+              aria-pressed={isReadingThis || undefined}
+              title="More actions"
+            >
+              <Icon name="more" size="xs" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {isReadingThis ? (
+              <DropdownMenuItem mark="stop" onSelect={() => stopReadAloud()}>
+                Stop reading
+              </DropdownMenuItem>
+            ) : voiceBusy ? (
+              <>
+                <DropdownMenuItem mark="wave" disabled>
+                  Read aloud
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="quiet" disabled>
+                  Can&apos;t read aloud during a call or dictation
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <DropdownMenuItem
+                mark="wave"
+                onSelect={() => {
+                  if (engine && readAloudId) void startReadAloud(engine, readAloudId, text);
+                }}
+              >
+                Read aloud
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

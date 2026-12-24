@@ -8590,6 +8590,8 @@ export interface FinancialEntry {
 // atlas.api.contracts.github: Selected GitHub repository access exposed without reusable
 // credentials.
 
+export type GitHubPrState = "open" | "draft" | "merged" | "closed";
+
 export interface GitHubConnectionParams {
   connection_id: string;
 }
@@ -8614,6 +8616,33 @@ export interface GitHubSelectParams {
 
 export interface GitHubSelectResult {
   accepted: boolean;
+}
+
+/** A GitHub pull request to preview in chat. */
+export interface GitHubPrPreviewParams {
+  owner: string;
+  repo: string;
+  number: number;
+}
+
+/** Read-only pull request metadata shown on a chat PR card. */
+export interface GitHubPrPreview {
+  owner: string;
+  repo: string;
+  number: number;
+  title: string;
+  state: GitHubPrState;
+  author: string;
+  head_branch: string;
+  base_branch: string;
+  additions: number;
+  deletions: number;
+  url: string;
+}
+
+/** Resolved pull request preview, or null when unauthenticated, offline, or unreachable. */
+export interface GitHubPrPreviewResult {
+  pr?: GitHubPrPreview | null;
 }
 
 // atlas.api.contracts.github_events: The answer to a GitHub App webhook delivery at the profile's
@@ -18601,6 +18630,21 @@ export interface VoiceMemoAudioResult {
   media_type: string;
 }
 
+/** One stretch of an assistant reply to synthesize on demand for Read aloud. */
+export interface VoiceReadAloudParams {
+  text: string;
+  segment?: number;
+}
+
+/** One synthesized stretch for Read aloud, plus how many stretches the reply splits into. */
+export interface VoiceReadAloudResult {
+  data: string;
+  media_type: string;
+  segment: number;
+  total_segments: number;
+  truncated: boolean;
+}
+
 // atlas.api.contracts.web_search: Settings › Search on the wire: where Atlas searches the web and
 // reads pages (`web_search.get`), the user's pick (`.choose`), and the key they bring to a cloud
 // provider, Tested before it is kept (`.save_key`), Tested again (`.test_key`) and removed
@@ -19658,6 +19702,11 @@ export interface RpcMethods {
    * only the benefits of that work area's cards and work.
    */
   "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
+  /**
+   * Read-only preview metadata for a GitHub pull request using a connected GitHub account or local
+   * `gh` CLI when available.
+   */
+  "github.pr_preview": { params: GitHubPrPreviewParams; result: GitHubPrPreviewResult };
   /** List available and selected GitHub repositories. */
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
@@ -20714,6 +20763,11 @@ export interface RpcMethods {
   "video.save_server": { params: VideoSaveServerParams; result: VideoKeyResult };
   /** Test a typed or saved video provider key without modifying saved settings. */
   "video.test_key": { params: VideoTestKeyParams; result: VideoKeyCheckView };
+  /**
+   * Synthesize one stretch of an assistant reply using Atlas's configured TTS voice. Refused
+   * (unavailable) when speech isn't available now, with why.
+   */
+  "voice.read_aloud": { params: VoiceReadAloudParams; result: VoiceReadAloudResult };
   /**
    * One stretch of a voice memo, spoken: made by Atlas's voice the first time it is asked for and
    * kept, so playing it again costs nothing. Refused (unavailable) when the voice can't speak it

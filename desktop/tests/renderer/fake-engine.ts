@@ -90,6 +90,7 @@ import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
+import { voiceMemoHandlers } from "./fake-voice-memos";
 import { createSessionRecord, type FakeSessionRecord, FakeStatusLines } from "./fake-status-lines";
 
 export { FakeRun };
@@ -471,6 +472,7 @@ export class FakeEngine extends FakeWorkEngine {
    * whether words past them are left out; and a refusal `voice_memo.audio` answers instead. */
   voiceMemos: { [callId: string]: { segments: string[]; truncated: boolean } } = {};
   voiceMemoRefusal: string | null = null;
+  readAloudRefusal: string | null = null;
   readonly codingHarnesses = new FakeCodingHarnesses();
   readonly teammates = new FakeTeammates();
   /** Every method of the contract, answered as the engine answers it. */
@@ -631,24 +633,7 @@ export class FakeEngine extends FakeWorkEngine {
       answer({ title: named });
       this.title(session_id, named);
     },
-    "voice_memo.segments": ({ tool_call_id }, { answer, refuse }) => {
-      const memo = this.voiceMemos[tool_call_id];
-      if (!memo)
-        return refuse({
-          code: RPC_ERROR_CODES.INVALID_PARAMS,
-          message: "No voice memo was sent there.",
-        });
-      answer(memo);
-    },
-    "voice_memo.audio": ({ tool_call_id, segment }, { answer, refuse }) => {
-      const words = this.voiceMemos[tool_call_id]?.segments[segment];
-      if (this.voiceMemoRefusal !== null || words === undefined)
-        return refuse({
-          code: RPC_ERROR_CODES.UNAVAILABLE,
-          message: this.voiceMemoRefusal ?? "The memo has no such stretch.",
-        });
-      answer({ data: btoa(words), media_type: "audio/mpeg" });
-    },
+    ...voiceMemoHandlers(this),
     "reply.rate": ({ session_id, message_id, rating }, { answer, refuse }) => {
       const messages = this.stored.get(session_id)?.messages;
       if (!messages) return refuse(notFound(session_id));

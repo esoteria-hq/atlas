@@ -1,5 +1,5 @@
 // An answer's words with its file cards where its MEDIA: lines name files.
-import { use } from "react";
+import { use, useState } from "react";
 import { extractPrivateLinkUrls, useLinkTitles } from "../../api/link-titles";
 import { type Follow, Markdown } from "../../components/markdown";
 import { repairStreaming } from "../../components/markdown-repair";
@@ -8,6 +8,9 @@ import { type Navigator, NavigatorContext } from "../../store/nav";
 import { revealRow } from "../shell/reveal-row";
 import { FileCards } from "./FileCards";
 import { placeOfAnswerLink } from "./place-links";
+import { PrLinkCard } from "./PrLinkCard";
+import { splitStandalonePrLinks } from "./pr-links";
+import { SkillPreviewModal } from "./SkillPreviewModal";
 import { placeOfLink } from "../person";
 import { sectionOfPage } from "../rolodex";
 
@@ -55,21 +58,50 @@ function titleLookupOf(
 
 export function ReplyWords({ text, streaming }: { text: string; streaming: boolean }) {
   const follow = openerOf(use(NavigatorContext));
-  const candidates = streaming ? [] : extractPrivateLinkUrls(text);
+  const [previewSkill, setPreviewSkill] = useState<{ id: string; label: string } | null>(null);
+  const segments = splitMedia(text, streaming);
+  const nonPrText = segments
+    .flatMap((segment, index) => {
+      if (segment.kind !== "words") return [];
+      const writing = streaming && index === segments.length - 1;
+      return splitStandalonePrLinks(segment.text, writing)
+        .filter((part) => part.kind === "text")
+        .map((part) => part.text);
+    })
+    .join("\n");
+  const candidates = streaming ? [] : extractPrivateLinkUrls(nonPrText);
   const titles = useLinkTitles(candidates, !streaming);
   const linkTitle = titleLookupOf(titles);
-  const segments = splitMedia(text, streaming);
-  return segments.map((segment, index) => {
-    if (segment.kind === "files") return <FileCards key={index} paths={segment.paths} />;
-    const writing = streaming && index === segments.length - 1;
-    return (
-      <Markdown
-        key={index}
-        text={writing ? repairStreaming(segment.text) : segment.text}
-        follow={follow}
-        linkTitle={linkTitle}
-        streaming={writing}
-      />
-    );
-  });
+  return (
+    <>
+      {segments.map((segment, index) => {
+        if (segment.kind === "files") return <FileCards key={index} paths={segment.paths} />;
+        const writing = streaming && index === segments.length - 1;
+        const parts = splitStandalonePrLinks(segment.text, writing);
+        return parts.map((part, partIndex) => {
+          if (part.kind === "pr") {
+            return <PrLinkCard key={`${index}-pr-${partIndex}`} target={part.target} />;
+          }
+          const writingPart = writing && partIndex === parts.length - 1;
+          return (
+            <Markdown
+              key={`${index}-md-${partIndex}`}
+              text={writingPart ? repairStreaming(part.text) : part.text}
+              follow={follow}
+              linkTitle={linkTitle}
+              onOpenSkill={setPreviewSkill}
+              streaming={writingPart}
+            />
+          );
+        });
+      })}
+      {previewSkill && (
+        <SkillPreviewModal
+          skillId={previewSkill.id}
+          fallbackLabel={previewSkill.label}
+          onClose={() => setPreviewSkill(null)}
+        />
+      )}
+    </>
+  );
 }

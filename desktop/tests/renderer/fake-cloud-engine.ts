@@ -6,6 +6,7 @@ import {
   type ArtifactView,
   type ComputerUpdatePayload,
   type DriveState,
+  type GitHubPrPreview,
   type LinkTitle,
   type ScreenEnding,
   type SheetView,
@@ -30,6 +31,8 @@ export class FakeCloudEngine {
   githubSelected: number[] = [];
   /** Resolved titles returned by `links.titles`, keyed by URL. */
   readonly linkTitles = new Map<string, LinkTitle>();
+  /** Resolved PR previews returned by `github.pr_preview`, keyed by `owner/repo#number`. */
+  readonly prPreviews = new Map<string, GitHubPrPreview>();
   /** What Save to Drive answers (a connected Drive by default), and the files it was asked for. */
   driveAnswer: ArtifactDriveResult = {
     place: { provider: "google", url: "https://drive.google.com/file/d/saved/view" },
@@ -72,6 +75,7 @@ export class FakeCloudEngine {
     | "artifact.save_to_drive"
     | "github.repositories"
     | "github.select"
+    | "github.pr_preview"
   > = {
     "screen.endings": ({ session_id }, { answer }) =>
       answer({
@@ -160,6 +164,8 @@ export class FakeCloudEngine {
       this.githubSelected = repository_ids;
       answer({ accepted: true });
     },
+    "github.pr_preview": ({ owner, repo, number }, { answer }) =>
+      answer({ pr: this.prPreviews.get(`${owner}/${repo}#${number}`) ?? null }),
     "links.titles": ({ urls }, { answer }) =>
       answer({
         titles: urls

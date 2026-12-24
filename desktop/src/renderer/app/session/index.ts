@@ -27,8 +27,10 @@ export {
   useSessionsWaitingOnUser,
   useTasks,
 } from "./use-tasks";
-export { PickedChip } from "./Composer";
+export { PickedChip } from "./PickedChip";
 export { ChatModelPicker } from "./ChatModelPicker";
 export { ComposerUsageRing } from "./ComposerUsageRing";
 export { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
+export { isSecurityKeyOtp } from "./security-key-otp";
+export { SecurityKeyConfirmModal } from "./SecurityKeyConfirmModal";
 export { lasted } from "./StepLine";

@@ -17,8 +17,10 @@ import {
   ComposerUsageRing,
   FileChips,
   FileDrop,
+  isSecurityKeyOtp,
   matchOnePasswordMention,
   OnePasswordMention,
+  SecurityKeyConfirmModal,
   startSession,
   startSessionWithFiles,
   useChatStores,
@@ -51,18 +53,9 @@ export function AskBox() {
     text.trim().length > 0 || dictate.listening || (takesFiles && files.files.length > 0);
   const modelOff = useModelOff();
   const [held, setHeld] = useState(false);
+  const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
-  const start = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!ready || busy) return;
-    if (modelOff) {
-      setHeld(true);
-      return;
-    }
-    setHeld(false);
-    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
-    const going = takesFiles ? files.files : [];
-    if (!words.trim() && going.length === 0) return;
+  const completeStart = async (words: string, going: File[]) => {
     const overrides = { modelOverride, effortOverride };
     if (going.length === 0) {
       if (startSession(chat, navigator, words, overrides)) setText("");
@@ -77,6 +70,24 @@ export function AskBox() {
     }
     files.clear();
     if (went.kind === "started") setText("");
+  };
+
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!ready || busy) return;
+    if (modelOff) {
+      setHeld(true);
+      return;
+    }
+    setHeld(false);
+    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
+    const going = takesFiles ? files.files : [];
+    if (!words.trim() && going.length === 0) return;
+    if (going.length === 0 && isSecurityKeyOtp(words)) {
+      setPendingOtp(words);
+      return;
+    }
+    await completeStart(words, going);
   };
 
   return (
@@ -165,6 +176,16 @@ export function AskBox() {
         <p role="status" className="m-0 -mt-5 text-meta text-ink-2">
           {MODEL_OFF_ANSWER}
         </p>
+      )}
+      {pendingOtp !== null && (
+        <SecurityKeyConfirmModal
+          onCancel={() => setPendingOtp(null)}
+          onSendAnyway={() => {
+            const words = pendingOtp;
+            setPendingOtp(null);
+            void completeStart(words, []);
+          }}
+        />
       )}
     </>
   );
