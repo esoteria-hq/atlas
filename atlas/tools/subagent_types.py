@@ -754,6 +754,12 @@ _LEAVES_SOMETHING = frozenset(
 )
 _READONLY = "A readonly Subagent changes nothing; the main agent makes any change itself."
 _READONLY_KEEPS = frozenset({"Shell", "AwaitShell"})
+_DISCOVERY_REQUIRES_RUNNER: tuple[tuple[str, str], ...] = (
+    ("SearchGoogleMethods", "RunGoogleMethod"),
+    ("SearchMicrosoftMethods", "RunMicrosoftMethod"),
+    ("SearchAppActions", "RunAppAction"),
+    ("SearchInstantlyMethods", "RunInstantlyMethod"),
+)
 
 
 def readonly_manifest(
@@ -767,6 +773,12 @@ def readonly_manifest(
         | (manifest.gives & _LEAVES_SOMETHING)
         | (frozenset[str]() if allow_shell else (manifest.gives & _READONLY_KEEPS))
     ) - kept_shell
+    kept = manifest.gives - lacked
+    lacked |= frozenset(
+        search
+        for search, runner in _DISCOVERY_REQUIRES_RUNNER
+        if search in kept and runner not in kept
+    )
     return Manifest(manifest.gives - lacked, (Withheld(_READONLY, lacked), *manifest.withheld))
 
 
