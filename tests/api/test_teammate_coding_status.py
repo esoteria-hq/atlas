@@ -177,7 +177,7 @@ def test_coding_count_multiple_sessions_deduplication_and_needs_you_drop(rpc: Rp
     )["teammate"]
 
     with closing(db.connect()) as database:
-        first_task, _ = _record_code_task(
+        first_task, first_run_id = _record_code_task(
             database, "cs-shared", bot["id"], title="First pass", now=NOW + 30, status="running"
         )
         second_same_session, _ = _record_code_task(
@@ -213,6 +213,9 @@ def test_coding_count_multiple_sessions_deduplication_and_needs_you_drop(rpc: Rp
         assert view["working"] is True
 
     with closing(db.connect()) as database:
+        assert teammate_code_runs.claim_waiting_notice(
+            database, first_run_id, f"question:{first_task.id}"
+        )
         assert tasks.finish(database, first_task, "waiting", wait_reason="answer", now=NOW + 40)
         assert tasks.finish(
             database, second_same_session, "waiting", wait_reason="approval", now=NOW + 41

@@ -317,7 +317,8 @@ register(
     schema_from_model(
         "Delegate repository coding to Atlas Code asynchronously in the Code bar; wakes you "
         "automatically on completion (never poll get). Not for non-coding tasks (use Task). "
-        "Give an outcome-first brief, not line-by-line edits.",
+        "Give an outcome-first brief, not line-by-line edits. "
+        "Returns JSON with status, code_session_id, task_id, and workspace details.",
         AtlasCodeParams,
     ),
     atlas_code,

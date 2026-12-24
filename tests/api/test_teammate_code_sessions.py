@@ -524,7 +524,7 @@ def _seed_active_card_states(
     cmd_wait = _must_seed_task(
         database, "cs-cmd-wait", primary_id, title="Running tests", now=base + 60
     )
-    tasks.finish(database, cmd_wait, "waiting", wait_reason="command", now=base + 65)
+    tasks.finish(database, cmd_wait, "waiting", wait_reason="background-command", now=base + 65)
 
     working = _must_seed_task(
         database,
@@ -543,7 +543,7 @@ def _seed_active_card_states(
 
 
 def _seed_all_card_states(primary_id: str, other_id: str) -> dict[str, tasks.Task]:
-    base = 1_798_100_000.0
+    base = 1_900_000_000.0
     with closing(db.connect()) as database:
         devices.seen(
             database,
@@ -598,7 +598,7 @@ def test_teammate_code_sessions_rpc_states_ordering_and_guards(rpc: Rpc) -> None
         device_name="Work MacBook",
         note="",
         finished_at=None,
-        created_at=1_798_100_070.5,
+        created_at=1_900_000_070.5,
     )
     _assert_card(by_id["cs-cmd-wait"], "working")
     approval = by_id["cs-approval"]
