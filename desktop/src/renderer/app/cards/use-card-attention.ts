@@ -11,7 +11,12 @@ import { use, useState } from "react";
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { letGo } from "../../store/found-today";
-import type { ApprovalCard, ExecutionCard, ExecutionListResult } from "../../../contract/generated";
+import type {
+  ApprovalCard,
+  DiscoveryStatus,
+  ExecutionCard,
+  ExecutionListResult,
+} from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { DISMISSED, EXECUTIONS } from "../../api/executions";
 import { FIRST_DISCOVERY } from "../../api/first-discovery";
@@ -103,7 +108,13 @@ export function useCardAttention(work: ExecutionCard | null) {
         approvals.refresh();
         void queries.invalidateQueries({ queryKey: DISMISSED });
       }
-      void queries.invalidateQueries({ queryKey: FIRST_DISCOVERY });
+      const unseenDiscovery = queries
+        .getQueryData<DiscoveryStatus>(FIRST_DISCOVERY)
+        ?.findings?.some((finding) => finding.task_id === work.id && finding.seen_at === null);
+      if (unseenDiscovery) {
+        await engine.once("discovery.seen", { task_id: work.id }).catch(() => {});
+        void queries.invalidateQueries({ queryKey: FIRST_DISCOVERY });
+      }
       void queries.invalidateQueries({ queryKey: EXECUTIONS });
     }, notTaken);
   }
