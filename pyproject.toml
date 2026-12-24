@@ -300,7 +300,7 @@ layers = [
     credential_shapes : \
     credential_values : crm_account : document_models : embedding_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
-    host_load : http_pools : info_card_shapes : install_git : item_links : key_file : kokoro_phonemizer : \
+    host_load : host_power : http_pools : info_card_shapes : install_git : item_links : key_file : kokoro_phonemizer : \
     linear_event_route : local_embeddings : local_models : local_tts : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     ocr_models : one_off_tasks : \

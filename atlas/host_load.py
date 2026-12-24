@@ -11,6 +11,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Literal
 
+from atlas import host_power
+
 type Pressure = Literal["normal", "elevated", "high"]
 
 INTERACTIVE_TRIGGERS = frozenset(("chat", "compose"))
@@ -142,3 +144,8 @@ def background_held(
     if level == "high" and active_tasks > 1 and running_total > running_background:
         return True
     return running_background >= background_slots(active_tasks, pressure=level)
+
+
+def power_paused() -> bool:
+    """Whether automatic background work should wait during macOS battery DarkWake."""
+    return host_power.power_paused()

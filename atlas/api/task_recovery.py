@@ -225,6 +225,8 @@ def is_held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: f
 def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
     if not forget_hold.free():
         return True
+    if host_load.power_paused():
+        return True
     if not config.proactivity_settings().enabled and event_context.has_source(database, task):
         return True
     if briefs.expired(database, task.id, now):
