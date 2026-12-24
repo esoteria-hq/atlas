@@ -17340,6 +17340,38 @@ export interface TeammateSkillsResult {
   skills: TeammateSkillView[];
 }
 
+export type TeammateCodeSessionState =
+  "working" | "needs_you" | "done" | "failed" | "stopped" | "idle";
+
+/** Live status card for one Atlas Code session delegated by a Teammate. */
+export interface TeammateCodeSessionCard {
+  code_session_id: string;
+  teammate_id: string;
+  task_id?: string | null;
+  title: string;
+  repo: string;
+  branch: string;
+  workspace_root: string;
+  device_name?: string;
+  approval_mode: CodeApprovalMode;
+  state: TeammateCodeSessionState;
+  note?: string;
+  created_at: number;
+  updated_at: number;
+  finished_at?: number | null;
+}
+
+/** List Atlas Code sessions delegated by one Teammate. */
+export interface TeammateCodeSessionsParams {
+  teammate_id: string;
+  limit?: number;
+}
+
+/** Delegated Atlas Code session cards for a Teammate, newest activity first. */
+export interface TeammateCodeSessionsResult {
+  sessions: TeammateCodeSessionCard[];
+}
+
 // atlas.api.contracts.text_sends: Settings › Auto-review › Texts: which texts from the user's Mac
 // go with no card. The allowed recipients (each added by Always allow on a text card, each
 // removable) and Send texts without asking, off by default.
@@ -20549,6 +20581,11 @@ export interface RpcMethods {
   "teaching.start": { params: TeachingStartParams; result: TeachingView };
   /** List pending approvals, blocking questions, and stuck routines across active Teammates. */
   "teammate.attention": { params: TeammateAttentionParams; result: TeammateAttentionResult };
+  /** List Atlas Code sessions delegated by a Teammate with live status cards. */
+  "teammate.code_sessions": {
+    params: TeammateCodeSessionsParams;
+    result: TeammateCodeSessionsResult;
+  };
   /** Create a new persistent Teammate with its own dedicated conversation session. */
   "teammate.create": { params: TeammateCreateParams; result: TeammateCreateResult };
   /**

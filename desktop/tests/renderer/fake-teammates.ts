@@ -2,6 +2,7 @@ import {
   RPC_ERROR_CODES,
   type RpcMethods,
   type TeammateAttentionItem,
+  type TeammateCodeSessionCard,
   type TeammateMemoryView,
   type TeammateSkillView,
   type TeammateTemplateDetailView,
@@ -38,6 +39,7 @@ export class FakeTeammates {
   ];
   memories = new Map<string, TeammateMemoryView[]>();
   skills = new Map<string, TeammateSkillView[]>();
+  codeSessions = new Map<string, TeammateCodeSessionCard[]>();
   templates: TeammateTemplateDetailView[] = [
     {
       summary: {
@@ -369,6 +371,10 @@ export class FakeTeammates {
           (include_hidden || !hiddenIds.has(item.teammate_id)),
       );
       answer({ items });
+    },
+    "teammate.code_sessions": ({ teammate_id, limit }, { answer }) => {
+      const list = this.codeSessions.get(teammate_id) ?? [];
+      answer({ sessions: limit ? list.slice(0, limit) : list });
     },
   };
 }
