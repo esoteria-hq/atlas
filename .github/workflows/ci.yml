@@ -56,6 +56,7 @@ jobs:
       # Whether a merge candidate's change reaches each suite (scripts/ci_changes.py, SUITES).
       cloud-computer: ${{ steps.pick.outputs.cloud-computer }}
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
+      native-helpers: ${{ steps.pick.outputs.native-helpers }}
       windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
       mac-desktop: ${{ steps.pick.outputs.mac-desktop }}
     steps:
@@ -101,9 +102,9 @@ jobs:
         continue-on-error: true
         env:
           SHARDS: ${{ steps.pick.outputs.python-tests-shards }}
-          # The other jobs this run sends the machine: python-static, the six desktop jobs, real-app
-          # and formal, at most.
-          OTHER_JOBS: "9"
+          # The other Linux jobs this run actually sends our machine (python-static, plus desktop
+          # x6, real-app, and formal only when enabled for this run).
+          OTHER_JOBS: ${{ steps.pick.outputs.other-jobs }}
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
           # A fork's pull request never runs on our machine.
@@ -507,7 +508,8 @@ jobs:
       contents: read
 
   native-helpers:
-    if: ${{ github.event_name == 'merge_group' }}
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native-helpers == 'true' }}
     uses: ./.github/workflows/helpers.yml
     permissions:
       contents: read

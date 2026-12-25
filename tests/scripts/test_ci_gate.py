@@ -11,8 +11,8 @@ from ci_changes import SUITES
 from ci_jobs import JOBS
 from release import ROOT
 
-# The workflows only a merge candidate runs through ci.yml: each suite, and the native helpers.
-MERGE_ONLY = (*SUITES, "native-helpers")
+# The workflows only a merge candidate runs through ci.yml: every suite in SUITES.
+MERGE_ONLY = tuple(SUITES)
 
 
 def ci_jobs() -> dict[str, dict[str, Any]]:
@@ -95,7 +95,7 @@ def test_the_merge_gate_requires_each_merge_only_workflow_to_pass(
 @pytest.mark.parametrize("suite", SUITES)
 def test_the_merge_gate_passes_a_suite_the_candidates_change_doesnt_reach(suite: str) -> None:
     results = needs("success")
-    for name in (*SUITES, "native-helpers"):
+    for name in SUITES:
         results[name] = {"result": "success", "outputs": {}}
     results["changes"]["outputs"][suite] = "false"
     results[suite] = {"result": "skipped", "outputs": {}}

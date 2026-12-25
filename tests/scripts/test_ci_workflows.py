@@ -40,7 +40,10 @@ PR_CHECKS_RUN_WHEN = {
     ("ci.yml", "mac-commands"): (
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
-    ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "native-helpers"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.native-helpers == 'true' }}"
+    ),
     ("ci.yml", "windows-desktop"): (
         "${{ github.event_name == 'merge_group' && "
         "needs.changes.outputs.windows-desktop == 'true' }}"
@@ -307,10 +310,19 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
 
 
 @pytest.mark.parametrize(
-    "suite", ["cloud-computer", "mac-commands", "windows-desktop", "mac-desktop"]
+    ("suite", "workflow_file"),
+    [
+        ("cloud-computer", "cloud-computer.yml"),
+        ("mac-commands", "mac-commands.yml"),
+        ("native-helpers", "helpers.yml"),
+        ("windows-desktop", "windows-desktop.yml"),
+        ("mac-desktop", "mac-desktop.yml"),
+    ],
 )
-def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
-    paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
+def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(
+    suite: str, workflow_file: str
+) -> None:
+    paths = triggers(WORKFLOWS / workflow_file)["pull_request"]["paths"]
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
 
 
@@ -653,7 +665,7 @@ def test_the_queue_calls_the_native_helper_workflow() -> None:
     workflow = WORKFLOWS / "helpers.yml"
 
     assert call["uses"] == "./.github/workflows/helpers.yml"
-    assert "needs" not in call
+    assert call["needs"] == "changes"
     assert "workflow_call" in triggers(workflow)
     assert "push" not in triggers(workflow)
     assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm", "linux-x64", "linux-arm64"}

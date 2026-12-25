@@ -5,6 +5,8 @@ import fnmatch
 from typing import Any
 
 import own_runners
+from ci_changes import other_jobs_for
+from ci_jobs import JOBS
 from durations_from_ci import ARTIFACTS, OWN_ARTIFACTS
 
 from tests.scripts.test_ci_workflows import (
@@ -85,8 +87,8 @@ def test_a_run_asks_the_machine_for_room_for_every_job_it_sends_beside_its_shard
     # would send a run to wait for a slot, and one over them would keep it off a machine with room.
     route = ci_jobs()["changes"]["steps"][-1]
 
-    assert route["env"]["OTHER_JOBS"] == str(sent_the_machine(ci_jobs(), "changes"))
-    assert route["env"]["OTHER_JOBS"] == "9"
+    assert route["env"]["OTHER_JOBS"] == "${{ steps.pick.outputs.other-jobs }}"
+    assert other_jobs_for(dict.fromkeys(JOBS, True)) == sent_the_machine(ci_jobs(), "changes") == 9
 
 
 def test_a_failed_where_still_runs_each_job_on_githubs_machines_never_skips_it() -> None:
