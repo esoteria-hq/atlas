@@ -99,6 +99,13 @@ enum WritingTests {
         precondition((try? session.undo(styledReceipt)) == nil && styled.selects == 0)
         precondition(styled.writes == 1 && styled.text == "one three one")
 
+        let emoji = Field()
+        emoji.range = NSRange(location: 4, length: 0)
+        let emojiReceipt = try session.write(session.capture(emoji)!, "👋🏽 ")
+        emoji.formatted = true
+        try session.undo(emojiReceipt)
+        precondition(emoji.text == "one two one", "Undo takes out Atlas's own words in any font")
+
         let font = ["AXFontName": "Helvetica", "AXFontSize": 12] as [String: Any]
         let plain: [String: Any] = ["AXFont": font, "AXForegroundColor": "black"]
         precondition(oneOrdinaryStyle([]) && oneOrdinaryStyle([[:]]) && oneOrdinaryStyle([plain]))

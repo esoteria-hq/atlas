@@ -222,9 +222,12 @@ final class WritingSession {
         inverse = nil
         let target = undo.target
         let field = target.field
+        // With nothing to bring back, only Atlas's own words go, whatever they look like: macOS
+        // draws an emoji or another script in a second font.
+        func plain(_ value: WritingValue) -> Bool { undo.original.isEmpty || field.canReplace(value) }
         guard now() < target.deadline, let after = field.read(), target.matches(after),
             let range = characters(undo.inserted, in: after.text),
-            let span = WritingValue(after.text, undo.inserted), field.canReplace(span)
+            let span = WritingValue(after.text, undo.inserted), plain(span)
         else { throw WritingFailure.changed }
         let expected = after.text.replacingCharacters(in: range, with: undo.original)
         let caret = NSRange(location: undo.inserted.location + undo.original.utf16.count,
@@ -233,7 +236,7 @@ final class WritingSession {
         else { throw WritingFailure.changed }
         guard field.select(undo.inserted),
             let selected = settled(field, text: after.text, range: undo.inserted).now?.value,
-            field.canReplace(selected), let checked = field.read(),
+            plain(selected), let checked = field.read(),
             checked.range == undo.inserted, checked.text.utf8.elementsEqual(after.text.utf8),
             now() < target.deadline, field.replace(undo.original),
             settled(field, text: expected, range: caret).now != nil

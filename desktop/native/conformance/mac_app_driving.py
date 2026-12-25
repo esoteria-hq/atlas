@@ -226,9 +226,10 @@ FRONT_INFO = """<?xml version="1.0" encoding="UTF-8"?>
 class fixture:
     """The fixture app, built and running; its pid while inside the block. As a `browser`, it is
     built into an app bundle Launch Services lists for https addresses, unlisted on the way out.
-    With `front`, it is an ordinary app that comes to the front, as one the user speaks over is."""
+    With `front`, it is an ordinary app that comes to the front, the caret in its field of that
+    role."""
 
-    def __init__(self, browser: bool = False, front: bool = False) -> None:
+    def __init__(self, browser: bool = False, front: str = "") -> None:
         self.browser = browser
         self.front = front
         self.bundle = ""
@@ -257,7 +258,7 @@ class fixture:
         if self.bundle:
             subprocess.run([LSREGISTER, "-f", self.bundle], check=True, capture_output=True)
         self.process = subprocess.Popen(
-            [binary, *(["--front"] if self.front else [])],
+            [binary, *([f"--front={self.front}"] if self.front else [])],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,

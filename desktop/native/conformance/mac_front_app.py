@@ -7,6 +7,7 @@ so only CI runs it. `mac_app_driving.py` checks what a spoken click refuses behi
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -33,77 +34,88 @@ def in_front(session: Session, report: Report) -> None:
     if not os.environ.get("CI"):
         report.skip("the app in front", "it takes the front, so only CI runs it")
         return
-    with fixture(front=True) as pid:
-        deadline = time.monotonic() + REPLY_SECONDS
-        while (now := session.ask({"cmd": "frontmost"})).get("pid") != pid:
-            if time.monotonic() >= deadline:
-                break
-            time.sleep(0.1)
-        if not report.check("the fixture came to the front", now.get("pid") == pid, now):
-            return
-        writing(session, report, pid)
-        spoken_clicks(session, report, pid)
+    for role in ("AXTextField", "AXTextArea"):
+        with fixture(front=role) as pid:
+            deadline = time.monotonic() + REPLY_SECONDS
+            while (now := session.ask({"cmd": "frontmost"})).get("pid") != pid:
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.1)
+            if not report.check("the fixture came to the front", now.get("pid") == pid, now):
+                return
+            writing(session, report, pid, role)
+            if role == "AXTextField":
+                spoken_clicks(session, report, pid)
 
 
 # What Atlas always sends: a helper told of no blocked app or site refuses to write at all.
 BLOCKED = {"apps": ["1Password"], "hosts": ["bank.example"]}
-WORDS = "Meet Thursday \U0001f44b\U0001f3fd\nשלום"
 
 
-def writing(session: Session, report: Report, pid: int) -> None:
-    """Dictation into a real text view: written, undone, and refused once the field changed."""
+def writing(session: Session, report: Report, pid: int, role: str) -> None:
+    """Dictation into a real field of this role: written, undone, and refused once it changed."""
+    named = {"placeholder": "Type here"} if role == "AXTextField" else {}
 
     def ask(cmd: str, **fields: Any) -> dict[str, Any]:
         return session.ask({"cmd": cmd, "blocked": BLOCKED, **fields})
 
-    def area() -> dict[str, Any]:
-        state = session.ask({"cmd": "app-state", "pid": pid})
-        return {**find(state, "AXTextArea"), "snapshot": state.get("snapshot")}
+    def now() -> str | None:
+        return find(session.ask({"cmd": "app-state", "pid": pid}), role, **named).get("value")
 
-    def put(text: str) -> dict[str, Any]:
-        """The text view holds `text` alone, focused, with the caret at its end."""
-        seen = area()
-        aim = {"pid": pid, "snapshot": seen["snapshot"], "element": seen.get("id")}
-        session.ask({"cmd": "app-set-value", **aim, "value": text})
-        seen = area()
-        aim = {"pid": pid, "snapshot": seen["snapshot"], "element": seen.get("id")}
-        focused = session.ask({"cmd": "app-click", **aim})
+    def check(name: str, passed: bool, **seen: Any) -> None:
+        report.check(f"{role}: {name}", passed)
+        if not passed:
+            print(f"      {json.dumps(seen, ensure_ascii=False)}")
+
+    def put(text: str) -> None:
+        """The field holds `text` alone, with the caret at its end."""
+        state = session.ask({"cmd": "app-state", "pid": pid})
+        aim = {"snapshot": state.get("snapshot"), "element": find(state, role, **named).get("id")}
+        session.ask({"cmd": "app-set-value", "pid": pid, **aim, "value": text})
         session.ask({"cmd": "app-key", "pid": pid, "key": "cmd+down"})
         time.sleep(0.3)
-        return focused
 
-    put("One. ")
-    at_caret = ask("capture-writing")
-    written = ask("write-text", target=at_caret.get("target"), text=WORDS)
-    after = area().get("value")
-    report.check(
-        "dictated words go in at the caret, emoji and Hebrew whole",
-        at_caret.get("ok") is True
-        and at_caret.get("has_selection") is False
-        and written.get("ok") is True
-        and after == "One. " + WORDS,
-        [at_caret, written, after],
-    )
-    again = ask("write-text", target=at_caret.get("target"), text=WORDS)
-    undone = ask("undo-writing", receipt=written.get("receipt"))
-    after = area().get("value")
-    report.check(
-        "they go in once, and Undo takes out exactly them",
-        again == {"ok": False, "error": "target_changed"}
-        and undone.get("ok") is True
-        and after == "One. ",
-        [again, undone, after],
-    )
+    for kind, words in (
+        ("plain words", "at three."),
+        ("emoji and Hebrew", "\U0001f44b\U0001f3fd שלום"),
+    ):
+        put("Meet ")
+        caret = ask("capture-writing")
+        written = ask("write-text", target=caret.get("target"), text=words)
+        after = now()
+        check(
+            f"{kind} go in at the caret",
+            caret.get("has_selection") is False
+            and written.get("ok") is True
+            and after == "Meet " + words,
+            caret=caret,
+            written=written,
+            after=after,
+        )
+        again = ask("write-text", target=caret.get("target"), text=words)
+        undone = ask("undo-writing", receipt=written.get("receipt"))
+        after = now()
+        check(
+            f"{kind} go in once, and Undo takes out exactly them",
+            again == {"ok": False, "error": "target_changed"}
+            and undone.get("ok") is True
+            and after == "Meet ",
+            again=again,
+            undone=undone,
+            after=after,
+        )
     stale = ask("capture-writing")
     put("The user typed this. ")
-    refused = ask("write-text", target=stale.get("target"), text=WORDS)
-    after = area().get("value")
-    report.check(
-        "a field that changed since is left alone",
+    refused = ask("write-text", target=stale.get("target"), text="Late words")
+    after = now()
+    check(
+        "one that changed since is left alone",
         stale.get("ok") is True
         and refused == {"ok": False, "error": "target_changed"}
         and after == "The user typed this. ",
-        [stale, refused, after],
+        stale=stale,
+        refused=refused,
+        after=after,
     )
     put("Old words")
     # The fixture has no Edit menu to give it Select All.
@@ -111,17 +123,21 @@ def writing(session: Session, report: Report, pid: int) -> None:
     time.sleep(0.3)
     selected = ask("capture-writing")
     replaced = ask("write-text", target=selected.get("target"), text="New words")
-    between = area().get("value")
+    between = now()
     restored = ask("undo-writing", receipt=replaced.get("receipt"))
-    after = area().get("value")
-    report.check(
+    after = now()
+    check(
         "a plain selection is replaced, and Undo brings it back",
         selected.get("has_selection") is True
         and replaced.get("ok") is True
         and between == "New words"
         and restored.get("ok") is True
         and after == "Old words",
-        [selected, replaced, between, restored, after],
+        selected=selected,
+        replaced=replaced,
+        between=between,
+        restored=restored,
+        after=after,
     )
 
 
