@@ -2,6 +2,7 @@
 //
 // It never activates, and its window joins every Space (a full-screen one too) ordered behind the
 // rest, so the checks drive an app in the background the way Atlas does, out of the user's way.
+// With --front it comes to the front instead, as the app a user speaks over is.
 // It prints "ready" once its window is up and quits when stdin closes.
 import AppKit
 
@@ -43,7 +44,12 @@ final class Fixture: NSObject, NSApplicationDelegate {
         for view in [field, secret, button, label, scroll, moving, disabled, box] as [NSView] {
             window.contentView?.addSubview(view)
         }
-        window.orderBack(nil)
+        if CommandLine.arguments.contains("--front") {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            window.orderBack(nil)
+        }
         window.makeFirstResponder(field)
         print("ready", ProcessInfo.processInfo.processIdentifier)
         fflush(stdout)

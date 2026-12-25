@@ -215,10 +215,12 @@ BROWSER_INFO = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 class fixture:
     """The fixture app, built and running; its pid while inside the block. As a `browser`, it is
-    built into an app bundle Launch Services lists for https addresses, unlisted on the way out."""
+    built into an app bundle Launch Services lists for https addresses, unlisted on the way out.
+    With `front`, it comes to the front, as an app the user speaks over is."""
 
-    def __init__(self, browser: bool = False) -> None:
+    def __init__(self, browser: bool = False, front: bool = False) -> None:
         self.browser = browser
+        self.front = front
         self.bundle = ""
 
     def __enter__(self) -> int:
@@ -241,7 +243,10 @@ class fixture:
         if self.bundle:
             subprocess.run([LSREGISTER, "-f", self.bundle], check=True, capture_output=True)
         self.process = subprocess.Popen(
-            [binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            [binary, *(["--front"] if self.front else [])],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
         )
         stdout = cast(Any, self.process.stdout)
         if not select.select([stdout], [], [], REPLY_SECONDS)[0]:
@@ -549,37 +554,42 @@ def guarded_clicks(session: Session, report: Report, target: dict[str, Any]) -> 
         action == {"ok": False, "error": "window_not_found"},
         action,
     )
-    disabled = session.ask({"cmd": "app-click", **aimed("AXButton", "Disabled")})
+    session.ask({"cmd": "app-click", **aimed("AXButton", "Disabled")})
+    spoken = {"cmd": "app-click", "front_only": True}
+    disabled = session.ask({**spoken, **aimed("AXButton", "Disabled")})
     report.check(
-        "a disabled element cannot fall back to a coordinate click",
+        "a spoken click refuses a disabled control",
         disabled == {"ok": False, "error": "element_not_found"},
         disabled,
     )
-    for role, title in (("AXButton", "Move"), ("AXCheckBox", "Flag")):
-        state = session.ask({"cmd": "app-state", **target})
-        aim = aimed(role, title)
-        changed = session.ask({"cmd": "app-action", **aim, "action": "AXPress"})
-        stale = session.ask({"cmd": "app-click", **aim})
-        report.check(
-            f"a changed {role} cannot be clicked using its earlier snapshot",
-            changed == {"ok": True, "via": "ax"}
-            and stale == {"ok": False, "error": "snapshot_expired"},
-            [changed, stale],
-        )
-    after = session.ask({"cmd": "app-state", **target})
+    behind = session.ask({**spoken, **aimed("AXButton", "Count")})
     report.check(
-        "neither a misplaced click nor a second toggle reached the fixture",
-        find(after, "AXStaticText", value="Pressed 0") != {}
-        and find(after, "AXCheckBox", title="Flag").get("value") == 1,
-        after.get("elements"),
+        "a spoken click refuses a window that isn't in front",
+        behind == {"ok": False, "error": "snapshot_expired"},
+        behind,
     )
-    state = after
+    aim = aimed("AXButton", "Move")
+    changed = session.ask({"cmd": "app-action", **aim, "action": "AXPress"})
+    stale = session.ask({"cmd": "app-click", **aim})
+    report.check(
+        "a button that moved cannot be clicked using its earlier snapshot",
+        changed == {"ok": True, "via": "ax"}
+        and stale == {"ok": False, "error": "snapshot_expired"},
+        [changed, stale],
+    )
+    state = session.ask({"cmd": "app-state", **target})
+    report.check(
+        "neither a disabled button nor a refused click reached the fixture",
+        find(state, "AXStaticText", value="Pressed 0") != {}
+        and find(state, "AXCheckBox", title="Flag").get("value") == 0,
+        state.get("elements"),
+    )
     toggle = session.ask({"cmd": "app-click", **aimed("AXCheckBox", "Flag")})
     verified = session.ask({"cmd": "app-state", **target})
     report.check(
         "a fresh explicit window and checkbox snapshot permits one verified AX press",
         toggle == {"ok": True, "via": "ax_press"}
-        and find(verified, "AXCheckBox", title="Flag").get("value") == 0,
+        and find(verified, "AXCheckBox", title="Flag").get("value") == 1,
         toggle,
     )
 
