@@ -14,7 +14,7 @@ from atlas import paths
 from atlas.skills import catalog, security
 paths.bundled_skills_dir = lambda: paths.atlas_home() / "bundled-skills"
 if sys.argv[1] == "unscanned":
-    def scanned(files):
+    def scanned(files, *, shipped):
         raise RuntimeError("scanned again")
     security._inspect = scanned
 print(json.dumps({s.id: s.problem for s in catalog.catalog()}))
