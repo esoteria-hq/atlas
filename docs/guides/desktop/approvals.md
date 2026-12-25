@@ -167,7 +167,12 @@ tomorrow (a card's own `ends`, never a question's; the clock is the day's start,
 then the most money, the soonest end and the newest (`needsOf`; why, `evals/needs-you`). A question of
 Atlas's own work may suggest one answer (`suggestionOf`, from the option's `primary` style and its
 description): the card marks it Suggested with the fact under it, and its row says both and offers it
-as its key, held for the Undo as a pick on the card is (`app/needs/asked-row.ts`). The Done today footer counts the day's actions across every Trail
+as its key, held for the Undo as a pick on the card is (`app/needs/asked-row.ts`). The toolbar's Send key
+is for one card group, the first with two or more everyday drafts whose card isn't open, and says who
+it reaches, as one press decides one group. A group has one press at a time, owned by the window
+(`store/group-press.ts`): its card and the toolbar show and undo the same countdown, leaving the page
+doesn't stop it, and when it runs out the cards are read again, so what goes is what the user saw or
+nothing, with why in a toast. The Done today footer counts the day's actions across every Trail
 page of the user's day (`api/today-activity.ts`). See `docs/specs/2026-10-31-needs-you.md`.
 
 Card financial presentation reads `financial` from the engine's prepared-card research. Category

@@ -30,7 +30,8 @@ action that Atlas or the user performed.
 - **Needs you**: When what Atlas found points to one answer, its question marks that answer as
   Suggested with the reason, and its row offers it in one press with an Undo. Cards that end by noon
   tomorrow now come before what can wait. On money, access, or something signed, deleted or
-  cancelled it is meant to suggest only holding back, and every action that needed a yes still does.
+  cancelled it is meant to suggest only holding back, and every action that needed a yes still does. The page's
+  Send key now sends one group of drafts, names who gets them, and says so when nothing went.
 - **Email cards and deliverability**: Email cards now support reply-all Cc, message forwarding,
   and choosing the From account or a verified Gmail Send-As alias before sending. Plain-text mail
   lines unwrap cleanly on read and write, and one-off emails refuse permanently bounced recipients.

@@ -88,15 +88,16 @@ it("shows only All, Set aside, and Done tabs once items exist outside the waitin
 
 it("batch-sends only safe everyday drafts and never click-only cards even without lifecycle tabs", async () => {
   const engine = new FakeEngine();
-  engine.cards.set(EMAIL.id, structuredClone(EMAIL));
-  engine.cards.set(SECOND_EMAIL.id, structuredClone(SECOND_EMAIL));
+  engine.cards.set(INVITE.id, { ...structuredClone(INVITE), proposed_at: NOW });
+  engine.cards.set(EMAIL.id, { ...structuredClone(EMAIL), group: "mail" });
+  engine.cards.set(SECOND_EMAIL.id, { ...structuredClone(SECOND_EMAIL), group: "mail" });
   engine.cards.set(TO_THE_LIST.id, structuredClone(TO_THE_LIST));
 
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
 
   expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
-  const sendAll = await screen.findByRole("button", { name: "Send 2 drafts" });
+  const sendAll = await screen.findByRole("button", { name: /^Send 2 drafts to / });
   await user.click(sendAll);
 
   await waitFor(() => {

@@ -32,6 +32,16 @@ missing.
   their order: they also leave at the end of the working day, which `CardEnd` doesn't say, so sorting by
   it would put the one that stays above the one that goes tonight.
 
+- **One batch press is one card group, named by who it reaches.** The page's Send key counted every
+  everyday draft on it, while the engine decides only the first card's group, so "Send 3 drafts" could
+  send one, and the order of the list chose whose. It now offers the first group with two or more,
+  "Send 2 drafts to Jordan and Kai", as `2026-11-09-one-card-for-many-approvals.md` already had it:
+  drafts of unrelated work are decisions of their own. A group's press belongs to the window, as a
+  single send's does, so its card and the toolbar can't press it twice. When the Undo runs out the
+  cards are read again: one changed, set aside or decided meanwhile stops the press, as does the user
+  sending one of them on its own, and the toast says which happened. The engine still checks each card as it goes and names any it leaves. When no answer
+  comes back, the toast says some may have been sent, never that nothing was.
+
 An answer still settles only what was asked. No action that needed a card goes without one.
 
 ## Considered options
