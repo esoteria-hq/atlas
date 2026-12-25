@@ -59,9 +59,11 @@ def scan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[HeldScan]
 
 
 @pytest.fixture
-def scanning(scan: HeldScan, rpc: Rpc) -> HeldScan:
+def scanning(scan: HeldScan, rpc: Rpc) -> Generator[HeldScan]:
     assert scan.begun.wait(HANG_GUARD)
-    return scan
+    yield scan
+    # Before the engine stops, which waits for it.
+    scan.release.set()
 
 
 def test_the_engine_answers_while_the_shipped_skills_are_scanned(
