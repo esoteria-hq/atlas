@@ -104,6 +104,27 @@ def _claude_mcp_tools(
     return built
 
 
+def note_signed_out(run: RunContext, said: str) -> None:
+    model_holds.noted(
+        run.connection,
+        said,
+        cause="claude sign-in",
+        now=run.now(),
+        raises=True,
+        kind="subscription_auth",
+    )
+
+
+# Has Claude Code ask Anthropic for a tool's input as Claude writes it. That is its documented
+# default on a plan, but 2.1.358 left it off in an offline run against a stand-in.
+_AS_WRITTEN = {"CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING": "1"}
+
+
+def streams_sends(run: RunContext) -> bool:
+    """Whether the run's messages show as Claude writes them, as on a key (`loop._reply_events`)."""
+    return run.speaks and run.answer_filter is None
+
+
 @dataclass(frozen=True)
 class ClaudeOptionsSpec:
     """Inputs for building a `ClaudeAgentOptions` for one Atlas session."""
@@ -122,18 +143,20 @@ def build_agent_options(
 ) -> ClaudeAgentOptions:
     """Build `ClaudeAgentOptions` with read-only MCP annotations enabled."""
     tools = _claude_mcp_tools(run.tools, bridge.handler)
+    streams = streams_sends(run)
     return ClaudeAgentOptions(
         model=spec.chosen_model,
         effort=claude_effort(run.effort),
         system_prompt={"type": "file", "path": str(instructions)},
         mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
         tools=[],
+        include_partial_messages=streams,
         strict_mcp_config=True,
         setting_sources=[],
         can_use_tool=bridge.may_use,
         hooks={"PreToolUse": [HookMatcher(hooks=[bridge.pre_tool_use])]},
         max_turns=None if run.tool_context.run.kind.own_conversation else spec.step_cap,
-        env=claude_subscription.environment(spec.sign_in),
+        env=claude_subscription.environment(spec.sign_in) | (_AS_WRITTEN if streams else {}),
         extra_args={"no-session-persistence": None},
         cwd=paths.atlas_home(),
         cli_path=spec.claude,

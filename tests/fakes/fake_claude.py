@@ -13,6 +13,12 @@ and one past its `max_turns` ends there, as Claude Code's does.
         Step(Use("mcp__atlas__SendToUser", {"content": "Dana is at Acme.", "end_turn": True})),
     )
 
+Asked for partial messages, a session streams each step's tool uses first as the raw events Claude
+Code passes on (`Use.chunks` splits one's input, with Holds between), each block's AssistantMessage
+before its `content_block_stop`. A `Cut` is a message whose stream broke off inside a tool use,
+which Claude Code then begins again as the next step; with `limit`, the plan reached its usage
+limit there, until that time.
+
 A turn routed with `when` (a test of the session: its instructions and first message) is played
 by the first session it matches, ahead of unrouted turns, which play in order.
 
@@ -56,13 +62,20 @@ from claude_agent_sdk import (
     TextBlock,
     ToolUseBlock,
 )
-from claude_agent_sdk.types import ContentBlock, PermissionResultDeny, ToolPermissionContext
+from claude_agent_sdk.types import (
+    ContentBlock,
+    PermissionResultDeny,
+    StreamEvent,
+    ToolPermissionContext,
+)
 from mcp import Client
 
 from atlas.harness.auto_review import INSTRUCTIONS as AUTO_REVIEW
 from tests.fakes.holds import Hold
 
 MODEL = "claude-opus-5-5"
+# Without it Claude Code may pass a tool's input on only once it is whole.
+STREAMS_TOOL_INPUT = "CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING"
 _ids = itertools.count(1)
 
 
@@ -73,6 +86,20 @@ class Use:
     name: str
     input: dict[str, Any] = field(default_factory=dict[str, Any])
     id: str | None = None
+    # Its input as Claude writes it, raw pieces of JSON; empty: whole, in one piece.
+    chunks: tuple[str | Hold, ...] = ()
+
+
+@dataclass(frozen=True)
+class Cut:
+    """A tool use Claude never finished writing; `told`: whether Claude Code ended the cut message
+    (`message_stop`), as it does from 2.1.290 on."""
+
+    name: str
+    id: str
+    chunks: tuple[str | Hold, ...]
+    told: bool = True
+    limit: float | None = None
 
 
 @dataclass(frozen=True)
@@ -80,9 +107,9 @@ class Step:
     """One model call of the turn: its words and tool uses, in order; a Hold keeps Claude thinking
     there, before it says any of them, until the test releases it."""
 
-    parts: tuple[str | Use | Hold, ...]
+    parts: tuple[str | Use | Hold | Cut, ...]
 
-    def __init__(self, *parts: str | Use | Hold) -> None:
+    def __init__(self, *parts: str | Use | Hold | Cut) -> None:
         object.__setattr__(self, "parts", parts)
 
 
@@ -394,6 +421,16 @@ class _Client:
                         result="",
                     )
                     return
+            streams = self._session.options.include_partial_messages
+            if cuts := [part for part in step.parts if isinstance(part, Cut)]:
+                if streams:
+                    async for event in self._cut(cuts[0]):
+                        yield event
+                if cuts[0].limit is not None:
+                    for message in limit_messages(cuts[0].limit):
+                        yield message
+                    return
+                continue
             uses = [
                 ToolUseBlock(part.id or f"toolu_{next(_ids)}", part.name, part.input)
                 for part in step.parts
@@ -403,14 +440,63 @@ class _Client:
             content: list[ContentBlock] = [
                 TextBlock(part) if isinstance(part, str) else next(blocks)
                 for part in step.parts
-                if not isinstance(part, Hold)
+                if not isinstance(part, Hold | Cut)
             ]
             usage = {"input_tokens": 1200, "cache_read_input_tokens": 300, "output_tokens": 40}
-            yield AssistantMessage(content, MODEL, usage=usage, message_id=message_id)
+            if streams:
+                chunks = {
+                    use.id: part.chunks
+                    for use, part in zip(
+                        uses, [part for part in step.parts if isinstance(part, Use)], strict=True
+                    )
+                }
+                yield _event({"type": "message_start", "message": {"id": message_id}})
+                for index, block in enumerate(content):
+                    if isinstance(block, ToolUseBlock):
+                        whole = (json.dumps(block.input, ensure_ascii=False),)
+                        written = self._written(
+                            index, block.id, block.name, chunks[block.id] or whole
+                        )
+                        async for event in written:
+                            yield event
+                        if self._interrupted.is_set():
+                            break
+                    yield AssistantMessage([block], MODEL, usage=usage, message_id=message_id)
+                    yield _event({"type": "content_block_stop", "index": index})
+                yield _event({"type": "message_stop"})
+                if self._interrupted.is_set():
+                    continue
+            else:
+                yield AssistantMessage(content, MODEL, usage=usage, message_id=message_id)
             message_id = f"msg_{next(_ids)}"
             await self._run_uses(uses)
             self._session.played += 1
         yield ResultMessage("success", 10, 10, False, len(steps), "session-1", usage={}, result="")
+
+    async def _written(
+        self, index: int, call_id: str, name: str, chunks: tuple[str | Hold, ...]
+    ) -> AsyncIterator[Message]:
+        block: dict[str, Any] = {"type": "tool_use", "id": call_id, "name": name, "input": {}}
+        yield _event({"type": "content_block_start", "index": index, "content_block": block})
+        as_written = self._session.options.env.get(STREAMS_TOOL_INPUT) == "1"
+        held = ""
+        for chunk in chunks:
+            if isinstance(chunk, Hold):
+                if await self._wait_or_interrupt(chunk):
+                    return
+            elif as_written:
+                yield _input_event(index, chunk)
+            else:
+                held += chunk
+        if held:
+            yield _input_event(index, held)
+
+    async def _cut(self, cut: Cut) -> AsyncIterator[Message]:
+        yield _event({"type": "message_start", "message": {"id": f"msg_{next(_ids)}"}})
+        async for event in self._written(0, cut.id, cut.name, cut.chunks):
+            yield event
+        if cut.told:
+            yield _event({"type": "message_stop"})
 
     async def _wait_or_interrupt(self, hold: Hold) -> bool:
         reached = asyncio.ensure_future(hold.reach())
@@ -469,6 +555,15 @@ class _Client:
         assert self._tools is not None
         result = await self._tools.call_tool(use.name.removeprefix("mcp__atlas__"), use.input)
         return "".join(getattr(part, "text", "") for part in result.content)
+
+
+def _input_event(index: int, chunk: str) -> StreamEvent:
+    delta = {"type": "input_json_delta", "partial_json": chunk}
+    return _event({"type": "content_block_delta", "index": index, "delta": delta})
+
+
+def _event(event: dict[str, Any]) -> StreamEvent:
+    return StreamEvent(f"event-{next(_ids)}", "session-1", event)
 
 
 async def _record_prompt(session: Session, prompt: str | AsyncIterable[dict[str, Any]]) -> str:

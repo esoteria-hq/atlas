@@ -7,7 +7,14 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from atlas.harness.events import AiChanged, MessageComplete, MessageDelta, RunEvent, ToolStart
+from atlas.harness.events import (
+    AiChanged,
+    MessageComplete,
+    MessageDelta,
+    MessageSentDelta,
+    RunEvent,
+    ToolStart,
+)
 from atlas.model_providers import provider
 from atlas.store import (
     ai_changes,
@@ -78,7 +85,7 @@ def _answers(event: RunEvent) -> bool:
     """Whether it is something said or done; an answer that never streamed is its run's ending."""
     if isinstance(event, MessageComplete):
         return event.status == "complete" and bool(event.text)
-    return isinstance(event, MessageDelta | ToolStart)
+    return isinstance(event, MessageDelta | MessageSentDelta | ToolStart)
 
 
 def on_a_key(run: "RunContext", events: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
