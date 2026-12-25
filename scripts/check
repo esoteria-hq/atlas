@@ -56,9 +56,24 @@ cores() {
   python3 -c 'import os; print(len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1))'
 }
 
+# On CI use every core in the runner's slot; locally cap parallelism so concurrent worktrees
+# do not oversubscribe CPU/RAM (ATLAS_TEST_WORKERS overrides the local cap).
+local_cap() {
+  local limit=$1
+  local available
+  available=$(cores)
+  if [ -n "${ATLAS_TEST_WORKERS:-}" ] && [ "${ATLAS_TEST_WORKERS}" -gt 0 ] 2>/dev/null; then
+    echo $(( available < ATLAS_TEST_WORKERS ? available : ATLAS_TEST_WORKERS ))
+  elif [ -n "${CI:-}${GITHUB_ACTIONS:-}" ]; then
+    echo "$available"
+  else
+    echo $(( available < limit ? available : limit ))
+  fi
+}
+
 python_static() {
   local types_workers
-  types_workers=$(cores)
+  types_workers=$(local_cap 8)
   # Eight workers finish sooner on the CI slot's twelve cores while the other checks run.
   if [ "$types_workers" -eq 12 ]; then
     types_workers=8
@@ -136,8 +151,9 @@ cloud_computer() {
       wait "$pid" || static_failed=1
     done
     [ "$static_failed" -eq 0 ] || return 1
-    # A worker per core this process may use: with psutil, `auto` counts physical cores only.
-    uv run --locked pytest -q -n "$(cores)" --durations=25 ${shard:+"$shard"}
+    # A worker per slot core on CI; locally cap parallel real Chrome instances at 6 so concurrent
+    # worktrees do not abort Chrome launches under load.
+    uv run --locked pytest -q -n "$(local_cap 6)" --durations=25 ${shard:+"$shard"}
   )
 }
 
