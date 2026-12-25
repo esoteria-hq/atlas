@@ -431,9 +431,16 @@ export function useRoutineRunsAhead(): (r: Routine) => void {
     if (!r.runsLeftOut || !routineRuns) return;
     if (queries.isFetching({ queryKey: HISTORIES_KEY }) >= MOST_AHEAD) return;
     const listedAt = queries.getQueryState(ROUTINES_KEY)?.dataUpdatedAt;
-    void queries.prefetchQuery(runsQuery(routineRuns, r.id, listedAt));
+    const ahead = runsQuery(routineRuns, r.id, listedAt);
+    void queries.prefetchQuery(ahead).then(() => {
+      // A failed one goes, or it would be read again with every other on reconnecting.
+      if (queries.getQueryState(ahead.queryKey)?.status === "error")
+        queries.removeQueries({ queryKey: ahead.queryKey, exact: true, type: "inactive" });
+    });
   };
 }
+
+const UNFINISHED: ReadonlySet<Run["status"]> = new Set(["ready", "running", "waiting"]);
 
 /** Whether runs read before the list are older than it: it names the newest run and every one
  * still going. */
@@ -442,7 +449,7 @@ function behind(kept: readonly Run[], listed: readonly Run[]): boolean {
     !runs.some((other) => other.refs?.taskId === run.refs?.taskId);
   return (
     listed.some((run) => run.status !== "skipped" && lacks(kept, run)) ||
-    kept.some((run) => run.status === "running" && lacks(listed, run))
+    kept.some((run) => UNFINISHED.has(run.status) && lacks(listed, run))
   );
 }
 

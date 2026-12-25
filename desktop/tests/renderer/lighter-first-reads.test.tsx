@@ -488,6 +488,63 @@ it("a routine pointed at has its earlier runs by the time it opens", async () =>
   expect(histories()).toEqual([WATCHS_RUNS]);
 });
 
+it("a routine whose runs couldn't be read ahead is read as it opens, and not before", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  const row = await screen.findByRole("button", { name: /^Partner portal watch/ });
+  const list = engine.handlers["routine.list"];
+  engine.handlers["routine.list"] = (params, exchange) =>
+    params.routine_id
+      ? exchange.refuse({ code: -32000, message: "Engine busy" })
+      : list(params, exchange);
+  const histories = () =>
+    paramsOf(engine, "routine.list").filter((params) => "routine_id" in params).length;
+  await user.hover(row);
+  await waitFor(() => expect(histories()).toBe(1));
+  engine.handlers["routine.list"] = list;
+
+  engine.drop();
+  await waitFor(() => expect(paramsOf(engine, "routine.list").at(-1)).toEqual(NEWEST_RUNS));
+  expect(histories()).toBe(1);
+
+  const { runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech registered.")).toBeVisible();
+});
+
+it("a run listed as waiting that has ended says so only once its answer is in", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const watch = engine.routines.get("watch");
+  if (!watch) throw new Error("No watch");
+  const second = (status: TaskView["status"]) => ({
+    ...watch,
+    runs: (watch.runs ?? []).map((run) => (run.id === "second" ? { ...run, status } : run)),
+  });
+  engine.routines.set("watch", second("waiting"));
+  const { user } = await openMainWindow({ engine });
+  const { sheet, runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech registered.")).toBeVisible();
+  expect(sheet.queryByRole("status")).toBeNull();
+
+  const list = engine.handlers["routine.list"];
+  let answerRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id) answerRuns = () => list(params, exchange);
+    else list(params, exchange);
+  };
+  engine.routines.set("watch", second("completed"));
+  engine.pages.changed(["routines"]);
+  expect(await sheet.findByRole("status")).toHaveTextContent("Reading its earlier runs.");
+
+  answerRuns();
+  await waitFor(() => expect(sheet.queryByRole("status")).toBeNull());
+  expect(runs).toHaveTextContent("Hooli registered.");
+});
+
 it("a change while a routine is read ahead reads it again once it opens", async () => {
   const engine = new FakeEngine();
   engine.pages.follows = ["routines"];
