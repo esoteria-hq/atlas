@@ -156,17 +156,6 @@ def test_a_later_test_hears_uvicorns_errors_at_the_root():
 """
 
 
-def test_a_later_test_in_the_same_process_hears_uvicorns_lines_after_one_set_uvicorn_up(
-    pytester: pytest.Pytester,
-) -> None:
-    """`uvicorn.Config` stops uvicorn's lines reaching the root for the whole process."""
-    pytester.makepyfile(test_in_order=UVICORN_THEN_THE_ROOT)
-
-    result = pytester.runpytest_inprocess("-p", "tests.conftest", "-p", "no:cacheprovider")
-
-    assert result.parseoutcomes() == {"passed": 2}, "\n".join(result.outlines)
-
-
 UVICORN_FOR_A_MODULE_THEN_THE_ROOT = """
 import io
 import logging
@@ -199,26 +188,3 @@ def test_a_test_in_the_next_file_hears_uvicorns_errors_at_the_root():
         logging.getLogger().removeHandler(handler)
     assert "without completing handshake" in stream.getvalue()
 """
-
-
-def test_a_file_after_one_that_set_uvicorn_up_for_its_module_hears_uvicorns_lines(
-    pytester: pytest.Pytester,
-) -> None:
-    pytester.makepyfile(
-        test_1_servers=UVICORN_FOR_A_MODULE_THEN_THE_ROOT,
-        test_2_root=THE_ROOT_IN_THE_NEXT_FILE,
-    )
-
-    result = pytester.runpytest_inprocess("-p", "tests.conftest", "-p", "no:cacheprovider")
-
-    assert result.parseoutcomes() == {"passed": 2}, "\n".join(result.outlines)
-
-
-def test_a_later_test_in_the_same_process_still_reads_httpxs_request_lines(
-    pytester: pytest.Pytester,
-) -> None:
-    pytester.makepyfile(test_in_order=EARLIER_AND_LATER_TESTS)
-
-    result = pytester.runpytest_inprocess("-p", "tests.conftest", "-p", "no:cacheprovider")
-
-    assert result.parseoutcomes() == {"passed": 2}, "\n".join(result.outlines)

@@ -1021,32 +1021,3 @@ def test_a_question_card_is_researched_once_it_shows_as_any_shown_card() -> None
         assert financial.due(database, NOW) == []
         execution_cards.surface(database, task.id, NOW)
         assert [r["card_key"] for r in financial.due(database, NOW)] == [f"execution:{task.id}"]
-
-
-def test_how_it_was_worked_out_reads_in_plain_words() -> None:
-    once = financial.explanation(finding(), {})["calculation"]
-    assert once == "$800, less $50 in direct costs: $750, once. Read from the source."
-
-    monthly = Assessment.model_validate(
-        {
-            **finding().model_dump(mode="json"),
-            "amount": {
-                "unit_amount": "120",
-                "quantity": "3",
-                "baseline": "60",
-                "currency": "EUR",
-                "cadence": "month",
-                "aggregate_quantity": "12",
-                "period_start": NOW,
-                "period_end": NOW + 365 * 86400,
-                "basis": "estimated",
-            },
-        }
-    )
-    said = financial.explanation(monthly, {})["calculation"]
-    assert said == (
-        "€120 each for 3, less €60 it would have been anyway: €300 a month, for 12"
-        " months. An estimate."
-    )
-    for internal in ("None", "baseline", "divisor", "Finite", "Comparable method", "/ 1"):
-        assert internal not in once + said

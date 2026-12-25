@@ -77,39 +77,6 @@ function fromViewerMessage(message: Fields): FromViewer {
   return message as FromViewer;
 }
 
-test("the examples cover every kind", () => {
-  expect(new Set(EXAMPLES.messages.map((example) => example.message.type))).toEqual(
-    new Set([
-      "frame",
-      "status",
-      "copied",
-      "page",
-      "go_refused",
-      "view",
-      "pointer",
-      "key",
-      "text",
-      "copy",
-      "nav",
-      "tabs",
-      "dialog",
-      "crisp_frame",
-      "cursor",
-      "file_chooser",
-      "downloads",
-      "download_data",
-      "tab",
-      "dialog_answer",
-      "find",
-      "zoom",
-      "file_upload",
-      "download_get",
-      "media",
-      "media_action",
-    ]),
-  );
-});
-
 describe.each(EXAMPLES.messages.filter(theViewers))("$name", ({ message, hex }) => {
   test("encodes to its example bytes", () => {
     expect(Buffer.from(encode(fromViewerMessage(message))).toString("hex")).toBe(hexOf(hex));

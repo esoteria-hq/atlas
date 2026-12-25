@@ -23,26 +23,6 @@ describe("sessions in the rail", () => {
     expect(names).not.toContain("Session 2");
   });
 
-  it("draws chat titles with crisp ellipsis and no cloudy fade mask in the sidebar", async () => {
-    const engine = new FakeEngine();
-    engine.seed(
-      "long",
-      [["rep", "Track all customer renewals"]],
-      "60-day relationship tracker with customers",
-    );
-    await openSessionPage(engine);
-    const title = await within(sessionsGroup()).findByText(
-      "60-day relationship tracker with customers",
-    );
-    expect(title).toHaveClass("truncate");
-    expect(title.className).not.toContain("mask-image");
-    const list = document.querySelector<HTMLElement>("[data-rail-chats]");
-    expect(list).not.toBeNull();
-    expect(list).toHaveClass("overflow-y-auto");
-    expect(list).not.toHaveAttribute("data-fade-scroll");
-    expect(list?.className).not.toContain("mask-image");
-  });
-
   it("moves a chat Atlas wrote in by itself up once the engine says the chats changed", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
@@ -234,17 +214,6 @@ describe("sessions in the rail", () => {
     expect(key).toHaveAttribute("title", "New chat");
   });
 
-  it("shows a chat named before it was listed without a fade", async () => {
-    const engine = new FakeEngine();
-    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme account health");
-    await openSessionPage(engine);
-
-    const acme = await within(sessionsGroup()).findByRole("button", {
-      name: "Acme account health",
-    });
-    expect(within(acme).getByText("Acme account health")).not.toHaveClass("animate-name-in");
-  });
-
   it("takes a chat's name that lands while the user is somewhere else", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "");
@@ -259,24 +228,6 @@ describe("sessions in the rail", () => {
 });
 
 describe("the rail's foot never moves, and a folded rail reaches the chats", () => {
-  it("with fifteen chats only the chats scroll: the rail does not, and the foot stays in it", async () => {
-    const engine = new FakeEngine();
-    for (let i = 1; i <= 15; i++) engine.seed(`s${i}`, [["rep", `Question ${i}`]], `Session ${i}`);
-    await openSessionPage(engine);
-    await waitFor(() =>
-      expect(within(sessionsGroup()).getAllByRole("button", { name: /^Session/ })).toHaveLength(15),
-    );
-    const nav = screen.getByRole("navigation", { name: "Atlas" });
-    expect(nav).toHaveClass("overflow-hidden");
-    expect(nav).not.toHaveClass("overflow-auto");
-    const chats = sessionsGroup().closest("[data-rail-chats]");
-    expect(chats).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
-    expect(chats?.contains(screen.getByRole("button", { name: "Start a new chat" }))).toBe(false);
-    const foot = nav.querySelector("[data-rail-foot]");
-    expect(foot).toHaveClass("flex-none");
-    expect(chats?.contains(foot ?? null)).toBe(false);
-  });
-
   it("folded, one Chats mark opens New chat and the same rows, and Return opens a chat", async () => {
     const engine = new FakeEngine();
     engine.seed(

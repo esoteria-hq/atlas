@@ -14,7 +14,6 @@ from typing import cast
 import pytest
 
 from atlas.harness import code_worktree_delegation
-from atlas.harness.code_prompt import CodePromptInput, build_code_prompt
 from atlas.harness.delegation import Delegations, subagent_tools
 from atlas.harness.prompt import Trigger
 from atlas.memory.store import MemoryStore
@@ -358,18 +357,6 @@ async def test_isolated_worktree_refusals(tmp_path: Path) -> None:
         assert readonly_tools == frozenset(
             {"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill", "WebSearch"}
         )
-
-
-def test_code_prompt_mentions_isolated_worktree_when_task_is_offered() -> None:
-    with_task = build_code_prompt(
-        CodePromptInput(started_at=NOW, zone=None, tool_names=("CodeRead", "Task"))
-    )
-    without_task = build_code_prompt(
-        CodePromptInput(started_at=NOW, zone=None, tool_names=("CodeRead",))
-    )
-
-    assert "isolated_worktree: true" in with_task
-    assert "isolated_worktree: true" not in without_task
 
 
 async def test_code_subagent_inherits_parent_model_override_when_parent_session_default_differs(

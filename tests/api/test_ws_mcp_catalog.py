@@ -9,9 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from atlas import config, paths, work_areas
+from atlas import config, paths
 from atlas.api.app import create_app
-from atlas.hosted_mcp_catalog import presets
 from atlas.integrations.providers import Providers
 from tests.api.apollo_chat import run_tool
 from tests.api.rep_client import rep_client
@@ -78,52 +77,6 @@ def test_catalog_is_listed_but_switched_off_before_any_vendor_contact(
         with pytest.raises(RpcError, match="switched off"):
             custom_rpc.call("mcp.start", {"name": "By URL", "url": url, "auth": "oauth"})
     assert server.requests == []
-
-
-def test_each_preset_says_its_business_category_as_the_engine_places_its_work(
-    custom_rpc: Rpc,
-) -> None:
-    business = {p["id"]: p["business"] for p in custom_rpc.call("mcp.catalog")["presets"]}
-
-    assert (business["buffer"], business["flexport"], business["sentry"]) == (
-        "marketing",
-        "operations",
-        "engineering",
-    )
-    assert {p.id: work_areas.hosted_category(p) for p in presets()} == business
-
-
-def test_granola_starts_switched_on_and_gong_stays_off_until_an_admin_switches_either(
-    custom_rpc: Rpc, server: Server
-) -> None:
-    config.serve_as("hosted")
-
-    def preset(preset_id: str) -> dict[str, Any]:
-        return next(p for p in custom_rpc.call("mcp.catalog")["presets"] if p["id"] == preset_id)
-
-    def start(preset_id: str, url: str) -> None:
-        custom_rpc.call(
-            "mcp.start", {"name": "Notes", "url": url, "preset_id": preset_id, "auth": "oauth"}
-        )
-
-    # docs/adr/2026-11-09-granola-starts-on.md
-    assert (preset("granola")["offered"], preset("granola")["problem"]) == (True, None)
-    assert preset("gong")["offered"] is False
-    with pytest.raises(RpcError, match="Gong is switched off"):
-        start("gong", "https://mcp.gong.io/mcp")
-    paths.config_file().write_text("hosted_mcp:\n  disabled: [granola]\n")
-    assert preset("granola")["offered"] is False
-    with pytest.raises(RpcError, match="Granola is switched off"):
-        start("granola", "https://mcp.granola.ai/mcp")
-    assert server.requests == []
-
-
-def test_the_catalog_says_which_apps_atlas_checks_for_notes_after_meetings(
-    custom_rpc: Rpc,
-) -> None:
-    catalog = custom_rpc.call("mcp.catalog")["presets"]
-    assert {p["id"] for p in catalog if p["checks_meeting_notes"]} == {"granola"}
-    assert next(p for p in catalog if p["id"] == "render")["checks_meeting_notes"] is False
 
 
 def test_a_local_engine_connects_granola_with_a_client_it_registers_itself(

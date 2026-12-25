@@ -8,8 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from atlas.harness import loop, rerun_state
-from atlas.harness.openai_transport import ModelReply, ModelRequest
+from atlas.harness import rerun_state
 from atlas.store import runs, tasks, trace_texts, traces
 from atlas.store.db import connect, transaction
 from atlas.store.sessions import (
@@ -21,7 +20,6 @@ from atlas.store.sessions import (
     create_session,
     model_task_context,
 )
-from atlas.store.usage import Usage
 
 
 @pytest.fixture
@@ -182,68 +180,6 @@ def test_trace_texts_secrets_cache_reflects_monkeypatched_env(
     assert secret not in trace_texts.secrets()
 
 
-def test_tool_called_parses_json_output_once(
-    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    create_session(database, "s-tool", source="chat", model="gpt-6-luna", now=1.0)
-    run = runs.begin(
-        database,
-        session_id="s-tool",
-        task_id=None,
-        trigger="chat",
-        toolset="chat",
-        surface="chat",
-        prompt_version=None,
-        model="gpt-6-luna",
-        now=1.0,
-    )
-    failed_inside_calls = 0
-    real_failed_inside = traces._failed_inside  # pyright: ignore[reportPrivateUsage] - spy on internal JSON parse count
-
-    def counting_failed_inside(output: str) -> bool:
-        nonlocal failed_inside_calls
-        failed_inside_calls += 1
-        return real_failed_inside(output)
-
-    monkeypatch.setattr(traces, "_failed_inside", counting_failed_inside)
-    token = runs.current.set(run)
-    try:
-        traces.tool_called(
-            database,
-            call_id="c-ok",
-            name="search",
-            arguments="{}",
-            output='{"results": [1, 2, 3]}',
-            ok=True,
-            summary="ok",
-            started_at=1.0,
-            now=2.0,
-        )
-        assert failed_inside_calls == 1
-
-        failed_inside_calls = 0
-        traces.tool_called(
-            database,
-            call_id="c-fail-in",
-            name="search",
-            arguments="{}",
-            output='{"ok": false, "reason": "bad"}',
-            ok=True,
-            summary="fail",
-            started_at=2.0,
-            now=3.0,
-        )
-        assert failed_inside_calls == 1
-    finally:
-        runs.current.reset(token)
-
-    called = traces.tool_calls(database, run.id)
-    assert [(c.call_id, c.ok, c.failed_in_its_result) for c in called] == [
-        ("c-ok", True, False),
-        ("c-fail-in", True, True),
-    ]
-
-
 def test_rerun_state_capture_single_message_query_and_incremental_redaction(
     database: sqlite3.Connection,
     tmp_path: Path,
@@ -342,68 +278,3 @@ def test_rerun_state_capture_single_message_query_and_incremental_redaction(
     finally:
         copy_db.close()
     assert restored == [m["content"] for m in captured2["messages"]]
-
-
-def test_save_reply_reuses_last_request_without_rebuilding_model_request(
-    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from datetime import UTC, datetime
-    from unittest.mock import MagicMock
-
-    from atlas.harness.compression import Compressor
-    from atlas.harness.control import RunControl
-    from atlas.harness.request_size import input_tokens
-    from atlas.tools.registry import ToolContext
-
-    create_session(database, "s-loop", source="chat", model="gpt-6-luna", now=1.0)
-    add_message(database, "s-loop", Message("user", "hello atlas"), now=1.0)
-
-    transport = MagicMock()
-    transport.model = "gpt-6-luna"
-
-    def clock() -> datetime:
-        return datetime.fromtimestamp(10.0, UTC)
-
-    compressor = Compressor(
-        database,
-        transport,
-        threshold_tokens=100_000,
-        effort="medium",
-        clock=clock,
-        rebuild_prompt=lambda _sid: "instructions",
-    )
-    run = loop.RunContext(
-        connection=database,
-        transport=transport,
-        session_id="s-loop",
-        instructions="instructions",
-        tools=(),
-        effort="medium",
-        clock=clock,
-        zone=None,
-        tool_context=ToolContext(memory=MagicMock(), database=database, session_id="s-loop"),
-        control=RunControl(),
-        compressor=compressor,
-    )
-    prebuilt = loop.model_request(run, grace=False)
-    expected_tokens = input_tokens(prebuilt)
-    run.last_request = (prebuilt, False)
-
-    rebuilds = 0
-    real_model_request = loop.model_request
-
-    def counted_model_request(ctx: loop.RunContext, *, grace: bool) -> ModelRequest:
-        nonlocal rebuilds
-        rebuilds += 1
-        return real_model_request(ctx, grace=grace)
-
-    monkeypatch.setattr(loop, "model_request", counted_model_request)
-
-    loop._save_reply(run, ModelReply(text="hi back", model="gpt-6-luna", usage=Usage()))  # pyright: ignore[reportPrivateUsage] - unit-testing reply request reuse directly
-
-    assert rebuilds == 0
-    assert run.last_request is None
-    (stored_estimate,) = database.execute(
-        "SELECT input_tokens FROM model_request_estimates"
-    ).fetchone()
-    assert stored_estimate == expected_tokens

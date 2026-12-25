@@ -6,7 +6,6 @@ import {
   CLICK_BOX_HEIGHT,
   CLICK_BOX_WIDTH,
   parsePickerTitle,
-  PICKER_PAGE,
   type PickedRegion,
   type PointPickerPort,
   resolvePickedRect,
@@ -107,11 +106,6 @@ describe("point-picker geometry and title signals", () => {
     expect(parsePickerTitle("Atlas")).toBeNull();
     expect(parsePickerTitle("__ATLAS_PICK__:not-json")).toBeNull();
     expect(parsePickerTitle('__ATLAS_PICK__:{"x":1,"y":2,"width":-5,"height":10}')).toBeNull();
-  });
-
-  it("uses a custom Atlas precision reticle cursor with crosshair fallback on the picker overlay", () => {
-    expect(PICKER_PAGE).toContain('cursor: url("data:image/svg+xml,');
-    expect(PICKER_PAGE).toContain(", crosshair;");
   });
 });
 

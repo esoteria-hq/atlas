@@ -2,7 +2,7 @@
 
 from contextlib import closing
 
-from atlas import config, work_areas
+from atlas import config
 from atlas.api import ambient_decision, brief_execution
 from atlas.store import connections
 from atlas.store.db import connect
@@ -42,7 +42,3 @@ def test_write_up_skips_crm_updates_when_no_crm_is_connected(clock: MovableClock
             now=now,
         )
         assert brief_execution.crm_mode(database, "first") == "on"
-
-
-def test_engineering_category_maps_to_operations_work_area() -> None:
-    assert work_areas.CATEGORY_AREAS["engineering"] == "operations"

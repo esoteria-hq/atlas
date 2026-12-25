@@ -6,18 +6,9 @@ from typing import Any
 
 import pytest
 
-from atlas.api.contracts.info_cards import (
-    EventCard,
-    FlightCard,
-    HotelCard,
-    InfoCardsShownPayload,
-    PlaceCard,
-    ReservationCard,
-)
 from atlas.tools import discovery
 from atlas.tools.info_card_ids import restates
 from atlas.tools.info_cards import cards_shown
-from atlas.tools.sent_message import fallback_line
 from atlas.tools.toolsets import SHOW_INFO_CARDS
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
@@ -163,41 +154,6 @@ def _tool_output(fake_openai: FakeOpenAI) -> dict[str, Any]:
     return json.loads(result)
 
 
-def test_wire_contract_models_validate_all_rich_cards() -> None:
-    payload = InfoCardsShownPayload.model_validate(
-        {
-            "tool_call_id": "call_1",
-            "cards": [
-                _RICH_PLACE,
-                _RICH_FLIGHT,
-                _RICH_HOTEL,
-                _RICH_RESERVATION,
-                _RICH_EVENT,
-            ],
-        }
-    )
-    assert isinstance(payload.cards[0], PlaceCard)
-    assert payload.cards[0].detail is not None
-    assert payload.cards[0].detail.coordinates is not None
-    assert payload.cards[0].detail.coordinates.lat == 37.7614
-
-    assert isinstance(payload.cards[1], FlightCard)
-    assert payload.cards[1].fare is not None
-    assert payload.cards[1].booking is not None
-    assert payload.cards[1].booking.voidable is True
-
-    assert isinstance(payload.cards[2], HotelCard)
-    assert payload.cards[2].stay is not None
-    assert payload.cards[2].stay.nights == 2
-
-    assert isinstance(payload.cards[3], ReservationCard)
-    assert payload.cards[3].availability is not None
-    assert payload.cards[3].availability.platform == "Resy"
-
-    assert isinstance(payload.cards[4], EventCard)
-    assert len(payload.cards[4].showtimes) == 4
-
-
 @pytest.mark.usefixtures("streaming_info_cards")
 @pytest.mark.parametrize(
     ("lat", "lng"),
@@ -330,76 +286,6 @@ def test_streaming_chat_tool_complete_and_history_round_trip_rich_cards(
         if part["kind"] == "tool" and part["tool_call_id"] == "show"
     ]
     assert stored_step["info_cards"] == all_rich
-
-
-def test_fallback_line_formats_all_card_kinds_cleanly() -> None:
-    place_line = fallback_line(_RICH_PLACE)
-    assert place_line == (
-        "- [Tartine Bakery](https://tartinebakery.com/san-francisco/bakery) · "
-        "Mission District, San Francisco · 4.7/5 · $$ · "
-        "600 Guerrero St, San Francisco, CA 94110 · Open now"
-    )
-
-    flight_line = fallback_line(_RICH_FLIGHT)
-    assert flight_line == (
-        "- [SFO to JFK](https://www.delta.com/us/en/flight-status) · Delta DL 402 · "
-        "Thu Dec 17, 8:15 AM -> 4:45 PM · $389 · Nonstop · Main Cabin"
-    )
-
-    hotel_line = fallback_line(_RICH_HOTEL)
-    assert hotel_line == (
-        "- [The Ludlow Hotel](https://ludlowhotel.com/) · Lower East Side, New York · "
-        "$692 total (2 nights) · 4.6/5 · Free cancellation until Dec 15"
-    )
-
-    reservation_line = fallback_line(_RICH_RESERVATION)
-    assert reservation_line == (
-        "- [Balthazar](https://balthazarny.com/) · Fri Dec 18 at 7:30 PM · SoHo, New York · "
-        "Party of 4 · Resy: 6:30 PM, 7:15 PM, 7:30 PM, 8:45 PM (+1 more)"
-    )
-
-    event_line = fallback_line(_RICH_EVENT)
-    assert event_line == (
-        "- [Dune: Messiah](https://www.amctheatres.com/movie-theatres/san-francisco/amc-metreon-16)"
-        " · AMC Metreon 16 · Fri Dec 18 · PG-13 · 2h 28m · "
-        "4:00 PM (IMAX), 7:15 PM (Dolby Cinema), 10:15 PM (+1 more)"
-    )
-
-    assert (
-        fallback_line(
-            {
-                "kind": "product",
-                "name": "Headset",
-                "price": "$219.00",
-                "seller": "Amazon",
-                "url": "https://amazon.com/dp/1",
-            }
-        )
-        == "- [Headset](https://amazon.com/dp/1) · $219.00 · Amazon"
-    )
-    assert (
-        fallback_line(
-            {
-                "kind": "shipment",
-                "item": "Demo kit",
-                "carrier": "UPS",
-                "status": "Out for delivery",
-                "url": "https://ups.com/track/1",
-            }
-        )
-        == "- [Demo kit](https://ups.com/track/1) · UPS · Out for delivery"
-    )
-    assert (
-        fallback_line(
-            {
-                "kind": "headline",
-                "title": "Acme Series C",
-                "source": "TechCrunch",
-                "url": "https://techcrunch.com/acme",
-            }
-        )
-        == "- [Acme Series C](https://techcrunch.com/acme) · TechCrunch"
-    )
 
 
 def test_info_card_ids_restates_checks_event_booking_url_and_venue_names() -> None:

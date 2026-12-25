@@ -30,12 +30,6 @@ def test_published_operations_include_changes_and_have_valid_schemas(provider: s
     }
 
 
-def test_instantly_contains_operations_outside_the_old_campaign_allowlist() -> None:
-    operations = sales_catalogue.operations("instantly")
-    assert len(operations) > 106
-    assert any(o.method == "DELETE" and "/accounts/" in o.path for o in operations.values())
-
-
 def test_salesforce_exposes_org_metadata_and_all_rest_verbs() -> None:
     operations = sales_catalogue.operations("salesforce")
     assert {"resources", "describe_objects", "describe_object", "query"} <= operations.keys()

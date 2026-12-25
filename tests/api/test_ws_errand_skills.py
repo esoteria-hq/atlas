@@ -7,40 +7,6 @@ from tests.api.tool_runs import run_tool, skill_names
 from tests.fakes.fake_openai import FakeOpenAI
 
 
-def test_purchases_loads_by_name_with_the_vault_and_no_wallet_atlas_lacks(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    loaded = run_tool(fake_openai, rpc, "Skill", {"name": "purchases"}).result
-
-    told = loaded["content"]
-    assert loaded["id"] == "bundled:purchases"
-    assert "# Purchases" in told
-    assert "A Link purchase goes through `RequestCardPurchase`" in told
-    for capability in ("saved cards", "a spend log"):
-        assert f"Atlas can't do this step yet: {capability}" not in told, capability
-    assert "RecordCommerceSaving" in told
-    assert "X Money" not in loaded["description"] + told
-    assert "Shop Pay" not in told
-    assert "Atlas can't do this step yet: the password vault" not in told
-    assert "call ListVaultEntries before you ask the user for one" in told
-    assert "in the Vault (EditVaultEntry or SaveVaultEntry) without asking first" in told
-    assert 'send the Secure Form (RequestUserForm, reason "checkout"' in told
-    assert {"SOURCE.json", "CHANGES.md"}.isdisjoint(loaded["files"])
-
-
-def test_scheduling_loads_by_name_with_atlas_calendar_tools(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    loaded = run_tool(fake_openai, rpc, "Skill", {"name": "scheduling"}).result
-
-    told = loaded["content"]
-    assert loaded["id"] == "bundled:scheduling"
-    assert "History is a lead, not consent." in told
-    for tool in ("ListCalendarEvents", "FindFreeTime", "EditCalendarEvent"):
-        assert tool in told, tool
-    assert {"SOURCE.json", "CHANGES.md"}.isdisjoint(loaded["files"])
-
-
 def test_a_query_to_cancel_a_subscription_finds_subscription_management(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

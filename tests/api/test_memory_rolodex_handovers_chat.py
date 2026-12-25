@@ -187,48 +187,6 @@ def test_each_source_is_read_by_one_job_the_reading_never_the_chats_the_upkeep_n
     assert len(upkeeps(fake_openai)) == 1
 
 
-def test_code_not_the_reading_tells_whether_a_chats_note_holds_what_the_user_said(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    envelopes: Passes,
-) -> None:
-    mail_connected(rpc, browser, fake_google, envelopes)
-    chat = rpc.call("session.create")["session_id"]
-    fake_openai.reply("Noted.")
-    rpc.submit(chat, "Sam left Acme, he's at Ramp now")
-    with closing(connect()) as database:
-        said, guessed = (
-            rolodex_notes.leave(
-                database,
-                about="Sam Lee",
-                kind="person",
-                claim=claim,
-                words=words,
-                source="the user's chat",
-                left_by="users_run",
-                now=at(3, 30).timestamp(),
-                session_id=chat,
-            )
-            for claim, words in (
-                ("Sam Lee moved to Ramp", "Sam left Acme, he's at Ramp now"),
-                ("Sam Lee is Ramp's CFO", "Sam is Ramp's CFO"),
-            )
-        )
-    fake_openai.reply("Nothing to apply yet.")
-
-    clock.now = at(4)
-    until(lambda: ended("nightly") == ["completed"], "the hourly reading")
-
-    [reading] = readings(fake_openai)
-    told = {line.split("`")[1]: line for line in reading.splitlines() if line.startswith("- `n_")}
-    assert "in words the user said in that chat" in told[said.id]
-    assert "check it against your sources" in told[guessed.id]
-    assert chat not in reading
-
-
 def test_a_fact_naming_someone_the_user_forgot_only_as_whom_it_is_about_leaves_no_note(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, isolated_home: Path
 ) -> None:

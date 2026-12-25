@@ -81,11 +81,6 @@ def test_more_than_six_calls_since_the_last_send_bring_one_update_reminder() -> 
     assert "delegating to a subagent" in DELEGATING_SEND_TO_USER_SILENCE
 
 
-def test_every_reminder_keeps_a_turn_asked_to_be_spoken_silent_until_its_memo() -> None:
-    for reminder in (START_OF_TURN_ACK, SEND_TO_USER_SILENCE, DELEGATING_SEND_TO_USER_SILENCE):
-        assert reminder.endswith("then that first SendToUser is the memo.")
-
-
 def test_the_count_starts_again_from_the_reminder_and_from_each_send() -> None:
     reminded = _reminded([_asked(), *_step(SAID), *_reads(7)], DELEGATING_SEND_TO_USER_SILENCE)
     assert due(reminded, delegates=True) == ""

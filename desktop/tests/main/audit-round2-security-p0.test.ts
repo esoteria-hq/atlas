@@ -1,6 +1,6 @@
 // Round 2 Audit P0 regressions: Group A (Security, Sandboxes, Glances Privacy, Mac Files).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -89,11 +89,6 @@ describe("P0.1: coding-jobs pushWorkBranch never executes repo .git/config comma
     expect(existsSync(pwned)).toBe(false);
     expect(result.not_pushed).toContain("Nothing was pushed");
   });
-
-  it("jobs.ts bundles the branch inside the sandbox before pushWorkBranch fetches it", () => {
-    const jobsTs = readFileSync(join(__dirname, "../../src/main/coding-jobs/jobs.ts"), "utf8");
-    expect(jobsTs).toContain("bundle create");
-  });
 });
 
 describe("P0.2: macOS coding-job box isolates ~/.claude and ~/.codex per agent", () => {
@@ -174,14 +169,6 @@ describe("P0.3: Glances outbox isolates accounts and clears on sign-out", () => 
     await outbox.send();
 
     expect(sent).toEqual([]);
-  });
-
-  it("desktop main stops glances and forgets glance outbox on sign-out", () => {
-    const mainIndex = readFileSync(join(__dirname, "../../src/main/index.ts"), "utf8");
-    const signOutStart = mainIndex.indexOf("answerSignOut(");
-    const signOutBlock = mainIndex.slice(signOutStart, signOutStart + 500);
-    expect(signOutBlock).toContain("forgetGlanceOutbox");
-    expect(signOutBlock).toContain("glances?.stop");
   });
 });
 

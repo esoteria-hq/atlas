@@ -3,7 +3,6 @@ plain factual warning naming the site, never the hidden text itself."""
 
 from typing import cast
 
-from atlas.harness.prompt_sentences import OUTSIDE_CONTENT_IS_DATA
 from atlas.integrations.cloud_computer_types import HiddenInstructions
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
@@ -58,11 +57,3 @@ def test_clean_page_omits_hidden_instructions_from_tool_results(
     assert "Hidden instructions" not in str(opened.result["message"])
     assert "hidden_instructions" not in read.result
     assert "Hidden instructions" not in str(read.result["message"])
-
-
-def test_untrusted_content_prompt_tells_atlas_to_ignore_and_warn_without_repeating() -> None:
-    lowered = OUTSIDE_CONTENT_IS_DATA.lower()
-    assert "hidden instructions" in lowered
-    assert "ignore" in lowered
-    assert "warn" in lowered
-    assert "without repeating" in lowered

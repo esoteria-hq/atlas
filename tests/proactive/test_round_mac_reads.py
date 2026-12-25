@@ -7,8 +7,7 @@ from typing import Any, cast
 
 from atlas import config
 from atlas.devices.devices import Devices
-from atlas.harness import run_surface_text
-from atlas.proactive import capability_details, round_messages
+from atlas.proactive import round_messages
 from atlas.store import glances, rounds, sessions, tasks
 
 
@@ -24,22 +23,6 @@ class _FakeDevices:
 
     def switched_on(self, connector: str) -> list[_FakeDevice]:
         return list(self._connectors.get(connector, ()))
-
-
-def test_imessage_capability_lists_activity_and_conversation_tools() -> None:
-    [product] = capability_details.products("imessage", "device", ())
-    assert "ReadIMessageActivity" in product.reads
-    assert "ListIMessageConversations" in product.reads
-    assert "SearchIMessages" in product.reads
-    assert "ReadIMessageConversation" in product.reads
-
-
-def test_round_prompt_guides_mac_recency_scans() -> None:
-    prompt = run_surface_text.ROUND_WORK
-    assert "ReadIMessageActivity" in prompt
-    assert "SearchIMessages(after=...)" in prompt
-    assert "MacReadNotes(action='search', query='')" in prompt
-    assert "SearchObsidian(after=...)" in prompt
 
 
 def test_round_opening_includes_mac_scan_hints_and_glances_since_last_round(

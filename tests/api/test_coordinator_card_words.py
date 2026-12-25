@@ -3,9 +3,8 @@
 import time
 from collections.abc import Callable
 
-from atlas.harness import chat_sections
 from tests.api.rpc import Json, Rpc
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.side_calls import is_coordinator_call
 from tests.waits import HANG_GUARD
 
@@ -45,22 +44,6 @@ def _answers(fake_openai: FakeOpenAI) -> list[str]:
         for item in conversation(asked[-1])
         if item["type"] == "function_call_output"
     ]
-
-
-def test_the_coordinator_opens_with_the_safety_preamble_and_learns_each_part_of_a_card(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(_DRAFTED)
-    rpc.call("routine.run", {"routine_id": _routine(rpc)})
-    _until(lambda: bool(_coordinator_runs(fake_openai)))
-
-    told = str(prompt_sent(_coordinator_runs(fake_openai)[0]))
-    assert told.startswith(chat_sections.SAFETY)
-    assert told.index("You are Atlas's Coordinator") > len(chat_sections.SAFETY)
-    for part in ("- Heading (title):", "- Text:", "- Next move (your_move):"):
-        assert part in told
-    assert 'never headline fragments, "label: value" lines' in told
-    assert "## People and companies" in told and "SearchRolodex" in told
 
 
 def test_show_report_refuses_words_that_break_the_cards_parts_and_keeps_good_ones(

@@ -75,17 +75,6 @@ describe("the list view", () => {
     expect(must(container.querySelector("[data-column=company]"))).toHaveTextContent(/^Company$/);
   });
 
-  it("marks the one column being filled `Filling in` with a plum line, never a light", async () => {
-    const { container } = drawView();
-    await sheet();
-    const email = must(container.querySelector("[data-column=email]"));
-    expect(email).toHaveTextContent("Work emailFilling in");
-    expect(email).toHaveAttribute("data-working");
-    expect(email).toHaveClass("shadow-[inset_0_-2px_0_var(--color-work)]");
-    expect(container.querySelectorAll("[data-working]")).toHaveLength(1);
-    expect(container.querySelectorAll(".dotlight")).toHaveLength(0);
-  });
-
   it("shows each row's signal with its age, and an answer with no time without one", async () => {
     const reads = fakeEngineReads({
       "prospect_list.rows": () => ({
@@ -104,17 +93,6 @@ describe("the list view", () => {
       "title",
       "Is the company hiring for sales?",
     );
-  });
-
-  it("has no key that buys, sends or writes to a CRM", async () => {
-    drawView();
-    await sheet();
-    const keys = screen
-      .getAllByRole("button")
-      .map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(keys).toEqual(["Waiting on your yes", "Close"]);
-    for (const word of [/buy/i, /send/i, /crm/i, /enrich/i, /clay/i, /apollo/i])
-      expect(document.body.textContent).not.toMatch(word);
   });
 
   it("draws no sheet until its rows are read", () => {

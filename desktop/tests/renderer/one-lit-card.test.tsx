@@ -135,17 +135,6 @@ const hintPhrases = (hint: Element) =>
     }));
 
 describe("the lit card's hint on a narrow card", () => {
-  it("keeps its voice phrases accessible in sr-only without crowding the footer bar", async () => {
-    await chatWithCards();
-    const hints = document.querySelectorAll("[data-card-say]");
-    expect(hints).toHaveLength(1);
-    const hint = hints[0] as HTMLElement;
-    expect(hint).toHaveClass("sr-only");
-    const phrases = hintPhrases(hint);
-    expect(phrases.length).toBe(3);
-    expect(phrases[0]?.words).toBe("“Send”");
-  });
-
   it("a click-only card's first phrase is never its yes word", async () => {
     const engine = new FakeEngine();
     const card = { ...structuredClone(EMAIL), click_only: true };

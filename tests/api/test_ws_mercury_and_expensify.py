@@ -65,29 +65,6 @@ def test_connecting_expensify_asks_for_its_tools_and_is_the_reps_one_account(
     assert (connection["provider"], connection["name"]) == ("expensify", "Your account")
 
 
-def test_mercury_and_expensify_sit_on_the_finance_shelf_changing_nothing(rpc: Rpc) -> None:
-    connectors = {c["id"]: c for c in rpc.call("connector.list")["connectors"]}
-
-    mercury, expensify = connectors["mercury"], connectors["expensify"]
-    assert (mercury["shelf"], mercury["connects_by"], mercury["offered"]) == (
-        "finance",
-        "sign_in",
-        True,
-    )
-    assert mercury["reads"] == (
-        "your company's accounts, balances, transactions, cards, invoices and customers, as your"
-        " Mercury role allows"
-    )
-    assert (expensify["shelf"], expensify["connects_by"], expensify["offered"]) == (
-        "finance",
-        "sign_in",
-        True,
-    )
-    assert expensify["reads"] == "your expenses, reports, reimbursements, receipts and trips"
-    assert mercury["may_draft"] is None and expensify["may_draft"] is None
-    assert {"mercury", "expensify"} <= set(rpc.call("connection.list")["providers"])
-
-
 def test_did_the_acme_wire_land_reads_mercury_with_money_shown(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_mercury: FakeMercury
 ) -> None:

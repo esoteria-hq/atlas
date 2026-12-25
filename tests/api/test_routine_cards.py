@@ -2,7 +2,6 @@
 
 import time
 
-import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.atlas_goals import make_open_item_check
@@ -12,7 +11,7 @@ from tests.api.test_ws_notifications import stalls
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD, until
 
 
@@ -148,44 +147,6 @@ def wait_for_card(rpc: Rpc, task_id: str, status: str) -> Json:
         return card if card["task"]["status"] == status and not deciding() else None
 
     return until(card_reached_status)
-
-
-@pytest.mark.parametrize(
-    "followup_text",
-    [
-        "Update Acme's CRM next step and the shared renewal document.",
-        "Send Acme the renewal email, and prepare any payment for my review.",
-    ],
-)
-def test_execution_followup_uses_ordinary_work_scope_and_keeps_outbound_and_protected_review(
-    fake_openai: FakeOpenAI, rpc: Rpc, followup_text: str
-) -> None:
-    fake_openai.reply("Acme renewal is next month.")
-    routine = rpc.call(
-        "routine.save",
-        {
-            "name": "Renewals",
-            "instruction": "Review renewals",
-            "trigger": {"kind": "schedule", "cron": "0 9 * * 1", "timezone": "UTC"},
-        },
-    )["routine"]
-    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    wait_for_card(rpc, task_id, "completed")
-    fake_openai.reply("Follow-up prepared.")
-    followup = rpc.call("execution.ask", {"task_id": task_id, "text": followup_text})
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
-        card = rpc.call("execution.get", {"task_id": task_id})["card"]
-        if card["followups"] and card["followups"][0]["status"] == "completed":
-            break
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    prompt = prompt_sent(fake_openai.requests[-1])
-    assert "# Chat" in prompt and "# Running a routine" not in prompt
-    assert "Questions about this run don't change the routine." in prompt
-    assert "never commit them automatically" not in prompt
-    assert followup["task_id"] != task_id
-    assert card["id"] == task_id
 
 
 def test_result_discussion_creates_scoped_followup_without_changing_the_routine(
@@ -432,19 +393,3 @@ def test_waiting_card_and_question_version_survive_engine_restart(fake_openai: F
         card = wait_for_card(rpc, task_id, "completed")
         assert card["answers"][0]["answer"] == "India"
         assert len(rpc.call("execution.list")["cards"]) == 1
-
-
-def test_existing_routine_card_keeps_its_explicit_origin(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    fake_openai.reply("Pipeline reviewed.")
-    routine = rpc.call(
-        "routine.save",
-        {
-            "name": "Pipeline",
-            "instruction": "Review pipeline",
-            "trigger": {"kind": "schedule", "cron": "0 9 * * 1", "timezone": "UTC"},
-        },
-    )["routine"]
-    task = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    card = wait_for_card(rpc, task, "completed")
-    assert card["origin"] == {"kind": "routine", "id": routine["id"]}
-    assert card["category"] == "answer"

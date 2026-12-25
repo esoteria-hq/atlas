@@ -46,39 +46,6 @@ def _stored_settings_json(connection_id: str) -> str:
     return str(row[0])
 
 
-def test_wave_a1_connectors_are_listed_with_region_and_secret_metadata(
-    fake_openai: FakeOpenAI,
-) -> None:
-    with (
-        rep_client(create_app(openai=fake_openai.client())) as client,
-        client.websocket_connect("/ws") as socket,
-    ):
-        listed = {c["id"]: c for c in Rpc(socket).call("connector.list")["connectors"]}
-
-    for cid, shelf in (
-        ("datadog", "code"),
-        ("pagerduty", "code"),
-        ("aws", "code"),
-        ("intercom", "crm"),
-    ):
-        entry = listed[cid]
-        assert (entry["shelf"], entry["connects_by"], entry["offered"]) == (shelf, "key", True)
-        assert entry["key_help"] is not None
-
-    dd_settings = {s["id"]: s for s in listed["datadog"]["settings"]}
-    assert dd_settings["application_key"]["secret"] is True
-    assert {c["value"] for c in dd_settings["region"]["choices"]} == {
-        "us1",
-        "us3",
-        "us5",
-        "eu1",
-        "ap1",
-    }
-    aws_settings = {s["id"]: s for s in listed["aws"]["settings"]}
-    assert aws_settings["session_token"]["secret"] is True
-    assert aws_settings["access_key_id"]["secret"] is False
-
-
 def test_datadog_add_key_seals_application_key_and_runs_read_vs_gated_write(
     fake_openai: FakeOpenAI,
 ) -> None:

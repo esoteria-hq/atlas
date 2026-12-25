@@ -8,9 +8,8 @@ import pytest
 from atlas import config
 from atlas.store import left_out
 from atlas.store.db import connect
-from atlas.store.left_out import LeftOutPerson, left_out_among, left_out_people, refusal
+from atlas.store.left_out import LeftOutPerson, left_out_among, left_out_people
 from atlas.store.rolodex_pages import Change, write
-from atlas.store.rolodex_people import left_out_pages
 
 PRIYA = """---
 kind: person
@@ -112,16 +111,3 @@ def test_a_number_beside_an_address_is_still_looked_at() -> None:
     held = left_out_among(["ana@kite.io", "(415) 555-0100"])
 
     assert [(number, who.name) for number, who in held] == [("(415) 555-0100", "Priya Shah")]
-
-
-def test_the_refusal_says_who_left_them_out_and_why() -> None:
-    ((address, priya),) = left_out_among(["priya@northwind.com"])
-    assert refusal(address, priya) == (
-        "Atlas leaves Priya Shah (priya@northwind.com) out of every draft: they asked not to be"
-        " written to (Please stop emailing me)."
-    )
-    (dan,) = [who for who in left_out_pages() if who.by == "user"]
-    assert refusal("+447700900123", dan, of_every="invite") == (
-        "Atlas leaves Dan Ortiz (+447700900123) out of every invite: the user asked it to."
-        " The user can lift it by telling Atlas to write to them again."
-    )

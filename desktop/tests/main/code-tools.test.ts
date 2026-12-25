@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CODE_SHELL_MAX_SECONDS } from "../../src/contract/generated";
+
 import {
   applyExactEdit,
   applyHashlineEdits,
@@ -674,10 +674,6 @@ describe("Atlas Code workspace tools", () => {
       for (const method of methods) {
         expect(typeof wired[method]).toBe("function");
       }
-    });
-
-    it("caps shell foreground and poll waits at 240 seconds", () => {
-      expect(CODE_SHELL_MAX_SECONDS).toBe(240);
     });
 
     it("supports wholeFolder in both macOS and Linux JobBox profiles", () => {

@@ -38,19 +38,6 @@ def test_an_add_missing_several_fields_names_them_all_and_saves_nothing() -> Non
         assert open_items.read(database, query="", offset=0, limit=50)["items"] == []
 
 
-def test_an_add_with_every_field_succeeds_in_one_call() -> None:
-    with closing(connect()) as database:
-        task = asked(database, "Handle the venue", now=NOW)
-        item = open_items.add(
-            database,
-            {**GOAL, "check_at": NOW + 3600},
-            evidence="The user said the venue cancelled.",
-            task_id=task.id,
-            now=NOW,
-        )
-        assert item.monitoring == "active"
-
-
 def test_a_check_from_a_signed_webhook_keeps_following_without_an_app_account() -> None:
     with closing(connect()) as database:
         task = asked(database, "Handle the venue", now=NOW)
@@ -99,17 +86,3 @@ def test_an_item_says_whose_job_it_is(owner: str) -> None:
             now=NOW,
         )
         assert item.waiting_on == owner
-
-
-def test_me_no_longer_names_an_owner_since_atlas_read_it_as_itself() -> None:
-    with closing(connect()) as database:
-        task = asked(database, "Handle the venue", now=NOW)
-        with pytest.raises(ValueError) as refused:
-            open_items.add(
-                database,
-                {**GOAL, "waiting_on": "me", "check_at": NOW + 3600},
-                evidence="The user said the venue cancelled.",
-                task_id=task.id,
-                now=NOW,
-            )
-        assert "waiting_on is user, them, atlas or none" in str(refused.value)

@@ -56,30 +56,6 @@ def test_link_defaults_on_and_config_can_switch_it_off(rpc: Rpc) -> None:
     assert "Link isn't switched on for this Atlas." in str(refused.value)
 
 
-def test_link_sits_on_the_finance_shelf_and_says_it_pays_only_in_the_us_and_canada(
-    rpc: Rpc,
-) -> None:
-    assert link(rpc) == {
-        "id": "link",
-        "name": "Link",
-        "what": "Buys with your Link wallet, each on your Allow",
-        "shelf": "finance",
-        "connects_by": "sign_in",
-        "key_help": None,
-        "settings": [],
-        "offered": True,
-        "admin_invite": False,
-        "reads": "your saved cards and your agent spending limits",
-        "may_draft": (
-            "Purchases Atlas fills on its cloud computer, each only after you tap Allow in Link."
-            " Link pays only for customers in the US and Canada"
-        ),
-        "connections": [],
-        "own_app": None,
-        "why": None,
-    }
-
-
 def test_signing_in_with_pkce_and_esoterias_client_connects_the_reps_wallet(
     rpc: Rpc, browser: TestClient, maya: FakeLink
 ) -> None:

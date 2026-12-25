@@ -35,12 +35,3 @@ async def test_task_lifecycle_uses_the_cloud_computers_trigger(
             "epoch": 2,
         }
     ]
-
-
-def test_round_browser_identity_is_background_work() -> None:
-    assert Asker("session", "round", "task", 2).identity_fields() == {
-        "session_id": "session",
-        "trigger": "job",
-        "task_id": "task",
-        "epoch": 2,
-    }

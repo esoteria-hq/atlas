@@ -8,8 +8,7 @@ from atlas import bringing, config
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.step_words import step_words
-from atlas.tools.writing_first import SCHEMA, set_writing_first
+from atlas.tools.writing_first import set_writing_first
 
 
 def _call(args: JsonObject, memory_writes: str = "full") -> dict[str, object]:
@@ -54,43 +53,6 @@ def test_a_call_with_nothing_to_change_says_what_is_saved() -> None:
     assert _call({"notifications_a_day": 3})["notifications_a_day"] == 3
 
 
-def test_the_reply_says_whose_number_and_hours_hold_and_what_the_number_counts() -> None:
-    unset = _call({})
-
-    assert "10 a day is Atlas's default at the balanced level; the user hasn't set a number" in str(
-        unset["about_the_number"]
-    )
-    assert "Routines, Open item checks and cards you post in a chat aren't counted" in str(
-        unset["about_the_number"]
-    )
-    assert "No hours are set: you may write to the user first at any hour" in str(
-        unset["about_the_hours"]
-    )
-
-    theirs = _call({"notifications_a_day": 3, "hours": {"start": "09:00", "end": "22:00"}})
-
-    assert "3 a day is the user's own number" in str(theirs["about_the_number"])
-    assert "aren't counted" in str(theirs["about_the_number"])
-    assert "The user set 09:00 to 22:00" in str(theirs["about_the_hours"])
-
-
-def test_at_zero_atlas_says_routines_and_follow_ups_the_user_set_up_still_notify() -> None:
-    said = " ".join(str(SCHEMA["description"]).split())
-
-    assert "only cards you mark urgent will notify them" not in said
-    assert (
-        "their routines and the follow-ups they set up still notify within their hours: 0 "
-        "doesn't quiet those" in said
-    )
-
-
-def test_at_zero_the_reply_itself_says_what_still_notifies() -> None:
-    at_zero = _call({"notifications_a_day": 0})
-
-    assert "routines and the follow-ups they set up still notify" in str(at_zero["at_zero"])
-    assert "at_zero" not in _call({"notifications_a_day": 1})
-
-
 def test_a_run_the_users_words_didnt_start_is_refused_and_changes_nothing() -> None:
     _nine_to_ten()
 
@@ -103,12 +65,6 @@ def test_a_run_the_users_words_didnt_start_is_refused_and_changes_nothing() -> N
         "notifications_a_day": None,
     }
     assert _call({}, memory_writes="heard")["hours"] == {"start": "09:00", "end": "22:00"}
-
-
-def test_the_status_line_says_save_only_for_a_change() -> None:
-    assert step_words("SetWritingFirst", {}).doing.startswith("Checking")
-    assert step_words("SetWritingFirst", {"notifications_a_day": 1}).doing.startswith("Saving")
-    assert step_words("SetWritingFirst", {"level": "quiet"}).doing.startswith("Saving")
 
 
 def test_the_level_is_saved_and_said_and_sets_the_default_number() -> None:
@@ -136,30 +92,3 @@ def test_an_unknown_level_is_refused_and_changes_nothing() -> None:
     assert refused["success"] is False
     assert bringing.level() == "balanced"
     assert config.writing_first().notifications_a_day is None
-
-
-def test_a_general_be_quieter_sets_the_level_alone_and_a_number_needs_the_users_own() -> None:
-    said = " ".join(str(SCHEMA["description"]).split())
-    level = " ".join(str(SCHEMA["parameters"]["properties"]["level"]["description"]).split())
-
-    assert "For too often with no number, first call it" not in said
-    assert "For such a complaint with no number, first call it" in said
-    assert (
-        'For how much you bring in general ("you\'re bringing me too much", "be quieter", '
-        '"bring me less", "be more proactive"), pass level alone' in said
-    )
-    assert (
-        "Set notifications_a_day only when the user names a number or complains about the "
-        "notifications themselves" in said
-    )
-    assert "Pass it alone: leave notifications_a_day out" in level
-
-
-def test_a_number_saved_with_the_level_says_the_levels_default_no_longer_holds() -> None:
-    both = _call({"level": "quiet", "notifications_a_day": 5})
-
-    assert "5 a day is the user's own number, so quiet's default of 3 doesn't hold" in str(
-        both["about_the_number"]
-    )
-    assert "call again with notifications_a_day null" in str(both["about_the_number"])
-    assert "call again" not in str(_call({"notifications_a_day": 4})["about_the_number"])

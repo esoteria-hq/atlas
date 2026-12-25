@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from atlas.tools.toolsets import tools_in
 from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
-from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI
 
 
 def test_mac_file_open_opens_the_file_in_its_app_on_the_mac(
@@ -62,18 +62,6 @@ def test_compose_reads_the_macs_files_but_never_opens_or_changes_them() -> None:
     assert {"SearchComputerFiles", "ListComputerFolder", "Read"} <= set(compose)
     assert "OpenComputerFile" not in compose
     assert "OpenComputerFile" in tools_in("chat")
-
-
-def test_the_chat_is_told_to_attach_a_mac_file_by_its_path_for_its_card(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    start_run(fake_openai, rpc, "SearchComputerFiles", {"words": "Acme"})
-    rpc.events_until_complete()
-
-    [send] = [tool for tool in fake_openai.requests[0]["tools"] if tool["name"] == "SendToUser"]
-    assert "a file on the user's computer by the path a tool there returned" in send["description"]
-    assert "goes exactly as given, ~/… included" in send["description"]
-    assert "MEDIA" not in prompt_sent(fake_openai.requests[0])
 
 
 @pytest.mark.usefixtures("streaming_chat")

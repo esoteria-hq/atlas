@@ -280,7 +280,7 @@ def test_the_workflows_record_each_owned_check_before_and_after_the_test_step() 
             if name.startswith("timing")
         )
     assert len(ci["python-tests"]["outputs"]) == SHARDS
-    assert len(ci["desktop"]["outputs"]) == len(ci["desktop"]["strategy"]["matrix"]["include"]) == 6
+    assert len(ci["desktop"]["outputs"]) == len(ci["desktop"]["strategy"]["matrix"]["include"]) == 8
     for index in (1, 2, 3):
         assert (
             cloud["on"]["workflow_call"]["outputs"][f"timing-{index}"]["value"]

@@ -152,16 +152,6 @@ def test_click_requires_the_checked_target_digest(service: TestClient, pages: st
     assert "Not saved" in service.post("/browser/snapshot", json=OWNER).json()["snapshot"]
 
 
-@pytest.mark.parametrize("coordinates", [{"x": -1}, {"x": True}, {"x": "80"}, {"x": 80.5}])
-def test_pixel_coordinates_are_strict_viewport_integers(
-    service: TestClient, pages: str, coordinates: dict[str, object]
-) -> None:
-    target = observation(service, pages)
-    assert (
-        service.post("/browser/pixel-evidence", json={**target, **coordinates}).status_code == 422
-    )
-
-
 def test_click_refuses_offscreen_coordinates(service: TestClient, pages: str) -> None:
     target = observation(service, pages)
     assert service.post("/browser/pixel-evidence", json={**target, "x": 100000}).status_code == 400

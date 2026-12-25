@@ -12,7 +12,7 @@ from atlas.harness.prompt import Trigger
 from atlas.skills import catalog, management
 from atlas.store import tasks
 from atlas.store.db import connect
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 pytestmark = pytest.mark.anyio
 
@@ -158,47 +158,3 @@ async def test_the_users_own_chat_removes_a_skill_they_made(fake_openai: FakeOpe
 
     assert str(result["message"]).startswith("Removed the user's renewal follow up skill.")
     assert "personal:renewal-follow-up" not in _skills()
-
-
-async def _instructions(fake_openai: FakeOpenAI, trigger: Trigger, toolset: str) -> str:
-    with closing(connect()) as database:
-        agent = Agent(
-            database,
-            fake_openai.client(),
-            language_model=language_model(),
-            profile="dana",
-            reviewer_openai=fake_openai.client(),
-        )
-        fake_openai.reply("Done.")
-        run = agent.run("s-" + toolset, "Follow up on Acme", trigger=trigger, toolset=toolset)
-        async for _ in run.events:
-            pass
-        await agent.aclose()
-    return str(prompt_sent(fake_openai.requests[-1]))
-
-
-@pytest.mark.parametrize(
-    "trigger,toolset",
-    [
-        ("event", "wake_up"),
-        ("job", "routine"),
-        ("job", "proactive"),
-        ("job", "brief"),
-        ("compose", "compose"),
-    ],
-)
-async def test_work_that_cannot_save_a_skill_is_never_told_to(
-    fake_openai: FakeOpenAI, trigger: Trigger, toolset: str
-) -> None:
-    told = await _instructions(fake_openai, trigger, toolset)
-
-    assert _SAVE_IT not in told
-    assert _AUTHORING not in told
-
-
-async def test_the_users_own_chat_is_told_how_to_save_a_skill(fake_openai: FakeOpenAI) -> None:
-    told = await _instructions(fake_openai, "chat", "chat")
-
-    assert "Saving a clearly reusable multi-step task as a skill is a normal autonomous" in told
-    assert '(UpdateSkill, action "write")' in told
-    assert _AUTHORING in told

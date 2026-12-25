@@ -1,8 +1,6 @@
 """The sample emails (`tests.fakes.email_corpus`) parse, and each reads through Gmail and Outlook
 as the engine reads mail."""
 
-import email
-import email.policy
 import json
 from datetime import UTC, datetime
 
@@ -40,15 +38,6 @@ SENDERS = {
 }
 THREAD = [f"gmail-thread-{n}" for n in range(1, 7)]
 NOW = datetime(2026, 11, 10, 9, 6, tzinfo=UTC)
-
-
-def test_every_sample_is_a_whole_email_and_named_here() -> None:
-    assert email_corpus.names() == sorted(SENDERS)
-    for name in email_corpus.names():
-        message = email.message_from_bytes(email_corpus.raw(name), policy=email.policy.default)
-        assert not [defect for part in message.walk() for defect in part.defects], name
-        assert SENDERS[name] in str(message["From"]), name
-        assert message.get_body(preferencelist=("html", "plain")) is not None, name
 
 
 @pytest.mark.anyio

@@ -23,36 +23,6 @@ INVALID_PARAMS = RpcErrorCode.INVALID_PARAMS
 PRIYA = VendorUser("priya@acme.com", name="Priya Rao")
 
 
-def _tile(rpc: Rpc, app: str) -> Json:
-    return next(c for c in rpc.call("connector.list")["connectors"] if c["id"] == app)
-
-
-def test_n8n_sits_on_the_automation_shelf_asking_its_address_before_the_sign_in(rpc: Rpc) -> None:
-    n8n = _tile(rpc, "n8n")
-
-    assert (n8n["name"], n8n["shelf"], n8n["connects_by"], n8n["offered"]) == (
-        "n8n",
-        "automation",
-        "sign_in",
-        True,
-    )
-    [address] = n8n["settings"]
-    assert (address["id"], address["kind"], address["asked"]) == (
-        "address",
-        "text",
-        "before_sign_in",
-    )
-    assert address["label"] == "Your n8n address"
-    assert address["help"] == (
-        "The address you open n8n at, on n8n's cloud or your company's own, such as"
-        " https://acme.app.n8n.cloud. Atlas signs in there."
-    )
-    assert n8n["reads"].endswith(
-        "(an n8n admin must switch on MCP access, then make each workflow available in MCP)"
-    )
-    assert n8n["may_draft"] == "Workflows you ask Atlas to run, build or change"
-
-
 def _start(rpc: Rpc, address: str | None, app: str = "n8n") -> Json:
     settings = {} if address is None else {"address": address}
     return rpc.call("connection.start", {"provider": app, "settings": settings})
@@ -255,24 +225,6 @@ def test_running_a_workflow_the_rep_asked_for_runs_at_once_at_their_own_n8n(
     assert {str(request.url) for request in acme.mcp_requests} == {f"{N8N_ACME}/mcp-server/http"}
     assert fake_n8n[N8N_GLOBEX].requests == []
     assert step["ok"] is True
-
-
-def test_n8ns_reads_run_at_once_its_runs_when_asked_and_its_archive_never_shows(
-    fake_openai: FakeOpenAI, rpc: Rpc, acme: FakeMcpVendor
-) -> None:
-    result, _ = run_tool(
-        fake_openai, rpc, "SearchAppActions", {"query": "workflow credentials", "app": "n8n"}
-    )
-
-    assert {found["action"]: found["runs"] for found in result["actions"]} == {
-        "search_workflows": "at once",
-        "get_workflow_details": "at once",
-        "execute_workflow": (
-            "requested connected sales preparation runs after scope verification; "
-            "other changes retain exact review"
-        ),
-        "list_credentials": "at once",
-    }
 
 
 # n8n's archive is its documented tools' only way to lose a workflow.

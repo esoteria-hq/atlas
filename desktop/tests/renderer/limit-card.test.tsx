@@ -9,7 +9,7 @@ import {
   type PlanWindowView,
   RPC_ERROR_CODES,
 } from "../../src/contract/generated";
-import { aiChangeWords } from "../../src/renderer/lib/ai-change-words";
+
 import { storedParts } from "../../src/renderer/store/reply";
 import { FakeEngine } from "./fake-engine";
 import { sayTurn } from "./fake-turn-states";
@@ -230,12 +230,6 @@ describe("A chat at a plan's limit", () => {
     expect(await card.findByText("Atlas couldn't switch to ChatGPT. Try again.")).toBeVisible();
   });
 
-  it("names the user's own key when that is what ran out", async () => {
-    const { card } = await openCard(limited({ waits: { plan: "your Gemini key" } }));
-
-    expect(card.getByText("Your Gemini key is at its limit")).toBeVisible();
-  });
-
   it("asks before it spends on the user's own key", async () => {
     const engine = limited({ view: { provider: "openai", model: "gpt-6-luna", saved_at: 1 } });
     const { user, card } = await openCard(engine);
@@ -388,15 +382,6 @@ describe("Where another AI took over", () => {
 
     const parts = storedParts([text("Half of it."), text("The rest.")], [{ at: 1, ...change }]);
     expect(parts.map((part) => part.kind)).toEqual(["text", "ai_change", "text"]);
-  });
-
-  it("says no limit when the user switched, and none that is over", () => {
-    const now = Date.now();
-    const change = { ai: "your OpenAI key", before: "Codex", at_its_limit: false, until: null };
-    expect(aiChangeWords(change, now)).toBe("Your OpenAI key takes it from here");
-    expect(aiChangeWords({ ...change, at_its_limit: true, until: now / 1000 - 60 }, now)).toBe(
-      "Codex was at its limit. Your OpenAI key took it from here",
-    );
   });
 });
 

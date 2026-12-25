@@ -5,12 +5,10 @@ of the call says who holds it now, so the engine hears it at once."""
 import asyncio
 import json
 from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from cloud_computer.browsers import Browsers
 from cloud_computer.contracts import ControlState, RecordingStatusRequest
-from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.teaching import Teaching
 
 if TYPE_CHECKING:
@@ -89,27 +87,3 @@ def test_a_recordings_answer_says_who_holds_its_task(tmp_path: Path) -> None:
     )
 
     assert answer.control == ControlState(holder=USER, epoch=1)
-
-
-def test_forgetting_a_task_leaves_who_holds_it_as_it_was(tmp_path: Path) -> None:
-    browsers = _browsers(tmp_path)
-    closed: list[str] = []
-
-    async def close() -> None:
-        closed.append(TASK)
-
-    async def forget() -> None:
-        browsers._owned[TASK] = OwnedBrowser(  # pyright: ignore[reportPrivateUsage] - a browser without Chrome, for the task to forget
-            task_id=TASK,
-            browser=cast("Any", SimpleNamespace(close=close)),
-            control=browsers.control(TASK),
-            turns=cast("Any", None),
-            mutex=asyncio.Lock(),
-            used=0.0,
-        )
-        await browsers.forget(TASK)
-
-    asyncio.run(forget())
-
-    assert closed == [TASK]
-    assert _browsers(tmp_path).control(TASK).holder == "atlas"

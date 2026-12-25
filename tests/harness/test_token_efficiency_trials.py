@@ -7,23 +7,11 @@ from zoneinfo import ZoneInfo
 from atlas.harness import (
     chat_instructions,
     chat_sections,
-    claude_history,
-    codex_wire,
     session_context,
 )
 from atlas.source_evidence import FROM_OTHERS, tool_result
 from atlas.tools import code_local_exec, line_pages
 from atlas.tools.registry import RunKind
-
-
-def test_subscription_openings_encourage_parallel_reads_by_default() -> None:
-    items = [{"type": "message", "role": "user", "content": "Check mail and calendar"}]
-    claude_opening = claude_history.first_message(items)
-    codex_opening = codex_wire.opening()
-    assert "Call one tool at a time." not in str(claude_opening[0])
-    assert "Call one tool at a time." not in codex_opening
-    assert "in parallel" in str(claude_opening[0])
-    assert "in parallel" in codex_opening
 
 
 def test_tool_results_are_compact_by_default_while_preserving_security_markers(

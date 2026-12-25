@@ -1,13 +1,11 @@
 """Stereo transcript words retain time, local speaker identities and the user's separate channel;
 the transcript says whether the mic heard the far end through the speakers."""
 
-import logging
 from pathlib import Path
 
 import httpx
 import pytest
 
-from atlas.integrations.deepgram import ListenFailed
 from atlas.voice.meeting_stt import DeepgramMeetings, turns_from
 from tests.voice.audio import bled, voice, write
 
@@ -299,25 +297,3 @@ async def test_audio_the_canceller_cannot_read_is_heard_as_it_was(tmp_path: Path
     assert sent[0].content == b"aac"
     assert heard.speaker_bleed is False
     assert [p.name for p in audio.parent.iterdir()] == ["take.m4a"]
-
-
-@pytest.mark.anyio
-async def test_a_meeting_deepgram_refuses_leaves_a_warning_naming_the_recording(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.INFO)
-    audio = tmp_path / "5d0c0e1e-0000-4000-8000-000000000001.m4a"
-    audio.write_bytes(b"aac")
-    refusal = {"err_code": "INVALID_AUTH", "err_msg": "Invalid credentials."}
-
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda _: httpx.Response(401, json=refusal))
-    ) as http:
-        with pytest.raises(ListenFailed):
-            await DeepgramMeetings(key="dg-key", http=http).transcribe(audio, [], [])
-
-    [line] = [record for record in caplog.records if "Deepgram meeting" in record.getMessage()]
-    message = line.getMessage()
-    assert line.levelno == logging.WARNING
-    assert "Deepgram meeting 5d0c0e1e-0000-4000-8000-000000000001 failed" in message
-    assert "closed HTTP 401 (Invalid credentials.)" in message

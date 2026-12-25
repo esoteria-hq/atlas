@@ -22,7 +22,7 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   debugging, test-driven development, code review, simplifying code, a spike, fixing CI and merge
   conflicts, from Hermes and other MIT-licensed sources) reach every job through the config's
   `skills`, pointed at the installed release (`opencode.SKILLS`), outside the repository so
-  no checkout carries them into Atlas's own skills; `tests/test_coding_skills.py` checks them. Its
+  no checkout carries them into Atlas's own skills. Its
   server, like the user's own coding agents' processes below, keeps its temporary files beside
   the job's others, `~/coding-jobs/<job id>.tmp` (`TMPDIR`, `coding_files.with_temporary_folder`),
   never the sandbox's `/tmp`: OpenCode tells its model to prefer `$TMPDIR/opencode`, so the paths

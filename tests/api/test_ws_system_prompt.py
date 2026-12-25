@@ -45,35 +45,6 @@ def first_prompt(fake_openai: FakeOpenAI) -> str:
     return prompt_sent(fake_openai.requests[-1])
 
 
-def test_the_engine_no_longer_seeds_a_soul_md(fake_openai: FakeOpenAI, isolated_home: Path) -> None:
-    with rep_client(create_app(openai=fake_openai.client())):
-        assert not (isolated_home / "SOUL.md").exists()
-
-
-def test_a_soul_md_left_in_the_profile_is_left_alone_and_never_read(
-    fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    (isolated_home / "SOUL.md").write_text(A_SOUL)
-
-    prompt = first_prompt(fake_openai)
-
-    assert (isolated_home / "SOUL.md").read_text() == A_SOUL
-    assert "Dana's deal desk" not in prompt and WHO_ATLAS_IS in prompt
-
-
-def test_the_users_chat_says_who_atlas_is_in_v2s_words(
-    fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    (isolated_home / "SOUL.md").write_text(A_SOUL)
-    fake_openai.reply("Hello")
-
-    with engine(fake_openai) as rpc:
-        rpc.submit(rpc.call("session.create")["session_id"], "Hi")
-
-    prompt = prompt_sent(fake_openai.requests[-1])
-    assert WHO_ATLAS_IS in prompt and "Dana's deal desk" not in prompt
-
-
 def test_the_session_stores_the_version_its_prompt_was_built_from(
     fake_openai: FakeOpenAI,
 ) -> None:

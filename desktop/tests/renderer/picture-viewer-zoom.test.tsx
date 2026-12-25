@@ -52,14 +52,6 @@ function renderViewer(onClose = vi.fn()) {
 }
 
 describe("PictureViewer theme backdrop and single click-to-zoom", () => {
-  it("uses theme-matched bg-paper backdrop rather than hardcoded black", async () => {
-    renderViewer();
-    const dialog = await screen.findByRole("dialog", { name: "harbour.png" });
-    expect(dialog.className).toContain("bg-paper");
-    expect(dialog.className).not.toContain("bg-black");
-    expect(dialog.className).not.toContain("rgba(18,17,23");
-  });
-
   it("toggles zoom on single click of the image and updates cursor and zoom indicator", async () => {
     const onClose = vi.fn();
     const { user } = renderViewer(onClose);

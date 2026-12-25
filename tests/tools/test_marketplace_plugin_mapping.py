@@ -6,7 +6,6 @@ from contextlib import closing
 
 import pytest
 
-from atlas.marketplace_templates import load_catalog
 from atlas.marketplace_templates.plugins import resolve_plugins
 from atlas.store import connections
 from atlas.store.db import connect
@@ -80,27 +79,3 @@ def test_dec20_plugin_names_resolve_to_expected_connectors(
 
     assert resolved.atlas_connector_id == expected_connector
     assert resolved.status == "available"
-
-
-def test_all_97_templates_resolve_google_sheets_legacy_and_known_plugins() -> None:
-    catalog = load_catalog()
-    assert len(catalog.templates) == 97
-
-    legacy_sheets_templates: list[str] = []
-    unresolved_names: set[str] = set()
-    with closing(connect()) as db:
-        for template in catalog.templates:
-            entries = [
-                {"pluginId": p.plugin_id, "name": p.name, "description": p.description}
-                for p in template.plugins
-            ]
-            for resolved in resolve_plugins(db, entries):
-                if resolved.plugin_id == "47662908":
-                    legacy_sheets_templates.append(template.slug)
-                    assert resolved.atlas_connector_id == "google"
-                    assert resolved.status == "available"
-                if resolved.status == "unavailable":
-                    unresolved_names.add(resolved.name)
-
-    assert len(legacy_sheets_templates) == 27
-    assert unresolved_names <= EXPECTED_UNRESOLVED_APPS

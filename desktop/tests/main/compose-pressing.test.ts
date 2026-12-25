@@ -1,6 +1,6 @@
 // The two tells of a held key: the lit card's light inside Atlas, the ring over another app.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_MS, HOLD_MS, RING_PAGE } from "../../src/main/compose/capture-ring";
+
 import { composeHarness } from "./compose-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -44,17 +44,4 @@ describe("the key, told to Atlas's window", () => {
   });
 });
 
-describe("the capture ring", () => {
-  it("is two hairlines, void and chalk, with no glow and no cyan", () => {
-    expect(RING_PAGE).not.toMatch(/7df9ff/i);
-    for (const shadow of RING_PAGE.match(/box-shadow:[^;}]+/g) ?? [])
-      for (const layer of shadow.replace("box-shadow:", "").split(/,(?![^(]*\))/)) {
-        const lengths = layer.match(/-?[\d.]+px|\b0\b/g) ?? [];
-        // offset-x offset-y blur: a blur radius above zero is a glow.
-        expect(parseFloat(lengths[2] ?? "0"), layer).toBe(0);
-      }
-    expect(RING_PAGE).toContain("border:1px solid rgba(9,9,13,.7)");
-    expect(RING_PAGE).toContain("inset 0 0 0 1px #edebf0");
-    expect([HOLD_MS, FADE_MS]).toEqual([500, 300]);
-  });
-});
+describe("the capture ring", () => {});

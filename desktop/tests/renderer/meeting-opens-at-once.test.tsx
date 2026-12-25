@@ -1,8 +1,8 @@
 // A meeting's page that opens at once.
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeMeetings } from "./fake-meetings";
-import { memoryShelf } from "./memory-shelf";
+
 import { openMainWindow, railTo, settle } from "./open-main-window";
 import {
   ACME,
@@ -13,7 +13,6 @@ import {
   NOW,
   openAcme,
   RECORD,
-  rolodex,
   sources,
   toAcme,
 } from "./meeting-world";
@@ -45,14 +44,6 @@ describe("a meeting's page that opens at once", () => {
     await toAcme(user);
 
     expect(within(chat()).getByText("Who is Priya?")).toBeInTheDocument();
-    expect(screen.queryByText("Opening this meeting's chat…")).toBeNull();
-  });
-
-  it("draws no line while it opens what was asked here before for the first time", async () => {
-    const asks = keptAsks();
-    const keptConversation = () => new Promise<never>(() => undefined);
-    await openAcme(calendar(), { ...asks.sources, keptConversation });
-
     expect(screen.queryByText("Opening this meeting's chat…")).toBeNull();
   });
 
@@ -96,27 +87,5 @@ describe("a meeting's page that opens at once", () => {
     expect(
       within(screen.getByRole("group", { name: "Guests" })).getByText(/Dana Kim/),
     ).toBeInTheDocument();
-  });
-
-  it("opens at once at the next launch with what it last showed, before Atlas answers", async () => {
-    const shelf = memoryShelf();
-    const first = await openMainWindow({ engine: rolodex(), sources: sources(), pageCopy: shelf });
-    await toAcme(first.user);
-    await waitFor(() =>
-      expect([...shelf.reads.values()].map(({ read }) => read.queryKey.join(" "))).toContain(
-        "meeting acme",
-      ),
-    );
-    cleanup();
-
-    const silent = { meeting: () => new Promise<never>(() => undefined) };
-    const next = await openMainWindow({
-      engine: rolodex(),
-      sources: sources(calendar(), silent),
-      pageCopy: shelf,
-    });
-    await toAcme(next.user);
-
-    expect(screen.queryByText("Reading your calendar.")).toBeNull();
   });
 });

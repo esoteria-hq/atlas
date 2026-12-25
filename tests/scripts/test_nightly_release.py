@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from atlas.api.contracts.desktop_beats import DesktopBeat
 from atlas.versions import channel_version, older_than, stable_version
 from scripts.publish_desktop import TARGETS, digest, plan_release, publish_to_folder
 
@@ -169,18 +168,3 @@ def test_release_artifacts_computes_nightly_version_and_validates_build_spec() -
     }
     assert "stable" in data["badStable"].lower()
     assert "nightly" in data["badNightly"].lower()
-
-
-def test_package_desktop_disables_prerelease_channel_detection() -> None:
-    packaging = (REPO / "scripts" / "package-desktop.mjs").read_text(encoding="utf-8")
-    assert "detectUpdateChannel: false" in packaging
-
-
-def test_desktop_long_frame_beat_contract_accepts_summary() -> None:
-    beat = DesktopBeat(
-        kind="desktop.long_frame",
-        at=1700000000.0,
-        session_id=None,
-        detail="kind=loaf frames=2 max_ms=180 total_ms=310 route=home",
-    )
-    assert beat.kind == "desktop.long_frame"

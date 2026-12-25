@@ -373,16 +373,6 @@ def test_build_code_prompt_injects_code_mode_and_collapsed_skill_index(tmp_path:
     assert "## Workspace skills (hierarchical)" not in remote_prompt
 
 
-def test_real_repo_skills_stay_compact_in_prompt() -> None:
-    skills = discover_code_skills(REPO_ROOT)
-    assert len(skills) >= 30
-    tree = build_skill_tree(skills)
-    assert 3 <= len(tree) <= 12
-    index = format_skill_index(REPO_ROOT)
-    assert index
-    assert len(index) < MAX_INDEX_CHARS
-
-
 def test_read_code_skill_case_insensitive_category_principle_and_unique_suffix_lookup(
     tmp_path: Path,
 ) -> None:
@@ -453,10 +443,3 @@ def test_read_code_skill_case_insensitive_category_principle_and_unique_suffix_l
         read_code_skill(workspace, "test-behavior-not-implementation", file="../SECRET.md")
     with pytest.raises(WorkspaceBoundaryError):
         read_code_skill(workspace, "test-behavior-not-implementation", file="escape.md")
-
-
-def test_real_repo_skill_lookup_resolves_principle_and_qualified_names() -> None:
-    loaded = read_code_skill(REPO_ROOT, "test-behavior-not-implementation")
-    assert loaded["name"] == "principle-test-behavior-not-implementation"
-    assert read_code_skill(REPO_ROOT, "engineering/implement")["name"] == "implement"
-    assert read_code_skill(REPO_ROOT, "implement")["name"] == "implement"

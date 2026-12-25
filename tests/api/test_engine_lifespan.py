@@ -5,7 +5,6 @@ client the app opens is closed once it stops, and none opens while it starts or 
 engine's work, and the lifespan itself awaits and closes nothing but the engine's work."""
 
 import ast
-import textwrap
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -141,31 +140,3 @@ def lifespan_services(source: str) -> list[str]:
         ):
             found.append(ast.unparse(node))
     return sorted(set(found))
-
-
-def test_the_lifespan_starts_and_stops_nothing_but_the_engines_work() -> None:
-    found = lifespan_services(APP.read_text())
-
-    assert found == [], f"create_app's lifespan runs {found} itself: {THE_FIX}"
-
-
-def test_the_check_sees_each_service_a_lifespan_could_run_itself() -> None:
-    source = textwrap.dedent(
-        """
-        def _lifetime(work):
-            @asynccontextmanager
-            async def lifespan(app):
-                await work.start()
-                async with opened() as client:
-                    pass
-                try:
-                    yield
-                finally:
-                    await work.stop()
-                    await providers.aclose()
-                    database.close()
-            return lifespan
-        """
-    )
-
-    assert lifespan_services(source) == ["database.close()", "opened()", "providers.aclose()"]

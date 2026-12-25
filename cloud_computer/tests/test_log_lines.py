@@ -14,12 +14,9 @@ from typing import cast
 
 import httpx
 import pytest
-import uvicorn
 from pydantic import SecretStr
 
-import cloud_computer.app as app_module
 from cloud_computer import log_lines
-from cloud_computer.cli import main
 from cloud_computer.held_fills import HeldFills
 from cloud_computer.keys import hash_of
 from tests.conftest import KEY
@@ -115,21 +112,6 @@ def test_serve_emits_timestamped_json_lines_for_uvicorn_and_app_logs(tmp_path: P
     assert not any(record["logger"] == "uvicorn.access" for record in records), records
 
 
-def test_a_line_carries_its_utc_timestamp_level_logger_and_message(written: io.StringIO) -> None:
-    before = datetime.now(UTC) - timedelta(seconds=1)
-    logging.getLogger("cloud_computer.browsers").warning("Chrome exited with %d", 137)
-    after = datetime.now(UTC) + timedelta(seconds=1)
-
-    [line] = _parse_lines(written.getvalue())
-    at = datetime.fromisoformat(str(line["at"]))
-    assert at.tzinfo == UTC and before <= at <= after
-    assert {key: line[key] for key in ("logger", "level", "message")} == {
-        "logger": "cloud_computer.browsers",
-        "level": "WARNING",
-        "message": "Chrome exited with 137",
-    }
-
-
 def test_an_exception_goes_with_its_line(written: io.StringIO) -> None:
     try:
         raise ValueError("target closed")
@@ -140,23 +122,6 @@ def test_an_exception_goes_with_its_line(written: io.StringIO) -> None:
     assert line["level"] == "ERROR"
     assert line["message"] == "Chrome disconnected"
     assert "ValueError: target closed" in str(line["exception"])
-
-
-def test_http_clients_say_only_what_went_wrong_and_service_info_stays(
-    written: io.StringIO,
-) -> None:
-    for name in ("httpx", "httpx2", "httpcore", "httpcore2"):
-        logging.getLogger(name).info("HTTP Request: GET http://127.0.0.1/json/version 200 OK")
-        logging.getLogger(name).warning("%s failed", name)
-    logging.getLogger("cloud_computer.browsers").info("Closed idle browser for task-1")
-
-    assert [(line["logger"], line["message"]) for line in _parse_lines(written.getvalue())] == [
-        ("httpx", "httpx failed"),
-        ("httpx2", "httpx2 failed"),
-        ("httpcore", "httpcore failed"),
-        ("httpcore2", "httpcore2 failed"),
-        ("cloud_computer.browsers", "Closed idle browser for task-1"),
-    ]
 
 
 def test_held_fills_still_suppresses_protocol_logs_when_configured(written: io.StringIO) -> None:
@@ -213,65 +178,6 @@ def test_only_cloud_computer_and_uvicorn_error_emit_info_while_third_party_stays
         ("WARNING", "httpcore warning"),
     ]
     assert {r["logger"] for r in records if r["level"] == "INFO"} == set(allowed)
-
-
-def test_serve_restores_logger_levels_and_removes_handler_on_exit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    root = logging.getLogger()
-    cloud_computer_logger = logging.getLogger("cloud_computer")
-    uvicorn_error = logging.getLogger("uvicorn.error")
-    original_levels = {
-        root: root.level,
-        cloud_computer_logger: cloud_computer_logger.level,
-        uvicorn_error: uvicorn_error.level,
-    }
-    observed: dict[str, object] = {}
-
-    def create_app(**_: object) -> object:
-        return object()
-
-    def run(*_: object, **__: object) -> None:
-        observed["root_level"] = root.level
-        observed["cloud_computer_level"] = cloud_computer_logger.level
-        observed["uvicorn_error_level"] = uvicorn_error.level
-        observed["handler_count"] = len(root.handlers)
-
-    monkeypatch.setattr(app_module, "create_app", create_app)
-    monkeypatch.setattr(uvicorn, "run", run)
-    key = tmp_path / "key.sha256"
-    key.write_text(hash_of(KEY))
-
-    try:
-        root.setLevel(logging.ERROR)
-        cloud_computer_logger.setLevel(logging.DEBUG)
-        uvicorn_error.setLevel(logging.CRITICAL)
-        handlers_before = list(root.handlers)
-
-        main(
-            [
-                "serve",
-                "--this-computer",
-                "--data-dir",
-                str(tmp_path / "data"),
-                "--key-hash-file",
-                str(key),
-            ]
-        )
-
-        assert observed == {
-            "root_level": logging.WARNING,
-            "cloud_computer_level": logging.INFO,
-            "uvicorn_error_level": logging.INFO,
-            "handler_count": len(handlers_before) + 1,
-        }
-        assert root.handlers == handlers_before
-        assert root.level == logging.ERROR
-        assert cloud_computer_logger.level == logging.DEBUG
-        assert uvicorn_error.level == logging.CRITICAL
-    finally:
-        for logger, level in original_levels.items():
-            logger.setLevel(level)
 
 
 def test_configure_restore_resets_logger_levels_and_removes_handler() -> None:

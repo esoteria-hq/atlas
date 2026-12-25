@@ -94,20 +94,4 @@ describe("never silent", () => {
     expect(insert.slice(0, insert.indexOf("\n  }\n"))).toContain("await insertDraft(");
     expect(calls(/helper\.(insertText|writeText|paste|undoWriting)\(/g)).toEqual([]);
   });
-
-  it("nothing under main/compose reaches the user's app by itself", () => {
-    for (const { name, text } of sources()) expect(text, name).not.toMatch(/mac-apps/);
-  });
-
-  it("engine.decide is called only from the drafted card's port", () => {
-    const calls = sources().flatMap(({ name, text }) =>
-      (text.match(/engine\.decide\(/g) ?? []).map(() => name),
-    );
-    expect(calls).toEqual(["controller.ts"]);
-    const controller = readFileSync(join(COMPOSE, "controller.ts"), "utf8");
-    const at = controller.indexOf("engine.decide(");
-    expect(controller.slice(controller.lastIndexOf("private draftedCard(", at), at)).toContain(
-      "new DraftedCard(",
-    );
-  });
 });

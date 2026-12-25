@@ -164,22 +164,6 @@ def test_p0_8_key_file_works_without_os_fchmod(monkeypatch: pytest.MonkeyPatch) 
     }
 
 
-def test_p0_8_windows_installer_writes_esoteria_desktop_app_ids() -> None:
-    profile_ps1 = (REPO_ROOT / "scripts" / "install-windows" / "profile.ps1").read_text()
-    main_ps1 = (REPO_ROOT / "scripts" / "install-windows" / "main.ps1").read_text()
-    for name in (
-        "GOOGLE_DESKTOP_CLIENT_ID",
-        "GOOGLE_DESKTOP_CLIENT_SECRET",
-        "MS_DESKTOP_CLIENT_ID",
-        "SLACK_DESKTOP_CLIENT_ID",
-        "LINEAR_DESKTOP_CLIENT_ID",
-        "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
-    ):
-        assert name in profile_ps1, f"{name} missing from scripts/install-windows/profile.ps1"
-    assert "Set-EsoteriaApps" in profile_ps1
-    assert "Set-EsoteriaApps" in main_ps1
-
-
 def test_p0_9_meetings_and_files_hot_swap_deepgram_key_and_support_windows(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

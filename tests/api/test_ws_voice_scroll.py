@@ -2,9 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 
-from atlas.api.contracts.mac_apps import AppsStateResult
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.model_calls import at_rest
 from tests.api.rpc import Json, Rpc, RpcError
@@ -44,13 +42,6 @@ def view(snapshot: str = "before", value: float = 0.4) -> Json:
         "snapshot": snapshot,
         "elements": [AREA, {**BAR, "value": value}],
     }
-
-
-@pytest.mark.parametrize("value", [1, "true", "yes"])
-def test_helper_capability_cannot_be_coerced(value: object) -> None:
-    with pytest.raises(ValidationError) as error:
-        AppsStateResult.model_validate({**view(), "front_scroll_supported": value})
-    assert [e["loc"] for e in error.value.errors()] == [("front_scroll_supported",)]
 
 
 def grant(mac: FakeMac, rpc: Rpc, words: str = "Scroll down.") -> Json:

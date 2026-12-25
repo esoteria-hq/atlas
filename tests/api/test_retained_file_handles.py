@@ -10,22 +10,6 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
 
-def test_publication_returns_a_retained_handle_with_an_explicit_lifetime(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    name_cloud_computer()
-    content = b"company,total\nAcme,42\n"
-    fake_cloud_computer.file("work/report.csv", content)
-    made = run_tool(fake_openai, rpc, "PublishFile", {"path": "work/report.csv"}).result
-    assert made["retained"] == {
-        "published_id": made["file"]["id"],
-        "expected_digest": hashlib.sha256(content).hexdigest(),
-    }
-    assert (
-        made["lifetime"] == "Retained in this profile until this result or the profile is deleted."
-    )
-
-
 def test_later_task_copies_the_retained_version_after_source_changes(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:

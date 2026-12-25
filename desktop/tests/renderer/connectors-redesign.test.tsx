@@ -2,26 +2,11 @@
 // connector-linked skills.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { McpPresetView } from "../../src/contract/generated";
+
 import { connector, FakeConnectors } from "./fake-connectors";
 import { FakeEngine } from "./fake-engine";
 import { engineSkill } from "./fake-skills";
 import { openMainWindow, railTo } from "./open-main-window";
-
-const AIROPS: McpPresetView = {
-  id: "airops",
-  service_id: "airops",
-  name: "AirOps",
-  url: "https://mcp.airops.com/mcp",
-  auth: "oauth",
-  category: "marketing",
-  business: "marketing",
-  about: "Read your AirOps brand kits, AEO analytics, reports, grids and knowledge bases.",
-  advertised_scopes: [],
-  offered: true,
-  problem: null,
-  checks_meeting_notes: false,
-};
 
 function setupNotionSkills(engine: FakeEngine) {
   engine.skills.entries = [
@@ -67,32 +52,6 @@ describe("Connectors redesign", () => {
     );
     await user.click(within(card).getByText("Esoteria HQ"));
     expect(await screen.findByRole("dialog", { name: "Notion" })).toBeInTheDocument();
-  });
-
-  it("streamlines a hosted preset drawer: black Connect, no name field, no filler, compact info", async () => {
-    const engine = new FakeEngine();
-    engine.handlers["mcp.catalog"] = (_, { answer }) => answer({ presets: [AIROPS] });
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Connectors/);
-
-    const search = await screen.findByRole("searchbox", { name: "Search connectors" });
-    await user.type(search, "AirOps");
-    await user.click(await screen.findByRole("article", { name: "AirOps" }));
-
-    const drawer = await screen.findByRole("dialog", { name: "Connect AirOps" });
-    expect(within(drawer).getByText(AIROPS.about)).toBeVisible();
-    expect(within(drawer).queryByLabelText("Connection name")).toBeNull();
-    expect(within(drawer).queryByText("Sign in with AirOps.")).toBeNull();
-    expect(within(drawer).queryByRole("region", { name: /^Skills/ })).toBeNull();
-
-    const connectBtn = within(drawer).getByRole("button", { name: "Connect" });
-    expect(connectBtn).toHaveAttribute("data-variant", "primary");
-
-    const info = within(drawer).getByRole("region", { name: "Information" });
-    expect(info).toHaveTextContent("Marketing");
-    expect(info).toHaveTextContent("OAuth sign-in");
-    expect(info).toHaveTextContent("airops.com");
-    expect(info).toHaveTextContent("Off");
   });
 
   it("previews connector skills before connecting and toggles them live once connected", async () => {

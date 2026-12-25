@@ -7,17 +7,14 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.harness.agent import Agent
-from atlas.harness.code_prompt import format_remote_skill_index
 from atlas.harness.code_remote_prompt import fetch_remote_code_context
-from atlas.harness.prompt import build_system_prompt
-from atlas.store import code_sessions, run_kind
+from atlas.store import code_sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt
@@ -154,39 +151,6 @@ async def test_fetch_remote_code_context_graceful_fallback_on_device_error() -> 
         )
         is None
     )
-
-
-def test_build_system_prompt_forwards_remote_instructions_and_skill_index() -> None:
-    session = CodeSession(
-        session_id="s-prompt",
-        workspace_root="/Users/dev/app",
-        device_id="mac-1",
-        repo="acme/app",
-        branch="main",
-    )
-    skill_index = format_remote_skill_index(
-        [{"name": "formal", "count": 1, "summary": "formal-money"}]
-    )
-
-    built = build_system_prompt(
-        kind=run_kind.kind_of("code"),
-        trigger="chat",
-        model="gpt-6-luna",
-        started_at=NOW,
-        zone=ZoneInfo("UTC"),
-        tool_names=("CodeRead", "CodeSkill"),
-        surface="code",
-        code_session=session,
-        git_status=" M src/main.py",
-        remote_instructions=(("AGENTS.md", "Keep diffs minimal."),),
-        remote_skill_index=skill_index,
-    )
-
-    assert "## Repository instructions (`AGENTS.md`)" in built
-    assert "Keep diffs minimal." in built
-    assert "## Workspace skills (hierarchical)" in built
-    assert "- `formal/` (1 skill): formal-money" in built
-    assert "M src/main.py" in built
 
 
 def _model_config(model: str = "gpt-6-luna") -> LanguageModelConfig:

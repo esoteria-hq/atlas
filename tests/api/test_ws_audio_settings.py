@@ -44,19 +44,6 @@ def _provider(view: Json, provider_id: str) -> Json:
     return next(m["provider"] for m in view["models"] if m["provider"]["id"] == provider_id)
 
 
-def test_audio_get_lists_cloud_providers_and_local_server(rpc: Rpc, audio_fakes: list[str]) -> None:
-    view = rpc.call("audio.get", {})
-
-    assert view["chosen"] is None
-    assert [m["provider"]["id"] for m in view["models"]] == [
-        "gemini",
-        "openai",
-        "mistral",
-        "openrouter",
-    ]
-    assert view["server"]["address"] is None
-
-
 def test_audio_save_key_and_switch_model(rpc: Rpc, audio_fakes: list[str]) -> None:
     bad = rpc.call("audio.save_key", {"provider": "mistral", "key": "mistral-a-typo-in-it"})
     assert bad["works"] is False

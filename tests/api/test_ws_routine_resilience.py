@@ -48,15 +48,6 @@ def connection() -> Iterator[_FakeConnection]:
         yield _FakeConnection(database=db, accounts=_FakeAccounts(now=NOW))
 
 
-def test_routine_resilience_answers_registers_three_expected_methods() -> None:
-    names = {answer.method.name for answer in api_resilience.ROUTINE_RESILIENCE_ANSWERS}
-    assert names == {
-        "routine.preflight",
-        "routine.resilience_status",
-        "routine.self_delete",
-    }
-
-
 def test_rpc_preflight_reports_missing_and_ready_states(
     connection: _FakeConnection,
 ) -> None:

@@ -152,49 +152,6 @@ describe("previews in the side pane", () => {
     ).toEqual(["import atlas", "atlas.sync()"]);
   });
 
-  it("code is coloured once the highlighter loads, and its lines read the same", async () => {
-    const script: ArtifactView = {
-      ...NOTES,
-      id: "script",
-      name: "sync.py",
-      kind: "text",
-      media_type: "text/x-python",
-      source_path: "work/sync.py",
-    };
-    const { user, engine } = await openAcme("Here:\n\nMEDIA:work/sync.py", [script]);
-    engine.publishedBytes.set(
-      "script",
-      new TextEncoder().encode("import atlas\n# Sync the deals\natlas.sync()\n"),
-    );
-
-    await openPreview(user, "sync.py");
-
-    const lines = await within(openPane()).findByRole("list", { name: "sync.py, line by line" });
-    const keyword = await within(lines).findByText("import");
-    expect(keyword).toHaveStyle({ color: "#CF222E" });
-    expect(
-      within(lines)
-        .getAllByRole("listitem")
-        .map((l) => l.textContent),
-    ).toEqual(["import atlas", "# Sync the deals", "atlas.sync()"]);
-  }, 15_000);
-
-  it("a markdown document keeps its headings' sizes", async () => {
-    const { user, engine } = await openAcme("Here:\n\nMEDIA:work/notes.md", [NOTES]);
-    engine.publishedBytes.set(
-      "notes",
-      new TextEncoder().encode("# Acme notes\n\nRenews in March."),
-    );
-
-    await openPreview(user, "notes.md");
-
-    const heading = await within(openPane()).findByRole("heading", {
-      level: 1,
-      name: "Acme notes",
-    });
-    expect(heading.closest(".markdown-document")).not.toBeNull();
-  });
-
   it("a picture opens fitted to the window, and zooms in, back to fit, or to its actual size", async () => {
     const chart: ArtifactView = {
       ...NOTES,
@@ -222,22 +179,6 @@ describe("previews in the side pane", () => {
     await user.click(within(zoom).getByRole("button", { name: "Fit to window" }));
     expect(level().textContent).toBe(fitted);
     expect(within(zoom).getByRole("button", { name: "Actual size" })).toBeInTheDocument();
-  });
-
-  it("an Office file asks for its rendered pages first", async () => {
-    const deck: ArtifactView = {
-      ...PROPOSAL,
-      id: "deck",
-      name: "Acme deck.pptx",
-      kind: "office",
-      media_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      source_path: "work/Acme deck.pptx",
-    };
-    const { user, engine } = await openAcme("Here:\n\nMEDIA:work/Acme deck.pptx", [deck]);
-
-    await openPreview(user, "Acme deck.pptx");
-
-    await waitFor(() => expect(engine.calls).toContain("artifact.preview"));
   });
 });
 

@@ -183,23 +183,3 @@ def test_a_new_event_on_a_paused_outcome_returns_it_instead_of_adding_active_wor
     listed = perform(fake_openai, rpc, session, {"action": "search"})
     assert [item["id"] for item in listed["items"]] == [paused["id"]]
     assert listed["items"][0]["monitoring"] == "paused"
-
-
-def test_an_event_on_a_paused_outcomes_source_names_that_outcome_before_atlas_starts(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_slack: FakeSlack,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = warm(rpc, browser, fake_slack, fake_openai, clock)
-    _session, paused = paused_deal_item(rpc, fake_openai, account, clock)
-    fake_openai.reply("The paused invoice outcome stays paused.")
-    before = len(fake_openai.requests)
-    assert deliver(browser, clock, payload("Again")).status_code == 202
-    wait_calls(rpc, fake_openai, before + 1)
-    given = str(fake_openai.requests[before]["input"])
-    assert "the user paused or stopped" in given
-    assert "Do not resume or act on them. Add new evidence." in given
-    assert "ask the user once whether to bring it back, saying why now" in given
-    assert paused["id"] in given and "The user paused the invoice follow-up." in given

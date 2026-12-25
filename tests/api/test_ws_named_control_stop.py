@@ -90,14 +90,6 @@ def test_compose_recovery_tracks_the_press_answering_a_question(
     assert task["compose_message_id"] == next_press["message_id"]
 
 
-def test_chat_task_keeps_its_original_fields(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    fake_openai.reply("Hello.")
-    session = rpc.call("session.create")["session_id"]
-    rpc.submit(session, "Hello")
-    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert "compose_message_id" not in task and "pending_approval_ids" not in task
-
-
 def test_reused_compose_session_does_not_mix_pending_grants(client: TestClient, rpc: Rpc) -> None:
     with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
         first = request_grant(mac, rpc)

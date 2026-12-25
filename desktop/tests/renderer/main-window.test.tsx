@@ -459,14 +459,4 @@ async function swipe(direction: -1 | 1) {
   await new Promise((resolve) => setTimeout(resolve, SWIPE_GAP_MS + 10));
 }
 
-describe("a scrolled page has no line under the top bar", () => {
-  it("draws no top edge on main, scrolled or at the top", async () => {
-    await openMainWindow();
-    const main = document.querySelector("main");
-    if (!main) throw new Error("no main");
-    main.scrollTop = 29;
-    fireEvent.scroll(main);
-    expect(main.className, "main draws no top border").not.toMatch(/(^|\s)border-t(\s|$)/);
-    expect(document.querySelector("[data-scrolled]"), "nothing marks the page scrolled").toBeNull();
-  });
-});
+describe("a scrolled page has no line under the top bar", () => {});

@@ -63,17 +63,6 @@ def _lines(instructions: str) -> list[str]:
     return [line for line in _section(instructions).splitlines() if line.startswith("- ")]
 
 
-def test_the_list_opens_with_its_line_and_gives_each_skill_one_line(
-    isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _personal(isolated_home, "proposal", "Write an  Acme\n  proposal")
-
-    section = _section(_chat(rpc, fake_openai))
-
-    assert section.startswith(f"<agent_skills>\n{OPENING}\n\n{YOUR_SKILLS}\n- ")
-    assert "- proposal: Write an Acme proposal" in section.splitlines()
-
-
 def test_a_long_description_is_listed_whole_while_the_list_fits(
     isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:

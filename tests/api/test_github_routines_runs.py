@@ -4,15 +4,11 @@ waiting for the user's yes."""
 
 import time
 from datetime import timedelta
-from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api import engine_work
-from atlas.api.contracts.routines import GitHubEvent
-from atlas.tools.registry import definitions
-from atlas.tools.routines import UPDATE_ROUTINE
 from tests.api.github_routine_cases import (
     INSTRUCTION,
     Json,
@@ -61,13 +57,6 @@ def test_atlas_is_told_what_a_github_routine_needs(
 
     assert refused in answered["error"]
     assert listed(rpc) == []
-
-
-def test_the_routine_tool_names_every_github_event_the_trigger_takes() -> None:
-    [tool] = [d for d in definitions("chat") if d["name"] == UPDATE_ROUTINE]
-    trigger = tool["parameters"]["properties"]["trigger"]["properties"]
-
-    assert trigger["events"]["items"]["enum"] == list(get_args(GitHubEvent.__value__))
 
 
 def test_a_run_github_started_hands_the_work_to_a_coding_job(

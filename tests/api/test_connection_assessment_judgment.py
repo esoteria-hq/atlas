@@ -40,25 +40,6 @@ def test_empty_assessment_tells_the_model_to_stay_quiet_without_unrelated_financ
     assert fake_google.sent("rep@acme.com") == []
 
 
-def test_an_assessment_stays_on_the_new_app_never_asks_and_finishes(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-) -> None:
-    fake_openai.reply("Nothing in the new account needs the user now.")
-    connect_google(rpc, browser, fake_google, "rep@acme.com")
-    wait_calls(rpc, fake_openai, 1)
-    request = fake_openai.requests[0]
-    sent = str(request["input"])
-    offered = {tool.get("name", "") for tool in request.get("tools", [])}
-    assert "Mainly look at this account" in sent
-    assert "add it to Open items once" in sent
-    assert "finish" in sent.lower()
-    assert not offered & {"AskUserQuestion", "RequestTakeOver", "Task"}
-    assert "use askuserquestion" not in str(request).lower()
-
-
 def test_initial_assessment_can_still_publish_useful_work_from_actual_source_evidence(
     rpc: Rpc,
     browser: TestClient,

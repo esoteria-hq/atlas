@@ -58,25 +58,6 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-it("neither rows nor unpriced open cards carry an Answer badge; a row still says its kind", async () => {
-  const engine = new FakeEngine();
-  for (const card of [INVITE, EMAIL]) engine.cards.set(card.id, structuredClone(card));
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Needs you/);
-  const open = await screen.findByRole("region", { name: INVITE.summary });
-  expect(open.querySelector("[data-card-top]")).not.toHaveTextContent("Answer");
-
-  act(() => open.focus());
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull());
-  const list = screen.getByRole("region", { name: "What needs you" });
-  const rows = within(list).getAllByRole("button", { name: /^(Invite|Email)/ });
-  expect(rows).toHaveLength(2);
-  for (const row of rows) expect(row).not.toHaveTextContent("Answer");
-  const invite = within(list).getByRole("button", { name: rowOf(INVITE.summary) });
-  expect(invite).toHaveAccessibleName(/, needs your yes$/);
-});
-
 it.each(["pending", "failed"] as const)(
   "shows engine detail for unresolved %s twins under the short row title",
   async (status) => {

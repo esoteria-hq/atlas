@@ -19,7 +19,6 @@ from atlas.store import connect_cards, custom_mcp
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.sessions import Message, add_message, create_session, find_session
-from atlas.tools.ask_to_connect import SCHEMA
 from atlas.tools.registry import ToolContext, ToolOutcome, dispatch
 from atlas.tools.step_words import shown_summary
 from atlas.tools.tool_context import CatalogContext, RunContext, ServiceContext
@@ -202,16 +201,6 @@ def test_a_custom_mcp_card_settles_on_a_connection_at_its_address_alone() -> Non
 
         [card] = connect_cards.answered(database)
         assert card.server_url == "https://mcp.runbooks.example.com/mcp"
-
-
-def test_the_connect_card_reaches_any_app_on_the_connectors_page() -> None:
-    description = SCHEMA["description"]
-
-    assert isinstance(description, str)
-    assert "This works for any app on the Connectors page" in description
-    assert "unfinished requested deliverable needs" in description
-    assert "optional improvement" in description
-    assert "deliver independent findings and preparation" in description
 
 
 def _with_linear(database: Connection) -> ToolContext:

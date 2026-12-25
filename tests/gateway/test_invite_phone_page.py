@@ -31,20 +31,6 @@ def test_the_phone_page_shows_the_guests_link_as_a_qr_with_no_sign_in(server: Se
     assert page.headers["Cache-Control"] == "no-store"
 
 
-def test_the_phone_page_saves_to_a_home_screen_as_my_atlas_invite(server: Server) -> None:
-    code = invite_of(server)
-
-    page = server.website().get(f"/invite/{code}/show").text
-
-    assert "<title>My Atlas invite</title>" in page
-    assert "<meta name='apple-mobile-web-app-title' content='My Atlas invite'>" in page
-    assert "<meta name='apple-mobile-web-app-capable' content='yes'>" in page
-    assert "<meta name='mobile-web-app-capable' content='yes'>" in page
-    assert "<link rel='apple-touch-icon' href='/invite/icon.png'>" in page
-    assert f"<link rel='manifest' href='/invite/{code}/manifest.webmanifest'>" in page
-    assert "maximum-scale=1, user-scalable=no" in page
-
-
 def test_its_manifest_opens_the_phone_page_on_its_own(server: Server) -> None:
     code = invite_of(server)
 

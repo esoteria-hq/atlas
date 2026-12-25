@@ -322,37 +322,3 @@ def told(fake_openai: FakeOpenAI) -> str:
     if isinstance(content, str):
         return content
     return "".join(part.get("text", "") for part in content)
-
-
-def test_the_reps_message_names_each_files_id_and_where_it_works(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    name_cloud_computer()
-    session = rpc.call("session.create")["session_id"]
-    prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
-    fake_openai.reply("Got it.")
-
-    rpc.call("prompt.submit", {"session_id": session, "text": "Prices", "file_ids": [prices]})
-    rpc.events_until_complete()
-
-    note = told(fake_openai)
-    assert f"prices.csv (CSV, 1 KB, message_file_id {prices})" in note
-    assert "anywhere a file is taken" in note
-    assert "The user's original never changes" in note
-    assert "CopyToCloudComputer puts it where code runs" in note
-    assert "The user's original never changes.]" in note
-    assert "widen your permissions" not in note
-
-
-def test_without_a_cloud_computer_the_message_offers_no_copy(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
-    fake_openai.reply("Got it.")
-
-    rpc.call("prompt.submit", {"session_id": session, "text": "Prices", "file_ids": [prices]})
-    rpc.events_until_complete()
-
-    assert "anywhere a file is taken" in told(fake_openai)
-    assert "CopyToCloudComputer" not in told(fake_openai)

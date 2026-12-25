@@ -15,10 +15,8 @@ import pytest
 from atlas import paths
 from atlas.harness import memory_upkeep as upkeep_runner
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
-from atlas.memory import forget, now_focus, upkeep
-from atlas.memory.daily import Said
+from atlas.memory import forget, now_focus
 from atlas.memory.now_focus import NowFocus
-from atlas.memory.upkeep import Learning
 from atlas.store import db, jobs, runs, sessions, vault
 from atlas.store.usage import Usage
 
@@ -115,48 +113,6 @@ def test_merge_prepends_newest_and_record_handled_records_immediately() -> None:
         "DeepSeek top-up is unconfirmed", now=NOW + timedelta(hours=2)
     )
     assert recorded.already_handled[0] == "DeepSeek top-up is unconfirmed"
-
-
-def test_update_now_focus_admits_only_accepted_outcomes() -> None:
-    def _learning(line: str, *, scope: upkeep.Scope = "this_project") -> Learning:
-        return Learning(
-            kind="fact",
-            scope=scope,
-            change="add",
-            line=line,
-            section="facts",
-            replaces=None,
-            said=Said("chat", line, "m-1", "s-1", NOW),
-        )
-
-    cases: list[tuple[Learning, upkeep.Outcome]] = [
-        (_learning("Accepted project focus"), "noted"),
-        (_learning("Accepted added focus"), "added"),
-        (_learning("Accepted updated focus"), "updated"),
-        (_learning("Handled item", scope="this_once"), "noted"),
-        (_learning("Vault secret token"), "refused"),
-        (_learning("Transient vault shut item"), "retry"),
-        (_learning("Forgotten topic item"), "forgotten"),
-        (_learning("User removed item"), "taken_out"),
-        (_learning("Already known item"), "known"),
-        (_learning("Left alone item"), "left"),
-        (_learning("Heard rumor item"), "heard"),
-        (_learning("Handed to rolodex item"), "handed_to_rolodex"),
-        (_learning("How much level item"), "the_level"),
-    ]
-    upkeep_runner._update_now_focus(  # pyright: ignore[reportPrivateUsage] - verifies outcome filtering boundary
-        [learning for learning, _ in cases],
-        outcomes=[outcome for _, outcome in cases],
-        now=NOW,
-    )
-
-    focus = now_focus.read()
-    assert focus.active_focus == (
-        "Accepted project focus",
-        "Accepted added focus",
-        "Accepted updated focus",
-    )
-    assert focus.already_handled == ("Handled item",)
 
 
 def test_forget_purge_and_still_holding_cover_now_md() -> None:

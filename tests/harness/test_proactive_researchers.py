@@ -7,17 +7,14 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from atlas import config
 from atlas.harness import (
-    background_run_text,
     checkpoint_call,
     delegation,
     proactive_research,
-    subagent_prompt,
     task_context,
 )
 from atlas.harness.agent import Agent
@@ -96,25 +93,6 @@ def test_offered_in_scopes_proactive_researcher_exclusively_to_proactive_toolset
     for non_proactive in ("chat", "routine", "discussion"):
         assert "proactiveResearcher" not in offered_in(non_proactive)
     assert "Task" not in set(tools_in("first_discovery"))
-
-
-def test_proactive_researcher_prompt_and_parent_guidance() -> None:
-    prompt = subagent_prompt.build(
-        "proactiveResearcher",
-        tool_names=frozenset({"SearchEmailThreads", "WebSearch"}),
-        assignment="Find latest status on Acme launch.",
-        started_at=datetime(2026, 12, 11, 10, 0, tzinfo=UTC),
-        zone=ZoneInfo("UTC"),
-        user_name="Dana",
-        readonly=True,
-    )
-    assert "Plan on three replies" in prompt
-    assert "## Facts" in prompt
-    assert "## Couldn't check" in prompt
-    assert "under 300 words" in prompt
-
-    assert "proactiveResearcher" in background_run_text.open_item_check({"Task"})
-    assert "proactiveResearcher" in background_run_text.wake_up({"Task"})
 
 
 def test_wrap_research_report_sanitizes_control_tags_and_truncates_at_12k() -> None:

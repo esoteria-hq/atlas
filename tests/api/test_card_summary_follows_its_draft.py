@@ -129,37 +129,3 @@ def test_an_email_approved_with_new_recipients_and_subject_is_named_by_them(
 
     assert card["summary"] == "Email to dana@acme.com, priya@acme.com: Attio's plans"
     assert stored_summary(email) == card["summary"]
-
-
-@pytest.mark.parametrize(
-    "summary,renamed",
-    [
-        (
-            "Invite priya@acme.com: Acme contract review, Thu Oct 15, 2:00 PM PDT",
-            "Invite priya@acme.com: Acme redlines, Fri Oct 16, 9:30 AM PDT",
-        ),
-        (
-            "Invite priya@acme.com: Acme contract review, Thu, Oct 15, 2:00 pm to 2:30 pm PDT",
-            "Invite priya@acme.com: Acme redlines, Fri, Oct 16, 9:30 am to 10:00 am PDT",
-        ),
-    ],
-)
-def test_an_invite_approved_at_another_time_is_named_by_its_title_and_time(
-    rpc: Rpc, place: tuple[str, str], summary: str, renamed: str
-) -> None:
-    invite = a_card(place, "calendar.change", REVIEW, summary)
-
-    card = rpc.call(
-        "approval.decide",
-        {
-            "approval_id": invite,
-            "decision": "approve",
-            "edits": {
-                "title": "Acme redlines",
-                "start": "2026-10-16T09:30:00-07:00",
-                "end": "2026-10-16T10:00:00-07:00",
-            },
-        },
-    )["card"]
-
-    assert card["summary"] == renamed

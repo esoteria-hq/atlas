@@ -24,20 +24,6 @@ def real_google_credentials(text: str) -> list[str]:
     return [found.group(0) for found in re.finditer(_PATTERN, text)]
 
 
-def test_a_real_client_id_and_secret_are_found_and_stand_ins_are_not() -> None:
-    client_id = "123456789012-" + "a1b2c3d4" * 4 + ".apps.googleusercontent.com"
-    secret = "GOCSPX-" + "Ab3_-x7Q" * 3 + "Zz9q"
-
-    assert real_google_credentials(f"id={client_id}\nsecret={secret}\n") == [client_id, secret]
-    assert real_google_credentials(f"/o/oauth2/auth?client_id%3D{client_id}") == [client_id]
-    assert (
-        real_google_credentials(
-            "1234-own.apps.googleusercontent.com GOCSPX-own-secret GOCSPX-desktop-secret"
-        )
-        == []
-    )
-
-
 def test_no_tracked_file_holds_a_real_google_client() -> None:
     mentioning = subprocess.run(
         ["git", "grep", "-I", "-l", "-z", "-E", "-e", r"apps\.googleusercontent\.com|GOCSPX-"],

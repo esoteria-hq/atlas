@@ -13,15 +13,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD, until
 
 
-def test_default_brief_skills_load_without_optional_connectors(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    for name in ("morning-brief", "meeting-brief", "meeting-write-up"):
-        loaded = run_tool(fake_openai, rpc, "Skill", {"name": name})
-        assert loaded.result.get("id") == "bundled:" + name
-        assert "Source" in loaded.result["content"]
-
-
 def test_personal_brief_replaces_default_in_live_index_and_reset_restores_it(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

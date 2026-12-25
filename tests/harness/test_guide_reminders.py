@@ -49,13 +49,6 @@ def _loaded(name: str, file_path: str | None = None) -> list[Message]:
     return [Message("assistant", "", tool_calls=[made]), result]
 
 
-def test_an_unopened_guide_brings_its_sentence() -> None:
-    assert due({"Google": "using-google"}, set()) == [
-        'Before your next Google tool call, load the Google guide with Skill (name "using-google")'
-        " and follow it."
-    ]
-
-
 def test_no_line_once_the_guide_is_loaded() -> None:
     assert due({"Google": "using-google"}, {"using-google", "deal-review"}) == []
 

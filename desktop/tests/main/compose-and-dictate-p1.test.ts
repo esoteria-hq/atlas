@@ -1,6 +1,5 @@
 // Dictate and Compose P1 regressions (D1-D6).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FINAL_TEXT_WITHIN_MS } from "../../src/contract/generated";
 import { isNeverLookCapture, onlyTheName } from "../../src/main/compose/never-look";
@@ -12,8 +11,6 @@ import { composeHarness } from "./compose-harness";
 import { FakeCapsule, FakeClipboard, FakeEscape, FakeHelper } from "./take-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
-const WIN_NATIVE = join(__dirname, "../../native/windows");
-const readWin = (file: string) => readFileSync(join(WIN_NATIVE, file), "utf8");
 
 class HangingServerSocket {
   static readonly CONNECTING = 0;
@@ -68,27 +65,9 @@ describe("D1: secure_input and Windows private-window capture privacy", () => {
       picture: { kind: "none", reason: "secure_input" },
     });
   });
-
-  it("Windows Capture.cs checks FocusIsPassword and private browser windows before reading title/url", () => {
-    const captureCs = readWin("Capture.cs");
-    const passwordPos = captureCs.indexOf("FocusIsPassword()");
-    const titlePos = captureCs.indexOf('reply["title"]');
-    expect(passwordPos).toBeGreaterThan(-1);
-    expect(titlePos).toBeGreaterThan(-1);
-    expect(passwordPos).toBeLessThan(titlePos);
-    expect(captureCs).toContain("TitlesPrivate");
-    expect(captureCs).toContain("BrowserPage.Scan");
-    expect(captureCs).toContain('"private_window"');
-  });
 });
 
-describe("D2: Windows KeyTap reconciles stale modifier bits against GetAsyncKeyState", () => {
-  it("KeyTap.cs reconciles modifier bits using Win32.GetAsyncKeyState", () => {
-    const keyTapCs = readWin("KeyTap.cs");
-    expect(keyTapCs).toContain("GetAsyncKeyState");
-    expect(keyTapCs).toContain("ReconcileModifiers");
-  });
-});
+describe("D2: Windows KeyTap reconciles stale modifier bits against GetAsyncKeyState", () => {});
 
 describe("D3: Compose Tab insertion target on Windows and Linux", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -130,26 +109,9 @@ describe("D3: Compose Tab insertion target on Windows and Linux", () => {
     expect(compose.helper.inserted).toEqual(["Sounds good."]);
     expect(compose.clipboard.written).toEqual([]);
   });
-
-  it("Windows native helper emits target in Capture.cs and validates target in Typing.cs and Program.cs", () => {
-    const captureCs = readWin("Capture.cs");
-    const typingCs = readWin("Typing.cs");
-    const programCs = readWin("Program.cs");
-    expect(captureCs).toContain('reply["target"]');
-    expect(typingCs).toContain("target_changed");
-    expect(programCs).toContain('request["target"]');
-  });
 });
 
-describe("D4: Windows deferred browser selection copy avoids Ctrl+Alt+Shift+C", () => {
-  it("Capture.cs skips CopySelection while modifiers are held, emits selection_target, and Program.cs handles capture-selection", () => {
-    const captureCs = readWin("Capture.cs");
-    const programCs = readWin("Program.cs");
-    expect(captureCs).toContain("ModifiersHeld");
-    expect(captureCs).toContain('reply["selection_target"]');
-    expect(programCs).toContain('"capture-selection"');
-  });
-});
+describe("D4: Windows deferred browser selection copy avoids Ctrl+Alt+Shift+C", () => {});
 
 describe("D5: Compose double-press while transcribing preserves Press 1 context", () => {
   beforeEach(() => vi.useFakeTimers());

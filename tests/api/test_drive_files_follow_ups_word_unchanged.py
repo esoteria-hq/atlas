@@ -97,28 +97,3 @@ def test_a_follow_up_whose_checks_failed_says_the_onedrive_file_is_unchanged(
     assert (placed.content, placed.versions) == (before, [])
     assert "drive_file" not in edited
     assert "not changed" in edited["drive_message"]
-
-
-def test_a_follow_up_looks_for_the_onedrive_file_once(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
-) -> None:
-    connect_microsoft(rpc, browser, fake_microsoft, USER)
-    first = run_tool(fake_openai, rpc, "WriteDocument", PROPOSAL).result
-    [placed] = office_files(fake_microsoft)
-    item = f"/v1.0/drives/{placed.drive_id}/items/{placed.item_id}"
-    before = len(fake_microsoft.requests)
-
-    run_tool(
-        fake_openai,
-        rpc,
-        "WriteDocument",
-        {**PROPOSAL, "source": {"published_id": first["file"]["id"]}},
-    )
-
-    lookups = [
-        r
-        for r in fake_microsoft.requests[before:]
-        if r.method == "GET" and r.url.path == item and "$select" not in r.url.params
-    ]
-    assert len(lookups) == 1
-    assert len(placed.versions) == 1

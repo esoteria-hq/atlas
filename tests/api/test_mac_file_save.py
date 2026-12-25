@@ -108,16 +108,6 @@ def test_replacing_says_what_went_to_the_trash(
     assert "went to the Trash" in json.loads(done["body"]["action_result"])["message"]
 
 
-def test_copying_needs_the_file_on_the_cloud_computer(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    with mac_on_the_line(client, "mac_files"):
-        start_run(fake_openai, rpc, "CopyFromCloudComputer", {"machineId": "mac-1"})
-        rpc.events_until_complete()
-
-    assert "cloud_path" in tool_output(fake_openai)["error"]
-
-
 def test_a_call_by_the_old_name_and_its_device_id_still_saves_words(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

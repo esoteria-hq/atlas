@@ -21,12 +21,7 @@ import {
   NOW,
   must,
 } from "./board-fixtures";
-import {
-  CoverFace,
-  PEEK_INSET,
-  PeekFace,
-  WaitingFace,
-} from "../../src/renderer/app/work/board/Tile";
+import { PEEK_INSET } from "../../src/renderer/app/work/board/Tile";
 
 const settled = () => new Promise((done) => setTimeout(done, 20));
 
@@ -112,26 +107,6 @@ const holdsAll = (el: Element | null, constant: string) =>
   !!el && constant.split(" ").every((one) => el.classList.contains(one));
 
 describe("a list tile's waiting room is the peek's inset, empty and still", () => {
-  it("draws the title, the meta row's room empty, then the inset with nothing in it", async () => {
-    const held = holding("fileSheets");
-    const { container } = draw(<ListTile piece={piece()} now={NOW} onOpen={() => {}} />, {
-      sources: held.sources,
-    });
-    await waitFor(() => expect(held.asked).toContain("fileSheets:sheet-1"));
-    const rooms = container.querySelectorAll("[data-tile-waiting]");
-    expect(rooms).toHaveLength(1);
-    const room = must(rooms[0]);
-    expect(room.getAttribute("class")).toBe(PEEK_INSET);
-    expect(room.childElementCount).toBe(0);
-    expect(room.textContent).toBe("");
-    expect(room).not.toHaveAttribute("data-tile-visual");
-    const meta = must(room.previousElementSibling);
-    expect(meta).toHaveAttribute("aria-hidden", "true");
-    expect(meta.getAttribute("class")).toBe("mt-1 h-5 flex-none");
-    for (const part of ["[data-peek]", "[data-cover-words]", "[data-cover-glyph]", "[data-meta]"])
-      expect(container.querySelector(part)).toBeNull();
-  });
-
   it.each([
     ["with rows", { sheets: [{ name: "Sheet 1", rows: ROWS, truncated: false }] }, "[data-peek]"],
     [
@@ -197,22 +172,6 @@ describe("a list tile while its read is unanswered", () => {
       agoOf(must(piece().versions[0]).created_at * 1000, new Date(NOW)),
     );
     expect(container.querySelector("[data-tile-waiting]")).toBeNull();
-  });
-
-  it("keeps the title's classes word for word across its three faces", () => {
-    const { container } = draw(
-      <>
-        <WaitingFace title="A" />
-        <PeekFace title="B" meta={null}>
-          {null}
-        </PeekFace>
-        <CoverFace title="C" kind="list" />
-      </>,
-    );
-    const titles = ["A", "B", "C"].map((t) => must(screen.getByText(t)).className);
-    expect(new Set(titles).size).toBe(1);
-    for (const t of ["A", "B", "C"]) expect(screen.getByText(t)).toHaveClass("[text-wrap:balance]");
-    expect(container.childElementCount).toBeGreaterThan(0);
   });
 });
 

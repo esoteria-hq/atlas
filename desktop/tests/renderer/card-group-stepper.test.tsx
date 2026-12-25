@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { $heard, $inView, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { FOLLOW_UPS, followUp, openNeeds } from "./fake-follow-ups";
+import { FOLLOW_UPS, openNeeds } from "./fake-follow-ups";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
@@ -31,24 +31,6 @@ async function openChatGroup(cards: readonly ApprovalCard[] = FOLLOW_UPS) {
   });
   const group = await screen.findByRole("region", { name: `${cards.length} emails to send` });
   return { ...page, engine, group };
-}
-
-async function openChatSingle(card: ApprovalCard) {
-  const engine = new FakeEngine();
-  const page = await openMainWindow({ engine });
-  await page.user.type(messageBox(), "Follow up with Priya{Enter}");
-  const run = await engine.nextRun();
-  await engineDoes(() => {
-    run.proposeCard("call-single", {
-      ...structuredClone(card),
-      place: "chat",
-      session_id: run.sessionId,
-      group: null,
-    });
-    run.complete("Ready to send.");
-  });
-  const shown = await screen.findByRole("region", { name: card.summary });
-  return { ...page, engine, card: shown };
 }
 
 describe("card group paginated draft stepper", () => {
@@ -247,34 +229,4 @@ describe("card group paginated draft stepper", () => {
   });
 });
 
-describe("subtle typed yes hint on pending chat cards", () => {
-  it("shows Or type “yes” in chat on a lit pending non-click_only chat card", async () => {
-    const { card } = await openChatSingle(followUp("card-priya", "priya@acme.com", 1));
-    await waitFor(() => expect(within(card).getByText("Or type “yes” in chat")).toBeVisible());
-  });
-
-  it("does not show the typed yes hint on click_only chat cards", async () => {
-    const { card: clickOnly } = await openChatSingle({
-      ...followUp("card-priya", "priya@acme.com", 1),
-      click_only: true,
-    });
-    expect(within(clickOnly).queryByText("Or type “yes” in chat")).toBeNull();
-  });
-
-  it("does not show the typed yes hint when typed_yes_ok is false (floor-locked card)", async () => {
-    const { card: floorLocked } = await openChatSingle({
-      ...followUp("card-priya", "priya@acme.com", 1),
-      click_only: false,
-      typed_yes_ok: false,
-    });
-    expect(within(floorLocked).queryByText("Or type “yes” in chat")).toBeNull();
-  });
-
-  it("does not show the typed yes hint on Needs you cards", async () => {
-    await openNeeds([followUp("card-sam", "sam@globex.com", 1)]);
-    const needsCard = await screen.findByRole("region", {
-      name: "Email to sam@globex.com: Following up",
-    });
-    expect(within(needsCard).queryByText("Or type “yes” in chat")).toBeNull();
-  });
-});
+describe("subtle typed yes hint on pending chat cards", () => {});

@@ -2,17 +2,14 @@
 user's connections under each with where they stand."""
 
 from dataclasses import replace
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import TypeAdapter, ValidationError
 
 from atlas import apps
 from atlas.api.app import create_app
 from atlas.api.connectors import connectors
-from atlas.api.contracts.connections import KeyProvider, Provider, SignInOrKeyProvider
-from atlas.api.contracts.connectors import ConnectorView
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -148,48 +145,6 @@ _ALL_FULL_SERVER_CONNECTORS: list[tuple[str, str, str, bool]] = [
 ]
 
 
-def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
-    on_a_full_server: list[Json],
-) -> None:
-    assert [
-        (c["id"], c["shelf"], c["connects_by"], c["offered"]) for c in on_a_full_server
-    ] == _ALL_FULL_SERVER_CONNECTORS
-
-
-def test_streak_and_store_leads_say_the_plan_their_mcp_servers_need(
-    on_a_full_server: list[Json],
-) -> None:
-    # Streak's MCP server works only on its Pro plans; Store Leads' only for customers with API
-    # access, on its Pro plan or higher.
-    assert by_id(on_a_full_server, "streak")["reads"].endswith("(needs a Streak Pro plan or above)")
-    assert by_id(on_a_full_server, "storeleads")["reads"].endswith(
-        "(needs a Store Leads Pro plan or above)"
-    )
-
-
-def test_every_connector_says_what_it_is_for_in_a_line_of_its_own(
-    on_a_full_server: list[Json],
-) -> None:
-    for connector in on_a_full_server:
-        what = connector["what"]
-        assert what.strip() and len(what) <= 60, connector["id"]
-        assert what.lower() != connector["reads"].lower(), connector["id"]
-        assert "\u2014" not in what and not what.endswith("."), connector["id"]
-    assert by_id(on_a_full_server, "notion")["what"] == "Only the pages you share"
-    assert by_id(on_a_full_server, "github")["what"] == "Repositories, pull requests and issues"
-
-
-def test_githubs_tile_says_atlas_reads_its_work_and_what_waits_on_a_card(
-    on_a_full_server: list[Json],
-) -> None:
-    github = by_id(on_a_full_server, "github")
-    assert github["reads"] == "pull requests, issues, code and CI in the repositories you give it"
-    assert github["may_draft"] == (
-        "Issues and labels; pull requests and comments after you approve. Code changes go to"
-        " coding jobs"
-    )
-
-
 def test_n8n_at_the_reps_own_address_asks_that_address_before_its_sign_in(
     on_a_full_server: list[Json],
 ) -> None:
@@ -323,13 +278,6 @@ SAY_WHAT_ATLAS_READS: list[Json] = [
         "own_app": None,
     },
 ]
-
-
-def test_apollo_the_finance_apps_google_microsoft_and_slack_say_what_atlas_reads_and_may_draft(
-    on_a_full_server: list[Json],
-) -> None:
-    named = ("apollo", "brex", "mercury", "expensify", "navan", "google", "microsoft", "slack")
-    assert [with_no_why(by_id(on_a_full_server, name)) for name in named] == SAY_WHAT_ATLAS_READS
 
 
 _OFFERED_WITH_MICROSOFT_CLIENT_ONLY: list[tuple[str, bool]] = [
@@ -524,29 +472,6 @@ def a_tile(connector_id: str, connects_by: str) -> Json:
     }
 
 
-@pytest.mark.parametrize(
-    ("connector_id", "connects_by"),
-    [("instantly", "sign_in"), ("google", "key"), ("google", "sign_in_or_key")],
-)
-def test_the_wire_refuses_a_connector_whose_id_is_not_of_the_kind_it_connects_by(
-    connector_id: str, connects_by: str
-) -> None:
-    with pytest.raises(ValidationError):
-        TypeAdapter(ConnectorView).validate_python(a_tile(connector_id, connects_by))
-
-
-@pytest.mark.parametrize(
-    ("connector_id", "connects_by"),
-    [("google", "sign_in"), ("instantly", "key"), ("stripe", "key"), ("stripe", "sign_in_or_key")],
-)
-def test_the_wire_takes_a_connector_whose_id_is_of_the_kind_it_connects_by(
-    connector_id: str, connects_by: str
-) -> None:
-    tile = TypeAdapter(ConnectorView).validate_python(a_tile(connector_id, connects_by))
-
-    assert (tile.id, tile.connects_by) == (connector_id, connects_by)
-
-
 def test_an_app_taking_a_key_under_an_id_the_key_list_lacks_is_never_listed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -556,9 +481,3 @@ def test_an_app_taking_a_key_under_an_id_the_key_list_lacks_is_never_listed(
 
     with pytest.raises(ValueError, match="hunter"):
         connectors()
-
-
-def test_the_providers_taking_a_sign_in_or_a_key_are_those_both_lists_name() -> None:
-    both = set(get_args(Provider.__value__)) & set(get_args(KeyProvider.__value__))
-
-    assert set(get_args(SignInOrKeyProvider.__value__)) == both

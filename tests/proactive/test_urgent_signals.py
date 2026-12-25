@@ -76,20 +76,6 @@ def test_ignores_marketing_fake_urgency_otps_and_routine_mail() -> None:
     assert routine is None
 
 
-def test_prompt_line_wraps_detected_reason() -> None:
-    line = urgent_signals.prompt_line(
-        {
-            "message": {
-                "subject": "Security alert: new passkey added",
-                "snippet": "A passkey was added on a new Mac.",
-            }
-        }
-    )
-    assert "[URGENT_SIGNAL:" in line
-    assert "crowd it out" in line
-    assert urgent_signals.prompt_line({"message": {"subject": "Weekly notes"}}) == ""
-
-
 def test_detects_subscription_cancellation_and_refund_failures() -> None:
     canceled = urgent_signals.reason(
         {

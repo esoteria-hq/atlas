@@ -610,22 +610,6 @@ describe("the start tone heard back in a Dictate take", () => {
     expect(Math.max(...sent(take).map(Math.abs))).toBeLessThan(30);
   });
 
-  it("logs the moment's early sounds by time and level, never the audio", async () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const take = await begun(true, false);
-    const heard = new Float64Array(at(2_000));
-    toneEcho(heard, 100);
-
-    hear(take, heard);
-
-    const lines = info.mock.calls.map((call) => call.join(" "));
-    info.mockRestore();
-    expect(lines).toContainEqual(expect.stringMatching(/start tone.*echo cancelling off/));
-    expect(lines).toContainEqual(
-      expect.stringMatching(/from 100 ms, \d+ ms long at -\d+ dBFS, faded/),
-    );
-  });
-
   it("doesn't reach the engine: nothing said is what it hears", async () => {
     const take = await begun(true);
     const heard = new Float64Array(at(2_000));

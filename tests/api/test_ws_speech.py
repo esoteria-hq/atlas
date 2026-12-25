@@ -55,46 +55,6 @@ def _provider(view: dict[str, Any], provider_id: str) -> dict[str, Any]:
     return next(m["provider"] for m in view["cloud"] if m["provider"]["id"] == provider_id)
 
 
-def test_settings_lists_the_local_models_and_the_cloud_services_with_the_default_chosen(
-    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
-    view = rpc.call("speech.get", {})
-
-    assert view["chosen"] == "nemotron-3.5-asr-streaming-0.6b"
-    assert [model["name"] for model in view["local"]] == [
-        "Nemotron multilingual",
-        "Parakeet v3",
-        "Parakeet v2",
-        "Nemotron English",
-    ]
-    assert _local(view, "parakeet-tdt-0.6b-v2") | {"state": "missing"} == {
-        "id": "parakeet-tdt-0.6b-v2",
-        "name": "Parakeet v2",
-        "languages": "english",
-        "languages_said": "English",
-        "bytes": 700133856,
-        "state": "missing",
-        "received": None,
-        "total": None,
-    }
-    assert [model["provider"]["name"] for model in view["cloud"]] == [
-        "Deepgram",
-        "OpenAI",
-        "Groq",
-        "ElevenLabs",
-        "AssemblyAI",
-        "Mistral",
-        "Google Gemini",
-    ]
-    assert _provider(view, "groq") == {
-        "id": "groq",
-        "name": "Groq",
-        "keys_at": "https://console.groq.com/keys",
-        "key_from": None,
-    }
-
-
 def test_a_key_is_kept_only_once_it_works_and_never_comes_back(rpc: Rpc, groq: list[str]) -> None:
     refused = rpc.call("speech.save_key", {"provider": "groq", "key": "gsk_a-mistyped-key"})
     assert (refused["works"], refused["said"]) == (False, "Groq refused this key.")

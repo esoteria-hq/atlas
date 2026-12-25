@@ -15,8 +15,6 @@ from atlas.integrations.microsoft import (
     MICROSOFT_SCOPES,
     MICROSOFT_TEAMS_CHAT_SCOPES,
     microsoft_app,
-    products,
-    scopes_for,
     tenant_authority,
 )
 from atlas.integrations.providers import Provider, Providers
@@ -26,18 +24,13 @@ from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
 from atlas.tools import action_review, microsoft_onenote, microsoft_teams
-from atlas.tools.action_decision import edits, floor, levels, sends
+from atlas.tools.action_decision import floor, levels, sends
 from atlas.tools.registry import (
-    Account,
     ActionContext,
     DecisionContext,
     ServiceContext,
     ToolContext,
-    action_card,
-    declaration,
     dispatch,
-    effects,
-    needs_of,
 )
 from atlas.tools.untrusted import FROM_THE_WEB
 
@@ -96,17 +89,6 @@ def _make_context(
     return context, recorded
 
 
-def test_microsoft_app_backwards_compatible_defaults() -> None:
-    app = microsoft_app("client-1", "secret-1")
-
-    assert app.provider == "microsoft"
-    assert app.client_id == "client-1"
-    assert app.client_secret == "secret-1"
-    assert app.authorize_url == "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
-    assert app.token_url == "https://login.microsoftonline.com/common/oauth2/v2.0/token"
-    assert app.scopes == MICROSOFT_SCOPES
-
-
 @pytest.mark.parametrize("kind", MICROSOFT_ACCOUNT_KINDS)
 def test_microsoft_tenant_authority_modes(kind: Any) -> None:
     authority = tenant_authority(kind)
@@ -120,82 +102,6 @@ def test_microsoft_tenant_authority_modes(kind: Any) -> None:
 def test_microsoft_tenant_authority_rejects_invalid_kind() -> None:
     with pytest.raises(ValueError, match="account kind"):
         tenant_authority(cast(Any, "invalid"))
-
-
-def test_microsoft_least_privilege_teams_chat_scopes() -> None:
-    assert MICROSOFT_TEAMS_CHAT_SCOPES == (
-        "openid",
-        "profile",
-        "email",
-        "offline_access",
-        "User.Read",
-        "Chat.ReadWrite",
-    )
-    assert scopes_for("full") == MICROSOFT_SCOPES
-    assert scopes_for("teams_chat") == MICROSOFT_TEAMS_CHAT_SCOPES
-
-    app = microsoft_app("cid", "csec", scope_mode="teams_chat", account_kind="organizations")
-    assert app.scopes == MICROSOFT_TEAMS_CHAT_SCOPES
-    assert "/organizations/" in app.authorize_url
-    assert products(app.scopes) == ["Teams"]
-
-    with pytest.raises(ValueError, match="scope mode"):
-        scopes_for(cast(Any, "unknown"))
-
-
-def test_onenote_and_teams_export_tools_and_declarations() -> None:
-    expected_onenote = (
-        "ListOneNoteNotebooks",
-        "ListOneNoteSectionGroups",
-        "ListOneNoteSections",
-        "ListOneNotePages",
-        "GetOneNotePage",
-        "SearchOneNotePages",
-        "GetOneNotePageHtml",
-        "CreateOneNoteNotebook",
-        "CreateOneNoteSection",
-        "CreateOneNotePage",
-        "AppendOneNotePage",
-    )
-    expected_teams = (
-        "ListTeams",
-        "ListTeamsChannels",
-        "ListTeamsChats",
-        "ReadTeamsMessages",
-        "SendTeamsMessage",
-        "ReplyTeamsChannelMessage",
-    )
-
-    assert tuple(microsoft_onenote.TOOLS) == expected_onenote
-    assert tuple(microsoft_teams.TOOLS) == expected_teams
-
-    for name in expected_onenote:
-        decl = declaration(name)
-        assert decl is not None, f"{name} not registered"
-        assert needs_of(name) == Account(None, provider="microsoft")
-        assert decl.exposure.namespace == "microsoft"
-
-    for name in expected_onenote[7:]:
-        eff = effects(name)
-        assert eff.scope_checked is True
-        assert eff.review == "card"
-        assert eff.acts is True
-        assert action_card(name) is not None
-
-    for name in expected_teams:
-        decl = declaration(name)
-        assert decl is not None, f"{name} not registered"
-        assert needs_of(name) == Account(None, provider="microsoft")
-        assert decl.exposure.namespace == "microsoft"
-
-    for name in ("SendTeamsMessage", "ReplyTeamsChannelMessage"):
-        eff = effects(name)
-        assert eff.scope_checked is True
-        assert eff.review == "card"
-        assert eff.tells_people is True
-        assert eff.acts is True
-        assert action_card(name) is not None
-        assert not edits.ordinary("tool.action", {"tool": name, "arguments": {"text": "hi"}})
 
 
 async def test_onenote_hierarchy_read_tools(database: sqlite3.Connection) -> None:

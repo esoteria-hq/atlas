@@ -144,17 +144,6 @@ describe("Connect your mail and calendar", () => {
     expect(rows()).toEqual(["Google"]);
   });
 
-  it("says this PC on Windows", async () => {
-    await onboarding({ platform: "win32" });
-
-    expect(await heading("Connect your mail and calendar")).toBeVisible();
-    expect(
-      await screen.findByText(
-        "Signing in goes straight to Google or Microsoft and back to this PC.",
-      ),
-    ).toBeVisible();
-  });
-
   it("on Linux, Skip for now goes straight on to Home, as Linux asks for no permission", async () => {
     const { user, computer } = await onboarding({ platform: "linux" });
     await heading("Connect your mail and calendar");

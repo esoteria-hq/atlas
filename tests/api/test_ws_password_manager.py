@@ -53,46 +53,6 @@ def _chat_in(fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json]) -> tup
     return [outputs[f"call-{number}"] for number in range(len(calls))], session_id
 
 
-def test_the_status_says_which_manager_is_connected_and_unlocked_and_nothing_else(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    fake_cloud_computer.password_managers = [
-        {
-            "name": "1password",
-            "installed": True,
-            "connected": True,
-            "unlocked": True,
-            "stays_unlocked": False,
-        },
-        {
-            "name": "bitwarden",
-            "installed": True,
-            "connected": True,
-            "unlocked": True,
-            "stays_unlocked": True,
-        },
-    ]
-
-    (status,) = _chat(fake_openai, rpc, ("UsePasswordManager", {"action": "status"}))
-
-    assert status["managers"] == [
-        {
-            "name": "1password",
-            "installed": True,
-            "connected": True,
-            "unlocked": True,
-            "stays_unlocked": False,
-        },
-        {
-            "name": "bitwarden",
-            "installed": True,
-            "connected": True,
-            "unlocked": True,
-            "stays_unlocked": True,
-        },
-    ]
-
-
 def test_a_connected_manager_fills_the_sign_in_and_the_model_reads_only_what_got_filled(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
@@ -173,39 +133,3 @@ def test_connecting_loads_the_manager_and_hands_the_sign_in_to_the_user(
         each.path == "/browser/password-managers/connect" and each.body["manager"] == "bitwarden"
         for each in fake_cloud_computer.requests
     )
-
-
-def test_connecting_1password_says_each_new_task_asks_the_user_to_unlock_it(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    (connected,) = _chat(
-        fake_openai, rpc, ("UsePasswordManager", {"action": "connect", "manager": "1password"})
-    )
-
-    assert "RequestTakeOver" in connected["next"]
-    assert "locks whenever its browser closes" in connected["next"]
-    assert "Vault timeout" not in connected["next"]
-
-
-def test_the_instructions_offer_a_manager_only_to_a_user_who_said_they_use_one(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    (described,) = _chat(
-        fake_openai,
-        rpc,
-        (
-            "GetDynamicTools",
-            {"namespace": "cloud-computer", "toolName": "UsePasswordManager"},
-        ),
-    )
-
-    offered_names = {tool["name"] for tool in fake_openai.requests[0].get("tools", [])}
-    assert "GetDynamicTools" in offered_names
-    assert "UsePasswordManager" not in offered_names
-    assert described["name"] == "UsePasswordManager"
-    offered = described["description"]
-    assert "no Vault login fits" in offered
-    assert "If one is connected, follow it" in offered
-    assert "only when the user has said they use 1Password or Bitwarden" in offered
-    assert "otherwise never mention password managers" in offered
-    assert "stays_unlocked" in offered

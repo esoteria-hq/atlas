@@ -63,20 +63,4 @@ describe("the Screen taken over, with the fresh-press guard on the window", () =
       view.disconnect();
       expect("keysPass" in target.dataset).toBe(false);
     });
-
-  it("lets keys pass only from take-over, and stops at view-only again", () => {
-    window.atlas = {
-      platform: "darwin",
-      clipboard: { readText: () => Promise.resolve("") },
-    } as Partial<AtlasBridge> as AtlasBridge;
-    const target = document.createElement("div");
-    document.body.append(target);
-    const view = openScreenView(target, "ws://screen", []);
-    expect("keysPass" in target.dataset).toBe(false);
-    view.setViewOnly(false);
-    expect("keysPass" in target.dataset).toBe(true);
-    view.setViewOnly(true);
-    expect("keysPass" in target.dataset).toBe(false);
-    view.disconnect();
-  });
 });

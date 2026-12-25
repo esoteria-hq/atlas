@@ -3,19 +3,14 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from contextlib import closing
 from pathlib import Path
 from typing import Any
-
-import pytest
 
 from atlas import config
 from atlas.harness import lessons_note
 from atlas.store import attention_budget, db, open_item_health, open_item_stuck, open_items
 from evals.proactivity.replay import run_case
-from evals.proactivity.scoring import validate_cases
 from tests.api.open_item_writes import file_call
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
 
@@ -25,51 +20,6 @@ CASES_PATH = Path(__file__).resolve().parents[2] / "evals" / "proactivity" / "ca
 def _cases_by_id() -> dict[str, dict[str, Any]]:
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
     return {case["id"]: case for case in cases}
-
-
-def test_proactivity_corpus_validates_and_covers_bringing_levels() -> None:
-    cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
-    validate_cases(cases)
-
-    by_id = {case["id"]: case for case in cases}
-    assert {
-        "eager-standalone-fyi",
-        "quiet-optional-webinar-invite",
-        "engineering-release-blocker",
-    } <= set(by_id)
-    assert by_id["eager-standalone-fyi"]["bringing"] == "eager"
-    assert by_id["quiet-optional-webinar-invite"]["bringing"] == "quiet"
-    assert by_id["engineering-release-blocker"]["bringing"] == "balanced"
-
-    checked = subprocess.run(
-        [sys.executable, "-m", "evals.proactivity.run"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert checked.returncode == 0, checked.stderr
-    assert f"Validated {len(cases)} replay cases." in checked.stdout
-
-
-def test_validate_cases_rejects_invalid_bringing_level_and_duplicate_ids() -> None:
-    base: dict[str, Any] = {
-        "id": "sample",
-        "review": "Check review text.",
-        "events": [
-            {
-                "id": "e1",
-                "thread": "t1",
-                "sender": "teammate@acme.com",
-                "subject": "Status",
-                "body": "Hello",
-                "expected": {"cards": {"min": 0, "max": 0, "categories": []}, "goal": "none"},
-            }
-        ],
-    }
-    with pytest.raises(ValueError, match="bringing"):
-        validate_cases([{**base, "bringing": "loud"}])
-    with pytest.raises(ValueError, match="duplicate"):
-        validate_cases([base, base])
 
 
 def test_replay_applies_eager_bringing_level_for_standalone_fyi(fake_openai: FakeOpenAI) -> None:

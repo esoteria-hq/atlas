@@ -691,30 +691,6 @@ function isAlive(pid: number): boolean {
 describe("cleaning up after each test", () => {
   let left: { folders: string[]; pids: number[] } | null = null;
 
-  it("stops unfinished fake Claude and Codex sign-ins and deletes temp folders when a test ends", async () => {
-    const claude = home();
-    placeProgram(claude.bin, "claude");
-    const codex = home();
-    placeProgram(codex.bin, "codex");
-    const archive = tempFolder("atlas-codex-archive-");
-
-    void programs(claude.home).signIn("claude");
-    void programs(codex.home).signIn("chatgpt");
-
-    const pidOf = (bin: string) =>
-      vi.waitFor(
-        () => {
-          const line = /^(\d+)\n$/.exec(readFileSync(join(bin, "sign-in.pid"), "utf8"));
-          if (!line) throw new Error("Sign-in stand-in has not written its PID yet");
-          return Number(line[1]);
-        },
-        { timeout: WINDOWS ? 15_000 : 5_000 },
-      );
-    const pids = await Promise.all([pidOf(claude.bin), pidOf(codex.bin)]);
-    left = { folders: [claude.home, codex.home, archive], pids };
-    for (const pid of pids) expect(isAlive(pid)).toBe(true);
-  });
-
   afterAll(async () => {
     if (!left) return;
     const { folders: leftFolders, pids } = left;

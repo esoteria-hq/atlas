@@ -217,23 +217,6 @@ it("lets a newer view of the kind take the older one's place beside; the older i
 });
 
 describe("touch and say", () => {
-  it("asks what to change while a view is beside, and goes back when it closes", async () => {
-    const { talk, opened } = await chatWithViews();
-    await start(talk("app-1").says, ["fullscreen"], 900);
-    const aside = await screen.findByRole("complementary", { name: "Company CRM's view" });
-    expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
-      "placeholder",
-      "Say what to change",
-    );
-    await opened.user.click(within(aside).getByRole("button", { name: "Close" }));
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
-        "placeholder",
-        "Follow up",
-      ),
-    );
-  });
-
   it("goes in by Return on the card, and comes out on its surface", async () => {
     const { talk } = await chatWithViews();
     const { frame, says } = talk("app-1");

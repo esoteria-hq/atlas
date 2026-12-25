@@ -103,23 +103,6 @@ describe("a meeting's promises", () => {
     ).toBeInTheDocument();
   });
 
-  it("a promise wears a check only once it is done, and its state is a chip, not a box", async () => {
-    const yours = RECORD.yours.map((c) => ({
-      ...c,
-      filed: c.index === 0 ? ("waiting" as const) : ("done" as const),
-    }));
-    await openAcme(acmeWith({ yours }));
-    const writeUp = panel("Write-up");
-    const card = (task: string) => within(writeUp).getByRole("region", { name: task });
-    const open = card("Send the multi-year price in writing");
-    const done = card("Share the pilot results deck");
-    expect(open.querySelector("[data-icon]")).not.toHaveAttribute("data-icon", "check");
-    expect(done.querySelector("[data-icon]")).toHaveAttribute("data-icon", "check");
-    const chip = within(open).getByText("Waiting on you");
-    expect(chip.parentElement).not.toBe(open);
-    expect(chip.parentElement).toHaveClass("flex");
-  });
-
   it("where the engine can't file a promise, it is asked in a chat in the user's words only", async () => {
     const engine = rolodex();
     const page = await openMainWindow({

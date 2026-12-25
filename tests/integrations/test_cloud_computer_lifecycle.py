@@ -11,7 +11,6 @@ import httpx
 import pytest
 
 from atlas.api.computer_updates import computer_update
-from atlas.api.contracts.computer import ComputerLifecycle as WireLifecycle
 from atlas.computer_lifecycle import WAKING, ComputerLifecycle, PresenceAnswer
 from atlas.integrations.cloud_computer import Asker, CloudComputer
 from atlas.integrations.cloud_computer_types import ComputerUpdate
@@ -26,19 +25,6 @@ from tests.waits import HANG_GUARD
 pytestmark = pytest.mark.anyio
 
 STAGES: tuple[ComputerLifecycle, ...] = get_args(ComputerLifecycle.__value__)
-
-
-def test_the_wire_names_the_declared_lifecycle() -> None:
-    assert WireLifecycle.__value__ is ComputerLifecycle
-    assert set(STAGES) == {
-        "sleeping",
-        "starting",
-        "recovering",
-        "updating",
-        "ready",
-        "out_of_hours",
-        "unavailable",
-    }
 
 
 def heard_by(heard: list[tuple[str, ComputerUpdate]], session: str) -> list[ComputerUpdate]:

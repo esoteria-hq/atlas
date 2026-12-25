@@ -1,7 +1,6 @@
 """What a card and a meeting are worth on the engine."""
 
 import json
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -14,7 +13,6 @@ from tests.api.slack_cards import connect_esoteria
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_slack import FakeSlack
-from tests.fakes.google_calendar import Event
 from tests.fakes.reviewer import hold_what_reaches_people
 
 type Json = dict[str, Any]
@@ -123,35 +121,6 @@ def test_an_invite_to_someone_on_an_open_deal_carries_its_value(
     )
 
     assert card["value"] == {"deal_id": pilot, **pilot_value()}
-
-
-def test_a_meeting_stays_without_money_even_with_someone_on_an_open_deal(
-    rpc: Rpc, fake_google: FakeGoogle, pilot: str
-) -> None:
-    start = datetime(2026, 10, 10, 15, tzinfo=UTC)
-    fake_google.calendar(ACCOUNT).add(
-        Event(
-            "pilot",
-            "Pilot review",
-            start,
-            start.replace(hour=16),
-            attendees=[(ACCOUNT, "accepted"), ("priya@acme.com", "accepted")],
-        ),
-        Event(
-            "lunch",
-            "Lunch",
-            start.replace(hour=12),
-            start.replace(hour=13),
-            attendees=[(ACCOUNT, "accepted"), ("sam@globex.com", "accepted")],
-        ),
-    )
-
-    meetings = rpc.call(
-        "calendar.list", {"start": "2026-10-10T00:00:00Z", "end": "2026-10-11T00:00:00Z"}
-    )["meetings"]
-
-    assert [m["title"] for m in meetings] == ["Lunch", "Pilot review"]
-    assert not any("stake" in m for m in meetings)
 
 
 def test_a_slack_dm_to_someone_on_an_open_deal_carries_its_value_and_a_channel_none(

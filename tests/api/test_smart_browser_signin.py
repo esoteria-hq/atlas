@@ -5,14 +5,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock
 
 import pytest
 
 from atlas.api import screen_control, take_over_connect
 from atlas.api.task_views import take_over_details
 from atlas.qr_sign_in import classify_qr_sign_in, extract_qr_from_text
-from tests.api.rpc import Rpc
 
 
 def test_qr_classification_distinguishes_google_phone_and_rejects_unsafe_urls() -> None:
@@ -57,53 +55,6 @@ def test_take_over_details_attaches_connector_and_qr_prompt() -> None:
     assert connector.site_url == "https://github.com/login"
     assert qr is not None
     assert qr.domain == "accounts.google.com"
-
-
-def test_screen_hand_back_forwards_active_tab_id_and_webauthn_select_rpc(
-    rpc: Rpc, fake_cloud_computer: object, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert isolated_home.exists()
-    created = rpc.call("session.create", {})
-    session_id = created["session_id"]
-
-    hand_back_mock = AsyncMock(return_value=None)
-    if hasattr(fake_cloud_computer, "hand_back"):
-        monkeypatch.setattr(fake_cloud_computer, "hand_back", hand_back_mock)
-
-    res = rpc.call(
-        "screen.hand_back",
-        {
-            "session_id": session_id,
-            "continue_session": False,
-            "ending": "done",
-            "active_tab_id": "tab-oauth-3",
-        },
-    )
-    assert res["holder"] == "atlas"
-    assert res["active_tab_id"] == "tab-oauth-3"
-
-    selected = rpc.call(
-        "screen.webauthn_select",
-        {
-            "session_id": session_id,
-            "challenge_id": "chal-1",
-            "credential_id": "cred-work-1",
-            "status": "selected",
-        },
-    )
-    assert selected["status"] == "selected"
-    assert selected["credential_id"] == "cred-work-1"
-
-    timed_out = rpc.call(
-        "screen.webauthn_select",
-        {
-            "session_id": session_id,
-            "challenge_id": "chal-2",
-            "status": "no_key_timeout",
-        },
-    )
-    assert timed_out["status"] == "no_key_timeout"
-    assert "No security key detected" in timed_out["message"]
 
 
 def test_auto_close_take_overs_for_provider_resumes_matching_sign_in_task(

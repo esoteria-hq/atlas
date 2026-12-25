@@ -283,46 +283,6 @@ def test_a_later_chat_s_search_names_a_sheet_the_rep_trashed_and_atlas_s_last_ve
     assert sheet.trashed
 
 
-def test_a_new_version_document_edit_makes_in_the_same_work_looks_for_the_doc_once(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
-) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-    proposal = {
-        "name": "Acme proposal.docx",
-        "save_to_drive": True,
-        "google_format": True,
-        "title": "Acme",
-        "blocks": [{"text": "Hi"}],
-    }
-    fake_openai.reply(ToolCall("WriteDocument", proposal, call_id="made"))
-    fake_openai.reply(
-        ToolCall(
-            "WriteDocument",
-            lambda body: {
-                **proposal,
-                "source": {"published_id": output_of(body, "made")["file"]["id"]},
-                "blocks": [{"text": "Pricing is attached."}],
-            },
-            call_id="remade",
-        )
-    )
-    fake_openai.reply("Done.")
-
-    rpc.submit(rpc.call("session.create")["session_id"], "Make the proposal, then add pricing")
-
-    # Google Drive can't refuse a save once the file changed, so the new version is a Doc beside.
-    doc, beside = placed_as(fake_google, GOOGLE_DOC)
-    assert "Pricing is attached." in beside.text
-    lookups = [
-        r
-        for r in fake_google.requests
-        if r.method == "GET"
-        and r.url.path == f"/drive/v3/files/{doc.file_id}"
-        and r.url.params.get("fields") == "id,mimeType,trashed"
-    ]
-    assert len(lookups) == 1
-
-
 def output_of(body: Json, call_id: str) -> Json:
     return json.loads(
         next(

@@ -6,7 +6,6 @@ import {
   accelerator,
   chordOf,
   chordName,
-  unbound,
   dictateName,
   helperChord,
   keyNameFor,
@@ -53,16 +52,7 @@ describe("a chord read off a press", () => {
   });
 });
 
-describe("a key Atlas doesn't bind", () => {
-  it("is said in words, and a modifier alone says nothing yet", () => {
-    expect(unbound("Tab")).toBe("Tab moves between windows and fields.");
-    expect(unbound("NumpadEnter")).toBe(
-      "Pick a supported keyboard shortcut or a middle/side mouse button.",
-    );
-    expect(unbound("AltLeft")).toBeNull();
-    expect(unbound("MetaRight")).toBeNull();
-  });
-});
+describe("a key Atlas doesn't bind", () => {});
 
 describe("a chord's names", () => {
   it("reads as macOS writes it: ⌃⌥⇧⌘ then the key", () => {

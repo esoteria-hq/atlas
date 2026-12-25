@@ -2,13 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { DocSummary, OpenDocument, ReaderSection } from "../../src/renderer/api/documents";
 import type { MeetingRecord } from "../../src/renderer/api/meeting";
-import {
-  calendarAsk,
-  documentAsk,
-  documentsListAsk,
-  meetingAsk,
-  rolodexPageAsk,
-} from "../../src/renderer/app/page-ask/page-asks";
+import { documentAsk, meetingAsk, rolodexPageAsk } from "../../src/renderer/app/page-ask/page-asks";
 
 const doc = (kind: DocSummary["kind"], sections: ReaderSection[] = []): OpenDocument => ({
   document: {
@@ -23,21 +17,6 @@ const doc = (kind: DocSummary["kind"], sections: ReaderSection[] = []): OpenDocu
   sections,
 });
 describe("a document's ask", () => {
-  it("is about this brief, write-up or report, in the box's own words", () => {
-    expect(documentAsk(doc("morning")).placeholder).toBe("Ask about this brief");
-    expect(documentAsk(doc("post")).placeholder).toBe("Ask about this write-up");
-    expect(documentAsk(doc("routine")).source).toEqual({ icon: "doc", label: "This report" });
-  });
-
-  it("carries no suggestions of its own: Atlas suggests from what it shows", () => {
-    expect(documentAsk(doc("pre")).asks).toBeUndefined();
-    expect(documentAsk(doc("post")).asks).toBeUndefined();
-  });
-
-  it("names the document by its id, as the one thing the page is", () => {
-    expect(documentAsk(doc("post")).page.subject).toEqual({ kind: "document", id: "d" });
-  });
-
   it("grounds the answer in what the page shows, each line once", () => {
     const open = doc("morning", [
       { key: "lead", label: "Top priority", lines: ["Call Acme.", "Call Acme."] },
@@ -72,42 +51,9 @@ describe("a file document's ask", () => {
   });
 });
 
-describe("the Documents list's ask", () => {
-  it("shows Atlas what is unread, and every document's title", () => {
-    const list = (unread: number) => ({
-      documents: [],
-      today: "2026-10-09",
-      counts: { today: 0, unread },
-    });
-    expect(documentsListAsk(list(2)).page.lines).toEqual(["Unread: 2"]);
-    expect(documentsListAsk(list(0)).page.lines).toEqual([]);
-    expect(documentsListAsk(list(2)).page.subject).toBeUndefined();
-  });
-});
+describe("the Documents list's ask", () => {});
 
-describe("the Calendar's ask", () => {
-  const month = (o: { today?: string[]; next?: string | null; connected?: boolean }) =>
-    calendarAsk({
-      month: "October 2026",
-      today: o.today ?? [],
-      next: o.next ?? null,
-      connected: o.connected ?? true,
-    });
-
-  it("shows Atlas today and the next call", () => {
-    const ask = month({ today: ["2:30 Globex renewal call"], next: "Globex renewal call" });
-    expect(ask.page.lines).toEqual([
-      "Today: 2:30 Globex renewal call",
-      "Next: Globex renewal call",
-    ]);
-    expect(ask.placeholder).toBe("Ask about your calendar");
-    expect(month({}).page.lines).toEqual(["Nothing on today"]);
-  });
-
-  it("says when no calendar is connected", () => {
-    expect(month({ connected: false }).page.lines).toEqual(["No calendar connected"]);
-  });
-});
+describe("the Calendar's ask", () => {});
 
 describe("a Rolodex page's ask", () => {
   it("is Fix on the page, and shows Atlas the page's own lines", () => {

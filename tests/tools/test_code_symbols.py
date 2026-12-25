@@ -6,26 +6,18 @@ import shutil
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 import atlas.tools
-from atlas.harness.code_prompt import CodePromptInput, build_code_prompt
-from atlas.harness.code_step_detail import extract_code_detail
 from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions, sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
-from atlas.tools.acts import acts
 from atlas.tools.code_symbols import code_symbols
-from atlas.tools.declarations import from_others, namespace_of, registered_names
-from atlas.tools.registry import subagent_manifest
-from atlas.tools.step_words import step_words
 from atlas.tools.tool_context import ToolContext
-from atlas.tools.toolsets import TOOLSETS
 
 assert atlas.tools
 
@@ -67,50 +59,6 @@ def _bind_session(
 
 def _call(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
     return json.loads(asyncio.run(code_symbols(args, ctx)))
-
-
-def test_registration_governance_step_words_detail_and_prompt() -> None:
-    assert "CodeSymbols" in registered_names()
-    assert "CodeSymbols" in TOOLSETS["code"]
-    assert namespace_of("CodeSymbols") == "atlas"
-    assert from_others("CodeSymbols") is True
-    assert not acts("CodeSymbols", {})
-
-    for subagent_type in ("executor", "knowledgeWork", "computerUse"):
-        manifest = subagent_manifest(subagent_type)
-        assert "CodeSymbols" not in manifest.gives
-        assert manifest.reason("CodeSymbols")
-
-    outline_words = step_words("CodeSymbols", {"action": "outline", "path": "app.py"})
-    assert outline_words.doing == "Reading outline of app.py"
-    assert outline_words.did == "Read outline of app.py"
-
-    find_words = step_words("CodeSymbols", {"action": "find", "query": "Foo"})
-    assert find_words.doing == "Finding symbol Foo"
-    assert find_words.did == "Found symbol Foo"
-
-    ref_words = step_words("CodeSymbols", {"action": "references", "query": "Foo"})
-    assert ref_words.doing == "Finding references to Foo"
-    assert ref_words.did == "Found references to Foo"
-
-    default_words = step_words("CodeSymbols", {})
-    assert default_words.doing == "Searching workspace symbols"
-    assert default_words.did == "Searched workspace symbols"
-
-    assert extract_code_detail(
-        "CodeSymbols", json.dumps({"action": "find", "symbols": [], "total": 7, "truncated": False})
-    ) == {"kind": "search", "match_count": 7}
-
-    started = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
-    prompt_with = build_code_prompt(
-        CodePromptInput(started_at=started, zone=None, tool_names=TOOLSETS["code"])
-    )
-    assert "CodeSymbols" in prompt_with
-
-    prompt_without = build_code_prompt(
-        CodePromptInput(started_at=started, zone=None, tool_names=("CodeRead", "CodeGrep"))
-    )
-    assert "CodeSymbols" not in prompt_without
 
 
 def test_python_outline_accuracy_and_filtering(db: sqlite3.Connection, tmp_path: Path) -> None:

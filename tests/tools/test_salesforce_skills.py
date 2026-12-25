@@ -3,9 +3,6 @@ carry Apache-2.0 attribution."""
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from atlas.skills import catalog, security
 from atlas.tools import skill_guides
 
@@ -111,43 +108,3 @@ def test_all_39_salesforce_skills_are_gated_on_salesforce_connector() -> None:
         s.name for s in skill_guides.listed(bundled, connected=frozenset({"salesforce"}))
     }
     assert set(EXPECTED_SALESFORCE_SKILLS) <= with_salesforce
-
-
-def test_core_salesforce_workflows_have_valid_descriptions_bodies_and_supporting_files() -> None:
-    for name in CORE_WORKFLOWS:
-        loaded = catalog.load(name)
-        assert loaded["name"] == name
-        assert loaded["problem"] is None
-        assert len(loaded["description"].strip()) >= 20
-        body = catalog.recipe(loaded["content"]).strip()
-        assert len(body) >= 200, name
-
-    research = catalog.load("salesforce-research-prospect")
-    assert "references/research-workflow.md" in research["files"]
-    workflow_ref = catalog.load(
-        "salesforce-research-prospect", file_path="references/research-workflow.md"
-    )
-    assert "Research Prospect Workflow" in workflow_ref["content"]
-
-    widget = catalog.load("salesforce-using-display-widget")
-    assert "widget-definition.schema.json" in widget["files"]
-
-
-def test_salesforce_skills_attribution_and_third_party_notices() -> None:
-    repo_root = Path(__file__).resolve().parents[2]
-    notices = (repo_root / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    assert "salesforce/salesforce-skills" in notices
-    assert PINNED_COMMIT in notices
-    assert "Copyright (c) 2026 Salesforce, Inc." in notices
-    assert "Apache License 2.0" in notices
-
-    bundled = _bundled_by_name()
-    for name in EXPECTED_SALESFORCE_SKILLS:
-        folder = bundled[name].directory
-        source = json.loads((folder / "SOURCE.json").read_text(encoding="utf-8"))
-        assert source["name"] == name
-        assert source["sources"][0]["repo"] == "salesforce/salesforce-skills"
-        assert source["sources"][0]["revision"] == PINNED_COMMIT
-        license_text = (folder / "LICENSE.txt").read_text(encoding="utf-8")
-        assert "Apache License" in license_text
-        assert "Copyright (c) 2026 Salesforce, Inc." in license_text

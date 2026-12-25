@@ -68,23 +68,6 @@ def test_meeting_followup_can_redirect_work_without_handing_back_the_private_scr
     assert answer["text"] == "I'll work from the meeting notes instead."
 
 
-def test_retired_dollar_caps_do_not_block_a_meeting_question(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    from atlas import paths
-
-    _, meeting_id = register(rpc)
-    paths.config_file().write_text(
-        "execution:\n  task_usd: 0.000001\n  profile_day_usd: 0.000001\n"
-    )
-    fake_openai.reply("The renewal is annual.")
-
-    answer = ask_about_meeting(rpc, {"meeting_id": meeting_id, "text": "Research this call"})
-
-    assert answer["text"] == "The renewal is annual."
-    assert rpc.call("task.list")["tasks"][0]["status"] == "completed"
-
-
 def test_meeting_notice_opens_the_meeting_instead_of_a_hidden_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

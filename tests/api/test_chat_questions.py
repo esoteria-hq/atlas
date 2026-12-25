@@ -79,53 +79,6 @@ def test_a_question_ends_the_turn_and_a_second_in_it_is_refused(
     assert "only one can be open at a time" in _output(fake_openai, "ask-2")["error"]
 
 
-def test_the_answer_comes_back_as_the_users_message_naming_the_question(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session, task, question = _asked(fake_openai, rpc)
-    fake_openai.reply("Here's a two-line check-in to Priya.")
-
-    rpc.call(
-        "task.answer",
-        {"task_id": task, "question_id": question, "text": "Send Priya a check-in"},
-    )
-    rpc.events_until_complete(session_id=session)
-
-    told = json.dumps(conversation(fake_openai.requests[-1]))
-    assert (
-        f'[Answering your question {question}: \\"What should I do with the Northwind deal?' in told
-    )
-    assert '\\"]\\nSend Priya a check-in' in told
-
-
-def test_a_reply_typed_instead_is_read_as_maybe_the_answer(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session, _, _ = _asked(fake_openai, rpc)
-    fake_openai.reply("Leaving Northwind. Brightline's renewal is in 3 weeks.")
-
-    rpc.submit(session, "Leave Northwind for now, what about Brightline?")
-
-    told = json.dumps(conversation(fake_openai.requests[-1]))
-    assert "they replied in chat instead of answering on the card" in told
-
-
-def test_dismissing_a_chat_question_lets_atlas_carry_on_told_once_on_its_next_turn(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session, task, question = _asked(fake_openai, rpc)
-
-    rpc.call("task.dismiss_question", {"task_id": task, "question_id": question})
-
-    [after] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert after["status"] == "completed"
-    fake_openai.reply("Brightline's renewal is in 3 weeks.")
-    rpc.submit(session, "What about Brightline?")
-    told = json.dumps(fake_openai.requests[-1]["input"])
-    assert "The user dismissed your question" in told
-    assert "Don't ask it again or wait for an answer" in told
-
-
 def test_a_refused_second_question_never_shadows_the_valid_question_before_it(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

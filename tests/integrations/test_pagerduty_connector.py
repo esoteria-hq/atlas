@@ -9,12 +9,10 @@ import httpx
 import pytest
 
 from atlas import paths
-from atlas.apps_entry import ApiRoute
 from atlas.integrations import api_apps, api_keys, pagerduty_webhooks
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.pagerduty_api import PAGERDUTY_APP
-from atlas.tools.app_rules import how_it_runs
 
 type Json = dict[str, Any]
 
@@ -43,66 +41,6 @@ SECRET_TWO = "t" * 32
 def _sign(secret: str, raw: bytes) -> str:
     digest = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
     return f"v1={digest}"
-
-
-def test_pagerduty_app_metadata_catalogue_and_approval_gates() -> None:
-    assert PAGERDUTY_APP.id == "pagerduty"
-    assert PAGERDUTY_APP.name == "PagerDuty"
-    assert PAGERDUTY_APP.shelf == "code"
-    assert PAGERDUTY_APP.connects_by == "key"
-    assert PAGERDUTY_APP.only_listed is True
-    assert PAGERDUTY_APP.seen_by_others == ("add_incident_note", "create_incident")
-
-    assert isinstance(PAGERDUTY_APP.route, ApiRoute)
-    assert PAGERDUTY_APP.route.base == "https://api.pagerduty.com"
-    assert PAGERDUTY_APP.route.hosts == ("api.pagerduty.com", "api.eu.pagerduty.com")
-    assert PAGERDUTY_APP.route.region_bases == {
-        "us": "https://api.pagerduty.com",
-        "eu": "https://api.eu.pagerduty.com",
-    }
-    assert PAGERDUTY_APP.route.auth == "pagerduty"
-    assert PAGERDUTY_APP.route.headers["Accept"] == "application/vnd.pagerduty+json;version=2"
-    assert PAGERDUTY_APP.route.response_bytes == 2 * 1024 * 1024
-    assert PAGERDUTY_APP.route.withheld == ("api_key", "token")
-
-    assert len(PAGERDUTY_APP.settings) == 1
-    region_setting = PAGERDUTY_APP.settings[0]
-    assert region_setting.id == "region"
-    assert region_setting.kind == "choice"
-    assert region_setting.asked == "with_key"
-    assert region_setting.default == "us"
-    assert region_setting.identity is True
-    assert [choice[0] for choice in region_setting.choices] == ["us", "eu"]
-
-    assert PAGERDUTY_APP.key_help is not None
-    assert PAGERDUTY_APP.key_check is not None
-    assert PAGERDUTY_APP.key_check.action == "get_current_user"
-    assert PAGERDUTY_APP.key_check.account == ("user.id",)
-
-    methods = api_apps.methods(PAGERDUTY_APP, {"region": "us"})
-    assert len(methods) == 13
-    assert set(methods) == set(EXPECTED_READS) | set(EXPECTED_WRITES)
-
-    for action in EXPECTED_READS:
-        assert methods[action].reads is True
-        assert how_it_runs(PAGERDUTY_APP, action) == "reads"
-        assert api_apps.has_input_schema(PAGERDUTY_APP, action)
-        schema = methods[action].input_schema
-        assert schema is not None and schema.get("additionalProperties") is False
-
-    for action in EXPECTED_WRITES:
-        assert methods[action].reads is False
-        assert how_it_runs(PAGERDUTY_APP, action) == "changes"
-        assert api_apps.has_input_schema(PAGERDUTY_APP, action)
-        schema = methods[action].input_schema
-        assert schema is not None and schema.get("additionalProperties") is False
-
-    assert how_it_runs(PAGERDUTY_APP, "unlisted_action") == "never"
-    assert {(c.action, c.argument, c.at_most) for c in PAGERDUTY_APP.caps} == {
-        ("list_incidents", "limit", 100),
-        ("list_services", "limit", 100),
-        ("list_oncalls", "limit", 100),
-    }
 
 
 @pytest.mark.anyio

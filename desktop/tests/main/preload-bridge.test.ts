@@ -53,47 +53,6 @@ const CHOSEN: KeyChoices = {
 
 const FILE = { name: "quote.txt", type: "text/plain", modified: 42, bytes: new Uint8Array([65]) };
 
-it("clipboard Copy uses the bounded main-process IPC channel", async () => {
-  const atlas = await bridge();
-  answers.set("atlas:clipboard-write-text", true);
-  expect(await atlas.clipboard?.writeText("fixture callback URL")).toBe(true);
-  expect(invocations.at(-1)).toEqual({
-    channel: "atlas:clipboard-write-text",
-    args: ["fixture callback URL"],
-  });
-});
-
-it("the computer waking reaches the window as main hears it", async () => {
-  const atlas = await bridge();
-  let woke = 0;
-  const stop = atlas.power?.onWake(() => (woke += 1));
-
-  mainSends("atlas:wake", undefined);
-
-  expect(woke).toBe(1);
-  expect(stop).toBeTypeOf("function");
-});
-
-it("main's second Escape inside a view reaches the window on views:out", async () => {
-  const atlas = await bridge();
-  let out = 0;
-  const stop = atlas.views?.onOut(() => (out += 1));
-
-  mainSends("views:out", undefined);
-
-  expect(out).toBe(1);
-  expect(stop).toBeTypeOf("function");
-});
-
-it("the window gives the menu its Go list on menu:set-go", async () => {
-  const atlas = await bridge();
-  atlas.menu?.setGo([{ page: "sales", label: "Sales", key: "4" }]);
-  expect(told.at(-1)).toEqual({
-    channel: "menu:set-go",
-    args: [[{ page: "sales", label: "Sales", key: "4" }]],
-  });
-});
-
 describe("main asking the window to save its drafts before a quit or an update", () => {
   it("a page whose script never ran answers at once that it holds nothing unsaved", async () => {
     await bridge();

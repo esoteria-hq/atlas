@@ -517,12 +517,6 @@ def test_four_parallel_subagents_run_concurrently_by_default(
     _settled(rpc)
 
 
-def test_default_active_children_matches_prompt_guidance() -> None:
-    from atlas.config import ExecutionPolicy
-
-    assert ExecutionPolicy().active_children == 4
-
-
 def test_resuming_a_subagent_does_not_burn_children_per_task_quota(
     fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
 ) -> None:

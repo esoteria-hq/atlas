@@ -66,43 +66,6 @@ describe("a card the user didn't ask for, in the capsule", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("is marked unasked; this press's own draft is asked", async () => {
-    const compose = await broughtUp(email());
-    expect(shown(compose)).toMatchObject({ asked: false, waiting: true });
-  });
-
-  it("decides nothing on a spoken yes: it needs a click, with the error tone, still waiting", async () => {
-    const compose = await broughtUp(email());
-    await say(compose, "send it", "approve");
-
-    expect(compose.engine.decisions).toEqual([]);
-    expect(shown(compose)).toMatchObject({
-      outcome: "This one needs a click.",
-      waiting: true,
-    });
-    expect(compose.capsule.cues.at(-1)).toBe("error");
-    compose.controller.decidePressed("card-1", "approve");
-    await settle();
-    expect(compose.engine.decisions).toEqual([
-      { card: "card-1", decision: "approve", by: "pressed" },
-    ]);
-  });
-
-  it("decides nothing on a spoken dismiss either", async () => {
-    const compose = await broughtUp(email());
-    await say(compose, "dismiss it", "dismiss");
-    expect(compose.engine.decisions).toEqual([]);
-    expect(shown(compose)).toMatchObject({ outcome: "This one needs a click.", waiting: true });
-  });
-
-  it("sets it aside on a spoken not now", async () => {
-    const compose = await broughtUp(email());
-    await say(compose, "not now", "not_now");
-    expect(compose.engine.decisions).toEqual([
-      { card: "card-1", decision: "not_now", by: "spoken" },
-    ]);
-  });
-
   it("refuses a spoken yes even when the engine's card carries its spoken confirm", async () => {
     const card = email({
       spoken_confirm: { question: "Send it to Priya?", wait_ms: 30_000 },

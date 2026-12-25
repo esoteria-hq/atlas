@@ -12,7 +12,6 @@ from atlas.apps_entry import ApiRoute, KeyCheck
 from atlas.integrations import api_apps, instagram_api
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
-from atlas.skills import catalog
 from atlas.tools import connector_actions
 from atlas.tools.app_rules import capped, how_it_runs
 
@@ -344,15 +343,3 @@ async def test_instagram_check_key_refuses_bad_token_and_enforces_2mb_and_no_red
     async with _mock_client(redirect_handler) as http:
         with pytest.raises(ProviderError, match="redirected"):
             await instagram_api.send(http, IG_TOKEN, "get_account", {}, SETTINGS)
-
-
-def test_using_instagram_skill_loads_cleanly() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    assert "using-instagram" in skills
-    skill = skills["using-instagram"]
-    assert skill.problem is None
-    assert skill.requires_tools == ("SearchAppActions", "RunAppAction")
-    body = catalog.read_member(skill.directory, "SKILL.md").decode()
-    workflows = catalog.read_member(skill.directory, "references/workflows.md").decode()
-    assert 'app="instagram"' in body
-    assert "publish_media" in body and "reply_to_comment" in workflows

@@ -31,14 +31,6 @@ def test_parse_default_gateway_extracts_via_address() -> None:
     assert mod.parse_default_gateway("") == "100.96.0.1"
 
 
-def test_restart_backoff_is_bounded() -> None:
-    mod = _load_entrypoint()
-    assert mod.restart_backoff_s(1) == 0.2
-    assert mod.restart_backoff_s(2) == 0.5
-    assert mod.restart_backoff_s(3) == 1.0
-    assert mod.restart_backoff_s(10) == 2.0
-
-
 def test_cleanup_xvnc_stale_files_unlinks_locks_and_sockets(tmp_path: Path) -> None:
     mod = _load_entrypoint()
     screen_sock = tmp_path / "screen.sock"

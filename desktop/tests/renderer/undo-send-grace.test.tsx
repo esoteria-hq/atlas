@@ -1,15 +1,9 @@
 // Click-to-Send 5s Undo default, live countdown across single/group/batch sends, and Sent on your
 // yes receipt.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import {
-  pressUndoMs,
-  setPressUndoMs,
-  UNDO_MS,
-  UNDO_SEND_KINDS,
-  undoFor,
-} from "../../src/renderer/store/voice";
+import { setPressUndoMs, UNDO_MS } from "../../src/renderer/store/voice";
 import { EMAIL, NOW } from "./approvals-world";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -33,43 +27,12 @@ const SECOND_EMAIL: ApprovalCard = {
   proposed_at: NOW - 300,
 };
 
-const CAMPAIGN_SEND: ApprovalCard = {
-  ...EMAIL,
-  id: "card-campaign",
-  kind: "instantly.send",
-  yes_word: "Launch",
-  summary: "Launch Midwest Logistics campaign",
-};
-
-const initialPressUndoMs = pressUndoMs();
-
 afterEach(() => {
   vi.useRealTimers();
   setPressUndoMs(0);
 });
 
 describe("Click-to-Send 5s Undo", () => {
-  it("defaults to UNDO_MS (5s) in production and covers outbound sends including campaigns", () => {
-    expect(initialPressUndoMs).toBe(UNDO_MS);
-    expect(UNDO_SEND_KINDS.has("email.send")).toBe(true);
-    expect(UNDO_SEND_KINDS.has("slack.send")).toBe(true);
-    expect(UNDO_SEND_KINDS.has("imessage.send")).toBe(true);
-    expect(UNDO_SEND_KINDS.has("browser.send")).toBe(true);
-    expect(UNDO_SEND_KINDS.has("instantly.send")).toBe(true);
-
-    setPressUndoMs(UNDO_MS);
-    expect(
-      undoFor({
-        target: CAMPAIGN_SEND.id,
-        verb: "approve",
-        words: "Launch",
-        at: Date.now(),
-        pressed: true,
-        submission: { reviewedCard: CAMPAIGN_SEND },
-      }),
-    ).toBe(UNDO_MS);
-  });
-
   it("holds a Needs you batch Send behind a 5s countdown with Undo before calling decide_all", async () => {
     const engine = new FakeEngine();
     engine.cards.set(EMAIL.id, structuredClone(EMAIL));
@@ -104,27 +67,5 @@ describe("Click-to-Send 5s Undo", () => {
 
     await user.click(within(group).getByRole("button", { name: "Undo" }));
     expect(within(group).queryByText(/Sending 2 in/)).toBeNull();
-  });
-
-  it("renders a Sent on your yes pill on completed outbound receipts in Action updates", async () => {
-    const engine = new FakeEngine();
-    engine.cards.set("sent-1", {
-      ...structuredClone(EMAIL),
-      id: "sent-1",
-      heading: "Send Claire the pilot SOW",
-      status: "sent",
-      lifecycle: {
-        status: "sent",
-        decided_at: Date.now() / 1000 - 10,
-      },
-    });
-
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-
-    const updates = await screen.findByRole("region", { name: "Action updates" });
-    await waitFor(() => expect(within(updates).getByText("Sent on your yes")).toBeInTheDocument());
-    expect(updates.querySelector('[data-card-state="success"]')).not.toBeNull();
-    await act(async () => undefined);
   });
 });

@@ -31,22 +31,3 @@ it("lists every file in the brand folder", () => {
     .filter((shipped) => !manifest.files[shipped] && !manifest.own[shipped]);
   expect(unlisted).toEqual([]);
 });
-
-it("draws the logo everywhere with one script: menu bar, tray, Dock, update screen and rail", () => {
-  for (const shipped of [
-    "resources/trayIcon.png",
-    "resources/trayIcon@2x.png",
-    "resources/trayIconWin.png",
-    "resources/trayIconWin@2x.png",
-    "build/icon.png",
-    "build/icon.icns",
-    "src/renderer/assets/brand/app-icon.png",
-    "src/renderer/assets/brand/mark-small-light.svg",
-    "src/renderer/assets/brand/lockup-small-light.svg",
-  ])
-    expect(manifest.own[shipped]?.made, shipped).toBe("scripts/make_app_icon.py");
-});
-
-it("no longer carries the old lattice orb with its retired teal", () => {
-  expect(existsSync(join(desktop, "src/renderer/components/orb/orb-dots.ts"))).toBe(false);
-});

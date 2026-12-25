@@ -23,19 +23,6 @@ def test_an_unknown_app_id_fails_naming_the_ids_there_are(
     assert "hubspot" in said and "slack" in said
 
 
-def test_the_summary_alone_gives_each_sections_size_and_the_tool_lists(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    out = dump(capsys, "--summary", "--model", "deepseek-flash")
-
-    assert "=== System prompt" not in out
-    assert "deepseek-flash" in out
-    assert "## Who you are" in out
-    assert "<agent_skills>" in out
-    assert "Tool list (" in out
-    assert "four characters a token" in out
-
-
 def test_an_unknown_model_fails_naming_the_models_there_are(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

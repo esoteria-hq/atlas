@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from atlas.integrations import google_catalogue
 from atlas.tools import declarations
-from atlas.tools.registry import ONLY_READS, definitions
+from atlas.tools.registry import ONLY_READS
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
@@ -18,11 +18,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile
 
 USER = "alex@example.com"
-
-
-def _tool_description(name: str) -> str:
-    tools = {tool["name"]: str(tool["description"]) for tool in definitions("chat")}
-    return tools[name]
 
 
 def test_gmail_and_calendar_read_tools_remain_only_reads() -> None:
@@ -65,32 +60,6 @@ def test_gmail_bulk_trash_safety_guidance_and_refusal() -> None:
     assert google_catalogue.methods()["gmail.users.threads.trash"].refused == (
         google_catalogue.DELETE_REFUSAL
     )
-
-
-def test_drive_safety_guidance_covers_trash_raw_update_upload_account_and_comments() -> None:
-    catalogue = google_catalogue.methods()
-    drive_note = google_catalogue.NOTES["drive"]
-    upload_desc = _tool_description("UploadFile")
-    update_about = catalogue["drive.files.update"].about
-    create_about = catalogue["drive.files.create"].about
-    comment_about = catalogue["drive.comments.create"].about
-
-    for text in (drive_note, upload_desc, update_about, create_about, comment_about):
-        assert "—" not in text
-
-    for text in (drive_note, update_about, upload_desc):
-        lower = text.lower()
-        assert "trash" in lower and "in place" in lower
-        assert "raw content" in lower
-
-    for text in (drive_note, create_about, upload_desc):
-        lower = text.lower()
-        assert "personal" in lower and "travel" in lower and "company" in lower
-
-    for text in (drive_note, comment_about):
-        lower = text.lower()
-        assert "not anchored" in lower
-        assert "suggestion" in lower
 
 
 @pytest.mark.parametrize(

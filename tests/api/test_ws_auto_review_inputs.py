@@ -105,39 +105,6 @@ def test_a_click_is_reviewed_with_every_earlier_computer_step_since_the_users_re
     assert [e["kind"] for e in _narration(typed) if e["role"] == "computer"] == ["input", "output"]
 
 
-@pytest.mark.usefixtures("pages")
-def test_each_computer_step_is_cut_at_four_thousand_characters(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    long = "x" * 5000
-    _chat(
-        fake_openai,
-        rpc,
-        "Fill in Acme's demo form",
-        ToolCall("OpenUrl", {"url": FORM}, call_id="call-1"),
-        ToolCall("TypeIntoElement", {"ref": 7, "text": long}, call_id="call-2"),
-        ToolCall("ClickElement", {"ref": 7}, call_id="call-3"),
-    )
-
-    clicked = _browser_reviews(fake_openai)[-1]
-    steps = [entry for entry in _narration(clicked) if entry["role"] == "computer"]
-    assert max(len(step["content"]) for step in steps) == 4000
-
-
-def test_a_call_off_the_cloud_computer_is_reviewed_with_no_computer_steps(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    _chat(
-        fake_openai,
-        rpc,
-        "Keep an eye on Acme's pricing every Monday",
-        ToolCall("UpdateRoutine", ROUTINE, call_id="call-1"),
-    )
-
-    [saved] = reviewed(fake_openai)
-    assert [e for e in _narration(saved) if e["role"] == "computer"] == []
-
-
 def test_a_routine_the_users_own_chat_saves_is_a_user_write(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

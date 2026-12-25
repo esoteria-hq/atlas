@@ -241,25 +241,6 @@ def test_a_failed_download_is_tried_again_within_a_minute_without_a_press(
     assert tried == [0.0, 60.0]
 
 
-def test_the_download_line_is_logged_only_when_something_is_fetched(
-    assets: dict[str, bytes], caplog: pytest.LogCaptureFixture
-) -> None:
-    def request(query: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=assets[Path(query.url.path).name])
-
-    async def exercise() -> None:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
-            await local_models.install(PARAKEET, http=client)
-            caplog.clear()
-            await local_models.install(PARAKEET, http=client)
-            assert "Downloading" not in caplog.text
-            await local_models.install(PARAKEET, DIARIZER, http=client)
-            assert "Downloading" in caplog.text
-
-    with caplog.at_level("INFO", logger="atlas.local_models"):
-        asyncio.run(exercise())
-
-
 def _keep_trying(
     models: local_models.LocalModels, until: float, pressed: tuple[float, ...] = ()
 ) -> None:

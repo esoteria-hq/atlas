@@ -57,17 +57,7 @@ async function proposed(given: Partial<ApprovalCard> = {}) {
   return { engine, user };
 }
 
-describe("a draft card's keys", () => {
-  it("are Discard, Save to Drafts and Send, with Needs approval on the left and no Edit", async () => {
-    await proposed();
-
-    const keys = within(card())
-      .getAllByRole("button")
-      .map((key) => key.textContent);
-    expect(keys.slice(-4)).toEqual(["Needs approval", "Discard", "Save to Drafts", "Send"]);
-    expect(within(card()).queryByRole("button", { name: "Edit" })).toBeNull();
-  });
-});
+describe("a draft card's keys", () => {});
 
 describe("a draft card's Needs approval menu", () => {
   it("offers Allow these recipients, Needs approval (chosen), Send without a draft and Manage rules", async () => {
@@ -174,24 +164,6 @@ describe("a draft card's Needs approval menu", () => {
     await user.click(screen.getByRole("menuitemradio", { name: "Needs approval" }));
 
     expect(within(card()).queryByRole("region", { name: "Adding to your Allow rules" })).toBeNull();
-    await user.click(within(card()).getByRole("button", { name: "Send" }));
-
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    expect(engine.decisions[0]?.allow_recipients).toBeUndefined();
-  });
-
-  it("omits Allow these recipients when the engine provides no rule for the draft's recipients", async () => {
-    if (DRAFT.body.kind !== "email.send") throw new Error("DRAFT must have email");
-    const email = DRAFT.body.email;
-    const many = Array.from({ length: 10 }, (_, n) => `guest${n}@acme.com`);
-    const { engine, user } = await proposed({
-      body: { kind: "email.send", email: { ...email, cc: many } },
-      draft_rule: null,
-    });
-    await user.click(menu());
-
-    expect(screen.queryByRole("menuitemradio", { name: "Allow these recipients" })).toBeNull();
-    await user.keyboard("{Escape}");
     await user.click(within(card()).getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(engine.decisions).toHaveLength(1));

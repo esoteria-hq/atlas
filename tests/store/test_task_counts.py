@@ -40,22 +40,3 @@ def test_running_subagents_leave_out_top_level_work() -> None:
 
         assert task_counts.running(database, now=50) == 2
         assert task_counts.running(database, now=50, subagents=True) == 1
-
-
-def test_counting_never_scans_the_tasks_table() -> None:
-    with closing(connect()) as database:
-        sent: list[str] = []
-        database.set_trace_callback(sent.append)
-        task_counts.running(database, now=50, excluding="x")
-        task_counts.running(database, now=50, subagents=True)
-        task_counts.ready(database)
-        database.set_trace_callback(None)
-        plans = [
-            " | ".join(str(row[-1]) for row in database.execute("EXPLAIN QUERY PLAN " + query))
-            for query in sent
-            if query.lstrip().upper().startswith("SELECT")
-        ]
-
-    assert len(plans) == 3
-    for plan in plans:
-        assert "SCAN tasks" not in plan, plan

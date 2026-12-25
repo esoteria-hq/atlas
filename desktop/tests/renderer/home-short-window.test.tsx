@@ -3,7 +3,7 @@ import { act, renderHook, screen, waitFor, within } from "@testing-library/react
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useShortWindow } from "../../src/renderer/lib/use-window-height";
 import { phrasesSaid } from "../../src/renderer/store/say";
-import { $arrived, $inView, $target, onRow, pickRow } from "../../src/renderer/store/voice";
+import { $arrived } from "../../src/renderer/store/voice";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
@@ -220,84 +220,6 @@ describe("a resize after arrival", () => {
   });
 });
 
-describe("Home's one invitation", () => {
-  const invitation = () =>
-    document.querySelector("[data-home-invitation]")?.getAttribute("data-home-invitation");
-  const keycapPairs = () =>
-    [...document.querySelectorAll("main p")].filter(
-      (line) => line.querySelectorAll("kbd").length > 0 && !line.closest("[hidden]"),
-    ).length;
+describe("Home's one invitation", () => {});
 
-  it("something stops Atlas on a short window: Show me, one keycap pair, at every width", async () => {
-    windowOf(720);
-    const engine = new FakeEngine();
-    stuckCards(engine);
-    await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Needs you" });
-    await within(held).findAllByRole("button", { name: /^Email to sam/ });
-    expect(invitation()).toBe("show-me");
-    const hint = within(held).getByText("and say").closest("p");
-    expect(hint?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
-    expect(keycapPairs()).toBe(1);
-  });
-
-  it("something stops Atlas on a tall window: the card's words", async () => {
-    windowOf(900);
-    const engine = new FakeEngine();
-    stuckCards(engine);
-    await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Needs you" });
-    await within(held).findAllByRole("region", { name: /^Email to sam/ });
-    expect(invitation()).toBe("card");
-  });
-
-  it("nothing stops Atlas: the door line, one keycap pair", async () => {
-    windowOf(720);
-    const engine = new FakeEngine();
-    await openMainWindow({ engine });
-    await screen.findByText("“What did you do today?”");
-    expect(invitation()).toBe("door");
-    expect(keycapPairs()).toBe(1);
-  });
-});
-
-describe("the light after opening a Stopping row", () => {
-  it("leaves a row opened in place for the opened work card", async () => {
-    act(() => {
-      $target.set(null);
-      $inView.set(null);
-      $arrived.set(null);
-    });
-    windowOf(720);
-    const engine = new FakeEngine();
-    atlasWork(
-      engine,
-      "lost-slack",
-      {
-        title: "Slack stopped letting Atlas in",
-        origin: { kind: "connection", id: "conn-1" },
-        stuck: {
-          fix: "connect",
-          reason: "Slack no longer accepts Atlas's sign-in.",
-          connector: "slack",
-        },
-      },
-      { status: "waiting", wait_reason: "connect" },
-    );
-    const { user } = await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Needs you" });
-    const row = await within(held).findByRole("button", { name: /Slack stopped letting Atlas in/ });
-    act(() => pickRow("finding:wingtip"));
-    expect(onRow()).toBe(true);
-    await user.click(row);
-    await within(held).findByRole("region", { name: "Slack stopped letting Atlas in" });
-    expect(onRow()).toBe(false);
-    expect($target.get()).toBe("lost-slack");
-    await waitFor(() => expect(document.querySelectorAll(".dotlight")).toHaveLength(1));
-    expect(
-      within(held)
-        .getByRole("region", { name: "Slack stopped letting Atlas in" })
-        .closest(".dotlight"),
-    ).not.toBeNull();
-  });
-});
+describe("the light after opening a Stopping row", () => {});

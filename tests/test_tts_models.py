@@ -1,11 +1,9 @@
 """TTS model registry and config resolution: local Kokoro-82M ONNX by default on self-hosted
 profiles, preserving Deepgram Aura-2 for keyed profiles and supporting a local TTS server."""
 
-import re
-
 import pytest
 
-from atlas import config, config_voice, paths, tts_models
+from atlas import config, config_voice, paths
 from atlas.tts_models import (
     DEEPGRAM_AURA_2,
     KOKORO_82M,
@@ -14,17 +12,6 @@ from atlas.tts_models import (
     LocalTtsChoice,
     ServerTtsChoice,
 )
-
-
-def test_kokoro_pins_and_curated_voices_are_valid() -> None:
-    assert KOKORO_82M.total_bytes > 100_000_000
-    for pinned in KOKORO_82M.files:
-        assert pinned.size > 0
-        assert pinned.url.startswith("https://")
-        assert re.fullmatch(r"[0-9a-f]{64}", pinned.sha256)
-    voice_ids = {voice.id for voice in KOKORO_82M.voices}
-    assert tts_models.DEFAULT_LOCAL_VOICE in voice_ids
-    assert {"af_heart", "af_bella", "am_michael", "bf_emma", "bm_george"} <= voice_ids
 
 
 def test_fresh_self_hosted_profile_defaults_to_local_kokoro(

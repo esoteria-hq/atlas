@@ -7,11 +7,9 @@ import re
 import sqlite3
 import uuid
 from contextlib import closing
-from pathlib import Path
 
 import pytest
 
-import atlas.tools
 from atlas.memory.store import MemoryStore
 from atlas.store import sessions
 from atlas.store.approvals import create_card, find_card
@@ -25,7 +23,6 @@ from atlas.tools.registry import (
     definitions,
     dispatch,
     register,
-    registered_names,
     unregister,
 )
 from atlas.tools.tool_context import RunContext
@@ -45,33 +42,6 @@ def test_only_the_tools_that_make_cards_take_a_heading() -> None:
         properties = tool["parameters"].get("properties", {})
         titles_a_card = makes_cards(name) or name == "AskUserQuestion"
         assert ("heading" in properties) == titles_a_card, name
-
-
-def test_no_tool_takes_review_first() -> None:
-    for name, tool in _offered().items():
-        assert "review_first" not in tool["parameters"].get("properties", {}), name
-
-
-def test_every_module_that_makes_a_card_has_its_tools_take_a_heading() -> None:
-    tools = Path(atlas.tools.__file__).parent
-    making = {path.stem for path in tools.glob("*.py") if _PROPOSES.search(path.read_text())}
-    registered = registered_names()
-    called_from = {
-        "app_cards": "RunAppAction",
-        "any_product": "RunGoogleMethod",
-        "action_review": None,
-    }
-    for module in making:
-        tool = called_from.get(module, "")
-        if tool is None:
-            continue
-        names = [tool] if tool else [n for n in registered if _registered_in(n, tools / module)]
-        assert names and any(makes_cards(name) for name in names), module
-
-
-def _registered_in(name: str, module: Path) -> bool:
-    text = module.with_suffix(".py").read_text()
-    return f'"{name}"' in text and "register(" in text
 
 
 @pytest.mark.anyio

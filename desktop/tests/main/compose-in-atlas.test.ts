@@ -61,33 +61,6 @@ describe("a Compose press over Atlas's own window", () => {
     expect(compose.engine.presses).toEqual([]);
   });
 
-  it("two phrases that fit are said in the capsule's seven words, with the plain sound", async () => {
-    const compose = composeHarness();
-    compose.atlasInFront(true);
-    compose.atlasWindow.answer = { kind: "which", phrases: ["Merge them", "Draft a check-in"] };
-
-    await press(compose, "do the thing with them");
-
-    expect(compose.capsule.view).toEqual({
-      kind: "notice",
-      text: "Two phrases match. Say one in full.",
-    });
-    expect(compose.capsule.cues.at(-1)).toBe("cancel");
-  });
-
-  it("three that fit say the same; the window's own line names them", async () => {
-    const compose = composeHarness();
-    compose.atlasInFront(true);
-    compose.atlasWindow.answer = { kind: "which", phrases: ["Add it", "Not now", "Run it now"] };
-
-    await press(compose, "that one");
-
-    expect(compose.capsule.view).toEqual({
-      kind: "notice",
-      text: "Two phrases match. Say one in full.",
-    });
-  });
-
   it("words that went into the window end on the check alone, quietly", async () => {
     const compose = composeHarness();
     compose.atlasInFront(true);

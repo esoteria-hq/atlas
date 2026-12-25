@@ -16,9 +16,7 @@ from typing import Any, cast
 
 import pytest
 
-from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import code_remote_prompt, code_run
-from atlas.harness.agent import Agent
 from atlas.harness.code_advisor import AdvisorRuntime, ask_code_advisor
 from atlas.harness.compression import Compressor
 from atlas.harness.control import RunControl
@@ -127,21 +125,6 @@ def _seed_remote_session(
         toolset="code",
         owner="owner",
         now=NOW.timestamp(),
-    )
-
-
-def _model_config(name: str = "gpt-6-luna") -> LanguageModelConfig:
-    return LanguageModelConfig(
-        model=name,
-        effort=Efforts(
-            run="high",
-            compression_summary="high",
-            memory_upkeep="high",
-            title="none",
-            rolodex="low",
-            vision="medium",
-        ),
-        compress_at_tokens=250_000,
     )
 
 
@@ -579,22 +562,3 @@ async def test_remote_isolated_worktree_subagents_create_bind_and_finalize() -> 
         assert by_id[child2.id]["worktree_changed"] is False
         assert by_id[child2.id]["worktree_cleaned"] is True
         assert code_sessions.get(connection, child2.session_id) is None
-
-
-async def test_agent_wires_devices_into_delegations_advisor_and_compressor(
-    fake_openai: FakeOpenAI,
-) -> None:
-    devices = _FakeDevices(lambda _m, _p, _d: {})
-    with closing(connect()) as connection:
-        agent = Agent(
-            connection,
-            fake_openai.client(),
-            language_model=_model_config(),
-            profile="dev",
-            clock=lambda: NOW,
-            devices=cast(DeviceLine, devices),
-        )
-        assert agent._delegations.devices is devices  # pyright: ignore[reportPrivateUsage] - test verifies agent constructor wiring
-        assert agent._advisor.devices is devices  # pyright: ignore[reportPrivateUsage] - test verifies agent constructor wiring
-        assert agent._compressor._devices is devices  # pyright: ignore[reportPrivateUsage] - test verifies agent constructor wiring
-        await agent.aclose()

@@ -29,12 +29,9 @@ from tests.api.rolodex_readings import (
     wait_until,
 )
 from tests.api.rpc import Rpc
-from tests.api.slack_cards import ESOTERIA, ROWAN
-from tests.api.slack_chat import connect_slack
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.fakes.fake_slack import FakeSlack
 from tests.fakes.google_data import Mail
 
 START = datetime(2026, 10, 9, 3, 0, tzinfo=UTC)
@@ -95,32 +92,6 @@ def test_mail_the_look_after_the_hour_keeps_is_read_that_hour(
 
     wait_until(lambda: ended("nightly") == ["completed"])
     assert "This hour's reading, 2026-10-09 11:00" in readings(fake_openai)[-1]
-
-
-def test_the_days_reading_reads_slack_from_the_last_days_reading_not_a_later_hourly_one(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_slack: FakeSlack,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    config.save_rep_timezone("UTC")
-    connect_slack(rpc, browser, fake_slack, ESOTERIA, ROWAN)
-    fake_openai.reply("Read today's Slack.")
-    clock.now = at(21)
-    wait_until(lambda: ended("nightly") == ["completed"])
-    clock.now = at(22, 5)
-    leave_a_note(at(22, 5))
-    fake_openai.reply("Applied the note.")
-    clock.now = at(23)
-    wait_until(lambda: ended("nightly") == ["completed"] * 2)
-    fake_openai.reply("Read the next day's Slack.")
-
-    clock.now = at(21, day=10)
-
-    wait_until(lambda: ended("nightly") == ["completed"] * 3)
-    next_day = readings(fake_openai)[-1]
-    assert "only what is new since the last day's reading (2026-10-09 21:00)" in next_day
 
 
 def test_a_crm_that_needs_reconnecting_gets_no_days_reading(

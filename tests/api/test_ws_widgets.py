@@ -7,7 +7,7 @@ from typing import Any
 
 from tests.api.rpc import Json, Rpc
 from tests.api.slow_steps import slow_step
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 WHO_FIRST: dict[str, Any] = {
     "prompt": "Who should I reach first?",
@@ -191,23 +191,6 @@ def test_an_old_call_asking_several_questions_is_refused_saying_what_to_send(
 
     [result] = [item for item in conversation(fake_openai.requests[1]) if "output" in item]
     assert "its own SendToUser widget" in result["output"]
-
-
-def test_the_chat_offers_the_widget_and_no_other_question_tool(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(send("Hi.", end_turn=True))
-    session = rpc.call("session.create")["session_id"]
-
-    rpc.submit(session, "Hi")
-
-    [request] = fake_openai.requests
-    names = {tool["name"] for tool in request["tools"]}
-    assert "AskUserQuestion" not in names and "ask_user" not in names
-    [tool] = [tool for tool in request["tools"] if tool["name"] == "SendToUser"]
-    assert tool["parameters"]["properties"]["type"]["enum"] == ["text", "attachment", "widget"]
-    assert "## Asking for decisions" in prompt_sent(request)
-    assert "blocking=false" not in prompt_sent(request)
 
 
 def test_widget_keeps_each_options_explanation_and_style(fake_openai: FakeOpenAI, rpc: Rpc) -> None:

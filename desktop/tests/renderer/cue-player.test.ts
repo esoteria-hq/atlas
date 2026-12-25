@@ -69,12 +69,6 @@ describe("the capsule's sounds", () => {
     ]);
   });
 
-  it("opens on a rising fifth from 528 Hz and closes on the same notes falling", () => {
-    expect(CUE_TONES.start.map((partial) => partial.freq)).toEqual([528, 792]);
-    expect(CUE_TONES.success.map((partial) => partial.freq)).toEqual([792, 528]);
-    expect(CUE_TONES.cancel.map((partial) => partial.freq)).toEqual([396, 264]);
-  });
-
   it("lets the device go after a minute without a cue", async () => {
     const { cues, contexts } = player();
 

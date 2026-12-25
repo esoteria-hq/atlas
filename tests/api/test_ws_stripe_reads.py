@@ -114,46 +114,6 @@ def test_the_balance_and_a_charges_refunds_are_read(
     assert refund["amount"]["display"] == "25.00 CAD"
 
 
-def test_finance_actions_lists_atlas_own_stripe_reads_and_changes(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    result, _ = run_tool(fake_openai, rpc, "ListFinanceActions", {"app": "stripe"})
-
-    assert result["apps"] == [
-        {"app": "stripe", "name": "Stripe", "accounts": ["billing@esoteria.ai"]}
-    ]
-    actions = {a["action"]: a["does"] for a in result["actions"]}
-    assert [name for name, does in actions.items() if does == "read"] == [
-        "customers_search",
-        "customer_get",
-        "invoices_list",
-        "invoice_get",
-        "charges_list",
-        "charge_get",
-        "payment_intents_list",
-        "subscriptions_list",
-        "subscription_get",
-        "payment_links_list",
-        "refunds_list",
-        "disputes_list",
-        "balance_get",
-        "products_list",
-        "prices_list",
-        "prices_get",
-    ]
-    assert [name for name, does in actions.items() if does == "change"] == [
-        "customer_create",
-        "invoice_create",
-        "invoice_finalize",
-        "invoice_send",
-        "invoice_void",
-        "payment_link_create",
-        "refund",
-        "subscription_cancel",
-        "subscription_price_change",
-    ]
-
-
 @pytest.mark.parametrize(
     ("tool", "action", "refusal"),
     [

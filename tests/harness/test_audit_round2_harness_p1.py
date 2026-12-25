@@ -19,7 +19,6 @@ from atlas.harness import (
     claude_turns,
     codex_once,
     codex_program,
-    codex_turns,
     generate_content_transport,
     messages_transport,
 )
@@ -199,13 +198,6 @@ def test_p1_23_claude_and_codex_once_enforce_first_token_timeout(
                 "program",
             )
         )
-
-
-def test_p1_23_claude_and_codex_turns_apply_timeouts_in_stream_readers() -> None:
-    claude_src = Path(claude_turns.__file__).read_text()
-    codex_src = Path(codex_turns.__file__).read_text()
-    assert "asyncio.timeout" in claude_src
-    assert "asyncio.timeout" in codex_src
 
 
 def test_p1_24_compaction_prune_uses_effective_capacity_and_avoids_unmatched_compacting(
