@@ -175,8 +175,17 @@ def reword(
     connector: str | None,
     now: float,
 ) -> None:
-    """Reword the card as things stand now, without telling the user again."""
+    """Reword the card as things stand now, without telling the user again. One that already says
+    so is left alone: two loops reword it, and a write by either wakes the other."""
     with transaction(database):
+        if database.execute(
+            "SELECT 1 FROM execution_cards c JOIN stuck_cards s ON s.task_id=c.task_id "
+            "JOIN tasks t ON t.id=c.task_id WHERE c.task_id=? AND c.title=? AND s.reason=? "
+            "AND s.fix=? AND s.connector IS ? AND s.stuck_task_id=c.task_id AND s.said=0 "
+            "AND (t.status!='waiting' OR t.result IS ?)",
+            (task_id, title, text, fix, connector if fix == "connect" else None, text),
+        ).fetchone():
+            return
         database.execute("UPDATE execution_cards SET title=? WHERE task_id=?", (title, task_id))
         stuck_cards.mark(database, task_id, text, fix=fix, connector=connector, now=now)
         database.execute(
