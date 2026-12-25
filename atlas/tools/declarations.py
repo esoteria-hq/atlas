@@ -267,6 +267,10 @@ class InARun:
     line, its to-do list, its Open items, a follow-up routine of its own), so the words a run
     ends on are about that bookkeeping (`speaking`)."""
 
+    side_by_side: Callable[[JsonObject, ToolContext], bool] | None = None
+    """Whether a call may run beside others of its app in one step, their results then saved in the
+    order called. None: one at a time, as an app that counts its requests wants."""
+
 
 @dataclass(frozen=True)
 class FinishedCall:

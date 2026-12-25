@@ -20,10 +20,13 @@ class Limit:
 
 
 class Sent:
-    """When each recent request to one account went, by kind, so the next keeps within limits."""
+    """When each recent request to one account went, by kind, so the next keeps within limits, and
+    when its provider last had Atlas wait (`busy_at`, Unix seconds)."""
 
     def __init__(self) -> None:
+        self.busy_at: float | None = None
         self._sent: deque[tuple[float, str, int]] = deque()
+        self._large: deque[float] = deque()
 
     def wait_before(
         self, limits: tuple[Limit, ...], kind: str, now: float, *, units: int = 1
@@ -53,3 +56,11 @@ class Sent:
         self._sent.append((at, kind, units))
         while self._sent and at - self._sent[0][0] >= longest:
             self._sent.popleft()
+
+    def note_large(self, at: float) -> int:
+        """A read that costs much of the provider's quota went at `at`; how many did in the minute
+        up to it."""
+        self._large.append(at)
+        while at - self._large[0] >= 60:
+            self._large.popleft()
+        return len(self._large)

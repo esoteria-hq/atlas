@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, tzinfo
 from email.utils import getaddresses
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import httpx
 
@@ -110,6 +111,8 @@ _ATTACHMENT_INFO_FIELDS = (
     f"id,payload({_PART_META},parts({_PART_META},parts({_PART_META},parts({_PART_META},parts))))"
 )
 
+_TURNS: WeakKeyDictionary[httpx.AsyncClient, asyncio.Lock] = WeakKeyDictionary()
+
 
 @dataclass(frozen=True)
 class Added:
@@ -188,7 +191,11 @@ async def thread_summary(
 async def read_thread(http: httpx.AsyncClient, access_token: str, thread_id: str) -> MailThread:
     """Every message of a thread, oldest first, as plain text. Raises ProviderError."""
     thread = await _get(http, access_token, f"/threads/{segment(thread_id)}", {"format": "full"})
-    messages = [_message(message) for message in thread.get("messages", [])]
+    # Turning a long thread's HTML into words holds the event loop, so threads that arrive together
+    # take turns, with everything else the loop has waiting served between them.
+    async with _TURNS.setdefault(http, asyncio.Lock()):
+        await asyncio.sleep(0)  # noqa: TID251 - lets the loop turn once; no time passes
+        messages = [_message(message) for message in thread.get("messages", [])]
     return MailThread(thread_id, messages[0].subject if messages else "", messages)
 
 

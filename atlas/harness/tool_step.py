@@ -13,6 +13,7 @@ from atlas.harness.code_advisor import LOOP_ADVISOR_ESCALATION_NOTE
 from atlas.harness.code_step_detail import extract_code_detail
 from atlas.harness.events import ToolComplete, ToolOutputDelta, ToolWaiting
 from atlas.harness.loop_guards import STALLED
+from atlas.harness.side_by_side import Turn, at_once
 from atlas.harness.tool_call import run_call
 from atlas.harness.tool_results import SaveOptions, save_result
 from atlas.source_refs import merged_sources
@@ -36,7 +37,7 @@ def _advisor_escalation(run: "RunContext", name: str, offered: frozenset[str], n
 
 
 def _step_context(
-    run: "RunContext", call: ToolCall, name: str, offered: frozenset[str]
+    run: "RunContext", call: ToolCall, name: str, offered: frozenset[str], turn: Turn | None
 ) -> ToolContext:
     evidence = (
         merged_sources(
@@ -48,17 +49,24 @@ def _step_context(
     return replace(
         run.tool_context,
         run_state=replace(
-            run.tool_context.run_state, tool_call_id=call.call_id, evidence_sources=evidence
+            run.tool_context.run_state,
+            tool_call_id=call.call_id,
+            evidence_sources=evidence,
+            turn=turn,
         ),
         catalog=replace(run.tool_context.catalog, offered=offered),
     )
 
 
 async def run_tool(
-    run: "RunContext", call: ToolCall, offered: frozenset[str]
+    run: "RunContext",
+    call: ToolCall,
+    offered: frozenset[str],
+    *,
+    turn: Turn | None = None,
 ) -> AsyncGenerator[ToolWaiting | ToolOutputDelta | ToolComplete]:
     """Run one call, reporting its step's waits on busy providers as they start and end and what
-    it prints as it prints it; save its result, then report it."""
+    it prints as it prints it; save its result, once `turn` returns, then report it."""
     task = run.tool_context.run_state.task
     name, arguments = concrete_call(call.name, call.arguments)
     if task and not tasks.start_step(run.connection, task, call.call_id, name, arguments):
@@ -111,7 +119,7 @@ async def run_tool(
             detail=extract_code_detail(name, answered.output),
         )
         return
-    context = _step_context(run, call, name, offered)
+    context = _step_context(run, call, name, offered, turn)
     waited, started = False, time.time()  # noqa: TID251 - measures how long a real call took
     async with aclosing(run_call(call.name, call.arguments, context, offered=offered)) as told:
         async for event in told:
@@ -122,6 +130,7 @@ async def run_tool(
                 waited = waited or event.wait is not None
                 yield event
                 continue
+            await (turn or at_once)()
             if task:
                 tasks.resource_wait(run.connection, run.session_id, False)
             said = _advisor_escalation(
