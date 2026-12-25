@@ -497,7 +497,6 @@ async def run_rg(cmd: Sequence[str], root: Path) -> tuple[int | None, bytes, byt
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
-            await proc.communicate()
     return proc.returncode, stdout, stderr
 
 

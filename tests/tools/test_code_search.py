@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import shutil
 import sys
 import threading
@@ -98,6 +99,36 @@ def test_a_printed_path_is_named_from_the_workspace_and_dropped_outside_it(tmp_p
         event = {"path": {"text": path}, "lines": {"text": "needle\r\n"}, "line_number": 3}
         output = json.dumps({"type": "match", "data": event}).encode()
         assert list(rg_matches(output, root)) == ([(name, 3, "needle")] if name else [])
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_a_printed_path_is_named_as_resolving_it_whole_would(tmp_path: Path, seed: int) -> None:
+    chance = random.Random(seed)
+    root, outside = (tmp_path / "repo").resolve(), (tmp_path / "outside").resolve()
+    folders = [root, outside]
+    for folder in folders:
+        folder.mkdir()
+    for number in range(8):
+        folders.append(chance.choice(folders) / f"d{number}")
+        folders[-1].mkdir()
+    files = [chance.choice(folders) / f"f{number}.py" for number in range(16)]
+    for file in files:
+        file.touch()
+    for number in range(8):
+        target = chance.choice([*folders, *files, root / "gone"])
+        link = chance.choice(folders) / f"l{number}"
+        link.symlink_to(target, target_is_directory=target.is_dir())
+        folders.append(link) if target.is_dir() else files.append(link)
+    names = [".", "..", "gone", *(path.name for path in [*folders, *files])]
+    for _ in range(200):
+        path = os.path.join(chance.choice(folders), *chance.choices(names, k=chance.randint(1, 3)))
+        event = {"path": {"text": path}, "lines": {"text": "needle"}, "line_number": 1}
+        output = json.dumps({"type": "match", "data": event}).encode()
+        real = Path(path).resolve()
+        inside = (
+            [(real.relative_to(root).as_posix(), 1, "needle")] if real.is_relative_to(root) else []
+        )
+        assert list(rg_matches(output, root)) == inside, path
 
 
 @SEARCHES
