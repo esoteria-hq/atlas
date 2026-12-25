@@ -95,6 +95,7 @@ def _matching_requests(fake_openai: FakeOpenAI, *needles: str) -> list[str]:
 
 
 def _has_text(*needles: str) -> Callable[[dict[str, Any]], bool]:
+    """Matches a run's request, never the chat's title request, which carries the same words."""
     return lambda body: not is_side_call(body) and all(n in _request_text(body) for n in needles)
 
 
@@ -387,6 +388,7 @@ def test_atlas_code_repos_and_stop_idle_session(
     )
     rpc.call("session.resume", {"session_id": primary["session_id"]})
     rpc.submit(primary["session_id"], "List repos and stop the session.")
+    _wait_for_history(rpc, primary["session_id"], "Listed repos and checked stop.")
 
     repos_out = _tool_output(fake_openai, "call-repos-list")
     assert any(r["path"] == str(repo.resolve()) for r in repos_out["repositories"])
@@ -699,8 +701,7 @@ def test_launch_with_worktree_and_auto_create_pr_isolates_branch_and_extracts_pr
     fake_openai.reply(_send("Launched both.", call_id="call-wt-ack"), when=_has_text("call-wt-pr"))
     fake_openai.reply("Added retry logic.", when=_has_text("# Atlas Code", "Add retry logic to"))
     fake_openai.reply(
-        f"Committed and opened draft PR: {pr_url}.",
-        when=_has_text("# Atlas Code", "prepare a draft PR."),
+        f"Committed and opened draft PR: {pr_url}.", when=_has_text("# Atlas Code", "draft PR.")
     )
     fake_openai.reply(
         _send("Draft PR #42 ready.", call_id="call-wt-pr-done"),
