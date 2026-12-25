@@ -3,6 +3,7 @@ immediately invalidating each page when its own backing tables change."""
 
 from collections.abc import Callable
 from contextlib import closing
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -297,3 +298,36 @@ def test_idle_looks_run_zero_table_stamp_queries(
     assert refreshes == refreshes_after_warm, (
         "idle looks recomputed table stamps without a DB write"
     )
+
+
+def test_a_change_the_counts_missed_is_told_within_the_minute(
+    clock: MovableClock, request: pytest.FixtureRequest, fast_looks: Callable[[int], None]
+) -> None:
+    now = clock().timestamp()
+    routine_id = routine("Renewals", clock.now)
+    carded, run = run_of(routine_id, clock.now), run_of(routine_id, clock.now)
+    card_of_run(carded, routine_id, clock.now)
+    with closing(connect()) as database:
+        database.execute("UPDATE execution_cards SET visible=1 WHERE task_id=?", (carded.id,))
+        for name, table in database.execute(
+            "SELECT name,tbl_name FROM sqlite_master WHERE type='trigger' AND name GLOB 'page_*'"
+        ).fetchall():
+            database.execute(f"DROP TRIGGER {name}")
+            database.execute(f"CREATE TRIGGER {name} AFTER DELETE ON {table} BEGIN SELECT 1; END")
+    rpc: Rpc = request.getfixturevalue("rpc")
+    rpc.event()
+    fast_looks(2)
+    rpc.received()
+
+    with closing(connect()) as database, transaction(database):
+        database.execute("UPDATE execution_cards SET title='Missed' WHERE task_id=?", (carded.id,))
+        database.execute(
+            "UPDATE tasks SET status='failed',result='Missed',updated_at=? WHERE id=?",
+            (now + 1, run.id),
+        )
+    fast_looks(3)
+    assert not pages_told(rpc)() & {"cards", "routines"}, "the counts didn't miss this change"
+
+    clock.now += timedelta(seconds=page_changes.STILL_EVERY)
+    fast_looks(5)
+    assert pages_told(rpc)() >= {"cards", "routines"}
