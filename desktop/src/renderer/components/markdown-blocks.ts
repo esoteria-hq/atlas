@@ -45,7 +45,7 @@ function read(text: string, options: Options): { nodes: readonly ReactNode[]; bl
   const remarkPlugins = [...(options.remarkPlugins ?? []), see];
   const drawn = ReactMarkdown({ ...options, remarkPlugins, children: text });
   const children = isValidElement<{ children?: ReactNode }>(drawn) ? drawn.props.children : null;
-  const nodes: readonly ReactNode[] = Array.isArray(children) ? children : [children];
+  const nodes: readonly ReactNode[] = Array.isArray(children) ? children : [children ?? []].flat();
   return { nodes, blocks };
 }
 
