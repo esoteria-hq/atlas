@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from hours import give_back_this_months_hours
-from run import ask, wait_for_service
+from run import ask, ready, wait_for_service
 
 
 def run(*arguments: str) -> None:
@@ -19,7 +19,7 @@ def verify(key: str) -> None:
     assert not Path("/opt/cloud-computer/hibernation").exists(), "Run before hibernation checks"
     name = "boot-" + secrets.token_hex(8)
     give_back_this_months_hours()
-    wait_for_service(key)
+    ready(key)
     owner = {
         "session_id": name,
         "trigger": "chat",
