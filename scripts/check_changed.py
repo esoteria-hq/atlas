@@ -16,7 +16,7 @@ import tomllib
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import affected_tests
@@ -134,7 +134,12 @@ def formal_models(change: Change) -> list[str]:
 
 
 def _formal(change: Change) -> Ran:
-    return _run([sys.executable, "scripts/formal.py", "check", *formal_models(change)], change.root)
+    # The model checker never reads covers.json; FORMAL_COVERS holds that file to the code.
+    read = [path for path in change.files if not path.endswith("/covers.json")]
+    if not read:
+        return True, ""
+    models = formal_models(replace(change, files=read))
+    return _run([sys.executable, "scripts/formal.py", "check", *models], change.root)
 
 
 def _python_tests(change: Change) -> Ran:
