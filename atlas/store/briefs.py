@@ -234,22 +234,23 @@ def publish(database: sqlite3.Connection) -> None:
     """Recoverable after a crash without a second model run; a brief whose draft still waits on
     its card is published too (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md)."""
     failed = database.execute(
-        "SELECT b.id FROM briefs b JOIN tasks t ON t.id=b.task_id WHERE b.replaces IS NOT NULL"
-        f" AND b.body='' AND b.stale=0 AND (t.status IN {TASKS.sql('not_done')}"
+        "SELECT b.id FROM briefs b CROSS JOIN tasks t ON t.id=b.task_id "
+        "WHERE b.replaces IS NOT NULL AND b.body='' AND b.stale=0 "
+        f"AND (t.status IN {TASKS.sql('not_done')}"
         " OR (t.status='completed' AND t.result=''))"
     ).fetchall()
     if failed:
         with transaction(database):
             database.executemany("UPDATE briefs SET stale=1 WHERE id=?", failed)
     if not database.execute(
-        "SELECT 1 FROM briefs b JOIN tasks t ON t.id=b.task_id WHERE "
+        "SELECT 1 FROM briefs b CROSS JOIN tasks t ON t.id=b.task_id WHERE "
         f"b.body='' AND b.stale=0 AND {_WRITTEN} AND t.result!=''"
         " LIMIT 1"
     ).fetchone():
         return
     with transaction(database):
         finished = database.execute(
-            "SELECT b.id,t.result FROM briefs b JOIN tasks t ON t.id=b.task_id WHERE "
+            "SELECT b.id,t.result FROM briefs b CROSS JOIN tasks t ON t.id=b.task_id WHERE "
             f"b.body='' AND b.stale=0 AND {_WRITTEN} AND t.result!=''"
         ).fetchall()
         database.executemany(

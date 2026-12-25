@@ -276,7 +276,7 @@ def ended_by(database: sqlite3.Connection) -> list[tuple[str, str]]:
     started or joined, once that run ended with no stuck card and the close hasn't ended it yet."""
     rows = database.execute(
         f"SELECT DISTINCT run.routine_id,g.delivery_id FROM {_CLOSE_RUNS} "
-        "JOIN tasks t ON t.id=run.task_id WHERE r.deleted=0 "
+        "CROSS JOIN tasks t ON t.id=run.task_id WHERE r.deleted=0 "
         f"AND t.status IN {TASKS.sql('finished')} "
         "AND NOT EXISTS (SELECT 1 FROM stuck_cards s WHERE s.task_id=run.task_id) "
         "AND NOT EXISTS (SELECT 1 FROM github_routine_ends e WHERE e.routine_id=run.routine_id "

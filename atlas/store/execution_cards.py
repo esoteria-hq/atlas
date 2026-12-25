@@ -570,12 +570,13 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
 
     rows = database.execute(
         "SELECT c.task_id, COALESCE(m.muted, 0) FROM execution_cards c "
-        "JOIN tasks t ON t.id=c.task_id "
+        "CROSS JOIN tasks t ON t.id=c.task_id "
         "LEFT JOIN routines m ON m.id=c.routine_id "
         "LEFT JOIN routine_progress p ON p.task_id=t.id "
         "LEFT JOIN routine_automation a ON a.routine_id=c.routine_id "
         "LEFT JOIN coordinator_reports r ON r.task_id=c.task_id "
-        "WHERE c.visible=0 AND t.status='completed' AND COALESCE(p.quiet,0)=0 "
+        "WHERE c.visible=0 AND (c.delivery_paused=1 OR c.deliver_at IS NOT NULL) "
+        "AND t.status='completed' AND COALESCE(p.quiet,0)=0 "
         "AND (r.task_id IS NULL OR r.decision='show') "
         "AND (c.delivery_paused=1 OR c.deliver_at<=? OR c.deliver_at IS NOT NULL "
         f"AND COALESCE(a.state,'active') IN {ROUTINE_AUTOMATION.sql('held')})",
