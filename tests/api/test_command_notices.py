@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing
 from itertools import pairwise
 
@@ -103,8 +103,12 @@ async def test_one_commands_failed_read_leaves_the_others_read(
 class _Followed:
     """A follower whose looks come when it asks for them, on a clock that moves only with them."""
 
-    def __init__(self, database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(
+        self, database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch, *, older: bool = False
+    ) -> None:
         self.at = 0.0
+        self.on_ask: Callable[[], None] = lambda: None
+        self._older = older
         self.asked: list[tuple[float, str, bool]] = []
         self.answers: dict[str, httpx.Response] = {}
         self._database = database
@@ -115,12 +119,22 @@ class _Followed:
     def _respond(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.asked.append((self.at, body["command_id"], "include_output" in body))
+        self.on_ask()
+        if self._older and "include_output" in body:
+            refused = {"type": "extra_forbidden", "loc": ["body", "include_output"]}
+            return httpx.Response(422, json={"detail": [refused]})
         return self.answers.get(
             body["command_id"], httpx.Response(200, json={"status": "running", "output": ""})
         )
 
     def reads(self, command: str) -> list[float]:
         return [at for at, asked, _ in self.asked if asked == command]
+
+    def told(self) -> list[tuple[str, object]]:
+        """What the task is told now, each command with how it ended."""
+        [task] = tasks.list_tasks(self._database)
+        news = background_commands.take_news(self._database, task.id)
+        return [(each.command_id, (each.outcome or {}).get("status")) for each in news]
 
     async def look(self) -> float:
         """One look now; seconds until the next."""
@@ -173,25 +187,72 @@ async def test_a_look_brought_forward_by_other_work_asks_nothing_early(
     assert followed.reads("build") == [0]
 
 
-async def test_a_cloud_computer_that_cannot_leave_the_output_out_is_asked_without_that_field(
+async def test_an_older_cloud_computer_is_asked_again_without_the_field_it_refuses(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _followed(database, "build")
+    followed = _Followed(database, monkeypatch, older=True)
+
+    await followed.run(until=1)
+
+    assert [leaves_out for _, _, leaves_out in followed.asked] == [True, False, False]
+    assert followed.told() == []
+
+
+@pytest.mark.parametrize(
+    ("other_reader", "told"),
+    [(background_commands.observed, [("build", "completed")]), (background_commands.heard, [])],
+)
+async def test_an_end_another_reader_saw_first_is_told_once_and_never_after_a_restart(
+    database: sqlite3.Connection,
+    monkeypatch: pytest.MonkeyPatch,
+    other_reader: Callable[[sqlite3.Connection, str, Mapping[str, object]], None],
+    told: list[tuple[str, object]],
+) -> None:
+    _followed(database, "build")
+    receipt = {"status": "completed", "exit_code": 0, "output": "done"}
+    followed = _Followed(database, monkeypatch)
+    followed.answers["build"] = httpx.Response(200, json=receipt)
+    followed.on_ask = lambda: other_reader(database, "build", receipt)
+
+    await followed.look()
+
+    assert followed.reads("build") == [0]
+    assert followed.told() == told
+    restarted = _Followed(database, monkeypatch)
+    await restarted.look()
+    assert restarted.asked == []
+    assert restarted.told() == []
+
+
+async def test_a_stop_while_the_receipt_is_read_leaves_nothing_to_tell(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _followed(database, "build")
     followed = _Followed(database, monkeypatch)
-    refused = {"type": "extra_forbidden", "loc": ["body", "include_output"]}
-    answer = followed._respond
+    [task] = tasks.list_tasks(database)
+    followed.on_ask = lambda: background_commands.drop(database, [task.id])
+    followed.answers["build"] = httpx.Response(
+        200, json={"status": "completed", "exit_code": 0, "output": "done"}
+    )
 
-    def older(request: httpx.Request) -> httpx.Response:
-        told = answer(request)
-        if "include_output" in json.loads(request.content):
-            return httpx.Response(422, json={"detail": [refused]})
-        return told
+    await followed.look()
 
-    followed._computer = _computer(FakeMachineBroker(), older)
-    await followed.run(until=1)
+    assert followed.told() == []
+    assert background_commands.following(database) == []
 
-    assert [newer for _, _, newer in followed.asked] == [True, False, False]
-    assert [each.command_id for each in background_commands.following(database)] == ["build"]
+
+async def test_a_command_past_its_time_limit_is_given_up_once_without_another_read(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _followed(database, "build")
+    followed = _Followed(database, monkeypatch)
+
+    await followed.run(until=620)
+
+    assert max(followed.reads("build")) < 600
+    assert followed.told() == [("build", "unknown")]
+    assert followed.told() == []
 
 
 async def test_nothing_followed_asks_nothing_and_looks_as_rarely_as_before(
