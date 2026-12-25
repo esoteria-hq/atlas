@@ -12,8 +12,10 @@ from fastapi.testclient import TestClient
 
 from atlas.api import rolodex_overviews
 from atlas.api.app import create_app
+from atlas.store import rolodex_top_block
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, read, write
+from atlas.store.rolodex_top_block import top_fields
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -173,3 +175,19 @@ def test_a_call_that_failed_is_not_made_again_for_the_same_words(
 
     assert quiet_for(0.5, lambda: len(_calls_about(fake_openai, "Sasha")) > 1)
     assert history(SASHA)[0].why == "reading"
+
+
+def test_looking_for_a_page_to_write_reads_no_pages_top_block_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write([Change(SASHA, SASHA_PAGE), Change(SAM, SAM_PAGE)], by="atlas", why="reading")
+    reads: list[str] = []
+
+    def counted(raw: str) -> object:
+        reads.append(raw)
+        return top_fields(raw)
+
+    monkeypatch.setattr(rolodex_top_block, "top_fields", counted)
+
+    assert rolodex_overviews._next_waiting(0.0) == SAM
+    assert reads == []

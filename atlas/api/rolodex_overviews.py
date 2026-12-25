@@ -217,20 +217,20 @@ def _saved(path: str, overview: Overview) -> bool:
 
 
 def _next_waiting(now: float) -> str | None:
+    folder = paths.rolodex_dir()
     with pages.one_read():
-        listed = sorted(pages.listed(), key=lambda entry: entry.updated, reverse=True)
-        for entry in listed:
+        for entry in pages.latest_first():
             if entry.kind not in SHOWN_KINDS:
                 continue
-            page = pages.read(entry.path)
-            if page is None:
+            text = pages.text_in(folder, entry.path)
+            if text is None:
                 continue
-            key = _key(entry.path, page.text)
+            key = _key(entry.path, text)
             if key in _asked or (key in _failed_at and now - _failed_at[key] < _RETRY_AFTER_S):
                 continue
-            if not split_page(page.text)[1].strip():
+            if not split_page(text)[1].strip():
                 continue
-            if fresh(page.text, entry.top) is None:
+            if fresh(text, entry.top) is None:
                 return entry.path
     return None
 
