@@ -179,6 +179,11 @@ def indexed_pages(index: sqlite3.Connection, kind: str | None = None) -> list[In
     return [_page(row) for row in rows]
 
 
+def page_names(index: sqlite3.Connection, kind: str) -> dict[str, str]:
+    rows = index.execute("SELECT path, name FROM pages WHERE kind = ?", (kind,))
+    return {str(path): str(name) for path, name in rows}
+
+
 def page_documents(index: sqlite3.Connection, *, limit: int = 500) -> list[PageDocument]:
     """Up to `limit` most recently updated Rolodex pages with their indexed body text."""
     if limit <= 0:

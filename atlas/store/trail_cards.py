@@ -3,7 +3,7 @@ Atlas did from its executed payload."""
 
 import json
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import assert_never, cast
 
@@ -19,20 +19,60 @@ from atlas.store.skill_review import called, said_plainly, undone_said
 from atlas.store.trail import (
     By,
     Entry,
+    Placed,
     Sent,
     Undo,
+    among,
     atlas_tasks,
     link_of_session,
     links,
     root_sessions,
     routine_tasks,
+    tasks_and_above,
 )
 
 CARD = "card:"
 
 
-def decided_cards(database: sqlite3.Connection) -> list[Entry]:
-    """Each card that was sent, failed or may have gone, as of when it was decided."""
+def placed_cards(database: sqlite3.Connection) -> list[Placed]:
+    """When each of `decided_cards` was decided."""
+    rows = database.execute(
+        "SELECT COALESCE(a.decided_at, a.created_at), a.id"
+        " FROM approvals a JOIN sessions s ON s.id = a.session_id"
+        f" WHERE {month_worth.DECIDED}",
+        month_worth.DECIDED_PARAMS,
+    )
+    return [Placed(at, CARD + str(card_id), "did") for at, card_id in rows]
+
+
+def _ran_for(
+    database: sqlite3.Connection, cards: Sequence[tuple[str, str | None]] | None
+) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], set[str], dict[str, str]]:
+    """What tasks ran for: their routines by task and by session, Atlas's own, and their root
+    sessions; just what the session and task of each of `cards` need when given."""
+    if cards is None:
+        tasks = None
+        in_sessions = database.execute("SELECT id, session_id FROM tasks").fetchall()
+    else:
+        # The last task read in a session wins; the `+` keeps SQLite off an index in another order.
+        in_sessions = database.execute(
+            "SELECT id, session_id FROM tasks"
+            " WHERE +session_id IN (SELECT value FROM json_each(?))",
+            (among({session for session, _ in cards}),),
+        ).fetchall()
+        theirs = {str(task) for _, task in cards if task}
+        tasks = tasks_and_above(database, theirs | {str(task) for task, _ in in_sessions})
+    routines = routine_tasks(database, tasks)
+    by_session = {
+        str(session): routines[str(task)] for task, session in in_sessions if str(task) in routines
+    }
+    return routines, by_session, atlas_tasks(database, tasks), root_sessions(database, tasks)
+
+
+def decided_cards(database: sqlite3.Connection, only: Collection[str] | None = None) -> list[Entry]:
+    """Each card that was sent, failed or may have gone, as of when it was decided; just the cards
+    of `only` when given."""
+    these = "" if only is None else " AND a.id IN (SELECT value FROM json_each(?))"
     rows = database.execute(
         "SELECT a.id, a.session_id, a.kind, a.payload, a.summary, a.status, a.problem,"
         " COALESCE(a.decided_at, a.created_at), s.source,"
@@ -43,20 +83,15 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         f" {sends_not_made_again.times('a.id')}, a.outcome, a.area"
         " FROM approvals a JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN requested_actions r ON r.action_id = a.id"
-        f" WHERE {month_worth.DECIDED}",
-        month_worth.DECIDED_PARAMS,
+        f" WHERE {month_worth.DECIDED}{these}",
+        (*month_worth.DECIDED_PARAMS, *(() if only is None else (among(only),))),
     ).fetchall()
     if not rows:
         return []
-    routines = routine_tasks(database)
-    own = atlas_tasks(database)
-    roots = root_sessions(database)
+    routines, by_session, own, roots = _ran_for(
+        database, None if only is None else [(str(row[1]), row[9]) for row in rows]
+    )
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
-    by_session = {
-        str(session): routines[str(task)]
-        for task, session in database.execute("SELECT id, session_id FROM tasks")
-        if str(task) in routines
-    }
     worths = card_worth.worth_of_cards(database, [str(row[0]) for row in rows])
     pages = links(database)
     names = rolodex_people.names_of(

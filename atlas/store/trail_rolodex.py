@@ -2,10 +2,12 @@
 
 import sqlite3
 from datetime import datetime, tzinfo
+from pathlib import Path
 
+from atlas import paths
 from atlas.store import rolodex_forgotten, rolodex_history, rolodex_pages
 from atlas.store.lifecycles import TASKS
-from atlas.store.rolodex_page_index import IndexedPage
+from atlas.store.rolodex_history import Commit
 from atlas.store.trail import PEOPLE_A_DAY, By, Entry, Run
 
 _HISTORY_LOOK_BACK = 2_000
@@ -40,9 +42,11 @@ def readings(database: sqlite3.Connection) -> list[Entry]:
 def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     """The people's pages Atlas updated, by the user's day in `zone`: a row each for the day's
     newest few, then one row for the rest. A page gone since has no row."""
-    names = {page.path: shown_name(database, page) for page in rolodex_pages.listed("person")}
+    names = {
+        path: shown_name(database, name) for path, name in rolodex_pages.names("person").items()
+    }
     days: dict[str, dict[str, float]] = {}
-    for commit in rolodex_history.history(limit=_HISTORY_LOOK_BACK):
+    for commit in _newest_changes():
         if commit.by != "atlas":
             continue
         at = datetime.fromisoformat(commit.at)
@@ -81,10 +85,27 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     return entries
 
 
-def shown_name(database: sqlite3.Connection, page: IndexedPage) -> str:
-    if "@" not in page.name:
-        return page.name
-    address = page.name.strip().lower()
+# The folder's newest change and the changes read with it: git walks thousands of pages to list
+# them, and a change never alters, so they hold until the newest one moves (a forget, an undo and
+# another process's write all move it).
+_read_at: tuple[Path, str, list[Commit]] | None = None
+
+
+def _newest_changes() -> list[Commit]:
+    global _read_at
+    folder, head = paths.rolodex_dir(), rolodex_pages.head()
+    kept = _read_at
+    if head is not None and kept is not None and kept[:2] == (folder, head):
+        return kept[2]
+    commits = rolodex_history.history(limit=_HISTORY_LOOK_BACK)
+    _read_at = (folder, head, commits) if head is not None else None
+    return commits
+
+
+def shown_name(database: sqlite3.Connection, name: str) -> str:
+    if "@" not in name:
+        return name
+    address = name.strip().lower()
     if rolodex_forgotten.is_forgotten(database, address):
         return address.split("@")[0]
     row = database.execute(

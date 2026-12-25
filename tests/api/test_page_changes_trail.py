@@ -41,7 +41,7 @@ def test_what_atlas_did_that_cant_be_read_names_nothing_until_it_can(
     rpc.event()
 
     with monkeypatch.context() as broken:
-        broken.setattr(trail_kept, "kept", cant_read)
+        broken.setattr(trail_kept, "kept_since", cant_read)
         result_went()
         assert quiet_for(2.5, named_since(rpc, "trail"))
 
