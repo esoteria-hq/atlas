@@ -21,6 +21,7 @@ from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_page_index import PageDocument
 from atlas.store.rolodex_pages import Change
 from atlas.tools import hybrid_search, rolodex_forgets
+from tests.waits import HANG_GUARD, HOLD_GIVES_UP, quiet_for
 
 type Vectors = np.ndarray[Any, Any]
 
@@ -417,20 +418,19 @@ async def test_the_engine_goes_on_while_a_batch_waits_for_a_change_to_the_rolode
     def change() -> None:
         with one_change_at_a_time():
             changing.set()
-            changed.wait(timeout=10)
+            changed.wait(timeout=HOLD_GIVES_UP)
 
     other = threading.Thread(target=change)
 
     def begin() -> None:
         embedder.before_answer = None
         other.start()
-        changing.wait(timeout=10)
+        changing.wait(timeout=HANG_GUARD)
 
     embedder.before_answer = begin
     filling = asyncio.create_task(PageVectors(database).look())
-    assert await asyncio.to_thread(changing.wait, 10)
-    await asyncio.wait([filling], timeout=0.3)
-    assert not filling.done()
+    assert await asyncio.to_thread(changing.wait, HANG_GUARD)
+    assert await asyncio.to_thread(quiet_for, 0.3, filling.done)
     assert _saved(database) == {}
 
     changed.set()
