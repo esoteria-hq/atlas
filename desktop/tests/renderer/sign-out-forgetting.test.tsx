@@ -3,7 +3,7 @@
 // come back.
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
-import { forgetOnSignOut } from "../../src/renderer/store/sign-out";
+import { forgetOnSignOut, forgetTyped } from "../../src/renderer/store/sign-out";
 import { createUnsent } from "../../src/renderer/store/unsent";
 
 const atlas = window.atlas as AtlasBridge | undefined;
@@ -51,4 +51,19 @@ describe("forgetting on sign out", () => {
     expect(localStorage.getItem("atlas.sessions.seen")).toBeNull();
     expect(localStorage.getItem("atlas.rail.folded")).toBe("1");
   });
+});
+
+it("also erases personal spellings when the sign-in changes elsewhere or the user switches profiles", async () => {
+  const forget = vi.fn(async () => undefined);
+  window.atlas = {
+    ...atlas,
+    platform: "darwin",
+    writing: {
+      read: async () => null,
+      save: async () => null,
+      forget,
+    },
+  } as AtlasBridge;
+  await forgetTyped();
+  expect(forget).toHaveBeenCalledTimes(1);
 });

@@ -340,10 +340,9 @@ def test_focus_computer_app_surfaces_an_off_space_window_with_expected_bundle_id
         _settled(rpc)
 
     assert focused["method"] == "apps.focus"
-    assert focused["params"] == {
+    assert {k: v for k, v in focused["params"].items() if v is not None} == {
         "pid": 412,
         "expected_bundle_id": "com.apple.Notes",
-        "window": None,
     }
     assert _output(fake_openai, "focus")["window"]["id"] == WINDOW["id"]
     assert "Acme call" in _output(fake_openai, "focus")["message"]

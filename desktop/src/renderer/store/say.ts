@@ -1,5 +1,6 @@
 // The say registry: the say phrases showing in Atlas's window now, which the user's words run as a
 // click would.
+import type { Hearing } from "../../preload/bridge";
 import { SEND_WORDS } from "../../contract/generated";
 import { atom } from "nanostores";
 import { UNDO_MS } from "./voice";
@@ -21,7 +22,7 @@ export interface SaidAs {
    * are read against. */
   whole?: string;
   /** What saying it does when that isn't its click, so the spoken phrase's Undo is the only one. */
-  spoken?: () => void;
+  spoken?: (follow?: Hearing["follow"]) => void;
 }
 
 /** A phrase showing now, as the user's words are matched against it. */
@@ -41,7 +42,7 @@ export interface ShownPhrase {
   run: () => void;
   /** What saying it does, after its Undo for a change or a send: its click unless it says
    * otherwise. */
-  spoken: () => void;
+  spoken: NonNullable<SaidAs["spoken"]>;
 }
 
 /** A spoken change waiting out its Undo where its phrase shows. */

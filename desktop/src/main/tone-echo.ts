@@ -74,6 +74,35 @@ export interface ToneEchoOptions {
   heard?: (sounds: EarlySound[]) => void;
 }
 
+/** Test the two actual chime frequencies before cutting into a clean voice.
+ * A 40 ms Goertzel window covers even a short echo. Overlap by half a window. */
+const CHIME_WINDOW = 4 * FRAME;
+const CHIME_BINS = START_TONE_HZ.map((hz) => 2 * Math.cos((2 * Math.PI * hz) / RATE));
+const CHIME_SHARE = 0.1;
+
+function hasChime(samples: Float64Array): boolean {
+  const limit = Math.min(samples.length, NOTCHED_FOR);
+  if (limit < CHIME_WINDOW) return true;
+  for (let offset = 0; offset + CHIME_WINDOW <= limit; offset += CHIME_WINDOW / 2) {
+    let power = 0;
+    for (let i = offset; i < offset + CHIME_WINDOW; i++) power += (samples[i] ?? 0) ** 2;
+    if (power < CHIME_WINDOW * QUIETEST ** 2) continue;
+    let notes = 0;
+    for (const coefficient of CHIME_BINS) {
+      let previous = 0;
+      let older = 0;
+      for (let i = offset; i < offset + CHIME_WINDOW; i++) {
+        const current = (samples[i] ?? 0) + coefficient * previous - older;
+        older = previous;
+        previous = current;
+      }
+      notes += previous ** 2 + older ** 2 - coefficient * previous * older;
+    }
+    if (2 * notes >= CHIME_SHARE * CHIME_WINDOW * power) return true;
+  }
+  return false;
+}
+
 /** `pcm`, the mic's first `TONE_ECHO_MS` after the tone (16 kHz PCM16), with what in its first
  * 0.4 s is quieter than `FLOOR`, or a sound starting there whose loud part lasts under 80 ms (gaps
  * of 30 ms bridged), faded out, unless that sound is still going at the end of a press that goes
@@ -86,10 +115,9 @@ export function withoutToneEcho(
   const raw = new Float64Array(n);
   for (let i = 0; i < n; i++) raw[i] = pcm[i] ?? 0;
   const notched = withoutNotes(raw, TONE_HZ);
-  const source = echoCancelling
-    ? raw
-    : notchedEarly(raw, withoutNotes(raw, START_TONE_HZ, HEARD_NOTCH_Q));
-  const { keep, early } = kept(levels(source), levels(notched), n, endsTake);
+  const filter = !echoCancelling && hasChime(raw);
+  const source = filter ? notchedEarly(raw, withoutNotes(raw, START_TONE_HZ, HEARD_NOTCH_Q)) : raw;
+  const { keep, early } = kept(levels(source), levels(notched), n, endsTake, filter);
   heard?.(early);
   const gain = fade(keep);
   const last = endsTake ? Infinity : n - 1;
@@ -128,6 +156,7 @@ function kept(
   toneless: number[],
   length: number,
   endsTake: boolean,
+  filter: boolean,
 ): { keep: Float64Array; early: EarlySound[] } {
   const frames = level.length;
   const loud = level.map((rms) => rms >= FLOOR);
@@ -140,7 +169,10 @@ function kept(
   const at = (frame: number) => Math.min(length, frame * FRAME);
   keep.fill(1, at(EARLY_FRAMES));
   const early: EarlySound[] = [];
-  for (let start = 0; start < Math.min(frames, EARLY_FRAMES);) {
+  // A chime heard without echo cancellation can arrive after the usual
+  // 400 ms. Check the later attack only when the notes were present.
+  const until = filter ? NOTCHED_FOR / FRAME : EARLY_FRAMES;
+  for (let start = 0; start < Math.min(frames, until);) {
     if (!loud[start]) {
       start += 1;
       continue;
@@ -157,7 +189,10 @@ function kept(
           ((level[f] ?? 0) ** 2 - room ** 2) * MOSTLY_TONE ** 2,
     );
     const loudFrames = loudPart.length;
-    const lasting = loudFrames >= SHORTEST_FRAMES || (!endsTake && end === frames - 1);
+    // Preserve late speech even for a short syllable. Only suppress a
+    // late transient when no sustained non-tone sound accompanies it.
+    const minimum = start >= EARLY_FRAMES ? 3 : SHORTEST_FRAMES;
+    const lasting = loudFrames >= minimum || (!endsTake && end === frames - 1);
     let next = end + 1;
     if (lasting) {
       let lead = start;
@@ -171,13 +206,14 @@ function kept(
       next = Math.min(end + 1, heardLoud + 1 + PAST_LOUD_FRAMES);
       keep.fill(0, at(start), at(next));
     }
-    early.push({
-      fromMs: start * 10,
-      ms: (next - start) * 10,
-      loudMs: loudFrames * 10,
-      dbfs: Math.round(20 * Math.log10(peak / 32_768)),
-      kept: lasting,
-    });
+    if (start < EARLY_FRAMES)
+      early.push({
+        fromMs: start * 10,
+        ms: (next - start) * 10,
+        loudMs: loudFrames * 10,
+        dbfs: Math.round(20 * Math.log10(peak / 32_768)),
+        kept: lasting,
+      });
     start = next;
   }
   return { keep, early };

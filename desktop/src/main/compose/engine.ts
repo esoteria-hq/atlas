@@ -1,7 +1,8 @@
 // The engine as Compose reaches it from main: its own connection to /ws, beside the main window's.
 import { spokenDecideFields } from "../../shared/spoken-rule";
 import { randomUUID } from "node:crypto";
-import { WAIT_MEANINGS } from "../../contract/generated";
+import { type ApprovalCard, type TaskView, WAIT_MEANINGS } from "../../contract/generated";
+import { stillWaiting } from "./drafted-card";
 import { answerOf, EngineClient, EngineError, NotSentError } from "../../shared/engine-client";
 import { type Connection, socketUrl } from "../connection";
 import { openDeflatedSocket } from "../ws-socket";
@@ -23,7 +24,13 @@ export function composeConnection(connection: () => Connection | null): EngineCl
   return client;
 }
 
-export function composeEngine(client: EngineClient): ComposeEngine {
+/** Each lock, sleep or sign-out goes under a key of its own: under one kept from a lost answer, a
+ * later one would hear that answer and withdraw nothing. */
+export function letGo(client: EngineClient): void {
+  client.once("compose.release", {}, { fresh: true }).catch(() => undefined);
+}
+
+export function composeEngine(client: EngineClient, deviceId?: () => string | null): ComposeEngine {
   const decisions = new Map<string, string>();
   const decide: ComposeEngine["decide"] = async (
     card,
@@ -66,8 +73,17 @@ export function composeEngine(client: EngineClient): ComposeEngine {
     }
   };
   return {
-    submit: async (instruction, screen) =>
-      (await client.once("compose.submit", { instruction, screen }).then(answerOf)).session_id,
+    submit: async (instruction, screen, atPress, frontWindow) => {
+      const device =
+        atPress && screen.app?.trim() && screen.image && !screen.unseen ? deviceId?.() : null;
+      const params = {
+        instruction,
+        screen,
+        ...(device && { device_id: device }),
+        ...(device && frontWindow && { front_window: frontWindow }),
+      };
+      return client.once("compose.submit", params).then(answerOf);
+    },
     appAct: (words, yesWord) =>
       client.request("compose.app_act", { words, ...(yesWord ? { yes_word: yesWord } : {}) }),
     decide,
@@ -87,11 +103,15 @@ export function composeEngine(client: EngineClient): ComposeEngine {
       (await client.request("approval.list", {})).cards.find(
         (card) => card.id === id && card.status === "pending",
       ) ?? null,
-    interrupt: (sessionId) => {
+    interrupt: (sessionId, messageId) => {
+      if (messageId !== undefined) {
+        stopGrant(client, sessionId, messageId).catch(() => undefined);
+        return;
+      }
       client.once("session.interrupt", { session_id: sessionId }).catch(() => undefined);
     },
     modelKey: () => client.request("model_key.get", {}),
-    onEvent: (listener) => {
+    onEvent: (listener, stale) => {
       let active = true;
       const timers = new Map<string, ReturnType<typeof setTimeout>>();
       const restoring = new Set<string>();
@@ -100,10 +120,12 @@ export function composeEngine(client: EngineClient): ComposeEngine {
       };
       const recover = async (sessionId: string): Promise<void> => {
         if (!active || restoring.has(sessionId)) return;
+        const messageId = stale?.(sessionId);
+        if (stale && messageId === undefined) return;
         restoring.add(sessionId);
         clearTimeout(timers.get(sessionId));
         try {
-          await restore(client, sessionId, heard);
+          await restore(client, sessionId, messageId, heard);
           timers.delete(sessionId);
         } catch {
           if (active)
@@ -126,8 +148,30 @@ export function composeEngine(client: EngineClient): ComposeEngine {
         for (const timer of timers.values()) clearTimeout(timer);
       };
     },
-    onCardChange: (listener) =>
-      client.on("approval.update", (event) => listener(event.payload.card)),
+    onCardChange: (listener, shown, unverified) => {
+      let version = 0;
+      const updates = client.on("approval.update", ({ payload: { card } }) => {
+        if (shown && sameCard(shown, card)) version++;
+        listener(card);
+      });
+      if (!shown || !unverified || !computerGrant(shown)) return updates;
+      const gaps = client.onStale((sessionId) => {
+        if (sessionId !== shown.session_id) return;
+        const snapshot = ++version;
+        void recoverGrant(client, shown)
+          .catch(() => null)
+          .then((card) => {
+            if (snapshot !== version) return;
+            if (card) listener(card);
+            else unverified();
+          });
+      });
+      return () => {
+        version++;
+        gaps();
+        updates();
+      };
+    },
     onReach: (listener) => client.onState((state) => listener(state === "open")),
     onLost: (listener) =>
       client.onState((state) => {
@@ -136,75 +180,149 @@ export function composeEngine(client: EngineClient): ComposeEngine {
   };
 }
 
+const sameCard = (a: ApprovalCard, b: ApprovalCard) =>
+  a.id === b.id && a.kind === b.kind && a.session_id === b.session_id;
+
+function computerGrant(card: ApprovalCard): boolean {
+  return (
+    card.kind === "mac_app.use" ||
+    card.kind === "screen_control.lease" ||
+    (card.kind === "auto_review.action" &&
+      card.body.kind === card.kind &&
+      card.body.resumes_voice_click === true)
+  );
+}
+
+/** A sent grant may have already completed its continuation. Never restart it from a receipt. */
+async function recoverGrant(
+  client: EngineClient,
+  shown: ApprovalCard,
+): Promise<ApprovalCard | null> {
+  const { cards } = await client.request("approval.list", { include_recent: true });
+  const matches = cards.filter((card) => sameCard(shown, card));
+  const card = matches[0];
+  if (matches.length !== 1 || !card || !computerGrant(card) || card.status === "sent") return null;
+  if (card.status !== "pending") return card;
+  const task = await latestRoot(client, card.session_id);
+  return task?.status === "waiting" &&
+    task.wait_reason === "approval" &&
+    !task.stop_requested &&
+    task.pending_approval_ids?.includes(card.id) &&
+    !card.review_problem &&
+    stillWaiting(card)
+    ? card
+    : null;
+}
+
+/** The session is reused. Its newest root is authoritative only for the turn it names. */
+async function latestRoot(client: EngineClient, sessionId: string): Promise<TaskView | undefined> {
+  const { tasks } = await client.request("task.list", { session_id: sessionId, latest: true });
+  const roots = tasks.filter(
+    (task) => task.session_id === sessionId && task.parent_id === null && !task.superseded,
+  );
+  return roots.length === 1 ? roots[0] : undefined;
+}
+
+async function stopGrant(
+  client: EngineClient,
+  sessionId: string,
+  messageId: number,
+): Promise<void> {
+  const task = await latestRoot(client, sessionId);
+  if (!task || task.stop_requested || task.compose_message_id !== messageId) return;
+  await client.once("task.stop", { task_id: task.id });
+}
+
 async function restore(
   client: EngineClient,
   sessionId: string,
+  messageId: number | undefined,
   listener: Parameters<ComposeEngine["onEvent"]>[0],
 ): Promise<void> {
   const resumed = await client.request("session.resume", { session_id: sessionId });
-  const { tasks } = await client.request("task.list", { session_id: sessionId });
-  const task = tasks
-    .filter((task) => task.parent_id === null && !task.superseded)
-    .sort((left, right) => right.created_at - left.created_at)
-    .at(0);
-  if (!task) return;
-  const blocked = task.status === "waiting" && WAIT_MEANINGS[task.wait_reason ?? ""] !== "working";
-  if (!["completed", "failed", "stopped"].includes(task.status) && !blocked) return;
-  const waitingOnApproval =
-    task.status === "waiting" && WAIT_MEANINGS[task.wait_reason ?? ""] === "approval";
-  const asks =
-    task.wait_reason === "answer" || task.wait_reason === "check-in" || waitingOnApproval;
-  if (task.wait_reason === "answer") {
+  const task = await latestRoot(client, sessionId);
+  const cursor = { session_id: sessionId, seq: resumed.latest_seq };
+  const finish = (
+    status: "complete" | "interrupted" | "error",
+    text: string,
+    error: string | null = null,
+    checkedIn = false,
+  ) =>
+    listener({
+      type: "message.complete",
+      ...cursor,
+      payload: {
+        status,
+        text,
+        error,
+        checked_in: checkedIn,
+        acted: false,
+        to_type: false,
+        usage: {
+          input_tokens: 0,
+          cached_tokens: 0,
+          cache_write_tokens: 0,
+          output_tokens: 0,
+          reasoning_tokens: 0,
+          cost_usd: 0,
+        },
+      },
+    });
+  const unverified = () =>
+    finish("error", "", "I couldn't verify this request. Check it in Atlas.");
+  if (!task || (task.compose_message_id != null && task.compose_message_id !== messageId))
+    return unverified();
+  if (task.status === "stopped") return finish("interrupted", task.result);
+  if (task.stop_requested) return unverified();
+  if (task.status === "completed") return finish("complete", task.result);
+  const wait = WAIT_MEANINGS[task.wait_reason ?? ""];
+  if (task.status !== "failed" && (task.status !== "waiting" || wait === "working")) return;
+  if (task.status === "waiting" && task.wait_reason === "reconciliation") {
+    if (
+      task.steps?.some((step) => step.name === "ClickInComputerApp" && step.status === "uncertain")
+    )
+      return finish(
+        "error",
+        "",
+        "The click may have gone through. Check the app before trying again.",
+      );
+    return unverified();
+  }
+  if (task.status === "waiting" && wait === "approval") {
+    const ids = task.pending_approval_ids;
+    if (
+      messageId === undefined ||
+      task.compose_message_id !== messageId ||
+      !ids?.length ||
+      new Set(ids).size !== ids.length
+    )
+      return unverified();
+    const { cards } = await client.request("approval.list", {});
+    const pending = cards.filter(
+      (card) => card.session_id === sessionId && ids.includes(card.id) && stillWaiting(card),
+    );
+    if (
+      pending.length !== ids.length ||
+      new Set(pending.map((card) => card.id)).size !== ids.length
+    )
+      return unverified();
+    for (const card of pending)
+      listener({ type: "approval.request", ...cursor, payload: { card } });
+    return finish("complete", task.result);
+  }
+  if (task.status === "waiting" && task.wait_reason === "answer") {
     const { questions } = await client.request("task.questions", { task_id: task.id });
     listener({
       type: "questions.asked",
-      session_id: sessionId,
-      seq: resumed.latest_seq,
+      ...cursor,
       payload: {
         questions,
         tool_call_id: task.steps?.filter((step) => ASKS.has(step.name)).at(-1)?.call_id ?? task.id,
       },
     });
+    return finish("complete", task.result);
   }
-  if (waitingOnApproval) {
-    const { cards } = await client.request("approval.list", {});
-    for (const card of cards) {
-      if (card.session_id === sessionId && card.status === "pending")
-        listener({
-          type: "approval.request",
-          session_id: sessionId,
-          seq: resumed.latest_seq,
-          payload: { card },
-        });
-    }
-  }
-  listener({
-    type: "message.complete",
-    session_id: sessionId,
-    seq: resumed.latest_seq,
-    payload: {
-      status:
-        task.status === "completed" || asks
-          ? "complete"
-          : task.status === "stopped"
-            ? "interrupted"
-            : "error",
-      text: task.result,
-      error:
-        task.status === "failed" || (blocked && !asks)
-          ? task.result || "Atlas needs your help to continue."
-          : null,
-      acted: false,
-      to_type: false,
-      checked_in: task.wait_reason === "check-in",
-      usage: {
-        input_tokens: 0,
-        cached_tokens: 0,
-        cache_write_tokens: 0,
-        output_tokens: 0,
-        reasoning_tokens: 0,
-        cost_usd: 0,
-      },
-    },
-  });
+  if (task.status === "waiting" && task.wait_reason === "check-in")
+    return finish("complete", task.result, null, true);
+  finish("error", task.result, task.result || "Atlas needs your help to continue.");
 }

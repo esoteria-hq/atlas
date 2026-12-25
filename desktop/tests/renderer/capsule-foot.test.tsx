@@ -48,6 +48,20 @@ describe("the answer's top bar and settled state", () => {
     expect(document.querySelector(".sheet-foot")).toBeNull();
   });
 
+  it("names a replacement and keeps a press on the answer it started on", async () => {
+    const capsule = openCapsule();
+    const selection = { insertable: true, replace: true, app: "Mail" };
+    capsule.view(answer({ ...selection, insertId: "first" }));
+    const first = screen.getByRole("button", { name: /Replace in Mail/ });
+    first.focus();
+    await capsule.user.keyboard("[Space>]");
+    capsule.view(answer({ ...selection, insertId: "second" }));
+    await capsule.user.keyboard("[/Space]");
+    expect(capsule.pressed()).toEqual([]);
+    await capsule.user.click(screen.getByRole("button", { name: /Replace in Mail/ }));
+    expect(capsule.pressed()).toEqual([{ kind: "insert", id: "second" }]);
+  });
+
   it("marks a settled sheet, so its close key stands at full strength", () => {
     const capsule = openCapsule();
     capsule.view(answer({ settled: true }));

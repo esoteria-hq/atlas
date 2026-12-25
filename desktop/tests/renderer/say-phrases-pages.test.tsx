@@ -1,6 +1,6 @@
 // Say phrases on the pages past the Rolodex
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WriteUpParts } from "../../src/contract/generated";
 import type { AskChip, PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
@@ -103,11 +103,14 @@ describe("the doors Home prints under its ask box", () => {
 
   it("“What did you do today?” said asks Atlas once, in a new chat", async () => {
     const engine = new FakeEngine();
-    const { say } = await openMainWindow({ engine });
+    const { say, compose } = await openMainWindow({ engine });
     await waitFor(() => expect(doors()).toEqual(["“What did you do today?”"]));
 
     expect((await say("What did you do today?")).kind).toBe("acted");
-    expect((await engine.nextRun()).prompt).toBe("What did you do today?");
+    const run = await engine.nextRun();
+    expect(run.prompt).toBe("What did you do today?");
+    act(() => run.complete("I found a new lead."));
+    expect(await compose.replies[0]).toEqual({ kind: "answer", text: "I found a new lead." });
     expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
     expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
   });

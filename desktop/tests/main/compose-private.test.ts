@@ -5,6 +5,25 @@ import { Helper } from "../../src/main/helper/commands";
 import { FakeHelperChild } from "./fake-helper";
 
 describe("a native refusal wins over context in the same reply", () => {
+  it("requires a positive secure-input answer before listening in writing mode", async () => {
+    const child = new FakeHelperChild();
+    const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
+    client.start();
+    const helper = new Helper(client);
+    for (const [reply, on] of [
+      [{ ok: false, error: "helper_missing" }, null],
+      [{ ok: true }, null],
+      [{ ok: true, enabled: "false" }, null],
+      [{ ok: true, enabled: true }, true],
+    ] as const) {
+      const check = helper.secureInputOn(true);
+      child.reply(reply);
+      expect(await check).toBe(on);
+    }
+    const open = helper.secureInputOn(true);
+    child.reply({ ok: true, enabled: false });
+    expect(await open).toBe(false);
+  });
   it("observes permission from the existing secure-input and capture replies only", async () => {
     const child = new FakeHelperChild();
     const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });

@@ -1,5 +1,10 @@
 // The Compose controller's base: what the press shows now and the keys it holds; controller.ts runs
 // the press itself.
+import { randomUUID } from "node:crypto";
+import { HeldLine, shownLine } from "../../shared/status-line";
+import type { HandOver } from "./atlas-window";
+import type { WindowReply } from "../../preload/bridge";
+import { within } from "../within";
 import type { ComposeAppActResult } from "../../contract/generated";
 import type { CapsuleDecision, PointedTarget, PressOutcome } from "../../preload/bridge";
 import { plainText } from "../../shared/plain-text";
@@ -11,6 +16,7 @@ import {
   CARD_MS,
   neverLooksAt,
   RECONNECTING,
+  readingMs,
   SETTLED_MS,
   TAB_MS,
 } from "./capsule-words";
@@ -19,9 +25,12 @@ import { isNeverLookCapture, onlyTheName } from "./never-look";
 import type { PointPickerPort } from "./point-picker";
 import type { ComposePorts } from "./ports";
 import {
+  HEARD_MS,
+  thinking,
   type Answer,
   answerView,
   NOTICES,
+  NO_POINT,
   type Phase,
   type PointAsk,
   pointAskView,
@@ -46,10 +55,50 @@ export abstract class ComposeBase {
   protected reading = false;
   protected autoPointedPending = false;
 
+  protected requestOwner: string | null = null;
+
+  protected bindRequest(): void {
+    const owner = this.ports.typingOwner();
+    if (this.phase.kind !== "idle" && owner !== this.requestOwner) this.close("fast");
+    this.requestOwner = owner;
+  }
+
+  protected sameRequest(): boolean {
+    if (this.ports.typingOwner() === this.requestOwner) return true;
+    this.close("fast");
+    return false;
+  }
+
+  protected currentRun(working: Working): boolean {
+    return this.phase === working && this.sameRequest();
+  }
+
   protected letGo(): void {
     if (!this.pressingTold) return;
     this.pressingTold = false;
     this.ports.atlasWindow.pressing?.(false);
+  }
+
+  /** A device can disappear while the user speaks or while an approval is interpreted.
+   * Show the result alone. Never use those words to start another press. */
+  protected showInterruption(answer: Answer): boolean {
+    const text = answer.card?.interruption;
+    if (!text) return false;
+    answer.timer.cancel();
+    clearTimeout(answer.tabTimer);
+    delete answer.card;
+    this.phase = {
+      ...answer,
+      text,
+      line: null,
+      insertable: false,
+      openable: false,
+      instant: true,
+      timer: this.clock(readingMs(text)),
+    };
+    this.syncKeys();
+    this.showAnswer();
+    return true;
   }
 
   protected bringBack({
@@ -84,6 +133,7 @@ export abstract class ComposeBase {
       this.showPointAsk();
       return;
     }
+    if (this.showInterruption(stood)) return;
     const left = stood.timer.remaining;
     stood.timer.cancel();
     const timer = this.clock(stood.card?.view.waiting ? CARD_MS : Math.max(left, RETURNED_MS));
@@ -100,6 +150,57 @@ export abstract class ComposeBase {
     }
   }
 
+  protected working({
+    app,
+    context,
+    heard = null,
+    pointed,
+  }: Pick<Working, "app" | "context"> & {
+    heard?: string | null;
+    pointed?: PointedTarget;
+  }): Working {
+    const working: Working = {
+      kind: "working",
+      line: null,
+      held: new HeldLine(null, (line) => {
+        if (!this.currentRun(working)) return;
+        working.line = line === null ? null : shownLine(line);
+        if (working.streamed.length > 0) return;
+        const wait = working.heard.until - Date.now();
+        clearTimeout(working.timers.heard);
+        if (working.line !== null && working.heard.text && wait > 0)
+          working.timers.heard = setTimeout(() => {
+            if (this.phase === working) this.showWorking(working);
+          }, wait);
+        else this.showWorking(working);
+      }),
+      timers: {},
+      heard: { text: heard?.trim() || null, until: Date.now() + HEARD_MS },
+      going: false,
+      app,
+      turn: null,
+      early: [],
+      stopRequested: false,
+      questions: [],
+      drafted: [],
+      stopHearing: () => undefined,
+      context,
+      follow: false,
+      destination: "none",
+      seen: { state: "none" },
+      streamed: "",
+      streamedAny: false,
+      point: pointed ? { kind: "pointed", target: pointed } : NO_POINT,
+    };
+    this.phase = working;
+    this.syncKeys();
+    this.ports.capsule.show({
+      ...thinking(working.heard.text, pointed),
+      ...(this.ports.writing && { mode: "ask" as const }),
+    });
+    return working;
+  }
+
   protected showWorking(working: Working): void {
     this.ports.capsule.show(workingView(working));
   }
@@ -111,7 +212,7 @@ export abstract class ComposeBase {
   protected failWith(notice: string, act?: NoticeAct): PressOutcome {
     this.ports.beat(
       "compose.failed",
-      this.phase.kind === "working" ? this.phase.sessionId : null,
+      this.phase.kind === "working" ? (this.phase.turn?.session_id ?? null) : null,
       notice,
     );
     this.ports.capsule.cue("error");
@@ -122,6 +223,14 @@ export abstract class ComposeBase {
   /** `fast`: Esc or a click away, a quick fade with no furl. */
   protected close(fast?: "fast"): void {
     this.endWith(fast ? { kind: "hidden", closing: "fast" } : { kind: "hidden" });
+  }
+
+  /** An app permission left unanswered in the pill belongs to this exact turn. */
+  protected closeShown(): void {
+    const phase = this.phase;
+    if (phase.kind === "answer" && phase.turn && phase.card?.waitingForAppAccess)
+      this.ports.engine.interrupt(phase.turn.session_id, phase.turn.message_id);
+    this.close();
   }
 
   protected leaveShown(): void {
@@ -136,7 +245,7 @@ export abstract class ComposeBase {
   protected clock(ms: number): ReadingClock {
     const clock = new ReadingClock(
       ms,
-      () => this.close(),
+      () => this.closeShown(),
       () => this.showShown(),
     );
     if (this.reading) clock.pause();
@@ -217,11 +326,15 @@ export abstract class ComposeBase {
       this.listeningEscape ||
       phase.kind === "working" ||
       phase.kind === "picking" ||
+      (phase.kind === "answer" && phase.card?.computerGrant) ||
       (this.shown() && !settled)
     )
       this.ports.escape.arm(() => this.escapePressed());
     else this.ports.escape.disarm();
-    if (phase.kind === "answer" && phase.insertable) this.ports.tab.arm(() => void this.insert());
+    if (phase.kind === "answer" && phase.insertable)
+      this.ports.tab.arm(() => {
+        if (this.phase === phase) void this.insert();
+      });
     else this.ports.tab.disarm();
     if (phase.kind === "answer" && phase.openable && !phase.settled)
       this.ports.door?.arm(() => this.doorPressed());
@@ -301,8 +414,19 @@ export abstract class ComposeBase {
     const under = this.phase.kind === "listening" ? this.phase.under : undefined;
     const pointed = !view.bead && this.phase.kind === "listening" ? this.phase.pointed : undefined;
     const canPoint = !view.bead && !pointed && this.pointPicker !== undefined;
+    const phase = this.phase;
+    if (
+      canPoint &&
+      phase.kind === "listening" &&
+      !phase.stood &&
+      (this.ports.platform ?? process.platform) === "darwin"
+    ) {
+      const owner = this.requestOwner;
+      if (owner) phase.typing ??= { id: randomUUID(), owner };
+    }
     this.ports.capsule.show({
       kind: "listening",
+      ...(view.mode && { mode: view.mode }),
       ...(view.bead && { bead: true as const }),
       ...(!pointed && view.teach && { teach: view.teach }),
       ...(view.sheetWidest !== undefined && { sheetWidest: view.sheetWidest }),
@@ -310,6 +434,7 @@ export abstract class ComposeBase {
       ...(pointed && { pointed }),
       ...(under && { under }),
       ...(canPoint && { canPoint: true as const }),
+      ...(canPoint && phase.kind === "listening" && phase.typing && { typeId: phase.typing.id }),
     });
   }
 
@@ -329,12 +454,13 @@ export abstract class ComposeBase {
       this.failWith(refusal.text, refusal.act);
       return;
     }
+    this.bindRequest();
     const picking: Phase = { kind: "picking" };
     this.phase = picking;
     this.syncKeys();
     this.ports.capsule.show({ kind: "hidden", closing: "fast" });
     const picked = await picker.pick().catch(() => null);
-    if (this.phase !== picking) return;
+    if (this.phase !== picking || !this.sameRequest()) return;
     if (!picked) {
       this.close("fast");
       return;
@@ -373,9 +499,60 @@ export abstract class ComposeBase {
     }
   }
 
+  abstract get state(): string;
+
+  typePressed(id: string): void {
+    const phase = this.phase;
+    if (
+      !id ||
+      phase.kind !== "listening" ||
+      phase.typing?.id !== id ||
+      this.state !== "listening" ||
+      phase.typing.owner !== this.ports.typingOwner()
+    )
+      return;
+    // The prompt takes focus. Keep only the press's guarded page context, never its insertion
+    // target or a new selection from the now-focused Atlas window.
+    const context = (phase.context ?? Promise.resolve<Capture>({})).then(
+      ({ app, page, bundleId, picture }): Capture => ({
+        ...(app && { app }),
+        ...(page && { page }),
+        ...(bundleId && { bundleId }),
+        picture: picture?.kind === "none" ? picture : { kind: "none", reason: "text_only" },
+      }),
+    );
+    this.cancelListening();
+    this.ports.capsule.pressOpen?.();
+    this.phase = {
+      kind: "point-ask",
+      typeId: id,
+      owner: phase.typing.owner,
+      app: null,
+      context,
+      timer: this.clock(POINT_ASK_MS),
+    };
+    this.syncKeys();
+    this.showPointAsk();
+  }
+
+  typeCancelled(id: string): void {
+    const phase = this.phase;
+    if (phase.kind === "point-ask" && "typeId" in phase && phase.typeId === id) this.close("fast");
+  }
+
   /** The user typed a prompt in the point-ask sheet and pressed Enter or Ask. */
-  pointSubmitted(text: string): void {
-    if (this.phase.kind !== "point-ask") return;
+  pointSubmitted(text: string, id?: string): void {
+    if (this.phase.kind !== "point-ask" || typeof text !== "string") return;
+    if ("typeId" in this.phase) {
+      if (this.phase.typeId !== id) return;
+      if (this.phase.owner !== this.ports.typingOwner()) return this.close("fast");
+      const refusal = this.ports.refusal();
+      if (refusal) {
+        this.phase.line = refusal.text;
+        this.showPointAsk();
+        return;
+      }
+    } else if (id !== undefined) return;
     const words = text.trim();
     if (!words) return;
     const { app, context } = this.phase;
@@ -395,7 +572,7 @@ export abstract class ComposeBase {
   /** The user pressed ✕ or Copy in the capsule. */
   closePressed(): void {
     if (this.phase.kind === "picking") this.close("fast");
-    else if (this.shown()) this.close();
+    else if (this.shown()) this.closeShown();
   }
 
   /** Copy what the user selected in the answer, or the whole answer as plain words. */
@@ -419,7 +596,8 @@ export abstract class ComposeBase {
   /** The user clicked Open in Approvals on the (click-only) card the answer shows. */
   openApprovalsPressed(card: string): void {
     if (this.phase.kind !== "answer" || this.phase.card?.id !== card) return;
-    this.close();
+    if (this.phase.card.computerGrant) this.phase.card.reviewing();
+    else this.close();
     this.ports.openApprovals(card);
   }
 
@@ -440,8 +618,8 @@ export abstract class ComposeBase {
    * the capsule goes, fast. Once. */
   doorPressed(): void {
     const phase = this.phase;
-    if (phase.kind !== "answer" || !phase.openable || phase.sessionId === null) return;
-    const session = phase.sessionId;
+    if (phase.kind !== "answer" || !phase.openable || phase.turn === null) return;
+    const session = phase.turn.session_id;
     this.close("fast");
     this.ports.openSession(session);
   }
@@ -462,9 +640,59 @@ export abstract class ComposeBase {
     this.ports.openSettings(act);
   }
 
+  protected releaseWindowReply(): void {
+    if (this.phase.kind !== "working" || this.phase.window?.kind !== "following") return;
+    this.phase.window.hand.drop("forget");
+    this.close("fast");
+  }
+
+  /** The window already submitted the ask. Never capture, resubmit or arm Tab for its reply. */
+  protected async windowReply(
+    working: Working,
+    hand: HandOver,
+    reply: Promise<WindowReply>,
+  ): Promise<void> {
+    working.going = true;
+    working.window = { kind: "following", hand };
+    this.showWorking(working);
+    const result = await within(reply, 5 * 60_000);
+    if (!this.currentRun(working)) return;
+    if (!result) hand.drop("forget");
+    if (!result || result.kind === "failed") {
+      this.failWith(NOTICES.failed);
+      return;
+    }
+    if (result.kind === "interrupted") return this.close();
+    if (result.kind === "done" || !result.text.trim())
+      return this.endWith({ kind: "done", words: null });
+    clearTimeout(working.timers.still);
+    clearTimeout(working.timers.heard);
+    working.held.stop();
+    this.phase = {
+      kind: "answer",
+      turn: null,
+      text: result.text,
+      insertable: false,
+      edit: undefined,
+      app: null,
+      timer: this.clock(readingMs(result.text)),
+      line: null,
+      context: Promise.resolve({}),
+      settled: false,
+      askMore: false,
+      openable: false,
+      instant: false,
+      sheet: {},
+      point: NO_POINT,
+    };
+    this.ports.capsule.cue("success");
+    this.syncKeys();
+    this.showAnswer();
+  }
+
   protected lost(working: Working): void {
-    if (this.phase !== working) return;
-    if (working.sessionId !== null) {
+    if (!this.currentRun(working)) return;
+    if (working.turn !== null) {
       working.held.stop();
       clearTimeout(working.timers.heard);
       clearTimeout(working.timers.still);

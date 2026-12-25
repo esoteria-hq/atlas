@@ -3,7 +3,7 @@ trial."""
 
 from typing import TYPE_CHECKING
 
-from atlas.harness import conversation_notes
+from atlas.harness import compose_instructions, conversation_notes
 from atlas.harness.browser_history import enabled, for_request
 from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_disclosure import apply_disclosures
@@ -36,14 +36,29 @@ def model_history(run: "RunContext") -> list[Message]:
 def model_request(run: "RunContext", *, grace: bool) -> ModelRequest:
     """Each call is the one before plus what happened since
     (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
+    history = model_history(run)
+    origin = run.tool_context.run
+    read_only = (
+        origin.trigger == "compose"
+        and not origin.subagent
+        and not (grace or run.answering or run.output_limited)
+        and bool(history)
+        and history[-1].role == "user"
+        and not history[-1].summary
+        and len(history[-1].pictures) == 1
+        and "Connected app on screen:" not in (history[-1].api_content or "")
+        and "Highlighted text" not in (history[-1].api_content or "")
+        and compose_instructions.window_question(history[-1].content)
+    )
     return ModelRequest(
         run.instructions,
-        model_history(run),
+        history,
         run.effort,
         RUN_ANSWER_TOKENS,
         run.tools,
         cache_scope=run.cache_scope or run.session_id,
         runs_own=True,
+        window_question=read_only,
         calls_allowed=not grace and not run.answering,
         recorded_tool_outputs=run.recorded_tool_outputs,
         reasoning_summary=run.reasoning_summary,

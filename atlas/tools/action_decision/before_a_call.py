@@ -9,6 +9,7 @@ from atlas.tools import (
     auto_review_gate,
     campaign_boundary,
     coding_job_folders,
+    compose_control,
     file_shares,
     mac_app_permission,
     research_authority,
@@ -33,6 +34,12 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     Auto Review card, the floor's, a Mac app's) and record a block; it never runs the call."""
     if reason := emergency_stop.refusal_message(context.database):
         return Refused.because(reason)
+    if name in compose_control.withheld(context):
+        return Refused.because(
+            "This press cannot use that computer. Ask the user to check Apps or Full-screen "
+            "control on this Mac, then press again on the window they want to use.",
+            category="switched_off",
+        )
     context, financial_read = research_authority.financial_read_context(name, parsed, context)
     if reason := campaign_boundary.refusal(name, parsed, context):
         return Refused.because(reason)

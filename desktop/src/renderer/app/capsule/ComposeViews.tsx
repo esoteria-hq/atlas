@@ -28,6 +28,8 @@ import {
 } from "./sheet-parts";
 import { useSheetWidth } from "./sheet-width";
 import type { Shown } from "./stage";
+import { hasSheet } from "../../../shared/capsule-place";
+import { WritingSheet } from "./Writing";
 
 type Answer = Extract<CapsuleView, { kind: "answer" }>;
 type Questions = Extract<CapsuleView, { kind: "questions" }>;
@@ -48,10 +50,21 @@ export function Sheet({ view }: { view: Shown }) {
           {...view}
         />
       );
+    case "writing":
+      return hasSheet(view) ? (
+        <SheetFrame
+          kind="writing"
+          key={`${view.id}:${view.stage}`}
+          widest={view.sheetWidest}
+          tallest={view.sheetTallest}
+        >
+          <WritingSheet view={view} />
+        </SheetFrame>
+      ) : null;
     case "questions":
       return <QuestionsView key={JSON.stringify(view.questions)} {...view} />;
     case "point-ask":
-      return <PointAskView key={view.thumbnail} {...view} />;
+      return <PointAskView key={"typeId" in view ? view.typeId : view.thumbnail} {...view} />;
     case "listening":
       return <>{view.under && <Held text={view.under} tallest={view.sheetTallest} />}</>;
     case "working":
@@ -137,7 +150,7 @@ function SheetFrame({
           ...(widest && { maxWidth: `${widest}px` }),
           ...(tallest && { maxHeight: `${tallest}px` }),
         }}
-        {...readingHandlers}
+        {...(kind !== "writing" && readingHandlers)}
       >
         {mirror && (
           <span className="sheet-mirror" data-line={measured} ref={mirror} aria-hidden="true" />
@@ -151,6 +164,8 @@ function SheetFrame({
 function AnswerView({
   text,
   insertable,
+  insertId,
+  replace,
   line,
   card,
   retry,
@@ -206,6 +221,7 @@ function AnswerView({
   };
   const waiting = card?.waiting && card.asked ? card : null;
   const openFull = Boolean(openable && (overflows || bigger));
+  const insertLabel = replace ? "Replace" : "Insert";
   const hasContext = Boolean(connect || insertable || retry || openFull);
   return (
     <SheetFrame
@@ -272,10 +288,13 @@ function AnswerView({
           {insertable && !connect && (
             <button
               type="button"
+              key={insertId}
               className="sheet-puts"
-              onClick={() => window.atlas.capsule.act({ kind: "insert" })}
+              onClick={() =>
+                window.atlas.capsule.act({ kind: "insert", ...(insertId && { id: insertId }) })
+              }
             >
-              <span>{app ? `Insert in ${app}` : "Insert"}</span>
+              <span>{app ? `${insertLabel} in ${app}` : insertLabel}</span>
               <Caps caps={["Tab"]} />
             </button>
           )}
@@ -515,28 +534,32 @@ function Question({
   );
 }
 
-function PointAskView({ label, thumbnail, line, sheetWidest, sheetTallest }: PointAsk) {
+function PointAskView(view: PointAsk) {
+  const { line, sheetWidest, sheetTallest } = view;
+  const id = "typeId" in view ? view.typeId : undefined;
   const [text, setText] = useState("");
   const trimmed = text.trim();
   const submit = () => {
     if (!trimmed) return;
-    window.atlas.capsule.act({ kind: "point-submit", text: trimmed });
+    window.atlas.capsule.act({ kind: "point-submit", text: trimmed, ...(id && { id }) });
   };
   return (
     <SheetFrame kind="point-ask" widest={sheetWidest} tallest={sheetTallest}>
-      <div className="sheet-point-head">
-        <span className="sheet-point-chip">
-          <img className="sheet-point-thumb" src={thumbnail} alt="" />
-          <span className="sheet-point-label">{label}</span>
-        </span>
-        <button
-          type="button"
-          className="sheet-point-repick"
-          onClick={() => window.atlas.capsule.act({ kind: "point-repick" })}
-        >
-          Pick again
-        </button>
-      </div>
+      {"thumbnail" in view && (
+        <div className="sheet-point-head">
+          <span className="sheet-point-chip">
+            <img className="sheet-point-thumb" src={view.thumbnail} alt="" />
+            <span className="sheet-point-label">{view.label}</span>
+          </span>
+          <button
+            type="button"
+            className="sheet-point-repick"
+            onClick={() => window.atlas.capsule.act({ kind: "point-repick" })}
+          >
+            Pick again
+          </button>
+        </div>
+      )}
       {line && <p className="sheet-line sheet-point-note">{line}</p>}
       <form
         onSubmit={(event) => {
@@ -548,14 +571,18 @@ function PointAskView({ label, thumbnail, line, sheetWidest, sheetTallest }: Poi
           type="text"
           autoFocus
           className="sheet-point-input"
-          aria-label="Ask Atlas about this selection"
-          placeholder="Ask Atlas about this…"
+          aria-label={id ? "Ask Atlas" : "Ask Atlas about this selection"}
+          placeholder={id ? "Ask Atlas…" : "Ask Atlas about this…"}
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
         <div className="sheet-foot sheet-foot-card">
           <span className="sheet-keys">
-            <CloseKey />
+            {id ? (
+              <CloseKey onClose={() => window.atlas.capsule.act({ kind: "type-cancel", id })} />
+            ) : (
+              <CloseKey />
+            )}
             <button
               type="submit"
               className="sheet-act"

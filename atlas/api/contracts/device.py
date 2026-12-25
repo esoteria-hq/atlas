@@ -3,7 +3,7 @@ result (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-ope
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from atlas.api.contracts.apple_mail import (
     MailAccountsParams,
@@ -17,6 +17,8 @@ from atlas.api.contracts.apple_mail import (
 )
 from atlas.api.contracts.code_tools import CodeDeviceMethod, CodeDeviceParams, CodeDeviceResult
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
+from atlas.api.contracts.device_refusals import DeviceRefusalCode as DeviceRefusalCode
+from atlas.api.contracts.device_refusals import known
 from atlas.api.contracts.drawn_pictures import DrawingMethod, DrawingParams, DrawingResult
 from atlas.api.contracts.imessage import (
     ImessageActivityParams,
@@ -706,34 +708,6 @@ class DeviceAnswer(BaseModel):
     result: DeviceResult
 
 
-# Why a Device didn't do an ask: the app (or a file's folder) isn't switched on there, the
-# computer doesn't allow Atlas into it, what was asked for isn't there or is locked, a file
-# changed since it was listed or is kept only in iCloud (reading it would download it), the ask
-# made no sense or named a method this Device doesn't know, or the app failed (its words say how);
-# a path where passwords and sign-ins are kept is off-limits whatever is asked, and a name already
-# taken where a file would go exists. Apps names the permission the computer withholds: Atlas may
-# not drive apps there (Accessibility) or see their windows (Screen Recording).
-type DeviceRefusalCode = Literal[
-    "switched_off",
-    "no_permission",
-    "not_found",
-    "locked",
-    "changed",
-    "not_downloaded",
-    "bad_request",
-    "off_limits",
-    "exists",
-    "failed",
-    "accessibility_denied",
-    "screen_recording_denied",
-    "lease_expired",
-    "user_aborted",
-    "atlas_window_blocked",
-    "secure_input",
-    "elevated_window",
-]
-
-
 class DeviceRefusal(BaseModel):
     """The Device didn't do the ask with this id; `message` says why in the user's words."""
 
@@ -741,7 +715,7 @@ class DeviceRefusal(BaseModel):
 
     type: Literal["refusal"]
     id: str
-    code: DeviceRefusalCode
+    code: Annotated[DeviceRefusalCode, BeforeValidator(known)]
     message: str
 
 

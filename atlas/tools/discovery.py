@@ -158,10 +158,14 @@ SLIM_BACKGROUND_CORE = frozenset(
 )
 # Compose keeps fast-lookup and voice tools eager, leaving heavy housekeeping tools in the
 # dynamic catalog where GetDynamicTools/CallDynamicTool reach them on demand.
-COMPOSE_ALWAYS_SENT = (CORE - {"UpdateMemory", "TodoWrite"}) | {
-    ASK_USER_QUESTION,
-    "GetUserVoice",
-}
+COMPOSE_ALWAYS_SENT = (
+    (CORE - {"UpdateMemory", "TodoWrite"})
+    | DRIVES_THE_USERS_COMPUTER
+    | {
+        ASK_USER_QUESTION,
+        "GetUserVoice",
+    }
+)
 SLIM_COMPOSE_SENT = (SLIM_BACKGROUND_CORE - {"UpdateMemory"}) | {
     ASK_USER_QUESTION,
     "GetUserVoice",

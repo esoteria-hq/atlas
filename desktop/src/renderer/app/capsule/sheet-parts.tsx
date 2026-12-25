@@ -74,14 +74,13 @@ export function DoorKey() {
   );
 }
 
-export function CloseKey() {
+export function CloseKey({
+  onClose = () => window.atlas.capsule.act({ kind: "close" }),
+}: {
+  onClose?: () => void;
+}) {
   return (
-    <button
-      type="button"
-      className="sheet-key"
-      aria-label="Close"
-      onClick={() => window.atlas.capsule.act({ kind: "close" })}
-    >
+    <button type="button" className="sheet-key" aria-label="Close" onClick={onClose}>
       <SheetMark name="close" />
     </button>
   );

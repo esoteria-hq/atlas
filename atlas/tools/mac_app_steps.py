@@ -4,6 +4,7 @@ tool's old name (`atlas.tool_names`) is read as its tool now. Apart from `mac_ap
 Review gate reads it without the device line."""
 
 import json
+import os
 from typing import Literal, cast
 
 from atlas.store import devices as stored_devices
@@ -119,3 +120,28 @@ def device_platform(context: ToolContext) -> Literal["macos", "windows", "linux"
         if device.id == device_id and device.platform in ("macos", "windows", "linux"):
             return device.platform
     return "macos"
+
+
+def click_needs_approval(name: str, context: ToolContext) -> str | None:
+    """Why a named click waits on the user's approval, whatever a review would say. A paired
+    request needs a decision per change; a single one waits only when switched on."""
+    call_id = context.run_state.tool_call_id
+    if (
+        name == "ClickInComputerApp"
+        and context.run.in_compose
+        and call_id.startswith("named_control_")
+        and (
+            call_id.startswith("named_control_pair_")
+            or os.getenv("ATLAS_VOICE_CONFIRM_NAMED_CLICKS") == "1"
+        )
+    ):
+        return "This voice click needs your approval. Check the app and control first."
+    return None
+
+
+def device_on_card(tool: str, context: ToolContext) -> str | None:
+    """The device a reviewed action's card names: a spoken click's own when none was reviewed."""
+    reviewed = context.action.reviewed_device_id
+    if context.run.in_compose and tool == "ClickInComputerApp":
+        return reviewed or pinned(context)
+    return reviewed

@@ -129,6 +129,29 @@ describe("the start tone's echo", () => {
     expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-70);
   });
 
+  it("keeps clear speech intact when the microphone hears no chime and has no echo cancellation", () => {
+    const heard = window();
+    heard.set(vowel(a, 380, db(-22), 175), at(80));
+    const input = pcm(heard);
+    const kept = withoutToneEcho(input, { echoCancelling: false });
+    expect(kept.slice(at(130), at(410))).toEqual(input.slice(at(130), at(410)));
+  });
+
+  it("keeps speech after a delayed chime while suppressing its two notes", () => {
+    const heard = window();
+    wholeTone(heard, 460);
+    const said = vowel(a, 300, db(-26), 175);
+    heard.set(said, at(850));
+    const kept = withoutToneEcho(pcm(heard), { echoCancelling: false });
+    // The late note has a brief attack. Measure the drop across the whole
+    // sound and the absolute level once the filters have settled.
+    const input = pcm(heard).slice(at(460), at(730));
+    expect(dbfs(kept.slice(at(490), at(730)))).toBeLessThan(-70);
+    expect(dbfs(kept.slice(at(460), at(730)))).toBeLessThan(dbfs(input) - 20);
+    expect(dbfs(kept.slice(at(560), at(730)))).toBeLessThan(-70);
+    expect(energy(kept, at(850), at(1150)) / energy(said)).toBeGreaterThan(KEPT);
+  });
+
   it("the whole tone with no echo cancelling comes out silent", () => {
     const heard = window();
     wholeTone(heard, 30);

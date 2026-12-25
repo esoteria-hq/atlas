@@ -3,10 +3,11 @@
 // follow-up takes priority over the front window; Tab delivers only to its captured destination.
 import {
   type ApprovalCard,
+  type ComposePicture,
   type MessageCompletePayload,
   type SessionEvent,
 } from "../../contract/generated";
-import { deliver, deliveredView } from "../dictate/deliver";
+import { insertDraft, draftOffer } from "./insert-draft";
 import type { GestureAction } from "../hotkeys";
 import { ANSWER_MS, capsuleSays, TAKE_MS } from "./atlas-window";
 import { Listening, type MicEvent, NOTICES as LISTENING_NOTICES } from "../listening";
@@ -14,15 +15,13 @@ import type { Bounds } from "./capture-ring";
 import { type Capture, screenOf } from "./context";
 import { onlyTheName, isNeverLookCapture } from "./never-look";
 import { seenOf } from "./seen";
-import { biggerOf, openableOf, toTypeOf, visualOf } from "./engine-fields";
+import { biggerOf, openableOf, visualOf } from "./engine-fields";
 import { answeredDetail, pressedDetail, windowDetail } from "./beat-detail";
 export type { Capture } from "./context";
 import { cardTakes, decides } from "./card-words";
-import { DraftedCard, draftedLine, stillWaiting } from "./drafted-card";
-import { plainText } from "../../shared/plain-text";
+import { decisionLine, DraftedCard, draftedLine, stillWaiting } from "./drafted-card";
 import { within } from "../within";
 import type { PointedTarget, PressOutcome } from "../../preload/bridge";
-import { HeldLine, shownLine } from "../../shared/status-line";
 import { CANT_SEE, CARD_MS, lookingAt, QUESTIONS_MS, readingMs } from "./capsule-words";
 import { ComposeBase } from "./controller-base";
 import { PressTime } from "./press-time";
@@ -33,7 +32,6 @@ export type { Bounds };
 
 import {
   type Answer,
-  HEARD_MS,
   NO_POINT,
   NOTICES,
   pointedOf,
@@ -56,16 +54,19 @@ export class ComposeController extends ComposeBase {
   private toldCantSee = false;
   private releasedAt: number | undefined;
   private readonly pressTime = new PressTime();
+  /** A photograph is current only for the press that captured it, never a retained refinement. */
+  private readonly freshPictures = new WeakMap<NonNullable<Capture["picture"]>, ComposePicture>();
   private readonly selectionStarted = new WeakSet<Promise<Capture>>();
 
   constructor(ports: ComposePorts, pointPicker?: PointPickerPort) {
     super(ports, pointPicker);
     this.listening = new Listening({
+      ...(ports.writing && { mode: "ask" as const }),
       helper: ports.helper,
       capsule: {
         show: (view) => this.showListening(view),
         pressed: (at) => ports.capsule.pressed?.(at),
-        pressOpen: () => ports.capsule.pressOpen?.(),
+        pressOpen: () => ports.capsule.pressOpen?.("compose"),
         frontWindow: (window) => ports.capsule.frontWindow?.(window),
         get soundsOn() {
           return ports.capsule.soundsOn;
@@ -77,6 +78,7 @@ export class ComposeController extends ComposeBase {
         dropMic: (takeId) => ports.capsule.dropMic(takeId),
       },
       openVoice: ports.openVoice,
+      requireFinal: true,
       escape: {
         arm: (onEscape) => {
           this.listeningEscape = () => {
@@ -101,7 +103,10 @@ export class ComposeController extends ComposeBase {
         this.letGo();
         this.captureSelectionAtRelease();
         const pointed = this.phase.kind === "listening" ? this.phase.pointed : undefined;
-        this.ports.capsule.show(thinking(heard, pointed));
+        this.ports.capsule.show({
+          ...thinking(heard, pointed),
+          ...(this.ports.writing && { mode: "ask" as const }),
+        });
       },
       prepared: (app) => this.captureAtPress(app),
       heard: async (text, app) => {
@@ -135,7 +140,7 @@ export class ComposeController extends ComposeBase {
     this.clearStood();
     this.listening.cancel();
     if (this.phase.kind === "working") this.stop(this.phase);
-    else this.close();
+    else this.closeShown();
   }
 
   /** Closing a streaming answer cancels the in-flight run cleanly. */
@@ -170,6 +175,7 @@ export class ComposeController extends ComposeBase {
   /** A verify-only finished press. An expected app must be in front before capture; without
    * one, Atlas's page takes the words. The physical key and microphone are not driven. */
   async said(words: string, expectedApp?: string): Promise<PressOutcome> {
+    this.releaseWindowReply();
     if (this.listening.busy || this.phase.kind === "working")
       return { went: "nothing", notice: NOTICES.busy };
     if (expectedApp !== undefined) {
@@ -183,7 +189,7 @@ export class ComposeController extends ComposeBase {
     }
     this.pressTime.start();
     this.releasedAt = Date.now();
-    this.ports.capsule.pressOpen?.();
+    this.ports.capsule.pressOpen?.("compose");
     const refusal = this.ports.refusal();
     if (refusal) return this.failWith(refusal.text, refusal.act);
     this.latch(expectedApp === undefined && this.ports.atlasWindow.takesKey());
@@ -192,6 +198,7 @@ export class ComposeController extends ComposeBase {
   }
 
   private press(keyAt?: number): void {
+    this.releaseWindowReply();
     if (this.listening.busy) {
       this.ports.resetGesture();
       return;
@@ -219,6 +226,7 @@ export class ComposeController extends ComposeBase {
   }
 
   private latch(atlasInFront: boolean): void {
+    this.bindRequest();
     let stood = this.shown();
     if (atlasInFront && stood?.kind === "answer" && !stood.card?.view.waiting) {
       this.leave(stood);
@@ -246,6 +254,7 @@ export class ComposeController extends ComposeBase {
   }
 
   private hear(text: string, app: string | null): Promise<PressOutcome> {
+    if (!this.sameRequest()) return Promise.resolve(STOPPED);
     const phase = this.phase;
     if (phase.kind === "listening" && phase.over)
       return this.onCard(phase.over, text, app, phase.context, phase.saidTo);
@@ -279,11 +288,14 @@ export class ComposeController extends ComposeBase {
           capture.picture.bounds
         )
           this.ports.ring.show(capture.picture.bounds);
+        if (capture.picture?.kind === "image")
+          this.freshPictures.set(capture.picture, capture.picture.image);
         return capture;
       })
       .catch((): Capture => ({}))
       .then((capture) =>
         kept &&
+        !this.ports.writing &&
         !isNeverLookCapture(capture) &&
         capture.picture?.kind !== "image" &&
         !capture.targets?.insert
@@ -321,54 +333,6 @@ export class ComposeController extends ComposeBase {
     phase.context = nextContext;
   }
 
-  private working({
-    app,
-    context,
-    heard = null,
-    pointed,
-  }: Pick<Working, "app" | "context"> & {
-    heard?: string | null;
-    pointed?: PointedTarget;
-  }): Working {
-    const working: Working = {
-      kind: "working",
-      line: null,
-      held: new HeldLine(null, (line) => {
-        if (this.phase !== working) return;
-        working.line = line === null ? null : shownLine(line);
-        if (working.streamed.length > 0) return;
-        const wait = working.heard.until - Date.now();
-        clearTimeout(working.timers.heard);
-        if (working.line !== null && working.heard.text && wait > 0)
-          working.timers.heard = setTimeout(() => {
-            if (this.phase === working) this.showWorking(working);
-          }, wait);
-        else this.showWorking(working);
-      }),
-      timers: {},
-      heard: { text: heard?.trim() || null, until: Date.now() + HEARD_MS },
-      going: false,
-      app,
-      sessionId: null,
-      early: [],
-      stopRequested: false,
-      questions: [],
-      drafted: [],
-      stopHearing: () => undefined,
-      context,
-      follow: false,
-      hasTarget: false,
-      seen: { state: "none" },
-      streamed: "",
-      streamedAny: false,
-      point: pointed ? { kind: "pointed", target: pointed } : NO_POINT,
-    };
-    this.phase = working;
-    this.syncKeys();
-    this.ports.capsule.show(thinking(working.heard.text, pointed));
-    return working;
-  }
-
   private async run({
     text,
     app,
@@ -385,20 +349,22 @@ export class ComposeController extends ComposeBase {
     pointed?: PointedTarget;
   }): Promise<PressOutcome> {
     this.reading = false;
+    if (!this.sameRequest()) return STOPPED;
     if (!inAtlas && asksWhatNeedsMe(text)) return this.whatNeedsMe(app);
     const working = this.working({ app, context, heard: text, ...(pointed && { pointed }) });
     working.follow = follow;
     const workingAt = Date.now();
+    if (inAtlas) this.ports.capsule.dockReply?.();
     const there = inAtlas ? await this.toAtlasWindow(working, text) : null;
     if (there) return there;
-    if (this.phase !== working) return STOPPED;
+    if (!this.currentRun(working)) return STOPPED;
     const stopLost = this.ports.engine.onLost(() => this.lost(working));
     working.stopHearing = stopLost;
     const raw = await (inAtlas
       ? this.ports.helper.captureScreen(app).catch((): Capture => ({}))
       : context);
     const capture = onlyTheName({ ...raw, ...(raw.page && { page: { ...raw.page } }) });
-    if (this.phase !== working) return STOPPED;
+    if (!this.currentRun(working)) return STOPPED;
     working.app = capture.app ?? app;
     const selectionAlreadyStarted = !inAtlas && this.selectionStarted.has(context);
     const selectionTarget = capture.targets?.selection ?? capture.targets?.insert;
@@ -407,10 +373,22 @@ export class ComposeController extends ComposeBase {
         .captureSelection(selectionTarget)
         .catch(() => undefined);
       if (selection !== undefined) capture.page = { ...capture.page, selection };
-      if (this.phase !== working) return STOPPED;
+      if (!this.currentRun(working)) return STOPPED;
     }
+    const picture = capture.picture;
+    const fresh = picture?.kind === "image" && this.freshPictures.get(picture) === picture.image;
+    if (picture) this.freshPictures.delete(picture);
+    const atPress = !inAtlas && !pointed && fresh;
+    const frontWindow =
+      atPress && (this.ports.platform ?? process.platform) === "darwin"
+        ? picture.frontWindow
+        : undefined;
     working.context = Promise.resolve(capture);
-    working.hasTarget = capture.targets?.insert !== undefined;
+    working.destination = !capture.targets?.insert
+      ? "none"
+      : capture.page?.selection
+        ? "replace"
+        : "insert";
     if (
       capture.picture?.kind === "none" &&
       capture.picture.reason === "screen_recording_denied" &&
@@ -436,20 +414,17 @@ export class ComposeController extends ComposeBase {
         if (this.phase === working) this.showWorking(working);
       }, wait);
     } else this.showWorking(working);
-    const stopEvents = this.ports.engine.onEvent((event) => this.event(working, event));
-    working.stopHearing = () => {
-      stopLost();
-      stopEvents();
-    };
-    let sessionId: string;
+    this.followSession(working, stopLost);
+    let accepted;
     try {
-      sessionId = await this.ports.engine.submit(text, screenOf(capture));
+      accepted = await this.ports.engine.submit(text, screenOf(capture), atPress, frontWindow);
     } catch (error) {
-      if (this.phase !== working) return STOPPED;
+      if (!this.currentRun(working)) return STOPPED;
       working.stopHearing();
       return this.failWith(refused(error));
     }
-    working.sessionId = sessionId;
+    const { session_id: sessionId, latest_seq: through } = accepted;
+    working.turn = accepted;
     if (working.stopRequested) {
       this.ports.engine.interrupt(sessionId);
       return STOPPED;
@@ -471,30 +446,34 @@ export class ComposeController extends ComposeBase {
     );
     this.ports.beat("compose.working", sessionId, "", workingAt);
     this.ports.beat("compose.sent", sessionId);
-    for (const event of working.early.splice(0)) this.event(working, event);
+    // A late event from an earlier press can have the same session id.
+    for (const event of working.early.splice(0)) {
+      if (event.seq > through) this.event(working, event);
+    }
     return { went: "press" };
   }
 
   private async toAtlasWindow(working: Working, words: string): Promise<PressOutcome | null> {
     const handOver = this.ports.atlasWindow.hand(words, TAKE_MS);
-    working.dropWords = () => {
-      handOver.drop();
-      this.ports.capsule.cue("cancel");
-      this.endWith({ kind: "hidden" });
-    };
+    working.window = { kind: "routing", hand: handOver };
     const taken = await within(
       handOver.taken.then(() => true),
       TAKE_MS,
     );
-    if (this.phase !== working) return STOPPED;
+    if (!this.currentRun(working)) return STOPPED;
     if (!taken) {
-      delete working.dropWords;
+      delete working.window;
       handOver.drop();
       return null;
     }
     const outcome = await within(handOver.outcome, ANSWER_MS);
-    if (this.phase !== working) return STOPPED;
-    delete working.dropWords;
+    if (!this.currentRun(working)) return STOPPED;
+    if (outcome?.kind === "following") {
+      this.pressTime.beatPressed(this.ports.beat, null, windowDetail(outcome.sent.kind));
+      void this.windowReply(working, handOver, outcome.reply);
+      return { went: "window", outcome: outcome.sent, following: true, notice: null };
+    }
+    delete working.window;
     if (!outcome) {
       handOver.drop();
       return this.failWith(NOTICES.failed);
@@ -519,12 +498,13 @@ export class ComposeController extends ComposeBase {
     over.timer.cancel();
     clearTimeout(over.tabTimer);
     const reading = this.working({ app, context });
-    const act = card ? await this.readAct(text, card.view.yes) : null;
-    if (this.phase !== reading || reading.stopRequested) {
+    const act = card && !card.interruption ? await this.readAct(text, card.view.yes) : null;
+    if (!this.currentRun(reading) || reading.stopRequested) {
       card?.stop();
       if (this.phase === reading) this.close();
       return STOPPED;
     }
+    if (this.showInterruption(over)) return STOPPED;
     if (card?.confirming && act?.verb !== "approve") {
       this.phase = { ...over, timer: this.clock(CARD_MS) };
       this.syncKeys();
@@ -546,13 +526,29 @@ export class ComposeController extends ComposeBase {
     return { went: "card", card: card.view };
   }
 
+  private followSession(working: Working, stopLost: () => void): void {
+    const stopEvents = this.ports.engine.onEvent(
+      (event) => this.event(working, event),
+      (session) => {
+        if (this.phase !== working || working.turn?.session_id !== session) return undefined;
+        // Missing updates can include a withdrawal. Only the durable snapshot can restore a card.
+        working.drafted = [];
+        return working.turn.message_id;
+      },
+    );
+    working.stopHearing = () => {
+      stopLost();
+      stopEvents();
+    };
+  }
+
   private event(working: Working, event: SessionEvent): void {
-    if (this.phase !== working) return;
-    if (working.sessionId === null) {
+    if (!this.currentRun(working)) return;
+    if (working.turn === null) {
       working.early.push(event);
       return;
     }
-    if (event.session_id !== working.sessionId) return;
+    if (event.session_id !== working.turn.session_id) return;
     const outcome = takeEvent(working, event);
     if (outcome?.kind === "complete") this.finish(working, outcome.payload);
     else if (outcome?.kind === "show") this.showWorking(working);
@@ -563,7 +559,7 @@ export class ComposeController extends ComposeBase {
     clearTimeout(working.timers.heard);
     this.ports.beat(
       "compose.answered",
-      working.sessionId,
+      working.turn?.session_id ?? null,
       answeredDetail({
         status: done.status,
         shown: working.questions.length
@@ -605,13 +601,6 @@ export class ComposeController extends ComposeBase {
       return;
     }
     const text = proposed ? "" : done.text.trim();
-    const insertable =
-      text !== "" &&
-      working.connect === undefined &&
-      !done.acted &&
-      !done.checked_in &&
-      working.hasTarget &&
-      toTypeOf(done) !== false;
     const first = this.ports.atlasWindow.inFront() ? undefined : waiting[0];
     const timer = this.clock(first ? CARD_MS : readingMs(text || (line ?? "")));
     const connect = working.connect && { name: working.connect.name, why: working.connect.why };
@@ -619,16 +608,16 @@ export class ComposeController extends ComposeBase {
     const instant = working.streamedAny && text.length > 0;
     const answer: Answer = {
       kind: "answer",
-      sessionId: working.sessionId,
+      turn: working.turn,
       text,
-      insertable,
+      ...draftOffer(this.ports, working, done, text, this.requestOwner),
       app: working.app,
       timer,
-      line,
+      line: decisionLine(first, line),
       context: working.context,
       settled: false,
       askMore: false,
-      openable: openableOf(done) && working.sessionId !== null,
+      openable: openableOf(done) && working.turn !== null,
       instant,
       sheet: {
         ...(visual && { visual: { content: visual, bigger: biggerOf(done) } }),
@@ -654,18 +643,19 @@ export class ComposeController extends ComposeBase {
     try {
       card = first?.cardId ? await this.ports.engine.card?.(first.cardId) : null;
     } catch (error) {
-      if (this.phase !== working) return STOPPED;
+      if (!this.currentRun(working)) return STOPPED;
       return this.failWith(refused(error));
     }
-    if (this.phase !== working) return STOPPED;
+    if (!this.currentRun(working)) return STOPPED;
     this.ports.capsule.cue("success");
     const text = card ? "" : needsText(first);
     const timer = this.clock(card ? CARD_MS : readingMs(`${head} ${text}`));
     const answer: Answer = {
       kind: "answer",
-      sessionId: null,
+      turn: null,
       text,
       insertable: false,
+      edit: undefined,
       app,
       timer,
       line: head,
@@ -685,22 +675,46 @@ export class ComposeController extends ComposeBase {
   }
 
   private draftedCard(card: ApprovalCard, asked: boolean): DraftedCard {
-    const drafted = new DraftedCard(
+    const drafted: DraftedCard = new DraftedCard(
       card,
       {
         decide: (id, decision, by, revision, spoken) =>
           this.ports.engine.decide(id, decision, by, revision, spoken),
         revise: (id, words, revision) => this.ports.engine.revise(id, words, revision),
         value: (id, figure) => this.ports.engine.value(id, figure),
-        onChange: (listener) => this.ports.engine.onCardChange(listener),
+        onChange: (listener) =>
+          this.ports.engine.onCardChange(listener, asked ? card : undefined, () =>
+            drafted.unverified(),
+          ),
         ...(this.ports.engine.onReach && { onReach: this.ports.engine.onReach }),
         show: () => this.showAnswer(),
         cue: (kind) => this.ports.capsule.cue(kind),
         settled: (words) => {
           const phase = this.phase;
           if (phase.kind !== "answer" || phase.card !== drafted) return;
+          if (this.showInterruption(phase)) return;
           phase.timer.cancel();
           phase.timer = this.clock(readingMs(words));
+          this.syncKeys();
+        },
+        granted: (session) => {
+          const phase = this.phase;
+          if (
+            phase.kind !== "answer" ||
+            phase.card !== drafted ||
+            phase.turn?.session_id !== session
+          )
+            return;
+          this.leave(phase);
+          this.reading = false;
+          const working = this.working({ app: phase.app, context: phase.context });
+          working.turn = phase.turn;
+          working.going = true;
+          this.followSession(
+            working,
+            this.ports.engine.onLost(() => this.lost(working)),
+          );
+          this.showWorking(working);
         },
         left: () => {
           const phase = this.phase;
@@ -713,24 +727,33 @@ export class ComposeController extends ComposeBase {
     return drafted;
   }
 
-  private stop(working: Working): void {
-    if (working.dropWords) working.dropWords();
-    else {
-      working.stopRequested = true;
-      if (working.sessionId !== null) this.ports.engine.interrupt(working.sessionId);
+  private stop(phase: Working | Answer): void {
+    if (phase.kind === "answer") {
+      if (phase.turn && phase.card?.computerGrant) {
+        this.ports.engine.interrupt(phase.turn.session_id, phase.turn.message_id);
+        this.ports.capsule.cue("cancel");
+      }
+      this.close("fast");
+      return;
+    }
+    if (phase.window) {
+      phase.window.hand.drop();
+      this.ports.capsule.cue("cancel");
+      this.endWith({ kind: "hidden" });
+    } else {
+      phase.stopRequested = true;
+      if (phase.turn !== null) this.ports.engine.interrupt(phase.turn.session_id);
       this.ports.capsule.cue("cancel");
       this.close();
     }
   }
 
   /** Clicked Insert on an insertable answer: same delivery as Tab. */
-  insertPressed(): void {
-    void this.insert();
+  insertPressed(id?: string): void {
+    if (this.phase.kind === "answer" && this.phase.edit?.id === id) void this.insert();
   }
 
-  /**
-   * Tab: the answer typed where the user was, or left on the clipboard. Disarmed before anything is
-   * awaited, so a held Tab the system repeats finds nothing to do. */
+  /** Disarm before awaiting the capture so a held Tab can accept the draft only once. */
   protected async insert(): Promise<void> {
     const phase = this.phase;
     if (phase.kind !== "answer" || !phase.insertable) return;
@@ -741,32 +764,22 @@ export class ComposeController extends ComposeBase {
     if (this.phase !== phase) return;
     this.close();
     const idle = this.phase;
-    const delivery = await deliver({
-      text: plainText(phase.text),
-      appAtStart: phase.app,
-      helper: this.ports.helper,
-      clipboard: this.ports.clipboard,
-      paste: this.ports.pasteKey,
-      target: capture.targets?.insert ?? null,
-      active: () => this.phase === idle,
-    });
-    if (this.phase !== idle || !delivery) return;
-    if (delivery.outcome === null) {
-      this.phase = {
-        ...phase,
-        timer: this.clock(readingMs(phase.text)),
-        insertable: false,
-        line: delivery.notice ?? null,
-      };
-      this.syncKeys();
-      this.ports.capsule.cue("error");
-      this.showAnswer();
-      return;
-    }
-    const where = phase.app ? ` in ${phase.app}` : "";
-    this.ports.beat("compose.typed", phase.sessionId, `${delivery.outcome}${where}`);
-    this.ports.capsule.cue(delivery.outcome === "left_on_clipboard" ? "clipboard" : "success");
-    this.ports.capsule.show(deliveredView(delivery, this.ports.pasteKey));
+    const notice = await insertDraft(
+      this.ports,
+      phase,
+      capture.targets?.insert ?? null,
+      () => this.phase === idle,
+    );
+    if (this.phase !== idle || notice === null) return;
+    this.phase = {
+      ...phase,
+      timer: this.clock(readingMs(phase.text)),
+      insertable: false,
+      line: notice,
+    };
+    this.syncKeys();
+    this.ports.capsule.cue("error");
+    this.showAnswer();
   }
 
   protected escapePressed(): void {
@@ -774,6 +787,7 @@ export class ComposeController extends ComposeBase {
     else if (this.phase.kind === "working") this.stop(this.phase);
     else if (this.phase.kind === "answer" && this.phase.card?.confirming)
       this.phase.card.dropConfirm();
+    else if (this.phase.kind === "answer" && this.phase.card?.computerGrant) this.stop(this.phase);
     else this.close("fast");
   }
 }

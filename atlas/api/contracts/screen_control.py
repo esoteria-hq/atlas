@@ -170,6 +170,10 @@ class ScreenClickParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    tell_unconfirmed: bool | None = Field(
+        default=None,
+        description="Answer `unconfirmed`, not `failed`, when it may have been done anyway.",
+    )
     lease_id: Annotated[str, Field(min_length=1)]
     observation_id: Annotated[str, Field(min_length=1)]
     x: float
@@ -183,6 +187,10 @@ class ScreenDragParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    tell_unconfirmed: bool | None = Field(
+        default=None,
+        description="Answer `unconfirmed`, not `failed`, when it may have been done anyway.",
+    )
     lease_id: Annotated[str, Field(min_length=1)]
     observation_id: Annotated[str, Field(min_length=1)]
     start: ScreenPoint
@@ -219,6 +227,10 @@ class ScreenKeyParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    tell_unconfirmed: bool | None = Field(
+        default=None,
+        description="Answer `unconfirmed`, not `failed`, when it may have been done anyway.",
+    )
     lease_id: Annotated[str, Field(min_length=1)]
     observation_id: Annotated[str, Field(min_length=1)]
     key: Annotated[str, Field(min_length=1)]
@@ -229,6 +241,10 @@ class ScreenTypeParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    tell_unconfirmed: bool | None = Field(
+        default=None,
+        description="Answer `unconfirmed`, not `failed`, when it may have been done anyway.",
+    )
     lease_id: Annotated[str, Field(min_length=1)]
     observation_id: Annotated[str, Field(min_length=1)]
     text: Annotated[str, Field(min_length=1, max_length=20_000)]

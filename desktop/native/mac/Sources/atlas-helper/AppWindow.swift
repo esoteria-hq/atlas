@@ -51,6 +51,16 @@ struct AppWindow {
         return fields
     }
 
+    // A spoken control may wait on a permission card. Never bring a different app
+    // or an unfocused window back to the front to finish that press.
+    func requireFront(_ pid: pid_t) throws {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+            let focused = Accessibility.element(Accessibility.application(pid), kAXFocusedWindowAttribute),
+            CFEqual(element, focused),
+            WindowPicture.windowNumber(pid: pid, frame: frame, requireUnique: true) == number
+        else { throw Refusal("snapshot_expired") }
+    }
+
     /// The app's windows Accessibility can see and the window server shows, the focused one first.
     /// A minimized window or one on another Space has no on-screen number and is left out.
     static func all(pid: pid_t) -> [AppWindow] {

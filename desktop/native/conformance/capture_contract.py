@@ -44,6 +44,12 @@ def is_capture(reply: dict[str, Any]) -> bool:
         return False
     if ("image" in reply) == ("no_image" in reply):
         return False
+    if "window_id" in reply and (
+        "image" not in reply
+        or type(reply["window_id"]) is not int
+        or not 0 < reply["window_id"] <= 0xFFFF_FFFF
+    ):
+        return False
     if "no_image" in reply:
         if reply["no_image"] in ("private_window", "unchecked_browser") and any(
             name in reply for name in ("title", "url", "selection", "target", "selection_target")

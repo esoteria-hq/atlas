@@ -4,7 +4,7 @@ import Foundation
 enum AppCommands {
     static let names: Set<String> = [
         "app-list", "app-resolve", "app-state", "app-screenshot", "app-focus", "app-click", "app-drag",
-        "app-move", "app-scroll", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
+        "app-move", "app-scroll", "app-scroll-front", "app-key", "app-type", "app-set-value", "app-action", "app-wait",
     ]
     static let longestWait = 3000
     private static let longestText = 20000
@@ -53,7 +53,9 @@ enum AppCommands {
         }
         switch cmd {
         case "app-state":
-            return try AppState.read(pid: pid, window: window, menus: try fields.flag("menus"))
+            return try AppState.read(
+                pid: pid, window: window, menus: try fields.flag("menus"),
+                frontOnly: try fields.flag("front_only"))
         case "app-screenshot": return try AppScreenshot.take(pid: pid, window: window)
         case "app-focus": return try AppWindow.focus(pid: pid, id: window)
         case "app-click":
@@ -61,21 +63,28 @@ enum AppCommands {
             guard (1...3).contains(clicks) else { throw Refusal("bad_request") }
             return try AppInput.click(
                 pid: pid, window: window, aim: try fields.aim(), button: try fields.button(),
-                clicks: clicks)
+                clicks: clicks, frontOnly: try fields.flag("front_only"))
         case "app-drag":
             return try AppPointer.drag(
                 pid: pid, window: window, from: try fields.point("from"),
                 to: try fields.point("to"), button: try fields.button())
         case "app-move": return try AppPointer.move(pid: pid, window: window, aim: try fields.aim())
-        case "app-scroll":
+        case "app-scroll", "app-scroll-front":
             guard let direction = ScrollDirection(rawValue: try fields.string("direction")) else {
                 throw Refusal("bad_request")
             }
             let amount = try fields.optionalInt("amount") ?? 3
             guard (1...50).contains(amount) else { throw Refusal("bad_request") }
+            let frontOnly = try fields.flag("front_only")
+            guard frontOnly == (cmd == "app-scroll-front") else { throw Refusal("bad_request") }
+            if frontOnly {
+                guard window != nil, fields.has("element"),
+                    let expected = try fields.optionalString("expected_bundle_id"), !expected.isEmpty
+                else { throw Refusal("bad_request") }
+            }
             return try AppPointer.scroll(
                 pid: pid, window: window, aim: try fields.aim(), direction: direction,
-                amount: amount)
+                amount: amount, frontOnly: frontOnly)
         case "app-key":
             guard let combo = KeyCombo.parse(try fields.string("key")) else {
                 throw Refusal("unknown_key")
@@ -90,7 +99,7 @@ enum AppCommands {
             return try AppInput.setValue(pid: pid, aim: try fields.elementAim(), value: try fields.value())
         case "app-action":
             return try AppInput.action(
-                pid: pid, aim: try fields.elementAim(), action: try fields.string("action"))
+                pid: pid, window: window, aim: try fields.elementAim(), action: try fields.string("action"))
         default: return failure("unknown_command")
         }
     }

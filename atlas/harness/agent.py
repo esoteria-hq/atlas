@@ -377,6 +377,7 @@ class Agent:
         surface: Surface | None = None,
         input_kind: task_directions.InputKind = "typed",
         chat_options: ChatOptions | None = None,
+        bind_press: abc.Callable[[str], None] | None = None,
     ) -> Run:
         """Store authenticated instructions and admit durable work; resumption preserves steps and
         narrowed children share root scope and cost tracking. `input_kind`: typed or spoken, kept so
@@ -437,6 +438,8 @@ class Agent:
             return self._not_started(task, why, message_id, control)
         if parent_id is None:
             self._first_pictures.pop(task.id, None)
+        if bind_press is not None:
+            bind_press(task.id)
         pinned = (prompt, tools, catalog, refreshed)
         stream: AsyncIterator[RunEvent] = self._turns(
             task, control, pinned, zone, (message_id, pictures), answer_filter, model, resolved
@@ -475,12 +478,8 @@ class Agent:
         speaks = tools_reg.SEND_TO_USER in offered and task.parent_id is None
         quiet = speaks or task.trigger == "compose"
         track = quiet or task.parent_id is not None
-        names_files = (
-            self._tool_answers is None
-            and task.trigger == "chat"
-            and not speaks
-            and "PublishFile" in offered
-        )
+        chat = task.trigger == "chat" and not speaks
+        names_files = self._tool_answers is None and chat and "PublishFile" in offered
         observed = self.status_lines.observe_stream(task, stream_in) if track else stream_in
         visible = self._task_events(task, observed, control, model, names_files=names_files)
         stream = self.status_lines.settle_stream(task, visible) if track else visible

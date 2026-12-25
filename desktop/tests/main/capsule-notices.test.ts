@@ -14,6 +14,7 @@ describe("the capsule's errors", () => {
   it("says each in the spec's words", () => {
     expect(NOTICES).toEqual({
       secureInput: "Not while a password field is active.",
+      uncheckedInput: "Couldn't check this field. Try again.",
       serverDown: "Atlas can't be reached.",
       speechDown: "Speech is down. Try again in a moment.",
       speechUnsupported: "Add a Deepgram key in Voice settings.",

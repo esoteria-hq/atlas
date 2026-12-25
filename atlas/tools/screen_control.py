@@ -1,9 +1,9 @@
 """Foreground full-desktop screen-control tools (`toolsets.DRIVES_THE_USERS_SCREEN`): view the
 active display (`LookAtComputerScreen`) and drive system UI (Spotlight, menu bar extras, OS
 dialogs, cross-app drags, full keyboard shortcuts) over the device line once the user has enabled
-Full-screen control and approved a per-task foreground lease in chat.
+Full-screen control and approved a per-task foreground lease.
 
-Offered ONLY to the `userComputerUse` Subagent when `mac_screen_control` is switched on. Every
+Offered to a pinned Compose press and the userComputerUse Subagent when enabled. Every
 action requires an active approved lease and a fresh `observation_id` from `LookAtComputerScreen`,
 whose screenshot runs through the side vision call so raw pixels never enter chat history."""
 
@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from atlas import files_computer
 from atlas.pictures import Picture
 from atlas.store import tasks
+from atlas.tools import compose_control
 from atlas.tools.arguments import text
 from atlas.tools.on_the_mac import ask_mac, on_mac
 from atlas.tools.registry import (
@@ -32,7 +33,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
-from atlas.tools.screen_lease import ABORTED_REFUSAL, SCREEN_CONTROL_CONNECTOR
+from atlas.tools.screen_lease import ABORTED_REFUSAL, SCREEN_CONTROL_CONNECTOR, unseen_target
 from atlas.tools.services import DeviceAnswer, ScreenLeaseInfo
 from atlas.tools.status_line import on_your
 from atlas.tools.untrusted import FROM_OTHERS
@@ -47,7 +48,7 @@ STALE_OBSERVATION = (
 )
 NO_ACTIVE_LEASE = (
     "No active foreground screen-control lease is held for this task. Request screen control in "
-    "a user-initiated chat before acting."
+    "a user-initiated chat or a live Compose press before acting."
 )
 _SCREEN_PICTURE = (
     "This is the user's active full display ({width}×{height} screen coordinates, origin "
@@ -173,6 +174,14 @@ def _lease_for(context: ToolContext) -> tuple[str, ScreenLeaseInfo] | str:
     lease = leases.active_for_task(root_id)
     if lease is None:
         return tool_error(NO_ACTIVE_LEASE, code="lease_expired")
+    if context.run.in_compose:
+        device = compose_control.desktop(context)
+        if (
+            device is None
+            or device.device_id != lease.device_id
+            or SCREEN_CONTROL_CONNECTOR not in device.connectors
+        ):
+            return tool_error("This press can no longer use that screen.")
     return root_id, lease
 
 
@@ -184,7 +193,11 @@ def _check_observation(
     if not observation_id:
         return tool_error(STALE_OBSERVATION, code="stale_observation")
     if context.services.devices.screen_leases.is_observation_fresh(
-        root_id, lease.lease_id, observation_id, max_age_s=OBSERVATION_MAX_AGE_S
+        root_id,
+        lease.lease_id,
+        observation_id,
+        max_age_s=OBSERVATION_MAX_AGE_S,
+        consume=context.run.in_compose,
     ):
         return None
     return tool_error(STALE_OBSERVATION, code="stale_observation")
@@ -211,9 +224,17 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
             return checked_lease
         root_id, lease = checked_lease
         if spec.needs_observation:
-            obs_id = str(params.get("observation_id") or "")
-            if stale := _check_observation(root_id, lease, obs_id, context):
-                return stale
+            reason = unseen_target(spec.name, args, lease)
+            refusal = (
+                tool_error(reason, code="unseen_target")
+                if reason
+                else _check_observation(root_id, lease, str(params["observation_id"]), context)
+            )
+            if refusal:
+                return refusal
+        capture = (
+            lease.begin_capture(context.clock().timestamp()) if not spec.needs_observation else None
+        )
         params["lease_id"] = lease.lease_id
         reply = await ask_mac(
             context,
@@ -230,8 +251,8 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
                     lease.device_id, lease.lease_id, "user_aborted"
                 )
             return reply
-        if spec.name == "LookAtComputerScreen":
-            return await _looked(args, root_id, lease, reply, context)
+        if capture is not None:
+            return await _looked(args, lease, capture, reply, context)
         said = spec.said(reply.result, reply.device_name) if spec.said else reply.result
         return json.dumps({**on_mac(reply), **said}, ensure_ascii=False)
 
@@ -240,8 +261,8 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
 
 async def _looked(
     args: JsonObject,
-    root_id: str,
     lease: ScreenLeaseInfo,
+    capture: int,
     reply: DeviceAnswer,
     context: ToolContext,
 ) -> str:
@@ -252,12 +273,7 @@ async def _looked(
     observation_id = str(result.get("observation_id") or "")
     if not observation_id:
         return tool_error("The computer returned no observation_id for the display screenshot.")
-    if context.services.devices is not None:
-        context.services.devices.screen_leases.record_observation(
-            root_id, lease.lease_id, observation_id
-        )
-    raw_bounds = result.get("screen_bounds")
-    bounds: JsonObject = cast(JsonObject, raw_bounds) if isinstance(raw_bounds, dict) else {}
+    bounds = result["screen_bounds"]
     raw_image = result.get("image")
     image: JsonObject = cast(JsonObject, raw_image) if isinstance(raw_image, dict) else {}
     media_type = str(image.get("media_type") or "image/jpeg")
@@ -279,6 +295,15 @@ async def _looked(
         description = await context.services.look_at(picture, prompt)
     except LookFailed as error:
         return tool_error(str(error))
+    devices = context.services.devices
+    if (
+        devices is None
+        or devices.screen_leases.active_for_task(lease.task_id) is not lease
+        or not lease.record_observation(
+            capture, observation_id, bounds, result.get("excluded_rects", [])
+        )
+    ):
+        return tool_error(STALE_OBSERVATION, code="stale_observation")
     return json.dumps(
         {
             **on_mac(reply),
@@ -411,6 +436,7 @@ for _spec in _SPECS:
         status=lambda _: on_your(files_computer.apps_word()),
         step=_on_the_users_computer(_spec.step),
         effects=Effects(
+            acts=_spec.needs_observation,
             users_computer_input=_spec.changes,
             auto_review=AsItRuns(USERS_SCREEN_INPUT) if _spec.changes else None,
         ),

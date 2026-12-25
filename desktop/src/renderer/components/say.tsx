@@ -61,8 +61,8 @@ export function useSaid(phrases: readonly Sayable[], card?: string): readonly Sa
             },
             ...(phrase.spoken
               ? {
-                  spoken: () => {
-                    now(phrase.words)?.spoken?.();
+                  spoken: (follow) => {
+                    now(phrase.words)?.spoken?.(follow);
                   },
                 }
               : {}),

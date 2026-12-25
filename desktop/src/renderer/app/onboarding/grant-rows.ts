@@ -49,7 +49,7 @@ const allRows = (): readonly GrantRow[] => [
     key: "screen_recording",
     anchor: "permission-screen-recording",
     title: "Screen Recording",
-    body: `When you ${composeKeyWords(composeKeyOf(window.atlas.keys.now()))}, Atlas looks at the window you're in, so you can ask about what's on your screen.`,
+    body: `When you ${composeKeyWords(composeKeyOf(window.atlas.keys.now()))}, Atlas looks at the window you're in. Approving a full-screen task lets Atlas see the whole display.`,
     kind: "switch",
     icon: "eye",
   },

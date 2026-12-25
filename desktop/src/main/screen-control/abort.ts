@@ -1,6 +1,7 @@
 // Instant physical abort watcher for foreground screen control: arms a dedicated GlobalKey chord
 // (CommandOrControl+Shift+Escape, NEVER bare Escape) and handles physical user mouse/keyboard
 // input from atlas-helper (ignoring synthetic events and pointer jitter below 24 px).
+import type { HelperReply } from "../helper/protocol";
 import type { KeyPort } from "../global-key";
 
 export const ABORT_CHORD = "CommandOrControl+Shift+Escape";
@@ -15,17 +16,20 @@ export function abortChordFor(platform: string): string {
 export type PhysicalInputEvent =
   | { kind: "move"; x: number; y: number; synthetic?: boolean }
   | { kind: "click"; x: number; y: number; synthetic?: boolean }
+  | { kind: "drag"; x?: number; y?: number; synthetic?: boolean }
+  | { kind: "scroll"; synthetic?: boolean }
+  | { kind: "watch_lost" }
   | { kind: "key"; key?: string; synthetic?: boolean };
 
 interface ScreenAbortWatcherPorts {
   chord: KeyPort;
-  onAbort: (reason: "hotkey" | "physical_input") => void;
-  setPhysicalWatch?: (on: boolean) => void;
+  onAbort: (reason: "hotkey" | "physical_input" | "disconnect") => void;
+  setPhysicalWatch: (on: boolean) => Promise<HelperReply>;
 }
 
 export class ScreenAbortWatcher {
   private chordArmed = false;
-  private physicalArmed = false;
+  private physical: Promise<HelperReply> | null = null;
   private anchor: { x: number; y: number } | null = null;
 
   constructor(private readonly ports: ScreenAbortWatcherPorts) {}
@@ -34,8 +38,8 @@ export class ScreenAbortWatcher {
     return this.chordArmed;
   }
 
-  get watchingPhysicalInput(): boolean {
-    return this.physicalArmed;
+  get watching(): Promise<HelperReply> | null {
+    return this.physical;
   }
 
   /** Arm the global abort chord and optionally watch physical mouse/keyboard input. */
@@ -45,10 +49,15 @@ export class ScreenAbortWatcher {
       this.ports.chord.arm(() => this.ports.onAbort("hotkey"));
     }
     this.anchor = options.anchor ? { x: options.anchor.x, y: options.anchor.y } : null;
-    if (this.physicalArmed !== options.physical) {
-      this.physicalArmed = options.physical;
-      this.ports.setPhysicalWatch?.(options.physical);
-    }
+    if (options.physical) {
+      this.physical ??= this.ports.setPhysicalWatch(true);
+    } else this.stopWatching();
+  }
+
+  private stopWatching(): void {
+    if (!this.physical) return;
+    this.physical = null;
+    void this.ports.setPhysicalWatch(false);
   }
 
   disarm(): void {
@@ -56,10 +65,7 @@ export class ScreenAbortWatcher {
       this.chordArmed = false;
       this.ports.chord.disarm();
     }
-    if (this.physicalArmed) {
-      this.physicalArmed = false;
-      this.ports.setPhysicalWatch?.(false);
-    }
+    this.stopWatching();
     this.anchor = null;
   }
 
@@ -70,14 +76,19 @@ export class ScreenAbortWatcher {
 
   /** Inspect an input event reported by atlas-helper; returns true if it triggered an abort. */
   handleInput(event: PhysicalInputEvent): boolean {
-    if (!this.physicalArmed) return false;
+    if (!this.physical) return false;
+    if (event.kind === "watch_lost") {
+      this.ports.onAbort("disconnect");
+      return true;
+    }
     if (event.synthetic === true) {
-      if (event.kind === "move" || event.kind === "click") {
-        this.anchor = { x: event.x, y: event.y };
+      if (event.kind === "move" || event.kind === "click" || event.kind === "drag") {
+        const { x, y } = event;
+        if (x !== undefined && y !== undefined) this.anchor = { x, y };
       }
       return false;
     }
-    if (event.kind === "key" || event.kind === "click") {
+    if (event.kind !== "move") {
       this.ports.onAbort("physical_input");
       return true;
     }

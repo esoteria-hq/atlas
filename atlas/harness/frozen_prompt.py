@@ -41,6 +41,7 @@ from atlas.tools.registry import (
     RETIRED,
     ToolContext,
     capability_names,
+    compose_control,
     connected_connectors,
     defined_tools,
     kind_tools,
@@ -160,6 +161,9 @@ def on_the_line(
     back or a folder opens, and this run runs a call to one once that is so."""
     if not run.run.atlas_own:
         tools, catalog = without_quiet(tools), without_quiet(catalog)
+    if hidden := compose_control.withheld(run):
+        tools = [tool for tool in tools if tool["name"] not in hidden]
+        catalog = [tool for tool in catalog if tool["name"] not in hidden]
     names = capability_names(tools, catalog)
     away = off_the_line(names, run.services.devices, asked=run.asked_by_the_user)
     if run.run.kind.name == "code" and "CodeAdvisor" in names:

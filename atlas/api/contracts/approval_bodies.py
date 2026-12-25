@@ -279,6 +279,14 @@ class AutoReviewCardBody(BaseModel):
 
     kind: Literal["auto_review.action"] = "auto_review.action"
     auto_review: AutoReviewBlock
+    resumes_voice_click: bool = Field(
+        default=False,
+        description="The press that proposed this click will report a fresh observation after it.",
+    )
+    mac_accessibility_denied: bool = Field(
+        default=False,
+        description="macOS denied Accessibility during this failed named voice click.",
+    )
 
 
 class MacAppCardBody(BaseModel):

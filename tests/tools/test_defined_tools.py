@@ -135,7 +135,7 @@ def test_compose_defines_fast_lookup_and_voice_tools_leaving_housekeeping_dynami
         ASK_USER_QUESTION,
         "GetUserVoice",
     }
-    assert _defined("compose") == expected
+    assert _defined("compose") == expected | DRIVES_THE_USERS_COMPUTER
 
 
 DELEGATES = frozenset({"Task", "CheckSubagent", "MessageSubagent", "StopSubagent"})

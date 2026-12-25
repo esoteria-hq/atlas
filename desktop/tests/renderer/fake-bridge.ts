@@ -2,6 +2,7 @@
 import type {
   AtlasBridge,
   HeardOutcome,
+  WindowReply,
   OwnSignIn,
   ServerConnection,
   SignInVerdict,
@@ -72,6 +73,8 @@ export class FakeWindowShown {
 export class FakeCompose {
   takesKey: boolean | null = null;
   private listeners = new Set<Hears>();
+  readonly replies: Promise<WindowReply>[] = [];
+  cancelReply: (() => void) | undefined;
   private pressings = new Set<(down: boolean) => void>();
 
   readonly bridge: AtlasBridge["compose"] = {
@@ -100,7 +103,14 @@ export class FakeCompose {
   ): Promise<HeardOutcome> {
     const [listener] = this.listeners;
     if (!listener) throw new Error("The main window isn't listening for Compose's words.");
-    return listener({ words, dropped });
+    return listener({
+      words,
+      dropped,
+      follow: (reply, cancel) => {
+        this.replies.push(reply);
+        this.cancelReply = () => cancel?.(true);
+      },
+    });
   }
 }
 

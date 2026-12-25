@@ -607,6 +607,10 @@ export interface OfferCardBody {
 export interface AutoReviewCardBody {
   kind: "auto_review.action";
   auto_review: AutoReviewBlock;
+  /** The press that proposed this click will report a fresh observation after it. */
+  resumes_voice_click?: boolean;
+  /** macOS denied Accessibility during this failed named voice click. */
+  mac_accessibility_denied?: boolean;
 }
 
 /** The Mac app Atlas asks to use on a mac_app.use card. */
@@ -5270,11 +5274,21 @@ export interface ComposeScreen {
   unseen?: "private" | "never_look" | null;
 }
 
+/** Native identity of the captured window for the lifetime of this desktop press only. */
+export interface ComposeWindow {
+  pid: number;
+  window_id: number;
+  bundle_id: string;
+}
+
 export interface ComposeSubmitParams {
   request_key?: string | null;
   /** What the user said, as transcribed. */
   instruction: string;
   screen: ComposeScreen;
+  front_window?: ComposeWindow | null;
+  /** The desktop that captured this press. Without it no app or screen control is available. */
+  device_id?: string | null;
 }
 
 /**
@@ -5297,6 +5311,19 @@ export interface SayPhraseShown {
   words: string;
   /** Saying it sends something out: loose words choose it only with a plain send word. */
   sends: boolean;
+}
+
+/**
+ * The Mac locks, sleeps or signs out: the last press lets go of it, and every permission or
+ * action on the computer it left waiting is withdrawn.
+ */
+export interface ComposeReleaseParams {
+  request_key?: string | null;
+}
+
+export interface ComposeReleaseResult {
+  /** Whether this connection had a press to let go of. */
+  released: boolean;
 }
 
 /**
@@ -7365,25 +7392,6 @@ export interface DeviceAnswer {
   result: DeviceResult;
 }
 
-export type DeviceRefusalCode =
-  | "switched_off"
-  | "no_permission"
-  | "not_found"
-  | "locked"
-  | "changed"
-  | "not_downloaded"
-  | "bad_request"
-  | "off_limits"
-  | "exists"
-  | "failed"
-  | "accessibility_denied"
-  | "screen_recording_denied"
-  | "lease_expired"
-  | "user_aborted"
-  | "atlas_window_blocked"
-  | "secure_input"
-  | "elevated_window";
-
 /** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {
   type: "refusal";
@@ -7421,6 +7429,29 @@ export interface DeviceCodingJobHeard {
 }
 
 export type DeviceEngineFrame = DeviceReady | DeviceAsk | DeviceCancel | DeviceCodingJobHeard;
+
+// atlas.api.contracts.device_refusals: The codes a Device says no with, beside the words the user
+// sees.
+
+export type DeviceRefusalCode =
+  | "switched_off"
+  | "no_permission"
+  | "not_found"
+  | "locked"
+  | "changed"
+  | "not_downloaded"
+  | "bad_request"
+  | "off_limits"
+  | "exists"
+  | "failed"
+  | "accessibility_denied"
+  | "screen_recording_denied"
+  | "lease_expired"
+  | "user_aborted"
+  | "atlas_window_blocked"
+  | "secure_input"
+  | "elevated_window"
+  | "unconfirmed";
 
 // atlas.api.contracts.discovery: First-discovery progress and source-backed findings, separate from
 // connection health.
@@ -9845,6 +9876,8 @@ export interface AppElement {
 export interface AppTargetParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
 }
 
 /**
@@ -9856,6 +9889,10 @@ export interface AppTargetParams {
 export interface AppsStateParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
+  front_only?: boolean | null;
+  check_scroll_support?: boolean | null;
   window?: number | null;
   menus?: boolean | null;
 }
@@ -9869,6 +9906,7 @@ export interface AppsStateResult {
   snapshot: string;
   /** In reading order, a parent before its children, at most 400. */
   elements: AppElement[];
+  front_scroll_supported?: boolean | null;
   focused?: number | null;
   /** The walk stopped short of the whole tree. */
   truncated: boolean;
@@ -9884,6 +9922,8 @@ export interface AppPicture {
 export interface AppsScreenshotParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   window?: number | null;
 }
 
@@ -9903,6 +9943,9 @@ export interface AppActed {
 export interface AppsClickParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
+  front_only?: boolean | null;
   window?: number | null;
   element?: number | null;
   snapshot?: string | null;
@@ -9921,6 +9964,8 @@ export interface CanvasPoint {
 export interface AppsDragParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   window?: number | null;
   start: CanvasPoint;
   end: CanvasPoint;
@@ -9931,6 +9976,8 @@ export interface AppsDragParams {
 export interface AppsMoveParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   window?: number | null;
   element?: number | null;
   snapshot?: string | null;
@@ -9944,6 +9991,9 @@ export type ScrollDirection = "up" | "down" | "left" | "right";
 export interface AppsScrollParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
+  front_only?: boolean | null;
   window?: number | null;
   element?: number | null;
   snapshot?: string | null;
@@ -9957,6 +10007,8 @@ export interface AppsScrollParams {
 export interface AppsKeyParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   key: string;
 }
 
@@ -9969,6 +10021,8 @@ export interface AppsKeyParams {
 export interface AppsTypeParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   text: string;
   element?: number | null;
   snapshot?: string | null;
@@ -9978,6 +10032,8 @@ export interface AppsTypeParams {
 export interface AppsSetValueParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   element: number;
   snapshot: string;
   value: string | number;
@@ -9987,6 +10043,8 @@ export interface AppsSetValueParams {
 export interface AppsActionParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   element: number;
   snapshot: string;
   action: string;
@@ -9999,6 +10057,8 @@ export interface AppsActionParams {
 export interface AppsFocusParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   window?: number | null;
 }
 
@@ -15384,6 +15444,8 @@ export interface ScreenScreenshotResult {
 
 /** Click a global screen coordinate under an active foreground screen-control lease. */
 export interface ScreenClickParams {
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   lease_id: string;
   observation_id: string;
   x: number;
@@ -15394,6 +15456,8 @@ export interface ScreenClickParams {
 
 /** Drag between two global screen coordinates under an active foreground lease. */
 export interface ScreenDragParams {
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   lease_id: string;
   observation_id: string;
   start: ScreenPoint;
@@ -15421,6 +15485,8 @@ export interface ScreenScrollParams {
 
 /** Press a key or keyboard shortcut under an active foreground lease. */
 export interface ScreenKeyParams {
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   lease_id: string;
   observation_id: string;
   key: string;
@@ -15428,6 +15494,8 @@ export interface ScreenKeyParams {
 
 /** Type text into the focused non-Atlas target under an active foreground lease. */
 export interface ScreenTypeParams {
+  /** Answer `unconfirmed`, not `failed`, when it may have been done anyway. */
+  tell_unconfirmed?: boolean | null;
   lease_id: string;
   observation_id: string;
   text: string;
@@ -16925,6 +16993,10 @@ export interface TaskView {
   checkpoint?: string;
   checkpoint_generation?: number;
   steps?: TaskStepView[];
+  /** The latest compose.submit message_id for this root task in task.list. */
+  compose_message_id?: number | null;
+  /** Pending cards this Compose task is waiting on, omitted when empty. */
+  pending_approval_ids?: string[];
   id: string;
   session_id: string;
   /** The work area of the chat it works in, a Subagent's its chat's; null for none. */
@@ -19626,6 +19698,8 @@ export interface RpcMethods {
    * with `approval.decide` `by: spoken`.
    */
   "compose.app_act": { params: ComposeAppActParams; result: ComposeAppActResult };
+  /** The Mac locks, sleeps or signs out: the last press's computer permissions are withdrawn. */
+  "compose.release": { params: ComposeReleaseParams; result: ComposeReleaseResult };
   /**
    * A Compose press: the user's words and what was in front. It runs in the user's Compose session
    * (the latest one active in the last 3 hours, else a new one), never listed or opened from chat;

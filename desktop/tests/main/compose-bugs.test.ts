@@ -128,6 +128,7 @@ describe("Bug 2: multi-round QuestionsView click keeps the capsule prompted", ()
     const door = new FakeEscape();
     const atlasWindow = new FakeAtlasWindow();
     const controller = new ComposeController({
+      writing: undefined,
       helper,
       capsule,
       openVoice: voice.open,
@@ -142,6 +143,7 @@ describe("Bug 2: multi-round QuestionsView click keeps the capsule prompted", ()
       resetGesture: () => undefined,
       startLatched: () => undefined,
       newPressId: () => "press-1",
+      typingOwner: () => "fixture",
       pasteKey: "⌘V",
       atlasWindow,
       openApprovals: () => undefined,
@@ -290,6 +292,8 @@ class ReconnectPeer implements SocketPeer {
     id: "task",
     session_id: "compose",
     instruction: "Invite Priya",
+    compose_message_id: 1,
+    pending_approval_ids: ["card-99"],
     parent_id: null,
     superseded: false,
     status: "waiting",
@@ -306,6 +310,9 @@ class ReconnectPeer implements SocketPeer {
     steps: [],
   };
   cards: ApprovalCard[] = [];
+  additional: TaskView[] = [];
+  stopped: unknown[] = [];
+  interrupted: unknown[] = [];
   forget(): void {}
   receive(socket: FakeSocket, request: RpcRequest): void {
     const answer = (result: RpcMethods[RpcMethod]["result"]) =>
@@ -327,7 +334,15 @@ class ReconnectPeer implements SocketPeer {
         answer({ session_id: "compose", epoch: this.epoch, latest_seq: 2, running: false });
         break;
       case "task.list":
-        answer({ tasks: [this.task] });
+        answer({ tasks: [this.task, ...this.additional] });
+        break;
+      case "task.stop":
+        this.stopped.push(request.params);
+        answer({ accepted: true });
+        break;
+      case "session.interrupt":
+        this.interrupted.push(request.params);
+        answer({ status: "interrupted" });
         break;
       case "approval.list":
         answer({ cards: this.cards });
@@ -348,8 +363,7 @@ describe("Bug 5: stale reconnect restore() preserves approval waits and safe to_
     vi.useRealTimers();
   });
 
-  async function reconnect(peer: ReconnectPeer): Promise<SessionEvent[]> {
-    const events: SessionEvent[] = [];
+  async function connect(peer: ReconnectPeer) {
     vi.stubGlobal(
       "WebSocket",
       class extends FakeSocket {
@@ -361,19 +375,32 @@ describe("Bug 5: stale reconnect restore() preserves approval waits and safe to_
     );
     client = new EngineClient({ address: async () => ({ url: "ws://atlas/ws", token: "test" }) });
     const engine = composeEngine(client);
-    engine.onEvent((event) => events.push(event));
     client.start();
     await settle();
-    await engine.submit("Invite Priya", {
+    return engine;
+  }
+
+  async function restart(peer: ReconnectPeer) {
+    peer.sockets.at(-1)?.lose();
+    peer.epoch = "after";
+    await vi.advanceTimersByTimeAsync(1_000);
+  }
+
+  async function reconnect(peer: ReconnectPeer): Promise<SessionEvent[]> {
+    const events: SessionEvent[] = [];
+    const engine = await connect(peer);
+    const accepted = await engine.submit("Invite Priya", {
       app: null,
       title: null,
       url: null,
       selection: null,
       image: null,
     });
-    peer.sockets.at(-1)?.lose();
-    peer.epoch = "after";
-    await vi.advanceTimersByTimeAsync(1_000);
+    engine.onEvent(
+      (event) => events.push(event),
+      () => accepted.message_id,
+    );
+    await restart(peer);
     return events;
   }
 
@@ -387,6 +414,226 @@ describe("Bug 5: stale reconnect restore() preserves approval waits and safe to_
     expect(events.map((event) => event.type)).toEqual(["approval.request", "message.complete"]);
     expect(events[0]?.payload).toEqual({ card: pending });
     expect(events[1]?.payload).toMatchObject({ status: "complete", error: null });
+  });
+
+  const grant = draftedCard({ session_id: "compose", kind: "mac_app.use", id: "card-99" });
+  const old = { ...grant, id: "older-press" };
+
+  it("never repeats the old review prompt for a click without a receipt", async () => {
+    const peer = new ReconnectPeer();
+    peer.task = {
+      ...peer.task,
+      wait_reason: "reconciliation",
+      pending_approval_ids: [],
+      result: "Review the click in Atlas.",
+      steps: [
+        {
+          name: "ClickInComputerApp",
+          call_id: "named_control_pair_x",
+          status: "uncertain",
+          doing: "",
+          did: "",
+          summary: "",
+        },
+      ],
+    };
+    const events = await reconnect(peer);
+    expect(events.map((event) => event.type)).toEqual(["message.complete"]);
+    expect(events[0]?.payload).toMatchObject({
+      status: "error",
+      text: "",
+      error: "The click may have gone through. Check the app before trying again.",
+      to_type: false,
+      acted: false,
+    });
+  });
+
+  async function watch(peer: ReconnectPeer, shown = grant) {
+    const engine = await connect(peer);
+    await engine.submit("Use Paper", {
+      app: null,
+      title: null,
+      url: null,
+      selection: null,
+      image: null,
+    });
+    const changed = vi.fn();
+    const missing = vi.fn();
+    engine.onCardChange(changed, shown, missing);
+    return { changed, missing };
+  }
+
+  it("an expired replay replaces a shown click with its uncertain receipt and makes no decision", async () => {
+    const peer = new ReconnectPeer();
+    const click = draftedCard({
+      session_id: "compose",
+      id: grant.id,
+      kind: "auto_review.action",
+      body: {
+        kind: "auto_review.action",
+        resumes_voice_click: true,
+        auto_review: {
+          reason: "Confirm",
+          app: "Paper",
+          rule: null,
+          review_failed: false,
+          why_failed: null,
+          lines: [],
+        },
+      },
+    });
+    peer.cards = [click];
+    const compose = composeHarness();
+    Object.assign(compose.engine, await connect(peer));
+    const decide = vi.spyOn(compose.engine, "decide");
+    await press(compose, "Check Music");
+    await restart(peer);
+    expect(compose.capsule.view).toMatchObject({ card: { id: click.id, waiting: true } });
+    peer.cards = [old, { ...click, status: "unknown", lifecycle: { status: "unknown" } }];
+    await restart(peer);
+    expect(compose.capsule.view).toMatchObject({
+      kind: "answer",
+      insertable: false,
+      line: null,
+      text: "The click may have gone through. Check the app before trying again.",
+    });
+    expect(compose.capsule.view).not.toHaveProperty("card");
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it("reloads only the shown grant receipt when replay expires", async () => {
+    const peer = new ReconnectPeer();
+    const ended: ApprovalCard = {
+      ...grant,
+      status: "dismissed",
+      lifecycle: { status: "dismissed", decided_by: null },
+    };
+    peer.cards = [old, ended];
+    const { changed, missing } = await watch(peer);
+    await restart(peer);
+    expect(changed).toHaveBeenCalledExactlyOnceWith(ended);
+    expect(missing).not.toHaveBeenCalled();
+  });
+
+  it.each(["absent", "ambiguous", "another session", "another task"])(
+    "closes a shown grant if the receipt is %s",
+    async (why) => {
+      const peer = new ReconnectPeer();
+      if (why === "ambiguous") peer.cards = [grant, grant];
+      if (why === "another session") peer.cards = [{ ...grant, session_id: "other" }];
+      if (why === "another task") {
+        peer.cards = [grant];
+        peer.task.pending_approval_ids = [old.id];
+      }
+      const { changed, missing } = await watch(peer);
+      await restart(peer);
+      expect(missing).toHaveBeenCalledTimes(1);
+      expect(changed).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a later live update wins over a delayed receipt lookup", async () => {
+    const peer = new ReconnectPeer();
+    const { changed, missing } = await watch(peer);
+    const receive = peer.receive.bind(peer);
+    let reply: (() => void) | undefined;
+    peer.receive = (socket, request) => {
+      if (request.method === "approval.list") reply = () => receive(socket, request);
+      else receive(socket, request);
+    };
+    await restart(peer);
+    const done: ApprovalCard = { ...grant, status: "sent" };
+    peer.sockets.at(-1)?.deliver({
+      jsonrpc: "2.0",
+      method: "event",
+      params: { type: "approval.update", session_id: "compose", seq: 3, payload: { card: done } },
+    });
+    await settle();
+    if (!reply) throw new Error("Expected a pending lookup");
+    reply();
+    await settle();
+    expect(changed).toHaveBeenCalledExactlyOnceWith(done);
+    expect(missing).not.toHaveBeenCalled();
+  });
+
+  it("leaves other cards alone on expired replay", async () => {
+    const peer = new ReconnectPeer();
+    const { changed, missing } = await watch(peer, draftedCard({ session_id: "compose" }));
+    await restart(peer);
+    expect(changed).not.toHaveBeenCalled();
+    expect(missing).not.toHaveBeenCalled();
+  });
+
+  it("replaces pre-disconnect cards with only the grant owned by this press", async () => {
+    const peer = new ReconnectPeer();
+    peer.cards = [old, grant];
+    const compose = composeHarness();
+    Object.assign(compose.engine, await connect(peer));
+    await press(compose, "Open Notes");
+    peer.sockets.at(-1)?.deliver({
+      jsonrpc: "2.0",
+      method: "event",
+      params: { type: "approval.request", session_id: "compose", seq: 1, payload: { card: old } },
+    });
+    await restart(peer);
+    expect(compose.capsule.view).toMatchObject({
+      kind: "answer",
+      line: "App access for this request",
+      card: { id: grant.id, waiting: true },
+    });
+    compose.escape.press();
+    await settle();
+    expect(peer.stopped).toEqual([expect.objectContaining({ task_id: peer.task.id })]);
+    expect(peer.interrupted).toEqual([]);
+  });
+
+  it.each([
+    { compose_message_id: null },
+    { compose_message_id: 2 },
+    { session_id: "unrelated" },
+    { pending_approval_ids: [] },
+    { pending_approval_ids: ["other"] },
+    { stop_requested: true },
+    { superseded: true },
+  ])("never recovers a grant on a mismatched or inactive root %j", async (patch) => {
+    const peer = new ReconnectPeer();
+    peer.task = { ...peer.task, ...patch };
+    peer.cards = [grant];
+    const events = await reconnect(peer);
+    expect(events.map((event) => event.type)).toEqual(["message.complete"]);
+    expect(events[0]?.payload).toMatchObject({ status: "error" });
+  });
+
+  it("never chooses between ambiguous roots or borrows a pending card from a sibling", async () => {
+    const peer = new ReconnectPeer();
+    peer.cards = [old, grant];
+    peer.additional = [{ ...peer.task, id: "sibling", pending_approval_ids: [old.id] }];
+    const events = await reconnect(peer);
+    expect(events.map((event) => event.type)).toEqual(["message.complete"]);
+    expect(events[0]?.payload).toMatchObject({ status: "error" });
+  });
+
+  it("refuses a settled grant even with another pending grant in the same session", async () => {
+    const peer = new ReconnectPeer();
+    peer.cards = [old, { ...grant, status: "sent" }];
+    const events = await reconnect(peer);
+    expect(events.map((event) => event.type)).toEqual(["message.complete"]);
+    expect(events[0]?.payload).toMatchObject({ status: "error" });
+  });
+
+  it("does not interrupt a newer task in the reused session when Escape comes late", async () => {
+    const peer = new ReconnectPeer();
+    peer.cards = [grant];
+    const compose = composeHarness();
+    Object.assign(compose.engine, await connect(peer));
+    await press(compose, "Open Notes");
+    await restart(peer);
+    expect(compose.capsule.view).toMatchObject({ card: { id: grant.id } });
+    peer.task = { ...peer.task, id: "later", compose_message_id: 2 };
+    compose.escape.press();
+    await settle();
+    expect(peer.stopped).toEqual([]);
+    expect(peer.interrupted).toEqual([]);
   });
 
   it("defaults recovered completed answers to non-insertable to_type=false and acted=false", async () => {

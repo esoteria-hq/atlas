@@ -65,6 +65,49 @@ describe("Apps on this computer", () => {
     expect(asked).toEqual([{ cmd: "app-click", pid: 412, x: 300, y: 120 }]);
   });
 
+  it("passes a voice scroll's exact window, snapshot and foreground requirement to the Helper", async () => {
+    const { helper, asked } = aHelper(() => ({ ok: true, via: "ax" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+    const params = {
+      pid: 412,
+      expected_bundle_id: "test.reader",
+      window: 7,
+      element: 6,
+      snapshot: "current",
+      direction: "down" as const,
+      amount: 3,
+      front_only: true,
+    };
+    expect(await answer({ type: "ask", id: "scroll", method: "apps.scroll", params })).toEqual({
+      via: "ax",
+    });
+    expect(asked).toEqual([{ cmd: "app-scroll-front", ...params }]);
+  });
+
+  it("keeps an expired scroll target terminal without posting a second event", async () => {
+    const { helper, asked } = aHelper(() => ({ ok: false, error: "snapshot_expired" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+    const error = await refusedWith(
+      answer({
+        type: "ask",
+        id: "expired",
+        method: "apps.scroll",
+        params: {
+          pid: 412,
+          window: 7,
+          expected_bundle_id: "test.reader",
+          element: 6,
+          snapshot: "old",
+          direction: "up",
+          amount: 1,
+          front_only: true,
+        },
+      }),
+    );
+    expect(error.code).toBe("changed");
+    expect(asked).toHaveLength(1);
+  });
+
   it("gives a drag's start and end as the Helper's from and to", async () => {
     const { helper, asked } = aHelper(() => ({ ok: true, via: "events" }));
     const answer = answerer(() => ["mac_apps"], macApps(helper));
@@ -79,6 +122,50 @@ describe("Apps on this computer", () => {
     expect(asked).toEqual([
       { cmd: "app-drag", pid: 412, window: 7, from: { x: 10, y: 20 }, to: { x: 30, y: 40 } },
     ]);
+  });
+
+  it.each([true, false, undefined])(
+    "forwards the Helper's voice scroll capability (%s)",
+    async (supported) => {
+      const window = { id: 7, title: "Reading", x: 100, y: 80, width: 900, height: 600 };
+      const state = {
+        app: { name: "Reader", pid: 412, bundle_id: "test.reader", active: true, hidden: false },
+        window,
+        scale: 1,
+        windows: [window],
+        snapshot: "fresh",
+        elements: [],
+        truncated: false,
+        ...(supported === undefined ? {} : { front_scroll_supported: supported }),
+      };
+      const { helper } = aHelper(() => ({ ok: true, ...state }));
+      const answer = answerer(() => ["mac_apps"], macApps(helper));
+      expect(
+        await answer({
+          type: "ask",
+          id: "read",
+          method: "apps.state",
+          params: { pid: 412, window: 7, front_only: true, check_scroll_support: true },
+        }),
+      ).toEqual(state);
+      const legacy = await answer({
+        type: "ask",
+        id: "old-engine",
+        method: "apps.state",
+        params: { pid: 412, window: 7, front_only: true },
+      });
+      expect(legacy).not.toHaveProperty("front_scroll_supported");
+    },
+  );
+
+  it("keeps ordinary scroll requests on the original helper command", async () => {
+    const { helper, asked } = aHelper(() => ({ ok: true, via: "ax" }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+    const params = { pid: 412, window: 7, x: 100, y: 120, direction: "down" as const };
+    expect(await answer({ type: "ask", id: "chat", method: "apps.scroll", params })).toEqual({
+      via: "ax",
+    });
+    expect(asked).toEqual([{ cmd: "app-scroll", ...params }]);
   });
 
   it("answers the window's state and its permissions as the Helper read them", async () => {
@@ -237,7 +324,7 @@ describe("Apps on this computer", () => {
     expect([elevated.code, modifiers.code, stuck.code]).toEqual([
       "off_limits",
       "bad_request",
-      "failed",
+      "unconfirmed",
     ]);
     expect(elevated.message).toContain("as administrator");
     expect(modifiers.message).toContain("Ctrl");

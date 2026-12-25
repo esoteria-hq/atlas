@@ -137,6 +137,7 @@ class ModelRequest:
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
     runs_own: bool = field(kw_only=True)
+    window_question: bool = field(default=False, kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
     recorded_tool_outputs: Mapping[str, str] = field(default_factory=dict[str, str], kw_only=True)
@@ -531,8 +532,7 @@ class OpenAITransport:
     def responses_body(
         self, request: ModelRequest, *, include_effort: bool = True
     ) -> dict[str, Any]:
-        """The Responses API call's keyword arguments for `request`, but `stream`: what is sent and
-        what its Trace records."""
+        """Build the arguments shared by the Responses call and its trace."""
         instructions, context = session_context.split(request.instructions)
         reasoning = self._reasoning(request) if include_effort else omit
         encrypted = self._api.encrypted_reasoning and not isinstance(reasoning, openai.Omit)

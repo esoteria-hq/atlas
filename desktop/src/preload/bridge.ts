@@ -17,6 +17,8 @@ export type {
   CapsuleDecision,
   CapsuleQuestion,
   HeardOutcome,
+  WindowReply,
+  WindowOutcome,
   PressOutcome,
   Hearing,
   WordsHeard,
@@ -38,6 +40,7 @@ export const NOT_FORGOTTEN = [
   "glances",
   "meetings",
   "browser storage",
+  "dictation settings",
   "log",
   "crash reports",
 ] as const;

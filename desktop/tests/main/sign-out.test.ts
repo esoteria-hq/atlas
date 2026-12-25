@@ -41,7 +41,14 @@ const part = (name: NotForgotten) => async () => {
   main.done.push(name);
   if (main.failing === name) throw new Error(`EACCES: ${name}`);
 };
-const EVERY_PART = ["glances", "meetings", "browser storage", "log", "crash reports"];
+const EVERY_PART = [
+  "glances",
+  "meetings",
+  "browser storage",
+  "dictation settings",
+  "log",
+  "crash reports",
+];
 
 beforeAll(async () => {
   const { answerSignOut } = await import("../../src/main/sign-in");
@@ -53,6 +60,7 @@ beforeAll(async () => {
       glances: part("glances"),
       meetings: part("meetings"),
       "browser storage": part("browser storage"),
+      "dictation settings": part("dictation settings"),
       log: part("log"),
       "crash reports": part("crash reports"),
     },

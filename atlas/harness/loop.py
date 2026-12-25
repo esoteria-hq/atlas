@@ -19,6 +19,7 @@ from atlas.harness import (
     closing_words,
     code_run,
     conversation_notes,
+    direct_control,
     disk_pressure,
     early_wake,
     frozen_prompt,
@@ -37,7 +38,7 @@ from atlas.harness.async_compaction import compress_due as compress_due
 from atlas.harness.budget import Closing
 from atlas.harness.call_so_far import SoFar, ThoughtTracker
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
-from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
+from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind, visible_answer
 from atlas.harness.compression import Compressor
 from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
@@ -239,9 +240,7 @@ def on_subscription(run: RunContext) -> SubscriptionName | None:
 
 
 async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
-    """The quantum's closing call once its steps are spent, as the loop makes it: a private
-    checkpoint the task carries on from, a Check-in with the user, or a Subagent's report at its
-    limit (`closing_kind`)."""
+    """Close an exhausted quantum with a checkpoint, check-in or subagent report."""
     run.closing = code_run.closing_for_grace(run, budget_grace=True, timed_out=False)
     reply = None
     async for event in _reply_events(run, True, total):
@@ -363,6 +362,8 @@ def _answered(
     *,
     to_type: bool | None,
 ) -> MessageComplete:
+    if notice := direct_control.terminal_notice(reply):
+        return MessageComplete("complete", notice, usage=total, to_type=False)
     text = reply.text if reply.text.strip() or not held else held
     told: Literal["sent", "private"] | None = None
     if owed is not None and owed[1].private:
@@ -551,6 +552,8 @@ async def _reply_events(
             return
     reply = call.reply
     assert reply is not None, "the transport ends every stream with its reply"
+    if not grace and not reply.tool_calls and direct_control.used_computer(run):
+        reply = replace(reply, text=visible_answer(reply.text))
     if compose_buffer is not None:
         if reply.tool_calls:
             if said:
@@ -560,6 +563,8 @@ async def _reply_events(
             said += tail
             yield MessageDelta(tail)
         delivered, _ = deliver_reply(run, reply.text)
+        if delivered and not said and not reply.tool_calls:
+            yield MessageDelta(delivered)
         reply = replace(reply, text=delivered)
     elif held_back and shown:
         delivered, _ = deliver_reply(run, reply.text)
@@ -651,8 +656,9 @@ def _closing_answer(run: RunContext, reply: ModelReply) -> bool:
 async def _model_call(
     run: RunContext, *, grace: bool
 ) -> AsyncIterator[StreamPart | Compacting | Compacted | CorrectionTaken]:
-    async for event in compress_due(run, grace=grace):
-        yield event
+    if grace or not direct_control.current_window_only(run):
+        async for event in compress_due(run, grace=grace):
+            yield event
     try:
         async for part in _call(run, grace=grace):
             yield part
@@ -752,7 +758,8 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
         checkpoint_stream(run, request)
         if grace
         else run.control.model_call(
-            run.transport.stream(request, heard=run.control.heard),
+            direct_control.stream(run, offered)
+            or run.transport.stream(request, heard=run.control.heard),
             cut_when_stuck=run.transport.reports_events,
         )
     )

@@ -29,7 +29,7 @@ from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
 from atlas.tool_names import PLATFORM
-from atlas.tools import file_write_review, screen_floor
+from atlas.tools import file_write_review, mac_app_steps, screen_floor
 from atlas.tools.action_decision import floor
 from atlas.tools.action_decision.decision import (
     AsksInChat,
@@ -317,6 +317,7 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     if isinstance(floor_check, Refused):
         return floor_check
     floor_reason, screen_target = floor_check
+    floor_reason = floor_reason or mac_app_steps.click_needs_approval(name, context)
     if screen_target is not None:
         context = replace(
             context, action=replace(context.action, action_evidence={"target": screen_target})
@@ -746,7 +747,7 @@ def _card(
             "holds": holds.id if holds else None,
             "evidence": context.action.expected_evidence,
             "context": context.action.action_evidence,
-            "device_id": context.action.reviewed_device_id,
+            "device_id": mac_app_steps.device_on_card(block.tool, context),
             RETRIED_IN_ITS_RUN_KEY: subagent,
         },
         summary=holds.summary if holds else asked(block.tool, arguments),

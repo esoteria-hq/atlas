@@ -21,7 +21,10 @@ def listener(using: Using, downstream: Heard) -> Heard:
                 device.connectors,
                 changed=said == "connectors",
             )
-            if not key or not device.connectors:
+            # Apps and screen control carry no source data. A background assessment would
+            # compete with the first voice request and has nothing it is allowed to read.
+            # Record the scope above even when it just invalidated a previous data source.
+            if not key or device.connectors <= {"mac_apps", "mac_screen_control"}:
                 return
             now = using.clock().timestamp()
             observations.receive(

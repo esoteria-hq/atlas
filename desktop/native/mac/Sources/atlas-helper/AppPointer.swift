@@ -71,9 +71,29 @@ enum AppPointer {
     /// `amount` steps in `direction` in the scroll area under the aim: its scroll bar moved
     /// through Accessibility, else its page actions, else a posted scroll wheel.
     static func scroll(
-        pid: pid_t, window id: Int?, aim: Aim, direction: ScrollDirection, amount: Int
+        pid: pid_t, window id: Int?, aim: Aim, direction: ScrollDirection, amount: Int,
+        frontOnly: Bool = false
     ) throws -> [String: Any] {
         _ = try AppTarget.app(pid)
+        if frontOnly {
+            guard let id, case .element(let snapshot, let index) = aim, direction.isVertical,
+                amount == 1 || amount == 3
+            else { throw Refusal("bad_request") }
+            let checked = try AppSnapshots.scrollTarget(
+                pid: pid, window: id, snapshot: snapshot, id: index)
+            // One Accessibility write only. An uncertain write must never turn into another
+            // page action or a posted wheel event.
+            guard let change = barDestination(
+                area: checked.area, bar: checked.bar, direction: direction, amount: amount),
+                change.next != change.current
+            else { throw Refusal("not_confirmed") }
+            try checked.window.requireFront(pid)
+            try AppSnapshots.consumeScroll(pid: pid, snapshot: snapshot)
+            guard AXUIElementSetAttributeValue(
+                checked.bar, kAXValueAttribute as CFString, change.next as CFTypeRef) == .success
+            else { throw Refusal("not_confirmed") }
+            return ["ok": true, "via": "ax"]
+        }
         let window = try AppWindow.resolve(pid: pid, id: id)
         let target = try AppInput.element(pid: pid, aim: aim)
         let point = try place(aim, element: target, in: window)
@@ -136,22 +156,31 @@ enum AppPointer {
     {
         let barAttribute =
             direction.isVertical ? kAXVerticalScrollBarAttribute : kAXHorizontalScrollBarAttribute
+        guard let bar = Accessibility.element(area, barAttribute),
+            let change = barDestination(area: area, bar: bar, direction: direction, amount: amount)
+        else { return false }
+        if change.current == change.next { return true }
+        return AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, change.next as CFTypeRef)
+            == .success
+    }
+
+    private static func barDestination(
+        area: AXUIElement, bar: AXUIElement, direction: ScrollDirection, amount: Int
+    ) -> (current: Double, next: Double)? {
         guard
-            let bar = Accessibility.element(area, barAttribute),
             AppState.settable(bar, kAXValueAttribute),
             let value = (Accessibility.value(bar, kAXValueAttribute) as? NSNumber)?.doubleValue,
             let visible = Accessibility.frame(area),
             let content = Accessibility.elements(area, kAXContentsAttribute).first.flatMap(
                 Accessibility.frame)
-        else { return false }
+        else { return nil }
+        guard value.isFinite, (0...1).contains(value) else { return nil }
         let hidden =
             direction.isVertical ? content.height - visible.height : content.width - visible.width
-        guard hidden > 0 else { return true }
+        guard hidden > 0 else { return (value, value) }
         let shown = direction.isVertical ? visible.height : visible.width
         let step = Double(shown) * stepOfVisible * Double(amount) / Double(hidden)
-        let next = min(1, max(0, value + (direction.isForward ? step : -step)))
-        return AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, next as CFTypeRef)
-            == .success
+        return (value, min(1, max(0, value + (direction.isForward ? step : -step))))
     }
 
     private static func page(_ area: AXUIElement, direction: ScrollDirection, amount: Int) -> Bool {

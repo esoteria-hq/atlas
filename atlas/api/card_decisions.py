@@ -150,6 +150,15 @@ async def decide(connection: RpcConnection, params: ApprovalDecideParams) -> App
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
 
 
+def _check_voice_app(connection: RpcConnection, card_id: str) -> None:
+    """A stale voice permission must not become a permanent grant after the press expires."""
+    task = action_reviews.task_for(connection.database, card_id)
+    if task and task.trigger == "compose":
+        device = connection.devices.compose_device(task.id)
+        if not device or "mac_apps" not in device.connectors:
+            raise CardRefused("This voice request expired. Start a new request in the app.")
+
+
 def _admit(
     connection: RpcConnection, params: ApprovalDecideParams, request: str
 ) -> ApprovalCard | spoken_approval.ConfirmRequired | None:
@@ -166,6 +175,8 @@ def _admit(
         current = find_card(database, params.approval_id)
         if current and current.status == "pending" and params.decision not in _READS_NO_CONTENT:
             check_revision(current, params.expected_revision)
+            if current.kind == "mac_app.use" and params.decision in ("approve", "always_allow"):
+                _check_voice_app(connection, current.id)
         if params.decision in ("do_it_myself", "save_draft"):
             if current is None:
                 raise CardRefused("This card is no longer available.")

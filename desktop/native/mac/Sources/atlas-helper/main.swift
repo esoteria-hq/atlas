@@ -16,10 +16,10 @@ if CommandLine.arguments.count > 1 {
 
 Announce.launch()
 // Requests are answered one at a time, in order, on one background queue, while the main run loop
-// delivers the key tap's events: an app-* command, `window-text` and `clock` run on that queue, so a slow
+// delivers the key tap's events: an app-* command, one on a writing field, `window-text` and `clock` run on that queue, so a slow
 // app (a state read, a launch, a wait, a long page) never holds a keystroke; any other command may
 // touch the key tap or the focus watch and runs on the main thread. Every stdout line is written from the main thread, so no event lands in a reply.
-let requests = DispatchQueue(label: "atlas.helper.requests")
+let requests = Commands.requests
 // Before the first request, as the first press after start asks `frontmost` at once.
 FrontWindow.warmEachFrontApp()
 if let front = NSWorkspace.shared.frontmostApplication?.processIdentifier {

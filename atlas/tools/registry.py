@@ -26,6 +26,7 @@ from atlas.tool_names import USERS_MAC, current_name, current_names, current_too
 from atlas.tools import attachment_claims
 from atlas.tools import code_checkpoints as code_checkpoints  # for the harness
 from atlas.tools import code_worktree_tasks as code_worktree_tasks  # for the harness
+from atlas.tools import compose_control as compose_control
 from atlas.tools import web_extract as web_extract  # for the harness
 from atlas.tools.action_decision.decision import Held, RunsNow, WaitsOnCard
 from atlas.tools.action_decision.scope import within_scope as within_scope
@@ -137,8 +138,6 @@ from atlas.tools.status_line import pace_of as pace_of
 from atlas.tools.step_words import names_a_tool as names_a_tool
 from atlas.tools.step_words import step_words as step_words
 from atlas.tools.step_words import thought_line as thought_line
-
-# What a tool call may use of its run, for the tools and the harness.
 from atlas.tools.subagent_types import AUDIO_TYPES as AUDIO_TYPES
 from atlas.tools.subagent_types import BACKGROUND_TYPES as BACKGROUND_TYPES
 from atlas.tools.subagent_types import MEDIA as MEDIA
@@ -197,6 +196,7 @@ from atlas.tools.toolsets import SEND_TO_USER as SEND_TO_USER
 from atlas.tools.toolsets import SENT_UNFINISHED as SENT_UNFINISHED
 from atlas.tools.toolsets import SUBAGENT_TOOLS as SUBAGENT_TOOLS
 from atlas.tools.toolsets import USERS_APPS as USERS_APPS
+from atlas.tools.toolsets import USERS_SCREEN_CONTROL as USERS_SCREEN_CONTROL
 from atlas.tools.toolsets import drives_the_screen as drives_the_screen
 from atlas.tools.toolsets import tools_in as tools_in
 from atlas.tools.typed_tools import EmptyParams as EmptyParams

@@ -668,9 +668,8 @@ export class FakeEngine extends FakeWorkEngine {
       run?.stop();
     },
     "prompt.submit": this.sentMessages.once((params, exchange) => this.submit(params, exchange)),
-    "compose.submit": () => {
-      throw new Error("The renderer never sends compose.submit: Compose runs from main.");
-    },
+    "compose.release": () => ({ released: false }),
+    "compose.submit": () => Promise.reject(new Error("Never sent: Compose runs from main.")),
   };
 
   private submit(

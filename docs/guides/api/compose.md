@@ -2,7 +2,7 @@
 
 `compose.submit` and `compose.app_act`: a press in Compose, and a press made over Atlas's own window. Moved from `atlas/api/AGENTS.md`.
 
-- `compose.submit {instruction, screen}` is a Compose press (`atlas.compose.compose.Composer`): it runs in
+- `compose.submit {instruction, screen, device_id?}` is a Compose press (`atlas.compose.compose.Composer`): it runs in
   the user's Compose session, the latest one active in the last 3 hours or a new one, with trigger
   `compose` and toolset `compose`; the model reads the screen as data before the user's words, and
   the stored message is the words alone. `screen.image`, the front window's picture, goes to the
@@ -25,6 +25,16 @@
   `COMPOSE`, beside v2's shared rules): one request, one result, old Atlas's
   insert-text rules, finding the open email's thread before replying, writing is not sending;
   `evals/compose-finds-thread` and `evals/draft-quality` measure it on the real model.
+  A desktop may name its own open device line with `device_id` when the front window was read.
+  Only that Mac's Apps and Full-screen control switches apply. A missing id, rejected picture,
+  private window, sign-in host or other desktop gives the press neither set of tools. The pin
+  lasts at most ten minutes in memory and cannot follow a redial. A later press replaces it.
+  App access still needs the user's usual grant. Full-screen control still needs the user to
+  click a lease card. A press uses a fresh screen observation for each foreground input.
+  On a card, keep listening on the same session after the empty `message.complete`.
+  The decision produces `approval.update` and the resumed run can then answer in the capsule.
+  Ending the task or interrupting releases the screen. See
+  `docs/adr/2026-12-22-a-press-drives-only-its-own-mac.md`.
   The ending's `to_type` says whether its `text` is words to put somewhere (true, so the pill
   offers Tab) or an answer to read (false): the answer says so on its opening line, `[to type]`
   or `[to read]` (`compose_instructions.declared_kind`), which the loop takes off before the

@@ -1,6 +1,6 @@
 """Active foreground full-desktop control leases tracked by the engine per root task and device."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -9,9 +9,27 @@ class LeaseConflict(Exception):
     """Another foreground screen-control lease is already active on this computer."""
 
 
+@dataclass(frozen=True)
+class _Rect:
+    x: float
+    y: float
+    width: float
+    height: float
+
+    def contains(self, x: float, y: float) -> bool:
+        return self.x <= x < self.x + self.width and self.y <= y < self.y + self.height
+
+
+@dataclass(frozen=True)
+class _Observation:
+    id: str
+    display: _Rect
+    masks: tuple[_Rect, ...]
+
+
 @dataclass
 class ActiveScreenLease:
-    """One approved foreground screen-control lease held by a chat task on a Device."""
+    """One approved foreground screen-control lease held by a user request on a Device."""
 
     lease_id: str
     task_id: str
@@ -24,8 +42,39 @@ class ActiveScreenLease:
     aborted: bool = False
     abort_reason: str | None = None
     ended: bool = False
-    last_observation_id: str | None = None
-    last_observation_at: float | None = None
+    capture: int = 0
+    requested_at: float = 0
+    observation: _Observation | None = None
+
+    def begin_capture(self, now: float) -> int:
+        """A failed or delayed look must never leave the previous display actionable."""
+        self.observation = None
+        self.capture += 1
+        self.requested_at = now
+        return self.capture
+
+    def record_observation(
+        self,
+        capture: int,
+        observation_id: str,
+        bounds: Mapping[str, float],
+        masks: Sequence[Mapping[str, float]],
+    ) -> bool:
+        """Only the most recent capture request can supply the next observation."""
+        if capture != self.capture or self.observation is not None:
+            return False
+        self.observation = _Observation(
+            observation_id, _Rect(**bounds), tuple(_Rect(**mask) for mask in masks)
+        )
+        return True
+
+    def visible_point(self, x: float, y: float) -> bool:
+        frame = self.observation
+        return (
+            frame is not None
+            and frame.display.contains(x, y)
+            and not any(mask.contains(x, y) for mask in frame.masks)
+        )
 
     @property
     def suspended(self) -> bool:
@@ -88,6 +137,11 @@ class ScreenLeases:
             return None
         return lease
 
+    def live(self) -> list[ActiveScreenLease]:
+        now = self._clock().timestamp()
+        self._expire_stale(now)
+        return [lease for lease in self._by_id.values() if self._is_live(lease, now)]
+
     def by_id(self, lease_id: str) -> ActiveScreenLease | None:
         now = self._clock().timestamp()
         self._expire_stale(now)
@@ -98,24 +152,27 @@ class ScreenLeases:
         self._expire_stale(self._clock().timestamp())
         return self._aborted_tasks.get(task_id)
 
-    def record_observation(self, task_id: str, lease_id: str, observation_id: str) -> None:
-        """Record the latest full-screen screenshot `observation_id` on `task_id`'s active lease."""
-        lease = self.active_for_task(task_id)
-        if lease is None or lease.lease_id != lease_id:
-            return
-        lease.last_observation_id = observation_id
-        lease.last_observation_at = self._clock().timestamp()
-
     def is_observation_fresh(
-        self, task_id: str, lease_id: str, observation_id: str, *, max_age_s: float = 120.0
+        self,
+        task_id: str,
+        lease_id: str,
+        observation_id: str,
+        *,
+        max_age_s: float = 120.0,
+        consume: bool = False,
     ) -> bool:
         """Whether `observation_id` is the latest screenshot observation on this lease and fresh."""
         lease = self.active_for_task(task_id)
         if lease is None or lease.lease_id != lease_id:
             return False
-        if lease.last_observation_id != observation_id or lease.last_observation_at is None:
+        if lease.observation is None or lease.observation.id != observation_id:
             return False
-        return (self._clock().timestamp() - lease.last_observation_at) <= max_age_s
+        if (self._clock().timestamp() - lease.requested_at) > max_age_s:
+            return False
+        if consume:
+            # A spoken press needs another look even if the input times out.
+            lease.observation = None
+        return True
 
     def suspend_for_card(self, task_id: str, card_id: str) -> ActiveScreenLease | None:
         """Suspend `task_id`'s active lease while `card_id` waits for the user.

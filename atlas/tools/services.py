@@ -7,7 +7,7 @@ through `cloud_computer_asks.computer_client`, the one place it is narrowed to i
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncIterable, Awaitable, Sequence
+from collections.abc import AsyncIterable, Awaitable, Mapping, Sequence
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from atlas.image_models import Ratio
@@ -200,8 +200,16 @@ class ScreenLeaseInfo(Protocol):
     def platform(self) -> str: ...
     @property
     def suspended(self) -> bool: ...
-    @property
-    def last_observation_id(self) -> str | None: ...
+    def begin_capture(self, now: float) -> int: ...
+    def record_observation(
+        self,
+        capture: int,
+        observation_id: str,
+        bounds: Mapping[str, float],
+        masks: Sequence[Mapping[str, float]],
+    ) -> bool: ...
+
+    def visible_point(self, x: float, y: float) -> bool: ...
 
 
 class ScreenLeaseTracker(Protocol):
@@ -211,10 +219,14 @@ class ScreenLeaseTracker(Protocol):
 
     def aborted_reason(self, task_id: str) -> str | None: ...
 
-    def record_observation(self, task_id: str, lease_id: str, observation_id: str) -> None: ...
-
     def is_observation_fresh(
-        self, task_id: str, lease_id: str, observation_id: str, *, max_age_s: float = 120.0
+        self,
+        task_id: str,
+        lease_id: str,
+        observation_id: str,
+        *,
+        max_age_s: float = 120.0,
+        consume: bool = False,
     ) -> bool: ...
 
     def mark_aborted(
@@ -232,6 +244,10 @@ class DeviceLine(Protocol):
 
     @property
     def screen_leases(self) -> ScreenLeaseTracker: ...
+
+    def compose_window(self, task_id: str) -> tuple[int, int, str, str, str] | None: ...
+
+    def compose_device(self, task_id: str, *, app: str = "") -> Device | None: ...
 
     def on_line(self) -> frozenset[str]: ...
 

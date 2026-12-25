@@ -244,3 +244,17 @@ def _rgb(content: bytes) -> Image.Image:
         raise Unreadable("it has too many pixels to open") from error
     except (OSError, ValueError) as error:
         raise Unreadable("its bytes aren't a picture Atlas can read") from error
+
+
+def window_region(data: bytes, box: tuple[float, float, float, float]) -> bytes:
+    """An in-memory detail of a decoded Compose window. The caller keeps the original on error."""
+    x, y, right, bottom = box
+    if not (0 <= x < right <= 1 and 0 <= y < bottom <= 1):
+        raise ValueError("Invalid window region")
+    with Image.open(io.BytesIO(data), formats=("PNG", "JPEG")) as image:
+        left, top = int(x * image.width), int(y * image.height)
+        end, base = int(right * image.width), int(bottom * image.height)
+        if end <= left or base <= top:
+            raise ValueError("Empty window region")
+        with image.crop((left, top, end, base)) as field:
+            return _encode(field, "PNG")

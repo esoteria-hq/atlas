@@ -106,6 +106,42 @@ describe("the helper's commands", () => {
     await afterUnsub;
     expect(denied).toHaveBeenCalledTimes(2);
   });
+
+  it.each(["app-state", "app-click", "app-action"])(
+    "reports a raw %s Accessibility denial once without a prompt or replay",
+    async (cmd) => {
+      const { helper: commands, child } = helper();
+      const denied = vi.fn();
+      commands.onAccessibilityDenied(denied);
+      const request = { cmd, pid: 412 };
+      const result = commands.request(request);
+      const refusal = { ok: false, error: "accessibility_denied" };
+      child.reply(refusal);
+      await expect(result).resolves.toEqual(refusal);
+      expect(denied).toHaveBeenCalledOnce();
+      expect(child.requests).toEqual([request]);
+    },
+  );
+
+  it("keeps other raw replies out of the app Accessibility check", async () => {
+    const { helper: commands, child } = helper();
+    const denied = vi.fn();
+    commands.onAccessibilityDenied(denied);
+    const replies = [
+      { cmd: "app-click", reply: { ok: true, via: "ax_press" } },
+      { cmd: "app-state", reply: { ok: false, error: "screen_recording_denied" } },
+      { cmd: "app-click", reply: { ok: false, error: "target_changed" } },
+      { cmd: "watch-focus", reply: { ok: false, error: "accessibility_denied" } },
+    ];
+    for (const { cmd, reply } of replies) {
+      const result = commands.request({ cmd });
+      child.reply(reply);
+      await expect(result).resolves.toEqual(reply);
+    }
+    expect(denied).not.toHaveBeenCalled();
+    expect(child.requests).toHaveLength(replies.length);
+  });
+
   it("capture sends the press's never-look list and reads back what it saw", async () => {
     const { helper: commands, child } = helper();
 

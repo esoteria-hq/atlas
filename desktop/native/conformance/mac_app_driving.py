@@ -212,13 +212,26 @@ BROWSER_INFO = f"""<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 """
 
+FRONT_INFO = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>ai.esoteria.atlas.conformance-notes</string>
+<key>CFBundleName</key><string>Atlas Conformance Notes</string>
+<key>CFBundleExecutable</key><string>fixture</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+"""
+
 
 class fixture:
     """The fixture app, built and running; its pid while inside the block. As a `browser`, it is
-    built into an app bundle Launch Services lists for https addresses, unlisted on the way out."""
+    built into an app bundle Launch Services lists for https addresses, unlisted on the way out.
+    With `front`, it is an ordinary app that comes to the front, the caret in that
+    field."""
 
-    def __init__(self, browser: bool = False) -> None:
+    def __init__(self, browser: bool = False, front: str = "") -> None:
         self.browser = browser
+        self.front = front
         self.bundle = ""
 
     def __enter__(self) -> int:
@@ -228,11 +241,15 @@ class fixture:
             caches.mkdir(parents=True, exist_ok=True)
         self.folder = tempfile.TemporaryDirectory(prefix="atlas-app-fixture-", dir=caches)
         binary = os.path.join(self.folder.name, "fixture")
-        if self.browser:
-            self.bundle = os.path.join(self.folder.name, "Atlas Conformance Browser.app")
-            os.makedirs(os.path.join(self.bundle, "Contents", "MacOS"))
-            Path(self.bundle, "Contents", "Info.plist").write_text(BROWSER_INFO)
-            binary = os.path.join(self.bundle, "Contents", "MacOS", "fixture")
+        if self.browser or self.front:
+            name = "Browser" if self.browser else "Notes"
+            app = os.path.join(self.folder.name, f"Atlas Conformance {name}.app")
+            os.makedirs(os.path.join(app, "Contents", "MacOS"))
+            Path(app, "Contents", "Info.plist").write_text(
+                BROWSER_INFO if self.browser else FRONT_INFO
+            )
+            binary = os.path.join(app, "Contents", "MacOS", "fixture")
+            self.bundle = app if self.browser else ""
         subprocess.run(
             ["swiftc", str(HERE / "mac-app-fixture.swift"), "-o", binary],
             check=True,
@@ -241,7 +258,10 @@ class fixture:
         if self.bundle:
             subprocess.run([LSREGISTER, "-f", self.bundle], check=True, capture_output=True)
         self.process = subprocess.Popen(
-            [binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+            [binary, *([f"--front={self.front}"] if self.front else [])],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
         )
         stdout = cast(Any, self.process.stdout)
         if not select.select([stdout], [], [], REPLY_SECONDS)[0]:
@@ -326,6 +346,7 @@ def drive(session: Session, report: Report, pid: int, can_picture: bool) -> None
     target = {"pid": pid, "window": window["id"]}
     window_text(session, report, pid, str(state["app"]["name"]))
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
+    guarded_clicks(session, report, target)
     clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
     picture(session, report, target, can_picture)
@@ -520,6 +541,72 @@ def typing(
     )
     value = value_of(session, pid, "AXTextField", placeholder="Type here")
     report.check("the clicked field holds the typed text", "!" in str(value), {"value": value})
+
+
+def guarded_clicks(session: Session, report: Report, target: dict[str, Any]) -> None:
+    state = session.ask({"cmd": "app-state", **target})
+
+    def aimed(role: str, title: str) -> dict[str, Any]:
+        element = find(state, role, title=title)
+        return {**target, "snapshot": state.get("snapshot"), "element": element.get("id")}
+
+    report.check(
+        "app-state distinguishes enabled and disabled controls",
+        find(state, "AXButton", title="Count").get("enabled") is True
+        and find(state, "AXButton", title="Disabled").get("enabled") is False,
+    )
+    wrong = session.ask({"cmd": "app-click", **aimed("AXButton", "Count"), "window": 0})
+    report.check(
+        "an element click cannot disregard an explicit wrong window",
+        wrong == {"ok": False, "error": "window_not_found"},
+        wrong,
+    )
+    action = session.ask(
+        {"cmd": "app-action", **aimed("AXButton", "Count"), "window": 0, "action": "AXPress"}
+    )
+    report.check(
+        "AXPress also refuses a mismatched window",
+        action == {"ok": False, "error": "window_not_found"},
+        action,
+    )
+    session.ask({"cmd": "app-click", **aimed("AXButton", "Disabled")})
+    spoken = {"cmd": "app-click", "front_only": True}
+    disabled = session.ask({**spoken, **aimed("AXButton", "Disabled")})
+    report.check(
+        "a spoken click refuses a disabled control",
+        disabled == {"ok": False, "error": "element_not_found"},
+        disabled,
+    )
+    behind = session.ask({**spoken, **aimed("AXButton", "Count")})
+    report.check(
+        "a spoken click refuses a window that isn't in front",
+        behind == {"ok": False, "error": "snapshot_expired"},
+        behind,
+    )
+    aim = aimed("AXButton", "Move")
+    changed = session.ask({"cmd": "app-action", **aim, "action": "AXPress"})
+    stale = session.ask({"cmd": "app-click", **aim})
+    report.check(
+        "a button that moved cannot be clicked using its earlier snapshot",
+        changed == {"ok": True, "via": "ax"}
+        and stale == {"ok": False, "error": "snapshot_expired"},
+        [changed, stale],
+    )
+    state = session.ask({"cmd": "app-state", **target})
+    report.check(
+        "neither a disabled button nor a refused click reached the fixture",
+        find(state, "AXStaticText", value="Pressed 0") != {}
+        and find(state, "AXCheckBox", title="Flag").get("value") == 0,
+        state.get("elements"),
+    )
+    toggle = session.ask({"cmd": "app-click", **aimed("AXCheckBox", "Flag")})
+    verified = session.ask({"cmd": "app-state", **target})
+    report.check(
+        "a fresh explicit window and checkbox snapshot permits one verified AX press",
+        toggle == {"ok": True, "via": "ax_press"}
+        and find(verified, "AXCheckBox", title="Flag").get("value") == 1,
+        toggle,
+    )
 
 
 def clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:

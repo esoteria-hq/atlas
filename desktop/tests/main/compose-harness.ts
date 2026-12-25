@@ -1,3 +1,4 @@
+import type { Writing } from "../../src/main/dictate/writing";
 // Fakes for every port the Compose controller drives, recording what it asked for.
 import type { CapsuleSpoken } from "../../src/shared/spoken-rule";
 import { NO_NEEDS, type NeedsSummary } from "../../src/shared/needs-summary";
@@ -22,10 +23,10 @@ import {
   type ComposeEngine,
   type ComposeHelper,
 } from "../../src/main/compose/controller";
-import type { AtlasWindowPort, HandOver } from "../../src/main/compose/atlas-window";
+import type { AtlasWindowPort, HandOver, Handed } from "../../src/main/compose/atlas-window";
 import type { PointPickerPort } from "../../src/main/compose/point-picker";
 import type { CapsuleView, Refusal } from "../../src/main/listening";
-import type { NoticeAct, CueKind, HeardOutcome } from "../../src/preload/bridge";
+import type { NoticeAct, CueKind } from "../../src/preload/bridge";
 import type { InsertResult, PasteResult } from "../../src/main/dictate/take";
 import { FakeClipboard, FakeEscape, FakeVoice } from "./take-harness";
 
@@ -148,10 +149,10 @@ export class FakeComposeEngine implements ComposeEngine {
     if (this.readingRefusal) throw this.readingRefusal;
     return this.reading;
   };
-  submit = async (instruction: string, screen: ComposeScreen): Promise<string> => {
+  submit = async (instruction: string, screen: ComposeScreen) => {
     this.presses.push({ instruction, screen });
     if (this.refusal) throw this.refusal;
-    return this.sessionId;
+    return { session_id: this.sessionId, message_id: this.presses.length, latest_seq: this.seq };
   };
   interrupt = (sessionId: string): void => {
     this.interrupted.push(sessionId);
@@ -263,15 +264,23 @@ export class FakeComposeEngine implements ComposeEngine {
     {
       acted = false,
       checked_in = false,
+      draft = true,
       reason,
       error = "Atlas's model had a problem on its side.",
-    }: { acted?: boolean; checked_in?: boolean; reason?: RunFailure; error?: string } = {},
+    }: {
+      draft?: boolean | null;
+      acted?: boolean;
+      checked_in?: boolean;
+      reason?: RunFailure;
+      error?: string;
+    } = {},
   ) {
     this.send("message.complete", {
       status,
       text,
       acted,
       checked_in,
+      ...(draft !== null && { to_type: draft }),
       error: status === "error" ? error : null,
       ...(reason && { reason }),
       usage: {
@@ -301,11 +310,12 @@ export class FakeComposeEngine implements ComposeEngine {
 export class FakeAtlasWindow implements AtlasWindowPort {
   front = false;
   takes = true;
-  answer: HeardOutcome = { kind: "unhandled" };
+  answer: Handed = { kind: "unhandled" };
   silent = false;
   holding = false;
   readonly handed: string[] = [];
   readonly dropped: string[] = [];
+  readonly forgotten: string[] = [];
   /** Down (true) or up (false), in order. */
   readonly pressings: boolean[] = [];
   pressing = (down: boolean): void => {
@@ -315,25 +325,29 @@ export class FakeAtlasWindow implements AtlasWindowPort {
   capsuleHolds = (on: boolean): void => {
     this.holds.push(on);
   };
-  private held: ((outcome: HeardOutcome) => void) | null = null;
+  private held: ((outcome: Handed) => void) | null = null;
 
   inFront = (): boolean => this.front;
   takesKey = (): boolean => this.takes;
   hand = (words: string, _within?: number): HandOver => {
     this.handed.push(words);
     let take: () => void = () => undefined;
-    let settle: (outcome: HeardOutcome) => void = () => undefined;
+    let settle: (outcome: Handed) => void = () => undefined;
     const taken = new Promise<void>((resolve) => (take = resolve));
-    const outcome = new Promise<HeardOutcome>((resolve) => (settle = resolve));
+    const outcome = new Promise<Handed>((resolve) => (settle = resolve));
     if (!this.silent) {
       take();
       if (this.holding) this.held = settle;
       else settle(this.answer);
     }
-    return { taken, outcome, drop: () => this.dropped.push(words) };
+    return {
+      taken,
+      outcome,
+      drop: (forget) => (forget ? this.forgotten : this.dropped).push(words),
+    };
   };
 
-  answerNow(outcome: HeardOutcome): void {
+  answerNow(outcome: Handed): void {
     this.held?.(outcome);
     this.held = null;
   }
@@ -341,15 +355,19 @@ export class FakeAtlasWindow implements AtlasWindowPort {
 
 /** `teach`: taught as on a computer that never pressed. */
 export function composeHarness({
+  writing,
   teach = false,
   accessibility = true,
   platform = "darwin",
+  typingOwner = () => writing?.draftOwner() ?? "fixture",
   pointPicker,
   startLatched,
 }: {
+  writing?: Writing;
   teach?: boolean;
   accessibility?: boolean;
   platform?: NodeJS.Platform;
+  typingOwner?: () => string | null;
   pointPicker?: PointPickerPort;
   startLatched?: () => void;
 } = {}) {
@@ -376,6 +394,7 @@ export function composeHarness({
       helper,
       capsule,
       openVoice: voice.open,
+      writing,
       engine,
       clipboard,
       escape,
@@ -394,6 +413,7 @@ export function composeHarness({
           controller.handle({ kind: "begin", latched: true });
         }),
       newPressId: () => "press-1",
+      typingOwner,
       pasteKey: "⌘V",
       atlasWindow,
       openApprovals: (card: string) => openedApprovals.push(card),

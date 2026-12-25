@@ -1,4 +1,4 @@
-// Settings › Voice and keys, in groups: Keys, Sound, Capsule and Startup.
+// Settings › Voice and keys, in groups: Shortcuts, Writing, Audio and App behavior.
 import { useEffect, useState } from "react";
 import { type KeyChoices, type KeyName, keysHold } from "../../../shared/keys";
 import {
@@ -16,6 +16,7 @@ import { MicrophoneSettings } from "./MicrophoneSettings";
 import { KeyPicker } from "./KeyPicker";
 import { SettingsFrame } from "./SettingsFrame";
 import { SoundsRow } from "./SoundsRow";
+import { WritingSettings } from "./WritingSettings";
 import { Switch } from "../../components/ui/switch";
 import { BOX, Group, Row, ROWS, StatusDot, useKeptSwitch } from "./settings-parts";
 
@@ -67,6 +68,9 @@ export function KeysTab() {
           <KeyNoticeView key={notice.title} notice={notice} onChange={change} />
         ))}
       </Group>
+      {window.atlas.platform === "darwin" && window.atlas.writing && (
+        <WritingSettings writing={window.atlas.writing} />
+      )}
       <MicrophoneSettings more={<SoundsRow />} />
       <BehaviorGroup />
     </SettingsFrame>

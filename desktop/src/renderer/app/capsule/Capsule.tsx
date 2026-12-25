@@ -8,6 +8,8 @@ import "./exit.css";
 import "./capsule-v5.css";
 import "./meeting.css";
 import { Sheet } from "./ComposeViews";
+import { writingStatus } from "../../../shared/writing-words";
+import { WritingBar } from "./Writing";
 import { CuePlayer } from "./cue-player";
 import { MeetingCheckIn } from "./MeetingViews";
 import { Microphone } from "./microphone";
@@ -38,6 +40,8 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
       return "listening";
     case "working":
       return view.going ? "working" : "thinking";
+    case "writing":
+      return view.stage === "working" ? "working" : "idle";
     case "answer":
       return view.streaming ? "working" : "idle";
     case "questions":
@@ -50,6 +54,7 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
 
 export function orbSaysFor(view: Shown): string | undefined {
   if (view.kind === "answer" && view.card?.waiting) return "Atlas is waiting for you";
+  if (view.kind === "writing" && view.stage !== "working") return "Atlas";
   return undefined;
 }
 
@@ -77,13 +82,27 @@ function NamedKey({
   );
 }
 
+function voiceLabel(view: Shown): string {
+  if (view.kind !== "listening" && view.kind !== "working") return "";
+  if (view.kind === "listening" && view.bead) return "";
+  if (view.mode === "ask") return "Ask Atlas";
+  if (view.mode === "dictate") return view.app ? `Dictate in ${view.app}` : "Dictate";
+  return "";
+}
+
 export function spokenFor(view: Shown): string {
   switch (view.kind) {
     case "listening":
       if (view.pointed) return `Pointed at ${view.pointed.label}. Listening.`;
+      if (view.mode && !view.bead) return `${voiceLabel(view)}. Listening.`;
       return view.under ? "" : "Listening";
-    case "working":
-      return view.line ? view.line.replace(/…$/, "") : "";
+    case "working": {
+      if (view.line) return view.line.replace(/…$/, "");
+      const label = voiceLabel(view);
+      return label ? `${label}. Working.` : "";
+    }
+    case "writing":
+      return writingStatus(view);
     case "done":
       return view.words ?? "Done";
     case "notice":
@@ -105,7 +124,9 @@ export function spokenFor(view: Shown): string {
     case "questions":
       return view.questions[0] ? `Atlas asks: ${view.questions[0].question}` : "";
     case "point-ask":
-      return `Pointed at ${view.label}. Type or speak to ask Atlas.`;
+      return "typeId" in view
+        ? "Type your question for Atlas."
+        : `Pointed at ${view.label}. Type or speak to ask Atlas.`;
     case "meeting-offer":
       return `${view.title}. Record audio?`;
     case "meeting-check-in":
@@ -201,6 +222,7 @@ export function Capsule() {
   const listening = up && view.kind === "listening";
   const spoken = up ? spokenFor(view) : "";
   const bead = isBead(view);
+  const label = voiceLabel(view);
   const keyBead = view.kind === "listening" && view.bead === true;
   useEffect(() => {
     if (!up || !keyBead) return;
@@ -225,7 +247,7 @@ export function Capsule() {
         data-bead={bead || undefined}
         data-closed={
           bead ||
-          (view.kind === "working" && !view.line && !view.heard && !view.pointed) ||
+          (view.kind === "working" && !label && !view.line && !view.heard && !view.pointed) ||
           (view.kind === "done" && !view.words) ||
           undefined
         }
@@ -250,6 +272,11 @@ export function Capsule() {
             </span>
           )}
         </span>
+        {label && (
+          <span className="capsule-line capsule-mode" aria-hidden="true" title={label}>
+            {label}
+          </span>
+        )}
         {view.kind === "meeting-check-in" ? (
           <MeetingCheckIn view={view} />
         ) : view.kind === "screen-control" ? (
@@ -267,7 +294,9 @@ export function Capsule() {
             </button>
           </>
         ) : view.kind === "point-ask" ? (
-          <span className="capsule-notice">Point and Chat</span>
+          <span className="capsule-notice">
+            {"typeId" in view ? "Ask Atlas" : "Point and Chat"}
+          </span>
         ) : view.kind === "notice" ? (
           <>
             <span className="capsule-notice">
@@ -311,7 +340,9 @@ export function Capsule() {
               view.heard && <HeardLine words={view.heard} />
             )}
           </>
-        ) : bead ? null : (
+        ) : bead ? null : view.kind === "writing" ? (
+          <WritingBar key={`${view.id}:${view.stage}`} view={view} />
+        ) : (
           <>
             {view.kind === "listening" && view.pointed && (
               <button
@@ -338,6 +369,22 @@ export function Capsule() {
                 {TEACH[view.teach]}
               </span>
             )}
+            {view.kind === "listening" &&
+              view.canPoint &&
+              view.typeId &&
+              !view.pointed &&
+              !view.bead && (
+                <button
+                  type="button"
+                  className="capsule-key"
+                  onClick={() => {
+                    if (view.typeId)
+                      window.atlas.capsule.act({ kind: "type-start", id: view.typeId });
+                  }}
+                >
+                  Type
+                </button>
+              )}
             {view.kind === "listening" && !view.pointed && view.canPoint && (
               <button
                 type="button"

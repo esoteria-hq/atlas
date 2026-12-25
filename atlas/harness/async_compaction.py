@@ -8,7 +8,7 @@ import logging
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
-from atlas.harness import conversation_notes
+from atlas.harness import conversation_notes, window_read
 from atlas.harness.compression import Compaction, CompressionPlan, Compressor, PreparedCompaction
 from atlas.harness.events import Compacted, Compacting
 from atlas.harness.loop_history import model_request
@@ -116,6 +116,10 @@ async def compress_due(
     try:
         if (done := early.consume_ready(run.compressor, run.session_id)) is None:
             request = model_request(run, grace=grace)
+            # Read-only vision sends just the new press. Keep the session available for
+            # a contextual follow-up instead of launching a competing summary job here.
+            if window_read.current_frame_only(request, run.connection):
+                return
             plan = (
                 run.compressor.plan(run.session_id, request=request, cap=cap)
                 if cap is not None

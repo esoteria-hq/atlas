@@ -24,7 +24,7 @@ import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
 import { PageOrb } from "../shell/PageOrb";
 import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
-import { useConversationTarget } from "../../store/conversation";
+import { useSpokenChat } from "../../store/spoken-reply";
 import { useNavigator } from "../../store/nav";
 import { $openedUnreadMark, clearOpenedUnreadMark } from "../../store/seen";
 import { useChatStores } from "./chat-context";
@@ -216,7 +216,7 @@ export function SessionPage() {
       else toast("Atlas couldn't stop this work. Try again.");
     });
   };
-  useConversationTarget("chat", (words, onScreen) => chat.send(words, { onScreen }));
+  useSpokenChat(chat);
   const cartCount = useSessionCart(sessionId).cart.total_count;
   const [cartOpenFor, setCartOpenFor] = useState<string | null>(null);
   const cartOpen = sessionId !== null && cartOpenFor === sessionId;

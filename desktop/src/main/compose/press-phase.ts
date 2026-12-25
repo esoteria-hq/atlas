@@ -3,6 +3,7 @@
 import {
   type ApprovalCard,
   type AskedQuestion,
+  type ComposeSubmitResult,
   type ConnectCard,
   type MessageCompletePayload,
   type ModelKeyView,
@@ -10,6 +11,7 @@ import {
   type RunFailure,
   type SessionEvent,
 } from "../../contract/generated";
+import type { HandOver } from "./atlas-window";
 import type { NoticeAct, PointedTarget, PressOutcome, SeenRow } from "../../preload/bridge";
 import { OPEN_ATLAS, OPEN_MODEL } from "./capsule-words";
 import { type HeldOn, heldOn, NO_AI } from "../../shared/no-ai";
@@ -133,6 +135,9 @@ interface AnswerSheet {
   visual?: { content: AnswerVisual; bigger: boolean };
 }
 
+/** A Compose session may be reused. Keep the accepted message with its session across grants. */
+type Turn = Pick<ComposeSubmitResult, "session_id" | "message_id">;
+
 export interface Working {
   kind: "working";
   /** The capsule's line: the engine's Status line as shown, or a note on the press itself. */
@@ -143,7 +148,7 @@ export interface Working {
   going: boolean;
   /** Where the user was when they pressed; Tab types there. */
   app: string | null;
-  sessionId: string | null;
+  turn: Turn | null;
   /** Events that came before the press's answer named its session. */
   early: SessionEvent[];
   stopRequested: boolean;
@@ -153,8 +158,8 @@ export interface Working {
   /** Stops hearing the engine for this run: its events, and its connection dropping. */
   stopHearing: () => void;
   context: Promise<Capture>;
-  /** While Atlas's window has the words: drops them there and ends the press. */
-  dropWords?: () => void;
+  /** A new press can address a waiting card once the window accepted the previous ask. */
+  window?: { kind: "routing" | "following"; hand: HandOver };
   timers: WorkingTimers;
   heard: WorkingHeard;
   /** The catalog's Connect card the run put up: the answer offers its key. */
@@ -162,7 +167,7 @@ export interface Working {
   /** The press followed up what the capsule showed. */
   follow: boolean;
   /** The capture proved a field to type into. */
-  hasTarget: boolean;
+  destination: "insert" | "replace" | "none";
   /** What the press looked at, once its capture is back; `{ state: "none" }` before or for Atlas's
    * window. */
   seen: Seen | { state: "none" };
@@ -177,9 +182,10 @@ export interface Working {
 export interface Answer {
   kind: "answer";
   /** The session of the press it answers, which its typing belongs to. */
-  sessionId: string | null;
+  turn: Turn | null;
   text: string;
   insertable: boolean;
+  edit: { id: string; owner: string; replace: boolean } | undefined;
   app: string | null;
   /** Its clock: it closes when this runs out, stopped while the user reads. */
   timer: ReadingClock;
@@ -200,21 +206,19 @@ export interface Answer {
   point: PointState;
 }
 
-export interface PointAsk {
+export type PointAsk = {
   kind: "point-ask";
   app: string | null;
-  label: string;
-  thumbnail: string;
-  width: number;
-  height: number;
   line?: string | null;
   timer: ReadingClock;
   context: Promise<Capture>;
-}
+} & (
+  | Pick<PointedTarget, "label" | "thumbnail" | "width" | "height">
+  | { typeId: string; owner: string }
+);
 
-export function pointedOf(
-  point: Pick<PointAsk, "label" | "thumbnail" | "width" | "height">,
-): PointedTarget {
+export function pointedOf(point: PointAsk): PointedTarget | undefined {
+  if ("typeId" in point) return undefined;
   return {
     label: point.label,
     sizeLabel: `${Math.round(point.width)} × ${Math.round(point.height)}`,
@@ -234,6 +238,7 @@ export type Phase =
   | {
       kind: "listening";
       under?: string;
+      typing?: { id: string; owner: string };
       inAtlas: boolean;
       over?: Answer;
       /** The revision `over`'s card had as the key went down: a word acts on that. */
@@ -291,12 +296,22 @@ export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
     case "questions.asked":
       working.questions = event.payload.questions;
       break;
-    case "approval.request":
-      if (event.payload.card.status === "pending") working.drafted.push(event.payload.card);
+    case "approval.request": {
+      const card = event.payload.card;
+      if (
+        card.session_id === working.turn?.session_id &&
+        card.status === "pending" &&
+        !working.drafted.some((draft) => draft.id === card.id)
+      )
+        working.drafted.push(card);
       break;
+    }
     case "approval.update": {
       const changed = event.payload.card;
-      working.drafted = working.drafted.map((card) => (card.id === changed.id ? changed : card));
+      if (changed.session_id !== working.turn?.session_id) break;
+      working.drafted = working.drafted.map((card) =>
+        card.id === changed.id && card.kind === changed.kind ? changed : card,
+      );
       break;
     }
     case "message.delta":
@@ -397,6 +412,8 @@ export function answerView(answer: Answer): CapsuleView {
     kind: "answer",
     text,
     insertable,
+    ...(insertable && answer.edit && { insertId: answer.edit.id }),
+    ...(insertable && answer.edit?.replace && { replace: true }),
     line,
     app,
     ...(settled && { settled: true as const }),
@@ -424,6 +441,8 @@ export function questionsView(questions: Extract<Phase, { kind: "questions" }>):
 }
 
 export function pointAskView(point: PointAsk): CapsuleView {
+  if ("typeId" in point)
+    return { kind: "point-ask", typeId: point.typeId, ...(point.line && { line: point.line }) };
   return {
     kind: "point-ask",
     label: point.label,

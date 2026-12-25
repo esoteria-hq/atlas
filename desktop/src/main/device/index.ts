@@ -26,8 +26,9 @@ import { foldersOpen } from "../full-disk-access";
 import { folderAccess, folderOpensNow } from "../mac-files/folders";
 import { offLimitsOn } from "../mac-files/off-limits";
 import { projectFolders } from "../project-folders/find";
-import { answerer, CONNECTOR_OF, type DeviceHandlers, DeviceRefused } from "./asks";
+import { answerer, CONNECTOR_OF, DeviceRefused } from "./asks";
 import type { ScreenControlController } from "../screen-control";
+import { screenDeviceHandlers } from "../screen-control/device";
 import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
 import { openDeviceLine } from "./line";
@@ -223,35 +224,6 @@ export async function startDeviceLine({
     process.platform === "darwin" || process.platform === "linux"
       ? savedFiles(home, openOnScreen)
       : undefined;
-  const requireScreen = (): ScreenControlController => {
-    const controller = screenControl?.();
-    if (!controller)
-      throw new DeviceRefused("failed", "Full-screen control isn't ready on this computer.");
-    return controller;
-  };
-  const screenControlHandlers: Partial<DeviceHandlers> = {
-    "screen.lease_start": async (params) => requireScreen().leases.start(params),
-    "screen.lease_suspend": async (params) => requireScreen().leases.suspend(params),
-    "screen.lease_resume": async (params) => requireScreen().leases.resume(params),
-    "screen.lease_end": async (params) => {
-      const controller = screenControl?.();
-      return controller
-        ? controller.leases.end(params)
-        : { lease_id: params.lease_id, ended: true };
-    },
-    "screen.screenshot": async (params) =>
-      requireScreen().actionHandlers(helper)["screen.screenshot"](params),
-    "screen.click": async (params) =>
-      requireScreen().actionHandlers(helper)["screen.click"](params),
-    "screen.drag": async (params) => requireScreen().actionHandlers(helper)["screen.drag"](params),
-    "screen.move": async (params) => requireScreen().actionHandlers(helper)["screen.move"](params),
-    "screen.scroll": async (params) =>
-      requireScreen().actionHandlers(helper)["screen.scroll"](params),
-    "screen.key": async (params) => requireScreen().actionHandlers(helper)["screen.key"](params),
-    "screen.type": async (params) => requireScreen().actionHandlers(helper)["screen.type"](params),
-    "screen.hit_test": async (params) =>
-      requireScreen().actionHandlers(helper)["screen.hit_test"](params),
-  };
   const handlers = localApps(
     () => device,
     home,
@@ -265,7 +237,7 @@ export async function startDeviceLine({
       ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
       ...(sealedPages && canvasRenderHandler(sealedPages)),
       ...(sealedPages && pictureRenderHandler(sealedPages)),
-      ...screenControlHandlers,
+      ...screenDeviceHandlers(screenControl, helper),
     },
     process.platform !== "darwin"
       ? {

@@ -25,6 +25,21 @@ describe("where the capsule stands", () => {
     expect(sheetRoom(work).sheetWidest).toBe(w < 1440 ? 420 : 480);
   });
 
+  it("keeps all four corners on a display left of the primary one", () => {
+    const work = { x: -1366, y: -100, width: 1366, height: 768 };
+    for (const x of [-1366, -1]) {
+      for (const y of [-100, 667]) {
+        const bounds = capsuleBounds({ area: work, height: 285, pointer: { x, y } });
+        expect(bounds.x).toBeGreaterThanOrEqual(-1366);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(0);
+        expect(bounds.y).toBeGreaterThanOrEqual(-76);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(668);
+        expect(Math.abs(bounds.x + 300 - x)).toBeLessThanOrEqual(300);
+        if (y < 0) expect(bounds.y).toBeLessThan(0);
+      }
+    }
+  });
+
   it("stops a sheet taller than the area 24 px from its top", () => {
     const work = area(1440, 900);
     const bounds = capsuleBounds({ area: work, height: 5_000 });

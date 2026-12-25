@@ -9,6 +9,8 @@ interface Takes {
 export interface DictateOnMic extends Takes {
   readonly busy: boolean;
   readonly recovering?: boolean;
+  /** Another press takes the capsule: what the user said and nothing took is kept for them. */
+  keepWords?(): void;
   cancel(): void;
 }
 
@@ -38,10 +40,13 @@ export function dictateHears(
 
 export function composeHears(
   compose: Takes,
-  dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering">,
+  dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering" | "keepWords">,
 ): (action: GestureAction) => void {
   return (action) => {
-    if (action.kind === "prepare" && (dictate.busy || dictate.recovering)) dictate.cancel();
+    if (action.kind === "prepare") {
+      dictate.keepWords?.();
+      if (dictate.busy || dictate.recovering) dictate.cancel();
+    }
     compose.handle(action);
   };
 }

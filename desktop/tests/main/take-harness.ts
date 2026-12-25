@@ -1,4 +1,5 @@
 // Fakes for every port the take controller drives, recording what it asked for.
+import type { Writing } from "../../src/main/dictate/writing";
 import type { Connection } from "../../src/main/connection";
 import type { TakeOutcome } from "../../src/contract/generated";
 import type { CueKind } from "../../src/preload/bridge";
@@ -128,7 +129,7 @@ export class FakeEscape {
   }
 }
 
-export function harness() {
+export function harness(writing?: Writing) {
   const helper = new FakeHelper();
   const capsule = new FakeCapsule();
   const voice = new FakeVoice();
@@ -137,6 +138,7 @@ export function harness() {
   let takesEnded = 0;
   let connection: Connection | null = { serverUrl: "http://atlas.test", token: "test-key" };
   const controller = new TakeController({
+    ...(writing && { writing }),
     helper,
     capsule,
     connection: () => connection && { ...connection },

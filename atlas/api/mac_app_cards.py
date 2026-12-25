@@ -25,6 +25,10 @@ def allowed(database: sqlite3.Connection, card: Card) -> JsonObject | None:
     if card.kind != MAC_APP_CARD:
         return None
     always = mac_app_grants.granted_by(database, card.id)
+    if not always:
+        choice = find_card(database, card.id)
+        if choice and (choice.outcome or {}).get("always") is True:
+            return {"said": NOT_ALLOWED.format(app=card.payload["app"]), "always": True}
     how = "from now on" if always else "for the rest of this request"
     said = _ALLOWED.format(app=card.payload["app"], how=how, tool=card.payload["tool"])
     return {"said": said, "always": always}

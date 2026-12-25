@@ -131,6 +131,7 @@ describe("Point and Chat through ComposeController", () => {
     const picker = fakePicker(SAMPLE_PICK);
     const compose = composeHarness({ pointPicker: picker.port });
 
+    const submit = vi.spyOn(compose.engine, "submit");
     compose.controller.handle({ kind: "prepare" });
     await settle();
     compose.controller.handle({ kind: "begin", latched: true });
@@ -164,6 +165,8 @@ describe("Point and Chat through ComposeController", () => {
       }),
     );
     expect(compose.engine.presses).toHaveLength(1);
+    expect(submit.mock.calls[0]?.at(2)).toBe(false);
+    expect(submit.mock.calls[0]?.at(3)).toBeUndefined();
     expect(compose.engine.presses[0]?.instruction).toBe("Summarize this invoice row");
     expect(compose.engine.presses[0]?.screen.image).toEqual(SAMPLE_PICK.image);
     expect(compose.engine.presses[0]?.screen.app).toBe("Google Chrome");
@@ -422,5 +425,133 @@ describe("CapsuleWindow point-ask focus and mouse policy", () => {
 
     capsule.show({ kind: "answer", text: "Done.", insertable: false, line: null });
     expect(window.focusable).toBe(false);
+  });
+});
+
+describe("Type instead of speaking to Atlas", () => {
+  it("describes a typed question over Atlas without implying a failed capture", async () => {
+    const c = composeHarness({ pointPicker: fakePicker().port });
+    c.atlasInFront(true);
+    const id = await begin(c);
+    c.controller.typePressed(id);
+    c.controller.pointSubmitted("Which draft?", id);
+    await settle();
+    expect(c.helper.captures).toBe(0);
+    expect(c.engine.presses[0]?.screen).toMatchObject({ app: null, image: null, selection: null });
+    c.engine.answer("Your last draft.");
+    expect(c.capsule.view).toMatchObject({
+      kind: "answer",
+      insertable: false,
+      seen: { words: "No screenshot" },
+    });
+  });
+  it("never sends a prompt after the sign-in changes during a slow context read", async () => {
+    let owner = "one";
+    const c = composeHarness({ pointPicker: fakePicker().port, typingOwner: () => owner });
+    let release!: () => void;
+    const pending = new Promise<void>((done) => {
+      release = done;
+    });
+    c.helper.captureScreen = async () => {
+      await pending;
+      return c.helper.capture;
+    };
+    const id = await begin(c);
+    c.controller.typePressed(id);
+    c.controller.pointSubmitted("What does this say?", id);
+    owner = "two";
+    release();
+    await settle();
+    expect(c.engine.presses).toHaveLength(0);
+    expect(c.controller.state).toBe("idle");
+  });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function begin(compose: ReturnType<typeof composeHarness>) {
+    compose.controller.handle({ kind: "prepare" });
+    await settle();
+    compose.controller.handle({ kind: "begin", latched: true });
+    await settle();
+    const view = compose.capsule.view;
+    if (view?.kind !== "listening" || !view.typeId) throw new Error("Missing Type action");
+    return view.typeId;
+  }
+
+  it("drops speech and types only into the current Ask prompt with no new look or insertion", async () => {
+    const c = composeHarness({ pointPicker: fakePicker().port });
+    const id = await begin(c);
+    c.voice.handlers?.onPartial("partial speech");
+    c.controller.typePressed(id);
+    expect(c.voice.cancelled).toBe(true);
+    c.voice.handlers?.onPartial("late words");
+    expect(c.capsule.view).toMatchObject({ kind: "point-ask", typeId: id });
+    expect(c.capsule.view).not.toHaveProperty("thumbnail");
+    expect(c.capsule.mic).toContain("drop press-1");
+    c.controller.handle({ kind: "finish" });
+    c.controller.pointSubmitted("stale");
+    c.controller.pointSubmitted("   ", id);
+    expect(c.engine.presses).toEqual([]);
+    c.controller.pointSubmitted("  Explain this page ", id);
+    c.controller.pointSubmitted("duplicate", id);
+    await settle();
+    expect(c.engine.presses).toHaveLength(1);
+    expect(c.engine.presses[0]).toMatchObject({
+      instruction: "Explain this page",
+      screen: { app: "Google Chrome", image: null, title: c.helper.capture.page?.title },
+    });
+    expect(c.helper.captures).toBe(1);
+    c.engine.answer("This is a draft.");
+    expect(JSON.stringify(c.capsule.view)).toMatch(/No screenshot/);
+    expect(c.capsule.view).toMatchObject({ kind: "answer", insertable: false });
+    expect(c.helper.inserted).toEqual([]);
+  });
+
+  it("holds a draft when offline and refuses to send it under another sign-in", async () => {
+    let owner = "first";
+    const c = composeHarness({ pointPicker: fakePicker().port, typingOwner: () => owner });
+    const id = await begin(c);
+    c.controller.typePressed(id);
+    c.refuse("Offline");
+    c.controller.pointSubmitted("keep the draft", id);
+    expect(c.capsule.view).toMatchObject({ kind: "point-ask", typeId: id, line: "Offline" });
+    c.refuse(null);
+    owner = "second";
+    c.controller.pointSubmitted("do not send", id);
+    await settle();
+    expect(c.engine.presses).toEqual([]);
+    expect(c.controller.state).toBe("idle");
+  });
+
+  it("does not expose Type on other platforms", async () => {
+    const c = composeHarness({ pointPicker: fakePicker().port, platform: "win32" });
+    c.controller.handle({ kind: "prepare" });
+    c.controller.handle({ kind: "begin", latched: true });
+    await settle();
+    expect(c.capsule.view).toMatchObject({ kind: "listening", canPoint: true });
+    expect(c.capsule.view).not.toHaveProperty("typeId");
+    c.controller.cancel();
+  });
+
+  it("ignores a cancelled request and a click after the microphone has started finishing", async () => {
+    const c = composeHarness({ pointPicker: fakePicker().port });
+    const old = await begin(c);
+    c.controller.typePressed(old);
+    c.controller.typeCancelled(old);
+    const id = await begin(c);
+    c.controller.typePressed(old);
+    expect(c.controller.state).toBe("listening");
+    c.controller.typePressed(id);
+    c.controller.typeCancelled(old);
+    c.controller.pointSubmitted("old words", old);
+    expect(c.controller.state).toBe("point-ask");
+    c.controller.cancel();
+    c.controller.pointSubmitted("late", id);
+    expect(c.engine.presses).toEqual([]);
+    const next = await begin(c);
+    c.controller.handle({ kind: "finish" });
+    c.controller.typePressed(next);
+    expect(c.controller.state).not.toBe("point-ask");
+    c.controller.cancel();
   });
 });

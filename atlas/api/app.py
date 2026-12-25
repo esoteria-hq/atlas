@@ -237,7 +237,7 @@ def _engine(
     web, instant, discover_mail, decider, restart_within, followers, link_name, local = rest
     broker, one_offs, look_every = runtime
     connection, clock = using.database, using.clock
-    jobs = _engine_jobs(using, desk, sessions, side, look_every=look_every)
+    jobs = _engine_jobs(core, side, look_every=look_every)
     sign_ins = _sign_ins(using, link_name, voice, instant, sessions, agent, desk, one_offs)
     hosted = HostedMcp(connection, using.providers, clock, link_name)
     relay = broker if isinstance(broker, RelayBroker) else None
@@ -559,6 +559,7 @@ def _turn_ended_hook(
 
     def on_turn_ended(session_id: str) -> None:
         desk.turn_ended(session_id)
+        desk.screen_leases.turn_ended(session_id)
         turn_memory.on_turn_ended(session_id)
 
     return on_turn_ended
@@ -697,26 +698,26 @@ def _desk(
 
 
 def _engine_jobs(
-    using: Using,
-    desk: ApprovalDesk,
-    sessions: LiveSessions,
+    core: tuple[BackgroundLoops, Using, Agent, LiveSessions, Devices, ApprovalDesk],
     rolodex: SideModel,
     *,
     look_every: float,
 ) -> EngineJobs:
+    _, using, _, sessions, devices, desk = core
     return EngineJobs(
         using,
         desk.published,
         lambda card: sessions.approvals.request(card.id),
         model=rolodex,
         look_every=look_every,
-        sweep=lambda: _sweep(using, desk),
+        sweep=lambda: _sweep(using, desk, devices),
     )
 
 
-def _sweep(using: Using, desk: ApprovalDesk) -> None:
+def _sweep(using: Using, desk: ApprovalDesk, devices: Devices) -> None:
     now = using.clock().timestamp()
     chat_approvals.expire(desk, using.database, now=now)
+    devices.expire_presses()
     message_files.drop_abandoned(using.database, now=now)
 
 

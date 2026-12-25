@@ -1,4 +1,6 @@
 // Starting a session from outside the Session page: Home's ask box, ⌘K and background asks.
+import type { Hearing } from "../../../preload/bridge";
+import { followSpokenReply } from "../../store/spoken-reply";
 import { useDayAsk } from "../../api/starters";
 import type { Effort, OnScreen } from "../../../contract/generated";
 import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
@@ -91,6 +93,9 @@ export function useAskPhrase(words: string) {
   return {
     words,
     run: () => void startSession(chat, navigator, words),
+    spoken: (follow?: Hearing["follow"]) => {
+      if (startSession(chat, navigator, words)) followSpokenReply(chat, follow);
+    },
     effect: "goes" as const,
     doing: "Asking Atlas",
   };
@@ -105,9 +110,9 @@ export function useDayPhrase() {
       day.picked("click");
       phrase.run();
     },
-    spoken: () => {
+    spoken: (follow?: Hearing["follow"]) => {
       day.picked("voice");
-      phrase.run();
+      phrase.spoken(follow);
     },
   };
 }

@@ -82,6 +82,10 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
     "failed",
     "The app reads back something other than what was asked: look before trying again.",
   ],
+  press_unconfirmed: [
+    "unconfirmed",
+    "The app may have taken that press, but didn't say so: look before trying again.",
+  ],
   not_settable: ["bad_request", "That element's value can't be set."],
   action_unsupported: ["bad_request", "That element doesn't have that action."],
   action_failed: ["failed", "The app didn't do that action."],
@@ -108,7 +112,7 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
     "Desktop accessibility (AT-SPI2) isn't running on this computer: turn on desktop accessibility in your desktop settings and reopen the app.",
   ],
   automation_failed: [
-    "failed",
+    "unconfirmed",
     "The app didn't answer Atlas in time: it may or may not have done it, so look before trying again.",
   ],
   app_not_responding: [
@@ -118,11 +122,11 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   unknown_command: ["failed", "Atlas on this computer can't drive apps yet."],
   helper_missing: ["failed", "Atlas's helper isn't running on this computer, so nothing was done."],
   helper_exited: [
-    "failed",
+    "unconfirmed",
     "Atlas's helper on this computer stopped before it answered: it may or may not have done it, so look before trying again.",
   ],
   helper_timeout: [
-    "failed",
+    "unconfirmed",
     "Atlas's helper on this computer didn't answer in time: it may or may not have done it, so look before trying again.",
   ],
 };
@@ -138,14 +142,22 @@ export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
   const ask =
     <M extends AppsMethod>(
       method: M,
-      read: (reply: Record<string, unknown>) => DeviceMethods[M]["result"],
+      read: (
+        reply: Record<string, unknown>,
+        params: DeviceMethods[M]["params"],
+      ) => DeviceMethods[M]["result"],
     ) =>
     async (params: DeviceMethods[M]["params"]): Promise<DeviceMethods[M]["result"]> => {
       if ("pid" in params && params.pid === process.pid) throw new DeviceRefused(...ATLAS_ITSELF);
-      const reply = await helper.request({ cmd: COMMANDS[method], ...fields(params) });
+      // An older helper ignores unknown fields. Give it a command it must refuse.
+      const cmd =
+        method === "apps.scroll" && "front_only" in params && params.front_only === true
+          ? "app-scroll-front"
+          : COMMANDS[method];
+      const reply = await helper.request({ cmd, ...fields(params) });
       if (!reply.ok) throw refusal(reply.error);
       try {
-        return read(reply);
+        return read(reply, params);
       } catch (error) {
         if (!(error instanceof BadReply)) throw error;
         throw new DeviceRefused("failed", "Atlas's helper answered in a shape it doesn't know.");
@@ -162,7 +174,9 @@ export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
       return resolved;
     }),
     "apps.permissions": ask("apps.permissions", readPermissions),
-    "apps.state": ask("apps.state", readState),
+    "apps.state": ask("apps.state", (reply, params) =>
+      readState(reply, params.front_only === true && params.check_scroll_support === true),
+    ),
     "apps.screenshot": ask("apps.screenshot", readScreenshot),
     "apps.click": ask("apps.click", readActed),
     "apps.drag": ask("apps.drag", readActed),

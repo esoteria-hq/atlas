@@ -7,15 +7,17 @@ import { randomUUID } from "node:crypto";
 import { app, globalShortcut, net } from "electron";
 import { askGrant } from "../grants";
 import { systemGrantPorts } from "../permissions";
+import { readThisDevice } from "../device/this-device";
 import { watchOnline } from "../device/online";
 import { answer } from "../answer";
 import { composeEdge } from "../../preload/edges/compose";
-import type { HeardOutcome } from "../../preload/bridge";
+import type { WindowOutcome } from "../../preload/bridge";
 import type { CapsuleWindow } from "../capsule";
 import { NOT_SET_UP, OPEN_ATLAS, SIGNED_OUT, UNREACHABLE } from "./capsule-words";
 import type { Teaching } from "../listening";
 import { readConnection } from "../connection";
 import { answersTaught } from "../desktop-state";
+import type { Writing } from "../dictate/writing";
 import { electronClipboard } from "../dictate";
 import type { PasteKey } from "../dictate/deliver";
 import { voiceOpener } from "../dictate/voice";
@@ -28,7 +30,7 @@ import { Beats, beatErrors } from "../beats";
 import { onLoggedError } from "../log-file";
 import { AtlasWindow } from "./atlas-window";
 import { ComposeController } from "./controller";
-import { composeConnection, composeEngine } from "./engine";
+import { composeConnection, composeEngine, letGo } from "./engine";
 import { createPointPicker } from "./point-picker";
 import { createCaptureRing } from "./ring-window";
 import { KeyShortcut, composeAccelerator } from "../key-shortcut";
@@ -43,6 +45,8 @@ import {
 } from "../windows";
 
 export interface Compose {
+  /** The last press lets go of the computer: the Mac locks, sleeps or signs out. */
+  letGo(): void;
   gesture: KeyGesture;
   controller: ComposeController;
   shortcut: KeyShortcut;
@@ -59,7 +63,9 @@ export function startCompose(shared: {
   tab: KeyPort;
   door?: KeyPort;
   pasteKey: PasteKey;
-  dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering">;
+  dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering" | "keepWords"> & {
+    writing?: Writing | undefined;
+  };
   signIn: SignInState;
   beadAtKeyDown?: () => boolean;
   teach?: Teaching;
@@ -101,7 +107,7 @@ export function startCompose(shared: {
   answer(composeEdge, {
     takesKey: (event, takes: boolean) => atlasWindow.saidTakesKey(event.sender, takes === true),
     taken: (event, id: string) => atlasWindow.took(event.sender, id),
-    outcome: (event, id: string, outcome: HeardOutcome) =>
+    outcome: (event, id: string, outcome: WindowOutcome) =>
       atlasWindow.answered(event.sender, id, outcome),
   });
   const grants = systemGrantPorts(shared.helper);
@@ -109,10 +115,17 @@ export function startCompose(shared: {
   const pointPicker = createPointPicker(async () => (await shared.helper.frontmost()).app);
   const controller: ComposeController = new ComposeController(
     {
+      writing: shared.dictate.writing,
       helper: shared.helper,
       capsule: shared.capsule,
       openVoice: voiceOpener(readConnection, "/voice/compose"),
-      engine: composeEngine(client),
+      engine: composeEngine(client, () => {
+        const device = readThisDevice();
+        return device.connectors.includes("mac_apps") ||
+          device.connectors.includes("mac_screen_control")
+          ? device.deviceId
+          : null;
+      }),
       clipboard: electronClipboard,
       escape: shared.escape,
       tab: shared.tab,
@@ -142,6 +155,7 @@ export function startCompose(shared: {
       },
       askMore: answersTaught(),
       newPressId: randomUUID,
+      typingOwner: () => shared.dictate.writing?.draftOwner() ?? null,
       pasteKey: shared.pasteKey,
       atlasWindow,
       beat: beats.beat,
@@ -156,7 +170,7 @@ export function startCompose(shared: {
     show: (view) => shared.capsule.show(view),
     inspect: () => shared.capsule.inspect(),
     pressed: () => shared.capsule.pressed(),
-    pressOpen: () => shared.capsule.pressOpen(),
+    pressOpen: () => shared.capsule.pressOpen("compose"),
     pressOver: () => shared.capsule.pressOver(),
     pressing: (down) => atlasWindow.pressing(down),
     holds: (on) => atlasWindow.capsuleHolds(on),
@@ -176,6 +190,7 @@ export function startCompose(shared: {
     shortcut,
     connectionState: () => client.state,
     engine: client,
+    letGo: () => letGo(client),
     stop: () => {
       pointPicker.cancel();
       ring.dispose();

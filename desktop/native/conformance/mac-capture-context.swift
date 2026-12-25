@@ -35,11 +35,23 @@ enum Fixture {
     static let control = AXUIElementCreateApplication(42992)
     static let page = AXUIElementCreateApplication(42993)
     static let secondPage = AXUIElementCreateApplication(42994)
+    static var document: String?
+    static var embedded = false
+    static var missingParent = false
     static var controlLabel = "Profile"
     static var failControls = false
     static var cycle = false
     static var pageURL: URL? = URL(string: "https://example.test/selected-page")
     static var secondPageURL: URL?
+    static var windowNumber: UInt32? = 1
+    static var sharesFrame = false
+    // Another window of the browser, seen only by the checks on windows sharing the frame.
+    static let beside = AXUIElementCreateApplication(42995)
+    static let besideControl = AXUIElementCreateApplication(42996)
+    static let besidePage = AXUIElementCreateApplication(42997)
+    static var besideLabel = "Profile"
+    static var besideURL = URL(string: "https://example.test/other")
+    static var besideFrame = CGRect(x: 0, y: 0, width: 100, height: 100)
     static var pictureReads = 0
     static var pictureFails = false
     static var freshScreenRecording: Bool? = true
@@ -62,8 +74,21 @@ struct FrontWindow {
 }
 enum Accessibility {
     static func application(_ pid: pid_t) -> AXUIElement { Fixture.field }
-    static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? { Fixture.field }
+    static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        if attribute == kAXParentAttribute {
+            if Fixture.missingParent { return nil }
+            if CFEqual(element, Fixture.field), Fixture.embedded { return Fixture.page }
+            return Fixture.window
+        }
+        return Fixture.field
+    }
+    static func elements(_ element: AXUIElement, _ attribute: String) -> [AXUIElement] {
+        attribute == kAXWindowsAttribute ? [Fixture.window, Fixture.beside] : []
+    }
+    static func frame(_ element: AXUIElement) -> CGRect? { Fixture.besideFrame }
     static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+        if attribute == kAXRoleAttribute, CFEqual(element, Fixture.besidePage) { return "AXWebArea" }
+        if attribute == kAXRoleAttribute, CFEqual(element, Fixture.besideControl) { return "AXButton" }
         if attribute == kAXRoleAttribute {
             if CFEqual(element, Fixture.page) || CFEqual(element, Fixture.secondPage) { return "AXWebArea" }
             if CFEqual(element, Fixture.control) { return "AXButton" }
@@ -78,6 +103,7 @@ enum Accessibility {
         return nil
     }
     static func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+        if CFEqual(element, Fixture.besidePage) { return Fixture.besideURL as CFURL? }
         if CFEqual(element, Fixture.page) || CFEqual(element, Fixture.secondPage) {
             precondition(attribute == "AXURL", "The controls scan must never request page contents")
             return (CFEqual(element, Fixture.page) ? Fixture.pageURL : Fixture.secondPageURL) as CFURL?
@@ -88,6 +114,18 @@ enum Accessibility {
         precondition(!CFEqual(element, Fixture.page) && !CFEqual(element, Fixture.secondPage),
             "The controls scan must never request page contents")
         if Fixture.failControls { return nil }
+        if CFEqual(element, Fixture.beside) {
+            return [kAXRoleAttribute: "AXWindow",
+                kAXChildrenAttribute: [Fixture.besideControl, Fixture.besidePage]]
+        }
+        if CFEqual(element, Fixture.besideControl) {
+            return [kAXRoleAttribute: "AXButton", kAXTitleAttribute: Fixture.besideLabel]
+        }
+        if CFEqual(element, Fixture.window), attributes.contains("AXDocument") {
+            var values: [String: Any] = [kAXTitleAttribute: FrontWindow.windowTitle]
+            values["AXDocument"] = Fixture.document
+            return values
+        }
         if CFEqual(element, Fixture.control) {
             return [kAXRoleAttribute: "AXButton", kAXTitleAttribute: Fixture.controlLabel]
         }
@@ -139,9 +177,9 @@ final class NSPasteboard {
     }
 }
 enum WindowPicture {
-    static func windowNumber(pid: pid_t, frame: CGRect) -> UInt32? {
+    static func match(pid: pid_t, frame: CGRect) -> (number: UInt32, unique: Bool)? {
         Fixture.pictureReads += 1
-        return 1
+        return Fixture.windowNumber.map { ($0, !Fixture.sharesFrame) }
     }
     static func take(_ number: UInt32) -> Data? {
         Fixture.duringPicture()
@@ -158,11 +196,19 @@ enum CaptureContextTests {
         FrontWindow.windowTitle = "Read-only selected page"
         Fixture.selected = "AX highlighted context."
         Fixture.bundleId = "com.google.Chrome"
+        Fixture.document = nil
+        Fixture.embedded = false
+        Fixture.missingParent = false
         Fixture.controlLabel = "Profile"
         Fixture.failControls = false
         Fixture.cycle = false
         Fixture.pageURL = URL(string: "https://example.test/selected-page")
         Fixture.secondPageURL = nil
+        Fixture.windowNumber = 1
+        Fixture.sharesFrame = false
+        Fixture.besideLabel = "Profile"
+        Fixture.besideURL = URL(string: "https://example.test/other")
+        Fixture.besideFrame = CGRect(x: 0, y: 0, width: 100, height: 100)
         Fixture.pictureReads = 0
         Fixture.pictureFails = false
         Fixture.freshScreenRecording = true
@@ -196,7 +242,7 @@ enum CaptureContextTests {
             "Refused window must never collect context")
     }
     static func noContext(_ reply: [String: Any]) {
-        for field in ["title", "url", "selection", "selection_target", "target", "image", "bounds"] {
+        for field in ["title", "url", "selection", "selection_target", "target", "image", "bounds", "window_id"] {
             precondition(reply[field] == nil, "Refused window leaked \(field)")
         }
     }
@@ -267,6 +313,35 @@ enum CaptureContextTests {
         }
         precondition(!Browsers.labelsPrivate("private account settings"))
     }
+    static func writingDestinations() {
+        for titleChange in [true, false] {
+            reset()
+            Fixture.document = "file:///draft-a"
+            let token = Capture.take(blocked: .none)["selection_target"] as! String
+            if titleChange { FrontWindow.windowTitle = "Different conversation" }
+            else { Fixture.document = "file:///draft-b" }
+            precondition(Target.selectionPID(for: token) == nil,
+                "A reused AX window and field cannot certify a different document")
+        }
+        reset()
+        let policy = Blocklist(apps: [], hosts: ["1password.com"])
+        Fixture.document = "https://vault.1password.com/signin"
+        precondition(Target.WindowContext(Fixture.window, page: true, blocked: policy) == nil)
+        Fixture.document = nil
+        FrontWindow.windowTitle = ""
+        precondition(Target.WindowContext(Fixture.window, page: true) == nil)
+        reset()
+        precondition(Target.belongs(Fixture.field, to: Fixture.window, page: nil))
+        Fixture.embedded = true
+        precondition(!Target.belongs(Fixture.field, to: Fixture.window, page: nil))
+        precondition(Target.belongs(Fixture.field, to: Fixture.window, page: FrontWindow.url))
+        Fixture.pageURL = URL(string: "https://vault.1password.com/signin")
+        precondition(!Target.belongs(Fixture.field, to: Fixture.window, page: nil))
+        precondition(!Target.belongs(Fixture.field, to: Fixture.window, page: FrontWindow.url))
+        Fixture.missingParent = true
+        precondition(!Target.belongs(Fixture.field, to: Fixture.window, page: nil))
+    }
+
     static func main() {
         reset()
         Fixture.pictureFails = true
@@ -281,6 +356,50 @@ enum CaptureContextTests {
                 "Unrelated capture failure must not claim permission denial")
             precondition(Fixture.freshPermissionReads == 1)
         }
+        writingDestinations()
+        reset()
+        Fixture.windowNumber = nil
+        let missingWindow = Capture.take(blocked: .none)
+        precondition(missingWindow["no_image"] as? String == "no_window" && missingWindow["window_id"] == nil)
+        reset()
+        Fixture.sharesFrame = true
+        precondition(Capture.take(blocked: .none)["image"] != nil,
+            "Two public browser windows at one frame keep the picture")
+        for (label, page, reason) in [
+            ("Incognito", "https://example.test/other", "private_window"),
+            ("Profile", "https://accounts.google.com/signin", "blocked_app"),
+        ] {
+            reset()
+            Fixture.sharesFrame = true
+            Fixture.besideLabel = label
+            Fixture.besideURL = URL(string: page)
+            let hidden = Capture.take(blocked: Blocklist(apps: [], hosts: ["accounts.google.com"]))
+            precondition(hidden["no_image"] as? String == reason, "Expected \(reason), got \(hidden)")
+            noContext(hidden)
+            // Elsewhere on the screen it can't be the one in the picture.
+            Fixture.besideFrame = CGRect(x: 300, y: 0, width: 100, height: 100)
+            precondition(Capture.take(blocked: .none)["image"] != nil)
+        }
+        reset()
+        Fixture.bundleId = "com.apple.Terminal"
+        Fixture.sharesFrame = true
+        Fixture.duringPicture = { Fixture.windowNumber = 42 }
+        precondition(Capture.take(blocked: .none)["error"] as? String == "target_changed",
+            "The other window came forward while the picture was taken")
+        reset()
+        Fixture.bundleId = "com.apple.Terminal"
+        Fixture.sharesFrame = true
+        let shared = Capture.take(blocked: .none)
+        precondition(shared["image"] != nil && shared["bounds"] != nil && shared["window_id"] == nil,
+            "Two windows at one frame keep the picture and name no window")
+        reset()
+        Fixture.duringPicture = { Fixture.sharesFrame = true }
+        precondition(Capture.take(blocked: .none)["error"] as? String == "target_changed")
+        reset()
+        Fixture.duringPicture = { Fixture.windowNumber = 42 }
+        let replaced = Capture.take(blocked: .none)
+        precondition(replaced["error"] as? String == "target_changed")
+        noContext(replaced)
         privacyDecisions()
         changingPrivacy()
         lazyPrivacy()
@@ -342,13 +461,20 @@ enum CaptureContextTests {
         reset()
         let selected = Capture.take(blocked: .none)
         precondition(selected["selection"] as? String == "AX highlighted context.")
-        precondition(selected["image"] != nil && selected["no_image"] == nil && Fixture.pictureReads == 1)
+        precondition(selected["image"] != nil && selected["no_image"] == nil && Fixture.pictureReads == 2)
+        precondition(selected["window_id"] as? Int == 1)
         precondition(Fixture.freshPermissionReads == 0, "Successful capture must not start a fresh permission check")
         precondition(selected["selection_target"] is String && selected["target"] == nil)
+        let eager = selected["selection_target"] as! String
+        precondition(Target.consume(eager)?.selection != nil)
+        precondition(Target.consume(eager) == nil)
         let token = heldContext()
         precondition(Capture.selection(target: token)["selection"] as? String == "Copied read-only highlight.")
         precondition(Typing.copies == 1 && NSPasteboard.general.string(forType: .string) == "Original clipboard")
         precondition(Target.field(for: token) == nil, "Context must never grant insertion permission")
+        precondition(Target.consume(token)?.selection != nil)
+        let absent = heldContext()
+        precondition(Target.consume(absent)?.selection == nil)
         reset()
         refused("blocked_app", blocked: Blocklist(apps: ["fixture"], hosts: []))
         reset()

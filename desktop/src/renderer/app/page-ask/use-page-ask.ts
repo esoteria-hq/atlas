@@ -1,6 +1,7 @@
 // One page's asks: the box's words, and each question with its answer as it lands.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import type { Hearing, WindowReply } from "../../../preload/bridge";
 import type { OnScreen } from "../../../contract/generated";
 import { useChatApi } from "../../api/chat-engine";
 import { type KeptConversation, keptAsksQuery, type PageRef, type Place } from "../../api/page-ask";
@@ -49,7 +50,7 @@ export function usePageAsk(page: PageRef, conversation?: string, keep?: string) 
   const update = (id: number, change: Partial<Ask>) =>
     setAsks((all) => all.map((one) => (one.id === id ? { ...one, ...change } : one)));
 
-  const ask = (said: string, onScreen?: OnScreen) => {
+  const ask = (said: string, onScreen?: OnScreen, follow?: Hearing["follow"]) => {
     const question = said.trim();
     if (!question || !answerAbout) return;
     if (busy || kept.failed) {
@@ -63,6 +64,7 @@ export function usePageAsk(page: PageRef, conversation?: string, keep?: string) 
         { id, question, answer: null, looked: [], failed: MODEL_OFF_ANSWER },
       ]);
       setText(question);
+      follow?.(Promise.resolve({ kind: "failed" }));
       return;
     }
     const before = asks.flatMap((one) =>
@@ -71,7 +73,19 @@ export function usePageAsk(page: PageRef, conversation?: string, keep?: string) 
     const id = nextId.current++;
     setAsks((all) => [...all, { id, question, answer: null, looked: [], failed: null }]);
     if (!onScreen) setText("");
-    answerAbout(conversation ? { ...page, conversation } : page, question, before, onScreen).then(
+    const answering = answerAbout(
+      conversation ? { ...page, conversation } : page,
+      question,
+      before,
+      onScreen,
+    );
+    follow?.(
+      answering.then(
+        (got): WindowReply => ({ kind: "answer", text: got.text }),
+        (): WindowReply => ({ kind: "failed" }),
+      ),
+    );
+    answering.then(
       (got) => {
         update(id, { answer: got.text, looked: got.looked, session: got.session ?? null });
         kept.readAgain();

@@ -27,24 +27,48 @@ enum AppInput {
     /// A single left or right click an element answers is an Accessibility action (`via`
     /// `ax_press`, `ax_focus`, `ax_menu`); anything else is posted mouse events (`events`), which
     /// a background window may ignore. A point is hit-tested for the app's element there.
-    static func click(pid: pid_t, window id: Int?, aim: Aim, button: MouseButton, clicks: Int)
+    static func click(
+        pid: pid_t, window id: Int?, aim: Aim, button: MouseButton, clicks: Int,
+        frontOnly: Bool = false
+    )
         throws -> [String: Any]
     {
         _ = try AppTarget.app(pid)
-        var target = try element(pid: pid, aim: aim)
-        var aimed: (window: AppWindow, point: CGPoint)?
-        if case .point = aim {
-            let window = try AppWindow.resolve(pid: pid, id: id)
+        let target: AXUIElement?
+        let window: AppWindow
+        let strict: Bool
+        switch aim {
+        case .element(let snapshot, let elementID):
+            let checked = try AppSnapshots.pressTarget(
+                pid: pid, window: id, snapshot: snapshot, id: elementID, strict: frontOnly)
+            target = checked.element
+            window = checked.window
+            // A chat's click on a row, a label or a cell may press a parent or post the mouse.
+            strict = frontOnly
+            if strict { try refuseSecure(checked.element) }
+        case .point:
+            window = try AppWindow.resolve(pid: pid, id: id)
             let point = try AppPointer.place(aim, element: nil, in: window)
-            aimed = (window, point)
             target = hit(pid: pid, at: point)
+            strict = false
         }
-        if clicks == 1, let target, let (clicked, via) = accessibilityClick(target, button: button) {
+        if frontOnly {
+            guard strict, id != nil, clicks == 1, button == .left else { throw Refusal("bad_request") }
+            try window.requireFront(pid)
+        }
+        if clicks == 1, let target,
+            let (clicked, via) = try accessibilityClick(target, button: button, strict: strict)
+        {
             clickSelected[pid] = clicked
             return ["ok": true, "via": via]
         }
-        let window = try aimed?.window ?? AppWindow.resolve(pid: pid, id: id)
-        let point = try aimed?.point ?? AppPointer.place(aim, element: target, in: window)
+        // The caller named an exact AX control. A failed press must never become a mouse event.
+        if strict { throw Refusal("not_confirmed") }
+        if case .element(let snapshot, let elementID) = aim {
+            // An unsuccessful AX call may itself have changed the window before fallback.
+            _ = try AppSnapshots.pressTarget(pid: pid, window: nil, snapshot: snapshot, id: elementID)
+        }
+        let point = try AppPointer.place(aim, element: target, in: window)
         AppPointer.click(at: point, button: button, clicks: clicks, pid: pid, window: window)
         if let target { clickSelected[pid] = target }
         return ["ok": true, "via": "events"]
@@ -142,9 +166,16 @@ enum AppInput {
     }
 
     /// One of the actions `app-state` listed for the element, such as `AXPress` or `AXIncrement`.
-    static func action(pid: pid_t, aim: Aim, action: String) throws -> [String: Any] {
+    static func action(pid: pid_t, window: Int?, aim: Aim, action: String) throws -> [String: Any] {
         _ = try AppTarget.app(pid)
-        guard let element = try element(pid: pid, aim: aim) else { throw Refusal("bad_request") }
+        guard case .element(let snapshot, let id) = aim else { throw Refusal("bad_request") }
+        let element: AXUIElement
+        if action == kAXPressAction {
+            element = try AppSnapshots.pressTarget(
+                pid: pid, window: window, snapshot: snapshot, id: id).element
+        } else {
+            element = try AppSnapshots.element(pid: pid, snapshot: snapshot, id: id)
+        }
         guard actions(element).contains(action) else { throw Refusal("action_unsupported") }
         guard AXUIElementPerformAction(element, action as CFString) == .success else {
             throw Refusal("action_failed")
@@ -177,18 +208,26 @@ enum AppInput {
         return (names as? [String]) ?? []
     }
 
-    private static func accessibilityClick(_ element: AXUIElement, button: MouseButton)
-        -> (AXUIElement, String)?
+    /// Whether `element` took `action`. An app too slow to answer, or one the press opened a dialog
+    /// in, may have taken it and still fail: that is `press_unconfirmed`, never a second press by mouse.
+    private static func took(_ action: String, on element: AXUIElement) throws -> Bool {
+        switch AXUIElementPerformAction(element, action as CFString) {
+        case .success: return true
+        case .actionUnsupported, .notImplemented, .invalidUIElement: return false
+        default: throw Refusal("press_unconfirmed")
+        }
+    }
+
+    private static func accessibilityClick(_ element: AXUIElement, button: MouseButton, strict: Bool)
+        throws -> (AXUIElement, String)?
     {
         switch button {
         case .left:
             let editable = AppState.settable(element, kAXValueAttribute)
-            let pressable = (editable ? [element] : lineage(element)).first {
+            let pressable = (strict || editable ? [element] : lineage(element)).first {
                 actions($0).contains(kAXPressAction)
             }
-            if let pressable,
-                AXUIElementPerformAction(pressable, kAXPressAction as CFString) == .success
-            {
+            if let pressable, try took(kAXPressAction, on: pressable) {
                 return (pressable, "ax_press")
             }
             let role = Accessibility.string(element, kAXRoleAttribute) ?? ""
@@ -202,7 +241,7 @@ enum AppInput {
             return nil
         case .right:
             guard actions(element).contains(kAXShowMenuAction),
-                AXUIElementPerformAction(element, kAXShowMenuAction as CFString) == .success
+                try took(kAXShowMenuAction, on: element)
             else { return nil }
             return (element, "ax_menu")
         case .middle:

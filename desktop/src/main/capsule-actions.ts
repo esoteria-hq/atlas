@@ -1,5 +1,6 @@
 // What the capsule's window sends main (its mic, its keys and buttons), passed to Dictate, Compose
 // and the meeting it shows; a notice's key carried out.
+import { isWritingAction } from "../preload/capsule";
 import { shell } from "electron";
 import type { CapsuleAction, MicEvent, NoticeAct } from "../preload/bridge";
 import type { CapsuleWindow } from "./capsule";
@@ -52,7 +53,9 @@ export function bindCapsule(
       } else if (action.kind === "copy") {
         if (dictate.controller.recovering) dictate.controller.copyPressed(action.text);
         else compose.controller.copyPressed(action.text);
-      } else if (action.kind === "insert") compose.controller.insertPressed();
+      } else if (action.kind === "writing") {
+        if (isWritingAction(action)) void dictate.controller.writing?.act(action.id, action.act);
+      } else if (action.kind === "insert") compose.controller.insertPressed(action.id);
       else if (action.kind === "meeting-answer")
         void meetings.answer(action.yes).catch(() => undefined);
       else if (action.kind === "meeting-stop")
@@ -76,7 +79,13 @@ export function bindCapsule(
       else if (action.kind === "open-in-atlas") compose.controller.doorPressed();
       else if (action.kind === "point-start" || action.kind === "point-repick")
         void compose.controller.pointStartPressed();
-      else if (action.kind === "point-submit") compose.controller.pointSubmitted(action.text);
+      else if (action.kind === "type-start") compose.controller.typePressed(action.id);
+      else if (action.kind === "type-cancel") compose.controller.typeCancelled(action.id);
+      else if (
+        action.kind === "point-submit" &&
+        (action.id === undefined || event.sender.isFocused())
+      )
+        compose.controller.pointSubmitted(action.text, action.id);
     },
   });
 }

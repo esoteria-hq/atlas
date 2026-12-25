@@ -57,11 +57,31 @@ class ComposeScreen(BaseModel):
     )
 
 
+class ComposeWindow(BaseModel):
+    """Native identity of the captured window for the lifetime of this desktop press only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pid: int = Field(strict=True, gt=0, le=2147483647)
+    window_id: int = Field(strict=True, gt=0, le=4294967295)
+    bundle_id: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9.-]+$")
+
+
 class ComposeSubmitParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     instruction: str = Field(min_length=1, description="What the user said, as transcribed.")
     screen: ComposeScreen
+    front_window: ComposeWindow | None = None
+    device_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description=(
+            "The desktop that captured this press. Without it no app or screen control is "
+            "available."
+        ),
+    )
 
 
 class ComposeSubmitResult(BaseModel):
@@ -95,6 +115,19 @@ class SayPhraseShown(BaseModel):
             "Saying it sends something out: loose words choose it only with a plain send word."
         )
     )
+
+
+class ComposeReleaseParams(Keyed):
+    """The Mac locks, sleeps or signs out: the last press lets go of it, and every permission or
+    action on the computer it left waiting is withdrawn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ComposeReleaseResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    released: bool = Field(description="Whether this connection had a press to let go of.")
 
 
 class ComposeAppActParams(BaseModel):

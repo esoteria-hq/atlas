@@ -316,22 +316,29 @@ def problems_for(
     return problems
 
 
-def keep_own_cards(database: sqlite3.Connection, task_id: str) -> None:
+def keep_own_cards(
+    database: sqlite3.Connection, task_id: str, *, but: Collection[str] = ()
+) -> None:
     """Keep a chat reply's own pending standalone cards approvable when the user presses Stop
-    mid-reply (`session.interrupt`). Cards that carry the stopped run on or rely on a revoked cloud
-    browser page stay excluded."""
+    mid-reply (`session.interrupt`), except those in `but`. Cards that carry the stopped run on or
+    rely on a revoked cloud browser page stay excluded."""
     task = tasks.find(database, task_id)
     if task is None or not answers_in_chat(task):
         return
+    # A named click resumes this Compose press for verification (carries_on_waiting).
+    # It belongs to the stopped press even if its tool step hasn't finished recording yet.
     rows = database.execute(
         "SELECT a.id,a.kind,a.payload FROM action_reviews r JOIN approvals a ON a.id=r.card_id "
-        "WHERE r.task_id=? AND a.status='pending'",
-        (task.id,),
+        "WHERE r.task_id=? AND a.status='pending' "
+        "AND NOT (?='compose' AND a.kind='auto_review.action' "
+        "AND a.tool_call_id GLOB 'named_control_*')",
+        (task.id, task.trigger),
     ).fetchall()
     kept = [
         (str(card_id),)
         for card_id, kind, payload in rows
-        if _can_keep_on_stop(database, cast(CardKind, kind), json.loads(payload))
+        if card_id not in but
+        and _can_keep_on_stop(database, cast(CardKind, kind), json.loads(payload))
     ]
     if not kept:
         return
@@ -466,6 +473,17 @@ def locks_turn(database: sqlite3.Connection, task_id: str, *, kinds: Collection[
 
 def carries_on_waiting(database: sqlite3.Connection, task_id: str) -> bool:
     if waiting(database, task_id, kinds=kinds_where(lambda each: each.carries_on)):
+        return True
+    # A direct Compose click is executed by its card. Resume only to observe its result.
+    if database.execute(
+        "SELECT 1 FROM action_reviews r JOIN approvals a ON a.id=r.card_id "
+        "JOIN tasks t ON t.id=r.task_id JOIN task_steps s ON s.task_id=t.id "
+        "AND s.call_id=a.tool_call_id WHERE t.id=? AND t.trigger='compose' "
+        "AND a.kind='auto_review.action' AND s.name='ClickInComputerApp' "
+        "AND s.call_id GLOB 'named_control_*' "
+        f"AND a.status IN ({','.join('?' * len(_IN_PLAY))}) LIMIT 1",
+        (task_id, *_IN_PLAY),
+    ).fetchone():
         return True
     in_run = auto_review_blocks.RETRIED_IN_ITS_RUN
     key = auto_review_blocks.RETRIED_IN_ITS_RUN_KEY
