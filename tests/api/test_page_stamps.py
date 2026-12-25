@@ -2,6 +2,7 @@
 (`page_table_changes`), is always the stamp read afresh: one that isn't leaves the user on a page
 that looks up to date and isn't."""
 
+import itertools
 import json
 import random
 import sqlite3
@@ -238,6 +239,50 @@ def test_a_table_that_stopped_counting_is_read_after_every_commit(
     assert looks.kept() == looks.afresh() != before
 
 
+@pytest.mark.parametrize(
+    "replacing",
+    [
+        "INSERT OR REPLACE INTO tasks (id,session_id,message_id,instruction,trigger,toolset,status,"
+        "created_at,updated_at) VALUES ('child','chat',1,'Look','chat','chat','ready',1,1)",
+        "INSERT OR REPLACE INTO tasks (id,session_id,message_id,instruction,trigger,toolset,status,"
+        "created_at,updated_at,delegation_key)"
+        " VALUES ('other','chat',1,'Look','chat','chat','ready',1,1,'handed on')",
+        "UPDATE OR REPLACE tasks SET delegation_key='handed on' WHERE id='own'",
+        "UPDATE OR REPLACE tasks SET id='child' WHERE id='own'",
+    ],
+)
+def test_a_child_task_replaced_by_a_chats_own_is_heard(
+    looks: Looks, shown: sqlite3.Connection, replacing: str
+) -> None:
+    shown.execute("UPDATE tasks SET delegation_key='handed on' WHERE id='child'")
+    shown.execute("DELETE FROM task_steps WHERE task_id='own'")
+    shown.execute("DELETE FROM task_todos WHERE task_id='own'")
+    before = looks.kept()
+    shown.execute(replacing)
+    assert looks.kept() == looks.afresh() != before
+
+
+def test_a_table_rebuilt_while_the_engine_runs_is_read_again(
+    looks: Looks, shown: sqlite3.Connection
+) -> None:
+    before = looks.kept()
+    (table,) = shown.execute("SELECT sql FROM sqlite_master WHERE name='task_todos'").fetchone()
+    triggers = shown.execute(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='task_todos'"
+    ).fetchall()
+    shown.execute("BEGIN")
+    shown.execute(table.replace("task_todos", "rebuilt", 1))
+    shown.execute(
+        "INSERT INTO rebuilt SELECT task_id,revision+1,items_json,updated_at FROM task_todos"
+    )
+    shown.execute("DROP TABLE task_todos")
+    shown.execute("ALTER TABLE rebuilt RENAME TO task_todos")
+    for (trigger,) in triggers:
+        shown.execute(trigger)
+    shown.execute("COMMIT")
+    assert looks.kept() == looks.afresh() != before
+
+
 class _AnyWrites:
     """Random inserts, updates and deletes over every table, of values their columns could hold."""
 
@@ -254,6 +299,12 @@ class _AnyWrites:
         ]
         self.tables = {
             name: database.execute(f"PRAGMA table_info({name})").fetchall() for name in names
+        }
+        self._keys = {
+            name: ",".join(f'"{row[1]}"' for row in columns if row[5])
+            if "WITHOUT ROWID" in self._sql(name)
+            else "rowid"
+            for name, columns in self.tables.items()
         }
         self._parents = {
             name: {
@@ -272,10 +323,8 @@ class _AnyWrites:
             of, key = parent or (("tasks", "id") if tasks else ("sessions", "id"))
             if not column[3] and self._rng.random() < 0.2:
                 return None
-            found = self._database.execute(
-                f'SELECT "{key}" FROM {of} ORDER BY random() LIMIT 1'
-            ).fetchone()
-            return found[0] if found else None
+            found = self._database.execute(f'SELECT "{key}" FROM {of} ORDER BY 1').fetchall()
+            return self._rng.choice(found)[0] if found else None
         if "json" in name or name == "payload":
             return json.dumps({"n": self._rng.randrange(9)})
         return (
@@ -286,24 +335,26 @@ class _AnyWrites:
         """One write to `table`; what it was, or None when the schema refused it."""
         columns = self.tables[table]
         doing = self._rng.choices(("insert", "update", "delete"), (5, 5, 1))[0]
-        some = f"WHERE rowid IN (SELECT rowid FROM {table} ORDER BY random() LIMIT 1)"
-        if "WITHOUT ROWID" in self._sql(table):
-            some = "WHERE random() % 3 = 0"
+        key = self._keys[table]
+        found = self._database.execute(f"SELECT {key} FROM {table} ORDER BY {key}").fetchall()
+        row = self._rng.choice(found) if found else ()
+        some = f"WHERE ({key})=({','.join('?' * len(row))})" if row else "WHERE 0"
+        conflict = self._rng.choice(("REPLACE", "ABORT"))
         try:
             if doing == "insert":
                 values = [self._value(table, column) for column in columns]
                 self._database.execute(
-                    f"INSERT OR {self._rng.choice(('REPLACE', 'ABORT'))} INTO {table} "
-                    f"VALUES ({','.join('?' * len(columns))})",
+                    f"INSERT OR {conflict} INTO {table} VALUES ({','.join('?' * len(columns))})",
                     values,
                 )
             elif doing == "update":
                 column = self._rng.choice(columns)
                 self._database.execute(
-                    f'UPDATE {table} SET "{column[1]}"=? {some}', (self._value(table, column),)
+                    f'UPDATE OR {conflict} {table} SET "{column[1]}"=? {some}',
+                    (self._value(table, column), *row),
                 )
             else:
-                self._database.execute(f"DELETE FROM {table} {some}")
+                self._database.execute(f"DELETE FROM {table} {some}", row)
         except (sqlite3.IntegrityError, sqlite3.OperationalError):
             return None
         (changed,) = self._database.execute("SELECT changes()").fetchone()
@@ -324,19 +375,19 @@ def test_a_kept_stamp_is_the_one_read_afresh_whatever_was_written(
     shown.execute("PRAGMA ignore_check_constraints=ON")
     writes = _AnyWrites(shown, rng)
     counted = sorted({table for tables in _COUNTED.values() for table in tables})
-    landed: set[tuple[str, str]] = set()
+    missing = {(each, doing) for each in counted for doing in ("insert", "update", "delete")}
     looks.kept()
-    for table in [*writes.tables, *rng.choices(counted, k=400)]:
+    # A routine's run can be written only while there is a routine.
+    later = iter(lambda: rng.choice([*counted, "routines"]), None)
+    for written, table in enumerate(itertools.chain(writes.tables, later), start=1):
         shown.execute("BEGIN")
         done = [(each, writes.one(each)) for each in (table, rng.choice(counted))]
         if rng.random() < 0.15:
             shown.execute("ROLLBACK")
         else:
             shown.execute("COMMIT")
-            landed.update((each, doing) for each, doing in done if doing)
-        kept, afresh = looks.kept(), looks.afresh()
-        assert kept == afresh, f"{done} left a page's stamp as it was"
-    missing = {
-        (each, doing) for each in counted for doing in ("insert", "update", "delete")
-    } - landed
-    assert not missing, "the writes never reached these"
+            missing.difference_update(done)
+        assert looks.kept() == looks.afresh(), f"{done} left a page's stamp as it was"
+        if written >= len(writes.tables) + 400 and not missing:
+            break
+        assert written < 5_000, f"the writes never reached {missing}"

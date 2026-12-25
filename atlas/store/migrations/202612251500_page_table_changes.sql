@@ -108,6 +108,20 @@ BEGIN
     UPDATE page_table_changes SET changes = changes + 1 WHERE name = 'tasks';
 END;
 
+-- `OR REPLACE` takes the row it replaces away without its delete trigger, and what tied that row to
+-- a page is gone by the time the insert's own trigger looks.
+CREATE TRIGGER page_tasks_replaced_by_insert BEFORE INSERT ON tasks
+WHEN EXISTS (SELECT 1 FROM tasks WHERE id = NEW.id)
+    OR EXISTS (SELECT 1 FROM tasks WHERE delegation_key = NEW.delegation_key)
+BEGIN
+    UPDATE page_table_changes SET changes = changes + 1 WHERE name = 'tasks';
+END;
+
+CREATE TRIGGER page_tasks_replaced_by_update BEFORE UPDATE OF id, delegation_key ON tasks
+BEGIN
+    UPDATE page_table_changes SET changes = changes + 1 WHERE name = 'tasks';
+END;
+
 CREATE TRIGGER page_tasks_update AFTER UPDATE
     OF id, session_id, parent_id, status, wait_reason, result, stop_requested,
     iterations, spent_usd, updated_at, superseded, paused_by_routine, description, subagent_type,

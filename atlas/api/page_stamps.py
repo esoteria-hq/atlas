@@ -597,13 +597,14 @@ def _table_changes(database: sqlite3.Connection) -> dict[str, int]:
 
 class PageStampCache:
     """Caches per-query and per-page DB stamps for one SQLite `data_version`, and the stamps in
-    `_COUNTED` for as long as their tables' counts stay the same."""
+    `_COUNTED` for as long as their tables' counts and the schema stay the same."""
 
     def __init__(self) -> None:
         self._version: _DbVersion | None = None
         self._parts: dict[str, object] = {}
         self._pages: dict[ChangedPage, object] = {}
         self._changes: dict[str, int] = {}
+        self._schema: int | None = None
         self._counted: dict[str, tuple[tuple[int, ...], _Digest]] = {}
 
     def clear(self) -> None:
@@ -628,6 +629,11 @@ class PageStampCache:
             self._parts.clear()
             self._pages.clear()
             self._changes = _table_changes(database)
+            (schema,) = database.execute("PRAGMA schema_version").fetchone()
+            if schema != self._schema:
+                # A table rebuilt by another process's migration changed without counting.
+                self._counted.clear()
+                self._schema = schema
         for page in pages:
             if page in self._pages or page not in _PAGE_KEYS:
                 continue
