@@ -6,6 +6,9 @@
 #
 # Without --all at least one named test path must exist, so a file list the shell dropped or
 # mangled stops here instead of falling through to the whole suite.
+#
+# Files whose recorded times add up run in several processes (scripts/test_workers.py); -n 1 keeps
+# them in one, and -n <number> chooses.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,6 +36,12 @@ if ! $all && [ "$paths" -eq 0 ]; then
   echo "test.sh: name the test files or folders to run, e.g. scripts/test.sh tests/api/test_x.py" >&2
   echo "test.sh: the whole suite is CI's; --all runs it anyway" >&2
   exit 2
+fi
+
+workers=$(python3 scripts/test_workers.py ${args[@]+"${args[@]}"})
+if [ "$workers" -gt 1 ]; then
+  echo "test.sh: $workers processes (-n 1 for one)" >&2
+  args+=(-n "$workers")
 fi
 
 exec env -u OPENAI_API_KEY -u MOONSHOT_API_KEY -u DEEPSEEK_API_KEY -u DEEPGRAM_API_KEY -u TAVILY_API_KEY -u TYPESAFE_API_KEY TZ=UTC PYTHONHASHSEED=0 uv run pytest ${args[@]+"${args[@]}"}
