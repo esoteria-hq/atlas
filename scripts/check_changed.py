@@ -118,8 +118,23 @@ def _imports(change: Change) -> Ran:
     return _run([str(Path(sys.executable).parent / "lint-imports")], change.root)
 
 
+def formal_models(change: Change) -> list[str]:
+    """Specific `formal/<model>` names when only model files changed; empty runs every model."""
+    models: set[str] = set()
+    for path in change.files:
+        parts = path.split("/")
+        if len(parts) < 3 or parts[0] != "formal":
+            return []
+        folder = change.root / "formal" / parts[1]
+        if folder.is_dir() and any(
+            next(folder.glob(pattern), None) is not None for pattern in ("*.tla", "*.lean")
+        ):
+            models.add(parts[1])
+    return sorted(models)
+
+
 def _formal(change: Change) -> Ran:
-    return _run([sys.executable, "scripts/formal.py", "check"], change.root)
+    return _run([sys.executable, "scripts/formal.py", "check", *formal_models(change)], change.root)
 
 
 def _python_tests(change: Change) -> Ran:
