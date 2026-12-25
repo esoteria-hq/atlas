@@ -3,6 +3,7 @@ Apache-2.0 phonemizer over misaki lexicons, chunked synthesis, and PyAV MP3 enco
 
 import asyncio
 import hashlib
+import io
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -12,7 +13,7 @@ import httpx
 import numpy as np
 import pytest
 
-from atlas import local_tts
+from atlas import local_tts, paths
 from atlas.tts_models import KOKORO_82M, LocalTtsModel, PinnedTtsFile
 
 
@@ -28,7 +29,7 @@ def _tiny_model(payloads: dict[str, bytes]) -> LocalTtsModel:
 
     return replace(
         KOKORO_82M,
-        weights=pin("kokoro-v1.0.int8.onnx"),
+        weights=pin("kokoro-v1.0.fp16.onnx"),
         voices_file=pin("voices-v1.0.bin"),
         lexicons=(
             pin("us_gold.json"),
@@ -60,7 +61,7 @@ def _sample_payloads() -> dict[str, bytes]:
     ).encode()
     silver = json.dumps({"schedule": "skˈɛʤˌul"}).encode()
     return {
-        "kokoro-v1.0.int8.onnx": b"fake-onnx-weights",
+        "kokoro-v1.0.fp16.onnx": b"fake-onnx-weights",
         "voices-v1.0.bin": b"fake-voices-pack",
         "us_gold.json": gold,
         "us_silver.json": silver,
@@ -142,7 +143,7 @@ def test_local_tts_rejects_corrupted_download_without_leaving_file() -> None:
 
     def corrupt(request: httpx.Request) -> httpx.Response:
         name = Path(request.url.path).name
-        if name == "kokoro-v1.0.int8.onnx":
+        if name == "kokoro-v1.0.fp16.onnx":
             return httpx.Response(200, content=b"tampered-bytes")
         return httpx.Response(200, content=payloads[name])
 
@@ -168,7 +169,7 @@ def test_synthesize_mp3_runs_onnx_session_and_encodes_audio(
     voices_path = tmp_path / "voices-v1.0.bin"
     with voices_path.open("wb") as handle:
         np.savez(handle, af_heart=np.zeros((510, 1, 256), dtype=np.float32))
-    weights_path = tmp_path / "kokoro-v1.0.int8.onnx"
+    weights_path = tmp_path / "kokoro-v1.0.fp16.onnx"
     weights_path.write_bytes(b"fake")
     for name in ("us_gold.json", "us_silver.json", "gb_gold.json", "gb_silver.json"):
         (tmp_path / name).write_bytes(payloads[name])
@@ -200,3 +201,119 @@ def test_synthesize_mp3_runs_onnx_session_and_encodes_audio(
     assert seen_calls[0]["tokens"][0, -1] == 0
     assert seen_calls[0]["style"].shape == (1, 256)
     assert len(audio) > 500
+
+
+def _with_earlier_weights_on_disk() -> tuple[LocalTtsModel, dict[str, bytes], Path]:
+    payloads = _sample_payloads()
+    voices = io.BytesIO()
+    np.savez(voices, af_heart=np.zeros((510, 1, 256), dtype=np.float32))
+    payloads["voices-v1.0.bin"] = voices.getvalue()
+    earlier = b"earlier-weights"
+    model = replace(
+        _tiny_model(payloads),
+        id="kokoro-replaced",
+        earlier_weights=PinnedTtsFile(
+            "earlier.onnx", "https://models.example/earlier.onnx", len(earlier), "unused"
+        ),
+    )
+    folder = paths.atlas_home() / "models" / "tts" / model.id
+    folder.mkdir(parents=True)
+    for name, raw in payloads.items():
+        if name != model.weights.name:
+            (folder / name).write_bytes(raw)
+    (folder / "earlier.onnx").write_bytes(earlier)
+    return model, payloads, folder
+
+
+@pytest.fixture
+def loaded(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The names of the weights files the voice was loaded from."""
+    names: list[str] = []
+
+    class Session:
+        def run(self, _outputs: Any, _feeds: dict[str, Any]) -> list[np.ndarray[Any, Any]]:
+            return [np.zeros(4800, dtype=np.float32)]
+
+    def load(path: Path) -> Session:
+        assert path.is_file()
+        names.append(path.name)
+        return Session()
+
+    monkeypatch.setattr(local_tts, "_load_session", load)
+    for cache in ("_SESSIONS", "_VOICES", "_PHONEMIZERS"):
+        monkeypatch.setattr(local_tts, cache, {})
+    return names
+
+
+def _speak(model: LocalTtsModel, downloads: local_tts.LocalTtsDownloads) -> Any:
+    return local_tts.speak("Hello world.", "af_heart", model, downloads)
+
+
+def test_earlier_weights_speak_until_the_new_ones_have_loaded_then_go(loaded: list[str]) -> None:
+    model, payloads, folder = _with_earlier_weights_on_disk()
+    asked: list[str] = []
+    arrive = asyncio.Event()
+
+    async def serve(request: httpx.Request) -> httpx.Response:
+        name = Path(request.url.path).name
+        asked.append(name)
+        await arrive.wait()
+        return httpx.Response(200, content=payloads[name])
+
+    async def run() -> None:
+        downloads = local_tts.LocalTtsDownloads()
+        assert downloads.state(model) == "installed"
+        downloads.start(model, http=httpx.AsyncClient(transport=httpx.MockTransport(serve)))
+        assert downloads.state(model) == "downloading"
+        assert await _speak(model, downloads)
+        assert loaded == ["earlier.onnx"]
+
+        arrive.set()
+        assert await downloads.downloaded(model) is None
+        assert downloads.state(model) == "installed"
+        assert (folder / "earlier.onnx").exists()
+        assert await _speak(model, downloads)
+        assert await _speak(model, downloads)
+
+    asyncio.run(run())
+
+    assert loaded == ["earlier.onnx", model.weights.name]
+    assert asked == [model.weights.name]
+    assert not (folder / "earlier.onnx").exists()
+
+
+@pytest.mark.parametrize("broken", ["offline", "damaged"])
+def test_earlier_weights_keep_speaking_when_the_new_ones_dont_arrive(
+    loaded: list[str], broken: str
+) -> None:
+    model, _, folder = _with_earlier_weights_on_disk()
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if broken == "offline":
+            raise httpx.ConnectError("no network", request=request)
+        return httpx.Response(200, content=b"tampered-bytes")
+
+    async def run() -> None:
+        downloads = local_tts.LocalTtsDownloads()
+        downloads.start(model, http=httpx.AsyncClient(transport=httpx.MockTransport(serve)))
+        assert await downloads.downloaded(model) is not None
+        assert downloads.state(model) == "installed"
+        assert await _speak(model, downloads)
+
+    asyncio.run(run())
+
+    assert loaded == ["earlier.onnx"]
+    assert (folder / "earlier.onnx").exists()
+    assert not (folder / model.weights.name).exists()
+
+
+def test_speech_begun_on_the_earlier_weights_outlives_their_file(loaded: list[str]) -> None:
+    model, payloads, folder = _with_earlier_weights_on_disk()
+    begun = local_tts.on_disk(model)
+    assert begun is not None
+    (folder / model.weights.name).write_bytes(payloads[model.weights.name])
+
+    asyncio.run(_speak(model, local_tts.LocalTtsDownloads()))
+
+    assert local_tts.synthesize_mp3("Hello world.", "af_heart", begun)
+    assert loaded == [model.weights.name]
