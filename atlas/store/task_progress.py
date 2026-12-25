@@ -96,7 +96,7 @@ def defer(
     policy = execution_policy()
     tries = policy.model_api_attempts if most is None else min(most, policy.model_api_attempts)
     with transaction(database):
-        if not tasks.owned(database, task, now=now):
+        if not tasks.owned(database, task):
             return False
         row = database.execute(
             "SELECT attempts,failed_at FROM task_retries LEFT JOIN task_retry_starts "
@@ -154,7 +154,7 @@ def wait_for_plan(
     the plan resets (`resets_at`, Unix seconds, spread by `jitter`), else as work waits out a busy
     model. It waits `plan-limit` and is never paused. False when the task no longer owns its run."""
     with transaction(database):
-        if not tasks.owned(database, task, now=now):
+        if not tasks.owned(database, task):
             return False
         row = database.execute(
             "SELECT attempts FROM task_retries WHERE task_id=?", (task.id,)

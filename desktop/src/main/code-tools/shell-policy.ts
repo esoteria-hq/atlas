@@ -8,6 +8,7 @@ import {
   preloadShellAstParser,
   type ShellAstAnalysis,
 } from "./shell-ast";
+import { isReadOnlyGh, isReadOnlyGitRemote } from "./shell-gh-policy";
 
 export { isShellAstParserReady, preloadShellAstParser };
 
@@ -309,6 +310,8 @@ function isReadOnlyCommand(cmd: string, args: readonly string[]): boolean {
   switch (cmd) {
     case "git":
       return isReadOnlyGit(args);
+    case "gh":
+      return isReadOnlyGh(args);
     case "rg":
       return !args.some((arg) => arg === "--pre" || arg.startsWith("--pre="));
     case "sort":
@@ -422,6 +425,10 @@ function isReadOnlyGit(args: readonly string[]): boolean {
       }
     }
     return true;
+  }
+
+  if (sub === "remote") {
+    return isReadOnlyGitRemote(subArgs);
   }
 
   return false;

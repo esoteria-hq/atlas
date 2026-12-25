@@ -203,6 +203,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   return [
     "(version 1)",
     "(allow default)",
+    "(allow sysctl-read)",
     "(deny file-write*)",
     `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")}${ownFiles})`,
     `(allow file-write-create (require-all (vnode-type DIRECTORY) (require-any ${browserFolders})${atlasOwn ? ` (require-not (require-any ${atlasOwn}))` : ""}))`,

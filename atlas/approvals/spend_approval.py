@@ -17,6 +17,11 @@ from atlas.approvals import app_spends, purchases
 from atlas.approvals.card_refusals import CardRefused
 from atlas.approvals.spent import credits
 from atlas.card_kinds import CardKind
+from atlas.integrations.cloud_computer_checkout import (
+    HandedBackCause,
+    handed_back_explanation,
+    handed_back_message,
+)
 from atlas.store import passkeys
 from atlas.store.approvals import Card, DecidedBy, JsonObject
 from atlas.store.site_buttons import site_amount, site_cancels, site_pays
@@ -54,6 +59,25 @@ class NeedsAPasskey(CardRefused):
 class NoPasskey(CardRefused):
     def __init__(self) -> None:
         super().__init__("No passkeys yet. Add one to approve purchases from this computer.")
+
+
+class CheckoutHandedBack(CardRefused):
+    """Raised when a checkout check or auto-approve guard hands approval back to the user."""
+
+    def __init__(self, cause: HandedBackCause, message: str | None = None) -> None:
+        self.handed_back_cause: HandedBackCause = cause
+        self.handed_back_reason: str = handed_back_explanation(cause)
+        super().__init__(message or handed_back_message(cause))
+
+
+def hand_back_for_checkout(cause: HandedBackCause, *, detail: str = "") -> CheckoutHandedBack:
+    """Create a `CheckoutHandedBack` refusal carrying the structured cause and plain explanation."""
+    return CheckoutHandedBack(cause, handed_back_message(cause, detail))
+
+
+def handed_back_cause_of(error: BaseException) -> HandedBackCause | None:
+    """Extract the structured `HandedBackCause` from a refusal, or None when absent."""
+    return error.handed_back_cause if isinstance(error, CheckoutHandedBack) else None
 
 
 def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
@@ -122,6 +146,10 @@ def challenge(
     charge = charge_of(card.kind, payload)
     if charge is None:
         raise CardRefused("This card doesn't pay for anything.")
+    if card.kind == "finance.buy" and (
+        prior := purchases.unconfirmed_store_order_for_card(database, card)
+    ):
+        raise CardRefused(purchases.double_pay_blocked(prior))
     if _pays_no_amount_shown(card.kind, payload):
         raise CardRefused(NO_AMOUNT_SHOWN)
     if passkeys.passkey_of(database, device_id) is None:
@@ -146,6 +174,22 @@ def challenge(
     )
 
 
+def _check_buy_guard(database: sqlite3.Connection, card: Card) -> None:
+    if card.kind == "finance.buy" and (
+        prior := purchases.unconfirmed_store_order_for_card(database, card)
+    ):
+        raise CardRefused(purchases.double_pay_blocked(prior))
+
+
+def _refuse_buy_setting_changed(card: Card, fallback: str) -> CardRefused:
+    if card.kind == "finance.buy":
+        return CheckoutHandedBack(
+            "setting_changed",
+            f"{fallback} {handed_back_message('setting_changed')}",
+        )
+    return CardRefused(fallback)
+
+
 def check(
     database: sqlite3.Connection,
     card: Card,
@@ -161,10 +205,11 @@ def check(
     charge = charge_of(card.kind, payload)
     if charge is None:
         return
+    _check_buy_guard(database, card)
     if _pays_no_amount_shown(card.kind, payload):
         raise CardRefused(NO_AMOUNT_SHOWN)
     if by != "pressed":
-        raise CardRefused(ONLY_YOURS)
+        raise _refuse_buy_setting_changed(card, ONLY_YOURS)
     if passkey is None:
         raise NeedsAPasskey()
     taken = passkeys.take(database, passkey.challenge_id, now=now)
@@ -178,7 +223,7 @@ def check(
         said["revision"] != card.content_revision
         or Charge(said["shop"], said["amount"], said["method"]) != charge
     ):
-        raise CardRefused(CHANGED)
+        raise _refuse_buy_setting_changed(card, CHANGED)
 
 
 def fits(public_key: bytes, algorithm: str) -> bool:

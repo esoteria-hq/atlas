@@ -32,10 +32,12 @@ QWEN = ServerModel("http://127.0.0.1:11434/v1", window=65_536, acts=True, sees=F
 # Atlas's prompt at about 80 tokens a second (measured 2026-12-04), so this is about two minutes
 # before the first word, where the full prompt and tools (51,000 tokens) took far longer.
 # Auto Review's two retry fields on WebSearch and WebFetch (about 230 tokens) took it from 10,000,
-# and adding Live Canvases + 1Password brokered tools in the dynamic catalog brought it to 10,216.
-SLIM_BUDGET = 10_300
+# adding Live Canvases + 1Password brokered tools in the dynamic catalog brought it to 10,216, and
+# promoting AtlasCode to a direct eager tool on slim Teammate chats brought it to 11,048.
+SLIM_BUDGET = 11_200
 # The chat's core tools, sent up front on a model server: replying, the user's files, memory, the
-# Rolodex and the web, and the two that find and call every other tool.
+# Rolodex, the web, AtlasCode for Teammate coding delegation, and the two that find and call every
+# other tool.
 CORE = {
     "SendToUser",
     "Read",
@@ -47,6 +49,7 @@ CORE = {
     "ReadRolodexFile",
     "WebSearch",
     "WebFetch",
+    "AtlasCode",
     "GetDynamicTools",
     "CallDynamicTool",
 }
@@ -93,7 +96,14 @@ def test_a_chat_on_a_model_server_sends_its_core_tools_and_finds_the_rest(
     prompt, sent, catalog = _chat(database, "on-qwen")
 
     assert set(sent) <= CORE
-    assert {"SendToUser", "Read", "UpdateMemory", "GetDynamicTools", "CallDynamicTool"} <= set(sent)
+    assert {
+        "SendToUser",
+        "Read",
+        "UpdateMemory",
+        "AtlasCode",
+        "GetDynamicTools",
+        "CallDynamicTool",
+    } <= set(sent)
     assert {"DraftExternalMessage", "UpdateRoutine", "Task", "ListMachines"} <= set(catalog)
     assert "<dynamic_tool_catalog>" in prompt and "DraftExternalMessage" in prompt
     assert "<agent_skills>" not in prompt

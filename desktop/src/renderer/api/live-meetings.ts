@@ -105,6 +105,15 @@ function recordingRow(r: Recording): MeetingRecord {
       .filter((p) => p.whose === "unclear")
       .map((p) => ({ task: p.task, quote: p.quote, due: p.due, condition: p.condition })),
     unbacked: parts?.unbacked ?? [],
+    visuals:
+      parts?.visuals?.map((v) => ({
+        tag: v.tag,
+        atSec: v.at_sec,
+        caption: v.caption,
+        mediaType: v.media_type,
+        width: v.width ?? 0,
+        height: v.height ?? 0,
+      })) ?? [],
     review: {
       rewritten: parts?.rewritten ?? false,
       verdict: parts?.verdict ?? null,
@@ -203,6 +212,7 @@ type MeetingRecordSources = Pick<
   | "rateWriteUp"
   | "rewriteWriteUp"
   | "undoRewrite"
+  | "recordingVisual"
 >;
 
 function meetingRecordSources(engine: EngineClient): MeetingRecordSources {
@@ -253,6 +263,18 @@ function meetingRecordSources(engine: EngineClient): MeetingRecordSources {
     },
     undoRewrite: async (recordingId) => {
       await engine.once("write_up.undo_rewrite", { recording_id: recordingId });
+    },
+    recordingVisual: async (recordingId, tag) => {
+      const res = await engine.request("recording.visual", { recording_id: recordingId, tag });
+      return {
+        tag: res.tag,
+        atSec: res.at_sec,
+        caption: res.caption,
+        mediaType: res.media_type,
+        dataUrl: `data:${res.media_type};base64,${res.data}`,
+        width: res.width ?? 0,
+        height: res.height ?? 0,
+      };
     },
   };
 }

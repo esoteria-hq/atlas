@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from atlas.api import chat_wakes
+from atlas.api.contracts.events import MessagePostedPayload
 from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.live_sessions import LiveSessions
 from atlas.harness.agent import Agent
@@ -17,6 +17,7 @@ from atlas.store import (
     execution_cards,
     primary_deliveries,
     question_steps,
+    sessions,
     stuck_cards,
     teammates,
 )
@@ -51,14 +52,13 @@ class _Candidate:
 
 @dataclass(frozen=True)
 class _DeliveryContext:
-    agent: Agent
     live_sessions: LiveSessions
     database: sqlite3.Connection
     primary: teammates.Teammate
 
 
 @dataclass(frozen=True)
-class _HandoffContent:
+class _DeliveryContent:
     summary: str
     approval_lines: list[str]
     question_lines: list[str]
@@ -73,16 +73,17 @@ def deliver(
     *,
     now: float,
 ) -> int:
-    """Deliver surfaced ambient Wake-ups and built-in Briefs into the active Primary teammate's
-    chat once each, recording a `primary_deliveries` pointer so Home cards jump directly to
-    Primary's message.
+    """Deliver surfaced ambient Wake-ups and built-in Briefs directly into the active Primary
+    teammate's chat once each as visible posted assistant messages, recording a `primary_deliveries`
+    pointer so Home cards jump directly to Primary's message.
 
     Non-brief routines owned by specialist teammates stay in `teammate_routines.deliver`; quiet
     or suppressed Wake-ups never reach Primary. Returns the number of cards delivered."""
+    del agent
     primary = teammates.get_primary(database)
     if primary is None:
         return 0
-    ctx = _DeliveryContext(agent, live_sessions, database, primary)
+    ctx = _DeliveryContext(live_sessions, database, primary)
     earliest_at = max(primary.created_at, now - MAX_DELIVERY_AGE)
     delivered = 0
     for candidate in _candidates(database, earliest_at=earliest_at):
@@ -106,7 +107,13 @@ def _candidates(database: sqlite3.Connection, *, earliest_at: float) -> list[_Ca
         "AND c.shown_at >= ? "
         "AND COALESCE(ea.declined, 0) = 0 "
         "AND ea.until_at IS NULL "
-        "AND NOT EXISTS (SELECT 1 FROM primary_deliveries pd WHERE pd.task_id = c.task_id) "
+        "AND NOT EXISTS ("
+        "SELECT 1 FROM primary_deliveries pd "
+        "JOIN messages m ON m.id = pd.message_id AND m.session_id = pd.session_id "
+        f"WHERE pd.task_id = c.task_id AND {sessions.shown('m')} "
+        "AND m.role = 'assistant' "
+        "AND coalesce(json_extract(m.chat_display_metadata, '$.private'), 0) = 0"
+        ") "
         "AND NOT EXISTS (SELECT 1 FROM status_cards sc WHERE sc.task_id = c.task_id) "
         "AND (cr.task_id IS NULL OR cr.decision = 'show') "
         "AND t.status IN ('completed', 'waiting') "
@@ -145,21 +152,24 @@ def _pending_questions(database: sqlite3.Connection, task_id: str) -> list[str]:
         tid = str(q_task_id)
         newest = question_steps.newest(database, tid)
         asked = question_steps.questions_asked(newest[1]) if newest else None
-        q_id = newest[0] if newest else tid
         prompt = "; ".join(q.question for q in asked) if asked else str(instruction or "").strip()
-        out.append(f"- [question] {prompt or 'Question waiting'} (task_id: {tid}, id: {q_id})")
+        out.append(f"- {prompt or 'Question waiting'}")
     return out
 
 
 def _pending_connects(database: sqlite3.Connection, task_id: str) -> list[str]:
     rows = database.execute(
-        _FAMILY_CTE + "SELECT id, connector, why FROM connect_cards "
+        _FAMILY_CTE + "SELECT connector, why FROM connect_cards "
         "WHERE state = 'waiting' AND (task_id IN (SELECT id FROM family) "
         "OR session_id IN (SELECT session_id FROM family)) "
         "ORDER BY asked_at ASC, rowid ASC",
         (task_id, task_id),
     ).fetchall()
-    return [f"- [connect] Connect {row[1]}: {row[2]} (card_id: {row[0]})" for row in rows]
+    lines: list[str] = []
+    for connector, why in rows:
+        reason = str(why or "").strip()
+        lines.append(f"- Connect {connector}: {reason}" if reason else f"- Connect {connector}")
+    return lines
 
 
 def _pending_approval_summaries(database: sqlite3.Connection, approval_ids: list[str]) -> list[str]:
@@ -168,7 +178,7 @@ def _pending_approval_summaries(database: sqlite3.Connection, approval_ids: list
         card = approvals.find_card(database, card_id)
         if card is None:
             continue
-        summaries.append(f"- [{card.kind}] {card.summary} (id: {card.id})")
+        summaries.append(f"- {card.summary}")
     return summaries
 
 
@@ -200,69 +210,68 @@ def _deliver_one(ctx: _DeliveryContext, candidate: _Candidate, *, now: float) ->
     with transaction(database):
         if primary_deliveries.find(database, candidate.task_id) is not None:
             return False
+        if primary_deliveries.has_live_wake(database, candidate.task_id):
+            return False
         approval_lines = _pending_approval_summaries(database, approval_ids)
-        content = _HandoffContent(
+        content = _DeliveryContent(
             summary=summary,
             approval_lines=approval_lines,
             question_lines=question_lines,
             connect_lines=connect_lines,
             stuck_reason=stuck.reason if stuck is not None else None,
         )
-        note = _handoff_note(candidate, content)
-        wake_task = chat_wakes.own_turn(ctx.agent, database, primary.session_id, note, now=now)
-        assert wake_task.message_id is not None
-        recorded = primary_deliveries.record(
+        body = _posted_message(candidate, content)
+        posted_message_id = sessions.add_message(
+            database,
+            primary.session_id,
+            sessions.Message(
+                role="assistant",
+                content=body,
+                display_metadata=sessions.DisplayMetadata(posted=True),
+            ),
+            now=now,
+        )
+        recorded = primary_deliveries.upsert(
             database,
             primary_deliveries.PrimaryDelivery(
                 task_id=candidate.task_id,
                 teammate_id=primary.id,
                 session_id=primary.session_id,
-                message_id=wake_task.message_id,
+                message_id=posted_message_id,
                 delivered_at=now,
             ),
         )
         if not recorded:
             return False
 
+    ctx.live_sessions.publish(
+        primary.session_id, MessagePostedPayload(message_id=posted_message_id)
+    )
     ctx.live_sessions.invalidate_pages("chats", "cards", "documents")
     ctx.live_sessions.tell_every_client(TeammateChangedPayload(teammate_id=primary.id))
     return True
 
 
-def _handoff_note(candidate: _Candidate, content: _HandoffContent) -> str:
-    kind = _brief_label(candidate.routine_id) if _is_brief(candidate) else "proactive update"
-    lines = [f"[BackgroundTaskCompletion] Atlas surfaced a {kind} (task_id: {candidate.task_id})."]
+def _posted_message(candidate: _Candidate, content: _DeliveryContent) -> str:
+    sections: list[str] = []
     heading = candidate.title.strip() or candidate.brief_title.strip()
     if heading:
-        lines.append(f"Title: {heading}")
-    if content.summary:
-        lines.append(f"Update:\n{content.summary[:_RESULT_CHARS]}")
-    if candidate.your_move.strip():
-        lines.append(f"Suggested next move: {candidate.your_move.strip()}")
-    if content.stuck_reason:
-        lines.append(f"Blocked on the user: {content.stuck_reason}")
+        sections.append(f"**{heading}**")
+    summary = content.summary.strip()
+    if summary and summary != heading:
+        clipped = (
+            summary[:_RESULT_CHARS].rstrip() + "…" if len(summary) > _RESULT_CHARS else summary
+        )
+        sections.append(clipped)
+    your_move = candidate.your_move.strip()
+    if your_move and your_move != summary:
+        sections.append(f"**Next move:** {your_move}")
+    if content.stuck_reason and content.stuck_reason.strip():
+        sections.append(f"**Blocked on you:** {content.stuck_reason.strip()}")
     if content.approval_lines:
-        lines.append("Pending approval/draft cards are waiting in Needs you for the user's review:")
-        lines.extend(content.approval_lines)
+        sections.append("**Needs your review:**\n" + "\n".join(content.approval_lines))
     if content.question_lines:
-        lines.append("Pending questions waiting for the user's answer:")
-        lines.extend(content.question_lines)
+        sections.append("**Needs your answer:**\n" + "\n".join(content.question_lines))
     if content.connect_lines:
-        lines.append("Pending app connection requests:")
-        lines.extend(content.connect_lines)
-    lines.append(
-        "Deliver this update concisely to the user in this chat in your own words with "
-        "SendToUser (end_turn: true). Do not re-run the underlying investigation unless "
-        "something is missing."
-    )
-    return "\n".join(lines)
-
-
-def _brief_label(routine_id: str | None) -> str:
-    if routine_id == "brief:morning":
-        return "morning brief"
-    if routine_id == "brief:pre":
-        return "pre-meeting brief"
-    if routine_id == "brief:post":
-        return "post-meeting brief"
-    return "brief"
+        sections.append("**Needs connection:**\n" + "\n".join(content.connect_lines))
+    return "\n\n".join(sections)

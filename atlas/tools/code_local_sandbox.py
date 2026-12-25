@@ -141,10 +141,54 @@ def _probe_bwrap(bwrap_bin: str) -> bool:
     return ok
 
 
+def _resolve_relative_dir(base: Path, raw_target: str) -> Path | None:
+    cleaned = raw_target.strip()
+    if not cleaned:
+        return None
+    candidate = Path(cleaned)
+    if not candidate.is_absolute():
+        candidate = base / candidate
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError:
+        return None
+    return resolved if resolved.is_dir() else None
+
+
+def _read_trimmed(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+
+
+def _worktree_git_common_dir(root: Path) -> Path | None:
+    """When `root` is a linked git worktree, return its external git common dir so `git add` and
+    `git commit` can update refs/objects without exposing the main checkout's working tree."""
+    raw = _read_trimmed(root / ".git")
+    if raw is None or not raw.lower().startswith("gitdir:"):
+        return None
+    gitdir = _resolve_relative_dir(root, raw[len("gitdir:") :])
+    if gitdir is None:
+        return None
+
+    common_raw = _read_trimmed(gitdir / "commondir")
+    target = _resolve_relative_dir(gitdir, common_raw) if common_raw else gitdir
+    if target is None or not (target / "HEAD").is_file():
+        return None
+
+    resolved_root = root.resolve()
+    if target == resolved_root or resolved_root in target.parents:
+        return None
+    return target
+
+
 def _build_bwrap_argv(bwrap_bin: str, root: Path, work_dir: Path, command: str) -> tuple[str, ...]:
     root_str = str(root)
     work_str = str(work_dir)
-    return (
+    argv: list[str] = [
         bwrap_bin,
         "--die-with-parent",
         "--new-session",
@@ -161,13 +205,12 @@ def _build_bwrap_argv(bwrap_bin: str, root: Path, work_dir: Path, command: str) 
         "--bind",
         root_str,
         root_str,
-        "--chdir",
-        work_str,
-        "--",
-        "/bin/sh",
-        "-c",
-        command,
-    )
+    ]
+    if (git_common := _worktree_git_common_dir(root)) is not None:
+        common_str = str(git_common)
+        argv.extend(("--bind", common_str, common_str))
+    argv.extend(("--chdir", work_str, "--", "/bin/sh", "-c", command))
+    return tuple(argv)
 
 
 def _escape_sbpl_path(path: Path) -> str:
@@ -176,13 +219,28 @@ def _escape_sbpl_path(path: Path) -> str:
 
 def _build_seatbelt_profile(root: Path) -> str:
     escaped_root = _escape_sbpl_path(root)
+    extra_write = ""
+    if (git_common := _worktree_git_common_dir(root)) is not None:
+        extra_write = f' (subpath "{_escape_sbpl_path(git_common)}")'
+    # Go, Node, and uv binaries panic on macOS under `(deny default)` without `sysctl-read`,
+    # `file-ioctl`, same-sandbox signals, executable mappings, and read-only system Mach lookups.
     return (
         "(version 1)"
         "(deny default)"
         "(allow process*)"
+        "(allow signal (target same-sandbox))"
+        "(allow sysctl-read)"
         "(allow file-read*)"
+        "(allow file-map-executable)"
+        "(allow file-ioctl)"
+        "(allow ipc-posix-shm*)"
+        "(allow mach-lookup"
+        ' (global-name "com.apple.system.opendirectoryd.libinfo")'
+        ' (global-name "com.apple.system.logger")'
+        ' (global-name "com.apple.system.notification_center")'
+        ' (global-name "com.apple.SystemConfiguration.configd"))'
         "(deny file-write*)"
-        f'(allow file-write* (subpath "{escaped_root}") '
+        f'(allow file-write* (subpath "{escaped_root}"){extra_write} '
         '(subpath "/tmp") (subpath "/private/tmp") (subpath "/dev/null"))'
         "(deny network*)"
     )

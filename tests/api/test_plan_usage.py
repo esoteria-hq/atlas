@@ -260,3 +260,71 @@ def test_another_accounts_figures_go_with_it(rpc: Rpc, claude: Claude, codex: Fa
 
     plans = rpc.call("model_key.usage", {})["plans"]
     assert next(each for each in plans if each["name"] == "claude")["windows"] == []
+
+
+def test_claude_usage_handles_malformed_brace_lines_numeric_resets_and_empty_limits(
+    rpc: Rpc, claude: Claude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _connect("claude")
+    broken_then_valid = f"""#!{sys.executable}
+import json, sys
+asked = json.loads(sys.stdin.readline())
+print("{{not valid json")
+answer = {{"subtype": "success", "request_id": asked["request_id"], "response": {{
+    "rate_limits": {{"five_hour": {{"utilization": 33, "resets_at": {FAR}}}}}
+}}}}
+print(json.dumps({{"type": "control_response", "response": answer}}), flush=True)
+"""
+    claude.program.write_text(broken_then_valid)
+    claude.program.chmod(0o755)
+
+    plan = rpc.call("model_key.usage", {})["plans"][0]
+    assert _limits(plan) == [("5-hour limit", 33.0)]
+    assert plan["windows"][0]["resets_at"] == float(FAR)
+
+    monkeypatch.setattr(plan_usage, "FRESH_SECONDS", 0.0)
+    plan_usage.forget_readings()
+    claude.says({"rate_limits": {}})
+    empty = rpc.call("model_key.usage", {})["plans"][0]
+    assert empty["windows"] == [] and empty["read_at"] is None
+
+
+def test_codex_windows_tolerates_snake_case_and_iso_resets_from_newer_cli() -> None:
+    said = {
+        "rate_limits": {
+            "primary": {
+                "used_percent": 25,
+                "window_duration_mins": 300,
+                "resets_at": "2096-10-02T07:06:40+00:00",
+            },
+            "secondary": {
+                "used_percent": 60,
+                "window_duration_mins": 10080,
+                "resets_at": FAR,
+            },
+        }
+    }
+    found = plan_usage.codex_windows(said)
+    assert found is not None
+    assert [(w.label, w.used_percent, w.resets_at) for w in found] == [
+        ("5-hour limit", 25.0, float(FAR)),
+        ("Weekly limit", 60.0, float(FAR)),
+    ]
+
+
+def test_cached_reading_refreshes_immediately_once_a_window_resets(claude: Claude) -> None:
+    now = [100.0]
+    claude.says({"rate_limits": {"five_hour": {"utilization": 100, "resets_at": 120.0}}})
+
+    first = asyncio.run(plan_usage.read("claude", "program", now=lambda: now[0]))
+    assert first is not None and claude.times_asked == 1
+
+    now[0] = 110.0
+    second = asyncio.run(plan_usage.read("claude", "program", now=lambda: now[0]))
+    assert second == first and claude.times_asked == 1
+
+    now[0] = 125.0
+    claude.says({"rate_limits": {"five_hour": {"utilization": 5, "resets_at": 500.0}}})
+    third = asyncio.run(plan_usage.read("claude", "program", now=lambda: now[0]))
+    assert claude.times_asked == 2
+    assert third is not None and third.windows[0].used_percent == 5.0

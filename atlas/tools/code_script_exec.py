@@ -20,14 +20,12 @@ import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from atlas import process_families
-from atlas.code_hashline import HashlineEdit, format_hashlines
 from atlas.code_shell_policy import classify_shell_command
 from atlas.tools import code_local_exec
 from atlas.tools.code_local_exec import (
-    EditRequest,
     GrepOptions,
     SpillLimits,
     WorkspaceBoundaryError,
@@ -36,6 +34,13 @@ from atlas.tools.code_local_exec import (
     spill_if_large,
 )
 from atlas.tools.code_local_sandbox import build_shell_invocation, scrub_sandbox_env
+from atlas.tools.code_script_progress import (
+    describe_rpc_call,
+    drain_stream_bounded,
+    emit_progress,
+    parse_edit_opts,
+    read_untruncated,
+)
 
 type JsonObject = dict[str, Any]
 
@@ -46,9 +51,40 @@ _MAX_SCRIPT_SECONDS = 240
 _STREAM_LIMIT_BYTES = 4 * 1024 * 1024
 _SCRIPT_SPILL_LIMITS = SpillLimits(max_chars=16_000, head_chars=8_000, tail_chars=6_000)
 
+
+def scrubbed_runner_env() -> dict[str, str]:
+    """Return a minimal environment for the JS runner with secret keys stripped."""
+    return scrub_sandbox_env(os.environ)
+
+
+@dataclass(frozen=True)
+class ScriptWebHandlers:
+    """Optional async web search/fetch hooks and live progress callback for Code Mode scripts."""
+
+    search: Callable[[str, int], Awaitable[JsonObject]] | None = None
+    fetch: Callable[[str], Awaitable[JsonObject]] | None = None
+    on_output: Callable[[str], None] | None = None
+
+
+@dataclass
+class _ScriptRunState:
+    root: Path
+    allow_mutations: bool
+    seconds: int
+    web_handlers: ScriptWebHandlers | None = None
+    on_output: Callable[[str], None] | None = None
+    tool_calls: int = 0
+    mutated: bool = False
+    logs: list[str] = field(default_factory=list[str])
+
+
+def _find_js_runtime() -> str | None:
+    return shutil.which("node") or shutil.which("bun")
+
+
 # Self-contained Node/Bun runner script. Receives `{"type":"run","code":...}` on stdin,
-# runs the code inside a locked-down `node:vm` context, forwards workspace RPC calls over
-# stdout, receives JSON responses on stdin, and emits `{"type":"done",...}` when finished.
+# runs the code inside a locked-down `node:vm` context, forwards workspace RPC calls and live
+# console logs over stdout, receives JSON responses on stdin, and emits `{"type":"done",...}`.
 _RUNNER_JS = r"""
 "use strict";
 const vm = require("node:vm");
@@ -78,7 +114,9 @@ function hostRpc(method, argsJson, onResolve, onReject) {
 Object.setPrototypeOf(hostRpc, null);
 
 function hostLog(line) {
-  logs.push(String(line));
+  const text = String(line);
+  logs.push(text);
+  send({ type: "log", line: text });
 }
 Object.setPrototypeOf(hostLog, null);
 
@@ -207,107 +245,40 @@ rl.on("line", (line) => {
 """
 
 
-def scrubbed_runner_env() -> dict[str, str]:
-    """Return a minimal environment for the JS runner with secret keys stripped."""
-    return scrub_sandbox_env(os.environ)
+def _format_read_summary(result: JsonObject) -> str:
+    return "binary" if result.get("binary") else f"{int(result.get('total_lines') or 0)} lines"
 
 
-@dataclass(frozen=True)
-class ScriptWebHandlers:
-    """Optional async web search/fetch hooks exposed inside sandboxed Code Mode scripts."""
-
-    search: Callable[[str, int], Awaitable[JsonObject]] | None = None
-    fetch: Callable[[str], Awaitable[JsonObject]] | None = None
+def _format_grep_summary(result: JsonObject) -> str:
+    return f"{int(result.get('total_matches') or 0)} matches"
 
 
-@dataclass
-class _ScriptRunState:
-    root: Path
-    allow_mutations: bool
-    seconds: int
-    web_handlers: ScriptWebHandlers | None = None
-    tool_calls: int = 0
-    mutated: bool = False
-    logs: list[str] = field(default_factory=list[str])
+def _format_glob_summary(result: JsonObject) -> str:
+    return f"{int(result.get('total_files') or 0)} files"
 
 
-def _find_js_runtime() -> str | None:
-    return shutil.which("node") or shutil.which("bun")
+def _format_mutation_summary(result: JsonObject) -> str:
+    return f"+{int(result.get('added') or 0)}/-{int(result.get('removed') or 0)}"
 
 
-def _binary_read_result(rel: str, size: int) -> JsonObject:
-    return {
-        "path": rel,
-        "content": f"[binary file: {size} bytes]",
-        "total_lines": 0,
-        "start_line": 1,
-        "end_line": 0,
-        "truncated": False,
-        "binary": True,
-        "spilled_path": None,
-    }
+def _format_shell_summary(result: JsonObject) -> str:
+    return "timed out" if result.get("timed_out") else f"exit {result.get('exit_code')}"
 
 
-def _read_untruncated(root: Path, path: str, opts: JsonObject | None) -> JsonObject:
-    start_line = 1
-    limit: int | None = None
-    if isinstance(opts, dict):
-        raw_start = opts.get("start_line")
-        if isinstance(raw_start, int) and not isinstance(raw_start, bool) and raw_start >= 1:
-            start_line = raw_start
-        raw_limit = opts.get("limit")
-        if isinstance(raw_limit, int) and not isinstance(raw_limit, bool) and raw_limit >= 1:
-            limit = raw_limit
+_RESULT_FORMATTERS: dict[str, Callable[[JsonObject], str]] = {
+    "read": _format_read_summary,
+    "grep": _format_grep_summary,
+    "glob": _format_glob_summary,
+    "edit": _format_mutation_summary,
+    "write": _format_mutation_summary,
+    "shell": _format_shell_summary,
+}
 
-    target, rel = resolve_workspace_path(root, path, must_exist=True)
-    if target.is_dir():
-        raise IsADirectoryError(f"Path is a directory, not a file: {rel}")
 
-    raw = target.read_bytes()
-    if b"\x00" in raw[:8192]:
-        return _binary_read_result(rel, len(raw))
-    try:
-        decoded = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return _binary_read_result(rel, len(raw))
-
-    if decoded == "":
-        lines: list[str] = []
-    else:
-        body = decoded[:-1] if decoded.endswith("\n") else decoded
-        lines = [part[:-1] if part.endswith("\r") else part for part in body.split("\n")]
-
-    total_lines = len(lines)
-    if total_lines == 0 or start_line > total_lines:
-        return {
-            "path": rel,
-            "content": "",
-            "total_lines": total_lines,
-            "start_line": start_line,
-            "end_line": start_line - 1,
-            "truncated": False,
-            "binary": False,
-            "spilled_path": None,
-        }
-
-    end_idx = total_lines if limit is None else min(total_lines, start_line - 1 + limit)
-    sliced = lines[start_line - 1 : end_idx]
-    formatted = format_hashlines(sliced, start_line=start_line)
-    truncated = end_idx < total_lines
-    if len(formatted) > _INTERNAL_MAX_CHARS:
-        formatted = formatted[:_INTERNAL_MAX_CHARS]
-        truncated = True
-    end_line = start_line + len(sliced) - 1
-    return {
-        "path": rel,
-        "content": formatted,
-        "total_lines": total_lines,
-        "start_line": start_line,
-        "end_line": end_line,
-        "truncated": truncated,
-        "binary": False,
-        "spilled_path": None,
-    }
+def _describe_rpc_result(method: str, result: JsonObject) -> str:
+    """Format a compact single-line completion summary for a nested `tools.*` RPC result."""
+    formatter = _RESULT_FORMATTERS.get(method)
+    return formatter(result) if formatter is not None else "done"
 
 
 async def _grep_untruncated(root: Path, pattern: str, opts: JsonObject | None) -> JsonObject:
@@ -381,45 +352,6 @@ async def _glob_untruncated(
     return await code_local_exec.glob_files(root, pattern=pattern, path=subpath, limit=limit)
 
 
-def _parse_edit_opts(opts: JsonObject) -> EditRequest:
-    raw_edits = opts.get("edits")
-    parsed_edits: list[HashlineEdit] = []
-    if isinstance(raw_edits, list):
-        op_map: dict[object, Literal["replace", "insert_after", "delete"]] = {
-            "replace": "replace",
-            "insert_after": "insert_after",
-            "delete": "delete",
-        }
-        for item in cast(list[object], raw_edits):
-            if not isinstance(item, dict):
-                raise ValueError("Each item in edits must be an object.")
-            entry = cast(JsonObject, item)
-            op = op_map.get(entry.get("op"))
-            if op is None:
-                raise ValueError(f"Unsupported edit op: {entry.get('op')!r}")
-            start_ref = entry.get("start_ref")
-            end_ref = entry.get("end_ref")
-            content = entry.get("content", "")
-            if not isinstance(start_ref, str) or not start_ref.strip():
-                raise ValueError("Each hashline edit requires start_ref.")
-            if (end_ref is not None and not isinstance(end_ref, str)) or not isinstance(
-                content, str
-            ):
-                raise ValueError("end_ref (when set) and content must be strings.")
-            parsed_edits.append(
-                HashlineEdit(op=op, start_ref=start_ref, end_ref=end_ref, content=content)
-            )
-    old_string = opts.get("old_string") if isinstance(opts.get("old_string"), str) else None
-    new_string = opts.get("new_string") if isinstance(opts.get("new_string"), str) else None
-    replace_all = bool(opts.get("replace_all"))
-    return EditRequest(
-        edits=parsed_edits,
-        old_string=old_string,
-        new_string=new_string,
-        replace_all=replace_all,
-    )
-
-
 async def _run_shell_untruncated(
     state: _ScriptRunState,
     command: str,
@@ -464,26 +396,31 @@ async def _run_shell_untruncated(
         ),
     )
     timed_out = False
+    raw_text = ""
+    truncated = False
+    assert proc.stdout is not None
     try:
-        stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=float(cmd_seconds))
+        raw_text, truncated = await asyncio.wait_for(
+            drain_stream_bounded(
+                proc.stdout, max_chars=_INTERNAL_MAX_CHARS, on_output=state.on_output
+            ),
+            timeout=float(cmd_seconds),
+        )
+        await proc.wait()
     except TimeoutError:
         timed_out = True
         family.terminate()
         try:
-            stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=2.0)
+            await asyncio.wait_for(proc.wait(), timeout=2.0)
         except TimeoutError:
             family.stop()
-            stdout_bytes, _ = await proc.communicate()
+            await proc.wait()
     except asyncio.CancelledError:
         family.stop()
         raise
     finally:
         family.stop()
 
-    raw_text = stdout_bytes.decode("utf-8", errors="replace")
-    truncated = len(raw_text) > _INTERNAL_MAX_CHARS
-    if truncated:
-        raw_text = raw_text[:_INTERNAL_MAX_CHARS]
     return {
         "exit_code": proc.returncode,
         "output": raw_text,
@@ -498,7 +435,9 @@ async def _rpc_read(state: _ScriptRunState, args: list[object]) -> JsonObject:
     if not args or not isinstance(args[0], str):
         raise ValueError("read(path, opts?) requires a string path.")
     opts = cast(JsonObject, args[1]) if len(args) > 1 and isinstance(args[1], dict) else None
-    return await asyncio.to_thread(_read_untruncated, state.root, args[0], opts)
+    return await asyncio.to_thread(
+        read_untruncated, state.root, args[0], opts, max_chars=_INTERNAL_MAX_CHARS
+    )
 
 
 async def _rpc_grep(state: _ScriptRunState, args: list[object]) -> JsonObject:
@@ -519,7 +458,7 @@ async def _rpc_edit(state: _ScriptRunState, args: list[object]) -> JsonObject:
         raise PermissionError("Mutations are disabled (allow_mutations=false): edit refused.")
     if len(args) < 2 or not isinstance(args[0], str) or not isinstance(args[1], dict):
         raise ValueError("edit(path, opts) requires a path string and an options object.")
-    request = _parse_edit_opts(cast(JsonObject, args[1]))
+    request = parse_edit_opts(cast(JsonObject, args[1]))
     result = await asyncio.to_thread(code_local_exec.edit_file, state.root, args[0], request)
     state.mutated = True
     return result
@@ -636,13 +575,24 @@ async def _drive_rpc(
         if msg_type == "done":
             return msg
 
+        if msg_type == "log":
+            log_line = str(msg.get("line") or "")
+            state.logs.append(log_line)
+            emit_progress(state.on_output, f"{log_line}\n")
+            continue
+
         if msg_type == "rpc":
             req_id = msg.get("id")
             method = str(msg.get("method") or "")
             raw_args = msg.get("args")
             args: list[object] = cast(list[object], raw_args) if isinstance(raw_args, list) else []
+            label = describe_rpc_call(method, args)
+            emit_progress(state.on_output, f"[script] {label}...\n")
             try:
                 result = await _dispatch_rpc(state, method, args)
+                emit_progress(
+                    state.on_output, f"[script] {label} -> {_describe_rpc_result(method, result)}\n"
+                )
                 reply: JsonObject = {
                     "type": "rpc_result",
                     "id": req_id,
@@ -650,6 +600,7 @@ async def _drive_rpc(
                     "result": result,
                 }
             except Exception as err:  # noqa: BLE001 - surface any binding error to sandboxed script
+                emit_progress(state.on_output, f"[script] {label} -> error: {err}\n")
                 reply = {"type": "rpc_result", "id": req_id, "ok": False, "error": str(err)}
             proc.stdin.write((json.dumps(reply, ensure_ascii=False) + "\n").encode("utf-8"))
             await proc.stdin.drain()
@@ -679,6 +630,7 @@ async def run_script(
         allow_mutations=allow_mutations,
         seconds=clamped_seconds,
         web_handlers=web_handlers,
+        on_output=web_handlers.on_output if web_handlers is not None else None,
     )
     proc, family = await process_families.start_async(
         [runtime, "-e", _RUNNER_JS],

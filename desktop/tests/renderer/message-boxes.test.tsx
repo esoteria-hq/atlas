@@ -44,7 +44,14 @@ describe("Atlas's messages", () => {
         .map((key) => key.getAttribute("aria-label")),
     );
     expect(first).toEqual(["Copy", "Reply"]);
-    expect(last).toEqual(["Copy", "Reply", "Good answer", "Bad answer", "Ask it again"]);
+    expect(last).toEqual([
+      "Copy",
+      "Reply",
+      "Good answer",
+      "Bad answer",
+      "Ask it again",
+      "More actions",
+    ]);
     expect(within(sessionLog()).getAllByRole("button", { name: "Good answer" })).toHaveLength(1);
   });
 

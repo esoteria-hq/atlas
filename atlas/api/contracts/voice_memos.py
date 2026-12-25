@@ -38,3 +38,24 @@ class VoiceMemoAudioResult(BaseModel):
 
     data: str
     media_type: str
+
+
+class VoiceReadAloudParams(BaseModel):
+    """One stretch of an assistant reply to synthesize on demand for Read aloud."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=20_000)
+    segment: int = Field(default=0, ge=0)
+
+
+class VoiceReadAloudResult(BaseModel):
+    """One synthesized stretch for Read aloud, plus how many stretches the reply splits into."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    data: str
+    media_type: str
+    segment: int
+    total_segments: int
+    truncated: bool

@@ -38,6 +38,7 @@ import {
   splitFileLines,
   unifiedDiff,
 } from "../../src/main/code-tools";
+import { createFileOps } from "../../src/main/code-tools/file-ops";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { BoxedJob, JobBox } from "../../src/main/coding-jobs/job-box";
 import { linuxBoxArgs } from "../../src/main/coding-jobs/linux-box";
@@ -321,6 +322,60 @@ describe("Atlas Code workspace tools", () => {
       expect(big.truncated).toBe(true);
       expect(big.spilled_path).toMatch(/^\.atlas-code\/outputs\/read-/);
       expect(existsSync(join(workspace, big.spilled_path ?? ""))).toBe(true);
+    });
+
+    it("reads image and PDF files as bounded data URIs and refuses corrupt or escaping media", async () => {
+      const { handlers } = makeRunner();
+      const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+      const jpgBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+      const gifBytes = Buffer.from("GIF89a\x01\x00\x01\x00", "latin1");
+      const webpBytes = Buffer.from("RIFF\x10\x00\x00\x00WEBP", "latin1");
+      const pdfBytes = Buffer.from("%PDF-1.4\n%test\n%%EOF\n", "utf8");
+
+      writeFileSync(join(workspace, "shot.png"), pngBytes);
+      writeFileSync(join(workspace, "photo.jpg"), jpgBytes);
+      writeFileSync(join(workspace, "anim.gif"), gifBytes);
+      writeFileSync(join(workspace, "mock.webp"), webpBytes);
+      writeFileSync(join(workspace, "spec.pdf"), pdfBytes);
+      writeFileSync(join(workspace, "spoof.png"), Buffer.from("not a png", "utf8"));
+      writeFileSync(join(outsideDir, "secret.pdf"), pdfBytes);
+      if (!WINDOWS) {
+        symlinkSync(join(outsideDir, "secret.pdf"), join(workspace, "escape.pdf"));
+      }
+
+      const png = await handlers["code.read"]({ workspace, path: "shot.png" });
+      expect(png.binary).toBe(true);
+      expect(png.content).toBe(`data:image/png;base64,${pngBytes.toString("base64")}`);
+
+      const jpg = await handlers["code.read"]({ workspace, path: "photo.jpg" });
+      expect(jpg.content).toBe(`data:image/jpeg;base64,${jpgBytes.toString("base64")}`);
+
+      const gif = await handlers["code.read"]({ workspace, path: "anim.gif" });
+      expect(gif.content).toBe(`data:image/gif;base64,${gifBytes.toString("base64")}`);
+
+      const webp = await handlers["code.read"]({ workspace, path: "mock.webp" });
+      expect(webp.content).toBe(`data:image/webp;base64,${webpBytes.toString("base64")}`);
+
+      const pdf = await handlers["code.read"]({ workspace, path: "spec.pdf" });
+      expect(pdf.binary).toBe(true);
+      expect(pdf.content).toBe(`data:application/pdf;base64,${pdfBytes.toString("base64")}`);
+
+      await expect(handlers["code.read"]({ workspace, path: "spoof.png" })).rejects.toThrow(
+        DeviceRefused,
+      );
+      if (!WINDOWS) {
+        await expect(handlers["code.read"]({ workspace, path: "escape.pdf" })).rejects.toThrow(
+          /escapes workspace/,
+        );
+      }
+
+      const cappedOps = createFileOps({ env: {}, maxInlineChars: 1000, maxMediaBytes: 8 });
+      await expect(cappedOps["code.read"]({ workspace, path: "shot.png" })).rejects.toThrow(
+        /safe read limit/,
+      );
+      await expect(cappedOps["code.read"]({ workspace, path: "spec.pdf" })).rejects.toThrow(
+        /safe read limit/,
+      );
     });
 
     it("edits atomically via hashline and exact strategies, and writes new nested files", async () => {

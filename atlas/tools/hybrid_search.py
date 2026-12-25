@@ -29,8 +29,11 @@ from atlas.store.sessions import Role, Source
 logger = logging.getLogger(__name__)
 
 RRF_K = 60
-MAX_CANDIDATES = 500
-_MAX_EMBED_CHARS = 2000
+MAX_CANDIDATES = 5_000
+_MAX_EMBED_CHARS = 2_000
+_CHUNK_OVERLAP = 250
+_MAX_CHUNKS_PER_DOC = 8
+EMBED_BATCH_SIZE = 128
 _SNIPPET_CHARS = 220
 _ROLODEX_SAID_CHARS = 160
 _INF_RANK = 10**9
@@ -45,7 +48,7 @@ _rolodex_db_vectors: OrderedDict[tuple[str, str, int], tuple[int, int, _RolodexV
 )
 _rolodex_matrix_cache: OrderedDict[
     tuple[str, str, int, int, int, _RolodexDocKey],
-    tuple[list[int], np.ndarray[Any, Any]],
+    tuple[list[int], list[int], np.ndarray[Any, Any]],
 ] = OrderedDict()
 
 
@@ -124,14 +127,92 @@ def reciprocal_rank_fusion[T: Hashable](
     )
 
 
-def _message_embed_text(candidate: MessageCandidate) -> str:
+async def _embed_batched(
+    model: EmbeddingModel,
+    texts: Sequence[str],
+    *,
+    is_query: bool = False,
+) -> np.ndarray[Any, Any]:
+    if len(texts) <= EMBED_BATCH_SIZE:
+        return await _embed(model, list(texts), is_query=is_query)
+    batches: list[np.ndarray[Any, Any]] = []
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        chunk = list(texts[start : start + EMBED_BATCH_SIZE])
+        batches.append(await _embed(model, chunk, is_query=is_query))
+    return np.vstack(batches)
+
+
+def _chunk_text(text: str) -> list[str]:
+    """Split long normalized text into overlapping whitespace-aligned chunks up to
+    `_MAX_CHUNKS_PER_DOC`, returning a single-item list for short text."""
+    if len(text) <= _MAX_EMBED_CHARS:
+        return [text]
+    chunks: list[str] = []
+    step = max(1, _MAX_EMBED_CHARS - _CHUNK_OVERLAP)
+    start = 0
+    total = len(text)
+    while start < total and len(chunks) < _MAX_CHUNKS_PER_DOC:
+        end = min(start + _MAX_EMBED_CHARS, total)
+        if end < total:
+            split_at = text.rfind(" ", start + max(0, _MAX_EMBED_CHARS - 150), end)
+            if split_at > start:
+                end = split_at
+        piece = text[start:end].strip()
+        if piece:
+            chunks.append(piece)
+        if end >= total:
+            break
+        next_start = max(start + 1, end - _CHUNK_OVERLAP) if end > start else start + step
+        if next_start < end:
+            word_edge = text.find(" ", next_start, end)
+            if word_edge != -1:
+                next_start = word_edge + 1
+        start = next_start
+    return chunks or [text[:_MAX_EMBED_CHARS]]
+
+
+def _decode_chunk_vectors(blob: bytes, dimensions: int) -> np.ndarray[Any, Any] | None:
+    vec = np.frombuffer(blob, dtype=np.float32)
+    if vec.size == 0 or vec.size % dimensions != 0:
+        return None
+    return vec.reshape(-1, dimensions)
+
+
+def _best_chunk_scores(
+    doc_indices: Sequence[int],
+    chunk_indices: Sequence[int],
+    mat: np.ndarray[Any, Any],
+    query_vec: np.ndarray[Any, Any],
+    *,
+    floor: float,
+) -> dict[int, tuple[float, int]]:
+    if mat.shape[0] == 0 or query_vec.ndim != 1 or query_vec.shape[0] != mat.shape[1]:
+        return {}
+    scores = mat @ query_vec
+    hits = np.flatnonzero(scores >= floor)
+    best: dict[int, tuple[float, int]] = {}
+    for flat_idx in hits:
+        idx = int(flat_idx)
+        score = float(scores[idx])
+        doc_idx = doc_indices[idx]
+        chunk_idx = chunk_indices[idx]
+        prev = best.get(doc_idx)
+        if prev is None or score > prev[0]:
+            best[doc_idx] = (score, chunk_idx)
+    return best
+
+
+def _message_full_text(candidate: MessageCandidate) -> str:
     body = " ".join(candidate.content.split())
     if candidate.title:
         title = " ".join(candidate.title.split())
-        combined = f"{title}: {body}" if title else body
-    else:
-        combined = body
-    return combined[:_MAX_EMBED_CHARS]
+        return f"{title}: {body}" if title else body
+    return body
+
+
+def _message_embed_chunks(candidate: MessageCandidate) -> tuple[str, list[str]]:
+    chunks = _chunk_text(_message_full_text(candidate))
+    return _content_hash("\x1f".join(chunks)), chunks
 
 
 def _message_snippet(content: str) -> str:
@@ -168,7 +249,7 @@ def _clean_rolodex_body(body: str) -> str:
     return " ".join(" ".join(lines).split())
 
 
-def _rolodex_embed_text(doc: PageDocument) -> str:
+def _rolodex_full_text(doc: PageDocument) -> str:
     page = doc.page
     parts: list[str] = [f"{page.name} ({page.kind})"]
     other_names = page.top.get("other_names")
@@ -187,11 +268,16 @@ def _rolodex_embed_text(doc: PageDocument) -> str:
     cleaned_body = _clean_rolodex_body(doc.body)
     if cleaned_body:
         parts.append(cleaned_body)
-    return " | ".join(parts)[:_MAX_EMBED_CHARS]
+    return " | ".join(parts)
 
 
-def _rolodex_snippet(doc: PageDocument) -> str:
-    cleaned = _clean_rolodex_body(doc.body)
+def _rolodex_embed_chunks(doc: PageDocument) -> tuple[str, list[str]]:
+    chunks = _chunk_text(_rolodex_full_text(doc))
+    return _content_hash("\x1f".join(chunks)), chunks
+
+
+def _rolodex_snippet(doc: PageDocument, *, chunk_text: str | None = None) -> str:
+    cleaned = " ".join(chunk_text.split()) if chunk_text else _clean_rolodex_body(doc.body)
     if not cleaned:
         return ""
     if len(cleaned) <= _ROLODEX_SAID_CHARS:
@@ -203,32 +289,37 @@ async def _message_vectors(
     connection: sqlite3.Connection,
     model: EmbeddingModel,
     candidates: Sequence[MessageCandidate],
-) -> dict[int, np.ndarray[Any, Any]]:
+) -> tuple[dict[int, np.ndarray[Any, Any]], dict[int, list[str]]]:
     cached = search_embeddings.load_message_vectors(
         connection, model.id, [c.message_id for c in candidates]
     )
     vectors: dict[int, np.ndarray[Any, Any]] = {}
-    missing: list[tuple[int, str, str]] = []
+    chunks_by_id: dict[int, list[str]] = {}
+    missing: list[tuple[int, str, list[str]]] = []
     for candidate in candidates:
-        text = _message_embed_text(candidate)
-        digest = _content_hash(text)
+        digest, chunks = _message_embed_chunks(candidate)
+        chunks_by_id[candidate.message_id] = chunks
         hit = cached.get(candidate.message_id)
         if hit is not None and hit[0] == digest:
-            vec = np.frombuffer(hit[1], dtype=np.float32)
-            if vec.size == model.dimensions:
-                vectors[candidate.message_id] = vec
+            mat = _decode_chunk_vectors(hit[1], model.dimensions)
+            if mat is not None and mat.shape[0] == len(chunks):
+                vectors[candidate.message_id] = mat
                 continue
-        missing.append((candidate.message_id, digest, text))
+        missing.append((candidate.message_id, digest, chunks))
 
     if missing:
-        embedded = await _embed(model, [text for _, _, text in missing], is_query=False)
+        flat_texts = [piece for _, _, pieces in missing for piece in pieces]
+        embedded = await _embed_batched(model, flat_texts, is_query=False)
         to_save: list[tuple[int, str, bytes]] = []
-        for idx, (message_id, digest, _) in enumerate(missing):
-            vec = embedded[idx].astype(np.float32, copy=False)
-            vectors[message_id] = vec
-            to_save.append((message_id, digest, vec.tobytes()))
+        offset = 0
+        for message_id, digest, pieces in missing:
+            count = len(pieces)
+            mat = embedded[offset : offset + count].astype(np.float32, copy=False)
+            offset += count
+            vectors[message_id] = mat
+            to_save.append((message_id, digest, mat.tobytes()))
         search_embeddings.save_message_vectors(connection, model.id, to_save)
-    return vectors
+    return vectors, chunks_by_id
 
 
 def _decode_rolodex_vectors(
@@ -238,16 +329,16 @@ def _decode_rolodex_vectors(
     for path, (digest, blob) in search_embeddings.load_rolodex_vectors(
         connection, model.id
     ).items():
-        vec = np.frombuffer(blob, dtype=np.float32)
-        if vec.size == model.dimensions:
-            loaded[path] = (digest, vec)
+        mat = _decode_chunk_vectors(blob, model.dimensions)
+        if mat is not None:
+            loaded[path] = (digest, mat)
     return loaded
 
 
 def _load_cached_rolodex_map(
     connection: sqlite3.Connection,
     model: EmbeddingModel,
-    items: Sequence[tuple[str, str, str]],
+    items: Sequence[tuple[str, list[str], str]],
     all_paths: Sequence[str],
 ) -> tuple[str, int, int, _RolodexVecMap]:
     db_key, data_version, total_changes = _db_state(connection)
@@ -280,17 +371,21 @@ def _load_cached_rolodex_map(
 async def _embed_missing_rolodex(
     connection: sqlite3.Connection,
     model: EmbeddingModel,
-    missing: Sequence[tuple[str, str, str]],
+    missing: Sequence[tuple[str, str, list[str]]],
     cached_map: _RolodexVecMap,
     vec_key: tuple[str, str, int],
 ) -> tuple[int, int]:
-    embedded = await _embed(model, [text for _, _, text in missing], is_query=False)
+    flat_texts = [piece for _, _, pieces in missing for piece in pieces]
+    embedded = await _embed_batched(model, flat_texts, is_query=False)
     to_save: list[tuple[str, str, bytes]] = []
-    for idx, (path, digest, _) in enumerate(missing):
-        vec = embedded[idx].astype(np.float32, copy=False)
-        if vec.size == model.dimensions:
-            cached_map[path] = (digest, vec)
-        to_save.append((path, digest, vec.tobytes()))
+    offset = 0
+    for path, digest, pieces in missing:
+        count = len(pieces)
+        mat = embedded[offset : offset + count].astype(np.float32, copy=False)
+        offset += count
+        if mat.ndim == 2 and mat.shape[1] == model.dimensions:
+            cached_map[path] = (digest, mat)
+        to_save.append((path, digest, mat.tobytes()))
     search_embeddings.save_rolodex_vectors(connection, model.id, to_save)
     _, data_version, total_changes = _db_state(connection)
     _put_lru(_rolodex_db_vectors, vec_key, (data_version, total_changes, cached_map))
@@ -298,23 +393,26 @@ async def _embed_missing_rolodex(
 
 
 def _stack_rolodex_matrix(
-    items: Sequence[tuple[str, str, str]],
+    items: Sequence[tuple[str, list[str], str]],
     cached_map: _RolodexVecMap,
     dimensions: int,
-) -> tuple[list[int], np.ndarray[Any, Any]]:
-    indices: list[int] = []
+) -> tuple[list[int], list[int], np.ndarray[Any, Any]]:
+    doc_indices: list[int] = []
+    chunk_indices: list[int] = []
     rows: list[np.ndarray[Any, Any]] = []
-    for idx, (path, _, digest) in enumerate(items):
+    for idx, (path, pieces, digest) in enumerate(items):
         hit = cached_map.get(path)
-        if hit is not None and hit[0] == digest:
-            indices.append(idx)
+        if hit is not None and hit[0] == digest and hit[1].shape[0] == len(pieces):
+            for chunk_idx in range(hit[1].shape[0]):
+                doc_indices.append(idx)
+                chunk_indices.append(chunk_idx)
             rows.append(hit[1])
     mat = (
         np.vstack(rows).astype(np.float32, copy=False)
         if rows
         else np.empty((0, dimensions), dtype=np.float32)
     )
-    return indices, mat
+    return doc_indices, chunk_indices, mat
 
 
 async def _rolodex_matrix(
@@ -322,12 +420,13 @@ async def _rolodex_matrix(
     model: EmbeddingModel,
     docs: Sequence[PageDocument],
     all_paths: Sequence[str],
-) -> tuple[list[int], np.ndarray[Any, Any]]:
-    items = [
-        (doc.page.path, text, _content_hash(text))
-        for doc in docs
-        for text in (_rolodex_embed_text(doc),)
-    ]
+) -> tuple[list[int], list[int], np.ndarray[Any, Any], list[list[str]]]:
+    items: list[tuple[str, list[str], str]] = []
+    doc_chunks: list[list[str]] = []
+    for doc in docs:
+        digest, pieces = _rolodex_embed_chunks(doc)
+        items.append((doc.page.path, pieces, digest))
+        doc_chunks.append(pieces)
     db_key, data_version, total_changes, cached_map = _load_cached_rolodex_map(
         connection, model, items, all_paths
     )
@@ -335,12 +434,15 @@ async def _rolodex_matrix(
     mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, doc_key)
     if mat_key in _rolodex_matrix_cache:
         _rolodex_matrix_cache.move_to_end(mat_key)
-        return _rolodex_matrix_cache[mat_key]
+        d_idx, c_idx, mat = _rolodex_matrix_cache[mat_key]
+        return d_idx, c_idx, mat, doc_chunks
 
     missing = [
-        (path, digest, text)
-        for path, text, digest in items
-        if (hit := cached_map.get(path)) is None or hit[0] != digest
+        (path, digest, pieces)
+        for path, pieces, digest in items
+        if (hit := cached_map.get(path)) is None
+        or hit[0] != digest
+        or hit[1].shape[0] != len(pieces)
     ]
     if missing:
         data_version, total_changes = await _embed_missing_rolodex(
@@ -350,7 +452,7 @@ async def _rolodex_matrix(
 
     result = _stack_rolodex_matrix(items, cached_map, model.dimensions)
     _put_lru(_rolodex_matrix_cache, mat_key, result)
-    return result
+    return result[0], result[1], result[2], doc_chunks
 
 
 class _PastChatSearchOptions(TypedDict, total=False):
@@ -405,7 +507,7 @@ async def hybrid_search_past_chats(
         return fts_matches
 
     try:
-        vectors, query_batch = await asyncio.gather(
+        (vectors, chunks_by_id), query_batch = await asyncio.gather(
             _message_vectors(connection, model, candidates),
             _embed(model, [cleaned], is_query=True),
         )
@@ -414,30 +516,22 @@ async def hybrid_search_past_chats(
         logger.warning("Past-chat semantic search fell back to FTS5: %s", error)
         return fts_matches
 
-    aligned: list[MessageCandidate] = []
-    rows: list[np.ndarray[Any, Any]] = []
-    for candidate in candidates:
-        vec = vectors.get(candidate.message_id)
-        if vec is not None and vec.shape == query_vec.shape:
-            aligned.append(candidate)
-            rows.append(vec)
-    if not rows:
+    scored = _score_message_candidates(candidates, vectors, query_vec, floor=model.floor)
+    if not scored:
         return fts_matches
-    scores = np.vstack(rows) @ query_vec
-    hits = np.flatnonzero(scores >= model.floor)
-    if hits.size == 0:
-        return fts_matches
-    scored = [(float(scores[int(i)]), aligned[int(i)]) for i in hits]
 
-    scored.sort(key=lambda item: (item[0], item[1].message_id), reverse=True)
     semantic_by_session: dict[str, MessageMatch] = {}
-    for _, candidate in scored:
+    for _, candidate, chunk_idx in scored:
         if candidate.session_id in semantic_by_session:
             continue
+        pieces = chunks_by_id.get(candidate.message_id, ())
+        snippet_source = (
+            pieces[chunk_idx] if chunk_idx > 0 and chunk_idx < len(pieces) else candidate.content
+        )
         semantic_by_session[candidate.session_id] = MessageMatch(
             message_id=candidate.message_id,
             role=candidate.role,
-            snippet=_message_snippet(candidate.content),
+            snippet=_message_snippet(snippet_source),
             session_id=candidate.session_id,
             source=candidate.source,
             title=candidate.title,
@@ -455,6 +549,33 @@ async def hybrid_search_past_chats(
     ]
 
 
+def _score_message_candidates(
+    candidates: Sequence[MessageCandidate],
+    vectors: dict[int, np.ndarray[Any, Any]],
+    query_vec: np.ndarray[Any, Any],
+    *,
+    floor: float,
+) -> list[tuple[float, MessageCandidate, int]]:
+    doc_indices: list[int] = []
+    chunk_indices: list[int] = []
+    rows: list[np.ndarray[Any, Any]] = []
+    for doc_idx, candidate in enumerate(candidates):
+        mat = vectors.get(candidate.message_id)
+        if mat is not None and mat.ndim == 2 and mat.shape[1] == query_vec.shape[0]:
+            for chunk_idx in range(mat.shape[0]):
+                doc_indices.append(doc_idx)
+                chunk_indices.append(chunk_idx)
+            rows.append(mat)
+    if not rows:
+        return []
+    best = _best_chunk_scores(doc_indices, chunk_indices, np.vstack(rows), query_vec, floor=floor)
+    scored = [
+        (score, candidates[doc_idx], chunk_idx) for doc_idx, (score, chunk_idx) in best.items()
+    ]
+    scored.sort(key=lambda item: (item[0], item[1].message_id), reverse=True)
+    return scored
+
+
 def _prune_empty_rolodex_cache(connection: sqlite3.Connection, model_id: str) -> None:
     try:
         has_rows = connection.execute(
@@ -469,19 +590,14 @@ def _prune_empty_rolodex_cache(connection: sqlite3.Connection, model_id: str) ->
 
 def _score_rolodex_docs(
     docs: Sequence[PageDocument],
-    indices: Sequence[int],
-    mat: np.ndarray[Any, Any],
+    chunk_matrix: tuple[Sequence[int], Sequence[int], np.ndarray[Any, Any]],
     query_vec: np.ndarray[Any, Any],
     *,
     floor: float,
-) -> list[tuple[float, PageDocument]]:
-    if mat.shape[0] == 0 or query_vec.ndim != 1 or query_vec.shape[0] != mat.shape[1]:
-        return []
-    scores = mat @ query_vec
-    hits = np.flatnonzero(scores >= floor)
-    if hits.size == 0:
-        return []
-    scored = [(float(scores[int(i)]), docs[indices[int(i)]]) for i in hits]
+) -> list[tuple[float, PageDocument, int]]:
+    doc_indices, chunk_indices, mat = chunk_matrix
+    best = _best_chunk_scores(doc_indices, chunk_indices, mat, query_vec, floor=floor)
+    scored = [(score, docs[doc_idx], chunk_idx) for doc_idx, (score, chunk_idx) in best.items()]
     scored.sort(key=lambda item: (-item[0], item[1].page.path))
     return scored
 
@@ -521,7 +637,7 @@ async def hybrid_search_rolodex(
         return fts_found
 
     try:
-        (indices, mat), query_batch = await asyncio.gather(
+        (doc_indices, chunk_indices, mat, doc_chunks), query_batch = await asyncio.gather(
             _rolodex_matrix(connection, model, docs, all_paths),
             _embed(model, [cleaned], is_query=True),
         )
@@ -530,13 +646,20 @@ async def hybrid_search_rolodex(
         logger.warning("Rolodex semantic search fell back to FTS5: %s", error)
         return fts_found
 
-    scored = _score_rolodex_docs(docs, indices, mat, query_vec, floor=model.floor)
+    scored = _score_rolodex_docs(
+        docs, (doc_indices, chunk_indices, mat), query_vec, floor=model.floor
+    )
     if not scored:
         return fts_found
 
-    semantic_by_path: dict[str, Hit] = {
-        doc.page.path: Hit(doc.page, _rolodex_snippet(doc)) for _, doc in scored
-    }
+    doc_pos_by_path = {doc.page.path: idx for idx, doc in enumerate(docs)}
+    semantic_by_path: dict[str, Hit] = {}
+    for _, doc, chunk_idx in scored:
+        pieces = doc_chunks[doc_pos_by_path[doc.page.path]]
+        chunk_text = pieces[chunk_idx] if chunk_idx > 0 and chunk_idx < len(pieces) else None
+        semantic_by_path[doc.page.path] = Hit(
+            doc.page, _rolodex_snippet(doc, chunk_text=chunk_text)
+        )
     fts_by_path = {hit.page.path: hit for hit in fts_found.hits}
     fused_paths = reciprocal_rank_fusion(
         [hit.page.path for hit in fts_found.hits],

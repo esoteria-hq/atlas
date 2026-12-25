@@ -12,6 +12,89 @@ from typing import Any, Literal, NoReturn, cast
 
 from atlas.integrations.cloud_computer_types import Page, page_from_response
 
+type HandedBackCause = Literal[
+    "checkout_total",
+    "checkout_address",
+    "checkout_item",
+    "store",
+    "card_details",
+    "setting_changed",
+    "other",
+]
+
+HANDED_BACK_EXPLANATIONS: dict[HandedBackCause, str] = {
+    "checkout_total": "couldn't confirm the total on the checkout page",
+    "checkout_address": "couldn't confirm the shipping address on the checkout page",
+    "checkout_item": "couldn't confirm the item's price on the checkout page",
+    "store": "the checkout page wasn't this order's store",
+    "card_details": "couldn't enter your saved card on the checkout page",
+    "setting_changed": "couldn't confirm auto-approve still applies here",
+    "other": "the checkout didn't go through on it",
+}
+
+_CARD_DETAIL_TERMS = (
+    "card field",
+    "payment field",
+    "card number",
+    "saved card",
+    "billing",
+    "cvc",
+    "cvv",
+    "expiry",
+    "expiration",
+    "iframe",
+    "frame",
+)
+_ADDRESS_TERMS = ("shipping address", "delivery address", "ship to", "deliver to")
+_ITEM_TERMS = ("item price", "item's price", "unit price", "line item")
+_STORE_TERMS = (
+    "different store",
+    "other store",
+    "wrong store",
+    "wrong site",
+    "store domain",
+    "merchant domain",
+    "not this order's store",
+)
+_TOTAL_TERMS = ("checkout total", "order total", "total changed", "currency changed")
+_SETTING_TERMS = ("auto-approve", "auto approve", "setting changed", "authority", "permission")
+
+
+def handed_back_explanation(cause: HandedBackCause) -> str:
+    """Plain user-facing explanation text for a checkout hand-back cause."""
+    return HANDED_BACK_EXPLANATIONS[cause]
+
+
+def handed_back_message(cause: HandedBackCause, detail: str = "") -> str:
+    """User-facing hand-back sentence carrying the exact plain explanation for `cause`."""
+    explanation = handed_back_explanation(cause)
+    cleaned = detail.strip()
+    if not cleaned:
+        return f"Handed back to you: {explanation}."
+    if explanation in cleaned:
+        return cleaned
+    ended = cleaned if cleaned.endswith((".", "?")) else f"{cleaned}."
+    return f"{ended} Handed back to you: {explanation}."
+
+
+_CAUSE_RULES: tuple[tuple[HandedBackCause, tuple[str, ...]], ...] = (
+    ("card_details", _CARD_DETAIL_TERMS),
+    ("checkout_address", _ADDRESS_TERMS),
+    ("checkout_item", _ITEM_TERMS),
+    ("store", _STORE_TERMS),
+    ("checkout_total", _TOTAL_TERMS),
+    ("setting_changed", _SETTING_TERMS),
+)
+
+
+def classify_take_over_cause(detail: str) -> HandedBackCause:
+    """Map a checkout take-over or cloud computer error detail to a structured `HandedBackCause`."""
+    lowered = detail.casefold()
+    for cause, terms in _CAUSE_RULES:
+        if any(term in lowered for term in terms):
+            return cause
+    return "other"
+
 
 @dataclass(frozen=True)
 class BillingAddress:
@@ -87,6 +170,13 @@ class CheckoutResult:
     detail: str
     page: Page | None = None
     picture: str | None = None
+
+    @property
+    def handed_back_cause(self) -> HandedBackCause | None:
+        """Structured cause when the cloud computer handed checkout back (`take_over`)."""
+        if self.outcome != "take_over":
+            return None
+        return classify_take_over_cause(self.detail)
 
 
 def checkout_result(answer: dict[str, Any]) -> CheckoutResult:

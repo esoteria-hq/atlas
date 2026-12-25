@@ -19,6 +19,7 @@ from atlas.harness.computer_sections import SELF_HOSTED, your_computer
 from atlas.harness.delegating_prompt import delegating, delegating_for_chat
 from atlas.harness.proactivity_section import direct_chat_proactivity, proactivity
 from atlas.harness.prompt_sentences import (
+    ATLAS_CODE_FIRST,
     CODE_CHANGES_HEADING,
     NO_VIDEOS,
     code_changes_unwatched,
@@ -255,8 +256,17 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
     own = users_coding_agents_on()
     acp = tuple((each.agent_id, each.name) for each in configured_acp_harnesses())
     if not live:
-        return code_changes_unwatched(own, acp)
-    return "\n".join([CODE_CHANGES_HEADING, hand_repository_work_off(own, acp)])
+        base = code_changes_unwatched(own, acp)
+        if "AtlasCode" in names:
+            return base.replace(
+                f"{CODE_CHANGES_HEADING}\n", f"{CODE_CHANGES_HEADING}\n{ATLAS_CODE_FIRST}\n", 1
+            )
+        return base
+    lines = [CODE_CHANGES_HEADING]
+    if "AtlasCode" in names:
+        lines.append(ATLAS_CODE_FIRST)
+    lines.append(hand_repository_work_off(own, acp))
+    return "\n".join(lines)
 
 
 def _with_rules(

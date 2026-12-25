@@ -1,6 +1,7 @@
 """Atomic personal skill imports and profile-owned enable/disable state."""
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -8,12 +9,13 @@ import shutil
 import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
-from pathlib import Path
-from typing import Any, cast
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Any, Literal, cast
 
 from atlas import file_locks, paths
 from atlas.instruction_security import instruction_problem
-from atlas.skills import security
+from atlas.skills import history, security
 from atlas.skills.catalog import (
     MAX_FILE,
     MAX_FILES,
@@ -28,6 +30,7 @@ from atlas.skills.catalog import (
     package_version,
     parse,
     playbook_spec,
+    read_member,
     string_list,
 )
 
@@ -100,6 +103,82 @@ def set_enabled(identity: str, enabled: bool) -> None:
         os.replace(temporary, destination)
 
 
+def _validate_member_path(name: str) -> None:
+    relative = Path(name)
+    if (
+        not name
+        or not relative.parts
+        or relative.is_absolute()
+        or ".." in relative.parts
+        or "\\" in name
+        or name.startswith(".")
+        or any(part.startswith(".") for part in relative.parts)
+    ):
+        raise ValueError("Skill package files must have safe relative names.")
+
+
+def _read_existing_files(target: Path) -> dict[str, bytes]:
+    if not target.exists():
+        return {}
+    return {member: read_member(target, member) for member in members(target)}
+
+
+def _write_staged_members(
+    temporary: Path,
+    decoded: dict[str, bytes],
+    data: dict[str, Any],
+    *,
+    allow_quarantined: bool,
+) -> None:
+    for member, content in decoded.items():
+        destination = temporary / member
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+        os.chmod(destination, 0o600)
+    members(temporary)
+    if allow_quarantined:
+        return
+    if problem := instruction_problem(_metadata_text(data)):
+        raise ValueError(problem)
+    if problem := security.problem(decoded, origin="personal"):
+        raise ValueError(problem)
+
+
+def _swap_skill_folder(
+    name: str,
+    decoded: dict[str, bytes],
+    *,
+    allow_quarantined: bool,
+) -> dict[str, bytes] | None:
+    """Validate and atomically replace `paths.skills_dir() / name` under `lock()`."""
+    data = parse(decoded["SKILL.md"].decode("utf-8"))
+    if str(data["name"]) != name:
+        raise ValueError("Keep the skill name in SKILL.md matching its folder.")
+    if len(decoded) > MAX_FILES or sum(map(len, decoded.values())) > MAX_PACKAGE:
+        raise ValueError("This skill package exceeds the size limit.")
+    target = paths.skills_dir() / name
+    if target.is_symlink():
+        raise ValueError("A skill directory cannot be a symlink.")
+    before = _read_existing_files(target) if target.exists() else None
+    temporary = Path(tempfile.mkdtemp(prefix=".import-", dir=paths.skills_dir()))
+    backup = paths.skills_dir() / (".old-" + name)
+    try:
+        _write_staged_members(temporary, decoded, data, allow_quarantined=allow_quarantined)
+        if target.exists():
+            os.replace(target, backup)
+        try:
+            os.replace(temporary, target)
+        except BaseException:
+            if backup.exists():
+                os.replace(backup, target)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+    finally:
+        shutil.rmtree(temporary, ignore_errors=True)
+    return before
+
+
 def install(
     files: dict[str, str],
     *,
@@ -110,24 +189,15 @@ def install(
     if "SKILL.md" not in files or len(files) > MAX_FILES:
         raise ValueError("Provide SKILL.md and a bounded skill package.")
     decoded: dict[str, bytes] = {}
-    for name, encoded in files.items():
-        relative = Path(name)
-        if (
-            not name
-            or not relative.parts
-            or relative.is_absolute()
-            or ".." in relative.parts
-            or "\\" in name
-            or name.startswith(".")
-        ):
-            raise ValueError("Skill package files must have safe relative names.")
+    for member_name, encoded in files.items():
+        _validate_member_path(member_name)
         try:
             content = base64.b64decode(encoded, validate=True)
         except ValueError as error:
             raise ValueError("Skill members need valid base64 bytes.") from error
         if len(content) > MAX_FILE:
             raise ValueError("This skill file exceeds the size limit.")
-        decoded[name] = content
+        decoded[member_name] = content
     if sum(map(len, decoded.values())) > MAX_PACKAGE:
         raise ValueError("This skill package exceeds the size limit.")
     data = parse(decoded["SKILL.md"].decode("utf-8"))
@@ -146,32 +216,9 @@ def install(
                 raise ValueError(
                     "This skill exists or changed. Inspect its version before replacing it."
                 )
-        temporary = Path(tempfile.mkdtemp(prefix=".import-", dir=paths.skills_dir()))
-        backup = paths.skills_dir() / (".old-" + name)
-        try:
-            for member, content in decoded.items():
-                destination = temporary / member
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(content)
-                os.chmod(destination, 0o600)
-            members(temporary)
-            if not allow_quarantined:
-                if problem := instruction_problem(_metadata_text(data)):
-                    raise ValueError(problem)
-                if problem := security.problem(decoded, origin="personal"):
-                    raise ValueError(problem)
-            if target.exists():
-                os.replace(target, backup)
-            try:
-                os.replace(temporary, target)
-            except BaseException:
-                if backup.exists():
-                    os.replace(backup, target)
-                raise
-            if backup.exists():
-                shutil.rmtree(backup)
-        finally:
-            shutil.rmtree(temporary, ignore_errors=True)
+        before = _swap_skill_folder(name, decoded, allow_quarantined=allow_quarantined)
+        line = "Created skill" if before is None else "Updated skill package"
+        history.record_change(name, line=line, before=before, after=decoded)
     return "personal:" + name
 
 
@@ -220,6 +267,300 @@ def remove(identity: str, *, expected_version: str | None = None) -> None:
             (skill.directory / "SKILL.md").unlink()
         else:
             shutil.rmtree(skill.directory)
+        history.clear_history(skill.name)
+
+
+@dataclass(frozen=True)
+class FileSaved:
+    id: str
+    file_path: str
+    version: str
+    revision_id: str
+    sha256: str | None = None
+    status: Literal["saved"] = "saved"
+
+
+@dataclass(frozen=True)
+class FileStale:
+    id: str
+    file_path: str
+    reason: str
+    sha256: str | None = None
+    status: Literal["stale"] = "stale"
+
+
+@dataclass(frozen=True)
+class FileRefused:
+    id: str
+    file_path: str
+    reason: str
+    status: Literal["refused"] = "refused"
+
+
+type FileWriteOutcome = FileSaved | FileStale | FileRefused
+
+
+@dataclass(frozen=True)
+class FileWriteSpec:
+    content: str | None = None
+    content_base64: str | None = None
+    opened_sha256: str | None = None
+    summary: str | None = None
+
+
+def _is_editable_file(path: str, raw: bytes) -> bool:
+    if PurePosixPath(path).suffix.lower() in security.DATA_SUFFIXES or b"\x00" in raw:
+        return False
+    try:
+        raw.decode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
+def read_skill_file(identity: str, file_path: str = "SKILL.md") -> dict[str, Any]:
+    """Read one file plus folder metadata for a skill without starting any computer."""
+    from atlas.skills import catalog
+
+    skill = catalog.resolve(identity, inspection=True, extra_roots=cached_roots())
+    files = catalog.snapshot(skill, inspection=True)
+    if file_path not in files:
+        raise ValueError("Choose a member inside this skill package.")
+    raw = files[file_path]
+    editable = _is_editable_file(file_path, raw)
+    entries = [
+        {"path": p, "size_bytes": len(b), "editable": _is_editable_file(p, b)}
+        for p, b in sorted(files.items())
+    ]
+    return {
+        "id": skill.id,
+        "name": skill.name,
+        "origin": skill.origin,
+        "version": skill.version,
+        "file_path": file_path,
+        "editable": editable,
+        "content": raw.decode("utf-8") if editable else None,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "size_bytes": len(raw),
+        "files": entries,
+        "total_bytes": sum(len(b) for b in files.values()),
+        "max_file_bytes": MAX_FILE,
+        "max_package_bytes": MAX_PACKAGE,
+    }
+
+
+def _personal_skill_name(identity: str) -> str | None:
+    if not identity.startswith("personal:"):
+        return None
+    name = identity.removeprefix("personal:")
+    return name if SKILL_NAME.fullmatch(name) else None
+
+
+def _decode_write_payload(content: str | None, content_base64: str | None) -> bytes:
+    if (content is None) == (content_base64 is None):
+        raise ValueError("Provide either text content or base64 file bytes.")
+    if content is not None:
+        return content.encode("utf-8")
+    try:
+        return base64.b64decode(content_base64 or "", validate=True)
+    except ValueError as error:
+        raise ValueError("Skill file bytes must be valid base64.") from error
+
+
+def _check_opened_sha(
+    existing: dict[str, bytes],
+    file_path: str,
+    opened_sha256: str | None,
+) -> tuple[str | None, str | None]:
+    """Return `(reason, current_sha)` when a stale conflict exists, else `(None, None)`."""
+    if file_path in existing:
+        current_sha = hashlib.sha256(existing[file_path]).hexdigest()
+        if opened_sha256 is None:
+            return ("A file with that path already exists.", current_sha)
+        if opened_sha256 != current_sha:
+            return ("This file changed while you had it open.", current_sha)
+        return (None, None)
+    if opened_sha256 is not None:
+        return ("This file was removed while you had it open.", None)
+    return (None, None)
+
+
+def _validate_write_input(
+    identity: str,
+    file_path: str,
+    spec: FileWriteSpec,
+) -> tuple[str, bytes] | FileRefused:
+    name = _personal_skill_name(identity)
+    if name is None:
+        return FileRefused(
+            id=identity,
+            file_path=file_path,
+            reason="Only personal skills can be edited.",
+        )
+    try:
+        _validate_member_path(file_path)
+        raw = _decode_write_payload(spec.content, spec.content_base64)
+        if len(raw) > MAX_FILE:
+            raise ValueError("This skill file exceeds the size limit.")
+    except ValueError as error:
+        return FileRefused(id=identity, file_path=file_path, reason=str(error))
+    return name, raw
+
+
+def write_skill_file(
+    identity: str,
+    file_path: str,
+    spec: FileWriteSpec,
+) -> FileWriteOutcome:
+    """Create or update one file in a personal skill with `opened_sha256` conflict protection."""
+    validated = _validate_write_input(identity, file_path, spec)
+    if isinstance(validated, FileRefused):
+        return validated
+    name, raw = validated
+
+    with lock():
+        target = paths.skills_dir() / name
+        if target.is_symlink() or not target.is_dir():
+            return FileRefused(id=identity, file_path=file_path, reason="No such personal skill.")
+        existing = _read_existing_files(target)
+        conflict, current_sha = _check_opened_sha(existing, file_path, spec.opened_sha256)
+        if conflict is not None:
+            return FileStale(
+                id=identity,
+                file_path=file_path,
+                sha256=current_sha,
+                reason=conflict,
+            )
+        updated = {**existing, file_path: raw}
+        try:
+            before = _swap_skill_folder(name, updated, allow_quarantined=False)
+        except (ValueError, UnicodeError, OSError) as error:
+            return FileRefused(id=identity, file_path=file_path, reason=str(error))
+        default_line = f"Added {file_path}" if file_path not in existing else f"Updated {file_path}"
+        rev = history.record_change(
+            name,
+            line=(spec.summary or "").strip() or default_line,
+            before=before,
+            after=updated,
+        )
+        return FileSaved(
+            id=identity,
+            file_path=file_path,
+            sha256=hashlib.sha256(raw).hexdigest(),
+            version=security.version(updated),
+            revision_id=rev.id,
+        )
+
+
+def _validate_delete_input(identity: str, file_path: str) -> str | FileRefused:
+    name = _personal_skill_name(identity)
+    if name is None:
+        return FileRefused(
+            id=identity, file_path=file_path, reason="Only personal skills can be edited."
+        )
+    if file_path == "SKILL.md":
+        return FileRefused(
+            id=identity,
+            file_path=file_path,
+            reason="SKILL.md cannot be removed. Use Remove skill to delete the skill.",
+        )
+    try:
+        _validate_member_path(file_path)
+    except ValueError as error:
+        return FileRefused(id=identity, file_path=file_path, reason=str(error))
+    return name
+
+
+def _check_delete_conflict(
+    existing: dict[str, bytes],
+    identity: str,
+    file_path: str,
+    opened_sha256: str | None,
+) -> FileStale | None:
+    if file_path not in existing:
+        return FileStale(id=identity, file_path=file_path, reason="This file was already removed.")
+    if opened_sha256 is not None:
+        current_sha = hashlib.sha256(existing[file_path]).hexdigest()
+        if opened_sha256 != current_sha:
+            return FileStale(
+                id=identity,
+                file_path=file_path,
+                sha256=current_sha,
+                reason="This file changed while you had it open.",
+            )
+    return None
+
+
+def delete_skill_file(
+    identity: str,
+    file_path: str,
+    *,
+    opened_sha256: str | None = None,
+    summary: str | None = None,
+) -> FileWriteOutcome:
+    """Remove a supporting file from a personal skill and record a history snapshot."""
+    name = _validate_delete_input(identity, file_path)
+    if isinstance(name, FileRefused):
+        return name
+
+    with lock():
+        target = paths.skills_dir() / name
+        if target.is_symlink() or not target.is_dir():
+            return FileRefused(id=identity, file_path=file_path, reason="No such personal skill.")
+        existing = _read_existing_files(target)
+        if stale := _check_delete_conflict(existing, identity, file_path, opened_sha256):
+            return stale
+        updated = {k: v for k, v in existing.items() if k != file_path}
+        try:
+            before = _swap_skill_folder(name, updated, allow_quarantined=False)
+        except (ValueError, UnicodeError, OSError) as error:
+            return FileRefused(id=identity, file_path=file_path, reason=str(error))
+        rev = history.record_change(
+            name,
+            line=(summary or "").strip() or f"Removed {file_path}",
+            before=before,
+            after=updated,
+        )
+        return FileSaved(
+            id=identity,
+            file_path=file_path,
+            version=security.version(updated),
+            revision_id=rev.id,
+        )
+
+
+def list_history(identity: str) -> list[dict[str, Any]]:
+    name = _personal_skill_name(identity)
+    if name is None:
+        return []
+    return [rev.view() for rev in history.list_revisions(name)]
+
+
+def rollback_skill(identity: str, revision_id: str) -> dict[str, Any]:
+    """Restore a personal skill's folder to how it looked before `revision_id`."""
+    name = _personal_skill_name(identity)
+    if name is None:
+        raise ValueError("Only personal skills have rollback history.")
+    with lock():
+        target = paths.skills_dir() / name
+        if target.is_symlink() or not target.is_dir():
+            raise ValueError("No such personal skill.")
+        revision, restored_files = history.load_snapshot(name, revision_id)
+        if "SKILL.md" not in restored_files:
+            raise ValueError("The snapshot is missing SKILL.md.")
+        before = _swap_skill_folder(name, restored_files, allow_quarantined=False)
+        new_rev = history.record_change(
+            name,
+            line=f"Rolled back before: {revision.line}",
+            before=before,
+            after=restored_files,
+        )
+        return {
+            "id": identity,
+            "version": security.version(restored_files),
+            "revision_id": new_rev.id,
+            "restored_paths": list(new_rev.paths),
+        }
 
 
 def _validated_overlay_bytes(content: str) -> bytes:

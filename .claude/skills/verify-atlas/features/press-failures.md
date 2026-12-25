@@ -33,11 +33,12 @@ In the Linux runner, on scripted providers (real engine and built app, no live-m
 5. Within a minute of the model-off press, `reload` and `screenshot`: on Home (the default section
    on `up --fixture productivity`, preserved across `reload`), the inline banner under the greeting
    (`status "Atlas's health"`, `data-model-banner`) shows `Atlas can't reach its AI model.` and the
-   detail text because Home suppresses the top bar's model health line. Navigate to any non-Home
-   section (e.g., Needs you, Routines, Settings, or Chats) and `screenshot` to see the top bar's
-   line (`data-bar-line`).
+   detail text because Home suppresses the top bar's model health line. Navigate to a non-Home,
+   non-chat section (for example `Needs you`, or `account and settings` › `Settings`, or ⌘K ›
+   `Routines`) and `screenshot` to see the top bar's line (`data-bar-line`). Do not stay inside an
+   open chat before step 6, or `say` routes into the open chat instead of a new chat.
 6. `fixture model-fails '{"status":402,"words":"<words>"}'`, then `say "<words>"` with no
-   `--over-app` (`sent: into a new chat`); the chat's task waits on `model`.
+   `--over-app` (`sent: into a new chat; the capsule closed`); the chat's task waits on `model`.
 
 ## Gotchas
 

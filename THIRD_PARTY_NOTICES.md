@@ -639,6 +639,15 @@ https://huggingface.co/Xenova/bge-base-en-v1.5, https://huggingface.co/Xenova/bg
 
 MIT License — Copyright (c) 2023 Beijing Academy of Artificial Intelligence (BAAI)
 
+## xtermjs/xterm.js (`@xterm/xterm` and `@xterm/addon-fit`)
+
+Atlas Code's embedded interactive PTY terminal (`desktop/src/renderer/app/session/CodePtyTerminal.tsx`)
+renders ANSI terminal output and fits its grid to the pane using `@xterm/xterm` and `@xterm/addon-fit`
+(https://github.com/xtermjs/xterm.js), dependencies in `desktop/package.json`.
+
+MIT License — Copyright (c) 2017-2019, The xterm.js authors; Copyright (c) 2014-2016, SourceLair
+Private Company; Copyright (c) 2012-2013, Christopher Jeffrey
+
 ---
 
 ### MIT License (applies to every entry above)
@@ -1064,3 +1073,17 @@ omitted). Every template's profile, memories, skills, routines, and creator attr
 verbatim as published by their original authors (Grok Bot Team and community creators, recorded
 on each bot entry in `atlas/marketplace_templates/index.json`). All third-party bot templates,
 names, and texts remain under their respective owners' rights and terms.
+
+## salesforce/salesforce-skills
+
+The 39 bundled Salesforce sales skills under `skills/salesforce-*/` are imported from
+[salesforce/salesforce-skills](https://github.com/salesforce/salesforce-skills) at commit
+`2d7895ac876ce523b3168a08151e0909450d47ab` (`plugins/salesforce-headless-360/skills/`). Each
+package namespaces its folder and frontmatter `name` with the `salesforce-` prefix (keeping
+`salesforce-hygiene-check` as-is), retains its upstream body and supporting files verbatim, and
+carries `SOURCE.json` provenance alongside a copy of the upstream `LICENSE.txt`.
+
+- Source: [salesforce/salesforce-skills](https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills),
+  Copyright (c) 2026 Salesforce, Inc.
+- License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (full text retained in
+  each package's `LICENSE.txt`).

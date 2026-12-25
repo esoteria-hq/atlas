@@ -8,7 +8,12 @@ import pytest
 from atlas.approvals.checkouts import (
     _settled,  # pyright: ignore[reportPrivateUsage] - tests settled outcome assembly directly
 )
-from atlas.approvals.purchase_totals import charged_total
+from atlas.approvals.purchase_totals import (
+    CheckoutCheckFailure,
+    charged_total,
+    store_domain,
+    verify_checkout_page,
+)
 from atlas.integrations import money
 from atlas.integrations.cloud_computer_checkout import CheckoutResult
 from atlas.integrations.cloud_computer_types import Page
@@ -205,3 +210,132 @@ def test_currency_mismatch_records_mismatch_and_names_both_currencies(
     assert "€399.00" in said and "EUR" in said
     assert "$399.00" in said and "USD" in said
     assert "refund" in said and "cancel" in said and "dispute" in said
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://www.fellowproducts.com/checkout", "fellowproducts.com"),
+        ("https://checkout.fellowproducts.com/c/123", "fellowproducts.com"),
+        ("https://shop.acme.co.uk/cart", "acme.co.uk"),
+        ("https://shop-a.myshopify.com/checkout", "shop-a.myshopify.com"),
+        ("https://www.saastr.example/tickets", "saastr.example"),
+        ("http://localhost:8080/pay", "localhost"),
+        ("not-a-url", ""),
+    ],
+)
+def test_store_domain_normalizes_subdomains_and_private_suffixes(url: str, expected: str) -> None:
+    assert store_domain(url) == expected
+
+
+def _sample_checkout_payload() -> Json:
+    return {
+        "merchant": "Fellow",
+        "merchant_url": "https://fellowproducts.example",
+        "item": "Fellow Stagg EKG Kettle",
+        "amount": money.money(19500, "USD"),
+        "ship_to": "Sam Rivera, 742 Market St, San Francisco, CA 94107",
+        "line_items": [
+            {
+                "name": "Fellow Stagg EKG Kettle",
+                "quantity": 1,
+                "unit_amount": money.money(19500, "USD"),
+            }
+        ],
+        "checkout": {"url": "https://fellowproducts.example/checkout"},
+    }
+
+
+def test_verify_checkout_page_flags_store_total_address_and_item_mismatches() -> None:
+    payload = _sample_checkout_payload()
+
+    wrong_store = verify_checkout_page(
+        payload,
+        page_url="https://otherstore.example/checkout",
+        snapshot="Order Total: $195.00",
+    )
+    assert isinstance(wrong_store, CheckoutCheckFailure)
+    assert wrong_store.cause == "store"
+    assert wrong_store.explanation == "the checkout page wasn't this order's store"
+
+    wrong_total = verify_checkout_page(
+        payload,
+        page_url="https://fellowproducts.example/checkout",
+        snapshot="Order Total: $215.00",
+    )
+    assert isinstance(wrong_total, CheckoutCheckFailure)
+    assert wrong_total.cause == "checkout_total"
+    assert wrong_total.explanation == "couldn't confirm the total on the checkout page"
+
+    wrong_address = verify_checkout_page(
+        payload,
+        page_url="https://fellowproducts.example/checkout",
+        snapshot="Ship to: Alex Chen, 999 Elm Ave, Austin, TX 78701\nOrder Total: $195.00",
+    )
+    assert isinstance(wrong_address, CheckoutCheckFailure)
+    assert wrong_address.cause == "checkout_address"
+    assert wrong_address.explanation == "couldn't confirm the shipping address on the checkout page"
+
+    wrong_item = verify_checkout_page(
+        payload,
+        page_url="https://fellowproducts.example/checkout",
+        snapshot="Fellow Stagg EKG Kettle $225.00\nOrder Total: $195.00",
+    )
+    assert isinstance(wrong_item, CheckoutCheckFailure)
+    assert wrong_item.cause == "checkout_item"
+    assert wrong_item.explanation == "couldn't confirm the item's price on the checkout page"
+
+
+def test_verify_checkout_page_strict_mode_and_three_letter_word_items() -> None:
+    payload = _sample_checkout_payload()
+
+    ok = verify_checkout_page(
+        payload,
+        page_url="https://checkout.fellowproducts.example/pay",
+        snapshot=(
+            "Ship to: Sam Rivera, 742 Market St, San Francisco, CA 94107\n"
+            "Fellow Stagg EKG Kettle $195.00\n"
+            "Order Total: $195.00"
+        ),
+        require_all=True,
+    )
+    assert ok is None
+
+    missing_address_strict = verify_checkout_page(
+        payload,
+        page_url="https://fellowproducts.example/checkout",
+        snapshot="Fellow Stagg EKG Kettle $195.00\nOrder Total: $195.00",
+        require_all=True,
+    )
+    assert isinstance(missing_address_strict, CheckoutCheckFailure)
+    assert missing_address_strict.cause == "checkout_address"
+
+    missing_item_strict = verify_checkout_page(
+        payload,
+        page_url="https://fellowproducts.example/checkout",
+        snapshot=(
+            "Ship to: Sam Rivera, 742 Market St, San Francisco, CA 94107\nOrder Total: $195.00"
+        ),
+        require_all=True,
+    )
+    assert isinstance(missing_item_strict, CheckoutCheckFailure)
+    assert missing_item_strict.cause == "checkout_item"
+
+    three_letter_word_item = verify_checkout_page(
+        {
+            **payload,
+            "item": "Green Tea",
+            "amount": money.money(2500, "USD"),
+            "line_items": [
+                {"name": "Green Tea", "quantity": 1, "unit_amount": money.money(2500, "USD")}
+            ],
+        },
+        page_url="https://fellowproducts.example/checkout",
+        snapshot=(
+            "Ship to: Sam Rivera, 742 Market St, San Francisco, CA 94107\n"
+            "Green Tea $25.00\n"
+            "Order Total: $25.00"
+        ),
+        require_all=True,
+    )
+    assert three_letter_word_item is None

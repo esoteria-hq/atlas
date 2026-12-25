@@ -154,6 +154,12 @@ def test_hardened_forbidden_bypass_vectors(command: str, expected_fragment: str)
         "find . -delete",
         "find . -ok rm {} \\;",
         "find . -fprint out.txt",
+        "gh pr create --version",
+        "gh --version pr create",
+        "gh --version --help",
+        "gh version extra",
+        "gh version > out.txt",
+        "gh -v",
     ],
 )
 def test_hardened_mutating_bypass_vectors(command: str) -> None:
@@ -169,6 +175,12 @@ def test_hardened_mutating_bypass_vectors(command: str) -> None:
         "sort -u file.txt",
         "rg 'pattern' atlas/",
         "find atlas -name '*.py'",
+        "gh --version",
+        "gh version",
+        "gh version --help",
+        "gh version -h",
+        "gh --version && git status",
+        "gh version | head -n 1",
     ],
 )
 def test_safe_filtered_commands_remain_read_only(command: str) -> None:
@@ -318,3 +330,71 @@ def test_unsandboxed_denial_suppresses_until_next_user_message(
     )
     assert third["approval_needed"] is True
     assert reviewed == ["CodeShell"]
+
+
+def test_read_only_git_remote_and_gh_commands_never_pop_cards_in_ask_mode(
+    db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = tmp_path / "work"
+    workspace.mkdir()
+    _bind_session(db, workspace, approval_mode="ask")
+
+    executed: list[str] = []
+
+    async def fake_run_shell(_root: str | Path, command: str, _opts: object) -> dict[str, object]:
+        executed.append(command)
+        return {
+            "job_id": None,
+            "running": False,
+            "exit_code": 0,
+            "output": "ok\n",
+            "timed_out": False,
+            "truncated": False,
+            "sandboxed": True,
+            "spilled_path": None,
+        }
+
+    from atlas.tools import code_local_shell
+
+    monkeypatch.setattr(code_local_shell, "run_shell", fake_run_shell)
+
+    reviewed: list[str] = []
+    context = _ctx(db, reviewed=reviewed)
+
+    for cmd in (
+        "git remote -v",
+        "gh auth status",
+        "gh --version",
+        "gh version",
+        "gh version --help",
+        "gh version -h",
+        "gh pr view 123",
+        "gh issue list",
+        "gh repo view owner/repo",
+        "gh run list",
+        "gh api repos/owner/repo/pulls",
+    ):
+        res = json.loads(asyncio.run(code_shell({"command": cmd}, context)))
+        assert res["exit_code"] == 0, (cmd, res)
+        assert res["safety"] == "read_only", (cmd, res)
+    assert reviewed == []
+    assert len(executed) == 11
+
+    for mutating_cmd in (
+        "gh pr create --title test",
+        "gh pr create --version",
+        "gh --version pr create",
+        "gh --version --help",
+        "gh version extra",
+        "gh -v",
+        "gh api -X POST repos/owner/repo/issues",
+        "git remote add upstream https://example.com/repo.git",
+    ):
+        res = json.loads(asyncio.run(code_shell({"command": mutating_cmd}, context)))
+        assert res["approval_needed"] is True, (mutating_cmd, res)
+    assert reviewed == ["CodeShell"] * 8
+
+    unsandboxed_ro = json.loads(
+        asyncio.run(code_shell({"command": "gh auth status", "unsandboxed": True}, context))
+    )
+    assert unsandboxed_ro["approval_needed"] is True

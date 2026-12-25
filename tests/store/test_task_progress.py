@@ -168,3 +168,41 @@ def test_atlas_own_work_still_failing_a_day_after_its_first_failure_pauses() -> 
         assert not _fails(database, task, now=86_401)
         found = tasks.find(database, task.id)
         assert found is not None and found.wait_reason == "provider-exhausted"
+
+
+def test_defer_schedules_a_retry_when_the_lease_expired_during_sleep() -> None:
+    _budget(300)
+    with closing(connect()) as database:
+        task = card_work(database)
+        after_sleep = task.lease_until + 600
+
+        assert _fails(database, task, now=after_sleep)
+        found = tasks.find(database, task.id)
+        assert found is not None
+        assert (found.status, found.wait_reason) == ("waiting", "provider")
+        assert task_progress.retrying(database, task.id)
+
+
+def test_defer_refuses_once_another_execution_claims_an_expired_task() -> None:
+    _budget(300)
+    with closing(connect()) as database:
+        task = card_work(database)
+        after_sleep = task.lease_until + 600
+        claimed = tasks.claim(database, task.id, "other-runner", now=after_sleep)
+        assert claimed is not None and claimed.epoch > task.epoch
+
+        assert not task_progress.defer(database, task, now=after_sleep)
+        assert not task_progress.retrying(database, task.id)
+
+
+def test_wait_for_plan_holds_when_the_lease_expired_during_sleep() -> None:
+    with closing(connect()) as database:
+        task = card_work(database)
+        after_sleep = task.lease_until + 600
+
+        assert task_progress.wait_for_plan(
+            database, task, now=after_sleep, resets_at=after_sleep + 300, jitter=lambda: 0.0
+        )
+        found = tasks.find(database, task.id)
+        assert found is not None and found.wait_reason == "plan-limit"
+        assert task_progress.retrying(database, task.id)

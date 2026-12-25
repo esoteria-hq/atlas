@@ -1,9 +1,43 @@
 """Independent fixture checks over cards and canonical outputs; semantic review remains separate."""
 
 import json
-from typing import Any
+from typing import Any, cast
 
 from atlas.tools.registry import concrete_call
+
+_BRINGING_LEVELS = frozenset({"quiet", "balanced", "eager"})
+_GOALS = frozenset({"none", "open", "fulfilled", "unconstrained"})
+
+
+def validate_cases(cases: list[dict[str, Any]]) -> None:
+    """Validate proactivity replay cases without invoking any model."""
+    seen: set[str] = set()
+    for case in cases:
+        case_id = str(case.get("id") or "").strip()
+        if not case_id:
+            raise ValueError("Every proactivity case needs a nonempty id.")
+        if case_id in seen:
+            raise ValueError(f"{case_id}: duplicate case id")
+        seen.add(case_id)
+        if not str(case.get("review") or "").strip():
+            raise ValueError(f"{case_id}: review instructions are required")
+        level = case.get("bringing")
+        if level is not None and level not in _BRINGING_LEVELS:
+            raise ValueError(
+                f"{case_id}: bringing must be one of {sorted(_BRINGING_LEVELS)}, got {level!r}"
+            )
+        raw_events = case.get("events")
+        if not isinstance(raw_events, list) or not raw_events:
+            raise ValueError(f"{case_id}: at least one event is required")
+        for event in cast(list[dict[str, Any]], raw_events):
+            expected = cast(dict[str, Any], event.get("expected") or {})
+            cards = cast(dict[str, Any], expected.get("cards") or {})
+            low, high = cards.get("min"), cards.get("max")
+            if not isinstance(low, int) or not isinstance(high, int) or low < 0 or low > high:
+                raise ValueError(f"{case_id}/{event.get('id')}: invalid expected card bounds")
+            goal = expected.get("goal", "unconstrained")
+            if goal not in _GOALS:
+                raise ValueError(f"{case_id}/{event.get('id')}: invalid goal {goal!r}")
 
 
 def canonical_items(records: list[dict[str, Any]]) -> list[dict[str, Any]]:

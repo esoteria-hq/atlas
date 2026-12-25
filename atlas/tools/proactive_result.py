@@ -142,7 +142,10 @@ async def _join(
     if refused:
         return tool_error(refused)
     if context.decision.routine_control is None:
-        return tool_error("News can't join another card here.")
+        return tool_error(
+            "News can't join another card here. Do not retry joining; publish this update on "
+            "its own card or skip joining."
+        )
     news = {
         "card": args["join_card"],
         "open_item": item,

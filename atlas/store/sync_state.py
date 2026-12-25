@@ -7,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from atlas.store import primary_deliveries
 from atlas.store.db import transaction
 
 type PinKind = Literal["session", "library"]
@@ -41,6 +42,17 @@ class ReadCursorUpdate:
     last_message_id: str | None = None
     baseline: float | None = None
     device_id: str | None = None
+
+
+@dataclass(frozen=True)
+class MarkReadOutcome:
+    """Result of advancing one session's read cursor and settling linked deliveries."""
+
+    snapshot: SyncSnapshot
+    settled_notification_ids: list[str]
+    dismissed_session_ids: list[str]
+    dismissed_execution_ids: list[str]
+    marked_briefs_read: bool
 
 
 @dataclass(frozen=True)
@@ -104,10 +116,61 @@ def get_snapshot(database: sqlite3.Connection) -> SyncSnapshot:
     )
 
 
-def mark_session_read(
-    database: sqlite3.Connection, update: ReadCursorUpdate
-) -> tuple[SyncSnapshot, list[str]]:
-    """Advance `session_id`'s read cursor monotonically and settle its pending notifications."""
+def _settle_primary_deliveries(
+    database: sqlite3.Connection,
+    session_id: str,
+    effective_seen_at: float,
+    now: float,
+) -> tuple[list[str], list[str], list[str], bool]:
+    deliveries = primary_deliveries.delivered_to_session(
+        database, session_id, up_to=effective_seen_at
+    )
+    delivered_tasks = [delivery.task_id for delivery in deliveries]
+    dismissed_sessions = [session_id]
+    marked_briefs_read = False
+    if delivered_tasks:
+        marks = ",".join("?" for _ in delivered_tasks)
+        brief_cursor = database.execute(
+            f"UPDATE briefs SET read_at = COALESCE(read_at, ?) "
+            f"WHERE read_at IS NULL AND task_id IN ({marks})",
+            [now, *delivered_tasks],
+        )
+        marked_briefs_read = brief_cursor.rowcount > 0
+        bg_rows = database.execute(
+            f"SELECT DISTINCT session_id FROM tasks "
+            f"WHERE id IN ({marks}) AND session_id IS NOT NULL ORDER BY session_id ASC",
+            delivered_tasks,
+        ).fetchall()
+        for row in bg_rows:
+            bg_sid = str(row[0])
+            if bg_sid and bg_sid not in dismissed_sessions:
+                dismissed_sessions.append(bg_sid)
+        settled_rows = database.execute(
+            f"SELECT id FROM task_notifications "
+            f"WHERE delivered = 0 AND (session_id = ? OR task_id IN ({marks})) "
+            f"ORDER BY created_at ASC, id ASC",
+            [session_id, *delivered_tasks],
+        ).fetchall()
+    else:
+        settled_rows = database.execute(
+            "SELECT id FROM task_notifications "
+            "WHERE session_id = ? AND delivered = 0 "
+            "ORDER BY created_at ASC, id ASC",
+            (session_id,),
+        ).fetchall()
+    settled_ids = [str(row[0]) for row in settled_rows]
+    if settled_ids:
+        id_marks = ",".join("?" for _ in settled_ids)
+        database.execute(
+            f"UPDATE task_notifications SET delivered = 1 WHERE id IN ({id_marks})",
+            settled_ids,
+        )
+    return settled_ids, dismissed_sessions, delivered_tasks, marked_briefs_read
+
+
+def mark_session_read(database: sqlite3.Connection, update: ReadCursorUpdate) -> MarkReadOutcome:
+    """Advance `session_id`'s read cursor monotonically and settle its pending notifications and
+    Primary-delivered briefs/updates."""
     cleaned_session = update.session_id.strip()
     if not cleaned_session:
         raise ValueError("session_id must not be empty")
@@ -145,20 +208,21 @@ def mark_session_read(
                 "INSERT OR IGNORE INTO sync_preferences (key, value, updated_at) VALUES (?, ?, ?)",
                 (_PREF_SEEN_BASELINE, repr(float(update.baseline)), update.now),
             )
-        settled_rows = database.execute(
-            "SELECT id FROM task_notifications "
-            "WHERE session_id = ? AND delivered = 0 "
-            "ORDER BY created_at ASC, id ASC",
+        cursor_row = database.execute(
+            "SELECT seen_at FROM session_seen_cursors WHERE session_id = ?",
             (cleaned_session,),
-        ).fetchall()
-        settled_ids = [str(row[0]) for row in settled_rows]
-        if settled_ids:
-            database.execute(
-                "UPDATE task_notifications SET delivered = 1 "
-                "WHERE session_id = ? AND delivered = 0",
-                (cleaned_session,),
-            )
-    return get_snapshot(database), settled_ids
+        ).fetchone()
+        effective_seen_at = float(cursor_row[0]) if cursor_row else update.seen_at
+        settled_ids, dismissed_sessions, dismissed_executions, marked_briefs_read = (
+            _settle_primary_deliveries(database, cleaned_session, effective_seen_at, update.now)
+        )
+    return MarkReadOutcome(
+        snapshot=get_snapshot(database),
+        settled_notification_ids=settled_ids,
+        dismissed_session_ids=dismissed_sessions,
+        dismissed_execution_ids=dismissed_executions,
+        marked_briefs_read=marked_briefs_read,
+    )
 
 
 def set_pin(database: sqlite3.Connection, change: PinChange) -> SyncSnapshot:

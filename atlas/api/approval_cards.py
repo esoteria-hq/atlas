@@ -115,12 +115,12 @@ class ApprovalDesk:
         self._running: dict[str, _RunningAction] = {}
         self._using = using
         self.reads = CardReads(using)
-        self._publications = publications
+        self.publications = publications
         self._devices = devices
         self._rolodex_written = rolodex_written
         self.editing = editing_holds.EditingHolds(lambda: using.clock().timestamp())
         self.screen_leases = ScreenLeaseHooks(using.database, devices, one_offs)
-        self._publications.set_on_opened(self.screen_leases.card_opened)
+        self.publications.set_on_opened(self.screen_leases.card_opened)
 
     def stop_session(self, session_id: str) -> bool:
         """Signal every executing reviewed action card in `session_id` to stop; whether any was
@@ -787,7 +787,7 @@ class ApprovalDesk:
         card_press_traces.record(self._using.database, card.id, now=now)
         failed_yes_tries.kept(self._using.database, card.id, now)
         self_improvement_hooks.on_card_settled(self._using.database, card, now=now)
-        self._publications.update(card.id, retry=self._rate_limited.get(card.id))
+        self.publications.update(card.id, retry=self._rate_limited.get(card.id))
 
 
 def _assertion(params: ApprovalDecideParams) -> PasskeyAssertion | None:

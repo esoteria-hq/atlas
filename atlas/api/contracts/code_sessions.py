@@ -22,11 +22,23 @@ type CodeHarnessKind = Literal["atlas", "claude_code", "codex", "pi", "acp"]
 type CodeModelSource = Literal[
     "subscription_claude",
     "subscription_chatgpt",
+    "subscription_gemini",
     "saved_key",
     "api_key",
     "profile_default",
 ]
 type CodeModelFamily = Literal["claude", "openai", "gemini", "deepseek", "kimi", "other"]
+type CodeSubscriptionPlan = Literal["claude", "chatgpt", "gemini"]
+type CodeSubscriptionRole = Literal["primary", "backup", "program"]
+
+
+class CodeSessionTeammate(BaseModel):
+    """The persistent Teammate that launched an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
 
 
 class CodeSessionView(BaseModel):
@@ -52,6 +64,7 @@ class CodeSessionView(BaseModel):
     last_activity_at: float | None = None
     harness: str = "atlas"
     external_session_id: str | None = None
+    teammate: CodeSessionTeammate | None = None
 
 
 class CodeSessionCreateParams(Keyed):
@@ -68,6 +81,8 @@ class CodeSessionCreateParams(Keyed):
     model_override: str | None = Field(default=None, min_length=1, max_length=120)
     step_budget: Annotated[int, Field(ge=1, le=500)] = 90
     harness: Annotated[str, Field(min_length=1, max_length=64)] = "atlas"
+    create_worktree: bool = False
+    worktree_name: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 class CodeSessionCreateResult(BaseModel):
@@ -445,8 +460,24 @@ class CodeSessionModelsParams(BaseModel):
     session_id: str | None = Field(default=None, min_length=1)
 
 
+class CodeSubscriptionCapability(BaseModel):
+    """One connected or locally available $0 subscription plan and its Atlas Code capabilities."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: CodeSubscriptionPlan
+    role: CodeSubscriptionRole
+    cli_available: bool
+    native_harness: bool
+    external_harness: str
+    cooling_down: bool = False
+    resets_at: float | None = None
+    active_fallback: CodeSubscriptionPlan | None = None
+
+
 class CodeSessionModelsResult(BaseModel):
-    """Selectable writer and reviewer models plus the active default and suggested Fusion critic."""
+    """Selectable writer and reviewer models plus the active default, suggested Fusion critic,
+    and connected subscription capabilities."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -455,6 +486,9 @@ class CodeSessionModelsResult(BaseModel):
     default_source_label: str
     suggested_advisor_model: str
     models: list[CodeModelChoice] = Field(default_factory=list[CodeModelChoice])
+    subscriptions: list[CodeSubscriptionCapability] = Field(
+        default_factory=list[CodeSubscriptionCapability]
+    )
 
 
 __all__ = [
@@ -501,10 +535,14 @@ __all__ = [
     "CodeSessionRunCommandResult",
     "CodeSessionSkillsParams",
     "CodeSessionSkillsResult",
+    "CodeSessionTeammate",
     "CodeSessionUpdateParams",
     "CodeSessionUpdateResult",
     "CodeSessionView",
     "CodeSkillCategoryView",
     "CodeSkillEntry",
+    "CodeSubscriptionCapability",
+    "CodeSubscriptionPlan",
+    "CodeSubscriptionRole",
     "CodeTurnCheckpointView",
 ]

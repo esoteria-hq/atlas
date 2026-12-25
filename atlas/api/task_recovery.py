@@ -222,8 +222,12 @@ def is_held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: f
     return _held(agent, database, task, now)
 
 
+def _globally_held() -> bool:
+    return not forget_hold.free() or host_load.power_paused()
+
+
 def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
-    if not forget_hold.free():
+    if _globally_held():
         return True
     if not config.proactivity_settings().enabled and event_context.has_source(database, task):
         return True

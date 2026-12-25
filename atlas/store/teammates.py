@@ -13,7 +13,7 @@ from atlas import config
 from atlas.memory import forget as memory_forget
 from atlas.model_settings import Effort
 from atlas.skills import teammate_skills
-from atlas.store import sessions
+from atlas.store import sessions, waits
 from atlas.store.chat_options import UNSET, ChatOptions, Unset
 from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
@@ -53,11 +53,15 @@ class Teammate:
     template_slug: str | None = None
 
 
+_AT_WORK = tuple(sorted(waits.AT_WORK))
+
+
 @dataclass(frozen=True)
 class TeammateStatus:
     """Live operational status for one active Teammate."""
 
     working: bool = False
+    coding_count: int = 0
     waiting_count: int = 0
     last_activity_at: float | None = None
 
@@ -515,15 +519,33 @@ def by_approval_cards(
     return resolved
 
 
+def _active_coding_counts(database: sqlite3.Connection) -> dict[str, int]:
+    """Count distinct active delegated Atlas Code sessions per active Teammate."""
+    marks = ",".join("?" for _ in _AT_WORK)
+    rows = database.execute(
+        "SELECT cr.teammate_id, COUNT(DISTINCT cr.code_session_id) "
+        "FROM teammate_code_runs cr "
+        "JOIN tasks t ON t.id = cr.code_task_id "
+        "JOIN teammates tm ON tm.id = cr.teammate_id "
+        "WHERE tm.deleted = 0 AND cr.delivered_at IS NULL AND t.superseded = 0 "
+        "AND (t.status IN ('queued', 'ready', 'running') "
+        f"OR (t.status = 'waiting' AND t.wait_reason IN ({marks}))) "
+        "GROUP BY cr.teammate_id",
+        _AT_WORK,
+    ).fetchall()
+    return {str(row[0]): int(row[1]) for row in rows if int(row[1]) > 0}
+
+
 def status_by_teammate(database: sqlite3.Connection) -> dict[str, TeammateStatus]:
-    """Return batched live operational status (`working`, `waiting_count`, `last_activity_at`)
-    for every active Teammate."""
+    """Return batched live operational status (`working`, `coding_count`, `waiting_count`,
+    `last_activity_at`) for every active Teammate."""
     from atlas.store import teammate_attention
 
     members = list_teammates(database, include_hidden=True)
     if not members:
         return {}
 
+    coding_counts = _active_coding_counts(database)
     working_ids = {
         str(row[0])
         for row in database.execute(
@@ -538,7 +560,7 @@ def status_by_teammate(database: sqlite3.Connection) -> dict[str, TeammateStatus
             "WHERE r.deleted = 0 AND r.teammate_id IS NOT NULL "
             "AND t.superseded = 0 AND t.status IN ('queued', 'ready', 'running')"
         ).fetchall()
-    }
+    } | set(coding_counts)
     waiting = teammate_attention.waiting_counts(database)
     session_activity = {
         str(row[0]): float(row[1])
@@ -561,16 +583,33 @@ def status_by_teammate(database: sqlite3.Connection) -> dict[str, TeammateStatus
         if row[1] is not None
     }
 
+    code_activity = {
+        str(row[0]): float(row[1])
+        for row in database.execute(
+            "SELECT cr.teammate_id, MAX(t.updated_at) FROM teammate_code_runs cr "
+            "JOIN tasks t ON t.id = cr.code_task_id "
+            "JOIN teammates tm ON tm.id = cr.teammate_id "
+            "WHERE tm.deleted = 0 "
+            "GROUP BY cr.teammate_id"
+        ).fetchall()
+        if row[1] is not None
+    }
+
     statuses: dict[str, TeammateStatus] = {}
     for member in members:
         timestamps = [
             ts
-            for ts in (session_activity.get(member.id), routine_activity.get(member.id))
+            for ts in (
+                session_activity.get(member.id),
+                routine_activity.get(member.id),
+                code_activity.get(member.id),
+            )
             if ts is not None
         ]
         last_activity = max(timestamps) if timestamps else member.updated_at
         statuses[member.id] = TeammateStatus(
             working=member.id in working_ids,
+            coding_count=coding_counts.get(member.id, 0),
             waiting_count=waiting.get(member.id, 0),
             last_activity_at=last_activity,
         )

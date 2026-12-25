@@ -30,29 +30,20 @@ Take over only where a form can't do it; after Take over the user hands back bef
 
 ## How to get to it (user POV)
 
-Ask from Home or a chat to open a website or produce a file. Open the Screen from the chat's
-`Cloud computer` entry at its top. For a sign-in, fill the Secure Form, or use Take over and hand back. Native apps open from
+Ask from Home or a chat to open a website or produce a file. Open the Screen via the top-bar `Toggle chat panel` button (`tab "Browser"` in direct and teammate chats; legacy non-direct, non-teammate chats render the `Cloud computer` button beside the title). For a sign-in, fill the Secure Form, or use Take over and hand back. Native apps open from
 the task's dock.
 Browsing through this Mac is switched on and off on Connectors (the `Browsing through this Mac`
 tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`).
 
-- At the top of a chat that used the cloud computer (Atlas's own browsing, a computerUse helper's,
-  or an ask), beside its title: `button "Cloud computer"`, its stage after the name (`Sleeping`,
-  `Waking up…` while starting, recovering or updating, `Awake`, `Can't be used` with the engine's
-  reason as its tooltip; a reloaded or reopened chat shows the stage the engine last told it, and
-  none for a chat the engine hasn't told since it started), `aria-expanded` true while
-  the Screen shows. While Atlas or a helper is on the computer, and 2.5 s after, it is lit: its
-  description adds `Atlas is using its cloud computer right now` (on Atlas's Chrome it is
-  [Atlas's browser](./atlas-chrome.md); with no browser there is no key). A click opens the Screen (or hides
-  it while shown), watching only: it never wakes the machine. It stays after the work ends, after
-  the Screen is closed and after a reload. Replies carry no compact computer card. While Atlas or a
+- In direct chats (started from Home or `New chat`) and teammate chats, the top bar renders `button "Toggle chat panel"` (showing a pulsing dot while Atlas is actively browsing, without lifecycle text when closed), opening a tabbed `SidePane` (`tablist "Chat panel"` / `"Teammate panel"` with `tab "Files"` and `tab "Browser"`). Only legacy non-direct, non-teammate chats render `button "Cloud computer"` beside the title with its stage (`Sleeping`, `Waking up…`, `Awake`, `Can't be used` with tooltip, `aria-expanded` true while open). While Atlas or a helper is on the computer, and 2.5 s after, the indicator is lit (on Atlas's Chrome it is
+  [Atlas's browser](./atlas-chrome.md); with no browser there is no entry). Opening the panel watches only: it never wakes the machine. Replies carry no compact computer card. While Atlas or a
   helper it handed browsing to is on the computer, the Status line falls back to `On its cloud
   computer` (without a trailing `…`, followed by animated working dots; `aria-label` `Atlas is on
   its cloud computer`) only when no side-model authored status line is already published; if an
   authored line exists, it keeps that text while setting `on_cloud_computer: true`. When Atlas asks
   the user for a step there, the newest reply carries an ask card: a region named by its
   title (`Atlas needs you to sign in`, `Atlas needs you to verify it's you`, `Atlas needs you for a
-  step only you can do`), Atlas's instruction under it, a live preview (button `Take over the cloud
+  step only you can do`), Atlas's instruction under it, optional handoff offers (`Connect <connector>`, WebAuthn picker, or QR sign-in card) above a live preview (button `Take over the cloud
   computer`) and the keys `Skip`, `I'm done` and `Take over` from the start. Handed back, it settles
   to `Cloud computer · Done · <instruction>` (`Skipped`, `Closed` when the Screen was closed while
   held, or `Expired` when 24 hours pass without handing back) with `Open computer`. A helper's own
@@ -61,7 +52,7 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   instruction, empty when absent — no fallback to the helper's job description; from source, not
   driven since).
 - A Secure Form sits under the reply that asked for it (a background run's is a card on
-  Needs you, with `Not now`). One with a secret field is a row, `Opens a secure form` with `Open`,
+  Needs you, with `Not now`, `Stop` when tied to a task, and `Open`/`Cancel`). One with a secret field is a row, `Opens a secure form` with `Open`,
   whose `Open` shows the form in a panel with `Cancel` and `Submit`, and for a login the Vault can
   keep the checkbox `Save to the Vault`, ticked; one with no secret field shows its fields and
   `Submit` in place. No Screen key. The panel's `Cancel` declines: in a chat the settled line's
@@ -77,16 +68,14 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   event's run whose saved sign-in ran out leaves one login card for that site on Needs you instead
   of waiting.
 - The Screen opens beside the chat (`complementary "Cloud computer"`, named for where Atlas
-  browses: `Atlas's browser` on a self-hosted Atlas, [Atlas's Chrome](./atlas-chrome.md)). Its
-  header names what it shows (`Showing Cloud computer`, a menu of what the chat has opened), then
-  `Take over` (or `Hand back`), the teaching button, `Expand` (`Show the chat` when expanded) and `Close`. While the user holds it,
+  browses: `Atlas's browser` on a self-hosted Atlas, [Atlas's Chrome](./atlas-chrome.md)). In direct and teammate chats, the outer header shows `tablist "Chat panel"` / `"Teammate panel"` (`tab "Files"` and `tab "Browser"`) while `Take over`/`Hand back` and `Teach a task` sit in a framed inner toolbar; legacy non-direct, non-teammate chats show `Showing Cloud computer`, `Take over` (or `Hand back`), the teaching button, `Expand` (`Show the chat` when expanded), and `Close`. While the user holds it,
   its foot reads `You're in control. Atlas waits until you hand back.`
 - A meeting page or a paused card's page shows `Show the Screen` while it is put away; a paused
   card whose fix is a sign-in offers `Take over`.
 - With developer mode on (not `up --as-rep`), Task details offers `Sign in for task` (or `Sign in
-  for subagent`) on a task waiting on a sign-in.
+  for subagent`, `Inspect for task` for manual control, or `Verify for task` for verification) on a task waiting on human control.
 - Teaching: the teaching button reads `Teach a task`; while recording the header shows
-  `Recording · m:ss` with `Stop recording` and `Discard recording`. After Stop recording it reads
+  `Recording · m:ss` (appending ` · Less than a minute left` under 60 s) with buttons whose accessible names are `Stop recording` (visible text `Stop`) and `Discard recording` (visible text `Discard`). After Stop recording it reads
   `Recording ended · Atlas learns from it once it's free`, then the chat shows the user's message
   `The recording is finished. Learn the task from it.` and Atlas's reply with the steps it learned;
   there is no review window, Finish, Save or Test skill.
@@ -141,10 +130,8 @@ Preconditions:
   wake and hibernation, and teaching need the designated EC2.
 
 - **Needed.** `$V click button Home --exact --in navigation:Atlas`, `$V fill textbox "Ask Atlas"
-  "Open example.com and tell me its heading"`, `$V press Enter`, `$V wait button "Cloud computer"
-  --exact --timeout 240000` (a sleeping computer wakes first). Read the result through
-  `session.history`; if the Screen isn't showing, `$V click button "Cloud computer" --exact`,
-  `$V wait complementary "Cloud computer"`, and capture the chat's entry and Screen before sign-in.
+  "Open example.com and tell me its heading"`, `$V press Enter`, `$V wait complementary "Cloud computer" --timeout 240000` (a sleeping computer wakes first, and the side pane opens automatically in direct chats; if closed, click `$V click button "Toggle chat panel" --exact` and `$V click tab Browser --exact`, or `$V click button "Cloud computer" --exact` in legacy non-direct chats). Read the result through
+  `session.history`, and capture the chat and Screen before sign-in.
 - **Private login** (wording from source, not driven since). Ask to open a sign-in page that
   takes a password or code. Expect a Secure Form under the reply: the row `Opens a secure form`;
   `$V click button Open --exact` shows the panel (`Cancel`, `Submit`, and checkbox `Save to the
@@ -186,16 +173,10 @@ Preconditions:
   (`engine.told[<session>]`: `lifecycle`, `state`, `held_by`); it lags the engine's push by a
   moment, so read it again a second after a change.
   Each chat browses through a computerUse helper, so its reply holds only the helper's step and no
-  card; the chat's `Cloud computer` entry carries the computer. Read the stages there
-  (`$V see "Sleeping"`, `Waking up…`, then `Awake` inside `button "Cloud computer"`): with the
-  Screen hidden it is the only place the chat says the stage (no note beside the chat). With the
-  Screen showing, its foot says it too (`The cloud computer is sleeping`, `Starting the cloud
-  computer…`, then `Browsing from the cloud`). The entry is lit (its description adds `Atlas is
-  using its cloud computer right now`) exactly while the engine says a step on the cloud
-  computer runs (the `status_line.set` events' `on_cloud_computer`, true during a computerUse
-  hand-off whatever words the Status line shows), from a chat's first message, and 2.5 s after. The Screen opens by itself while the
-  helper browses; once it is closed, or after `$V reload`, `$V click button "Cloud computer"
-  --exact` opens it again, with no wake (`fixture computer state` keeps `starts` as it was). The
+  card; direct chats toggle the Screen via `button "Toggle chat panel"` › `tab "Browser"` (while legacy non-direct chats show `button "Cloud computer"` with `Sleeping`, `Waking up…`, or `Awake`). With the
+  Screen showing, its foot says the stage (`The cloud computer is sleeping`, `Starting the cloud
+  computer…`, then `Browsing from the cloud`). The Screen opens by itself while the
+  helper browses; once it is closed, or after `$V reload`, reopen it via `$V click button "Toggle chat panel" --exact` › `tab "Browser"` (or `button "Cloud computer"` in legacy chats), with no wake (`fixture computer state` keeps `starts` as it was; broker `fixture computer state` re-verified 2026-12-24, run `2026-12-24-17-04-23-35`). The
   chat's ask card is scripted too ([take_over_chat.py](../take_over_chat.py)): from `New chat`,
   `Read my open leads on Sales Navigator` (or `Read my saved accounts on Sales Navigator`, so a
   second ask can end another way) brings `Opening Sales Navigator.`, `Over to you on the Screen.`

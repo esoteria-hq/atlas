@@ -1,6 +1,7 @@
 // A desktop press follows just the visible reply created by its own chat send.
 import type { Hearing, WindowReply } from "../../preload/bridge";
 import type { Chat, Reply } from "./chat";
+import { useConversationTarget } from "./conversation";
 
 function answerOf(reply: Reply): WindowReply {
   if (reply.status === "error") return { kind: "failed" };
@@ -44,4 +45,13 @@ export function followSpokenReply(chat: Chat, follow: Hearing["follow"]): void {
     };
   });
   follow(answer, release);
+}
+
+/** Words said over the open chat go into it as if typed, and the press follows the reply. */
+export function useSpokenChat(chat: Chat): void {
+  useConversationTarget("chat", (words, onScreen, follow) => {
+    if (!chat.send(words, { onScreen })) return false;
+    followSpokenReply(chat, follow);
+    return true;
+  });
 }

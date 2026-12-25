@@ -283,7 +283,10 @@ async def _prepare_note(args: JsonObject, context: ToolContext) -> str:
     devices = context.services.devices
     on_line = devices.switched_on("apple_notes") if devices is not None else ()
     if not on_line:
-        return tool_error("No Mac with Apple Notes is connected.")
+        return tool_error(
+            "No Mac with Apple Notes is connected. Do not retry; ask the user to connect the "
+            "user's Mac with Apple Notes switched on in Connectors, or proceed without Notes."
+        )
     context = replace(
         context, action=replace(context.action, reviewed_device_id=on_line[0].device_id)
     )
@@ -349,7 +352,11 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     device = chosen_computer(args, context, preferring=takes)
     chosen = next((d for d in on_line if d.device_id == device), None)
     if chosen is None:
-        return tool_error("No computer with Commands switched on is connected.")
+        return tool_error(
+            "No computer with Commands switched on is connected. Do not retry; ask the user to "
+            "switch on Commands on the user's computer in Connectors, or use the cloud computer "
+            "instead."
+        )
     seen = {**(context.action.action_evidence or {}), "platform": chosen.platform}
     context = replace(
         context,

@@ -32,6 +32,7 @@ import {
   type SubscriptionName,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
+import { saveBackgroundView } from "./fake-model-key-background";
 import {
   approvePaidFallbackView,
   leaveTargetedView,
@@ -212,7 +213,8 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
-      subagent: { mode: "inherit" },
+      background: { mode: "inherit", effort: "medium" },
+      subagent: { mode: "inherit", effort: "medium" },
       effort: this.effort,
       recipients: waits ? [] : recipientsOf("openai"),
     };
@@ -342,10 +344,14 @@ export class FakeModelKey {
         ...kept,
         providers: PROVIDERS,
         subscription: keep_subscription ? this.view.subscription : null,
+        background:
+          !keep_subscription && this.view.background?.mode === "subscription"
+            ? { mode: "inherit", effort: "medium" }
+            : (this.view.background ?? { mode: "inherit", effort: "medium" }),
         subagent:
           !keep_subscription && this.view.subagent?.mode === "subscription"
-            ? { mode: "inherit" }
-            : (this.view.subagent ?? { mode: "inherit" }),
+            ? { mode: "inherit", effort: "medium" }
+            : (this.view.subagent ?? { mode: "inherit", effort: "medium" }),
         recipients:
           keep_subscription && this.view.subscription
             ? this.view.recipients
@@ -353,54 +359,25 @@ export class FakeModelKey {
       };
       answer(structuredClone(this.view));
     },
-    "model_key.save_background": ({ provider, model, key = "", address }, { answer, refuse }) => {
-      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
-      if (provider === "model-server") {
-        const typed = address ?? "";
-        const has = this.servers.get(typed);
-        if (!has)
-          return refuse({
-            code: RPC_ERROR_CODES.UNAVAILABLE,
-            message: `Atlas couldn't reach a model server at ${typed}.`,
-          });
-        if (!has.includes(model))
-          return refuse({
-            code: RPC_ERROR_CODES.INVALID_PARAMS,
-            message: `Your model server has no model named ${model}.`,
-          });
-        this.view = {
-          ...this.view,
-          background: {
-            provider,
-            model,
-            saved_at: NOW,
-            refused: null,
-            address: `${typed}/v1`,
-            notes: [...this.serverNotes],
-          },
-        };
-        return answer(structuredClone(this.view));
-      }
-      if (!this.takes.has(key ?? ""))
-        return refuse({
-          code: RPC_ERROR_CODES.INVALID_PARAMS,
-          message: `${shown} refused that key.`,
-        });
-      this.view = {
-        ...this.view,
-        background: {
-          provider,
-          model,
-          saved_at: NOW,
-          refused: null,
-          address: null,
-          notes: [],
+    "model_key.save_background": (params, { answer, refuse }) => {
+      const outcome = saveBackgroundView(
+        {
+          view: this.view,
+          providers: PROVIDERS,
+          servers: this.servers,
+          serverNotes: this.serverNotes,
+          takes: this.takes,
+          saved: this.saved,
+          now: NOW,
         },
-      };
+        params,
+      );
+      if (!outcome.ok) return refuse({ code: outcome.code, message: outcome.message });
+      this.view = outcome.view;
       answer(structuredClone(this.view));
     },
     "model_key.remove_background": (_, { answer }) => {
-      this.view = { ...this.view, background: null };
+      this.view = { ...this.view, background: { mode: "inherit", effort: "medium" } };
       answer(structuredClone(this.view));
     },
     "model_key.save_subagent": (
@@ -410,7 +387,7 @@ export class FakeModelKey {
       const cleanModel = model.trim();
       if (!cleanModel)
         return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Choose a model." });
-      const cleanEffort: ReasoningEffort = effort ?? "low";
+      const cleanEffort: ReasoningEffort = effort ?? "medium";
       if (mode === "subscription") {
         const subName = subscription ?? this.view.subscription?.name ?? null;
         if (!this.view.subscription || !subName || this.view.subscription.name !== subName)
@@ -548,7 +525,7 @@ export class FakeModelKey {
     },
     "model_key.remove_subagent": (_, { answer }) => {
       this.subagentSaved = null;
-      this.view = { ...this.view, subagent: { mode: "inherit" } };
+      this.view = { ...this.view, subagent: { mode: "inherit", effort: "medium" } };
       answer(structuredClone(this.view));
     },
     "model_key.test": ({ provider, key }, { answer }) => {
@@ -574,8 +551,14 @@ export class FakeModelKey {
     "model_key.remove": (_params, { answer }) => {
       this.saved = null;
       const on = this.view.subscription?.name;
-      const background = this.view.background ?? null;
-      const subagent = this.view.subagent ?? { mode: "inherit" };
+      const background = this.view.background ?? {
+        mode: "inherit" as const,
+        effort: "medium" as const,
+      };
+      const subagent = this.view.subagent ?? {
+        mode: "inherit" as const,
+        effort: "medium" as const,
+      };
       this.view = { ...this.atlasKey(), background, subagent, ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
@@ -609,10 +592,14 @@ export class FakeModelKey {
       }
       this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
       this.signIn = from;
+      const keptBackground =
+        this.view.background?.mode === "subscription" && this.view.background.subscription !== name
+          ? { mode: "inherit" as const, effort: "medium" as const }
+          : (this.view.background ?? { mode: "inherit" as const, effort: "medium" as const });
       const keptSubagent =
         this.view.subagent?.mode === "subscription" && this.view.subagent.subscription !== name
-          ? { mode: "inherit" as const }
-          : (this.view.subagent ?? { mode: "inherit" as const });
+          ? { mode: "inherit" as const, effort: "medium" as const }
+          : (this.view.subagent ?? { mode: "inherit" as const, effort: "medium" as const });
       this.view = {
         ...this.view,
         ...this.onSubscription(name, model ?? null),
@@ -624,6 +611,7 @@ export class FakeModelKey {
               ? null
               : (this.view.waterfall?.backup ?? null),
         },
+        background: keptBackground,
         subagent: keptSubagent,
       };
       answer(structuredClone(this.view));
@@ -718,11 +706,14 @@ export class FakeModelKey {
       }
       this.token = null;
       this.signIn = "program";
-      const background = this.view.background ?? null;
+      const background =
+        this.view.background?.mode === "subscription"
+          ? { mode: "inherit" as const, effort: "medium" as const }
+          : (this.view.background ?? { mode: "inherit" as const, effort: "medium" as const });
       const keptSubagent =
         this.view.subagent?.mode === "subscription"
-          ? { mode: "inherit" as const }
-          : (this.view.subagent ?? { mode: "inherit" as const });
+          ? { mode: "inherit" as const, effort: "medium" as const }
+          : (this.view.subagent ?? { mode: "inherit" as const, effort: "medium" as const });
       this.view =
         this.saved !== null
           ? {

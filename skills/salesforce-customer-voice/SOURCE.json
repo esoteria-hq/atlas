@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-customer-voice",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "customer-voice",
+      "path": "plugins/salesforce-headless-360/skills/customer-voice/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/customer-voice",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "52157bb69ad5cbbb741fed9e4fabdc9ad3422fe312ebaef7208f9c409395826f"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

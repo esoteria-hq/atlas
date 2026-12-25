@@ -365,6 +365,7 @@ def _view(connection: Connection, data: _CardViewInput) -> ExecutionCard:
                 teammate_id=delivery.teammate_id,
                 session_id=delivery.session_id,
                 message_id=delivery.message_id,
+                delivered_at=delivery.delivered_at,
             )
             if (delivery := batch.primary_deliveries.get(card.task_id)) is not None
             else None

@@ -1,6 +1,8 @@
-"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, and `SendToTeammate`."""
+"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, `SendToTeammate`, and `AtlasCode`."""
 
 from __future__ import annotations
+
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -16,7 +18,8 @@ from atlas.tools.registry import (
 CREATE_TEAMMATE = "CreateTeammate"
 UPDATE_TEAMMATE_PROFILE = "UpdateTeammateProfile"
 SEND_TO_TEAMMATE = "SendToTeammate"
-TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE)
+ATLAS_CODE = "AtlasCode"
+TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE, ATLAS_CODE)
 
 # A mark is a figure of ink dots, never a colour; the ids are the ones teammates were first stored
 # with (desktop/src/renderer/app/teammates/teammate-marks.ts).
@@ -151,6 +154,91 @@ class SendToTeammateParams(BaseModel):
     )
 
 
+class AtlasCodeParams(BaseModel):
+    action: Literal["repos", "launch", "reply", "list", "get", "stop"] = Field(
+        description=(
+            "repos (find repos), launch (start async session; wakes on end), "
+            "reply (follow up), list, get (inspect status), or stop."
+        ),
+    )
+    workspace_root: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Launch: project folder path.",
+    )
+    device_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Optional remote desktop device id.",
+    )
+    prompt: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=24000,
+        description="Launch/reply: outcome-first instructions and verification criteria.",
+    )
+    title: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional short Code bar title.",
+    )
+    code_session_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Reply/get/stop: Atlas Code session id.",
+    )
+    approval_mode: Literal["plan", "ask", "auto"] | None = Field(
+        default=None,
+        description="Launch: 'auto' (default), 'plan', or 'ask'.",
+    )
+    harness: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description="Launch: coding harness id (default 'atlas').",
+    )
+    model: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Optional model override.",
+    )
+    create_worktree: bool = Field(
+        default=False,
+        description="Launch: isolate work in a sibling `.atlas-worktrees` git worktree.",
+    )
+    worktree_name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Launch: branch/worktree name (implies create_worktree=true).",
+    )
+    auto_create_pr: bool = Field(
+        default=False,
+        description="Launch: isolate in a worktree and open a draft PR when done.",
+    )
+    mode: Literal["queue", "steer", "interrupt"] = Field(
+        default="queue",
+        description="Reply: 'queue', 'steer' (mid-turn), or 'interrupt'.",
+    )
+    scope: Literal["mine", "all"] = Field(
+        default="mine",
+        description="List: 'mine' or 'all'.",
+    )
+    confirm: bool = Field(
+        default=False,
+        description="Required true to reply/stop another owner's session.",
+    )
+    limit: int = Field(
+        default=20,
+        ge=1,
+        le=100,
+        description="Max results for repos or list.",
+    )
+
+
 async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     if context.decision.routine_control is None:
         return tool_error("Teammate tools are unavailable on this surface.")
@@ -167,6 +255,10 @@ async def update_teammate_profile(args: JsonObject, context: ToolContext) -> str
 
 async def send_to_teammate(args: JsonObject, context: ToolContext) -> str:
     return await _invoke(SEND_TO_TEAMMATE, args, context)
+
+
+async def atlas_code(args: JsonObject, context: ToolContext) -> str:
+    return await _invoke(ATLAS_CODE, args, context)
 
 
 register(
@@ -217,5 +309,20 @@ register(
     send_to_teammate,
     namespace="atlas",
     step=("send", "a handoff to a Teammate"),
+    effects=Effects(acts=True),
+)
+
+register(
+    ATLAS_CODE,
+    schema_from_model(
+        "Delegate repository coding to Atlas Code asynchronously in the Code bar; wakes you "
+        "automatically on completion (never poll get). Not for non-coding tasks (use Task). "
+        "Give an outcome-first brief, not line-by-line edits. "
+        "Returns JSON with status, code_session_id, task_id, and workspace details.",
+        AtlasCodeParams,
+    ),
+    atlas_code,
+    namespace="atlas",
+    step=("work", "with Atlas Code"),
     effects=Effects(acts=True),
 )

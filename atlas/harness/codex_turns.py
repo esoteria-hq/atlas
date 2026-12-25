@@ -14,11 +14,11 @@ from typing import TYPE_CHECKING, cast
 
 from atlas.config import execution_policy
 from atlas.harness import (
+    codex_compaction,
     codex_program,
     codex_standby,
     codex_subscription,
     codex_wire,
-    conversation_notes,
     early_wake,
     plan_limit,
     stopped_calls,
@@ -52,9 +52,8 @@ from atlas.harness.codex_wire import (
     usage_of,
 )
 from atlas.harness.control import CallCancelled
-from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure
-from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
+from atlas.harness.loop import deliver_reply, wrap_up
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.subscription_parallel import (
@@ -123,32 +122,33 @@ async def codex_turns(
     early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
     use_standby = True
+    overflow_compacted = False
     while True:
-        async for compacted in compress_due(run):
-            yield compacted
-        for taken in await take_corrections(run, cut=None):
-            yield taken
-        await refresh_turn_skills(run, offered=offered)
-        conversation_notes.write(run, grace=False)
-        run.relevant_skills = ""
-        sync_instruction_revision(run)
-        spent = sub_common.steps_left(run) <= 0
-        if not spent:
-            policy = _TurnPolicy(allow_failover=allow_failover, use_standby=use_standby)
+        async for prepared in codex_compaction.prepare_turn(
+            run, offered, request, check_oversized=not overflow_compacted
+        ):
+            yield prepared
+        if sub_common.steps_left(run) > 0:
+            policy = _TurnPolicy(
+                allow_failover=allow_failover,
+                use_standby=use_standby,
+                allow_overflow_retry=not overflow_compacted,
+            )
             turn = _Turn(run, offered, total, codex, policy)
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
                     if isinstance(event, MessageComplete):
                         return
-            total, spent = turn.total, turn.spent
-            if turn.retried_warm:
-                use_standby = False
-        if spent:
-            async with aclosing(wrap_up(run, total)) as closing:
-                async for event in closing:
-                    yield event
-            return
+            total = turn.total
+            overflow_compacted = overflow_compacted or turn.overflow_refused
+            use_standby = use_standby and not (turn.retried_warm or turn.overflow_refused)
+            if not turn.spent:
+                continue
+        async with aclosing(wrap_up(run, total)) as closing:
+            async for event in closing:
+                yield event
+        return
 
 
 @dataclass(frozen=True)
@@ -160,6 +160,7 @@ class _Ended:
 class _TurnPolicy:
     allow_failover: bool = False
     use_standby: bool = True
+    allow_overflow_retry: bool = True
 
 
 _DEFAULT_POLICY = _TurnPolicy()
@@ -181,10 +182,12 @@ class _Turn:
         self._offered = offered
         self._allow_failover = policy.allow_failover
         self._use_standby = policy.use_standby
+        self._allow_overflow_retry = policy.allow_overflow_retry
         self._cleared_cooldown = False
         self.total = total
         self.spent = False
         self.retried_warm = False
+        self.overflow_refused = False
         self._tools = codex_wire.function_tools(run.tools)
         self._names = {str(tool["name"]) for tool in self._tools}
         self._connection: Connection | None = None
@@ -272,22 +275,33 @@ class _Turn:
             self._note_auth_hold(said)
             ending = self._failed(said, "your_key")
         except CodexBroke as broke:
-            logger.warning("the Codex thread failed: %s", broke)
-            if reused and not self._saw_activity:
-                self.retried_warm = True
-                ending = None
-            else:
-                ending = self._failed(NOT_FINISHED, "model_busy", retryable=True)
+            ending = self._handle_codex_broke(broke, reused=reused)
         finally:
             if self._connection is not None and not parked:
                 await self._connection.cancel_pending()
             if handle is not None and not parked:
                 await close_warm_codex(handle)
+        if self.overflow_refused:
+            async for event in codex_compaction.recover_overflow(self._run, request, self.total):
+                yield event
+            return
         if reused and not self._saw_activity and self._broke:
             self.retried_warm = True
             return
         if ending is not None:
             yield ending
+
+    def _handle_codex_broke(self, broke: CodexBroke, *, reused: bool) -> MessageComplete | None:
+        logger.warning("the Codex thread failed: %s", broke)
+        if codex_compaction.is_input_length_error(broke):
+            if self._allow_overflow_retry:
+                self.overflow_refused = True
+                return None
+            return self._end(codex_compaction.overflow_failed(self._run, self.total))
+        if reused and not self._saw_activity:
+            self.retried_warm = True
+            return None
+        return self._failed(NOT_FINISHED, "model_busy", retryable=True)
 
     def _recycle_state(self) -> RecycleState:
         return RecycleState(
@@ -343,9 +357,11 @@ class _Turn:
             )
             runs.ran_on(self._model)
             await self._start_turn(follow_up(delta))
-        except (CodexBroke, OSError):
+        except (CodexBroke, OSError) as error:
             await close_warm_codex(warm)
             self._connection = None
+            if isinstance(error, CodexBroke) and codex_compaction.is_input_length_error(error):
+                raise
             return None
         return warm, None, True
 
@@ -364,10 +380,12 @@ class _Turn:
             self._connection = checked.connection
             self._disabled = standby.disabled
             await self._start(checked, body)
-        except (CodexBroke, OSError):
+        except (CodexBroke, OSError) as error:
             await codex_standby.close_standby(standby)
             self._connection = None
             self._disabled = None
+            if isinstance(error, CodexBroke) and codex_compaction.is_input_length_error(error):
+                raise
             return None
         warm = WarmCodexSession(
             key,
@@ -457,18 +475,7 @@ class _Turn:
             codex, tools, str(body["instructions"]), disabled=self._disabled
         )
         runs.ran_on(self._model)
-        logger.info(
-            "ChatGPT subscription session: account=%s plan=%s codex=%s model=%s tools=%d"
-            " (Atlas's only; Codex's own off: %d)",
-            codex.account,
-            codex.plan,
-            codex.version,
-            self._model,
-            len(self._tools),
-            len(codex_program.SWITCHED_OFF),
-        )
-        if note := codex_program.version_note(codex.version):
-            logger.warning("%s", note)
+        codex_wire.log_session_start(codex, self._model, len(self._tools))
         parts = first_message(
             cast(list[JsonObject], body["input"]), sub_common.codex_opening(self._run)
         )
@@ -602,8 +609,13 @@ class _Turn:
                 yield self._failed(OWN_TOOL, "other")
             case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
                 self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))
-            case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**limits}}}:
-                self._resets_at = resets_at(cast(JsonObject, limits)) or self._resets_at
+            case {"method": "account/rateLimits/updated", "params": {**params}}:
+                self._resets_at = (
+                    codex_wire.rate_limit_reset(
+                        cast(JsonObject, params), now=self._run.now(), read_resets=resets_at
+                    )
+                    or self._resets_at
+                )
             case {"method": "error", "params": {"error": {**error}, "willRetry": False}}:
                 self._error = error_kind(cast(JsonObject, error))
             case {"method": "turn/completed", "params": {"turn": {**turn}}}:
@@ -695,30 +707,34 @@ class _Turn:
             kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
             err = kind or self._error
             if err in AT_THE_PLANS_LIMIT:
+                now = self._run.now()
+                safe_reset = (
+                    self._resets_at
+                    if self._resets_at is not None and self._resets_at > now
+                    else None
+                )
                 waterfall_store.record_cooldown(
                     self._run.connection,
                     "chatgpt",
-                    now=self._run.now(),
-                    resets_at=self._resets_at,
+                    now=now,
+                    resets_at=safe_reset,
                     reason=err,
                 )
                 if self._allow_failover:
                     self._ended = True
-                    raise PlanLimitFailover("chatgpt", self._resets_at, self.total)
+                    raise PlanLimitFailover("chatgpt", safe_reset, self.total)
                 model_holds.noted(
                     self._run.connection,
                     AT_ITS_LIMIT,
                     cause="chatgpt plan limit",
-                    now=self._run.now(),
+                    now=now,
                     raises=True,
                     kind="plan_limit",
-                    resets_at=self._resets_at,
+                    resets_at=safe_reset,
                 )
-                met = PlanLimit("ChatGPT", AT_ITS_LIMIT, self._resets_at)
+                met = PlanLimit("ChatGPT", AT_ITS_LIMIT, safe_reset)
                 if waiting := plan_limit.waits(self._run, self.total, met):
-                    logger.info(
-                        "ChatGPT's plan is at its Codex usage limit until %s", self._resets_at
-                    )
+                    logger.info("ChatGPT's plan is at its Codex usage limit until %s", safe_reset)
                     return [self._end(waiting)]
             said, why = failure(err, self._sign_in)
             if why == "your_key":

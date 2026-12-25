@@ -17,7 +17,7 @@ from tests.api.test_ws_user_computer_use_subagent import NOTES, STATE
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.reviewer import blocked, review
-from tests.fakes.side_calls import is_side_call, is_vision_call
+from tests.fakes.side_calls import is_auto_review_call, is_side_call, is_vision_call
 from tests.waits import until
 
 LOOK: Json = {
@@ -300,3 +300,16 @@ def test_a_spoken_click_that_may_have_landed_says_so(client: TestClient, rpc: Rp
         said = rpc.events_until_complete()[-1]["payload"]["text"]
         assert said == "I couldn’t verify that control. Check the app before trying again."
         assert mac.asks_nothing_for(0.1)
+
+
+def test_a_spoken_click_whose_review_failed_says_nothing_was_pressed(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.fail(401, when=is_auto_review_call)
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        state(mac, rpc, BEFORE)
+        events = rpc.events_until_complete()
+        said = events[-1]["payload"]["text"]
+        assert said == "Atlas couldn’t check that action first, so it did nothing. Try again."
+        assert mac.asks_nothing_for(0.1)
+    assert not rpc.call("approval.list")["cards"]

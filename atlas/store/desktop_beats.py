@@ -54,10 +54,20 @@ def of_run(database: sqlite3.Connection, run: runs.Run) -> list[Beat]:
     return [Beat(*row) for row in rows]
 
 
-def drop_sessionless_before(database: sqlite3.Connection, before: float) -> None:
-    """Delete the beats with no session from before `before` (Unix seconds)."""
+def drop_sessionless_before(database: sqlite3.Connection, before: float) -> int:
+    """Delete the beats with no session from before `before` (Unix seconds); returns how many went.
+    Skips opening a write transaction when none match."""
+    if (
+        database.execute(
+            "SELECT 1 FROM desktop_beats WHERE session_id IS NULL AND at < ? LIMIT 1", (before,)
+        ).fetchone()
+        is None
+    ):
+        return 0
     with transaction(database):
-        database.execute("DELETE FROM desktop_beats WHERE session_id IS NULL AND at < ?", (before,))
+        return database.execute(
+            "DELETE FROM desktop_beats WHERE session_id IS NULL AND at < ?", (before,)
+        ).rowcount
 
 
 def since(database: sqlite3.Connection, at: float) -> list[Beat]:

@@ -7,7 +7,8 @@ the run's Trace, `atlas cost` and the spend alarm read
 user's ChatGPT plan makes it, at no cost to record, and on any other account the chat's own model
 draws it in code (`DrawPicture`), as it does for whoever asks for that
 (docs/adr/2026-12-23-an-image-model-makes-the-picture-where-there-is-one.md,
-docs/adr/2026-12-22-every-model-draws-pictures-in-code.md)."""
+docs/adr/2026-12-22-every-model-draws-pictures-in-code.md), or when the account behind the image
+model is out of credit (docs/adr/2026-12-23-openrouter-connects-by-signing-in.md)."""
 
 import asyncio
 import hashlib
@@ -26,6 +27,7 @@ from atlas.image_models import (
     PLAN_MODEL,
     PLAN_REFERENCES,
     RATIOS,
+    ImageModel,
     PlanHasNoPictures,
     PlanPictureFailed,
     Ratio,
@@ -34,6 +36,7 @@ from atlas.integrations import image_providers
 from atlas.integrations.image_providers import (
     MOST_REFERENCE_BYTES,
     REFERENCE_TYPES,
+    NoCredit,
     NotMade,
     Reference,
 )
@@ -112,7 +115,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
             cost_usd=failed.cost_usd or 0.0,
             now=context.clock().timestamp(),
         )
-        return tool_error(str(failed))
+        return _not_made(failed, model, args, context)
     except BaseException:
         # Stopped or broken mid-call: whether the provider charged is unknown, so it stays
         # uncertain.
@@ -131,6 +134,23 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         now=context.clock().timestamp(),
     )
     return _published(made.content, made.media_type, args, context)
+
+
+def _not_made(failed: NotMade, model: ImageModel, args: JsonObject, context: ToolContext) -> str:
+    """Why the image model made no picture. Where the user's account can't pay for one, Atlas draws
+    it, unless they asked for the image model by name, and says where to put it right."""
+    if not isinstance(failed, NoCredit):
+        return tool_error(str(failed))
+    right = image_providers.put_right(model.provider, failed.short)
+    where = f"{right.key} at {right.at}"
+    if text(args, "made_by") == "image_model" or not _can_draw(context):
+        return tool_error(f"{failed} No picture was made. {where}.")
+    short = str(failed).removesuffix(".")
+    tell = (
+        f"Tell the user in one line, with the link: {short}, so Atlas drew this one itself. "
+        f"{where}."
+    )
+    return json.dumps({"message": f"{DRAW_IT} {tell}"}, ensure_ascii=False)
 
 
 def _can_draw(context: ToolContext) -> bool:

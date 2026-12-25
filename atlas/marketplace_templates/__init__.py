@@ -29,6 +29,13 @@ ATLAS_TERMS_NOTE = (
     '- "SearchPlugins" / "InstallPlugin" / "AddMcpServer" / "AuthenticateMcpServer" means '
     "Atlas's Connectors (never connect an app without asking the user first).\n"
     '- "CreateAgent" means CreateTeammate.\n'
+    '- "Cloud Agent" / "cloud agent" / "CloudAgent" / "Cursor cloud agent" means Atlas\'s native '
+    "AtlasCode tool (call AtlasCode directly by name; never Task or CodingAgent for "
+    "local/device repositories). "
+    "Discover local repos with action='repos', launch directly on a local workspace_root with "
+    "action='launch' (no GitHub owner/repo required), send follow-ups with action='reply', "
+    "check status with action='get'/'list', stop with action='stop'; use approval_mode='plan' "
+    "for read-only research passes and approval_mode='auto' for coding runs.\n"
     '- "Page" / "Pages" means Atlas Canvas or Documents (WriteCanvas / WriteDocument).\n'
     '- "/workspace" means your task or project working folder in Atlas.'
 )

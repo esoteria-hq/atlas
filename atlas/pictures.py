@@ -9,6 +9,7 @@ import asyncio
 import base64
 import io
 from dataclasses import dataclass
+from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps
 
@@ -223,6 +224,16 @@ def moved_by_cell(before: bytes, after: str, columns: int, rows: int) -> list[fl
     # A cell's mean is the share of its pixels that moved.
     shares = changed.resize((columns, rows), Image.Resampling.BOX).tobytes()
     return [share / 255 for share in shares]
+
+
+def dimensions_of_file(path: Path) -> tuple[int, int]:
+    """Return `(width, height)` for a PNG, JPEG, or WebP file, or `(0, 0)` when unreadable."""
+    try:
+        with Image.open(path, formats=("PNG", "JPEG", "WEBP")) as picture:
+            width, height = picture.size
+            return int(width), int(height)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return (0, 0)
 
 
 def _rgb(content: bytes) -> Image.Image:

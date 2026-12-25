@@ -104,13 +104,24 @@ def passed_over(task: str) -> str:
 
 def latest_shown(database: sqlite3.Connection, session_id: str) -> tasks.Task | None:
     """The chat's newest top-level task as the user follows it: past each Comeback
-    `passed_over` names."""
+    `passed_over` names and any superseded task; None when the newest terminal task sits before
+    a newer posted assistant message."""
     row = database.execute(
-        "SELECT id FROM tasks t WHERE session_id=? AND parent_id IS NULL "
+        "SELECT id FROM tasks t WHERE session_id=? AND parent_id IS NULL AND t.superseded = 0 "
         f"AND NOT {passed_over('t.id')} ORDER BY rowid DESC LIMIT 1",
         (session_id,),
     ).fetchone()
-    return tasks.find(database, row[0]) if row else None
+    if row is None:
+        return None
+    task = tasks.find(database, row[0])
+    if task is None or not tasks.terminal(task):
+        return task
+    newer_posted = database.execute(
+        f"SELECT 1 FROM messages WHERE session_id = ? AND {SHOWN} AND role = 'assistant' "
+        "AND coalesce(json_extract(display_metadata, '$.posted'), 0) = 1 AND id > ? LIMIT 1",
+        (session_id, task.message_id),
+    ).fetchone()
+    return None if newer_posted is not None else task
 
 
 @dataclass(frozen=True)

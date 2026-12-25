@@ -315,6 +315,7 @@ class PageChanges:
         self._looked: set[ChangedPage] = set()
         self._reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="page-changes")
         self._reader_db: sqlite3.Connection | None = None
+        self._settle_db: sqlite3.Connection | None = None
         self._reader_epoch = 0
         self._last_data_version: _DbVersion | None = None
         self._last_connections_state: object = None
@@ -335,6 +336,8 @@ class PageChanges:
         await asyncio.to_thread(self._reader.shutdown)
         if self._reader_db is not None:
             self._reader_db.close()
+        if self._settle_db is not None:
+            self._settle_db.close()
 
     def _first_word(self) -> PagesChangedPayload | None:
         return PagesChangedPayload(pages=_FOLLOWED) if self._looked >= _AT_START else None
@@ -368,7 +371,7 @@ class PageChanges:
             else:
                 asked.append((watched.page, shows))
         if any(shows.settle is not None for _, shows in stored):
-            self._settle(stored)
+            await asyncio.get_running_loop().run_in_executor(self._reader, self._settle, stored)
         moved = (
             set(await asyncio.get_running_loop().run_in_executor(self._reader, self._read, stored))
             if stored
@@ -420,24 +423,27 @@ class PageChanges:
             )
 
     def _settle(self, stored: Sequence[tuple[ChangedPage, _Stored]]) -> None:
-        current = _tried(
+        database = _tried("open the database to settle pages", self._settle_database)
+        if isinstance(database, _Unread):
+            return
+        current = self._tried_read(
             "check whether the database changed before settling",
-            partial(change_stamp, self._looking.database),
+            partial(change_stamp, database),
         )
-        if not isinstance(current, _Unread) and current == self._last_settle_change:
+        if isinstance(current, _Unread):
+            return
+        if current == self._last_settle_change:
             return
         all_ok = True
         for page, shows in stored:
             if (settle := shows.settle) is not None:
-                outcome = _tried(
-                    f"settle what {page} shows", partial(settle, self._looking.database)
-                )
+                outcome = self._tried_read(f"settle what {page} shows", partial(settle, database))
                 if isinstance(outcome, _Unread):
                     all_ok = False
-        if all_ok:
-            after = _tried(
+        if all_ok and self._settle_db is not None:
+            after = self._tried_read(
                 "record database state after settling",
-                partial(change_stamp, self._looking.database),
+                partial(change_stamp, self._settle_db),
             )
             if not isinstance(after, _Unread):
                 self._last_settle_change = after
@@ -500,16 +506,26 @@ class PageChanges:
             self._reader_db = _read_only()
         return self._reader_db
 
+    def _settle_database(self) -> sqlite3.Connection:
+        if self._settle_db is None:
+            self._settle_db = open_database()
+        return self._settle_db
+
     def _drop_reader_database(self) -> None:
         if self._reader_db is not None:
             with suppress(sqlite3.Error):
                 self._reader_db.close()
             self._reader_db = None
+        if self._settle_db is not None:
+            with suppress(sqlite3.Error):
+                self._settle_db.close()
+            self._settle_db = None
         self._reader_epoch += 1
         self._read_at.clear()
         self._served_at.clear()
         self._last_data_version = None
         self._last_connections_state = None
+        self._last_settle_change = None
         self._stamps.clear()
 
     def _tried_read[T](self, doing: str, attempt: Callable[[], T]) -> T | _Unread:
@@ -616,9 +632,18 @@ class PageChanges:
             own = _Looking(database, self._looking.agent, self._looking.accounts)
             self._tried_read("ready what a page shows", partial(ready, own))
 
+    def _ask_served(self, page: ChangedPage, shows: _Served) -> object:
+        database = _tried("open the database to look at the pages", self._reader_database)
+        if isinstance(database, _Unread):
+            return _UNREAD
+        own = _Looking(database, self._looking.agent, self._looking.accounts)
+        return self._tried_read(f"look at what {page} shows", partial(shows.ask, own))
+
     async def _asked(self, page: ChangedPage, shows: _Served | _Provided) -> object:
         if isinstance(shows, _Served):
-            return _tried(f"look at what {page} shows", partial(shows.ask, self._looking))
+            return await asyncio.get_running_loop().run_in_executor(
+                self._reader, self._ask_served, page, shows
+            )
         try:
             return await asyncio.wait_for(shows.ask(self._looking), PROVIDER_WITHIN)
         except TimeoutError:

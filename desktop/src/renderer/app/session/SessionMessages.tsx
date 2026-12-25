@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { chatWaiting, type LightMoves, lightOwner } from "../../api/card-groups";
+import { useTeammateCodeSessions } from "../../api/teammates";
 import { useStore } from "@nanostores/react";
 import type { ChatMode, CodeSessionView, TeammateView } from "../../../contract/generated";
 import { $aims, $target, unlight } from "../../store/voice";
@@ -42,6 +43,7 @@ import type { QuotedReply } from "./quote-reply";
 import { RepMessageView } from "./RepMessageView";
 import { ReplyView } from "./ReplyView";
 import { SelectionQuoteBar } from "./SelectionQuoteBar";
+import { placeTeammateCodeCards, TeammateCodeCards } from "../cards/TeammateCodeCard";
 
 export function SessionMessages({
   sessionId = null,
@@ -67,6 +69,7 @@ export function SessionMessages({
   hasAttachedCard = false,
   codeSession = null,
   teammate = null,
+  teammateId = null,
   highlightedMessageId = null,
   unreadAfterMs = null,
   children,
@@ -97,12 +100,17 @@ export function SessionMessages({
   codeSession?: CodeSessionView | null;
   /** The persistent Teammate owning this session, when any. */
   teammate?: TeammateView | null;
+  /** Persistent Teammate id when rendering a Teammate chat (null for Normal Chats and Code). */
+  teammateId?: string | null;
   /** Prior read watermark (ms) when opening an unread session, for the "New messages" divider. */
   unreadAfterMs?: number | null;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const messages = jobCardsUnderLatest(transcript);
+  const activeTeammateId = codeSession ? null : (teammateId ?? teammate?.id ?? null);
+  const { data: teammateCodeSessions = [] } = useTeammateCodeSessions(activeTeammateId);
+  const placedCodeCards = placeTeammateCodeCards(messages, teammateCodeSessions, { hasOlder });
   const questions = messages.filter((message) => message.role === "rep");
   const long = isLong(messages.length);
   const lastQuestion = questions.at(-1)?.id;
@@ -190,6 +198,8 @@ export function SessionMessages({
         </Fragment>
       );
     }
+    const turnCodeCards =
+      message.role === "atlas" ? (placedCodeCards.byReplyId.get(message.id) ?? []) : [];
     const direct = !codeSession && chatMode === "direct";
     const sharedReplyProps =
       message.role === "atlas"
@@ -210,6 +220,7 @@ export function SessionMessages({
             asks: (
               <>
                 {settledIn?.(message.id)}
+                {turnCodeCards.length > 0 && <TeammateCodeCards cards={turnCodeCards} />}
                 {message === last && asks}
               </>
             ),
@@ -254,6 +265,9 @@ export function SessionMessages({
           {settledIn?.(null)}
           {asks}
         </>
+      )}
+      {placedCodeCards.trailing.length > 0 && (
+        <TeammateCodeCards cards={placedCodeCards.trailing} />
       )}
       {children}
     </>

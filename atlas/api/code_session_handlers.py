@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from atlas import config, config_coding_agents
+from atlas.api import code_worktrees
 from atlas.api.code_git_handlers import ask_device, remote_device, run_locally
 from atlas.api.code_git_ops import WorkspaceIdentity, workspace_identity
 from atlas.api.code_models import list_code_models
@@ -47,6 +48,7 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionRunCommandResult,
     CodeSessionSkillsParams,
     CodeSessionSkillsResult,
+    CodeSessionTeammate,
     CodeSessionUpdateParams,
     CodeSessionUpdateResult,
     CodeSessionView,
@@ -55,6 +57,8 @@ from atlas.api.contracts.code_sessions import (
     CodeTurnCheckpointView,
 )
 from atlas.api.contracts.code_tools import (
+    CodeGitActionParams,
+    CodeGitActionResult,
     CodeGitContextParams,
     CodeGitContextResult,
     CodeShellParams,
@@ -75,6 +79,7 @@ from atlas.store import (
     code_program_sessions,
     code_sessions,
     plan_limit_waits,
+    teammates,
 )
 from atlas.store import devices as stored_devices
 from atlas.store import sessions as stored
@@ -124,8 +129,17 @@ def _device_name(connection: RpcConnection, device_id: str | None) -> str:
 
 def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
     found = stored.find_session(connection.database, bound.session_id)
-    suggested = suggest_fusion_advisor(connection.database, writer_model=bound.model_override).model
+    suggested = suggest_fusion_advisor(
+        connection.database,
+        writer_model=bound.model_override,
+        harness=bound.harness,
+    ).model
     kept = code_program_sessions.get(connection.database, bound.session_id, bound.harness)
+    owner = (
+        teammates.get_teammate(connection.database, bound.teammate_id)
+        if bound.teammate_id
+        else None
+    )
     return CodeSessionView(
         session_id=bound.session_id,
         workspace_root=bound.workspace_root,
@@ -145,6 +159,7 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         last_activity_at=found.last_activity_at if found else None,
         harness=bound.harness,
         external_session_id=kept.program_session_id if kept is not None else None,
+        teammate=CodeSessionTeammate(id=owner.id, name=owner.name) if owner is not None else None,
     )
 
 
@@ -187,12 +202,38 @@ def _validated_harness(raw: str) -> str:
     return cleaned
 
 
+async def _create_session_worktree(
+    connection: RpcConnection,
+    workspace: WorkspaceIdentity,
+    device_id: str | None,
+    worktree_name: str | None,
+) -> WorkspaceIdentity:
+    """Create a sibling git worktree for a new parallel Code session, locally or on `device_id`."""
+
+    async def _ask_remote(device: str, params: CodeGitActionParams) -> CodeGitActionResult:
+        return await ask_device(connection, device, params, CodeGitActionResult)
+
+    try:
+        return await code_worktrees.create_worktree(
+            workspace,
+            device_id=device_id,
+            worktree_name=worktree_name,
+            ask_device=_ask_remote,
+        )
+    except code_worktrees.WorktreeError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+
+
 async def create(
     connection: RpcConnection, params: CodeSessionCreateParams
 ) -> CodeSessionCreateResult:
     """Start a new chat session bound to a workspace, or bind an existing `session_id`."""
     harness = _validated_harness(params.harness)
     workspace = await _probe_workspace(connection, params.workspace_root, params.device_id)
+    if params.create_worktree:
+        workspace = await _create_session_worktree(
+            connection, workspace, params.device_id, params.worktree_name
+        )
     live = _live(connection, params.session_id, params.model_override)
     advisor_model = params.advisor_model
     if harness != DEFAULT_CODE_HARNESS and advisor_model == AUTO_ADVISOR_MODEL:

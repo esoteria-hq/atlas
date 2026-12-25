@@ -155,7 +155,10 @@ def coordinator_show(args: JsonObject, context: ToolContext) -> str:
         return tool_error(found)
     card = execution_cards.find(context.database, found.task_id)
     if card is None:
-        return tool_error("That report has no card to show.")
+        return tool_error(
+            "That report has no card to show. Do not retry ShowReport for it; drop it with "
+            "DropReport or mark it stuck with MarkReportStuck instead."
+        )
     title = card.title
     if "title" in args:
         checked = card_headings.checked(args["title"], _source(context.database, card))

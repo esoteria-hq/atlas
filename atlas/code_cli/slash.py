@@ -7,13 +7,64 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from atlas.code_cli.client import AtlasWsClient, JsonObject, RpcCallError
-from atlas.code_cli.render import TerminalRenderer
+from atlas.code_cli.render import (
+    TerminalRenderer,
+    format_reviewer_label,
+    format_writer_label,
+    friendly_model_label,
+)
 
 type LineReader = Callable[[str], Awaitable[str | None]]
-type SlashOutcome = Literal["continue", "quit"]
+
+
+@dataclass(frozen=True)
+class SubmitPrompt:
+    """Slash command outcome requesting that the REPL submit a prompt turn."""
+
+    prompt: str
+
+
+type SlashOutcome = Literal["continue", "quit"] | SubmitPrompt
 
 _VALID_EFFORTS = frozenset({"low", "medium", "high"})
 _VALID_MODES = frozenset({"plan", "ask", "auto"})
+_VALID_IMPORT_SOURCES = frozenset({"all", "claude", "codex", "antigravity"})
+_HARNESS_ALIASES: dict[str, str] = {
+    "atlas": "atlas",
+    "atlas_code": "atlas",
+    "claude": "claude_code",
+    "claude-code": "claude_code",
+    "claude_code": "claude_code",
+    "codex": "codex",
+    "agy": "antigravity",
+    "antigravity": "antigravity",
+    "pi": "pi",
+}
+_PR_UNAVAILABLE_MESSAGES: dict[str, str] = {
+    "no_pr": "No pull request found for this branch.",
+    "gh_missing": "GitHub CLI (`gh`) is not installed.",
+    "gh_auth_required": "GitHub CLI is not authenticated (run `gh auth login`).",
+    "not_git_repo": "Current workspace is not a git repository.",
+    "unavailable": "Pull request status is unavailable for this workspace.",
+}
+SHIP_WORKFLOW_PROMPT = "\n".join(
+    (
+        "Ship the current changes on this branch:",
+        "1. Check `git status` and `git diff` for bugs or leftover debug code, "
+        "and run the relevant checks and tests.",
+        "2. Stage and commit the clean changes with a clear commit message.",
+        "3. Push the branch to origin.",
+        "4. Open a draft pull request (or update the existing pull request) "
+        "summarizing what changed and how it was verified.",
+        "5. Report the pull request link and current CI check status.",
+    )
+)
+
+
+def resolve_harness_alias(raw: str) -> str:
+    """Resolve friendly CLI harness aliases (`claude`, `agy`, `atlas`) to canonical ids."""
+    cleaned = raw.strip()
+    return _HARNESS_ALIASES.get(cleaned.lower(), cleaned)
 
 
 @dataclass
@@ -54,10 +105,11 @@ async def handle_slash(raw: str, ctx: SlashContext) -> SlashOutcome:
         ctx.ui.line(f"Unknown command {cmd!r}. Type /help for available commands.")
         return "continue"
     try:
-        await handler(arg, ctx)
+        outcome = await handler(arg, ctx)
     except RpcCallError as error:
         ctx.ui.line(f"Command failed: {error.message}")
-    return "continue"
+        return "continue"
+    return outcome if outcome is not None else "continue"
 
 
 async def _cmd_help(_arg: str, ctx: SlashContext) -> None:
@@ -65,15 +117,18 @@ async def _cmd_help(_arg: str, ctx: SlashContext) -> None:
         "Atlas Code CLI commands:",
         "  /model [id|default]      List or switch writer model mid-task",
         "  /reviewer [id|auto|off]  List or switch Fusion reviewer (cross-family first)",
+        "  /harness [id]            List or switch coding harness (atlas, claude, codex, agy)",
         "  /effort [low|medium|high|default]  Set reasoning effort",
         "  /mode [plan|ask|auto]    Switch approval mode",
         "  /device [name|id|local]  List or switch local / SSH execution machine",
         "  /diff [--staged]         Show live git diff for this workspace",
+        "  /pr                      Show branch PR, CI check status, and review threads",
+        "  /ship [notes]            Check diff, run tests, commit, push, and open a draft PR",
         "  /status                  Show git status and active session settings",
         "  /checkpoints             List saved turn checkpoints",
         "  /restore <checkpoint_id> Restore workspace to a saved checkpoint",
         "  /sessions                List recent Atlas Code sessions",
-        "  /import [all|claude|codex] [--dry-run]  Import MCP servers, skills, and chats",
+        "  /import [all|claude|codex|antigravity] [--dry-run]  Import MCP servers, skills, chats",
         "  /quit                    Exit CLI (session stays saved on engine)",
     )
     for line in lines:
@@ -157,7 +212,7 @@ async def _cmd_reviewer(arg: str, ctx: SlashContext) -> None:
             0 if item.get("family") not in (writer_fam, "other") and writer_fam != "other" else 1
         ),
     )
-    suggested = str(catalog.get("suggested_advisor_model") or "")
+    suggested = friendly_model_label(str(catalog.get("suggested_advisor_model") or ""), catalog)
     ctx.ui.line("Available Fusion reviewers (cross-family first):")
     ctx.ui.line(f"  0) Auto (Fusion){f' · {suggested}' if suggested else ''}")
     ctx.ui.line("  off) Disable reviewer")
@@ -292,17 +347,167 @@ async def _cmd_status(_arg: str, ctx: SlashContext) -> None:
     res = await ctx.client.call("code_git.status", {"session_id": ctx.session_id})
     branch = str(res.get("branch") or ctx.session.get("branch") or "")
     files = cast(list[JsonObject], res.get("files") or [])
+    harness = str(ctx.session.get("harness") or "atlas")
     ctx.ui.line(f"Workspace: {ctx.session.get('workspace_root')}  (branch: {branch or 'detached'})")
+    writer = format_writer_label(ctx.session)
+    reviewer = format_reviewer_label(ctx.session)
     ctx.ui.line(
-        f"Session: {ctx.session_id}  ·  Mode: {ctx.session.get('approval_mode')}  ·  "
-        f"Writer: {ctx.session.get('model_override') or 'default'}  ·  "
-        f"Reviewer: {ctx.session.get('advisor_model') or 'off'}"
+        f"Session: {ctx.session_id}  ·  Harness: {harness}  ·  "
+        f"Mode: {ctx.session.get('approval_mode')}  ·  "
+        f"Writer: {writer}  ·  "
+        f"Reviewer: {reviewer}"
     )
     if not files:
         ctx.ui.line("Working tree clean.")
         return
     for item in files[:30]:
         ctx.ui.line(f"  {item.get('status', 'M')} {item.get('path', '')}")
+
+
+def _find_harness(harnesses: list[JsonObject], target_id: str, raw: str) -> JsonObject | None:
+    target_low = target_id.lower()
+    raw_low = raw.strip().lower()
+    for item in harnesses:
+        if str(item.get("id") or "").lower() == target_low:
+            return item
+    for item in harnesses:
+        if str(item.get("name") or "").lower() == raw_low:
+            return item
+    return None
+
+
+def _render_harness_list(harnesses: list[JsonObject], current: str, ui: TerminalRenderer) -> None:
+    visible = [
+        item
+        for item in harnesses
+        if not str(item.get("id") or "").startswith("acp:")
+        or bool(item.get("installed"))
+        or str(item.get("id") or "") == current
+    ]
+    if not visible:
+        ui.line("No coding harnesses available.")
+        return
+    ui.line("Available coding harnesses:")
+    for item in visible:
+        hid = str(item.get("id") or "")
+        name = str(item.get("name") or hid)
+        mark = "*" if hid == current else " "
+        status = "ready" if item.get("installed") else "not installed"
+        ui.line(f" {mark} {hid:<14} {name}  [{status}]")
+    ui.line("  Switch with: /harness <id>  (aliases: atlas, claude, codex, agy)")
+
+
+async def _cmd_harness(arg: str, ctx: SlashContext) -> None:
+    res = await ctx.client.call("code_session.harnesses", {"session_id": ctx.session_id})
+    harnesses = cast(list[JsonObject], res.get("harnesses") or [])
+    current = str(ctx.session.get("harness") or "atlas")
+    if not arg:
+        _render_harness_list(harnesses, current, ctx.ui)
+        return
+
+    target = resolve_harness_alias(arg)
+    matched = _find_harness(harnesses, target, arg)
+    if matched is None:
+        ctx.ui.line(f"Unknown harness {arg!r}. Run /harness to list available harnesses.")
+        return
+    target_id = str(matched.get("id") or target)
+    target_name = str(matched.get("name") or target_id)
+    if not matched.get("installed") and target_id != "atlas":
+        cmd = str(matched.get("command") or target_id)
+        ctx.ui.line(
+            f"Harness {target_name} ({target_id}) is not installed locally (missing `{cmd}`)."
+        )
+        return
+    await ctx.update_session({"harness": target_id})
+    ctx.ui.line(
+        f"Switched coding harness to {target_name} ({target_id}). "
+        "Conversation context hands over automatically."
+    )
+
+
+def _failure_excerpt_lines(raw_log: object) -> list[str]:
+    if not isinstance(raw_log, str) or not raw_log.strip():
+        return []
+    lines = [
+        line.strip()
+        for line in raw_log.splitlines()
+        if line.strip() and line.strip() != "...(truncated)"
+    ]
+    return [line[:120] + ("…" if len(line) > 120 else "") for line in lines[-3:]]
+
+
+def _render_pr_checks(checks: list[JsonObject], ui: TerminalRenderer) -> None:
+    if not checks:
+        ui.line("  CI:     no checks reported")
+        return
+    counts = {"pass": 0, "fail": 0, "pending": 0, "neutral": 0}
+    failing: list[JsonObject] = []
+    for check in checks:
+        bucket = str(check.get("state") or "pending")
+        if bucket in counts:
+            counts[bucket] += 1
+        if bucket == "fail":
+            failing.append(check)
+    parts = [
+        f"{counts['pass']} passed",
+        f"{counts['fail']} failed",
+        f"{counts['pending']} pending",
+    ]
+    if counts["neutral"]:
+        parts.append(f"{counts['neutral']} skipped")
+    ui.line(f"  CI:     {' · '.join(parts)}")
+    for check in failing[:8]:
+        cname = str(check.get("name") or "check")
+        conclusion = str(check.get("conclusion") or "failure")
+        ui.line(f"    ✗ {cname} ({conclusion})")
+        for excerpt in _failure_excerpt_lines(check.get("failed_log")):
+            ui.line(f"      │ {excerpt}")
+
+
+def _render_pr_status(res: JsonObject, fallback_branch: str, ui: TerminalRenderer) -> None:
+    status = str(res.get("status") or "unavailable")
+    branch = str(res.get("branch") or fallback_branch or "")
+    detail = str(res.get("detail") or "").strip()
+    pr_raw = res.get("pr")
+    if status != "ok" or not isinstance(pr_raw, dict):
+        if status == "no_pr" and branch:
+            ui.line(f"No pull request open for branch {branch}. Run /ship to push and open one.")
+            return
+        ui.line(detail or _PR_UNAVAILABLE_MESSAGES.get(status, "Pull request status unavailable."))
+        return
+
+    pr = cast(JsonObject, pr_raw)
+    number = pr.get("number")
+    state = str(pr.get("state") or ("draft" if pr.get("is_draft") else "open")).upper()
+    title = str(pr.get("title") or "")
+    url = str(pr.get("url") or "")
+    head = str(pr.get("head_branch") or branch)
+    base = str(pr.get("base_branch") or res.get("default_base_branch") or "main")
+    ui.line(f"PR #{number} [{state}] {title}")
+    ui.line(f"  Branch: {head} -> {base}")
+    if url:
+        ui.line(f"  URL:    {url}")
+    _render_pr_checks(cast(list[JsonObject], res.get("checks") or []), ui)
+    threads = cast(list[JsonObject], res.get("threads") or [])
+    unresolved = sum(1 for thread in threads if not thread.get("is_resolved"))
+    noun = "thread" if unresolved == 1 else "threads"
+    ui.line(f"  Review: {unresolved} unresolved {noun} ({len(threads)} total)")
+
+
+async def _cmd_pr(_arg: str, ctx: SlashContext) -> None:
+    res = await ctx.client.call(
+        "code_pr.status",
+        {"session_id": ctx.session_id, "include_logs": True},
+    )
+    _render_pr_status(res, str(ctx.session.get("branch") or ""), ctx.ui)
+
+
+async def _cmd_ship(arg: str, ctx: SlashContext) -> SubmitPrompt:
+    prompt = (
+        f"{SHIP_WORKFLOW_PROMPT}\n\nAdditional instructions: {arg}" if arg else SHIP_WORKFLOW_PROMPT
+    )
+    ctx.ui.line("Submitting /ship workflow to active harness...")
+    return SubmitPrompt(prompt=prompt)
 
 
 async def _cmd_checkpoints(_arg: str, ctx: SlashContext) -> None:
@@ -349,7 +554,7 @@ def _parse_import_arg(arg: str) -> tuple[str, bool] | None:
         low = token.lower()
         if low in ("--dry-run", "dry-run"):
             dry_run = True
-        elif low in ("all", "claude", "codex"):
+        elif low in _VALID_IMPORT_SOURCES:
             source = low
         else:
             return None
@@ -386,7 +591,7 @@ def _render_import_scan(
 async def _cmd_import(arg: str, ctx: SlashContext) -> None:
     parsed = _parse_import_arg(arg)
     if parsed is None:
-        ctx.ui.line("Usage: /import [all|claude|codex] [--dry-run]")
+        ctx.ui.line("Usage: /import [all|claude|codex|antigravity] [--dry-run]")
         return
     source, dry_run = parsed
     scan_params: JsonObject = {"source": source}
@@ -401,7 +606,9 @@ async def _cmd_import(arg: str, ctx: SlashContext) -> None:
         + len(cast(list[JsonObject], scan.get("chats") or []))
     )
     if total_found == 0:
-        ctx.ui.line("No MCP servers, skills, or recent chats found in Claude Code or Codex.")
+        ctx.ui.line(
+            "No MCP servers, skills, or recent chats found in Claude Code, Codex, or Antigravity."
+        )
         return
     if dry_run:
         return
@@ -431,16 +638,19 @@ async def _cmd_import(arg: str, ctx: SlashContext) -> None:
         ctx.ui.line(f"  error [{err.get('category')}] {err.get('id')}: {err.get('message')}")
 
 
-type _SlashFn = Callable[[str, SlashContext], Awaitable[None]]
+type _SlashFn = Callable[[str, SlashContext], Awaitable[SlashOutcome | None]]
 
 _COMMANDS: dict[str, _SlashFn] = {
     "/help": _cmd_help,
     "/model": _cmd_model,
     "/reviewer": _cmd_reviewer,
+    "/harness": _cmd_harness,
     "/effort": _cmd_effort,
     "/mode": _cmd_mode,
     "/device": _cmd_device,
     "/diff": _cmd_diff,
+    "/pr": _cmd_pr,
+    "/ship": _cmd_ship,
     "/status": _cmd_status,
     "/checkpoints": _cmd_checkpoints,
     "/restore": _cmd_restore,

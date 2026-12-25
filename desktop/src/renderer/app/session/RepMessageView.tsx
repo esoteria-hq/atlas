@@ -19,6 +19,8 @@ import { PictureViewer, type ViewedPicture, usePicture } from "../files/PictureV
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
 import { SentCard } from "./AttachedCardView";
 import { Bubble, ReactionPill } from "./bubble";
+import { PrLinkCard } from "./PrLinkCard";
+import { splitStandalonePrLinks } from "./pr-links";
 import { drawsPicture, sizeOf } from "../../lib/extras-words";
 import { MessageEditor } from "./MessageEditor";
 import { useBoxHandles } from "./box-handle";
@@ -65,6 +67,22 @@ export function RepMessageView({
     );
   }
   const editable = message.messageId !== null && !message.compacted;
+  const { quote, body } = splitLeadingQuote(message.text);
+  const splitBody = splitStandalonePrLinks(quote !== null ? body : message.text);
+  const prTargets = splitBody.filter((part) => part.kind === "pr").map((part) => part.target);
+  const textWithoutPrs = splitBody
+    .filter((part) => part.kind === "text")
+    .map((part) => part.text)
+    .join("\n")
+    .trim();
+  const bubbleText =
+    prTargets.length === 0
+      ? message.text
+      : quote !== null
+        ? textWithoutPrs
+          ? `> ${quote.split("\n").join("\n> ")}\n\n${textWithoutPrs}`
+          : `> ${quote.split("\n").join("\n> ")}`
+        : textWithoutPrs;
   return (
     <article
       data-role="rep"
@@ -130,8 +148,23 @@ export function RepMessageView({
               <Icon name="undo" size="xs" />
             </Button>
           </div>
-          {message.text.trim() && <Bubble>{message.text}</Bubble>}
+          {bubbleText.trim() ? (
+            <Bubble>{bubbleText}</Bubble>
+          ) : prTargets.length > 0 ? (
+            <div className="flex w-full max-w-[440px] flex-col gap-1.5">
+              {prTargets.map((target, index) => (
+                <PrLinkCard key={`${target.url}-${index}`} target={target} />
+              ))}
+            </div>
+          ) : null}
         </div>
+        {bubbleText.trim() !== "" && prTargets.length > 0 && (
+          <div className="flex w-full max-w-[440px] flex-col gap-1.5">
+            {prTargets.map((target, index) => (
+              <PrLinkCard key={`${target.url}-${index}`} target={target} />
+            ))}
+          </div>
+        )}
         {message.delivery && (
           <DeliveryStatus delivery={message.delivery} onResend={onResend} onDelete={onDelete} />
         )}

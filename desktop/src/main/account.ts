@@ -33,7 +33,7 @@ const TIMEOUT_MS = 10_000;
 /** The Account; null with no server set up or a server with no gateway in front (the engine's
  * 404). A gateway out of reach, or any other answer, rejects. */
 export async function readAccount(server: Connection | null): Promise<AccountView | null> {
-  if (!server) return null;
+  if (!server || server.selfHosted) return null;
   const response = await mainFetch(`${server.serverUrl}/account`, {
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -44,7 +44,7 @@ export async function readAccount(server: Connection | null): Promise<AccountVie
 }
 
 export async function readPlan(server: Connection | null): Promise<PlanView | null> {
-  if (!server) return null;
+  if (!server || server.selfHosted) return null;
   try {
     const response = await mainFetch(`${server.serverUrl}/account/plan`, {
       headers: clientHeaders(server.token),
@@ -60,7 +60,7 @@ export async function readPlan(server: Connection | null): Promise<PlanView | nu
  * server without invites (its 404). A gateway out of reach, or any other answer, rejects, so
  * Settings offers Try again rather than saying the server has no invites. */
 export async function readInvite(server: Connection | null): Promise<InviteView | null> {
-  if (!server) return null;
+  if (!server || server.selfHosted) return null;
   const response = await mainFetch(`${server.serverUrl}/account/invite`, {
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -102,7 +102,7 @@ export async function startPlan(
 }
 
 export async function readBilling(server: Connection | null): Promise<BillingView | null> {
-  if (!server) return null;
+  if (!server || server.selfHosted) return null;
   try {
     const response = await mainFetch(`${server.serverUrl}/account/billing`, {
       headers: clientHeaders(server.token),

@@ -13,7 +13,15 @@ from typing import Literal, cast
 from atlas.approvals import purchase_totals, purchases
 from atlas.approvals.purchases import NOTHING_CHARGED
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError, NoAnswer
-from atlas.integrations.cloud_computer_checkout import CheckoutResult, OneTimeCard
+from atlas.integrations.cloud_computer_checkout import (
+    HANDED_BACK_EXPLANATIONS,
+    CheckoutResult,
+    HandedBackCause,
+    OneTimeCard,
+    classify_take_over_cause,
+    handed_back_explanation,
+    handed_back_message,
+)
 from atlas.integrations.cloud_computer_types import Asker
 from atlas.store import action_reviews
 from atlas.store import purchases as purchase_store
@@ -33,6 +41,34 @@ class Paid:
     problem: str | None = None
     outcome: JsonObject | None = None
 
+    @property
+    def handed_back_cause(self) -> HandedBackCause | None:
+        raw = self.outcome.get("handed_back_cause") if self.outcome else None
+        if isinstance(raw, str) and raw in HANDED_BACK_EXPLANATIONS:
+            return raw
+        return None
+
+    @property
+    def handed_back_reason(self) -> str | None:
+        cause = self.handed_back_cause
+        return handed_back_explanation(cause) if cause is not None else None
+
+
+def handed_back(
+    cause: HandedBackCause,
+    *,
+    problem: str,
+    take_over: bool = False,
+) -> Paid:
+    """Build a failed `Paid` carrying structured `handed_back_cause` and its plain explanation."""
+    outcome: JsonObject = {
+        "handed_back_cause": cause,
+        "handed_back_reason": handed_back_explanation(cause),
+    }
+    if take_over:
+        outcome["take_over"] = True
+    return Paid("failed", problem=problem, outcome=outcome)
+
 
 async def pay(
     card: Card,
@@ -44,6 +80,8 @@ async def pay(
 ) -> Paid:
     """Fill the card's checkout with `one_time` and click pay, once. Never raises for the cloud
     computer's sake."""
+    if prior := purchases.unconfirmed_store_order_for_card(database, card):
+        return Paid("failed", problem=purchases.double_pay_blocked(prior))
     payload = card.payload
     checkout = cast(JsonObject, payload["checkout"])
     task_id = checkout.get("task_id")
@@ -64,11 +102,12 @@ async def pay(
         logger.warning("a checkout's fill and pay got no answer")
         return Paid("unknown", problem=purchases.unknown(payload))
     except CloudComputerError as error:
+        cause = classify_take_over_cause(str(error))
         take_over = purchases.take_over(payload, last4, valid_until)
-        return Paid(
-            "failed",
+        return handed_back(
+            cause,
             problem=f"Atlas couldn't pay on the site: {error} {take_over}",
-            outcome={"take_over": True},
+            take_over=True,
         )
     return _settled(card, database, paid, last4=last4, valid_until=valid_until)
 
@@ -104,5 +143,7 @@ def _settled(
             logger.info("a checkout ended unknown")
             return Paid("unknown", problem=purchases.unknown(payload))
         case "take_over":
-            problem = f"{paid.detail} {purchases.take_over(payload, last4, valid_until)}"
-            return Paid("failed", problem=problem, outcome={"take_over": True})
+            cause = paid.handed_back_cause or "other"
+            lead = paid.detail or handed_back_message(cause)
+            problem = f"{lead} {purchases.take_over(payload, last4, valid_until)}"
+            return handed_back(cause, problem=problem, take_over=True)

@@ -120,6 +120,7 @@ write_mac_service() {
   launcher="$launcher then starts again by itself within 10 seconds.\"; echo \"\$said\" >&2;"
   launcher="$launcher echo \"\$said\" >\"\$ATLAS_HOME/engine-cant-start.txt\"; exit 78; };"
   launcher="$launcher export ATLAS_VAULT_KEY; fi; exec \"\$@\""
+  # ProcessType Interactive keeps launchd from throttling the local engine under CPU or swap pressure.
   write_if_changed "$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -148,6 +149,7 @@ $(logged_to "$logs/engine.log" | plist_strings)
   <key>WorkingDirectory</key><string>$(xml "$atlas_home")</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
   <key>ExitTimeOut</key><integer>$MAC_EXIT_TIMEOUT</integer>
   <key>Umask</key><integer>63</integer>
   <key>StandardOutPath</key><string>$(xml "$logs/engine.log")</string>

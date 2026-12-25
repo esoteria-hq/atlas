@@ -4,7 +4,9 @@
 #   UserPromptSubmit (`turn-start`): notes the tree's fingerprint as the turn begins.
 #   Stop: when the tree differs from that note and from origin/main, runs `scripts/check changed`
 #   (the pre-push checks, bounded to the changed files and their tests, one run at a time per
-#   clone) and exits 2 with the failures, which sends the agent back to fix them.
+#   clone) and exits 2 with the failures, which sends the agent back to fix them. When checks pass
+#   and product code changed with no newer verify-atlas run under .verify/, emits a non-blocking
+#   systemMessage warning.
 # A turn that changed nothing is never sent back, so an agent asked a question or asked to verify
 # doesn't start fixing someone else's change. A tree that passed isn't checked again. After three
 # failed checks in a row in one session the turn ends with a note, and a check that runs past
@@ -39,6 +41,13 @@ note() {
   exit 0
 }
 
+warn_if_unverified() {
+  if [ -f scripts/check_pr_evidence.py ] && command -v python3 >/dev/null; then
+    warning=$(python3 scripts/check_pr_evidence.py --warn-unverified 2>/dev/null || true)
+    [ -n "$warning" ] && note "$warning"
+  fi
+}
+
 key=$(fingerprint)
 if [ "$mode" = turn-start ]; then
   echo "$key" >"$state/turn-$session"
@@ -52,7 +61,10 @@ base=$(git merge-base HEAD origin/main 2>/dev/null) || exit 0
 if [ "$(git rev-parse HEAD)" = "$base" ] && [ -z "$(git status --porcelain --untracked-files=normal)" ]; then
   exit 0
 fi
-[ -f "$state/passed-$key" ] && exit 0
+if [ -f "$state/passed-$key" ]; then
+  warn_if_unverified
+  exit 0
+fi
 
 fails=$(cat "$state/fails-$session" 2>/dev/null || echo 0)
 [ "$fails" -ge 3 ] &&
@@ -81,6 +93,7 @@ trap - EXIT
 if [ "$status" -eq 0 ]; then
   rm -f "$state"/passed-* "$state/fails-$session"
   touch "$state/passed-$key"
+  warn_if_unverified
   exit 0
 fi
 echo $((fails + 1)) >"$state/fails-$session"

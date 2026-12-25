@@ -35,13 +35,22 @@ class AsyncCompactor:
         return self._job is not None
 
     def maybe_start(
-        self, compressor: Compressor, session_id: str, request: ModelRequest | None = None
+        self,
+        compressor: Compressor,
+        session_id: str,
+        request: ModelRequest | None = None,
+        *,
+        cap: int | None = None,
     ) -> bool:
         """Start the background summary when none is going and the request is past 70% of the
         limit. True when it started."""
         if self._job is not None:
             return False
-        plan = compressor.plan_early(session_id, request=request)
+        plan = (
+            compressor.plan_early(session_id, request=request, cap=cap)
+            if cap is not None
+            else compressor.plan_early(session_id, request=request)
+        )
         if plan is None or (through := plan.compacted[-1].id) in self._tried:
             return False
         self._tried.add(through)
@@ -98,7 +107,7 @@ async def _prepare(
 
 
 async def compress_due(
-    run: "RunContext", *, grace: bool = False
+    run: "RunContext", *, grace: bool = False, cap: int | None = None
 ) -> AsyncIterator[Compacting | Compacted]:
     """Compress the history first when the run's next call would reach the threshold: with the
     summary begun at 70% when it is ready, or by waiting for it; a failed compression is logged
@@ -111,10 +120,14 @@ async def compress_due(
             # a contextual follow-up instead of launching a competing summary job here.
             if window_read.current_frame_only(request, run.connection):
                 return
-            plan = run.compressor.plan(run.session_id, request=request)
+            plan = (
+                run.compressor.plan(run.session_id, request=request, cap=cap)
+                if cap is not None
+                else run.compressor.plan(run.session_id, request=request)
+            )
             if plan is None:
                 if not grace and run.tool_answers is None:
-                    early.maybe_start(run.compressor, run.session_id, request)
+                    early.maybe_start(run.compressor, run.session_id, request, cap=cap)
                 return
             if early.running:
                 yield Compacting()

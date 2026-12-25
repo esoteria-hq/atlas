@@ -150,25 +150,57 @@ names another home or says its line is the principle.
 
 Every playbook that changes code proves it in two parts.
 
-**Check locally what CI checks first.** `scripts/check changed` (the pre-push hook runs it too):
-the static checks, the tests of what changed and the tests `scripts/affected_tests.py` names, on
-the changed files; and `scripts/check desktop` or `cloud-computer` when that part changed. The whole suite is CI's. A test
-that fails beside others and passes alone goes in `docs/flaky-tests.md`.
+**Check locally what CI checks first.** Run `scripts/check changed` (the pre-push hook runs it too).
+It runs the static checks, the tests of what changed, and the tests `scripts/affected_tests.py`
+names. Run `scripts/check desktop` or `scripts/check cloud-computer` when that part changed. The
+whole suite is CI's. A test that fails beside others and passes alone goes in `docs/flaky-tests.md`.
 
-**Prove it in the real app** with the `verify-atlas` skill (CI's `evidence` check,
-`scripts/check_pr_evidence.py`, reads its run id): the user's own path, each case the request names, the result on screen and
-in the engine. Behaviour that rests on the model's judgment runs on the live model. Cases on a
-scripted fixture run in the Linux container (`infra/verify-linux/verify`, off the developer's
-screen); live-model and Mac-only cases run on the Mac. Anything wrong found while driving is a bug:
-back to the playbook's fix step. Done when every case has a run id and evidence, or a named reason
-no run can reach it (a person at the microphone or Touch ID, a real account, the cloud computer, a
-deploy).
+**Prove it in the real app** with `.claude/skills/verify-atlas/SKILL.md` (CI's `evidence` check,
+`scripts/check_pr_evidence.py`, reads its run id). Drive the user's own path and confirm the result
+on screen and in the engine via read-only `rpc` or profile reads.
 
-**Show a screen change before and after.** Whatever the kind of work, a change to what the user
-sees is driven on `main` first and screenshotted there, then the same screens with the change;
-add a recording (`record`) only when pictures can't show it: an animation, a timing, a flow across
-several steps. `verify-atlas publish` puts them in the repo for the PR's `## Before and after`,
-before any cleanup deletes the run (verify-atlas, Evidence).
+- **Case list before driving.** Write every case to drive before starting a run. Include every case
+  the request names plus every applicable edge case: empty, loading, and error states, persistence
+  across `$V reload` or `$V restart engine` and `$V restart app`, cancel or Undo or failure via
+  `$V fault`, and narrow width plus `Light`, `Dark`, and `Obsidian` themes for screen changes. Every
+  listed case ends driven with evidence, marked `n/a: <reason>`, or reported unverified with its
+  concrete unmet precondition (a missing seed or fixture reports failed per `verify-atlas`,
+  Evidence, never weakened).
+- **Live versus scripted.** Behaviour that rests on the model's judgment runs on the live model.
+  Scripted fixture cases run in the Linux container (`infra/verify-linux/verify`, off the
+  developer's screen). Live-model and Mac-only cases run on the Mac.
+- **Independent verifier for non-trivial changes.** When a change spans multiple files or layers,
+  adds a user flow or screen, or alters state transitions or persistence, dispatch a fresh
+  full-model subagent that did not write the code to drive the app and try to break the change. Run
+  it on the task worktree with shell access so it can drive `verify-atlas` and save `.verify/`
+  evidence, told never to edit tracked files (check `git status` after). Give it the goal, the diff
+  summary, the relevant feature map files, and the case list, and tell it to add any edge cases it
+  spots. Single-file localized edits can verify directly. Even with a verifier subagent, inspect its
+  screenshots, extracted video frames, and `rpc` outputs yourself before calling the work done.
+- **Fix what fails.** Anything wrong found while driving or inspecting returns to the playbook's fix
+  step, then re-runs verification from scratch.
+
+**Check every screen change visually.**
+
+- Run `.claude/skills/verify-atlas/look.sh --only "<affected>" --themes Light,Dark,Obsidian`
+  whenever `desktop/src/renderer/` changes (omit `--only` when shared components, shell layout, or
+  tokens change; prefix with `xvfb-run -a` on headless Linux). Fix every fault `look-rules.mjs`
+  reports before moving on. Note that `look.sh` checks narrow width in the first theme and wide
+  width across all named themes, so add a feature-run screenshot when a new state needs its own
+  narrow or dark-theme check.
+- Show before and after: drive the same path on `main` (from a clean worktree at `origin/main` or
+  before the edit) and screenshot each touched screen, then screenshot the same screens with the
+  change. Add a recording (`$V record`) when pictures cannot show an animation, a timing, or a
+  multi-step flow.
+- **Inspect every capture before citing it.** Open and inspect every saved PNG (`screenshot`,
+  `look.sh`, before and after) directly for layout, text, contrast, and state. For any `.mp4` or
+  `.gif` recording, run `$V frames <clip>` and inspect the contact-sheet PNG (`verify-atlas`,
+  Evidence). For audio evidence, run `$V audio-check <audio>` alongside transcript readback. A
+  capture you did not open and inspect is not proof.
+- When preparing a PR (`full-stop`, `full-send`, or when asked to open a PR), run `verify-atlas
+  publish` before any cleanup deletes the run so the PR's `## Before and after` links survive
+  (`verify-atlas`, Evidence). When stopping on a local branch without a PR, keep the run's
+  `evidence/` folder on disk and do not push.
 
 ## Hand-off
 

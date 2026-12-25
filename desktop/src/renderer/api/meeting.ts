@@ -35,11 +35,32 @@ export interface Commitment extends PromiseDetail {
 }
 
 /** One turn of the transcript. */
-interface MeetingTranscriptTurn {
+export interface MeetingTranscriptTurn {
   /** Seconds from the start of the recording, when the line carries them. */
   atSec: number | null;
   speaker: string | null;
   text: string;
+}
+
+/** A shared-screen visual kept with the meeting's write-up. */
+export interface WriteUpVisual {
+  tag: string;
+  atSec: number;
+  caption: string;
+  mediaType: "image/png" | "image/jpeg" | "image/webp";
+  width: number;
+  height: number;
+}
+
+/** A loaded shared-screen visual ready to render as an image. */
+export interface MeetingVisualImage {
+  tag: string;
+  atSec: number;
+  caption: string;
+  mediaType: string;
+  dataUrl: string;
+  width: number;
+  height: number;
 }
 
 /** What could still go wrong or stays open: raised in the meeting (its words), or Atlas's own
@@ -120,6 +141,8 @@ export interface MeetingRecord {
   theirs: (PromiseDetail & { who: string; task: string })[];
   /** Lines Atlas took out because the transcript doesn't back them, by write-up section. */
   unbacked: { section: string; line: string }[];
+  /** Shared-screen visuals kept with the write-up, in timestamp order. */
+  visuals: WriteUpVisual[];
   turns: MeetingTranscriptTurn[];
   transcript?: MeetingTranscriptMeta;
   capture?: MeetingCaptureHealth;

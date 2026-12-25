@@ -55,7 +55,7 @@ it("shows ModelSetupCard inline under Atlas's reply and saves a pasted key", asy
   });
 
   const region = await screen.findByRole("region", { name: "Image model" });
-  await opened.user.click(within(region).getByRole("button", { name: "Set up" }));
+  await opened.user.click(await within(region).findByRole("button", { name: "Paste a key" }));
   await opened.user.type(
     within(region).getByLabelText("OpenAI API key"),
     "sk-test-image-key-123456",
@@ -116,7 +116,8 @@ it("shows the pre-submit setup strip in Make only when Picture is selected witho
 
   const strip = await screen.findByRole("region", { name: "Image model setup" });
   expect(within(strip).getByText("No image model connected")).toBeVisible();
-  expect(within(strip).getByRole("button", { name: "Set up image model" })).toBeVisible();
+  expect(within(strip).getByRole("button", { name: "Connect OpenRouter" })).toBeVisible();
+  expect(within(strip).getByRole("button", { name: "Other image models" })).toBeVisible();
 });
 
 it.each([
@@ -176,7 +177,7 @@ it("shows the background model nudge on Home when routines run on a subscription
       note: null,
       model: "claude-sonnet",
     },
-    background: null,
+    background: { mode: "inherit", effort: "medium" },
   };
   for (const [id, name] of [
     ["r-1", "Morning brief"],

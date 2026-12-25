@@ -8,17 +8,20 @@ import type {
   CodeGitActionResult,
   CodeGitFileEntry,
 } from "../../../contract/generated";
+import type { CodePtyBridge } from "../../../preload/edges/code-pty";
 import {
   useCodeGitAction,
   useCodeGitDiff,
   useCodeGitStatus,
   useCodeRunCommand,
+  useCodeSession,
 } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Segmented } from "../../components/ui/segmented";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import type { ToolStep, TranscriptMessage } from "../../store/chat";
@@ -33,8 +36,12 @@ import {
   type DiffReviewComment,
   formatDiffReviewComments,
 } from "./CodeDiffViewer";
+import { CodePtyTerminal } from "./CodePtyTerminal";
+import { CodePrPanel } from "./CodePrPanel";
 import {
   buildExtendedGitActionParams,
+  CodePaneTab,
+  CodePrTabLabel,
   type GitActionExtras,
   PushAndPrBar,
   UndoTurnControl,
@@ -51,6 +58,18 @@ function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun
   return detected;
 }
 
+type TerminalMode = "interactive" | "log";
+type WorkspacePaneTab = CodeWorkspaceTab | "pr";
+
+const TERMINAL_MODE_OPTIONS = [
+  { value: "interactive", label: "Interactive" },
+  { value: "log", label: "Agent log" },
+] as const;
+
+function codePtyBridge(): CodePtyBridge | null {
+  return typeof window !== "undefined" ? (window.atlas?.codePty ?? null) : null;
+}
+
 export function CodeWorkspacePane({
   sessionId,
   initialTab = "changes",
@@ -60,44 +79,68 @@ export function CodeWorkspacePane({
   headerEnd,
 }: {
   sessionId: string;
-  initialTab?: CodeWorkspaceTab;
+  initialTab?: WorkspacePaneTab;
   onTabChange?: (tab: CodeWorkspaceTab) => void;
   /** Takes a review note the user wrote on the diff; else it goes into the chat's box. */
   onComment?: (text: string) => void;
   headerStart?: ReactNode;
   headerEnd?: ReactNode;
 }) {
-  const [tab, setTab] = useState<CodeWorkspaceTab>(initialTab);
-  const [asked, setAsked] = useState(initialTab);
+  const ptyBridge = codePtyBridge();
+  const [tab, setTab] = useState<WorkspacePaneTab>(initialTab);
+  const [asked, setAsked] = useState<WorkspacePaneTab>(initialTab);
   const [prevSession, setPrevSession] = useState(sessionId);
   const [runs, setRuns] = useState<ManualRun[]>([]);
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
+  const [ptyDetectedUrl, setPtyDetectedUrl] = useState<string | null>(null);
+  const [terminalMode, setTerminalMode] = useState<TerminalMode>(ptyBridge ? "interactive" : "log");
+  const [terminalMounted, setTerminalMounted] = useState(initialTab === "terminal");
   // Opened again on another tab (Changes, Terminal, or Browser): that tab shows.
   if (asked !== initialTab) {
     setAsked(initialTab);
     setTab(initialTab);
+    if (initialTab === "terminal") setTerminalMounted(true);
   }
   if (prevSession !== sessionId) {
     setPrevSession(sessionId);
     setRuns([]);
     setActiveUrl(null);
+    setPtyDetectedUrl(null);
+    setTerminalMounted(tab === "terminal");
   }
   const status = useCodeGitStatus(sessionId);
+  const sessionFallback = useCodeSession(status.isError ? sessionId : null);
+  const workspaceRoot =
+    status.data?.root ??
+    sessionFallback.data?.workspace_root ??
+    (status.isError && !sessionFallback.isLoading ? "" : null);
   const changed = status.data?.files?.length ?? 0;
   const chat = useStore(useChatStores().chat.$chat);
   const steps = chat.sessionId === sessionId ? shellSteps(chat.messages) : [];
-  const detectedUrl = detectDevServerUrl(steps, runs);
+  const detectedUrl = ptyDetectedUrl ?? detectDevServerUrl(steps, runs);
   const previewUrl = activeUrl ?? detectedUrl;
+  const effectiveTerminalMode: TerminalMode = ptyBridge ? terminalMode : "log";
 
-  const selectTab = (next: CodeWorkspaceTab) => {
+  const selectTab = (next: WorkspacePaneTab) => {
     setTab(next);
-    onTabChange?.(next);
+    if (next === "terminal") setTerminalMounted(true);
+    if (next !== "pr") onTabChange?.(next);
   };
 
   const openBrowser = (url: string) => {
     setActiveUrl(url);
     selectTab("browser");
   };
+
+  const terminalModeSwitcher = ptyBridge ? (
+    <Segmented
+      label="Terminal view"
+      size="sm"
+      value={effectiveTerminalMode}
+      options={TERMINAL_MODE_OPTIONS}
+      onChange={setTerminalMode}
+    />
+  ) : null;
 
   return (
     <div data-code-workspace="" className="flex min-h-0 flex-1 flex-col bg-paper">
@@ -108,7 +151,7 @@ export function CodeWorkspacePane({
           aria-label="Code workspace"
           className="inline-flex h-full min-w-0 items-stretch gap-4"
         >
-          <PaneTab selected={tab === "changes"} onSelect={() => selectTab("changes")}>
+          <CodePaneTab selected={tab === "changes"} onSelect={() => selectTab("changes")}>
             <span>Changes</span>
             {changed > 0 && (
               <span
@@ -118,20 +161,47 @@ export function CodeWorkspacePane({
                 {changed}
               </span>
             )}
-          </PaneTab>
-          <PaneTab selected={tab === "terminal"} onSelect={() => selectTab("terminal")}>
+          </CodePaneTab>
+          <CodePaneTab selected={tab === "terminal"} onSelect={() => selectTab("terminal")}>
             <span>Terminal</span>
-          </PaneTab>
-          <PaneTab selected={tab === "browser"} onSelect={() => selectTab("browser")}>
+          </CodePaneTab>
+          <CodePaneTab selected={tab === "browser"} onSelect={() => selectTab("browser")}>
             <span>Browser</span>
             {previewUrl && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
-          </PaneTab>
+          </CodePaneTab>
+          <CodePaneTab selected={tab === "pr"} onSelect={() => selectTab("pr")}>
+            <CodePrTabLabel sessionId={sessionId} enabled={tab === "changes" || tab === "pr"} />
+          </CodePaneTab>
         </div>
         {headerEnd && <div className="ml-auto flex flex-none items-center gap-1">{headerEnd}</div>}
       </header>
-      {tab === "changes" ? (
-        <ChangesTab sessionId={sessionId} onComment={onComment} />
-      ) : tab === "terminal" ? (
+      {tab === "changes" && (
+        <ChangesTab
+          sessionId={sessionId}
+          onOpenPrTab={() => selectTab("pr")}
+          onComment={onComment}
+        />
+      )}
+      {ptyBridge && terminalMounted && (
+        <div
+          className={cn(
+            "min-h-0 flex-1 flex-col",
+            tab === "terminal" && effectiveTerminalMode === "interactive" ? "flex" : "hidden",
+          )}
+        >
+          <CodePtyTerminal
+            key={sessionId}
+            bridge={ptyBridge}
+            workspaceRoot={workspaceRoot}
+            headerRight={terminalModeSwitcher}
+            detectedUrl={detectedUrl}
+            onOpenBrowser={openBrowser}
+            onDetectedUrl={setPtyDetectedUrl}
+            onOpenAgentLog={() => setTerminalMode("log")}
+          />
+        </div>
+      )}
+      {tab === "terminal" && effectiveTerminalMode === "log" && (
         <TerminalTab
           sessionId={sessionId}
           steps={steps}
@@ -139,8 +209,10 @@ export function CodeWorkspacePane({
           setRuns={setRuns}
           detectedUrl={detectedUrl}
           onOpenBrowser={openBrowser}
+          headerRight={terminalModeSwitcher}
         />
-      ) : (
+      )}
+      {tab === "browser" && (
         <CodeBrowserTab
           sessionId={sessionId}
           detectedUrl={detectedUrl}
@@ -148,39 +220,8 @@ export function CodeWorkspacePane({
           onNavigate={setActiveUrl}
         />
       )}
+      {tab === "pr" && <CodePrPanel sessionId={sessionId} onComment={onComment} />}
     </div>
-  );
-}
-
-function PaneTab({
-  selected,
-  onSelect,
-  children,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      data-raw="tab"
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onSelect}
-      className={cn(
-        "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
-        selected ? "text-ink" : "text-ink-3 hover:text-ink",
-      )}
-    >
-      {children}
-      {selected && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[2px] rounded-t-full bg-ink"
-        />
-      )}
-    </button>
   );
 }
 
@@ -207,9 +248,11 @@ function statusTone(status: string): string {
 
 function ChangesTab({
   sessionId,
+  onOpenPrTab,
   onComment,
 }: {
   sessionId: string;
+  onOpenPrTab?: () => void;
   onComment: ((text: string) => void) | undefined;
 }) {
   const engine = useEngine();
@@ -559,7 +602,12 @@ function ChangesTab({
           Commit
         </Button>
       </form>
-      <PushAndPrBar sessionId={sessionId} busy={action.isPending} onRun={run} />
+      <PushAndPrBar
+        sessionId={sessionId}
+        busy={action.isPending}
+        {...(onOpenPrTab ? { onOpenPrTab } : {})}
+        onRun={run}
+      />
     </div>
   );
 }
@@ -583,6 +631,7 @@ function TerminalTab({
   setRuns,
   detectedUrl,
   onOpenBrowser,
+  headerRight,
 }: {
   sessionId: string;
   steps: readonly ToolStep[];
@@ -590,6 +639,7 @@ function TerminalTab({
   setRuns: Dispatch<SetStateAction<ManualRun[]>>;
   detectedUrl: string | null;
   onOpenBrowser: (url: string) => void;
+  headerRight?: ReactNode;
 }) {
   const run = useCodeRunCommand();
   const [draft, setDraft] = useState("");
@@ -643,6 +693,12 @@ function TerminalTab({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {headerRight && (
+        <div className="flex flex-none items-center justify-between gap-2 border-b border-hair bg-paper-2 px-2.5 py-1.5">
+          <span className="text-faint text-ink-3">Shell commands</span>
+          {headerRight}
+        </div>
+      )}
       {steps.length === 0 && runs.length === 0 ? (
         <p className="m-0 flex-1 p-sheet text-meta text-ink-3">
           Shell commands run by Atlas Code appear here.

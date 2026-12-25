@@ -9,6 +9,7 @@ import { atom } from "nanostores";
 import { NOT_FORGOTTEN, type NotForgotten } from "../../preload/bridge";
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
+import { holdCodeShortcuts } from "./code-shortcuts";
 import { holdComposerPrefs } from "./composer-prefs";
 import { forgetFoundToday } from "./found-today";
 import { holdMacAppLine } from "./dismissed-lines";
@@ -32,6 +33,7 @@ const SETTINGS = [
   holdRailFold,
   holdSidePaneWidth,
   holdComposerPrefs,
+  holdCodeShortcuts,
   holdUpdateCard,
   holdGreeted,
   holdTaught,

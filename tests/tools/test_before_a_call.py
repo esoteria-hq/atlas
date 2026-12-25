@@ -466,7 +466,7 @@ def test_a_call_let_go_carries_the_level_and_account_it_was_found_in(
 def test_a_call_the_user_denied_on_its_card_is_refused_until_their_next_message(
     database: sqlite3.Connection,
 ) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail()))
+    context = _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")))
     first = _decide("UpdateRoutine", ROUTINE, context)
     assert isinstance(first, WaitsOnCard) and first.card_id is not None
     auto_review_blocks.decided(database, first.card_id, "denied", now=NOW)
@@ -479,7 +479,7 @@ def test_a_call_the_user_denied_on_its_card_is_refused_until_their_next_message(
 def test_a_change_while_another_card_of_the_chat_turn_waits_is_locked(
     database: sqlite3.Connection,
 ) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail()))
+    context = _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")))
     assert isinstance(_decide("UpdateRoutine", ROUTINE, context), WaitsOnCard)
 
     other = {**ROUTINE, "name": "Globex pricing watch"}
@@ -491,7 +491,7 @@ def test_a_change_while_another_card_of_the_chat_turn_waits_is_locked(
 def test_a_start_goes_ahead_while_another_card_of_the_chat_turn_waits(
     database: sqlite3.Connection,
 ) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail()))
+    context = _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")))
     assert isinstance(_decide("UpdateRoutine", ROUTINE, context), WaitsOnCard)
 
     decision = _decide("Task", START, _call(context, "Task", START, "call-2"))
@@ -604,7 +604,7 @@ def test_a_call_the_task_already_has_a_card_for_repeats_that_card(
     database: sqlite3.Connection,
 ) -> None:
     context = _call(
-        _context(database, ScriptedReviewer(otherwise=fail()), trigger="job"),
+        _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")), trigger="job"),
         "UpdateRoutine",
         ROUTINE,
         "call-1",
@@ -622,7 +622,7 @@ def test_a_call_repeated_by_its_tools_new_name_repeats_the_card_held_by_its_old_
     # The step ran before the tool was renamed (`routine`, UpdateRoutine now): the same call by
     # the name the tool has now is the same reviewed effect, not a second card.
     context = _call(
-        _context(database, ScriptedReviewer(otherwise=fail()), trigger="job"),
+        _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")), trigger="job"),
         "routine",
         ROUTINE,
         "call-1",
@@ -749,9 +749,11 @@ def test_an_auto_review_block_is_refused_with_its_reason_and_no_card(
     assert approvals.cards_of_call(database, context.session_id, "call-1") == []
 
 
-def test_a_failed_review_waits_on_the_auto_review_card(database: sqlite3.Connection) -> None:
+def test_no_reviewer_waits_on_the_auto_review_card(database: sqlite3.Connection) -> None:
     decision = _decide(
-        "UpdateRoutine", ROUTINE, _context(database, ScriptedReviewer(otherwise=fail()))
+        "UpdateRoutine",
+        ROUTINE,
+        _context(database, ScriptedReviewer(otherwise=fail("no_reviewer"))),
     )
 
     assert isinstance(decision, WaitsOnCard)
@@ -764,7 +766,7 @@ def test_a_failed_review_waits_on_the_auto_review_card(database: sqlite3.Connect
 def test_a_rounds_call_that_needs_approval_is_left_to_its_items_check_with_no_card(
     database: sqlite3.Connection,
 ) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail()), trigger="round")
+    context = _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")), trigger="round")
     decision = _decide("UpdateRoutine", ROUTINE, context)
     assert isinstance(decision, LeftToCheck)
     assert json.loads(decision.output)["error"] == ROUND
@@ -774,7 +776,7 @@ def test_a_rounds_call_that_needs_approval_is_left_to_its_items_check_with_no_ca
 def test_a_rounds_subagents_call_that_needs_approval_brings_no_card_either(
     database: sqlite3.Connection,
 ) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail()), parent="round")
+    context = _context(database, ScriptedReviewer(otherwise=fail("no_reviewer")), parent="round")
     decision = _decide("UpdateRoutine", ROUTINE, context)
     assert isinstance(decision, LeftToCheck)
     assert json.loads(decision.output)["error"] == ROUND_SUBAGENT

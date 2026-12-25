@@ -103,6 +103,7 @@ async def run_codex_batches(
 ) -> AsyncGenerator[RunEvent]:
     """Run `calls` through `tool_batches.batches` / `together`, preserving barriers and recording
     `not_run` outcomes for any trailing calls skipped by stop, redirect, park, or `ends_run`."""
+    run.guard.begin_turn()
     index = 0
     for batch in batches(calls):
         rest = calls[index:]

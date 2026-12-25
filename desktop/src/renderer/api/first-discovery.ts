@@ -6,7 +6,8 @@ import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
 
-const KEY = ["first-discovery"];
+export const FIRST_DISCOVERY = ["first-discovery"];
+const KEY = FIRST_DISCOVERY;
 
 const TERMINAL_DISCOVERY = new Set<DiscoveryStatus["state"]>([
   "excluded",

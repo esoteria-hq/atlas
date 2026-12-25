@@ -5,7 +5,7 @@ Enforces four immediate anti-annoyance gates on unsolicited offers (`unasked=1`,
 2. Working-hours gate fails closed when the user's timezone is unknown and falls back to
    `proactivity.rounds` hours when `writing_first.hours` is unset.
 3. Unanswered offers past `unanswered_after_hours` and declined offers trigger a quiet cooldown
-   (default 7 days).
+   (default 2 days; 7 days in strict mode).
 4. Rolling 24-hour unsolicited offer ceiling (default 1 per 24 hours).
 
 Urgent items and user-requested replies are never blocked by this gate."""
@@ -67,8 +67,8 @@ class AttentionPolicy:
     enabled: bool = True
     cooldown_scope: CooldownScope = "global"
     max_unsolicited_per_24h: int | None = 1
-    unanswered_cooldown_days: int = 7
-    declined_cooldown_days: int = 7
+    unanswered_cooldown_days: int = 2
+    declined_cooldown_days: int = 2
     unanswered_after_hours: float = 24.0
     respect_working_hours: bool = True
     working_hours: Hours | None = None
@@ -143,16 +143,16 @@ def policy_from_settings(
     scope: CooldownScope = (
         settings.cooldown_scope if scope_set else ("global" if strict else "category")
     )
-    eager = bringing_level == "eager" and not strict
+    unset = 7 if strict else (0 if bringing_level == "eager" else None)
     return AttentionPolicy(
         enabled=settings.enabled,
         cooldown_scope=scope,
         max_unsolicited_per_24h=max_24h,
         unanswered_cooldown_days=(
-            0 if eager and not unanswered_set else settings.unanswered_cooldown_days
+            settings.unanswered_cooldown_days if unanswered_set or unset is None else unset
         ),
         declined_cooldown_days=(
-            0 if eager and not declined_set else settings.declined_cooldown_days
+            settings.declined_cooldown_days if declined_set or unset is None else unset
         ),
         unanswered_after_hours=settings.unanswered_after_hours,
         respect_working_hours=settings.respect_working_hours if strict else False,

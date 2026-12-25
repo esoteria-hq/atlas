@@ -43,7 +43,7 @@ def opened(
     `rep` (allow-word: rep), that user's; otherwise this profile. `writable` is only for test-set
     lifecycle metadata. Raises NoProfile for a user with no database."""
     if not every and rep is None:
-        own = db.connect()
+        own = _own(writable=writable)
         try:
             yield [Profile(config.profile_name(), own, other=False)]
         finally:
@@ -71,14 +71,12 @@ def one(name: str, *, root: Path, writable: bool = False) -> Generator[sqlite3.C
     user's under `root`, read-only unless `writable` records experiment lifecycle metadata.
     Raises NoProfile."""
     own = name == config.profile_name()
-    if writable and not own:
-        database = _read_write(_database(root, name))
-        try:
-            yield database
-        finally:
-            database.close()
-        return
-    with opened(rep=None if own else name, every=False, root=root) as found:
+    with opened(
+        rep=None if own else name,  # allow-word: rep
+        every=False,
+        root=root,
+        writable=writable,
+    ) as found:
         yield found[0].database
 
 
@@ -128,6 +126,15 @@ def _database(root: Path, name: str) -> Path:
     if not PROFILE_NAME.fullmatch(name) or not path.is_file():
         raise NoProfile(name)
     return path
+
+
+def _own(*, writable: bool) -> sqlite3.Connection:
+    if writable:
+        return db.connect()
+    path = paths.database()
+    if not path.is_file():
+        raise NoProfile(config.profile_name())
+    return _read_only(path)
 
 
 def _read_only(path: Path) -> sqlite3.Connection:

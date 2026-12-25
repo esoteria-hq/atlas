@@ -561,7 +561,9 @@ class _Turn:
                     others,
                 )
             case RateLimitEvent(rate_limit_info=limit) if limit.status == "rejected":
-                self._resets_at = limit.resets_at
+                raw = float(limit.resets_at) if limit.resets_at is not None else None
+                norm = raw / 1000.0 if raw is not None and raw > 10_000_000_000 else raw
+                self._resets_at = norm if norm is not None and norm > self._run.now() else None
             case ResultMessage():
                 async for event in self._drain_wave():
                     yield event
@@ -665,6 +667,8 @@ class _Turn:
                 self._words += block.text
             elif isinstance(block, ToolUseBlock):
                 self._seen.add(block.id)
+        if any(isinstance(block, ToolUseBlock) for block in message.content):
+            self._run.guard.begin_turn(message.message_id)
 
     def _after(
         self, asked: _Asked, done: ToolComplete | None, before: str, *, to_type: bool | None

@@ -1,0 +1,23 @@
+{
+  "name": "salesforce-using-display-widget",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "using-display-widget",
+      "path": "plugins/salesforce-headless-360/skills/using-display-widget/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/using-display-widget",
+      "files": [
+        "SKILL.md",
+        "widget-definition.schema.json"
+      ],
+      "sha256": {
+        "SKILL.md": "c98eac01000bb918d82ad12cc1ad322bdbc633483b8957d80c61f6854a1d2135",
+        "widget-definition.schema.json": "0fe94b8c1bfaef866f04871a25c4685351753115b74e17f9ce61cd3108de0cf0"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

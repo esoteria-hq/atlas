@@ -5,12 +5,13 @@ Ramp asks nobody, so a Ramp purchase waits for the user's Buy in Atlas
 (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md).
 """
 
+import json
 import re
 import sqlite3
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Literal, cast
 
-from atlas.approvals import card_worth
+from atlas.approvals import card_worth, purchase_totals
 from atlas.approvals.card_refusals import CardRefused
 from atlas.integrations import money
 from atlas.integrations.link import LIMIT_CURRENCY
@@ -47,6 +48,295 @@ UNKNOWN_VAULT_PURCHASE = (
 
 class PurchaseExpired(CardRefused):
     """Raised when a checkout approval is past its 24-hour expiration window."""
+
+
+@dataclass(frozen=True)
+class UnconfirmedStoreOrder:
+    """An earlier checkout at the same store whose payment outcome was never confirmed."""
+
+    card_id: str
+    store_key: str
+    merchant: str
+    item: str
+    amount_display: str
+    lines: tuple[str, ...]
+    store_url: str
+    checkout_url: str
+    status: Literal["unknown", "sending"]
+    problem: str | None = None
+
+
+def store_key(*, merchant_url: str = "", checkout_url: str = "", merchant: str = "") -> str:
+    """Normalized store key for matching orders at the same store: `merchant_url`'s store domain
+    first, then `checkout_url`'s store domain, else normalized merchant name."""
+    if domain := purchase_totals.store_domain(merchant_url):
+        return domain
+    if domain := purchase_totals.store_domain(checkout_url):
+        return domain
+    return " ".join(merchant.strip().casefold().split())
+
+
+def double_pay_blocked(order: UnconfirmedStoreOrder) -> str:
+    """Plain `Status: blocked` refusal carrying the earlier unconfirmed order's summary so the
+    agent checks whether it went through before asking the user to pay again."""
+    lines_summary = ", ".join(order.lines) if order.lines else order.item
+    places = [
+        part
+        for part in (
+            f"store {order.store_url}" if order.store_url else "",
+            f"checkout {order.checkout_url}"
+            if order.checkout_url and order.checkout_url != order.store_url
+            else "",
+        )
+        if part
+    ]
+    where = f"; {'; '.join(places)}" if places else ""
+    return (
+        "Status: blocked\n"
+        f"An earlier checkout at {order.merchant} wasn't confirmed (card {order.card_id}),"
+        " so Atlas didn't start another payment.\n"
+        f"Earlier order: {lines_summary}; total {order.amount_display}{where}.\n"
+        "Check whether that earlier payment went through on the store or card activity before"
+        f" asking the user to pay again. {NOTHING_CHARGED}"
+    )
+
+
+@dataclass(frozen=True)
+class StoreOrderQuery:
+    """Store identity and session/task scope for checking an earlier unconfirmed checkout."""
+
+    session_id: str
+    merchant: str = ""
+    merchant_url: str = ""
+    checkout_url: str = ""
+    task_id: str | None = None
+    exclude_card_id: str | None = None
+
+
+def unconfirmed_store_order_for_card(
+    database: sqlite3.Connection,
+    card: Card,
+    *,
+    task_id: str | None = None,
+) -> UnconfirmedStoreOrder | None:
+    """Return an earlier unconfirmed checkout at the same store for `card`'s session/task."""
+    if card.kind != "finance.buy":
+        return None
+    payload = card.payload
+    checkout = payload.get("checkout")
+    checkout_obj = cast(JsonObject, checkout) if isinstance(checkout, dict) else {}
+    resolved_task = task_id or (
+        str(checkout_obj["task_id"]) if isinstance(checkout_obj.get("task_id"), str) else None
+    )
+    if resolved_task is None:
+        row = database.execute(
+            "SELECT task_id FROM action_reviews WHERE card_id = ?", (card.id,)
+        ).fetchone()
+        if row is not None and isinstance(row[0], str):
+            resolved_task = row[0]
+    return unconfirmed_store_order(
+        database,
+        StoreOrderQuery(
+            session_id=card.session_id,
+            merchant=str(payload.get("merchant") or ""),
+            merchant_url=str(payload.get("merchant_url") or ""),
+            checkout_url=str(checkout_obj.get("url") or ""),
+            task_id=resolved_task,
+            exclude_card_id=card.id,
+        ),
+    )
+
+
+def unconfirmed_store_order(
+    database: sqlite3.Connection,
+    query: StoreOrderQuery,
+) -> UnconfirmedStoreOrder | None:
+    """Look up the newest earlier unconfirmed (`unknown` or in-flight `sending`) checkout at the
+    same normalized store within the same session/task tree; confirmed, declined, dismissed, and
+    pending orders never block."""
+    target = store_key(
+        merchant_url=query.merchant_url,
+        checkout_url=query.checkout_url,
+        merchant=query.merchant,
+    )
+    if not target:
+        return None
+    scope_sessions, scope_tasks = _scope_sessions_and_tasks(
+        database, query.session_id, query.task_id
+    )
+    rows = _unconfirmed_rows(database, scope_sessions, scope_tasks, query.exclude_card_id)
+    for row in rows:
+        matched = _match_unconfirmed_row(row, target)
+        if matched is not None:
+            return matched
+    return None
+
+
+def _unconfirmed_rows(
+    database: sqlite3.Connection,
+    scope_sessions: list[str],
+    scope_tasks: list[str],
+    exclude_card_id: str | None,
+) -> list[tuple[object, ...]]:
+    session_marks = ", ".join("?" for _ in scope_sessions)
+    clauses = [f"session_id IN ({session_marks})"]
+    params: list[object] = [*scope_sessions]
+    if scope_tasks:
+        task_marks = ", ".join("?" for _ in scope_tasks)
+        clauses.append(
+            f"id IN (SELECT card_id FROM action_reviews WHERE task_id IN ({task_marks}))"
+        )
+        params.extend(scope_tasks)
+    exclude_sql = ""
+    if exclude_card_id is not None:
+        exclude_sql = " AND id != ?"
+        params.append(exclude_card_id)
+    return database.execute(
+        "SELECT id, payload, status, problem FROM approvals"
+        " WHERE kind = 'finance.buy' AND status IN ('unknown', 'sending')"
+        f" AND ({' OR '.join(clauses)}){exclude_sql}"
+        " ORDER BY COALESCE(decided_at, created_at) DESC, rowid DESC",
+        params,
+    ).fetchall()
+
+
+def _match_unconfirmed_row(
+    row: tuple[object, ...],
+    target: str,
+) -> UnconfirmedStoreOrder | None:
+    card_id, raw_payload, status, problem = row
+    try:
+        payload = cast(JsonObject, json.loads(str(raw_payload)))
+    except ValueError:
+        return None
+    checkout = payload.get("checkout")
+    checkout_obj = cast(JsonObject, checkout) if isinstance(checkout, dict) else {}
+    order_store_url = str(payload.get("merchant_url") or "")
+    order_checkout_url = str(checkout_obj.get("url") or "")
+    order_merchant = str(payload.get("merchant") or "")
+    if (
+        store_key(
+            merchant_url=order_store_url,
+            checkout_url=order_checkout_url,
+            merchant=order_merchant,
+        )
+        != target
+    ):
+        return None
+    return _as_unconfirmed_order(
+        card_id=str(card_id),
+        matched_store=target,
+        payload=payload,
+        status=cast(Literal["unknown", "sending"], str(status)),
+        problem=str(problem) if problem is not None else None,
+    )
+
+
+def _scope_sessions_and_tasks(
+    database: sqlite3.Connection, session_id: str, task_id: str | None
+) -> tuple[list[str], list[str]]:
+    seen_sessions: set[str] = {session_id}
+    seed_tasks = _seed_tasks(database, session_id, task_id)
+    roots = _walk_to_roots(database, seed_tasks, seen_sessions)
+    all_tasks = seed_tasks | roots
+    _expand_descendants(database, all_tasks, seen_sessions)
+    return sorted(seen_sessions), sorted(all_tasks)
+
+
+def _seed_tasks(database: sqlite3.Connection, session_id: str, task_id: str | None) -> set[str]:
+    seeded: set[str] = {task_id} if task_id else set()
+    rows = database.execute("SELECT id FROM tasks WHERE session_id = ?", (session_id,)).fetchall()
+    seeded.update(str(row[0]) for row in rows if isinstance(row[0], str))
+    return seeded
+
+
+def _walk_to_roots(
+    database: sqlite3.Connection, seed_tasks: set[str], seen_sessions: set[str]
+) -> set[str]:
+    roots: set[str] = set()
+    for tid in seed_tasks:
+        current: str | None = tid
+        visited: set[str] = set()
+        while current and current not in visited:
+            visited.add(current)
+            row = database.execute(
+                "SELECT parent_id, session_id FROM tasks WHERE id = ?", (current,)
+            ).fetchone()
+            if row is None:
+                break
+            if isinstance(row[1], str) and row[1]:
+                seen_sessions.add(row[1])
+            if not row[0]:
+                roots.add(current)
+                break
+            current = str(row[0])
+    return roots
+
+
+def _expand_descendants(
+    database: sqlite3.Connection, all_tasks: set[str], seen_sessions: set[str]
+) -> None:
+    frontier = list(all_tasks)
+    while frontier:
+        marks = ", ".join("?" for _ in frontier)
+        children = database.execute(
+            f"SELECT id, session_id FROM tasks WHERE parent_id IN ({marks})", frontier
+        ).fetchall()
+        next_frontier: list[str] = []
+        for child_id, child_session in children:
+            if isinstance(child_session, str) and child_session:
+                seen_sessions.add(child_session)
+            if isinstance(child_id, str) and child_id not in all_tasks:
+                all_tasks.add(child_id)
+                next_frontier.append(child_id)
+        frontier = next_frontier
+
+
+def _as_unconfirmed_order(
+    *,
+    card_id: str,
+    matched_store: str,
+    payload: JsonObject,
+    status: Literal["unknown", "sending"],
+    problem: str | None,
+) -> UnconfirmedStoreOrder:
+    checkout = payload.get("checkout")
+    checkout_url = (
+        str(cast(JsonObject, checkout).get("url") or "") if isinstance(checkout, dict) else ""
+    )
+    amount = payload.get("amount")
+    amount_display = (
+        str(cast(JsonObject, amount).get("display") or "") if isinstance(amount, dict) else ""
+    )
+    item = str(payload.get("item") or "")
+    formatted_lines: list[str] = []
+    raw_lines = payload.get("line_items")
+    if isinstance(raw_lines, list):
+        for raw in cast(list[object], raw_lines):
+            if not isinstance(raw, dict):
+                continue
+            line = cast(JsonObject, raw)
+            name = str(line.get("name") or "").strip()
+            qty = line.get("quantity", 1)
+            unit = line.get("unit_amount")
+            unit_display = (
+                str(cast(JsonObject, unit).get("display") or "") if isinstance(unit, dict) else ""
+            )
+            if name:
+                price = f" ({unit_display})" if unit_display else ""
+                formatted_lines.append(f"{qty} x {name}{price}")
+    return UnconfirmedStoreOrder(
+        card_id=card_id,
+        store_key=matched_store,
+        merchant=str(payload.get("merchant") or matched_store),
+        item=item,
+        amount_display=amount_display,
+        lines=tuple(formatted_lines),
+        store_url=str(payload.get("merchant_url") or ""),
+        checkout_url=checkout_url,
+        status=status,
+        problem=problem,
+    )
 
 
 _LIMITS = (
@@ -257,8 +547,6 @@ def propose_vault_card(database: sqlite3.Connection, proposal: VaultProposal) ->
 
 def switch_wallet(database: sqlite3.Connection, card_id: str, change: WalletSwitch) -> Card | None:
     """Persist a wallet switch on a pending `finance.buy` card; trigger bumps revisions."""
-    import json
-
     shown = json.dumps(change.payload)
     summary_text = summary(change.payload)
     with transaction(database):

@@ -260,8 +260,21 @@ def _fingerprint(ref: object) -> str | None:
     return fingerprint if isinstance(fingerprint, str) else None
 
 
+def _is_compaction_item(item: dict[str, object]) -> bool:
+    kind = item.get("type")
+    if kind == "function_call":
+        return item.get("name") == "compact_conversation"
+    if kind == "function_call_output":
+        return str(item.get("call_id", "")).startswith("compact_conversation_") or str(
+            item.get("output", "")
+        ).startswith(SUMMARY_PREFIX[:30])
+    return False
+
+
 def _source(text: str) -> str:
     item = json.loads(text)
+    if _is_compaction_item(item):
+        return "compaction summaries"
     match item.get("type"), item.get("role"):
         case "reasoning", _:
             return "reasoning (history)"

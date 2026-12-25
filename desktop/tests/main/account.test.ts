@@ -7,6 +7,7 @@ import {
   readAccount,
   readBilling,
   readInvite,
+  readPlan,
   setRenewing,
   signOutDevice,
   signOutHere,
@@ -55,6 +56,26 @@ describe("the rep's Account", () => {
     vi.stubGlobal("fetch", answering(404));
     expect(await readAccount(SERVER)).toBeNull();
     expect(await readAccount(null)).toBeNull();
+  });
+
+  it("skips gateway-only account reads on a self-hosted engine without fetching, while signOutHere still posts", async () => {
+    const selfHosted = {
+      serverUrl: "http://127.0.0.1:8787",
+      token: "local-key",
+      selfHosted: true as const,
+    };
+    const fetch = answering(200, { signed_out: 1 });
+    vi.stubGlobal("fetch", fetch);
+
+    expect(await readAccount(selfHosted)).toBeNull();
+    expect(await readPlan(selfHosted)).toBeNull();
+    expect(await readInvite(selfHosted)).toBeNull();
+    expect(await readBilling(selfHosted)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+
+    await signOutHere(selfHosted);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8787/account/sign-out");
   });
 
   it("fails where the gateway is out of reach or its answer can't be read, so no window takes it for no gateway", async () => {

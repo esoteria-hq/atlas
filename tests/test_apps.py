@@ -245,6 +245,7 @@ def test_the_table_holds_researched_mcp_and_api_apps_once_each() -> None:
         "snowflake",
         "shopify",
         "google_analytics",
+        "google_search_console",
         "google_ads",
         "meta_ads",
         "square",
@@ -256,7 +257,7 @@ def test_the_table_holds_researched_mcp_and_api_apps_once_each() -> None:
         "workday",
     }
     assert {app.id for app in APPS} == _RESEARCHED | _VENDOR_MCP | api_batch
-    assert len(APPS) == len(_RESEARCHED) + len(_VENDOR_MCP) + len(api_batch) == 79
+    assert len(APPS) == len(_RESEARCHED) + len(_VENDOR_MCP) + len(api_batch) == 80
 
 
 def test_every_app_has_its_shelf_route_and_wire_provider() -> None:

@@ -32,19 +32,18 @@ from atlas.harness import (
     task_authority,
     task_endings,
     warm_chat_sessions,
+    web_extract,
 )
+from atlas.harness.agent_streams import execution_watch as _execution_watch
 from atlas.harness.auto_review_runs import RunReviews
-from atlas.harness.code_external_harness import maybe_stream_turn
+from atlas.harness.code_external_harness import ExternalTurnDeps, maybe_stream_turn
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
 from atlas.harness.delegation import Delegations
 from atlas.harness.events import (
     CorrectionTaken,
     MessageComplete,
-    MessageDelta,
-    MessageSentDelta,
     RunEvent,
-    Thinking,
     ToolComplete,
     ToolStart,
 )
@@ -69,7 +68,7 @@ from atlas.pictures import Picture
 from atlas.store import review_sources, run_kind, runs, sessions, task_directions, tasks
 from atlas.store.allowances import ExecutionAllowance, execution_allowance
 from atlas.store.approvals import take_outcomes, tell_again_from, told_in
-from atlas.store.db import subscribe, transaction
+from atlas.store.db import transaction
 from atlas.store.frozen_prompts import frozen_tool_catalog
 from atlas.store.sessions import ChatOptions, JsonObject, model_task_context
 from atlas.tools import registry as tools_reg
@@ -92,27 +91,8 @@ class Run:
     streams_reply: bool = False
 
 
-_DELTA_EVENTS = (MessageDelta, MessageSentDelta, Thinking)
-
-
-def _execution_watch(
-    connection: sqlite3.Connection, task: tasks.Task
-) -> tuple[abc.Callable[[RunEvent], bool], abc.Callable[[], None]]:
-    writes: set[int] = {1}
-    last_changes, same = -1, True
-
-    def check(event: RunEvent) -> bool:
-        nonlocal last_changes, same
-        changes = connection.total_changes
-        if writes or changes != last_changes or not isinstance(event, _DELTA_EVENTS):
-            writes.clear()
-            last_changes, same = changes, tasks.same_execution(connection, task)
-        return same
-
-    return check, subscribe(connection, lambda: writes.add(1))
-
-
-def _no_listener(_session_id: str, _title: str) -> None: ...
+def _no_listener(_session_id: str, _title: str) -> None:
+    pass
 
 
 class Agent:
@@ -197,6 +177,9 @@ class Agent:
         status_rt = status_lines.StatusLineRuntime(eff.status_line, clock, self.one_offs, on_status)
         self.status_lines = status_lines.StatusLineDirector(connection, side, status_rt)
         self._looker = Looker(connection, self._transport, effort=eff.vision, clock=clock)
+        self._web_extractor = web_extract.WebExtractor(
+            connection, side, effort=eff.status_line, clock=clock
+        )
         self._subscription_web = SubscriptionSearcher(connection, clock)
         self._plan_pictures = PlanPictures(connection)
         self._compressor = Compressor(
@@ -519,7 +502,9 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        if ext := maybe_stream_turn(self._connection, task, control, clock=self._clock):
+        adv = code_run.advisor_for_task(self._advisor, task)
+        deps = ExternalTurnDeps(self._devices, self._card_desk, ask_advisor=adv)
+        if ext := maybe_stream_turn(self._connection, task, control, clock=self._clock, deps=deps):
             return ext
         model_override, effort = model_transports.resolve_turn_effort(
             task,
@@ -595,6 +580,7 @@ class Agent:
                 plan_pictures=self._plan_pictures,
                 transcriber=self._transcriber,
                 look_at=self._looker.for_session(task.session_id),
+                extract_web=self._web_extractor.for_session(task.session_id),
                 devices=self._devices,
                 coding_wire=self._transport.coding_wire,
                 ask_advisor=code_run.advisor_for_task(self._advisor, task),
@@ -695,8 +681,8 @@ class Agent:
                         named = "\n".join(part for part in (event.held, event.text) if part)
                         await publish_named(self._tool_context(task, control), named)
                     now = self._clock().timestamp()
-                    task_endings.finished(self._connection, task, event, waiting, now=now)
-                    if self._turn_ended is not None:
+                    event = task_endings.finished(self._connection, task, event, waiting, now=now)
+                    if event.status != "yielded" and self._turn_ended is not None:
                         self._turn_ended(task.session_id)
                     current = tasks.find(self._connection, task.id)
                     if (

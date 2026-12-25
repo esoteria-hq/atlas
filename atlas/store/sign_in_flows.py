@@ -138,6 +138,21 @@ def consume_flow(database: sqlite3.Connection, state: str, *, now: float) -> Sig
     )
 
 
+def flow_waits(database: sqlite3.Connection, provider: str, *, now: float) -> bool:
+    """Whether a sign-in with `provider` is still waiting for the user's browser to come back."""
+    row = database.execute(
+        "SELECT 1 FROM sign_in_flows WHERE provider = ? AND expires_at >= ? LIMIT 1",
+        (provider, now),
+    ).fetchone()
+    return row is not None
+
+
+def drop_flows(database: sqlite3.Connection, provider: str) -> None:
+    """Ends every waiting sign-in with `provider`: a browser coming back from one finds it gone."""
+    with transaction(database):
+        database.execute("DELETE FROM sign_in_flows WHERE provider = ?", (provider,))
+
+
 def prune_expired_flows(database: sqlite3.Connection, *, now: float) -> int:
     """Deletes expired sign-in flows and returns how many were removed."""
     with transaction(database):

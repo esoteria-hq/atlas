@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-deal-slip-scenario",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "deal-slip-scenario",
+      "path": "plugins/salesforce-headless-360/skills/deal-slip-scenario/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/deal-slip-scenario",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "26fb94b398fb9f6072174f89437b1d0763c8f15a502ed0721abf1a842df9e605"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

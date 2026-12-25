@@ -45,8 +45,16 @@ class RolodexFollowers:
         """Send rolodex.changed to every follower if the Rolodex changed since they last heard."""
         if not self._outboxes:
             return
-        count = self._count()
-        if count == self._heard:
+        self._notify_if_changed(self._count())
+
+    async def _check_async(self) -> None:
+        if not self._outboxes:
+            return
+        count = await asyncio.to_thread(self._count)
+        self._notify_if_changed(count)
+
+    def _notify_if_changed(self, count: str | None) -> None:
+        if not self._outboxes or count == self._heard:
             return
         self._heard = count
         params = ProfileEventParams(type=event_name(_CHANGED), payload=_CHANGED.model_dump())
@@ -66,5 +74,5 @@ class RolodexFollowers:
     async def _watch(self) -> None:
         while True:
             await asyncio.sleep(self._check_every)  # noqa: TID251 - a fixed-interval poll; tests count its passes
-            self.check()
+            await self._check_async()
             passed()

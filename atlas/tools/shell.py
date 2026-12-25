@@ -52,9 +52,12 @@ from atlas.tools.registry import (
 from atlas.tools.saved import kept, saved_whole
 from atlas.tools.tool_effects import on_users_computer
 
+# At most four minutes per blocking call: a long-running command returns inside the provider's
+# five-minute prompt cache so the next model turn reads it warm, and carries on in the background.
+MAX_BLOCKING_WAIT_SECONDS = 240
 DEFAULT_BLOCK_MS = 30_000
-MOST_BLOCK_MS = 780_000
-MOST_AWAIT_MS = 7_140_000
+MOST_BLOCK_MS = MAX_BLOCKING_WAIT_SECONDS * 1000
+MOST_AWAIT_MS = MAX_BLOCKING_WAIT_SECONDS * 1000
 OUTPUT_CHARS = 12_000
 _FIRST_WORDS = 3.0
 _READ_ALLOWANCE = 300
@@ -271,15 +274,28 @@ async def _start_background(
     )
 
 
+async def _await_sleep(args: JsonObject, context: ToolContext, block_ms: int) -> str:
+    if block_ms == 0:
+        return tool_error("block_until_ms is 0 only with a shell_id, to read it at once.")
+    if await wait_a_while(context, block_ms / 1000):
+        return tool_error("Atlas stopped waiting: the user pressed Stop.")
+    raw = args.get("block_until_ms")
+    capped = not isinstance(raw, bool) and isinstance(raw, int | float) and int(raw) > MOST_AWAIT_MS
+    if capped:
+        return json.dumps(
+            {
+                "message": f"Waited {block_ms / 1000:g} s (max {MAX_BLOCKING_WAIT_SECONDS} s per"
+                " call). Call AwaitShell again to wait longer."
+            }
+        )
+    return json.dumps({"message": f"Waited {block_ms / 1000:g} s."})
+
+
 async def await_shell(args: JsonObject, context: ToolContext) -> str:
     shell_id = text(args, "shell_id")
     block_ms = _block_ms(args, MOST_AWAIT_MS)
     if shell_id is None:
-        if block_ms == 0:
-            return tool_error("block_until_ms is 0 only with a shell_id, to read it at once.")
-        if await wait_a_while(context, block_ms / 1000):
-            return tool_error("Atlas stopped waiting: the user pressed Stop.")
-        return json.dumps({"message": f"Waited {block_ms / 1000:g} s."})
+        return await _await_sleep(args, context, block_ms)
     if text(args, "machineId"):
         return tool_error(
             "A command on the user's Mac never goes to the background: Shell answers it whole."
@@ -315,6 +331,12 @@ async def await_shell(args: JsonObject, context: ToolContext) -> str:
     result = _status_result(context, shell_id, status)
     if pattern is not None:
         result["matched"] = matched
+    if status.get("status") == "running" and not matched and block_ms > 0:
+        result["message"] = (
+            f"Still running after waiting {block_ms / 1000:g} s (max"
+            f" {MAX_BLOCKING_WAIT_SECONDS} s per call). Call AwaitShell again with"
+            f" shell_id {shell_id} to keep waiting, or rely on the completion notification."
+        )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -379,46 +401,32 @@ def _command_result(
 
 
 _RUNS = (
-    "Executes a given command in a shell session with optional foreground timeout.\n\n"
-    "Use it for commands, scripts, installs, and creating or converting files. Read files"
-    " with Read rather than `cat`, `head`, or `tail`, search file contents with `rg` rather"
-    " than `grep` or `find`, and wait for a background command with AwaitShell rather than"
-    " `sleep`. Before a destructive git step (force-pushing, skipping hooks with"
-    " `--no-verify`, amending or rebasing commits that are already pushed, `reset --hard`),"
-    " tell the user what it would overwrite and get their confirmation first, even when they"
-    " asked for it.\n\n"
-    "- Do not truncate output with `head`, `tail`, or `sed -n` solely to limit its size;"
-    " large output comes back as its start and end and is saved whole in saved/ for Read.\n"
-    "- Start independent long-running commands in the background with `block_until_ms: 0`."
-    " Chain dependent commands with `&&`.\n\n"
+    "Run a shell command with an optional foreground timeout. Prefer Read over "
+    "`cat`/`head`/`tail`, "
+    "`rg` over `grep`/`find`, and AwaitShell over `sleep`. Before destructive git steps "
+    "(force-push, `--no-verify`, amending/rebasing pushed commits, `reset --hard`), confirm what "
+    "would be overwritten with the user first. Do not truncate output with `head`/`tail` solely "
+    "for size (large output is saved whole in saved/ for Read). Use `block_until_ms: 0` for "
+    "independent background commands; chain dependent commands with `&&`.\n\n"
 )
 _ON_A_MACHINE = (
-    "Omit machineId to run on your cloud computer. To run on one of the user's computers"
-    " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
-    " computer's filesystem and require the user's local-tool approval.\n\n"
+    "Omit machineId to run on your cloud computer. To run on one of the user's computers instead, "
+    "call ListMachines and pass its machineId. Machine-targeted commands use that computer's "
+    "filesystem and require the user's local-tool approval.\n\n"
 )
 _ON_THE_CLOUD_COMPUTER = (
-    "On the cloud computer a command starts in this task's folder in the home folder"
-    " (/data/home, shown as ~), with public internet access (private and infrastructure"
-    " addresses are blocked), python3, Node, ffmpeg and ripgrep; files the browser"
-    " downloaded are in ~/downloads. A command still running when block_until_ms runs out"
-    " carries on in the background, and you are told when it ends, with its output, and"
-    " when it prints a line matching its watch, even after your reply: carry on with other"
-    " work or finish your reply instead of checking it. Stop a server you no longer need with"
-    " AwaitShell. gh, glab and npm stay signed in here for every later task: when one would"
-    " help and isn't, start its login yourself in the background (gh auth login --hostname"
-    " github.com --git-protocol https --web, watching 'one-time code'). The user gives the"
-    " code, password, 2FA or approval on the Screen, at the approval page in the browser: in"
-    " the user's chat, hand it over with RequestTakeOver, naming the code; a Subagent opens"
-    " the page and reports the step blocked, naming the code, for its parent to hand over. A"
-    " login that asks in the terminal itself is typed by the user in the Screen's Terminal."
-    " Never type them yourself. A CLI login is for reads and work the user asked for"
-    " directly, never to get around an action your own tools"
-    " refused; your GitHub tools stay first for GitHub writes. Saved secrets are available"
-    " as environment variables. If a needed $NAME is missing, find RequestSecret in the user's"
-    " chat; elsewhere (a routine, a Subagent) carry on without it and name the missing $NAME."
-    " Never print, copy or send its value. Returns the exit code and"
-    " output, or the shell_id of a command that went to the background."
+    "On the cloud computer a command starts in this task's folder under `/data/home` (`~`) with "
+    "public internet (private/infra IPs blocked), python3, Node, ffmpeg, ripgrep, and browser "
+    "downloads in `~/downloads`. Commands exceeding `block_until_ms` "
+    "continue in background and notify on exit or `watch` match (don't poll; stop servers with "
+    "AwaitShell). `gh`, `glab`, and `npm` stay signed in; if needed, start CLI login in "
+    "background (e.g. `gh auth login --hostname github.com --git-protocol https --web`, watching "
+    "`'one-time code'`) and hand off browser/TTY auth via RequestTakeOver (or report blocked with "
+    "the code from a Subagent); never type secrets or bypass refused native tools (use GitHub "
+    "tools for writes). Saved secrets are env vars; request missing `$NAME` via RequestSecret in "
+    "chat, elsewhere (a routine, a Subagent) carry on without it and name the missing $NAME, and "
+    "never print them. Returns exit code and output, or the shell_id of a command that went to "
+    "the background."
 )
 
 
@@ -435,8 +443,8 @@ class CloudShellParams(BaseModel):
         description="How long to block and wait for the command to complete before"
         " moving it to background (in milliseconds). Defaults to 30000ms (30 seconds)."
         " Set to 0 to immediately run the command in the background. The timer includes"
-        " the shell startup time. Must not exceed 780000ms (13 minutes), the per-call"
-        " limit.",
+        f" the shell startup time. Must not exceed {MOST_BLOCK_MS}ms"
+        f" ({MAX_BLOCKING_WAIT_SECONDS} seconds), the per-call limit.",
     )
     description: str | None = Field(
         default=None,
@@ -466,7 +474,8 @@ class AwaitShellParams(BaseModel):
         le=MOST_AWAIT_MS,
         description="Max sleep time to block before returning (in milliseconds)."
         " Defaults to 30000ms. Set to 0 only together with shell_id, for a non-blocking"
-        " status check of that shell. Must not exceed 7140000 (119 minutes).",
+        f" status check of that shell. Must not exceed {MOST_AWAIT_MS}ms"
+        f" ({MAX_BLOCKING_WAIT_SECONDS} seconds), the per-call limit.",
     )
     machineId: str | None = Field(
         default=None,
@@ -530,9 +539,9 @@ _AWAIT_SHELL: JsonObject = schema_from_model(
     " follow the hang guidance below.\n"
     "  - Waiting until a regex matches the output can be useful for e.g. known"
     " startup/status/error logs.\n"
-    "  - Size `block_until_ms` to the command's expected runtime. When waiting further,"
-    " avoid round 5-minute waits: prefer slices of 60–270s (keeps prompt cache warm) or"
-    " 1200s+ (one cache miss buys a long wait).\n"
+    "  - Size `block_until_ms` to the command's expected runtime, up to"
+    f" {MAX_BLOCKING_WAIT_SECONDS}s per call (keeps the prompt cache warm; call AwaitShell"
+    " again with the same shell_id if still running).\n"
     "  - If the command is taking longer than expected and appears hung (use judgment based"
     " on command type), stop it with stop. If possible, fix the hang and proceed.\n\n"
     "Commands on the user's computers never go to the background, so they never need this."

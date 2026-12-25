@@ -149,7 +149,11 @@ def test_a_chat_paused_on_a_card_that_holds_its_turn_holds_the_check_until_they_
 ) -> None:
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
-    review(fake_openai, blocked(BLOCKED, "Let Atlas save its own skills"))
+    review(
+        fake_openai,
+        blocked(BLOCKED, "Let Atlas save its own skills"),
+        blocked(BLOCKED, "Let Atlas save its own skills"),
+    )
     fake_openai.reply(ToolCall("UpdateSkill", {"files": {"SKILL.md": SKILL}}, call_id="call-1"))
     retry = {"files": {"SKILL.md": SKILL}, "request_approval": True, "block_reason": BLOCKED}
     fake_openai.reply(ToolCall("UpdateSkill", retry, call_id="call-2"))

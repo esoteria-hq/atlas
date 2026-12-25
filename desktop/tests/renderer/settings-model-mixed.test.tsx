@@ -115,12 +115,17 @@ describe("Settings › Models › Language", () => {
     const bgRegion = within(section.getByRole("region", { name: "Background tasks" }));
     await user.click(bgRegion.getByRole("button", { name: "Customize" }));
     const bgForm = within(bgRegion.getByRole("form", { name: "Background work model" }));
+    await user.click(
+      within(bgForm.getByRole("radiogroup", { name: "Background source" })).getByRole("radio", {
+        name: "API provider or local",
+      }),
+    );
     await user.selectOptions(
       bgForm.getByRole("combobox", { name: "Background provider" }),
       "My own model",
     );
     await user.click(await bgForm.findByRole("button", { name: "Use Ollama · 1" }));
-    await user.click(bgForm.getByRole("button", { name: "Save background model" }));
+    await user.click(bgForm.getByRole("button", { name: "Save background settings" }));
     expect(await bgRegion.findByText("Your model server · qwen3:8b")).toBeInTheDocument();
 
     await user.click(bgRegion.getByRole("button", { name: "Reset" }));

@@ -273,6 +273,11 @@ class MessagesTransport:
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
 
+    def compaction_cap(self) -> int | None:
+        """Upper bound on compaction threshold when backed by a local model server; else None."""
+        cap = getattr(self._shape, "compaction_cap", None)
+        return cast(int | None, cap()) if callable(cap) else None
+
     def relayed(self) -> "MessagesRelay":
         """Where a coding job's calls through the model relay's Messages API door go."""
         return MessagesRelay(self._client, self.model, self._price)

@@ -38,6 +38,7 @@ class ResolvedTemplatePlugin:
 _BY_PLUGIN_ID: dict[str, tuple[Literal["provider", "hosted_mcp"], str]] = {
     "45893410": ("provider", "google"),  # Gmail
     "45893411": ("provider", "google"),  # Google Calendar
+    "45893412": ("provider", "google"),  # Google Docs
     "45893413": ("provider", "google"),  # Google Drive
     "45893414": ("provider", "google"),  # Google Sheets
     "45893415": ("provider", "google"),  # Google Slides
@@ -48,12 +49,19 @@ _BY_PLUGIN_ID: dict[str, tuple[Literal["provider", "hosted_mcp"], str]] = {
     "404": ("provider", "notion"),
     "512": ("provider", "linear"),
     "47725205": ("provider", "salesforce"),
+    "72724863": ("provider", "salesforce"),  # Salesforce in Grok Bot
+    "77083000": ("provider", "google_ads"),  # Google Ads
+    "86150995": ("provider", "google_analytics"),  # Google Analytics
+    "88758609": ("provider", "google_search_console"),  # Google Search Console
+    "89009486": ("provider", "expensify"),  # Expensify
+    "94862534": ("provider", "dataverse"),  # Microsoft Dynamics 365 Sales
     "657": ("provider", "figma"),
     "49086599": ("provider", "x_official"),
     "49339689": ("provider", "hubspot"),
     "62459236": ("provider", "attio"),
     "48677658": ("provider", "github"),
     "11976": ("provider", "mixpanel"),
+    "86234694": ("provider", "mixpanel"),  # Mixpanel (20 Dec id)
     "48668144": ("provider", "agentmail"),
     "57302029": ("provider", "microsoft"),  # Outlook
     "57302028": ("provider", "microsoft"),  # OneDrive
@@ -68,19 +76,30 @@ _BY_PLUGIN_ID: dict[str, tuple[Literal["provider", "hosted_mcp"], str]] = {
     "51168001": ("hosted_mcp", "profound"),
     "649": ("hosted_mcp", "vercel"),
     "579": ("hosted_mcp", "sentry"),
+    "89181669": ("hosted_mcp", "mcp-mail"),  # Superhuman Mail
 }
 
 _BY_NAME: dict[str, tuple[Literal["provider", "hosted_mcp"], str]] = {
     "gmail": ("provider", "google"),
     "google calendar": ("provider", "google"),
+    "google docs": ("provider", "google"),
     "google drive": ("provider", "google"),
     "google sheets": ("provider", "google"),
     "google slides": ("provider", "google"),
+    "google ads": ("provider", "google_ads"),
+    "google analytics": ("provider", "google_analytics"),
+    "google search console": ("provider", "google_search_console"),
+    "expensify": ("provider", "expensify"),
+    "microsoft dynamics 365 sales": ("provider", "dataverse"),
+    "dynamics 365 sales": ("provider", "dataverse"),
     "slack": ("provider", "slack"),
     "notion": ("provider", "notion"),
     "notion-workspace": ("provider", "notion"),
     "linear": ("provider", "linear"),
     "salesforce": ("provider", "salesforce"),
+    "salesforce in grok bot": ("provider", "salesforce"),
+    "salesforce-headless-360": ("provider", "salesforce"),
+    "salesforce (custom)": ("provider", "salesforce"),
     "figma": ("provider", "figma"),
     "x": ("provider", "x_official"),
     "hubspot": ("provider", "hubspot"),
@@ -101,6 +120,7 @@ _BY_NAME: dict[str, tuple[Literal["provider", "hosted_mcp"], str]] = {
     "profound": ("hosted_mcp", "profound"),
     "vercel": ("hosted_mcp", "vercel"),
     "sentry": ("hosted_mcp", "sentry"),
+    "superhuman mail": ("hosted_mcp", "mcp-mail"),
 }
 
 

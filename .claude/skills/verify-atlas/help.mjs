@@ -55,6 +55,11 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   screenshot <path> [<role> <name>]   the main window -> evidence/<path>.png, scrolled to that element
   record start <path> | stop    a video of the main window -> evidence/<path>.gif and .mp4 (needs ffmpeg);
                                 for what pictures can't show: an animation, a timing, a flow
+  frames <video> [--count <n>] [--cols <n>] [--out <path>]   extract evenly spaced timestamped frames from
+                                a .mp4, .gif, or .webm into one contact-sheet PNG (<stem>-frames.png by
+                                default; needs ffmpeg/ffprobe) so you can inspect the clip visually
+  audio-check <audio>           inspect an audio file with ffprobe/ffmpeg (duration, channels, sample rate,
+                                mean/max dB, silent/clipped flags) as JSON
   publish <evidence file>...    upload a run's pictures and videos into this repo (refs/evidence/) and
                                 print the markdown for the PR's Before and after; any run. Where
                                 GitHub's API is refused (a cloud session), or with --upload, through

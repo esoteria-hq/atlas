@@ -3,6 +3,8 @@
 Status: accepted (2026-12-07). Amends
 `2026-11-02-atlas-makes-pictures-with-openais-image-model.md`. Amended by
 `2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md`: with nobody set up, a ChatGPT plan makes them.
+Amended by `2026-12-23-openrouter-connects-by-signing-in.md`: OpenRouter also connects without a key to
+copy, and Atlas draws while it has no credit.
 
 Atlas made pictures only with OpenAI's model, on the engine's `OPENAI_API_KEY`, and the picture
 tool was hidden without that key. On a self-hosted Atlas running on the user's Claude plan there

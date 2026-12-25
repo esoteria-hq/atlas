@@ -71,6 +71,13 @@ def own_app_return(public_url: str) -> str:
     return f"http://localhost{port}{PATH}"
 
 
+def needs_relay(public_url: str) -> bool:
+    """Whether a browser can't be sent back to `public_url` itself: plain http at another computer,
+    which only the app's sign-in relay on the user's own computer can stand in for."""
+    parts = urlsplit(public_url)
+    return parts.scheme == "http" and parts.hostname not in {"127.0.0.1", "::1", "localhost"}
+
+
 def loopback_return(public_url: str, loopback: str) -> str:
     """Where a sign-in through Esoteria's desktop app comes back: the engine's port on the
     `loopback` host its vendor takes from a desktop app, with no path, written exactly as Google's
@@ -625,6 +632,15 @@ EXPIRED = Page(
     400,
     "Sign-in link expired",
     "This link expired or was already used. Start again from Atlas.",
+    kind="error",
+    eyebrow="Not connected",
+    hint="You can close this tab.",
+)
+# A no on a page that sends back no state (OpenRouter's), where nothing says whose sign-in it was.
+DECLINED = Page(
+    200,
+    "Not connected",
+    "You said no, so nothing was connected. You can connect from Atlas any time.",
     kind="error",
     eyebrow="Not connected",
     hint="You can close this tab.",

@@ -9,7 +9,7 @@ from typing import Any
 
 from atlas.tools.sent_message import VOICE_CHANNEL_PREFIX
 
-MAX_SEND_TASK_CHARS = 2_000
+MAX_SEND_TASK_CHARS = 8_000
 VOICE_TASK_TOO_LONG = (
     f"The task was not sent: request exceeds {MAX_SEND_TASK_CHARS} characters. "
     "Reformulate it within the limit while preserving every constraint, especially prohibitions "
@@ -238,8 +238,13 @@ def format_relay_wake(call_id: str, request: str) -> str:
         "channel stays in text chat and the caller keeps waiting.\n"
         "On the voice channel, send 1 to 2 sentences of plain spoken text with the result "
         "(no markdown, lists, IDs, or file paths). Do not send acknowledgements or 'on it' "
-        "messages on the voice channel. If the user asked for a draft, card, code, or file, "
-        "deliver that to the chat with no channel and confirm briefly on the voice channel."
+        "messages on the voice channel.\n"
+        "When the request asks to post, write, or leave text, code, a file, or a draft in chat, "
+        "or whenever rich chat content (cards, links, images, tables, maps, or structured "
+        "details) would genuinely help the user even if the caller only asked for a brief "
+        "spoken answer, post it to the chat using SendToUser with no channel (or the right "
+        "card tool), unless the caller says not to post in chat, and confirm concisely on the "
+        "voice channel. Never say something is in the chat unless you posted it there."
     )
 
 

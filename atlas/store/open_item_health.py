@@ -495,6 +495,9 @@ def _update_health(
             "last_checked_at=excluded.last_checked_at,escalated_at=NULL,escalation_reason=''",
             (item_id, now, now),
         )
+        from atlas.store import open_item_stuck
+
+        open_item_stuck.release_for_item(database, item_id)
         return
     prev_checks = int(row[0]) if row else 0
     last_progress = float(row[1]) if row and row[1] is not None else None

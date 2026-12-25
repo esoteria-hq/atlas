@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Teammates run Atlas Code",
+      "sentence": "Teammates and Routines now launch live Atlas Code sessions with clickable chat cards, isolated worktrees, and draft pull requests."
+    },
+    {
+      "name": "Atlas Code cockpit",
+      "sentence": "Run parallel coding workspaces with interactive terminal tabs, image and PDF reading, custom tools, and live approval cards."
+    },
+    {
+      "name": "Pictures on any plan",
+      "sentence": "Create and click-to-edit pictures in Make on any AI plan, or connect OpenRouter in one click for generated photos."
+    },
+    {
+      "name": "Keep going at limits",
+      "sentence": "See remaining plan usage, keep context when switching AI programs, and switch or wait automatically when a limit hits."
+    },
+    {
+      "name": "Unified look and controls",
+      "sentence": "Choose models and reasoning effort for background work in Settings, across a refreshed app with consistent floating panels."
+    }
+  ],
+  "fixed": [
+    "Self-hosted Macs now reconnect reliably after reboot instead of getting stuck on Connecting to Atlas.",
+    "Morning briefs, Routines, and interrupted chats now resume cleanly after your Mac wakes from sleep.",
+    "Reading your main teammate chat now clears unread dots, Home updates, and proactive notifications right away.",
+    "Incoming emails and sender-filtered Routines are no longer lost when an account disconnects or a read fails.",
+    "Local dictation defaults to English without drifting languages, and hourly Mac checks no longer wake the Notes app."
+  ],
+  "more_fixes": 9
+}

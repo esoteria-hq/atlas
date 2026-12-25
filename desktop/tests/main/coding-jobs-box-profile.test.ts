@@ -251,6 +251,28 @@ describe("a coding job's box profile", () => {
       }
     }
   });
+
+  it("explicitly permits sysctl-read for Go and native runtimes without weakening isolation", () => {
+    const profile = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [`${home}/Library/Application Support/Atlas`, `${home}/.atlas`],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      wholeFolder: true,
+    });
+
+    expect(profile.split("\n")).toContain("(allow sysctl-read)");
+    expect(profile).not.toContain("(deny sysctl-read)");
+    expect(profile).not.toContain("(deny file-ioctl)");
+    expect(writesFile(profile)(`${folder}/main.go`)).toBe(true);
+    expect(writesFile(profile)(`${home}/Documents/outside.txt`)).toBe(false);
+    expect(readsFile(profile)(`${home}/.config/gh/hosts.yml`)).toBe(false);
+    expect(profile).toContain("(deny network-outbound (remote unix-socket))");
+  });
 });
 
 /**

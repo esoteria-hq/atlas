@@ -1,7 +1,12 @@
 // Teammate Details panel in Bento Cards layout: hero card, collapsible instructions,
 // interactive routine cards with always-visible Run now, and inline memory composer.
 import { useState } from "react";
-import type { RoutineView, TeammateMemoryKind, TeammateView } from "../../../contract/generated";
+import type {
+  RoutineView,
+  TeammateCodeSessionCard,
+  TeammateMemoryKind,
+  TeammateView,
+} from "../../../contract/generated";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRoutinesApi } from "../../api/engine-routines";
 import {
@@ -10,14 +15,17 @@ import {
   useDeleteTeammateMemory,
   useResetTeammate,
   useSetPrimaryTeammate,
+  useTeammateCodeSessions,
   useTeammateMemories,
   useTeammateRoutines,
   useUpdateTeammate,
   useWriteTeammateMemory,
 } from "../../api/teammates";
+import { CardProblem, CardStatePill } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { WorkingDots } from "../../components/working-dots";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -37,6 +45,11 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { howOften } from "../routines";
+import {
+  CodeSessionMeta,
+  TEAMMATE_CODE_PILL,
+  useStopTeammateCodeSession,
+} from "../cards/TeammateCodeCard";
 import { markOf, type TeammateMarkId } from "./teammate-marks";
 import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
 import { FIELD_LOOK } from "../../components/ui/field";
@@ -62,9 +75,12 @@ const errorText = (error: unknown, fallback: string) =>
 
 function profileSubtitle(teammate: TeammateView, activeRoutineCount: number): string {
   const routineLabel = `${activeRoutineCount} active ${activeRoutineCount === 1 ? "routine" : "routines"}`;
-  if (teammate.working) return `Working · ${routineLabel}`;
-  if (teammate.is_primary) return `Primary · ${routineLabel}`;
-  return routineLabel;
+  const codingCount = teammate.coding_count ?? 0;
+  const codingSuffix =
+    codingCount > 1 ? ` · Coding · ${codingCount}` : codingCount === 1 ? " · Coding" : "";
+  if (teammate.working) return `Working · ${routineLabel}${codingSuffix}`;
+  if (teammate.is_primary) return `Primary · ${routineLabel}${codingSuffix}`;
+  return `${routineLabel}${codingSuffix}`;
 }
 
 export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
@@ -83,6 +99,7 @@ export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
         onEditingChange={setEditing}
       />
       {!editing && <InstructionsCard teammate={teammate} onStartEdit={() => setEditing(true)} />}
+      <CodingSessionsCard teammate={teammate} />
       <RoutinesSection teammate={teammate} routines={routines ?? []} isPending={routinesPending} />
       <MemorySection teammate={teammate} />
     </div>
@@ -171,7 +188,7 @@ function ProfileSection({
           <TeammateAvatar
             color={editing ? mark : teammate.avatar_color}
             size="lg"
-            working={Boolean(teammate.working)}
+            working={Boolean(teammate.working) || (teammate.coding_count ?? 0) > 0}
           />
           <div className="min-w-0 flex-1">
             <div className="truncate text-body font-medium text-ink">{teammate.name}</div>
@@ -341,6 +358,82 @@ function InstructionsCard({
         </p>
       )}
     </section>
+  );
+}
+
+function CodingSessionsCard({ teammate }: { teammate: TeammateView }) {
+  const { data: sessions = [] } = useTeammateCodeSessions(teammate.id);
+  if (sessions.length === 0) return null;
+
+  return (
+    <section data-bento-card="coding-sessions" className={BENTO_CARD}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="label">Coding sessions · {sessions.length}</span>
+      </div>
+      <ul aria-label="Coding sessions" className="m-0 list-none p-0">
+        {sessions.map((item) => (
+          <CodingSessionRow key={item.code_session_id} item={item} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CodingSessionRow({ item }: { item: TeammateCodeSessionCard }) {
+  const navigator = useNavigator();
+  const stop = useStopTeammateCodeSession(item);
+  const working = item.state === "working";
+  const needsYou = item.state === "needs_you";
+  const canStop = working && Boolean(item.task_id);
+  const note = item.note?.trim() ?? "";
+  const openSession = () => navigator.go("session", { id: item.code_session_id });
+
+  return (
+    <li
+      data-coding-session-row={item.code_session_id}
+      aria-busy={stop.busy || undefined}
+      className="flex min-w-0 items-center gap-2 border-t border-hair-2 py-2.5 first:border-t-0 first:pt-0 last:pb-0"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-body font-medium text-ink">{item.title}</span>
+        <CodeSessionMeta repo={item.repo} branch={item.branch} deviceName={item.device_name} />
+        {note && (
+          <span title={note} className="truncate text-faint text-ink-2">
+            {note}
+          </span>
+        )}
+        {stop.problem && <CardProblem>{stop.problem}</CardProblem>}
+      </div>
+      <span
+        role="status"
+        data-working={working ? "" : undefined}
+        className="flex flex-none items-center gap-1.5"
+      >
+        {working && <WorkingDots />}
+        <CardStatePill state={TEAMMATE_CODE_PILL[item.state]} />
+      </span>
+      <div className="flex flex-none items-center gap-1">
+        {canStop && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={stop.busy}
+            onClick={() => void stop.press()}
+          >
+            {stop.busy ? "Stopping…" : "Stop"}
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant={needsYou ? "primary" : "quiet"}
+          onClick={openSession}
+        >
+          {needsYou ? "Review" : "Open"}
+        </Button>
+      </div>
+    </li>
   );
 }
 

@@ -386,12 +386,19 @@ def _resolve_route(
     session_id: str,
     code_session: CodeSession | None,
 ) -> _ResolvedRoute:
+    harness = code_session.harness if code_session is not None else None
     writer_model = effective_writer_model(
         runtime.connection,
         code_session.model_override if code_session is not None else None,
+        harness=harness,
     )
     configured = code_session.advisor_model if code_session is not None else None
-    resolved = resolve_advisor_target(runtime.connection, configured, writer_model=writer_model)
+    resolved = resolve_advisor_target(
+        runtime.connection,
+        configured,
+        writer_model=writer_model,
+        harness=harness,
+    )
     if not resolved.model:
         return _ResolvedRoute(
             runtime.fallback_transport,

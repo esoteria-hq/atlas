@@ -19,6 +19,7 @@ export function useAccountView() {
   return useQuery<AccountView | null>({
     queryKey: ACCOUNT_KEY,
     queryFn: () => window.atlas.account.get(),
+    staleTime: 30_000,
   });
 }
 

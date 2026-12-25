@@ -1,12 +1,56 @@
-"""Post-charge total check: parse the charged total from a confirmation page and flag any
-discrepancy against the amount the user approved."""
+"""Checkout verification and post-charge total check: verify the live checkout page's store,
+total, shipping address, and item prices before paying, and parse the charged total from a
+confirmation page afterwards."""
 
 import re
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, cast
+from urllib.parse import urlsplit
+
+from publicsuffixlist import PublicSuffixList
 
 from atlas.integrations import money
+from atlas.integrations.cloud_computer_checkout import (
+    HandedBackCause,
+    handed_back_explanation,
+)
 
 type Json = dict[str, Any]
+
+_PUBLIC_SUFFIXES = PublicSuffixList()
+_SHIPPING_LINE = re.compile(
+    r"(?:ship(?:ping)?\s+(?:to|address)|deliver(?:y)?\s+(?:to|address))\s*[:\-]?\s*(.+)",
+    re.IGNORECASE,
+)
+_ITEM_PRICE_LABEL = re.compile(
+    r"(?:item\s+price|unit\s+price)",
+    re.IGNORECASE,
+)
+_TOKEN = re.compile(r"[a-z0-9]+")
+_ADDRESS_STOPWORDS = frozenset(
+    {
+        "apt",
+        "ave",
+        "avenue",
+        "blvd",
+        "boulevard",
+        "dr",
+        "drive",
+        "fl",
+        "floor",
+        "ln",
+        "lane",
+        "rd",
+        "road",
+        "st",
+        "ste",
+        "street",
+        "suite",
+        "unit",
+        "us",
+        "usa",
+    }
+)
 
 _DOLLAR_CURRENCIES = frozenset({"USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN"})
 _PREFIX_SYMBOLS: dict[str, str] = {
@@ -131,6 +175,280 @@ _REFUND_NOTE = (
     "You can ask the merchant for a refund of the difference, cancel the order, or dispute "
     "the charge."
 )
+_CURRENCY_ALT = "|".join(sorted(_CURRENCIES))
+_INLINE_AMOUNT = re.compile(
+    r"(?P<neg>-[ \t]*)?"
+    r"(?:"
+    rf"\b(?P<lead_code>{_CURRENCY_ALT})[ \t]*(?P<lead_sym>{_SYM})?[ \t]*(?P<lead_num>\d[\d,.]*)"
+    rf"|(?P<sym>{_SYM})[ \t]*(?P<sym_num>\d[\d,.]*)(?:[ \t]+(?P<sym_trail>[A-Za-z]{{3}})\b)?"
+    r"|(?P<bare_num>\d[\d,.]*)[ \t]+(?P<trail_code>[A-Za-z]{3})\b"
+    r")"
+    r"(?![.,\d])"
+    rf"(?!(?:[ \t]*[-–][ \t]*(?:{_SYM}|\d)))",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class CheckoutCheckFailure:
+    """Why a live checkout verification handed control back to the user before paying."""
+
+    cause: HandedBackCause
+    detail: str
+    explanation: str
+
+    def problem(self, *, suffix: str = "Nothing was charged.") -> str:
+        text = self.detail.rstrip(".")
+        reason = f"{text}: {self.explanation}." if self.explanation not in text else f"{text}."
+        return f"{reason} {suffix}".strip()
+
+
+def store_domain(url: str) -> str:
+    """Normalize an http(s) URL to its store domain (`www.fellow.com` and `checkout.fellow.com`
+    both become `fellow.com`, while `shop-a.myshopify.com` keeps its shop subdomain). Empty string
+    when `url` has no http(s) host."""
+    written = url.strip()
+    if not written:
+        return ""
+    try:
+        parts = urlsplit(written)
+    except ValueError:
+        return ""
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return ""
+    host = parts.hostname.strip().lower().rstrip(".")
+    if not host:
+        return ""
+    registrable = _PUBLIC_SUFFIXES.privatesuffix(host)
+    return registrable or host.removeprefix("www.")
+
+
+def verify_checkout_page(
+    payload: Json,
+    *,
+    page_url: str,
+    snapshot: str,
+    title: str = "",
+    require_all: bool = False,
+) -> CheckoutCheckFailure | None:
+    """Verify the live checkout page's store, total, shipping address, and item prices against
+    `payload`. Returns the first `CheckoutCheckFailure` found, or None when clear."""
+    if failure := _check_store(payload, page_url):
+        return failure
+    if failure := _check_total(payload, snapshot, title, require_present=require_all):
+        return failure
+    if failure := _check_shipping_address(payload, snapshot, require_present=require_all):
+        return failure
+    if failure := _check_item_prices(payload, snapshot, require_present=require_all):
+        return failure
+    return None
+
+
+def _failure(cause: HandedBackCause, detail: str) -> CheckoutCheckFailure:
+    return CheckoutCheckFailure(
+        cause=cause, detail=detail, explanation=handed_back_explanation(cause)
+    )
+
+
+def _check_store(payload: Json, page_url: str) -> CheckoutCheckFailure | None:
+    page_domain = store_domain(page_url)
+    if not page_domain:
+        return None
+    expected: list[str] = []
+    merchant_domain = store_domain(str(payload.get("merchant_url") or ""))
+    if merchant_domain:
+        expected.append(merchant_domain)
+    checkout = payload.get("checkout")
+    if isinstance(checkout, dict):
+        checkout_domain = store_domain(str(cast(Json, checkout).get("url") or ""))
+        if checkout_domain and checkout_domain not in expected:
+            expected.append(checkout_domain)
+    if not expected or page_domain in expected:
+        return None
+    return _failure(
+        "store",
+        f"Checkout page is on {page_domain}, not {expected[0]}",
+    )
+
+
+def _check_total(
+    payload: Json, snapshot: str, title: str, *, require_present: bool
+) -> CheckoutCheckFailure | None:
+    approved = cast(Json, payload["amount"])
+    approved_currency = str(approved["currency"]).upper()
+    approved_minor = int(approved["amount_minor"])
+    live = charged_total(snapshot, default_currency=approved_currency)
+    if live is None and title:
+        live = charged_total(title, default_currency=approved_currency)
+    if live is None:
+        if require_present:
+            return _failure("checkout_total", "Checkout total is not visible on the page")
+        return None
+    live_currency = str(live["currency"]).upper()
+    live_minor = int(live["amount_minor"])
+    if live_currency != approved_currency:
+        return _failure(
+            "checkout_total",
+            f"Checkout currency changed from {approved_currency} to {live_currency} "
+            f"({live['display']})",
+        )
+    if live_minor > approved_minor:
+        return _failure(
+            "checkout_total",
+            f"Checkout total rose from {approved['display']} to {live['display']} before payment",
+        )
+    return None
+
+
+def _check_shipping_address(
+    payload: Json, snapshot: str, *, require_present: bool
+) -> CheckoutCheckFailure | None:
+    expected = str(payload.get("ship_to") or "").strip()
+    if not expected:
+        return None
+    shown_lines = [match.group(1).strip() for match in _SHIPPING_LINE.finditer(snapshot)]
+    if not shown_lines:
+        if require_present:
+            return _failure(
+                "checkout_address",
+                f"Shipping address for {expected} is not shown on the checkout page",
+            )
+        return None
+    combined = " ".join(shown_lines)
+    if not _address_matches(expected, combined):
+        return _failure(
+            "checkout_address",
+            f"Checkout shipping address didn't match {expected}",
+        )
+    return None
+
+
+def _address_matches(expected: str, shown: str) -> bool:
+    expected_tokens = _address_tokens(expected)
+    if not expected_tokens:
+        return True
+    shown_tokens = _address_tokens(shown)
+    if not shown_tokens:
+        return False
+    expected_numbers = {tok for tok in expected_tokens if any(ch.isdigit() for ch in tok)}
+    if expected_numbers and not expected_numbers.issubset(shown_tokens):
+        return False
+    overlap = len(expected_tokens & shown_tokens)
+    return overlap >= min(2, len(expected_tokens))
+
+
+def _address_tokens(text: str) -> set[str]:
+    return {
+        token
+        for token in _TOKEN.findall(text.casefold())
+        if len(token) >= 2 and token not in _ADDRESS_STOPWORDS
+    }
+
+
+def _check_item_prices(
+    payload: Json, snapshot: str, *, require_present: bool
+) -> CheckoutCheckFailure | None:
+    raw_items = payload.get("line_items")
+    if not isinstance(raw_items, list):
+        return None
+    approved_amount = cast(Json, payload["amount"])
+    default_currency = str(approved_amount["currency"]).upper()
+    allowed = _CURRENCIES | {default_currency}
+    lines = snapshot.splitlines()
+    for raw in cast(list[object], raw_items):
+        if not isinstance(raw, dict):
+            continue
+        item = cast(Json, raw)
+        name = str(item.get("name") or "").strip()
+        unit = item.get("unit_amount")
+        if not name or not isinstance(unit, dict):
+            continue
+        unit_obj = cast(Json, unit)
+        unit_currency = str(unit_obj["currency"]).upper()
+        unit_minor = int(unit_obj["amount_minor"])
+        live_price = _item_price_on_page(lines, name, unit_currency, allowed)
+        if live_price is None:
+            if require_present:
+                return _failure(
+                    "checkout_item",
+                    f"Item price for {name} is not visible on the checkout page",
+                )
+            continue
+        live_currency = str(live_price["currency"]).upper()
+        live_minor = int(live_price["amount_minor"])
+        if live_currency != unit_currency:
+            return _failure(
+                "checkout_item",
+                f"Item currency for {name} changed from {unit_currency} to {live_currency}",
+            )
+        if live_minor > unit_minor:
+            return _failure(
+                "checkout_item",
+                f"Item price for {name} rose from {unit_obj['display']} to {live_price['display']}",
+            )
+    return None
+
+
+def _item_price_on_page(
+    lines: list[str], item_name: str, default_currency: str, allowed: frozenset[str]
+) -> Json | None:
+    needle = item_name.casefold()
+    for index, line in enumerate(lines):
+        if needle not in line.casefold() and not _ITEM_PRICE_LABEL.search(line):
+            continue
+        candidates = _inline_amounts(line, default_currency, allowed)
+        if not candidates and index + 1 < len(lines) and needle in line.casefold():
+            next_line = lines[index + 1]
+            if not _STANDALONE_TOTAL.search(next_line) and not _EXPLICIT_LABEL.search(next_line):
+                candidates = _inline_amounts(next_line, default_currency, allowed)
+        if candidates:
+            return candidates[-1]
+    return None
+
+
+def _inline_amounts(text: str, default_currency: str, allowed: frozenset[str]) -> list[Json]:
+    parsed: list[Json] = []
+    for match in _INLINE_AMOUNT.finditer(text):
+        amount = _parse_inline_match(match, default_currency, allowed)
+        if amount is not None:
+            parsed.append(amount)
+    return parsed
+
+
+def _parse_inline_match(
+    match: re.Match[str], default_currency: str, allowed: frozenset[str]
+) -> Json | None:
+    raw_number = match.group("lead_num") or match.group("sym_num") or match.group("bare_num")
+    if match.group("neg") or not raw_number:
+        return None
+    currency: str | None = None
+    for group in ("lead_code", "sym_trail", "trail_code"):
+        raw = match.group(group)
+        if raw and raw.upper() in allowed:
+            currency = raw.upper()
+            break
+    if currency is None:
+        if match.group("lead_code") or match.group("trail_code"):
+            return None
+        symbol = match.group("lead_sym") or match.group("sym")
+        if not symbol:
+            return None
+        currency = (
+            default_currency
+            if symbol == "$" and default_currency in _DOLLAR_CURRENCIES
+            else ("USD" if symbol == "$" else _PREFIX_SYMBOLS.get(symbol.upper()))
+        )
+    checked = _NUMBER.fullmatch(raw_number) if currency else None
+    if (
+        checked is None
+        or currency is None
+        or len(checked.group("frac") or "") > _decimals(currency)
+    ):
+        return None
+    try:
+        return money.from_major(raw_number.replace(",", ""), currency)
+    except ArithmeticError:
+        return None
 
 
 def charged_total(text: str, *, default_currency: str) -> Json | None:

@@ -3,16 +3,24 @@
 import asyncio
 import logging
 import sqlite3
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
 from atlas import config
+from atlas.api.write_up_visual_rules import (
+    SCREEN_VISUAL_RULES,
+    format_visual_inventory,
+    reconcile_visual_summary,
+)
 from atlas.harness.agent import Clock
 from atlas.harness.openai_transport import ModelRequest, OutputSchema
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
-from atlas.store import meetings, write_ups
+from atlas.store import meeting_visuals, meetings, write_ups
 from atlas.store.db import transaction
+from atlas.store.meeting_visuals import MeetingVisual
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
 from atlas.store.write_ups import Promise, Risk, Unbacked, Unread, WriteUpParts
@@ -149,10 +157,18 @@ class WriteUpReader:
         answer fails, to be read again later while it has tries left."""
         now = self._clock().timestamp()
         meeting = meetings.meeting(self._database, unread.meeting_id) or {}
+        record = meetings.latest_recording(self._database, unread.meeting_id)
+        recording_id = str(record["id"]) if record else None
+        frames = (
+            meeting_visuals.of_recording(self._database, recording_id)
+            if recording_id is not None
+            else []
+        )
+        instructions = f"{INSTRUCTIONS}\n\n{SCREEN_VISUAL_RULES}" if frames else INSTRUCTIONS
         try:
             request = ModelRequest(
-                INSTRUCTIONS,
-                [Message("user", _message(meeting, unread))],
+                instructions,
+                [Message("user", _message(meeting, unread, frames))],
                 self._model.effort,
                 _ANSWER_TOKENS,
                 output=FORMAT,
@@ -170,8 +186,15 @@ class WriteUpReader:
                 now=now,
             )
             parts = checked(unread, parsed(reply.text))
+            kept_captions: dict[str, str] = {}
+            if frames:
+                cleaned_summary, kept = reconcile_visual_summary(parts.summary, frames)
+                parts = replace(parts, summary=cleaned_summary)
+                kept_captions = {visual.tag: visual.caption for visual in kept}
             with transaction(self._database):
                 write_ups.keep(self._database, unread.meeting_id, parts, now=now)
+                if recording_id is not None and frames:
+                    meeting_visuals.mark_kept(self._database, recording_id, kept_captions)
         except Exception:
             logger.exception("reading a write-up into parts failed")
             failed = write_ups.tries(self._database, unread.write_up_id)
@@ -257,7 +280,7 @@ def _risks(answer: object, said: str) -> list[Risk]:
     return risks
 
 
-def _message(meeting: dict[str, Any], unread: Unread) -> str:
+def _message(meeting: dict[str, Any], unread: Unread, frames: Sequence[MeetingVisual] = ()) -> str:
     zone = config.rep_timezone()
     start = meeting.get("start")
     day = (
@@ -270,6 +293,16 @@ def _message(meeting: dict[str, Any], unread: Unread) -> str:
         for turn in unread.transcript
     )
     turns = whole[:_TRANSCRIPT_CHARS]
+    visual_section = (
+        [
+            "Captured shared-screen frames available to tag:",
+            "<<<SCREEN_FRAMES",
+            format_visual_inventory(frames),
+            "SCREEN_FRAMES>>>",
+        ]
+        if frames
+        else []
+    )
     return "\n".join(
         [
             f"The meeting: {meeting.get('title', 'A meeting')}, on {day}.",
@@ -282,6 +315,7 @@ def _message(meeting: dict[str, Any], unread: Unread) -> str:
             "<<<TRANSCRIPT",
             turns,
             "TRANSCRIPT>>>",
+            *visual_section,
         ]
     )
 

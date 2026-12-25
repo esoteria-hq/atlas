@@ -50,7 +50,8 @@ llm:
   effort:
     run: high # chat
     compose: low # Compose over the user's screen or Atlas window
-    background_run: high # rounds, wake-ups, routines, tidy-up, card valuation and Rolodex readings
+    background_run: medium # rounds, wake-ups, routines, tidy-up, card valuation and Rolodex readings
+    subagent_run: medium # non-clone worker subagents
     compression_summary: high
     memory_upkeep: low # the hourly memory upkeep, and learning the user's voice
     title: none
@@ -60,9 +61,20 @@ llm:
     reading: low # reading a routine sentence, a Compose app act, a draft revision, a request's scope
     models:
       # Its medium would be high, which made its picture looks cost six times Luna's in the
-      # 2026-10-24 side-by-side.
+      # 2026-10-24 side-by-side; background runs and subagents step down to low for the same reason.
       deepseek-flash:
         vision: low
+        background_run: low
+        subagent_run: low
+      kimi-k3.1-pro:
+        background_run: low
+        subagent_run: low
+      kimi-k3.1-pro-highspeed:
+        background_run: low
+        subagent_run: low
+      kimi-k3:
+        background_run: low
+        subagent_run: low
   # A session is compressed before a request that would carry this many input tokens, per model
   # (docs/adr/2026-10-09-compression-rewrites-a-session-in-place.md). Past 272K gpt-6-luna bills
   # the whole request at 2x input and 1.5x output, and its recall drops past 512K. DeepSeek V4.1

@@ -1,7 +1,9 @@
 // Tool steps in a chat: never shown, live or when a session is reopened
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { CodeReadGroup, READ_TOOLS } from "../../src/renderer/app/session/CodeStepCards";
+import type { ToolStep } from "../../src/renderer/store/chat";
 import { FakeEngine } from "./fake-engine";
 import { sessionLog, engineDoes, openSessionPage, openTeammateSession } from "./open-session";
 
@@ -91,5 +93,49 @@ describe("tool steps", () => {
     expect(log.queryByText(/Failed:/)).not.toBeInTheDocument();
     expect(log.queryByText(/No entry matched/)).not.toBeInTheDocument();
     expect(atlasMessages()).toEqual(["I had nothing saved about your quota."]);
+  });
+
+  it("groups CodeSymbols steps inside CodeReadGroup with target chips and match counts", () => {
+    expect(READ_TOOLS.has("CodeSymbols")).toBe(true);
+    const steps: ToolStep[] = [
+      {
+        kind: "tool",
+        callId: "sym-1",
+        name: "CodeSymbols",
+        arguments: { action: "outline", path: "atlas/tools/code_symbols.py" },
+        doing: "Reading outline of atlas/tools/code_symbols.py",
+        did: "Read outline of atlas/tools/code_symbols.py",
+        state: "done",
+        summary: "",
+        waiting: null,
+        at: null,
+        infoCards: [],
+        detail: { kind: "search", match_count: 12 },
+      },
+      {
+        kind: "tool",
+        callId: "sym-2",
+        name: "CodeSymbols",
+        arguments: { action: "find", query: "SymbolInfo", path: "atlas/tools" },
+        doing: "Finding symbol SymbolInfo",
+        did: "Found symbol SymbolInfo",
+        state: "done",
+        summary: "",
+        waiting: null,
+        at: null,
+        infoCards: [],
+        detail: { kind: "search", match_count: 1 },
+      },
+    ];
+
+    const { container } = render(<CodeReadGroup steps={steps} />);
+    const group = container.querySelector<HTMLDetailsElement>("[data-code-reads]");
+    expect(group).not.toBeNull();
+    expect(group?.querySelector("summary")).toHaveTextContent("Searched workspace (2 steps)");
+    expect(within(group as HTMLElement).getByText("code_symbols.py")).toBeInTheDocument();
+    expect(within(group as HTMLElement).getAllByText("SymbolInfo")).toHaveLength(2);
+    expect(within(group as HTMLElement).getByText("12 matches")).toBeInTheDocument();
+    expect(within(group as HTMLElement).getByText("1 match")).toBeInTheDocument();
+    expect(within(group as HTMLElement).getByText("in atlas/tools")).toBeInTheDocument();
   });
 });

@@ -17,14 +17,23 @@ from typing import Any, Literal, Required, TypedDict, Unpack
 import numpy as np
 
 from atlas import config_embeddings, local_embeddings
-from atlas.embedding_models import LocalEmbeddingModel
+from atlas.embedding_models import CloudEmbeddingModel, LocalEmbeddingModel, choice
 from atlas.store import open_items
 from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
 
 type Embedder = Callable[[list[str], bool], np.ndarray[Any, Any]]
+type CloudEmbedderResolver = Callable[[CloudEmbeddingModel], Embedder | None]
 type MatchKind = Literal["hybrid", "semantic", "lexical"]
+
+_cloud_embedder: list[CloudEmbedderResolver | None] = [None]
+
+
+def register_cloud_embedder(resolver: CloudEmbedderResolver | None) -> None:
+    """Register the sync cloud-embedding resolver used when a `CloudEmbeddingModel` is active."""
+    _cloud_embedder[0] = resolver
+
 
 _RRF_K = 60
 _MAX_EMBED_CHARS = 2000
@@ -148,7 +157,9 @@ def _resolve_embedder(
     embedder: Embedder | None, model_name: str | None
 ) -> tuple[str, float, Embedder] | None:
     if embedder is not None:
-        return (model_name or "custom", _CUSTOM_FLOOR, embedder)
+        known = choice(model_name) if model_name else None
+        floor = known.floor if known is not None else _CUSTOM_FLOOR
+        return (model_name or "custom", floor, embedder)
     active = config_embeddings.active_embedding_model()
     if isinstance(active, LocalEmbeddingModel):
         return (
@@ -156,6 +167,12 @@ def _resolve_embedder(
             active.floor,
             lambda texts, is_query: local_embeddings.embed_local(active, texts, is_query=is_query),
         )
+    if (
+        isinstance(active, CloudEmbeddingModel)
+        and (resolver := _cloud_embedder[0]) is not None
+        and (fn := resolver(active)) is not None
+    ):
+        return (active.id, active.floor, fn)
     return None
 
 

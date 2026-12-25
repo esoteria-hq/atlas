@@ -526,3 +526,122 @@ def test_eager_bringing_relaxes_default_category_cooldowns_while_keeping_topic_s
             now=(clock.now + timedelta(hours=1)).timestamp(),
         )
         assert "Throttled categories" not in opening.text
+
+
+def test_balanced_default_config_throttles_declined_and_unanswered_categories_for_two_days(
+    rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(notifications, "SETTLE", 0.0)
+    paths.config_file().write_text("timezone: America/New_York\n")
+    clock.now = _at_ny(5, 10, 0).astimezone(UTC)
+
+    declined_id, _ = _unasked_card(clock.now, "DeepSeek top-up is unconfirmed", with_approval=True)
+    assert rpc.call("execution.attention", {"task_id": declined_id, "action": "dismiss"})[
+        "accepted"
+    ]
+
+    with closing(connect()) as database:
+        policy = attention_budget.policy_from_config()
+        assert policy.unanswered_cooldown_days == 2
+        assert policy.declined_cooldown_days == 2
+
+        day_one = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing-topic",
+            category="billing",
+            now=(clock.now + timedelta(days=1, hours=1)).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not day_one.allow and day_one.reason == "category_cooldown"
+
+        after_two_days = attention_budget.check_offer(
+            database,
+            topic_key="topic:other-billing-topic",
+            category="billing",
+            now=(clock.now + timedelta(days=2, hours=1)).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert after_two_days.allow and after_two_days.reason == "allowed"
+
+        same_topic = attention_budget.check_offer(
+            database,
+            topic_key="topic:deepseek-top-up-is-unconfirmed",
+            category="billing",
+            now=(clock.now + timedelta(days=5)).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not same_topic.allow and same_topic.reason == "topic_declined"
+
+    ci_id, _ = _unasked_card(
+        clock.now,
+        "GitHub CI lint failure on PR #500",
+        waiting_question="Fix lint?",
+    )
+    with closing(connect()) as database:
+        notifications.tell(database, ci_id, "question", clock().timestamp())
+        claimed = notifications.claim(database, "mac", None, clock().timestamp())
+        assert [str(n["task_id"]) for n in claimed] == [ci_id]
+        card_seen.mark(database, [(ci_id, "atlas")], now=clock().timestamp() + 60)
+
+        policy = attention_budget.policy_from_config()
+        throttled = attention_budget.check_offer(
+            database,
+            topic_key="topic:pr-501-lint",
+            category="ci_notifications",
+            now=(clock.now + timedelta(hours=25)).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not throttled.allow and throttled.reason == "category_cooldown"
+
+        cleared = attention_budget.check_offer(
+            database,
+            topic_key="topic:pr-501-lint",
+            category="ci_notifications",
+            now=(clock.now + timedelta(hours=48)).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert cleared.allow and cleared.reason == "allowed"
+
+
+def test_strict_mode_without_explicit_cooldown_overrides_keeps_seven_day_brake() -> None:
+    paths.config_file().write_text(
+        "timezone: America/New_York\nproactivity:\n  attention:\n    strict: true\n"
+    )
+    policy = attention_budget.policy_from_config()
+    assert policy.cooldown_scope == "global"
+    assert policy.unanswered_cooldown_days == 7
+    assert policy.declined_cooldown_days == 7
+
+    declined_at = _at_ny(5, 10, 0).timestamp()
+    with closing(connect()) as database:
+        attention_budget.mark_declined(
+            database,
+            "task-strict-default",
+            now=declined_at,
+            suppress_topic=True,
+            topic_key="topic:strict-check",
+            topic_label="Strict check",
+        )
+        day_three = attention_budget.check_offer(
+            database,
+            topic_key="topic:unrelated-check",
+            now=_at_ny(8, 11, 0).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not day_three.allow and day_three.reason == "declined_cooldown"
+        assert day_three.next_allowed_at == declined_at + 7 * 86400.0
+
+        day_seven = attention_budget.check_offer(
+            database,
+            topic_key="topic:unrelated-check",
+            now=_at_ny(12, 10, 0).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert day_seven.allow and day_seven.reason == "allowed"

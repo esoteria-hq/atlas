@@ -3454,11 +3454,11 @@ export interface CodeDeviceCreateNodeCommandResult {
 }
 
 // atlas.api.contracts.code_import: WebSocket contracts for importing MCP servers, skills, and
-// recent chats from Claude Code and Codex (`code_import.scan`, `code_import.apply`).
+// recent chats from Claude Code, Codex, and Antigravity (`code_import.scan`, `code_import.apply`).
 
-export type CodeImportSource = "claude" | "codex";
+export type CodeImportSource = "claude" | "codex" | "antigravity";
 
-export type CodeImportSourceFilter = "all" | "claude" | "codex";
+export type CodeImportSourceFilter = "all" | "claude" | "codex" | "antigravity";
 
 export type CodeImportMcpTransport = "http" | "stdio";
 
@@ -3486,18 +3486,20 @@ export interface CodeImportSkillItem {
   already_imported?: boolean;
 }
 
-/** One recent coding chat discovered in Claude Code or Codex session logs. */
+/** One recent coding chat discovered in Claude Code, Codex, or Antigravity session logs. */
 export interface CodeImportChatItem {
   id: string;
   source: CodeImportSource;
   title: string;
   workspace_root?: string;
   message_count: number;
+  total_message_count?: number | null;
+  trimmed?: boolean;
   updated_at: number;
   already_imported?: boolean;
 }
 
-/** Scan local Claude Code and Codex configurations for importable items. */
+/** Scan local Claude Code, Codex, and Antigravity configurations for importable items. */
 export interface CodeImportScanParams {
   workspace_root?: string | null;
   source?: CodeImportSourceFilter;
@@ -3519,6 +3521,7 @@ export interface CodeImportApplyParams {
   skill_ids?: string[];
   chat_ids?: string[];
   import_all?: boolean;
+  preserve_harness?: boolean | null;
 }
 
 /** Per-category counts for imported or skipped items. */
@@ -3541,6 +3544,159 @@ export interface CodeImportApplyResult {
   skipped: CodeImportCounts;
   errors?: CodeImportErrorItem[];
   imported_session_ids?: string[];
+}
+
+// atlas.api.contracts.code_pr: WebSocket contracts for Atlas Code pull request, CI checks, and
+// review threads (`code_pr.*`).
+
+export type CodePrStatusKind =
+  "ok" | "no_pr" | "gh_missing" | "gh_auth_required" | "not_git_repo" | "unavailable";
+
+export type CodePrState = "open" | "draft" | "merged" | "closed";
+
+export type CodePrCheckBucket = "pass" | "fail" | "pending" | "neutral";
+
+export type CodePrMergeMethod = "squash" | "merge" | "rebase";
+
+/** One CI check run or commit status on the current pull request. */
+export interface CodePrCheckRun {
+  name: string;
+  state: CodePrCheckBucket;
+  conclusion: string;
+  workflow?: string;
+  details_url?: string | null;
+  failed_log?: string | null;
+}
+
+/** One comment inside a pull request review thread. */
+export interface CodePrReviewComment {
+  id: string;
+  author: string;
+  body: string;
+  created_at: string;
+  url?: string | null;
+}
+
+/** One inline review thread on a pull request file and line. */
+export interface CodePrReviewThread {
+  id: string;
+  path: string;
+  line?: number | null;
+  original_line?: number | null;
+  is_resolved?: boolean;
+  is_outdated?: boolean;
+  comments?: CodePrReviewComment[];
+}
+
+/** Current branch pull request metadata from GitHub. */
+export interface CodePrInfo {
+  number: number;
+  title: string;
+  body: string;
+  state: CodePrState;
+  is_draft: boolean;
+  url: string;
+  head_branch: string;
+  base_branch: string;
+  mergeable?: string | null;
+  review_decision?: string | null;
+}
+
+/** Read current branch pull request metadata, CI checks, and review threads. */
+export interface CodePrStatusParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  include_logs?: boolean;
+}
+
+/** Pull request status for the current branch, degrading cleanly when gh or a PR is absent. */
+export interface CodePrStatusResult {
+  status: CodePrStatusKind;
+  branch: string;
+  default_base_branch: string;
+  repo: string;
+  checks: CodePrCheckRun[];
+  threads: CodePrReviewThread[];
+  detail?: string | null;
+  pr?: CodePrInfo | null;
+}
+
+/** Push the current branch if needed and open a pull request on GitHub. */
+export interface CodePrCreateParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  title: string;
+  body?: string;
+  base_branch?: string | null;
+  draft?: boolean;
+}
+
+/** Outcome of creating a pull request for the current branch. */
+export interface CodePrCreateResult {
+  ok: boolean;
+  summary: string;
+  number?: number | null;
+  url?: string | null;
+  branch?: string | null;
+}
+
+/** Post a reply to a pull request review thread, optionally resolving it. */
+export interface CodePrReplyParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  thread_id: string;
+  body: string;
+  resolve?: boolean;
+}
+
+/** Outcome of replying to a pull request review thread. */
+export interface CodePrReplyResult {
+  ok: boolean;
+  thread_id: string;
+  is_resolved: boolean;
+  summary: string;
+  comment_id?: string | null;
+  comment_url?: string | null;
+}
+
+/** Resolve or unresolve a pull request review thread via GitHub GraphQL. */
+export interface CodePrResolveThreadParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  thread_id: string;
+  resolved?: boolean;
+}
+
+/** Outcome of toggling resolution on a pull request review thread. */
+export interface CodePrResolveThreadResult {
+  ok: boolean;
+  thread_id: string;
+  is_resolved: boolean;
+  summary: string;
+}
+
+/** Merge the current branch's open pull request on GitHub. */
+export interface CodePrMergeParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  method?: CodePrMergeMethod;
+  delete_branch?: boolean;
+}
+
+/** Outcome of merging the current pull request. */
+export interface CodePrMergeResult {
+  ok: boolean;
+  method: CodePrMergeMethod;
+  summary: string;
 }
 
 // atlas.api.contracts.code_remote_ops: Remote-parity Atlas Code device methods over WS /device:
@@ -3628,13 +3784,88 @@ export interface CodeWorktreeFinalizeResult {
   summary: string;
 }
 
+export type CodeExternalHarnessKind = "claude_code" | "codex" | "pi" | "acp";
+
+export type CodeExternalApprovalMode = "plan" | "ask" | "auto";
+
+/**
+ * Start an external coding harness subprocess (`claude_code`, `codex`, `pi`, or ACP) inside
+ * a remote workspace.
+ */
+export interface CodeExternalStartParams {
+  workspace: string;
+  harness_id: string;
+  harness_name: string;
+  kind: CodeExternalHarnessKind;
+  command: string;
+  args?: string[];
+  prompt: string;
+  approval_mode: CodeExternalApprovalMode;
+  model_override?: string | null;
+  default_model?: string | null;
+  external_session_id?: string | null;
+}
+
+/** Handle for a running external coding harness turn on a remote device. */
+export interface CodeExternalStartResult {
+  job_id: string;
+  running: boolean;
+}
+
+/** Long-poll new stdout/stderr lines from a running remote external coding harness job. */
+export interface CodeExternalPollParams {
+  job_id: string;
+  cursor?: number;
+  seconds?: number;
+}
+
+/** Batch of newly emitted protocol lines and liveness state for a remote external job. */
+export interface CodeExternalPollResult {
+  job_id: string;
+  lines?: string[];
+  next_cursor?: number;
+  running?: boolean;
+  exit_code?: number | null;
+}
+
+/** Write JSON-RPC or RPC lines to a running remote external coding harness's stdin. */
+export interface CodeExternalStdinParams {
+  job_id: string;
+  lines?: string[];
+  close_stdin?: boolean;
+}
+
+/** Confirmation of lines written to a remote external coding harness's stdin. */
+export interface CodeExternalStdinResult {
+  job_id: string;
+  written?: number;
+  running?: boolean;
+}
+
+/** Cancel and terminate a remote external coding harness job and its process group. */
+export interface CodeExternalStopParams {
+  job_id: string;
+  cancel_lines?: string[];
+}
+
+/** Outcome of stopping a remote external coding harness job. */
+export interface CodeExternalStopResult {
+  job_id: string;
+  stopped: boolean;
+  exit_code?: number | null;
+}
+
 export type CodeRemoteParityMethod =
   | "code.checkpoint_snapshot"
   | "code.checkpoint_restore"
   | "code.diff_snapshot"
   | "code.archive_segment"
   | "code.worktree_create"
-  | "code.worktree_finalize";
+  | "code.worktree_finalize"
+  | "code.external_start"
+  | "code.external_poll"
+  | "code.external_stdin"
+  | "code.external_stop";
 
 export type CodeRemoteParityParams =
   | CodeCheckpointSnapshotParams
@@ -3642,7 +3873,11 @@ export type CodeRemoteParityParams =
   | CodeDiffSnapshotParams
   | CodeArchiveSegmentParams
   | CodeWorktreeCreateParams
-  | CodeWorktreeFinalizeParams;
+  | CodeWorktreeFinalizeParams
+  | CodeExternalStartParams
+  | CodeExternalPollParams
+  | CodeExternalStdinParams
+  | CodeExternalStopParams;
 
 export type CodeRemoteParityResult =
   | CodeCheckpointSnapshotResult
@@ -3650,7 +3885,11 @@ export type CodeRemoteParityResult =
   | CodeDiffSnapshotResult
   | CodeArchiveSegmentResult
   | CodeWorktreeCreateResult
-  | CodeWorktreeFinalizeResult;
+  | CodeWorktreeFinalizeResult
+  | CodeExternalStartResult
+  | CodeExternalPollResult
+  | CodeExternalStdinResult
+  | CodeExternalStopResult;
 
 // atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
 // and git workspace operations (`code_git.*`).
@@ -3664,9 +3903,24 @@ export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
 export type CodeHarnessKind = "atlas" | "claude_code" | "codex" | "pi" | "acp";
 
 export type CodeModelSource =
-  "subscription_claude" | "subscription_chatgpt" | "saved_key" | "api_key" | "profile_default";
+  | "subscription_claude"
+  | "subscription_chatgpt"
+  | "subscription_gemini"
+  | "saved_key"
+  | "api_key"
+  | "profile_default";
 
 export type CodeModelFamily = "claude" | "openai" | "gemini" | "deepseek" | "kimi" | "other";
+
+export type CodeSubscriptionPlan = "claude" | "chatgpt" | "gemini";
+
+export type CodeSubscriptionRole = "primary" | "backup" | "program";
+
+/** The persistent Teammate that launched an Atlas Code session. */
+export interface CodeSessionTeammate {
+  id: string;
+  name: string;
+}
 
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
@@ -3688,6 +3942,7 @@ export interface CodeSessionView {
   last_activity_at?: number | null;
   harness?: string;
   external_session_id?: string | null;
+  teammate?: CodeSessionTeammate | null;
 }
 
 /** Create a new Atlas Code session or attach an existing `session_id` to a workspace. */
@@ -3702,6 +3957,8 @@ export interface CodeSessionCreateParams {
   model_override?: string | null;
   step_budget?: number;
   harness?: string;
+  create_worktree?: boolean;
+  worktree_name?: string | null;
 }
 
 /** The created or attached Atlas Code session and its live event epoch. */
@@ -3979,13 +4236,29 @@ export interface CodeSessionModelsParams {
   session_id?: string | null;
 }
 
-/** Selectable writer and reviewer models plus the active default and suggested Fusion critic. */
+/** One connected or locally available $0 subscription plan and its Atlas Code capabilities. */
+export interface CodeSubscriptionCapability {
+  name: CodeSubscriptionPlan;
+  role: CodeSubscriptionRole;
+  cli_available: boolean;
+  native_harness: boolean;
+  external_harness: string;
+  cooling_down?: boolean;
+  resets_at?: number | null;
+  active_fallback?: CodeSubscriptionPlan | null;
+}
+
+/**
+ * Selectable writer and reviewer models plus the active default, suggested Fusion critic,
+ * and connected subscription capabilities.
+ */
 export interface CodeSessionModelsResult {
   default_model: string;
   default_label: string;
   default_source_label: string;
   suggested_advisor_model: string;
   models?: CodeModelChoice[];
+  subscriptions?: CodeSubscriptionCapability[];
 }
 
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
@@ -5682,6 +5955,7 @@ export type KeyProvider =
   | "snowflake"
   | "shopify"
   | "google_analytics"
+  | "google_search_console"
   | "google_ads"
   | "meta_ads"
   | "square"
@@ -8348,6 +8622,8 @@ export interface FinancialEntry {
 // atlas.api.contracts.github: Selected GitHub repository access exposed without reusable
 // credentials.
 
+export type GitHubPrState = "open" | "draft" | "merged" | "closed";
+
 export interface GitHubConnectionParams {
   connection_id: string;
 }
@@ -8372,6 +8648,33 @@ export interface GitHubSelectParams {
 
 export interface GitHubSelectResult {
   accepted: boolean;
+}
+
+/** A GitHub pull request to preview in chat. */
+export interface GitHubPrPreviewParams {
+  owner: string;
+  repo: string;
+  number: number;
+}
+
+/** Read-only pull request metadata shown on a chat PR card. */
+export interface GitHubPrPreview {
+  owner: string;
+  repo: string;
+  number: number;
+  title: string;
+  state: GitHubPrState;
+  author: string;
+  head_branch: string;
+  base_branch: string;
+  additions: number;
+  deletions: number;
+  url: string;
+}
+
+/** Resolved pull request preview, or null when unauthenticated, offline, or unreachable. */
+export interface GitHubPrPreviewResult {
+  pr?: GitHubPrPreview | null;
 }
 
 // atlas.api.contracts.github_events: The answer to a GitHub App webhook delivery at the profile's
@@ -8475,35 +8778,64 @@ export interface Health {
 
 // atlas.api.contracts.image: Settings › Image on the wire: the providers Atlas can make pictures
 // with, each with its model, the model in use, and each provider's key (image.get, .choose,
-// .save_key, .test_key, .remove_key). A key crosses the wire only into the engine, on the user's
-// own save or test; no answer ever holds one.
+// .save_key, .test_key, .remove_key), which the user may also get by signing in (.sign_in,
+// .cancel_sign_in). A key crosses the wire only into the engine, on the user's own save or test; no
+// answer ever holds one.
 
 export type ImageProviderId = "openai" | "gemini" | "xai" | "bfl" | "openrouter";
 
 export type ImageKeyFrom = "key_file" | "environment";
 
 /**
+ * A provider that makes Atlas a key once the user signs in to it, with none to copy: whether
+ * Atlas is `waiting` for the user's browser to come back, and why the last try didn't connect, in
+ * the user's words. Said before they go: what they pay whom (`pays`), and what the page asks
+ * (`asks`).
+ */
+export interface ImageSignInView {
+  waiting: boolean;
+  problem: string | null;
+  pays: string;
+  asks: string;
+}
+
+/**
  * A company that makes pictures on its own servers with the user's key: where they make one,
- * and where the key Atlas has is read from (None: no key).
+ * where the key Atlas has is read from (None: no key), and, where signing in makes one,
+ * `sign_in`.
  */
 export interface ImageProviderView {
   id: ImageProviderId;
   name: string;
   keys_at: string;
   key_from: ImageKeyFrom | null;
+  sign_in?: ImageSignInView | null;
 }
 
 /**
  * One provider's model Atlas makes pictures with once its key is there, and what it can't do
- * or asks first, in the user's words ("" when nothing).
+ * or asks first, in the user's words ("" when nothing). `price` is what a picture costs at its
+ * list price ("about 3¢ a picture"), "" for one with no price a picture.
  */
 export interface ImageModelView {
   id: string;
   name: string;
   provider: ImageProviderView;
   cannot: string;
+  price?: string;
   model?: string;
   models?: string[];
+}
+
+/**
+ * The model in use can't be paid for: what is short, in the user's words, and the page (`at`)
+ * and the `key` that puts it right. `watch`: Atlas can see it put right, so ask again.
+ */
+export interface ImageCreditView {
+  said: string;
+  key: string;
+  at: string;
+  watch: boolean;
 }
 
 /**
@@ -8511,12 +8843,14 @@ export interface ImageModelView {
  * the one it makes them with now. Atlas `draws` pictures itself in code on every model but one on
  * the user's own server: all of them with no image model (`chosen` null), and with one those the
  * user asks to have drawn. `on_plan`: with none chosen, the user's ChatGPT plan makes them.
- * With none of the three, a picture asked for says to pick one here.
+ * With none of the three, a picture asked for says to pick one here. `credit`: the chosen model's
+ * account is short of it, and Atlas `draws` meanwhile.
  */
 export interface ImageView {
   chosen: string | null;
   draws?: boolean;
   on_plan?: boolean;
+  credit?: ImageCreditView | null;
   models: ImageModelView[];
 }
 
@@ -8551,6 +8885,32 @@ export interface ImageTestKeyParams {
 export interface ImageProviderParams {
   request_key?: string | null;
   provider: ImageProviderId;
+}
+
+export type ImageSignInProvider = "openrouter";
+
+/**
+ * The provider to sign in to. `relay_port`: where the app's sign-in relay takes the browser's
+ * return on the user's computer, while Atlas runs on another.
+ */
+export interface ImageSignInParams {
+  request_key?: string | null;
+  provider: ImageSignInProvider;
+  relay_port?: number | null;
+}
+
+/**
+ * The approval page to open in the user's browser, which works once, within the hour, and the
+ * name that page gives Atlas: its own address.
+ */
+export interface ImageSignInResult {
+  url: string;
+  shown_as: string;
+}
+
+export interface ImageCancelSignInParams {
+  request_key?: string | null;
+  provider: ImageSignInProvider;
 }
 
 /**
@@ -10775,6 +11135,18 @@ export interface UnbackedLine {
 
 export type WriteUpVerdict = "up" | "down";
 
+export type VisualMediaType = "image/png" | "image/jpeg" | "image/webp";
+
+/** A shared-screen visual kept with the meeting's write-up. */
+export interface MeetingVisual {
+  tag: string;
+  at_sec: number;
+  caption: string;
+  media_type: VisualMediaType;
+  width?: number;
+  height?: number;
+}
+
 /**
  * The meeting's newest write-up in parts, each decision and promise backed by the
  * transcript.
@@ -10795,6 +11167,8 @@ export interface WriteUpParts {
    * holds nothing worth finding, null for a write-up read before Atlas wrote them.
    */
   moments?: string[] | null;
+  /** Shared-screen visuals kept with the write-up, in timestamp order. */
+  visuals?: MeetingVisual[];
 }
 
 export type RecordingState = "pending" | "transcribing" | "ready" | "failed";
@@ -10892,6 +11266,27 @@ export interface MeetingHistoryResult {
 
 export interface RecordingUploadResult {
   recording_id: string;
+  stored: boolean;
+}
+
+export interface RecordingVisualParams {
+  recording_id: string;
+  tag: string;
+}
+
+export interface RecordingVisualResult {
+  tag: string;
+  at_sec: number;
+  caption: string;
+  media_type: VisualMediaType;
+  data: string;
+  width?: number;
+  height?: number;
+}
+
+export interface RecordingVisualUploadResult {
+  recording_id: string;
+  tag: string;
   stored: boolean;
 }
 
@@ -11525,6 +11920,8 @@ export type ModelUse =
 
 export type SubscriptionName = "claude" | "chatgpt";
 
+export type BackgroundModelMode = "inherit" | "subscription" | "provider";
+
 export type SubagentModelMode = "subscription" | "provider";
 
 export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
@@ -11591,25 +11988,44 @@ export interface SubscriptionView {
   model?: string | null;
 }
 
-/**
- * A dedicated model saved for background work (routines, wake-ups, rounds, memory upkeep),
- * keeping chat and background runs on separate models/providers. Never the key.
- */
-export interface BackgroundModelView {
+/** Background runs inherit the active primary model. */
+export interface BackgroundInheritView {
+  mode: "inherit";
+  effort: ReasoningEffort;
+  saved_at?: number | null;
+}
+
+/** Background runs use a dedicated model on the active Claude or ChatGPT subscription. */
+export interface BackgroundSubscriptionView {
+  mode: "subscription";
+  subscription: SubscriptionName;
+  model: string;
+  saved_at: number;
+  effort: ReasoningEffort;
+}
+
+/** Background runs use a dedicated API provider or local model server. Never the key. */
+export interface BackgroundProviderView {
+  mode: "provider";
   provider: ModelProviderName;
   model: string;
   saved_at: number;
-  refused: string | null;
-  address: string | null;
-  notes: string[];
+  refused?: string | null;
+  address?: string | null;
+  notes?: string[];
+  effort: ReasoningEffort;
 }
 
-/** Interactive subagents inherit the active primary model. */
+export type BackgroundModelView =
+  BackgroundInheritView | BackgroundSubscriptionView | BackgroundProviderView;
+
+/** Subagents inherit the active primary model. */
 export interface SubagentInheritView {
   mode: "inherit";
+  effort: ReasoningEffort;
 }
 
-/** Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription. */
+/** Subagents run a dedicated model on the active Claude or ChatGPT subscription. */
 export interface SubagentSubscriptionView {
   mode: "subscription";
   subscription: SubscriptionName;
@@ -11618,10 +12034,7 @@ export interface SubagentSubscriptionView {
   effort: ReasoningEffort;
 }
 
-/**
- * Interactive subagents run on a dedicated API provider or local model server. Never the
- * key.
- */
+/** Subagents run on a dedicated API provider or local model server. Never the key. */
 export interface SubagentProviderView {
   mode: "provider";
   provider: ModelProviderName;
@@ -11722,7 +12135,7 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   waterfall?: SubscriptionWaterfallView;
-  background?: BackgroundModelView | null;
+  background?: BackgroundModelView;
   subagent?: SubagentModelView;
   effort: ReasoningEffort;
   /**
@@ -11765,6 +12178,23 @@ export interface ModelKeySaveParams {
   key?: string | null;
   address?: string | null;
   keep_subscription?: boolean;
+}
+
+/**
+ * Save a dedicated model and/or reasoning effort for background runs: inherit the primary
+ * model with an explicit effort, run a dedicated model on the active Claude or ChatGPT
+ * subscription, or run on any API provider or local model server (reusing the saved primary or
+ * background key when `key` is null and the provider matches).
+ */
+export interface ModelKeySaveBackgroundParams {
+  request_key?: string | null;
+  mode?: BackgroundModelMode;
+  subscription?: SubscriptionName | null;
+  provider?: ModelProviderName | null;
+  model?: string | null;
+  key?: string | null;
+  address?: string | null;
+  effort?: ReasoningEffort | null;
 }
 
 /**
@@ -15529,6 +15959,7 @@ export interface SkillView {
   connector?: string | null;
   kind?: SkillKind | null;
   category?: string | null;
+  file_count?: number | null;
 }
 
 export type SkillListParams = Record<string, never>;
@@ -15563,6 +15994,7 @@ export interface SkillReadResult {
   connector?: string | null;
   kind?: SkillKind | null;
   category?: string | null;
+  file_count?: number | null;
   content: string;
   files: string[];
 }
@@ -15581,6 +16013,108 @@ export interface SkillImportParams {
 
 export interface SkillChangeResult {
   id: string;
+}
+
+export interface SkillFileEntry {
+  path: string;
+  size_bytes: number;
+  editable: boolean;
+}
+
+export interface SkillFileReadParams {
+  id: string;
+  file_path?: string;
+}
+
+export interface SkillFileReadResult {
+  id: string;
+  name: string;
+  origin: string;
+  version: string;
+  file_path: string;
+  editable: boolean;
+  content: string | null;
+  sha256: string;
+  size_bytes: number;
+  files: SkillFileEntry[];
+  total_bytes: number;
+  max_file_bytes: number;
+  max_package_bytes: number;
+}
+
+export interface SkillFileWriteParams {
+  id: string;
+  request_key?: string | null;
+  file_path: string;
+  content?: string | null;
+  content_base64?: string | null;
+  opened_sha256?: string | null;
+  summary?: string | null;
+}
+
+export interface SkillFileDeleteParams {
+  id: string;
+  request_key?: string | null;
+  file_path: string;
+  opened_sha256?: string | null;
+  summary?: string | null;
+}
+
+export interface SkillFileSaved {
+  status: "saved";
+  id: string;
+  file_path: string;
+  sha256?: string | null;
+  version: string;
+  revision_id: string;
+}
+
+export interface SkillFileStale {
+  status: "stale";
+  id: string;
+  file_path: string;
+  sha256?: string | null;
+  reason: string;
+}
+
+export interface SkillFileRefused {
+  status: "refused";
+  id: string;
+  file_path: string;
+  reason: string;
+}
+
+export type SkillFileOutcome = SkillFileSaved | SkillFileStale | SkillFileRefused;
+
+export interface SkillFileWriteResult {
+  outcome: SkillFileOutcome;
+}
+
+export interface SkillRevisionView {
+  id: string;
+  at_ms: number;
+  line: string;
+  paths: string[];
+  diff: string[];
+  restorable: boolean;
+}
+
+export interface SkillHistoryResult {
+  id: string;
+  revisions: SkillRevisionView[];
+}
+
+export interface SkillRollbackParams {
+  id: string;
+  request_key?: string | null;
+  revision_id: string;
+}
+
+export interface SkillRollbackResult {
+  id: string;
+  version: string;
+  revision_id: string;
+  restored_paths: string[];
 }
 
 // atlas.api.contracts.slack_events: External Slack message envelopes and strict Atlas callback
@@ -15960,6 +16494,7 @@ export interface SessionListParams {
 export interface CodeSessionBadge {
   workspace: string;
   branch?: string;
+  teammate?: CodeSessionTeammate | null;
 }
 
 /** One chat session in the user's list; its title is empty until it is named ("New chat"). */
@@ -16680,6 +17215,7 @@ export interface PrimaryDeliveryLink {
   teammate_id: string;
   session_id: string;
   message_id: number;
+  delivered_at?: number | null;
 }
 
 /** One persistent Teammate as the desktop roster and settings show it. */
@@ -16704,6 +17240,7 @@ export interface TeammateView {
   skill_count?: number;
   template_slug?: string | null;
   working?: boolean;
+  coding_count?: number;
   waiting_count?: number;
   last_activity_at?: number | null;
 }
@@ -17043,6 +17580,38 @@ export interface TeammateSkillsParams {
 
 export interface TeammateSkillsResult {
   skills: TeammateSkillView[];
+}
+
+export type TeammateCodeSessionState =
+  "working" | "needs_you" | "done" | "failed" | "stopped" | "idle";
+
+/** Live status card for one Atlas Code session delegated by a Teammate. */
+export interface TeammateCodeSessionCard {
+  code_session_id: string;
+  teammate_id: string;
+  task_id?: string | null;
+  title: string;
+  repo: string;
+  branch: string;
+  workspace_root: string;
+  device_name?: string;
+  approval_mode: CodeApprovalMode;
+  state: TeammateCodeSessionState;
+  note?: string;
+  created_at: number;
+  updated_at: number;
+  finished_at?: number | null;
+}
+
+/** List Atlas Code sessions delegated by one Teammate. */
+export interface TeammateCodeSessionsParams {
+  teammate_id: string;
+  limit?: number;
+}
+
+/** Delegated Atlas Code session cards for a Teammate, newest activity first. */
+export interface TeammateCodeSessionsResult {
+  sessions: TeammateCodeSessionCard[];
 }
 
 // atlas.api.contracts.text_sends: Settings › Auto-review › Texts: which texts from the user's Mac
@@ -18273,6 +18842,21 @@ export interface VoiceMemoAudioResult {
   media_type: string;
 }
 
+/** One stretch of an assistant reply to synthesize on demand for Read aloud. */
+export interface VoiceReadAloudParams {
+  text: string;
+  segment?: number;
+}
+
+/** One synthesized stretch for Read aloud, plus how many stretches the reply splits into. */
+export interface VoiceReadAloudResult {
+  data: string;
+  media_type: string;
+  segment: number;
+  total_segments: number;
+  truncated: boolean;
+}
+
 // atlas.api.contracts.web_search: Settings › Search on the wire: where Atlas searches the web and
 // reads pages (`web_search.get`), the user's pick (`.choose`), and the key they bring to a cloud
 // provider, Tested before it is kept (`.save_key`), Tested again (`.test_key`) and removed
@@ -18962,13 +19546,32 @@ export interface RpcMethods {
   "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
   /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
   "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
-  /** Import selected MCP servers, skills, and recent chats from Claude Code or Codex into Atlas. */
+  /**
+   * Import selected MCP servers, skills, and recent chats from Claude Code, Codex, or Antigravity
+   * into Atlas.
+   */
   "code_import.apply": { params: CodeImportApplyParams; result: CodeImportApplyResult };
   /**
-   * Scan local Claude Code and Codex configurations for importable MCP servers, skills, and recent
-   * chats.
+   * Scan local Claude Code, Codex, and Antigravity configurations for importable MCP servers,
+   * skills, and recent chats.
    */
   "code_import.scan": { params: CodeImportScanParams; result: CodeImportScanResult };
+  /** Push the current branch if needed and open a pull request on GitHub. */
+  "code_pr.create": { params: CodePrCreateParams; result: CodePrCreateResult };
+  /** Merge the current branch's open pull request using squash, merge, or rebase. */
+  "code_pr.merge": { params: CodePrMergeParams; result: CodePrMergeResult };
+  /** Post a reply to a pull request review thread and optionally resolve it. */
+  "code_pr.reply": { params: CodePrReplyParams; result: CodePrReplyResult };
+  /** Resolve or reopen a pull request review thread via GitHub GraphQL. */
+  "code_pr.resolve_thread": {
+    params: CodePrResolveThreadParams;
+    result: CodePrResolveThreadResult;
+  };
+  /**
+   * Read the current branch's pull request metadata, CI checks (with failing log excerpts), and
+   * GitHub review threads for an Atlas Code workspace.
+   */
+  "code_pr.status": { params: CodePrStatusParams; result: CodePrStatusResult };
   /** List turn-level workspace checkpoints recorded for an Atlas Code session, newest first. */
   "code_session.checkpoints": {
     params: CodeSessionCheckpointsParams;
@@ -19313,10 +19916,17 @@ export interface RpcMethods {
    * only the benefits of that work area's cards and work.
    */
   "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
+  /**
+   * Read-only preview metadata for a GitHub pull request using a connected GitHub account or local
+   * `gh` CLI when available.
+   */
+  "github.pr_preview": { params: GitHubPrPreviewParams; result: GitHubPrPreviewResult };
   /** List available and selected GitHub repositories. */
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
   "github.select": { params: GitHubSelectParams; result: GitHubSelectResult };
+  /** Stop waiting for that sign-in: a page approved after this makes no key. */
+  "image.cancel_sign_in": { params: ImageCancelSignInParams; result: ImageView };
   /**
    * Make pictures with this model from the next one on, no restart. Refused (invalid params) for a
    * model Atlas doesn't know or one whose provider has no key.
@@ -19339,6 +19949,13 @@ export interface RpcMethods {
    * (invalid params) when the text can't be a key; nothing is kept unless it works.
    */
   "image.save_key": { params: ImageSaveKeyParams; result: ImageKeyResult };
+  /**
+   * Start signing in to a provider that makes Atlas a key once the user approves it: the page to
+   * open in their browser, which works once, within the hour. The key it makes is kept as a pasted
+   * one is, and with nobody set up before, its model then makes the pictures. Refused (invalid
+   * params) where Atlas has a key already, or where the browser couldn't come back.
+   */
+  "image.sign_in": { params: ImageSignInParams; result: ImageSignInResult };
   /**
    * Ask the provider about the key typed, or the one saved for it, in the same free read Save
    * makes, and say in a sentence whether it works. Keeps and changes nothing.
@@ -19559,7 +20176,7 @@ export interface RpcMethods {
    * Check and save a dedicated model for background runs (routines, wake-ups, hourly rounds, memory
    * upkeep) without changing the primary chat model or active subscription.
    */
-  "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  "model_key.save_background": { params: ModelKeySaveBackgroundParams; result: ModelKeyView };
   /**
    * Check and save a dedicated model and effort for interactive subagents: either a model on the
    * active Claude or ChatGPT subscription or any API provider or local model server, without
@@ -19764,6 +20381,8 @@ export interface RpcMethods {
   "recording.rename": { params: RecordingRenameParams; result: MeetingGetResult };
   /** Retry failed transcription from retained audio, without recording the call again. */
   "recording.retry": { params: RecordingChangeParams; result: RecordingRegisterResult };
+  /** One shared-screen visual kept for a recording, as base64. */
+  "recording.visual": { params: RecordingVisualParams; result: RecordingVisualResult };
   /** Save a link, uploaded file, or pasted text reference. */
   "references.add": { params: ReferenceAddParams; result: ReferenceAddResult };
   /** Every saved reference under What Atlas knows, newest first. */
@@ -20092,6 +20711,14 @@ export interface RpcMethods {
   "share.revoke": { params: ShareRevokeParams; result: ShareRevokeResult };
   /** Enable or disable a skill. */
   "skill.enable": { params: SkillEnableParams; result: SkillChangeResult };
+  /** Remove a supporting file from a personal skill. */
+  "skill.file_delete": { params: SkillFileDeleteParams; result: SkillFileWriteResult };
+  /** Read one file and folder metadata inside a skill. */
+  "skill.file_read": { params: SkillFileReadParams; result: SkillFileReadResult };
+  /** Create or edit a file inside a personal skill. */
+  "skill.file_write": { params: SkillFileWriteParams; result: SkillFileWriteResult };
+  /** List edit history revisions for a personal skill. */
+  "skill.history": { params: SkillParams; result: SkillHistoryResult };
   /** Import a personal skill package. */
   "skill.import": { params: SkillImportParams; result: SkillChangeResult };
   /** List product skills. */
@@ -20100,6 +20727,8 @@ export interface RpcMethods {
   "skill.read": { params: SkillReadParams; result: SkillReadResult };
   /** Remove a personal skill or disable a bundled one. */
   "skill.remove": { params: SkillRemoveParams; result: SkillChangeResult };
+  /** Roll back a personal skill folder to an earlier snapshot. */
+  "skill.rollback": { params: SkillRollbackParams; result: SkillRollbackResult };
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
   /**
@@ -20228,6 +20857,11 @@ export interface RpcMethods {
   "teaching.start": { params: TeachingStartParams; result: TeachingView };
   /** List pending approvals, blocking questions, and stuck routines across active Teammates. */
   "teammate.attention": { params: TeammateAttentionParams; result: TeammateAttentionResult };
+  /** List Atlas Code sessions delegated by a Teammate with live status cards. */
+  "teammate.code_sessions": {
+    params: TeammateCodeSessionsParams;
+    result: TeammateCodeSessionsResult;
+  };
   /** Create a new persistent Teammate with its own dedicated conversation session. */
   "teammate.create": { params: TeammateCreateParams; result: TeammateCreateResult };
   /**
@@ -20355,6 +20989,11 @@ export interface RpcMethods {
   "video.save_server": { params: VideoSaveServerParams; result: VideoKeyResult };
   /** Test a typed or saved video provider key without modifying saved settings. */
   "video.test_key": { params: VideoTestKeyParams; result: VideoKeyCheckView };
+  /**
+   * Synthesize one stretch of an assistant reply using Atlas's configured TTS voice. Refused
+   * (unavailable) when speech isn't available now, with why.
+   */
+  "voice.read_aloud": { params: VoiceReadAloudParams; result: VoiceReadAloudResult };
   /**
    * One stretch of a voice memo, spoken: made by Atlas's voice the first time it is asked for and
    * kept, so playing it again costs nothing. Refused (unavailable) when the voice can't speak it
@@ -20694,6 +21333,14 @@ export interface DeviceMethods {
   "code.diff_snapshot": { params: CodeDiffSnapshotParams; result: CodeDiffSnapshotResult };
   /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
   "code.edit": { params: CodeEditParams; result: CodeEditResult };
+  /** Long-poll new protocol lines and liveness state from a remote external harness job. */
+  "code.external_poll": { params: CodeExternalPollParams; result: CodeExternalPollResult };
+  /** Start an external coding harness subprocess inside a remote workspace. */
+  "code.external_start": { params: CodeExternalStartParams; result: CodeExternalStartResult };
+  /** Write JSON-RPC or RPC lines to a running remote external harness process. */
+  "code.external_stdin": { params: CodeExternalStdinParams; result: CodeExternalStdinResult };
+  /** Cancel and terminate a remote external coding harness process group. */
+  "code.external_stop": { params: CodeExternalStopParams; result: CodeExternalStopResult };
   /**
    * Run an explicit user-triggered git action (stage, unstage, revert, revert_hunk, commit, branch,
    * checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr) inside an Atlas
@@ -21074,6 +21721,7 @@ export const APP_SITES = {
   ],
   google_ads: ["ads.google.com"],
   google_analytics: ["analytics.google.com"],
+  google_search_console: ["search.google.com"],
   hubspot: [
     "app.hubspot.com",
     "app-eu1.hubspot.com",

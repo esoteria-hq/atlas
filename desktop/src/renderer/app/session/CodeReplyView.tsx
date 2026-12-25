@@ -188,6 +188,7 @@ export function CodeReplyView({
           newest={newest}
           rating={null}
           askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
+          readAloudId={reply.id}
           onQuote={
             onQuote && quote
               ? () => onQuote({ messageId: reply.id, role: "atlas", text: quote })

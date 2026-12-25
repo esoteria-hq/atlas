@@ -39,6 +39,7 @@ _SCROLL = "ScrollInComputerApp"
 _UNCERTAIN_SCROLL = "I couldn’t verify the scroll. Check the app before trying again."
 _CALL = "named_control_"
 _PAIR_CLICK = _CALL + "pair_"
+_UNCHECKED = "Atlas couldn’t check that action first, so it did nothing. Try again."
 _MISSED = "I couldn’t verify that control. Check the app before trying again."
 _UNREAD = "I couldn’t read that window. I didn’t change anything."
 _CHANGED = "The window changed or is no longer active. I stopped."
@@ -544,6 +545,16 @@ def _unverified(action: str) -> str:
     return _UNCERTAIN_SCROLL if action == _SCROLL else _MISSED
 
 
+def _stopped(data: JsonObject | None, action: str, *, acted: bool, previously_acted: bool) -> str:
+    """What to say of a call that failed: whether anything may have reached the app."""
+    if data is not None and not previously_acted:
+        if data.get("category") == "auto_review_failed":
+            return _UNCHECKED
+        if data.get("code") == "access_revoked":
+            return _DENIED
+    return _unverified(action) if acted else _UNREAD
+
+
 def _records(
     db: sqlite3.Connection,
     task_id: str,
@@ -578,9 +589,7 @@ def _records(
             # Use the server's copy of the approved action, never a device claim.
             data = card
         if data is None or "error" in data:
-            revoked = data is not None and data.get("code") == "access_revoked"
-            failure = _unverified(action) if acted else _UNREAD
-            return _say(_DENIED if revoked and not previously_acted else failure)
+            return _say(_stopped(data, action, acted=acted, previously_acted=previously_acted))
         steps.append((name, data))
     return steps
 

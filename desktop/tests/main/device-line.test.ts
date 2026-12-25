@@ -306,6 +306,49 @@ describe("the device line", () => {
     expect(sockets).toHaveLength(waits.length + 2);
   });
 
+  it("keeps backoff after a failed wake redial instead of resetting to 1 s", () => {
+    const { sockets, latest, opened } = line();
+    for (let drop = 0; drop < 5; drop += 1) {
+      latest().drops();
+      vi.advanceTimersByTime(LONGEST_WAIT_MS);
+    }
+    latest().drops();
+    const before = sockets.length;
+
+    opened.check();
+    vi.advanceTimersByTime(0);
+    expect(sockets).toHaveLength(before + 1);
+
+    latest().drops();
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
+    expect(sockets).toHaveLength(before + 1);
+  });
+
+  it("backs off consecutive short-lived ready-then-drop flaps instead of redialling every second", () => {
+    const { sockets, latest } = line();
+    latest().opens();
+    latest().says({ type: "ready" });
+    latest().drops();
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
+    expect(sockets).toHaveLength(2);
+
+    latest().opens();
+    latest().says({ type: "ready" });
+    latest().drops();
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
+    expect(sockets).toHaveLength(3);
+
+    latest().opens();
+    latest().says({ type: "ready" });
+    vi.advanceTimersByTime(QUIET_MS);
+    latest().says({ type: "ready" });
+    latest().drops();
+    vi.advanceTimersByTime(FIRST_WAIT_MS);
+    expect(sockets).toHaveLength(4);
+  });
+
   it("spreads its redials, so lines dropped together don't all come back at once", () => {
     const { sockets, latest } = line(undefined, { random: () => 0.9 });
     latest().drops();

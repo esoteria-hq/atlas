@@ -25,13 +25,15 @@ type ProviderId = Literal["openai", "gemini", "xai", "bfl", "openrouter"]
 @dataclass(frozen=True)
 class ImageProvider:
     """A company that makes pictures on its own servers with the user's key, which the key file
-    (or the engine's environment) holds under `key`; `keys_at` is where the user makes one."""
+    (or the engine's environment) holds under `key`; `keys_at` is where the user makes one, and
+    `credit_at` where they add the credit it spends."""
 
     id: ProviderId
     name: str
     key: str
     keys_at: str
     models: tuple[str, ...] = ()
+    credit_at: str = ""
 
 
 _PER_MILLION = Decimal(1_000_000)
@@ -127,6 +129,7 @@ OPENROUTER = ImageProvider(
         "openai/gpt-image-1",
         "black-forest-labs/flux.2-pro",
     ),
+    credit_at="https://openrouter.ai/settings/credits",
 )
 
 # developers.openai.com/api/docs/pricing. A model has no text output rate listed; any output
@@ -237,6 +240,22 @@ def for_provider(provider_id: ProviderId, model_name: str | None = None) -> Imag
         references=default.references,
         cannot=default.cannot,
     )
+
+
+def price_said(model: ImageModel) -> str:
+    """What a picture costs at the model's list price, for the user: "about 3¢ a picture"; "" for
+    one priced by what it reads and draws."""
+    if not isinstance(model.price, PicturePrice):
+        return ""
+    cents = round(model.price.picture * 100)
+    return f"about {cents}¢ a picture" if cents else "less than 1¢ a picture"
+
+
+def pictures_for(model: ImageModel, usd: int) -> int | None:
+    """How many pictures `usd` buys at the model's list price, to the nearest ten."""
+    if not isinstance(model.price, PicturePrice):
+        return None
+    return round(usd / model.price.picture / 10) * 10
 
 
 def choice(model_id: str) -> ImageModel | None:

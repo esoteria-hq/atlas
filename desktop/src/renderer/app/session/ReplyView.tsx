@@ -142,6 +142,7 @@ export function ReplyView({
             newest={newest}
             rating={messageRating}
             askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
+            readAloudId={reply.id}
             onQuote={
               onQuote && replyQuote
                 ? () => onQuote({ messageId: reply.id, role: "atlas", text: replyQuote })
@@ -246,6 +247,7 @@ function ReplyParts({
                   newest={false}
                   rating={index === lastMessage ? rating : null}
                   askAgain={index === lastMessage ? askAgain : null}
+                  readAloudId={index === lastMessage ? replyId : undefined}
                   onQuote={
                     onQuote && messageQuote
                       ? () => onQuote({ messageId: replyId, role: "atlas", text: messageQuote })

@@ -35,6 +35,35 @@ function recorded(step: TaskStepView, task: TaskView): string {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const developer = () => window.atlas?.developer === true;
 
+const SUBAGENT_TYPE_LABELS: Record<string, string> = {
+  codeExplorer: "Code explorer",
+  executor: "Executor",
+  clone: "Clone",
+  knowledgeWork: "Knowledge work",
+  computerUse: "Browser",
+  userComputerUse: "Your computer",
+  watchVideo: "Video",
+  videoReview: "Video review",
+  listenAudio: "Audio",
+  proactiveResearcher: "Researcher",
+};
+
+function subagentTypeLabel(type: string | null | undefined): string | null {
+  if (!type) return null;
+  return SUBAGENT_TYPE_LABELS[type] ?? null;
+}
+
+function subagentsSummary(children: TaskView[]): string {
+  const working = children.filter(
+    (child) => !child.superseded && (child.status === "running" || child.status === "ready"),
+  ).length;
+  const done = children.filter((child) => !child.superseded && child.status === "completed").length;
+  const parts = [`Subagents · ${children.length}`];
+  if (working > 0) parts.push(`${working} working`);
+  if (done > 0) parts.push(`${done} done`);
+  return parts.join(" · ");
+}
+
 export function DurableTaskPanel({
   sessionId,
   showResult = false,
@@ -116,29 +145,57 @@ export function DurableTaskPanel({
       ))}
       {developer() && <TaskCosts taskId={task.id} />}
       {children.length > 0 && (
-        <ul aria-label="Subagents" className="m-0 flex list-none flex-col gap-2 p-0">
-          {children.map((child) => (
-            <li key={child.id} className="flex flex-col gap-1 border-l-2 border-hair pl-3">
-              {!privateProgress && <>{child.description || child.instruction}: </>}
-              {child.superseded ? "Superseded by your correction" : standing(child)}
-              {!privateProgress && child.result && !child.superseded && <p>{child.result}</p>}
-              {!child.superseded && (
-                <>
-                  {!privateProgress && child.todos && child.todos.total > 0 && (
-                    <TaskTodos
-                      key={`${child.id}-${child.todos.revision}`}
-                      taskId={child.id}
-                      preview={child.todos}
-                    />
+        <div className="flex flex-col gap-1.5">
+          <p className="m-0 text-faint text-ink-3">{subagentsSummary(children)}</p>
+          <ul aria-label="Subagents" className="m-0 flex list-none flex-col gap-2 p-0">
+            {children.map((child) => {
+              const typeLabel = subagentTypeLabel(child.subagent_type);
+              const isWorking =
+                !child.superseded && (child.status === "running" || child.status === "ready");
+              return (
+                <li key={child.id} className="flex flex-col gap-1 border-l-2 border-hair pl-3">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    {!privateProgress && (
+                      <span className="font-medium text-ink">
+                        {child.description || child.instruction}
+                      </span>
+                    )}
+                    {typeLabel && (
+                      <span className="rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3">
+                        {typeLabel}
+                      </span>
+                    )}
+                    <span
+                      className={cn(
+                        "text-faint",
+                        isWorking ? "font-medium text-ink" : "text-ink-3",
+                      )}
+                    >
+                      {child.superseded ? "Superseded by your correction" : standing(child)}
+                    </span>
+                  </div>
+                  {!privateProgress && child.result && !child.superseded && (
+                    <p className="m-0 whitespace-pre-wrap text-meta text-ink-2">{child.result}</p>
                   )}
-                  <TaskSignIn task={child} />
-                  <TaskAsks task={child} refresh={() => void read.refetch()} />
-                  <TaskControls task={child} refresh={() => void read.refetch()} />
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                  {!child.superseded && (
+                    <>
+                      {!privateProgress && child.todos && child.todos.total > 0 && (
+                        <TaskTodos
+                          key={`${child.id}-${child.todos.revision}`}
+                          taskId={child.id}
+                          preview={child.todos}
+                        />
+                      )}
+                      <TaskSignIn task={child} />
+                      <TaskAsks task={child} refresh={() => void read.refetch()} />
+                      <TaskControls task={child} refresh={() => void read.refetch()} />
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       <TaskSignIn task={task} />
       <TaskAsks task={task} refresh={() => void read.refetch()} />

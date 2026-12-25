@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
-from starlette.websockets import WebSocketDisconnect, WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected, WebSocketState
 
 from atlas.api import chat_wakes
 from atlas.api.auth import accept_with_bearer
@@ -100,17 +100,21 @@ def _session_exists(runtime: VoiceCallRuntime, session_id: str) -> bool:
 
 
 async def _send_event(socket: WebSocket, payload: dict[str, Any]) -> None:
+    if WebSocketState.DISCONNECTED in (socket.client_state, socket.application_state):
+        return
     if socket.client_state != WebSocketState.CONNECTED:
         return
     validated = _server_events.validate_python(payload)
-    with suppress(WebSocketDisconnect, RuntimeError):
+    with suppress(WebSocketDisconnect, RuntimeError, OSError):
         await socket.send_text(_server_events.dump_json(validated).decode("utf-8"))
 
 
 async def _send_audio(socket: WebSocket, pcm: bytes) -> None:
+    if WebSocketState.DISCONNECTED in (socket.client_state, socket.application_state):
+        return
     if socket.client_state != WebSocketState.CONNECTED or not pcm:
         return
-    with suppress(WebSocketDisconnect, RuntimeError):
+    with suppress(WebSocketDisconnect, RuntimeError, OSError):
         await socket.send_bytes(pcm)
 
 
@@ -199,12 +203,12 @@ async def _serve(socket: WebSocket, runtime: VoiceCallRuntime) -> None:
             await _send_error(socket, "call_already_active", str(error))
             return
         await _pump_client(socket, session)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, WebSocketDisconnected):
         pass
     finally:
         if session is not None:
             await session.close()
-        if socket.client_state == WebSocketState.CONNECTED:
+        if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
             with suppress(Exception):
                 await socket.close()
 

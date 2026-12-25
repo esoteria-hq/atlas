@@ -84,7 +84,7 @@ def http_routes(
     app.get("/health")(_health(loops))
     voice = speech_to_text or ChosenSpeech(local_models, using.clock, using.database)
     add_voice_routes(app, voice, using.clock)
-    add_recording_routes(app, recordings)
+    add_recording_routes(app, recordings, using.clock)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
     add_self_hosted_web_routes(app)
@@ -118,13 +118,14 @@ def mac_route(
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:
     computer = _computer_name()
+    build = release_build()
 
     async def health() -> Health:
         each = loops.health()
         return Health(
             ok=all(loop.state == "running" for loop in each),
             version=__version__,
-            build=release_build(),
+            build=build,
             loops=each,
             computer=computer,
         )

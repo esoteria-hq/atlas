@@ -97,6 +97,37 @@ def _target_teammates(
     return list_teammates(database, include_hidden=include_hidden)
 
 
+def _collect_code_session_approvals(
+    database: sqlite3.Connection,
+    by_id: dict[str, Teammate],
+    rows_by_card: dict[str, tuple[Teammate, CardKind, str, str, float]],
+) -> None:
+    tm_marks = ",".join("?" for _ in by_id)
+    rows = database.execute(
+        "SELECT a.id, cs.teammate_id, a.kind, a.heading, a.summary, a.created_at "
+        "FROM approvals a "
+        "JOIN code_sessions cs ON cs.session_id = a.session_id "
+        "LEFT JOIN approval_attention aa ON aa.card_id = a.id "
+        f"WHERE a.status = 'pending' AND aa.card_id IS NULL AND cs.teammate_id IN ({tm_marks})",
+        list(by_id),
+    ).fetchall()
+    for card_id, owner_id, kind, heading, summary, created_at in rows:
+        cid = str(card_id)
+        if cid in rows_by_card:
+            continue
+        member = by_id.get(str(owner_id))
+        if member is not None:
+            summary_text = str(summary or "")
+            title_text = str(heading or "").strip() or summary_text
+            rows_by_card[cid] = (
+                member,
+                cast(CardKind, str(kind)),
+                title_text,
+                summary_text,
+                float(created_at),
+            )
+
+
 def _pending_approvals(
     database: sqlite3.Connection, members: list[Teammate]
 ) -> list[ApprovalAttention]:
@@ -161,6 +192,8 @@ def _pending_approvals(
                 float(created_at),
             )
 
+    _collect_code_session_approvals(database, by_id, rows_by_card)
+
     if not rows_by_card:
         return []
     hidden = review_visibility.hidden_cards(database, list(rows_by_card))
@@ -176,6 +209,27 @@ def _pending_approvals(
         for cid, (member, kind, title, summary, created_at) in rows_by_card.items()
         if cid not in hidden
     ]
+
+
+def _collect_code_session_questions(
+    database: sqlite3.Connection,
+    by_id: dict[str, Teammate],
+    tasks_by_id: dict[str, tuple[Teammate, str, float]],
+) -> None:
+    tm_marks = ",".join("?" for _ in by_id)
+    rows = database.execute(
+        "SELECT t.id, cs.teammate_id, t.instruction, t.updated_at "
+        "FROM tasks t "
+        "JOIN code_sessions cs ON cs.session_id = t.session_id "
+        "LEFT JOIN question_attention qa ON qa.task_id = t.id "
+        "WHERE t.status = 'waiting' AND t.wait_reason = 'answer' AND t.superseded = 0 "
+        f"AND qa.task_id IS NULL AND cs.teammate_id IN ({tm_marks})",
+        list(by_id),
+    ).fetchall()
+    for task_id, owner_id, instruction, updated_at in rows:
+        tid = str(task_id)
+        if tid not in tasks_by_id and (member := by_id.get(str(owner_id))) is not None:
+            tasks_by_id[tid] = (member, str(instruction or ""), float(updated_at))
 
 
 def _pending_questions(
@@ -224,6 +278,8 @@ def _pending_questions(
         member = by_id.get(str(owner_id))
         if member is not None:
             tasks_by_id[tid] = (member, str(instruction or ""), float(updated_at))
+
+    _collect_code_session_questions(database, by_id, tasks_by_id)
 
     items: list[QuestionAttention] = []
     for task_id, (member, instruction, updated_at) in tasks_by_id.items():

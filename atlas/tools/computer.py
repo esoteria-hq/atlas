@@ -54,7 +54,10 @@ async def open_app(args: JsonObject, context: ToolContext) -> str:
 
 async def observe(args: JsonObject, context: ToolContext) -> str:
     if context.services.look_at is None:
-        return tool_error("No vision model is connected to this task.")
+        return tool_error(
+            "No vision model is connected to this task. Do not retry observing the screen; "
+            "use non-visual tools or tell the user a vision model is needed."
+        )
     try:
         answer = await ask_cloud_computer(
             context, lambda computer, asker: computer.computer("observe", {}, asker)

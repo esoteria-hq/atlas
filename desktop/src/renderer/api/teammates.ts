@@ -4,6 +4,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import type {
   RoutineView,
   TeammateAttentionItem,
+  TeammateCodeSessionCard,
   TeammateCreateParams,
   TeammateMemoryKind,
   TeammateMemoryView,
@@ -25,6 +26,7 @@ const teammateKey = (id: string) => ["teammates", "one", id] as const;
 const teammateMemoriesKey = (id: string) => ["teammates", "memories", id] as const;
 const teammateRoutinesKey = (id: string) => ["teammates", "routines", id] as const;
 const teammateSkillsKey = (id: string) => ["teammates", "skills", id] as const;
+const teammateCodeSessionsKey = (id: string) => ["teammates", "code-sessions", id] as const;
 
 export function teammateTemplatesQuery(engine: EngineClient) {
   return {
@@ -39,11 +41,13 @@ export function invalidateTeammates(queries: QueryClient, teammateId?: string | 
   void queries.invalidateQueries({ queryKey: TEAMMATES_KEY });
   void queries.invalidateQueries({ queryKey: TEAMMATE_ATTENTION_KEY });
   void queries.invalidateQueries({ queryKey: ROUTINES_KEY });
+  void queries.invalidateQueries({ queryKey: ["code_session.list"] });
   if (teammateId) {
     void queries.invalidateQueries({ queryKey: teammateKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateMemoriesKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateRoutinesKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateSkillsKey(teammateId) });
+    void queries.invalidateQueries({ queryKey: teammateCodeSessionsKey(teammateId) });
   }
 }
 
@@ -261,5 +265,18 @@ export function useTeammateSkills(teammateId: string | null) {
     },
     enabled: teammateId !== null,
     staleTime: 15_000,
+  });
+}
+
+export function useTeammateCodeSessions(teammateId: string | null) {
+  const engine = useEngine();
+  return useQuery<TeammateCodeSessionCard[]>({
+    queryKey: ["teammates", "code-sessions", teammateId ?? "none"],
+    queryFn: async () => {
+      if (!teammateId) return [];
+      return (await engine.request("teammate.code_sessions", { teammate_id: teammateId })).sessions;
+    },
+    enabled: teammateId !== null,
+    ...followed(["chats"]),
   });
 }

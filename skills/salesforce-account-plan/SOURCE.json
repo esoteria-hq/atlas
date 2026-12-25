@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-account-plan",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "account-plan",
+      "path": "plugins/salesforce-headless-360/skills/account-plan/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/account-plan",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "224b23f5b51009d77fab4458c34842d5ec9472672cd2985d6aee2136f2549c63"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

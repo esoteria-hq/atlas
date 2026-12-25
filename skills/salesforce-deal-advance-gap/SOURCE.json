@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-deal-advance-gap",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "deal-advance-gap",
+      "path": "plugins/salesforce-headless-360/skills/deal-advance-gap/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/deal-advance-gap",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a367abdf9d0ab104268774f8efcecb52cb91b68d1774a9f1967f1ffa91085bfd"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

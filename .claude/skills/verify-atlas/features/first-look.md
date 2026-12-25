@@ -1,8 +1,8 @@
 # First look, live
 
 The user connects a mailbox that already holds a month of mail. First discovery reads it in
-batches of four conversations and brings up to three findings to Home's `Updates` (or `Since you were last here` when returning with earlier items and nothing today; formerly `Today`, and `Today's output` until the redesign); the
-Rolodex's first fill reads the people on it and gives each a page or a `not kept` heading. This
+batches of four conversations and brings up to three findings to Home's `Updates`; the
+People (Rolodex) first fill reads the people on it and gives each a page, a `not kept | <address>: <why>` heading, or an `own | <address>: <why>` heading for a user's secondary address. This
 recipe runs both on the configured model's live judgment over the live-productivity fixture's
 synthetic Google (`live-first-look-engine.py`), so report it as **live model; synthetic
 providers**.
@@ -10,9 +10,10 @@ providers**.
 ## Sub-features
 
 - `first-look-findings`: findings land in Home's `Updates`, each publish call answered with a
-  card or a refusal that names the batch's conversations and why; a citation near enough (a
-  conversation of the month outside the batch, a quote across a hard line break) is put right
-  and said back in `put_right`.
+  card or a refusal stating why (evidence refusals also list the batch's conversations); a
+  near-enough citation (message-to-batch-thread or message ID correction, or whitespace/line-break
+  normalization) is put right and said back in `put_right`, while a listed thread from the month
+  outside the batch is accepted quietly.
 - `first-look-time`: minutes from the connection to the first finding (`discovery.status`:
   `first_card_at - started_at`), and that a batch whose run waits on a card holds up no other.
 - `first-look-rolodex`: who the first fill is handed and how each is settled: people writing to
@@ -32,8 +33,8 @@ the Northwind pilot review with Priya and Rahul Mehta, her COO, who never writes
 
 ## Driving it with atlas-verify
 
-- `$V up --fixture live-first-look` (unset `TYPESAFE_API_KEY` first, as for live productivity),
-  then `$V fixture connect`. The connect's wait may report `initial connection assessments not
+- `$V up --fixture live-first-look`,
+  then `$V fixture connect` (no need to unset `TYPESAFE_API_KEY`: neither first discovery nor People first fill calls the Decision model). The connect's wait may report `initial connection assessments not
   ready after 180s`: first discovery and the first fill are still at work, which is expected.
 - Wait about five minutes, then read the profile (read-only) for the findings, every
   `PublishFirstDiscovery` call with its answer, the batches with their tasks' status, and
@@ -60,5 +61,4 @@ the Northwind pilot review with Priya and Rahul Mehta, her COO, who never writes
   in order to see it move down the month. A conversation a finding came from comes back once at
   the end, after every other one was given. Before 2026-11-12 a run whose finding cited another
   batch's conversation had its own four handed out again (run `2026-11-11-18-05-36-38886`).
-- A connection assessment on the same mail may ask a question card of its own (Brightwater's
-  case study); it is not first discovery's.
+- First discovery suppresses the separate `connection.ready` assessment while mail discovery is enrolled, and Gmail's reader skips `TRASH`-labeled threads (such as Brightwater's binned mail), so no extra connection-assessment question card runs on that mailbox.

@@ -11,7 +11,6 @@ import {
   globalShortcut,
   Menu,
   net,
-  powerMonitor,
   protocol,
   session,
   shell,
@@ -23,12 +22,15 @@ import { CapsuleFront } from "./capsule-front";
 import { join } from "node:path";
 import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
+import { answerCodeBrowser } from "./code-browser";
+import { answerCodePty } from "./code-pty";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { described, keepMainAlive } from "./main-faults";
 import { configureMainNetwork, installSystemRootCAs } from "./network";
 import { reloadOnNetworkRestart } from "./network-restart";
 import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
+import { clearingVoice } from "./clear-voice";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
 import { type Compose, startCompose } from "./compose";
 import { KeyShortcut, keyTaken } from "./key-shortcut";
@@ -225,6 +227,8 @@ function startAtlas(): void {
     answerPages(sealedPages);
     answerCanvases(sealedPages, downloads);
     answerMainWindow();
+    const codeBrowser = answerCodeBrowser();
+    const codePty = answerCodePty();
     const login = openAtLogin({
       items: app,
       platform: process.platform,
@@ -400,6 +404,8 @@ function startAtlas(): void {
       },
     );
     app.on("will-quit", () => {
+      codeBrowser.destroyAllNow();
+      codePty.killAllNow();
       selfHosting.stopAll();
       stopCrashReports();
       flushSpeech();
@@ -587,15 +593,7 @@ function startKeys({
   bindCapsule(capsule, dictate, compose, meetings, front, helper, () =>
     screenControl.abort("stop_button"),
   );
-  const clearVoice = () => {
-    screenControl.abort("disconnect");
-    dictate.controller.forget();
-    controller.cancel();
-    compose.letGo();
-  };
-  powerMonitor.on("suspend", clearVoice);
-  powerMonitor.on("lock-screen", clearVoice);
-  capsule.onRendererGone = clearVoice;
+  const clearVoice = clearingVoice({ screenControl, dictate, compose, capsule });
   tellOnWake([compose.engine]);
   offerEsoteriaAppsOver(compose.engine);
 

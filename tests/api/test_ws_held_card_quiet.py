@@ -39,7 +39,11 @@ def _sent(events: list[Json]) -> list[str]:
 def test_words_after_a_launch_held_on_its_card_are_not_sent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, blocked("Nobody asked for this coding job.", None))
+    review(
+        fake_openai,
+        blocked("Nobody asked for this coding job.", None),
+        blocked("Nobody asked for this coding job.", None),
+    )
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(ToolCall("SendToUser", {"content": ON_IT}), coding_agent(LAUNCH), when=_chat)
     fake_openai.reply(coding_agent(retry, "retry"), when=_chat)
@@ -69,7 +73,11 @@ def test_a_message_about_the_card_while_it_waits_is_not_sent(
     rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
-    review(fake_openai, blocked("Nobody asked for this coding job.", None))
+    review(
+        fake_openai,
+        blocked("Nobody asked for this coding job.", None),
+        blocked("Nobody asked for this coding job.", None),
+    )
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(ToolCall("SendToUser", {"content": ON_IT}), coding_agent(LAUNCH), when=_chat)
     fake_openai.reply(coding_agent(retry, "retry"), when=_chat)
@@ -107,7 +115,11 @@ def test_closing_words_are_not_sent_while_the_card_holds_the_turn(
     rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
-    review(fake_openai, blocked("Nobody asked for this coding job.", None))
+    review(
+        fake_openai,
+        blocked("Nobody asked for this coding job.", None),
+        blocked("Nobody asked for this coding job.", None),
+    )
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(ToolCall("SendToUser", {"content": ON_IT}), coding_agent(LAUNCH), when=_chat)
     fake_openai.reply(coding_agent(retry, "retry"), when=_chat)

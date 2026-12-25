@@ -314,6 +314,7 @@ _CHAT = (
     REQUEST_USER_FORM,
     "RemapSecureFormFields",
     "OpenCloudComputerApp",
+    "BoxStatus",
     "Computer",
     "Screenshot",
     "SavePageAsPdf",
@@ -355,6 +356,7 @@ _UNASKED_READS = tuple(name for name in _READS_WITHOUT_FORM if name not in _CHEC
 _DELEGATES = frozenset({"Task", "CheckSubagent", "MessageSubagent", "StopSubagent"})
 _ON_THE_CLOUD_COMPUTER = frozenset(
     {
+        "BoxStatus",
         "Shell",
         "AwaitShell",
         "WriteFile",
@@ -464,6 +466,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "CreateTeammate",
         "UpdateTeammateProfile",
         "SendToTeammate",
+        "AtlasCode",
     ),
     # Compose hands no work to a Subagent
     # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md,

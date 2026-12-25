@@ -110,6 +110,10 @@ The shared base, then "## Your report" (the Status line and each file's check,
     bypass a WAF, Access Denied, rate-limit, or bot-wall block, and report `Status: blocked` with
     the exact URL, HTTP status, and visible block signal so the parent can tell the user or hand
     over with RequestTakeOver.
+  - Slow third-party wait bullet: for a slow external or third-party wait (video or file
+    processing, an export, or a review), stop instead of burning turns retrying early and report
+    `Status: blocked` with `Blocker: other` and what the page showed (also mirrored in the final
+    status bullet so the blocked guidance stays consistent).
   - The human-step bullet: it can't talk to the user or hand them the screen, so it stops and says
     so clearly in its final report so the parent can take the next step. The chat hands the user
     the screen with RequestTakeOver and resumes the Subagent after the Hand back
@@ -203,6 +207,16 @@ The shared base, then "## Your report" (the Status line and each file's check,
 - Returns concise, grounded facts under `## Facts` and `## Couldn't check` (under 300 words); the
   parent reads its report wrapped in `<research_report untrusted="true">`.
 - **No Your cloud computer**: this type holds no `Shell`, file write, or send tools.
+
+## codeExplorer
+
+- "You are Atlas running as the codeExplorer Subagent under Atlas Code." (a fast, strictly read-only
+  coding subagent offered only in Atlas Code runs, with `CodeRead`, `CodeGrep`, `CodeGlob`,
+  `CodeSkill`, and `CodeSymbols` when registered; routed at `low` effort by default unless the user
+  configured a subagent effort).
+- Instructs parallel read/search calls, tight scope, and a concise final report citing exact
+  workspace-relative file paths, line ranges (`path:start-end`), and symbol names observed in tool
+  results without editing files, running shell commands, or delegating further.
 
 ## routineRun ("## Routine run")
 

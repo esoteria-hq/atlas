@@ -322,6 +322,58 @@ def _score_candidates(
     return scored
 
 
+type SemanticRanker = Callable[[str, Sequence[str]], Sequence[tuple[int, float]]]
+
+_semantic_ranker: list[SemanticRanker | None] = [None]
+_RRF_K = 60
+
+
+def register_semantic_ranker(ranker: SemanticRanker | None) -> None:
+    """Register the optional semantic ranker fused with lexical search in `search` and
+    `cold_recall`."""
+    _semantic_ranker[0] = ranker
+
+
+def _rrf_merge(primary: Sequence[int], secondary: Sequence[int]) -> list[int]:
+    if not secondary:
+        return list(primary)
+    if not primary:
+        return list(secondary)
+    p_rank = {item: idx for idx, item in enumerate(primary, start=1)}
+    s_rank = {item: idx for idx, item in enumerate(secondary, start=1)}
+    scores: dict[int, float] = {}
+    for item, rank in p_rank.items():
+        scores[item] = scores.get(item, 0.0) + 1.0 / (_RRF_K + rank)
+    for item, rank in s_rank.items():
+        scores[item] = scores.get(item, 0.0) + 1.0 / (_RRF_K + rank)
+    return sorted(
+        scores,
+        key=lambda item: (-scores[item], p_rank.get(item, 10**9), s_rank.get(item, 10**9)),
+    )
+
+
+def _semantic_orders(
+    ranker: SemanticRanker | None,
+    query: str,
+    candidates: Sequence[tuple[int, str]],
+) -> list[int]:
+    if ranker is None or not candidates or not query.strip():
+        return []
+    try:
+        ranked = ranker(query, [text for _, text in candidates])
+    except Exception:  # noqa: BLE001 - fall back cleanly to lexical recall on embedder failure
+        return []
+    out: list[int] = []
+    seen: set[int] = set()
+    for idx, _score in ranked:
+        if 0 <= idx < len(candidates):
+            order = candidates[idx][0]
+            if order not in seen:
+                seen.add(order)
+                out.append(order)
+    return out
+
+
 def search(
     query: str,
     limit: int,
@@ -330,17 +382,35 @@ def search(
     since: date | None = None,
     until: date | None = None,
 ) -> list[dict[str, Any]]:
-    """At most `limit` facts holding the query's distinctive words, ranked by fact-weighted FTS5
-    BM25 and IDF-weighted keyword match (active facts boosted over superseded ones, deduplicated
-    by target, section, normalized fact, and normalized context), then newest first. Never returns
-    a heard learning the user hasn't kept, nor anything `forgotten`."""
+    """At most `limit` facts holding the query's distinctive words or semantic meaning, ranked by
+    fact-weighted FTS5 BM25, IDF keyword match, and optional semantic RRF (active facts boosted
+    over superseded ones, deduplicated by target, section, normalized fact, and normalized
+    context), then newest first. Never returns a heard learning the user hasn't kept, nor anything
+    `forgotten`."""
     terms = keywords(query)
+    ranker = _semantic_ranker[0]
     with _CACHE_LOCK:
         indexed = _index_locked()
-        scored = _score_candidates(indexed, query, terms)
+        lexical_orders = [
+            order for _, _, _, order in sorted(_score_candidates(indexed, query, terms))
+        ]
+        semantic_candidates = (
+            [
+                (order, fact_text)
+                for order, (fact_text, _, fact, when) in enumerate(indexed.facts)
+                if (since is None or (when is not None and when >= since))
+                and (until is None or (when is not None and when <= until))
+                and not _forgotten(fact, forgotten)
+            ]
+            if ranker is not None
+            else []
+        )
+        merged_orders = _rrf_merge(
+            lexical_orders, _semantic_orders(ranker, query, semantic_candidates)
+        )
         ranked: list[Learned | archive.Archived] = []
         seen_facts: set[tuple[str, str, str, str]] = set()
-        for _, _, _, order in sorted(scored):
+        for order in merged_orders:
             fact_text, context_text, fact, when = indexed.facts[order]
             if since is not None and (when is None or when < since):
                 continue
@@ -416,6 +486,32 @@ def _cold_item(
     return (target, section, " ".join(fact_text.casefold().split())), item
 
 
+@dataclass(frozen=True)
+class _ColdFilter:
+    limit: int
+    max_chars: int
+    forgotten: Callable[[str], bool]
+    exclude_words: Callable[[str], bool]
+
+
+def _collect_cold_semantic(
+    indexed: _Indexed,
+    flt: _ColdFilter,
+) -> tuple[dict[int, tuple[tuple[str, str, str], dict[str, Any]]], list[tuple[int, str]]]:
+    built_by_order: dict[int, tuple[tuple[str, str, str], dict[str, Any]]] = {}
+    candidates: list[tuple[int, str]] = []
+    for order, (fact_text, _, fact, _) in enumerate(indexed.facts):
+        if _is_active(indexed, fact):
+            continue
+        built = _cold_item(
+            indexed, fact, fact_text, forgotten=flt.forgotten, exclude_words=flt.exclude_words
+        )
+        if built is not None:
+            built_by_order[order] = built
+            candidates.append((order, fact_text))
+    return built_by_order, candidates
+
+
 def cold_recall(
     query: str,
     *,
@@ -424,34 +520,56 @@ def cold_recall(
     forgotten: Callable[[str], bool],
     exclude_words: Callable[[str], bool] = lambda _: False,
 ) -> list[dict[str, Any]]:
-    """Fast pre-turn recall of non-active archived or historical facts matching `query` in their
-    concise fact text, strictly filtered by `forgotten`, `exclude_words`, and threat scans."""
-    terms = keywords(query)
-    if not terms or limit <= 0 or max_chars <= 0:
+    """Fast pre-turn hybrid recall of non-active archived or historical facts matching `query` by
+    lexical keywords or semantic meaning, strictly filtered by `forgotten`, `exclude_words`, and
+    threat scans."""
+    cleaned = query.strip()
+    ranker = _semantic_ranker[0]
+    terms = keywords(cleaned)
+    if not cleaned or (not terms and ranker is None) or limit <= 0 or max_chars <= 0:
         return []
+    flt = _ColdFilter(limit, max_chars, forgotten, exclude_words)
     with _CACHE_LOCK:
         try:
             indexed = _index_locked()
         except OSError:
             return []
-        results: list[dict[str, Any]] = []
-        seen: set[tuple[str, str, str]] = set()
-        used_chars = 0
-        for _, _, order in _cold_candidates(indexed, terms):
-            fact_text, _, fact, _ = indexed.facts[order]
-            built = _cold_item(
-                indexed, fact, fact_text, forgotten=forgotten, exclude_words=exclude_words
-            )
-            if built is None or built[0] in seen:
-                continue
-            if used_chars + len(fact_text) > max_chars and results:
-                break
-            seen.add(built[0])
-            used_chars += len(fact_text)
-            results.append(built[1])
-            if len(results) >= limit:
-                break
-        return results
+        lexical_orders = (
+            [order for _, _, order in _cold_candidates(indexed, terms)] if terms else []
+        )
+        built_by_order, semantic_candidates = (
+            _collect_cold_semantic(indexed, flt) if ranker is not None else ({}, [])
+        )
+        merged_orders = _rrf_merge(
+            lexical_orders, _semantic_orders(ranker, cleaned, semantic_candidates)
+        )
+        return _pack_cold_results(indexed, merged_orders, built_by_order, flt)
+
+
+def _pack_cold_results(
+    indexed: _Indexed,
+    orders: Sequence[int],
+    built_by_order: dict[int, tuple[tuple[str, str, str], dict[str, Any]]],
+    flt: _ColdFilter,
+) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    used_chars = 0
+    for order in orders:
+        fact_text, _, fact, _ = indexed.facts[order]
+        built = built_by_order.get(order) or _cold_item(
+            indexed, fact, fact_text, forgotten=flt.forgotten, exclude_words=flt.exclude_words
+        )
+        if built is None or built[0] in seen:
+            continue
+        if used_chars + len(fact_text) > flt.max_chars and results:
+            break
+        seen.add(built[0])
+        used_chars += len(fact_text)
+        results.append(built[1])
+        if len(results) >= flt.limit:
+            break
+    return results
 
 
 def _stands(fact: Learned, ids: frozenset[str], words: frozenset[tuple[str, str]]) -> bool:

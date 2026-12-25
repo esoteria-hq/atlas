@@ -18,6 +18,7 @@ from atlas.api import (
     connect_cards,
     device_bootstrap,
     engine_stop,
+    image_sign_in,
     mcp_app_cards,
     model_setup_cards,
     onepassword_broker,
@@ -505,9 +506,12 @@ def _accounts(
     add_canvas_page_routes(app, using.database)
     mount_mcp_app_web_routes(app, using.database, clock=using.clock)
     sign_ins.custom_finish = hosted.finish
+    pictures = image_sign_in.of_engine(engine.agent, engine.sessions, using, profile=hosted.profile)
+    sign_ins.key_finish = pictures.finish
     return Accounts(
         providers,
         sign_ins,
+        pictures,
         admin_links,
         engine.desk,
         clock,

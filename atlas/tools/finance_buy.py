@@ -136,6 +136,8 @@ async def finance_buy(args: JsonObject, context: ToolContext) -> str:
     try:
         payers, has_vault = _payers(context, text(args, "account"))
         asked = _asked(args)
+        if prior := _unconfirmed_prior(context, asked):
+            return tool_error(purchases.double_pay_blocked(prior))
         if computer_client(context) is None:
             return tool_error(NO_CLOUD_COMPUTER)
         cards, me = await _pay_with(payers, context.database, has_vault=has_vault)
@@ -175,6 +177,8 @@ async def _propose_checked_buy(
         return tool_error(STOPPED)
     except CloudComputerError as error:
         return tool_error(f"Atlas couldn't read the pay button on the page: {error}")
+    if prior := _unconfirmed_prior(context, asked, checkout_url=str(checkout.get("url") or "")):
+        return tool_error(purchases.double_pay_blocked(prior))
     card_id = uuid.uuid4().hex
     now = context.clock().timestamp()
     payload = _build_payload(asked, cards, card, checkout, now=now)
@@ -194,6 +198,22 @@ async def _propose_checked_buy(
     return proposes(
         ProposedCard(proposed.id),
         json.dumps({"approval_id": proposed.id, "message": message}, ensure_ascii=False),
+    )
+
+
+def _unconfirmed_prior(
+    context: ToolContext, asked: JsonObject, *, checkout_url: str = ""
+) -> purchases.UnconfirmedStoreOrder | None:
+    task_id = context.run_state.task.id if context.run_state.task is not None else None
+    return purchases.unconfirmed_store_order(
+        context.database,
+        purchases.StoreOrderQuery(
+            session_id=context.session_id,
+            merchant=str(asked.get("merchant") or ""),
+            merchant_url=str(asked.get("merchant_url") or ""),
+            checkout_url=checkout_url,
+            task_id=task_id,
+        ),
     )
 
 

@@ -40,7 +40,7 @@ from atlas.store import (
 from atlas.store import rolodex_to_read as to_read
 from atlas.store.allowances import SPEND_CAP_REACHED, set_spend_cap
 from atlas.store.connections import Connection, list_connections
-from atlas.store.db import transaction
+from atlas.store.db import database_path, run_off_loop, transaction
 from atlas.store.rolodex_carry_over import carry_over
 from atlas.store.rolodex_pages import (
     LOG,
@@ -315,6 +315,7 @@ class RolodexReadings:
         self._carried = False
         self._touched: tuple[int, float] = (-1, 0.0)
         self._touches_owed = False
+        self._refreshing_touches: asyncio.Task[None] | None = None
         self._documents_asked = 0.0
         self._asking: asyncio.Task[None] | None = None
         self._documents_changed = False
@@ -454,15 +455,30 @@ class RolodexReadings:
             )
 
     def _refresh_touches(self, now: float) -> None:
+        if self._refreshing_touches is not None and not self._refreshing_touches.done():
+            return
         query = "SELECT coalesce(max(rowid), 0) FROM rolodex_items"
         newest = int(self._database.execute(query).fetchone()[0])
         seen, at = self._touched
         came = newest != seen and (at == 0.0 or now >= at + _TOUCHES_AT_MOST.total_seconds())
         if self._touches_owed or came or now >= at + _TOUCHES_EVERY.total_seconds():
-            with contextlib.suppress(Refused):
-                rolodex_touches.refresh(self._database)
             self._touched = (newest, now)
             self._touches_owed = False
+            if self._can_offload_touches():
+                self._refreshing_touches = self._agent.one_offs.spawn(
+                    "rolodex_apply",
+                    run_off_loop(self._database, _refresh_touches_safely, read_only=True),
+                )
+            else:
+                _refresh_touches_safely(self._database)
+
+    def _can_offload_touches(self) -> bool:
+        if database_path(self._database) is None or self._database.in_transaction:
+            return False
+        with contextlib.suppress(RuntimeError):
+            asyncio.get_running_loop()
+            return True
+        return False
 
     def _note_stopped(self, local: datetime, held: Collection[str]) -> None:
         for reading, kind, why in rolodex_readings.stopped_unnoted(self._database, held):
@@ -777,3 +793,8 @@ def _years_back(today: date, years: int) -> str:
         return today.replace(year=today.year - years).isoformat()
     except ValueError:  # 29 February
         return today.replace(year=today.year - years, day=28).isoformat()
+
+
+def _refresh_touches_safely(conn: sqlite3.Connection) -> None:
+    with contextlib.suppress(Refused):
+        rolodex_touches.refresh(conn)

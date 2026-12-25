@@ -21,10 +21,11 @@ import {
   STEP_ANSWER_GONE,
   UNSURE,
 } from "./engine-answers";
+import { type EarlyEvents, hearingEarly, lastHeard } from "./early-events";
 import { FirstOpen } from "./first-open";
 import { FollowedSessions } from "./followed-sessions";
 import { isRecord, readJson } from "./narrow";
-import { type Redial, redialWait } from "./redial";
+import { doublingWait, FIRST_WAIT_MS, LONGEST_WAIT_MS, type Redial, redialWait } from "./redial";
 import { type KeyStore, RequestKey, RequestKeys } from "./request-keys";
 import {
   RPC_ERROR_CODES,
@@ -95,8 +96,7 @@ export interface EngineClientOptions {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
-// The engine answers these only when their work ends, however long; the heartbeat still ends the
-// wait.
+// The engine answers these only when their work ends; the heartbeat still ends the wait.
 const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>([
   "rep.forget",
   "model_key.save",
@@ -106,6 +106,8 @@ const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>([
 const RUNS_AGAIN: ReadonlySet<RpcMethod> = new Set(RUN_AGAIN_WHEN_UNKNOWN);
 /** How long a check of the socket (`checkNow`) waits to hear anything before it dials again. */
 export const CHECK_DEADLINE_MS = 3_000;
+/** How long an open socket stays up before an abnormal drop resets the quick-drop backoff. */
+const STABLE_OPEN_MS = 30_000;
 const LOST = "Lost the connection to Atlas.";
 
 interface Pending {
@@ -118,7 +120,7 @@ type Followers = {
   [M in RpcMethod]?: (
     params: RpcMethods[M]["params"],
     result: RpcMethods[M]["result"],
-    early?: ReadonlyMap<string, ReadonlySet<number>>,
+    early?: EarlyEvents,
   ) => void;
 };
 
@@ -133,9 +135,8 @@ const isProfileEventOf = <T extends ProfileEventType>(
 /**
  * One connection to the engine, kept up from `start()` until `close()` (both idempotent): a dropped
  * or silent socket is dialled again after `redialWait`. A request made before the first socket
- * opens
- * is sent once it does (`FirstOpen`); one made while not open otherwise, and those in flight when
- * the socket drops, reject with an `EngineError` whose code is null.
+ * opens is sent once it does (`FirstOpen`); one made while not open otherwise, and those in flight
+ * when the socket drops, reject with an `EngineError` whose code is null.
  *
  * After a reconnect it replays each followed session's missed events in order, once each
  * (`FollowedSessions`); a session it can't replay exactly goes to `onStale` listeners. Profile
@@ -158,18 +159,16 @@ export class EngineClient {
   private readonly keys: RequestKeys;
   private taken: Promise<boolean> | null = null;
   private checking = false;
+  private nudgeFailures = 0;
+  private lastNudgeAt = 0;
+  private openedAt = 0;
+  private quickDrops = 0;
   private readonly older = new Set<RpcMethod>();
   private readonly landedListeners = new Set<() => void>();
   private readonly followers: Followers = {
     "session.create": (_, result) => this.follow(result.session_id, result.epoch, 0),
-    "compose.submit": (_, result, early) => {
-      // A keyed press may publish before its answer. Those events already reached the pill.
-      // Count only the contiguous prefix for this session, never a gap or another chat.
-      const seen = early?.get(result.session_id);
-      let seq = result.latest_seq;
-      while (seen?.has(seq + 1)) seq++;
-      this.follow(result.session_id, result.epoch, seq);
-    },
+    "compose.submit": (_, { session_id, epoch, latest_seq }, early) =>
+      this.follow(session_id, epoch, lastHeard(early, session_id, latest_seq)),
     "session.resume": (params, result) =>
       this.follow(params.session_id, result.epoch, result.latest_seq),
   };
@@ -223,10 +222,24 @@ export class EngineClient {
     return this.firstOpen.onPressHeld(listener);
   }
 
-  /** Atlas looks reachable again: a dial waiting its turn goes now, its failures forgotten. */
+  /** Atlas looks reachable again: a dial waiting its turn goes now, backing off repeated failed
+   * nudges so intermittent health answers don't collapse the socket's backoff. */
   reachable(): void {
     if (this.link.kind !== "waiting") return;
-    this.redial("network-returned", { reconnect: this.link.reconnect, failures: 0 });
+    if (this.nudgeFailures > 0) {
+      const wait = doublingWait({
+        failures: this.nudgeFailures,
+        firstMs: FIRST_WAIT_MS,
+        longestMs: LONGEST_WAIT_MS,
+      });
+      if (Date.now() - this.lastNudgeAt < wait) return;
+    }
+    this.nudgeFailures += 1;
+    this.lastNudgeAt = Date.now();
+    this.redial("network-returned", {
+      reconnect: this.link.reconnect,
+      failures: this.link.failures,
+    });
   }
 
   /**
@@ -321,11 +334,9 @@ export class EngineClient {
   /**
    * Send a request that changes something, under the request key of the user's intent: pressed
    * again, sent from another window, or after its answer was lost, it goes under the same key, so
-   * the
-   * engine carries it out once. `alone` sends it as a step instead (`Alone`); a step done before
-   * with
-   * its answer gone rejects `STEP_ANSWER_GONE`. `cancel` cancels it while it waits for the first
-   * socket.
+   * the engine carries it out once. `alone` sends it as a step instead (`Alone`); a step done
+   * before with its answer gone rejects `STEP_ANSWER_GONE`. `cancel` cancels it while it waits for
+   * the first socket.
    */
   once<M extends KeyedMethod>(
     method: M,
@@ -344,22 +355,11 @@ export class EngineClient {
   ): Promise<RpcMethods[M]["result"] | AlreadyDone> {
     const send = async ({ value }: RequestKey) => {
       const sent = (await this.keysTaken()) ? { ...params, request_key: value } : params;
-      if (method !== "compose.submit")
-        return this.call(method, sent, (result) => this.followers[method]?.(sent, result));
-      // The answer first names this press's session. Keep numbers only, for this one RPC.
-      const early = new Map<string, Set<number>>();
-      const stop = this.onEvent(({ session_id, seq }) => {
-        const seen = early.get(session_id) ?? new Set<number>();
-        seen.add(seq);
-        early.set(session_id, seen);
-      });
-      try {
-        return await this.call(method, sent, (result) =>
-          this.followers[method]?.(sent, result, early),
-        );
-      } finally {
-        stop();
-      }
+      const ask = (early?: EarlyEvents) =>
+        this.call(method, sent, (result) => this.followers[method]?.(sent, result, early));
+      return method === "compose.submit"
+        ? hearingEarly((listener) => this.onEvent(listener), ask)
+        : ask();
     };
     if (alone === undefined || "cancel" in alone)
       return this.command(method, params, send, {
@@ -377,15 +377,14 @@ export class EngineClient {
   /**
    * Carry out one user intent, `name` with `params`, made of one request or several (`run`, handed
    * the intent's key): pressed again while going, or after its answer was lost, it goes under the
-   * same
-   * key; once connected again the Client asks whether a lost one landed (`request.status`) instead
-   * of
-   * sending it again. `repeatMs`: a press again that soon after the first is the same intent.
+   * same key; once connected again the Client asks whether a lost one landed (`request.status`)
+   * instead of sending it again. `repeatMs`: a press again that soon after the first is the same
+   * intent.
    *
    * Done before a restart with its answer gone, it answers `ALREADY_DONE`; cut off by a restart, it
    * rejects `UNSURE`. Either way the key stays for its hold, so pressing again never runs it again.
-   * `runsAgain`: one that broke or ended not finished keeps its key too, so pressing again
-   * finishes it.
+   * `runsAgain`: one that broke or ended not finished keeps its key too, so pressing again finishes
+   * it.
    */
   command<T>(
     name: string,
@@ -657,8 +656,14 @@ export class EngineClient {
     socket.addEventListener("close", (event) => {
       if (!mine()) return;
       if (this.link.kind !== "open") this.redial("failed", { reconnect, failures: failures + 1 });
-      else if (closedByTheEngine(event)) this.redial("closed", { reconnect: true, failures: 0 });
-      else this.redial("failed", { reconnect: true, failures: 1 });
+      else if (closedByTheEngine(event)) {
+        this.quickDrops = 0;
+        this.redial("closed", { reconnect: true, failures: 0 });
+      } else {
+        const quick = Date.now() - this.openedAt < STABLE_OPEN_MS;
+        this.quickDrops = quick ? this.quickDrops + 1 : 0;
+        this.redial("failed", { reconnect: true, failures: Math.max(1, this.quickDrops - 1) });
+      }
     });
   }
 
@@ -766,6 +771,15 @@ export class EngineClient {
     if (!MOVES[from.kind].includes(next.kind))
       throw new Error(`The chat socket can't move from ${from.kind} to ${next.kind}.`);
     this.link = next;
+    if (next.kind === "open") {
+      this.nudgeFailures = 0;
+      this.lastNudgeAt = 0;
+      this.openedAt = Date.now();
+    } else if (next.kind === "stopped") {
+      this.nudgeFailures = 0;
+      this.lastNudgeAt = 0;
+      this.quickDrops = 0;
+    }
     leave(from, next);
     if (from.kind === "open") this.failPending();
     if (next.kind === "open" || next.kind === "stopped" || next.kind === "not-set-up")

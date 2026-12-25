@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 import { attempt } from "../../lib/attempt";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
+import { useCodeShortcuts } from "../../lib/use-custom-shortcut";
 import { useMessageJump } from "../../lib/use-message-jump";
 import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
@@ -15,6 +16,7 @@ import type { CanvasSelection, CodeSessionView } from "../../../contract/generat
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
+import { buildCodeWorkspaceShortcuts } from "../../store/code-shortcuts";
 import { codeWorkspaceItem, type CodeWorkspaceTab, useSidePane } from "../../store/side-pane";
 import { reason } from "../../api";
 import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
@@ -22,8 +24,7 @@ import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
 import { PageOrb } from "../shell/PageOrb";
 import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
-import { followSpokenReply } from "../../store/spoken-reply";
-import { useConversationTarget } from "../../store/conversation";
+import { useSpokenChat } from "../../store/spoken-reply";
 import { useNavigator } from "../../store/nav";
 import { $openedUnreadMark, clearOpenedUnreadMark } from "../../store/seen";
 import { useChatStores } from "./chat-context";
@@ -38,6 +39,7 @@ import {
   useTeammateBySession,
   useUpdateTeammate,
 } from "../../api/teammates";
+import { CodeSplitNarrowBar, CodeSplitPane, useCodeSplitHost } from "./CodeSplitPane";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
 import type { ChatContextUsage } from "./ComposerUsageRing";
@@ -140,12 +142,27 @@ export function SessionPage() {
       onError: (error) => toast(`Atlas couldn't detach that repo: ${reason(error)}`),
     });
   };
+  const split = useCodeSplitHost({ primaryId: named ?? sessionId, isCodeSession, known });
   const paneCodeTab = here.showing?.kind === "code_workspace" ? here.showing.tab : null;
   const handleToggleCodeTab = (tab: CodeWorkspaceTab) => {
     if (!sessionId) return;
     if (paneCodeTab === tab) sidePane.close(sessionId);
-    else sidePane.open(sessionId, codeWorkspaceItem(sessionId, tab));
+    else {
+      if (split.splitSessionId) split.closeSplit();
+      sidePane.open(sessionId, codeWorkspaceItem(sessionId, tab));
+    }
   };
+  useCodeShortcuts(
+    buildCodeWorkspaceShortcuts({
+      sessionId,
+      paneCodeTab,
+      lastCodeTab: here.lastCodeTab,
+      sidePane,
+      splitActive: split.active,
+      closeSplit: split.closeSplit,
+    }),
+    isCodeSession,
+  );
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
   const streaming = streamingReply !== null;
@@ -199,11 +216,7 @@ export function SessionPage() {
       else toast("Atlas couldn't stop this work. Try again.");
     });
   };
-  useConversationTarget("chat", (words, onScreen, follow) => {
-    if (!chat.send(words, { onScreen })) return false;
-    followSpokenReply(chat, follow);
-    return true;
-  });
+  useSpokenChat(chat);
   const cartCount = useSessionCart(sessionId).cart.total_count;
   const [cartOpenFor, setCartOpenFor] = useState<string | null>(null);
   const cartOpen = sessionId !== null && cartOpenFor === sessionId;
@@ -386,12 +399,24 @@ export function SessionPage() {
             <CodeWorktreeBar
               sessionId={state.sessionId}
               title={sessionTitle}
-              lined={state.messages.length > 0 || paneShowing}
+              teammateId={codeSession.teammate?.id}
+              teammateName={codeSession.teammate?.name}
+              lined={state.messages.length > 0 || paneShowing || split.active}
               paneTab={paneCodeTab}
               browserLive={browserLive}
               onToggleTab={handleToggleCodeTab}
               // This bar stands in for the top bar, which a narrow window still shows.
               end={<PageOrb className="max-[760px]:hidden" />}
+            />
+          )}
+          {split.active && (
+            <CodeSplitNarrowBar
+              primaryTitle={
+                sessionTitle || (codeSession ? repoShortName(codeSession) : "Active thread")
+              }
+              splitTitle={split.splitTitle}
+              pane={split.narrowPane}
+              onSelect={split.setNarrowPane}
             />
           )}
           <div
@@ -406,6 +431,7 @@ export function SessionPage() {
               className={cn(
                 "flex h-full min-h-0 min-w-0 flex-1 flex-col max-[900px]:h-auto max-[900px]:min-h-full",
                 paneShowing && "max-[900px]:hidden",
+                split.active && split.narrowPane === "split" && "max-[959px]:hidden",
               )}
             >
               {!isCodeSession && (
@@ -554,6 +580,16 @@ export function SessionPage() {
                 }}
               />
             </div>
+            {split.active && split.splitSessionId && !chatHidden && (
+              <CodeSplitPane
+                key={split.splitSessionId}
+                sessionId={split.splitSessionId}
+                hiddenOnNarrow={split.narrowPane !== "split"}
+                onSwap={split.swap}
+                onFocus={split.focus}
+                onClose={split.closeSplit}
+              />
+            )}
             <CanvasHostContext value={canvasHost}>
               <SidePane
                 sessionId={state.sessionId}
@@ -612,8 +648,7 @@ export function contextBudgetForModel(model?: string | null): number {
   if (lower.includes("deepseek") || lower.includes("kimi")) return 1_000_000;
   if (lower.includes("gemini-2") || lower.includes("gemini-3") || lower.includes("gemini-1.5"))
     return 1_000_000;
-  if (lower.includes("gpt-5") || lower.includes("gpt-4.1")) return 400_000;
-  return 200_000;
+  return lower.includes("gpt-5") || lower.includes("gpt-4.1") ? 400_000 : 200_000;
 }
 
 function jsonCharCount(value: unknown): number {
@@ -630,16 +665,10 @@ function messageChars(message: TranscriptMessage): number {
   }
   let chars = 0;
   if (message.thoughtDetails && message.thoughtDetails.length > 0) {
-    for (const entry of message.thoughtDetails) {
-      chars += entry.detail ? entry.detail.length : entry.text.length;
-    }
+    for (const entry of message.thoughtDetails) chars += (entry.detail ?? entry.text).length;
   } else if (message.thoughts.length > 0) {
-    for (const entry of message.thoughts) {
-      chars += entry.length;
-    }
-  } else if (message.thought) {
-    chars += message.thought.length;
-  }
+    for (const entry of message.thoughts) chars += entry.length;
+  } else if (message.thought) chars += message.thought.length;
   for (const part of message.parts) {
     switch (part.kind) {
       case "text":
@@ -657,19 +686,15 @@ function messageChars(message: TranscriptMessage): number {
       case "tool": {
         chars += part.name.length + part.summary.length + jsonCharCount(part.arguments);
         const detail = part.detail;
-        if (detail?.kind === "edit" || detail?.kind === "write") {
+        if (detail?.kind === "edit" || detail?.kind === "write")
           chars += detail.path.length + (detail.diff?.length ?? 0);
-        } else if (detail?.kind === "shell" || detail?.kind === "script") {
+        else if (detail?.kind === "shell" || detail?.kind === "script")
           chars += Math.max(part.output?.length ?? 0, detail.output?.length ?? 0);
-        } else if (detail?.kind === "advisor") {
-          chars += detail.output?.length ?? 0;
-        } else if (detail?.kind === "read") {
-          chars += detail.path.length;
-        } else if (detail?.kind === "task") {
+        else if (detail?.kind === "advisor") chars += detail.output?.length ?? 0;
+        else if (detail?.kind === "read") chars += detail.path.length;
+        else if (detail?.kind === "task")
           chars += (detail.description?.length ?? 0) + (detail.worktree_summary?.length ?? 0);
-        } else if (part.output) {
-          chars += part.output.length;
-        }
+        else if (part.output) chars += part.output.length;
         break;
       }
       case "ai_change":
@@ -689,9 +714,7 @@ function estimateContextUsage(
   lastInputTokens: number | null = null,
 ): ChatContextUsage {
   const budgetTokens = contextBudgetForModel(model);
-  if (messages.length === 0) {
-    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
-  }
+  if (messages.length === 0) return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
 
   const hasMeasured = (lastInputTokens ?? 0) > 0;
   let tokens: number;
@@ -722,9 +745,7 @@ function estimateContextUsage(
             Boolean(message.thought) ||
             Boolean(message.thoughts?.length))),
     );
-  if (!hasActivity) {
-    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
-  }
+  if (!hasActivity) return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
   const usedTokens = Math.max(1, Math.round(tokens));
   const percent = Math.min(99, Math.max(1, Math.round((usedTokens / budgetTokens) * 100)));
   return { usedTokens, budgetTokens, percent, measured: hasMeasured };

@@ -217,6 +217,7 @@ function FencedCodeBlock({ className, text }: { className: string | undefined; t
   const preRef = useRef<HTMLPreElement | null>(null);
   const timer = useTimer();
   const [copied, setCopied] = useState(false);
+  const [wrapped, setWrapped] = useState(false);
   const { resolved } = useTheme();
   const streaming = use(MarkdownStreamingContext);
 
@@ -239,17 +240,32 @@ function FencedCodeBlock({ className, text }: { className: string | undefined; t
     <div className="markdown-code">
       <div className="markdown-code-bar" data-copy-ignore="true">
         <span className="markdown-code-lang">{displayLabel ?? "code"}</span>
-        <button
-          type="button"
-          className="markdown-copy"
-          data-copied={copied ? "true" : undefined}
-          aria-label={copied ? "Copied code block" : "Copy code block"}
-          onClick={copy}
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
+        <div className="markdown-code-actions">
+          <button
+            type="button"
+            className="markdown-copy"
+            aria-pressed={wrapped}
+            aria-label={wrapped ? "Unwrap lines" : "Wrap lines"}
+            onClick={() => setWrapped((was) => !was)}
+          >
+            {wrapped ? "Unwrap lines" : "Wrap lines"}
+          </button>
+          <button
+            type="button"
+            className="markdown-copy"
+            data-copied={copied ? "true" : undefined}
+            aria-label={copied ? "Copied code block" : "Copy code block"}
+            onClick={copy}
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
       </div>
-      <pre ref={preRef}>
+      <pre
+        ref={preRef}
+        data-wrapped={wrapped ? "true" : undefined}
+        className={wrapped ? "whitespace-pre-wrap break-words" : "whitespace-pre overflow-x-auto"}
+      >
         <code className={className}>
           {highlighted ? (
             <>

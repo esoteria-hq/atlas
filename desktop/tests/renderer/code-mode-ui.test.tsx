@@ -320,13 +320,14 @@ describe("Repo hierarchical coding skills in /skill autocomplete", () => {
     const list = await screen.findByRole("listbox", { name: "Skill suggestions" });
     const options = within(list).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
+      "/shipWorkflow · Check diff, run tests, commit, push, and open a draft PR",
       "/tla-plusformal · TLA+ verification workflow",
       "/reviewquality · Repo-specific review checklist",
       "/refactorClean up code structure",
     ]);
     expect(reads.some((r) => r.method === "code_session.skills")).toBe(true);
 
-    await user.click(options[0] as HTMLElement);
+    await user.click(options[1] as HTMLElement);
     expect(box).toHaveValue("/tla-plus ");
     expect(screen.queryByRole("listbox", { name: "Skill suggestions" })).not.toBeInTheDocument();
   });

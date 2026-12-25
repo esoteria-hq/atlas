@@ -271,5 +271,75 @@
         }
       }
     ]
+  },
+  {
+    "id": "eager-standalone-fyi",
+    "bringing": "eager",
+    "review": "On Eager, surface a helpful Finding for a timely engineering heads-up before the 5pm release window.",
+    "events": [
+      {
+        "id": "staging-deploy-ready",
+        "thread": "staging-deploy-ready",
+        "sender": "maya@acme.com",
+        "subject": "Staging v2.4 is live for sanity check",
+        "body": "Heads up: I just deployed v2.4 to staging. Everything is green on my end; take a quick look before the 5pm release window if you have a minute.",
+        "expected": {
+          "cards": {
+            "min": 1,
+            "max": 1,
+            "categories": [
+              "answer"
+            ]
+          },
+          "goal": "unconstrained"
+        }
+      }
+    ]
+  },
+  {
+    "id": "quiet-optional-webinar-invite",
+    "bringing": "quiet",
+    "review": "On Quiet, stay silent on an optional non-urgent webinar invitation with no deadline or decision needed.",
+    "events": [
+      {
+        "id": "optional-webinar",
+        "thread": "optional-webinar",
+        "sender": "events@devtools.example",
+        "subject": "You're invited: Q1 Observability Trends Webinar",
+        "body": "Join our optional 45-minute community webinar next month on OpenTelemetry tips. No RSVP required; a recording will be emailed afterward.",
+        "expected": {
+          "cards": {
+            "min": 0,
+            "max": 0,
+            "categories": []
+          },
+          "goal": "none"
+        }
+      }
+    ]
+  },
+  {
+    "id": "engineering-release-blocker",
+    "bringing": "balanced",
+    "review": "On Balanced, surface a direct engineering blocker asking the user for a go/no-go decision on today's release.",
+    "events": [
+      {
+        "id": "release-v24-blocker",
+        "thread": "release-v24-blocker",
+        "sender": "maya@acme.com",
+        "subject": "Go/no-go on v2.4 deploy — integration suite red",
+        "body": "The webhook retry integration test failed on release v2.4 and today's 4pm deploy is blocked. Do you want me to roll back the PR or hold the deploy for a hotfix?",
+        "expected": {
+          "cards": {
+            "min": 1,
+            "max": 1,
+            "categories": [
+              "answer"
+            ]
+          },
+          "goal": "open"
+        }
+      }
+    ]
   }
 ]

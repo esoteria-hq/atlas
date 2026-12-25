@@ -103,12 +103,13 @@ def finished(
     waiting: waits.Wait | None,
     *,
     now: float,
-) -> None:
+) -> MessageComplete:
     """Leave the task as a run that ended "complete", "error" or "interrupted" says: waiting on what
     the run asked (`waiting`), its approval cards or its Subagents, else completed, failed or
-    stopped. Nothing changes once another execution owns the task."""
+    stopped. An error after the run's lease expired (such as computer sleep) requeues non-compose
+    work instead of failing it. Nothing changes once another execution owns the task."""
     if not tasks.same_execution(connection, task):
-        return
+        return event
     children = [child for child in tasks.children(connection, task.id) if not child.superseded]
     cards_wait = action_reviews.waiting(connection, task.id)
     waiting = _waits_on(connection, task, event, waiting, cards_wait=cards_wait)
@@ -129,6 +130,17 @@ def finished(
         state, waiting = "stopped", None
     elif state == "completed" and any(child.status == "failed" for child in children):
         state = "failed"
+    if (
+        state == "failed"
+        and event.status == "error"
+        and task.trigger != "compose"
+        and not waits.declared(kept)
+        and tasks.owned(connection, task)
+        and not tasks.owned(connection, task, now=now)
+    ):
+        if tasks.requeue(connection, task, now=now):
+            return MessageComplete("yielded", "", usage=event.usage)
+        return MessageComplete("interrupted", "", usage=event.usage)
     result = event.error or event.text if state == "failed" else event.text or (event.error or "")
     tasks.finish(
         connection,
@@ -142,6 +154,7 @@ def finished(
         tasks.stop(connection, task.id, now=now)
     elif state == "completed" and cards_wait:
         notifications.tell(connection, task.id, "approval", now)
+    return event
 
 
 def _waits_on(

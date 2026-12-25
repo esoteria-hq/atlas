@@ -227,4 +227,31 @@ describe("MarkdownCodeBlock", () => {
     expect(copyBtn).toHaveAttribute("aria-label", "Copy code block");
     expect(copyBtn).not.toHaveAttribute("data-copied");
   }, 15_000);
+
+  it("toggles Wrap lines and Unwrap lines with aria-pressed and wrapping classes on pre", () => {
+    const { container } = render(
+      <MarkdownCodeBlock>
+        <code className="language-ts">{"const longLine = 'a'.repeat(200);\n"}</code>
+      </MarkdownCodeBlock>,
+    );
+
+    const pre = container.querySelector("pre");
+    const wrapBtn = screen.getByRole("button", { name: "Wrap lines" });
+    expect(wrapBtn).toHaveTextContent("Wrap lines");
+    expect(wrapBtn).toHaveAttribute("aria-pressed", "false");
+    expect(pre).toHaveClass("whitespace-pre", "overflow-x-auto");
+    expect(pre).not.toHaveClass("whitespace-pre-wrap");
+
+    fireEvent.click(wrapBtn);
+    expect(wrapBtn).toHaveTextContent("Unwrap lines");
+    expect(wrapBtn).toHaveAttribute("aria-label", "Unwrap lines");
+    expect(wrapBtn).toHaveAttribute("aria-pressed", "true");
+    expect(pre).toHaveClass("whitespace-pre-wrap", "break-words");
+    expect(pre).not.toHaveClass("overflow-x-auto");
+
+    fireEvent.click(wrapBtn);
+    expect(wrapBtn).toHaveTextContent("Wrap lines");
+    expect(wrapBtn).toHaveAttribute("aria-pressed", "false");
+    expect(pre).toHaveClass("whitespace-pre", "overflow-x-auto");
+  });
 });

@@ -40,6 +40,7 @@ const ACME: () => MeetingRecord = () => {
     unconfirmed: [],
     theirs: [{ who: "Priya Shah", task: "Confirm the board date", due: "Monday" }],
     unbacked: [],
+    visuals: [],
     verdict: null,
     turns: [
       {

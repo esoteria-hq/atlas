@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approvals import ApprovalCard, CardAbout
+from atlas.api.contracts.code_sessions import CodeSessionTeammate
 from atlas.api.contracts.computer import ScreenRequestedPayload
 from atlas.api.contracts.events import (
     CodeStepDetail,
@@ -35,6 +36,7 @@ class CodeSessionBadge(BaseModel):
 
     workspace: str
     branch: str = ""
+    teammate: CodeSessionTeammate | None = None
 
 
 class _SessionSummary(BaseModel):

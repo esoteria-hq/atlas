@@ -46,7 +46,8 @@ export interface LineRedials {
   /** Dial now; a dial that throws is logged and counts as a failure. */
   dial(): void;
   /** Dial again after the wait for `why`. After a failure or the engine's close, a dial already
-   * waiting stands; the network back forgets the failures and goes in its place. */
+   * waiting stands; the network back goes in its place without resetting failures until the line
+   * is good again. */
   after(why: Redial): void;
   /** The line is good again (open, or ready): the next failure waits the first wait. */
   good(): void;
@@ -84,7 +85,8 @@ export function lineRedials({
         waiting = undefined;
       }
       if (waiting) return;
-      failures = why === "failed" ? failures + 1 : 0;
+      if (why === "failed") failures += 1;
+      else if (why === "closed") failures = 0;
       waiting = setTimeout(redials.dial, redialWait(why, failures, random, { spread: true }));
     },
     good: () => {

@@ -467,6 +467,23 @@ def drop_unused_texts(database: sqlite3.Connection, among: Sequence[str] | None 
             )
 
 
+def drop_unused_texts_batch(database: sqlite3.Connection, *, limit: int = _AT_ONCE) -> int:
+    """Delete at most `limit` orphaned `trace_texts` rows in one short write transaction."""
+    sql = f"SELECT fingerprint FROM trace_texts WHERE {_UNUSED} LIMIT ?"
+    candidates = [fp for (fp,) in database.execute(sql, (int(limit),))]
+    if not candidates:
+        return 0
+    deleted = 0
+    with transaction(database):
+        for start in range(0, len(candidates), _AT_ONCE):
+            chunk = candidates[start : start + _AT_ONCE]
+            marks = ",".join("?" * len(chunk))
+            deleted += database.execute(
+                f"DELETE FROM trace_texts WHERE fingerprint IN ({marks}) AND {_UNUSED}", chunk
+            ).rowcount
+    return deleted
+
+
 def forget_starts(database: sqlite3.Connection, run_ids: Sequence[str]) -> None:
     """Forget what the runs began from (`runs.start_of` then says None) and each text only their
     starts named; their model and tool calls stay."""
@@ -566,15 +583,30 @@ def forget_all(database: sqlite3.Connection, *, profile: str, now: float) -> Non
         database.execute("DELETE FROM desktop_beats")
 
 
-def drop_job_calls_before(database: sqlite3.Connection, before: float) -> None:
-    """Delete the model calls job runs and side calls (a coding job's among them) made before
-    `before` (Unix seconds)."""
+def drop_job_calls_before(database: sqlite3.Connection, before: float) -> int:
+    """Delete job and side model calls before `before` (Unix seconds) and their orphaned texts."""
+    sql = "SELECT id FROM trace_calls WHERE run_id IS NULL AND started_at < ?"
+    due = [call_id for (call_id,) in database.execute(sql, (before,))]
+    if not due:
+        return 0
+    changed, named = 0, set[str]()
     with transaction(database):
-        changed = database.execute(
-            "DELETE FROM trace_calls WHERE run_id IS NULL AND started_at < ?", (before,)
-        ).rowcount
-    if changed:
-        drop_unused_texts(database)
+        for start in range(0, len(due), _AT_ONCE):
+            chunk = due[start : start + _AT_ONCE]
+            marks = ",".join("?" * len(chunk))
+            text_sql = (
+                f"SELECT DISTINCT fingerprint FROM trace_call_texts WHERE call_id IN ({marks})"
+            )
+            named.update(fp for (fp,) in database.execute(text_sql, chunk))
+            changed += database.execute(
+                f"DELETE FROM trace_calls WHERE id IN ({marks})", chunk
+            ).rowcount
+            database.execute(
+                f"DELETE FROM trace_outbox WHERE what = 'side' AND call_id IN ({marks})", chunk
+            )
+        if named:
+            drop_unused_texts(database, sorted(named))
+    return changed
 
 
 def job_trace_id(profile: str, job_run_id: int) -> str:

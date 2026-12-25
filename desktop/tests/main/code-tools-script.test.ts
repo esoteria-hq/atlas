@@ -17,6 +17,7 @@ import {
   localCodeTools,
   type LocalCodeTools,
 } from "../../src/main/code-tools";
+import { createScriptOps } from "../../src/main/code-tools/script-ops";
 import type { BoxedJob, JobBox } from "../../src/main/coding-jobs/job-box";
 import { stopTree } from "../../src/main/mac-commands/shell";
 
@@ -236,5 +237,53 @@ describe("Atlas Code code.script (Code Mode)", () => {
     expect(res.ok).toBe(false);
     expect(res.timed_out).toBe(true);
     expect(res.error?.toLowerCase()).toContain("timed out");
+  });
+
+  it("streams live progress lines for console.log, tools.* calls, and nested shell output", async () => {
+    writeFileSync(join(workspace, "item.ts"), "export const X = 42;\n", "utf8");
+    const streamed: string[] = [];
+    const seen: BoxedJob[] = [];
+    const ops = createScriptOps({
+      env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin", HOME: sandboxRoot },
+      shell: platformShell,
+      boxShell: platformShell,
+      box: makePassThroughBox(seen),
+      stop: stopTree(process.platform),
+      maxInlineChars: 16_000,
+      onOutput: (chunk, meta) => {
+        expect(meta.workspace).toBe(workspace);
+        streamed.push(chunk);
+      },
+    });
+    runners.push({
+      handlers: {} as LocalCodeTools["handlers"],
+      busy: ops.busy,
+      stopAll: ops.stopAll,
+    });
+
+    const res = await ops.handlers["code.script"]({
+      workspace,
+      allow_mutations: false,
+      seconds: 15,
+      code: `
+        console.log("desktop-step-1");
+        await tools.glob("*.ts");
+        await tools.read("item.ts");
+        await tools.shell("echo desktop-shell-live");
+        console.log("desktop-step-2");
+        return "finished";
+      `,
+    });
+
+    expect(res.ok).toBe(true);
+    const joined = streamed.join("");
+    expect(joined).toContain("desktop-step-1");
+    expect(joined).toContain("glob");
+    expect(joined).toContain("read");
+    expect(joined).toContain("item.ts");
+    expect(joined).toContain("desktop-shell-live");
+    expect(joined).toContain("desktop-step-2");
+    expect(joined.indexOf("desktop-step-1")).toBeLessThan(joined.indexOf("item.ts"));
+    expect(joined.indexOf("item.ts")).toBeLessThan(joined.indexOf("desktop-step-2"));
   });
 });

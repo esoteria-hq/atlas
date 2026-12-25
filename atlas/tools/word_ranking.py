@@ -99,7 +99,8 @@ def _name_words(named: str, *, include_cjk_unigrams: bool = False) -> frozenset[
 
 
 @lru_cache(maxsize=16_384)
-def _stem(word: str) -> str:
+def stem_word(word: str) -> str:
+    """Simple suffix stemmer shared by lexical skill and tool ranking."""
     for _ in range(2):
         for suffix in ("ing", "ies", "ied", "es", "ed", "s", "e"):
             min_stem = 2 if suffix in {"ies", "ied"} else 3
@@ -124,3 +125,6 @@ def _stem(word: str) -> str:
         else:
             break
     return word
+
+
+_stem = stem_word

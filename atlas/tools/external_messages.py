@@ -134,38 +134,20 @@ def _parameters() -> JsonObject:
 
 _SCHEMA: JsonObject = {
     "description": (
-        "Draft an email, Slack message or text for the user to review as an editable draft card"
-        " in the chat. This is how every email, Slack message and text leaves under the user's"
-        ' name, including when they ask you to send it ("send X to Y", "reply to Jane and tell'
-        ' her yes"): the card is where they confirm, and pressing Send is what sends. Use'
-        " SendEmail, SendSlackMessage or SendIMessage directly only when the user explicitly said"
-        ' not to draft or preview this message ("just send it", "don\'t show me first"), or a'
-        " saved rule in the Task note's auto_review_rules covers sending it without review (see"
-        " the system prompt's rules). You write the draft in the user's voice; they can edit the"
-        " words on the card and then send or discard it. The send is executed by Atlas directly"
-        " when they click Send, so NEVER follow this call with SendEmail, SendSlackMessage or"
-        " SendIMessage for the same message unless the user tells you in chat to send this card,"
-        " and then send it unchanged (see the system prompt's rules). This card is for messages"
-        " meant to be sent once the user presses Send: when the user asks to draft or save an"
-        ' email or reply without asking to send it ("draft a reply", "draft an email to ...",'
-        ' "save as a draft", "leave it in my drafts"), load SaveEmailDraft from the email'
-        " namespace via GetDynamicTools instead so a real draft is saved in their mailbox. You"
-        " must"
-        " also provide the routing the send will use, which the user cannot edit: for an email,"
-        " account exactly as SearchEmailThreads labels it, plus thread_id when replying in a"
-        " thread; for Slack, the channel, people or message link it goes to, resolved with"
-        " FindSlackPeopleAndChannels or SearchSlack (never guessed), plus thread_ts when replying"
-        " in a thread; for a text, chat_id from SearchIMessages or person. Atlas verifies the"
-        " routing before the card appears (the account's real sending address; the conversation and"
-        " who it notifies; the message a reply answers) and displays those verified facts on the"
-        " card. It refuses the draft when verification fails. Drafting does not end your turn and"
-        " nothing is sent yet. If the user sends the card (possibly after editing), you are resumed"
-        " with a summary of what actually went out; if they discard it, you are told with their"
-        " next message. Treat a discard as a decline and don't redraft unasked. When the Task"
-        " note's drafts_off names the account, the message goes at once instead, once Auto Review"
-        " lets it; so does one in work Atlas started itself whose every recipient a rule in the"
-        " Task note's auto_review_rules names for sending without a draft card. Returns the"
-        " waiting card's approval_id, or, when the message went at once, what was sent."
+        "Draft an email, Slack message, or text as an editable draft card in chat (the default way "
+        "every outbound message leaves under the user's name; clicking Send executes it directly). "
+        "Use SendEmail, SendSlackMessage, or SendIMessage directly only when the user explicitly "
+        "asks to skip preview or an auto_review_rules entry covers it. Never follow this with a "
+        "direct send unless the user asks in chat to send this card unchanged. To save a mailbox "
+        "draft without asking to send, load SaveEmailDraft via GetDynamicTools instead.\n"
+        "Provide exact verified routing (not user-editable): email needs account (from "
+        "SearchEmailThreads) and thread_id for replies; Slack needs channel/user/link (from "
+        "FindSlackPeopleAndChannels or SearchSlack) and thread_ts for replies; imessage needs "
+        "chat_id (from SearchIMessages) or person. Invalid routing is refused.\n"
+        "Drafting does not end the turn or send yet; a sent card resumes with what went out, and "
+        "a discarded card is a decline (do not redraft unasked). If drafts_off names the account "
+        "or auto_review_rules covers every recipient in background work, the message sends "
+        "immediately after Auto Review. Returns the waiting card's approval_id, or what was sent."
     ),
     "parameters": _parameters(),
 }

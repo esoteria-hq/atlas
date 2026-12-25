@@ -117,6 +117,7 @@ type KeyProvider = Literal[
     "snowflake",
     "shopify",
     "google_analytics",
+    "google_search_console",
     "google_ads",
     "meta_ads",
     "square",

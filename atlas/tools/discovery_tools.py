@@ -696,6 +696,7 @@ _TASK_WORDS = {
     "CopyToCloudComputer": "copy bring file from mac computer laptop chat sent published made to"
     " cloud computer upload work on run code",
     "CopyFromCloudComputer": "copy save file to mac computer laptop downloads hand over",
+    "AtlasCode": "atlas code coding session repo repository git workspace fix build edit debug",
     "CodingAgent": "code project projects folder git repo repository app mac fix build",
     "UpdateRoutine": "routine recurring every daily weekly automate remind reminder schedule check "
     "later follow up watch",
@@ -734,6 +735,7 @@ _TASK_WORDS = {
     "FillBrowserForm": "fill form fields many several inputs checkboxes dropdowns at once",
     "RunBrowserCode": "script playwright loop rows each many pages repetitive extract automate",
     "Computer": "click type screenshot desktop app",
+    "BoxStatus": "cloud computer box status ready starting restoring health awake",
     "WebSearch": "search internet google look up news public",
     "WebFetch": "read page article url website",
     "ReadLinkedInProfile": "profile person",

@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
 from starlette.datastructures import URL
+from starlette.websockets import WebSocketDisconnected
 
 from atlas import sign_in_return
 from atlas.api import (
@@ -34,6 +35,8 @@ from atlas.api.area_handlers import AREA_ANSWERS
 from atlas.api.auth import accept_with_bearer
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.canvas_selections import as_selected
+from atlas.api.code_pr_handlers import CODE_PR_ANSWERS
+from atlas.api.contracts.code_sessions import CodeSessionTeammate
 from atlas.api.contracts.connection import PingParams, PingResult
 from atlas.api.contracts.registry_types import by_name
 from atlas.api.contracts.rpc import (
@@ -75,6 +78,7 @@ from atlas.api.custom_mcp import HostedMcp
 from atlas.api.drive_reads import Views
 from atlas.api.event_buffers import Outbox
 from atlas.api.history import chat_grouping, history_comebacks
+from atlas.api.image_sign_in import ImageSignIn
 from atlas.api.live_sessions import LiveSession, LiveSessions
 from atlas.api.method_answers import answered_by_name, answering, rpc
 from atlas.api.on_screen import as_heard
@@ -135,6 +139,7 @@ class Accounts:
 
     providers: Providers
     sign_ins: SignIns
+    image_sign_in: ImageSignIn
     admin_links: AdminLinks
     desk: ApprovalDesk
     clock: Clock
@@ -412,10 +417,20 @@ async def _session_interrupt(
 async def _session_list(connection: RpcConnection, params: SessionListParams) -> SessionListResult:
     entries = chat_list.list_chat_sessions(connection.database, limit=params.limit)
     bound = code_sessions.list_by_ids(connection.database, [entry.id for entry in entries])
+    owners = {
+        member.id: CodeSessionTeammate(id=member.id, name=member.name)
+        for member in teammates.list_teammates(connection.database, include_hidden=True)
+    }
     return SessionListResult(
         sessions=[
             SessionListEntry.model_validate(entry, from_attributes=True).model_copy(
-                update={"code": CodeSessionBadge(workspace=code.workspace_root, branch=code.branch)}
+                update={
+                    "code": CodeSessionBadge(
+                        workspace=code.workspace_root,
+                        branch=code.branch,
+                        teammate=owners.get(code.teammate_id) if code.teammate_id else None,
+                    )
+                }
                 if (code := bound.get(entry.id))
                 else {}
             )
@@ -618,7 +633,7 @@ _ANSWERS = (
     ),
 )
 
-_ALL_ANSWERS = (*AREA_ANSWERS, *FOLLOW_ANSWERS, *_ANSWERS)
+_ALL_ANSWERS = (*AREA_ANSWERS, *CODE_PR_ANSWERS, *FOLLOW_ANSWERS, *_ANSWERS)
 # Built at import: every /ws method is declared once with `rpc(...)` right beside its handler.
 METHODS = by_name(*(each.method for each in _ALL_ANSWERS))
 HANDLERS = answered_by_name(METHODS, _ALL_ANSWERS)
@@ -679,7 +694,9 @@ def websocket_router(
                 if not task.done():
                     answering.add(task)
                     task.add_done_callback(answering.discard)
-        except WebSocketDisconnect:
+        # Starlette marks application_state DISCONNECTED if _write fails first, so the next
+        # receive_text() raises WebSocketDisconnected (a RuntimeError subclass).
+        except (WebSocketDisconnect, WebSocketDisconnected):
             pass
         finally:
             for task in answering:
@@ -707,7 +724,7 @@ _TOO_FAR_BEHIND = 1013
 
 
 async def _write(socket: WebSocket, outbox: Outbox) -> None:
-    with contextlib.suppress(WebSocketDisconnect):
+    with contextlib.suppress(WebSocketDisconnect, WebSocketDisconnected, OSError):
         while (frame := await outbox.next_frame()) is not None:
             await socket.send_text(frame)
         await socket.close(code=_TOO_FAR_BEHIND)
