@@ -21,7 +21,7 @@ from atlas.embedding_models import CloudEmbeddingModel, EmbeddingModel, LocalEmb
 from atlas.integrations import cloud_embeddings
 from atlas.store import rolodex_pages as pages
 from atlas.store import search_embeddings, session_search
-from atlas.store.rolodex_lock import one_change_at_a_time
+from atlas.store.rolodex_lock import ChangeGoing, one_change_at_a_time
 from atlas.store.rolodex_page_index import Found, Hit, PageDocument
 from atlas.store.rolodex_top_block import is_handle
 from atlas.store.session_search import MessageCandidate, MessageMatch
@@ -380,13 +380,11 @@ def save_page_vectors(
     model: EmbeddingModel,
     made: Sequence[tuple[str, str, list[str]]],
     embedded: np.ndarray[Any, Any],
-    *,
-    wait: bool = True,
 ) -> _RolodexVecMap:
     """Save the vectors `embedded` holds for the pages in `made` (path, digest, chunks) that still
     say what was embedded, and return them. No page changes meanwhile, so one edited, renamed or
-    forgotten since it was read is never saved again; without `wait` it raises `ChangeGoing` while
-    one is changing."""
+    forgotten since it was read is never saved again. Raises `ChangeGoing`, saving nothing, while
+    another change is going on: it runs on the engine's loop, which must not wait for one."""
     vectors: _RolodexVecMap = {}
     offset = 0
     for path, digest, pieces in made:
@@ -394,7 +392,7 @@ def save_page_vectors(
         offset += len(pieces)
         if mat.shape == (len(pieces), model.dimensions):
             vectors[path] = (digest, mat)
-    with one_change_at_a_time(wait=wait):
+    with one_change_at_a_time(wait=False):
         now = {doc.page.path: page_chunks(doc)[0] for doc in pages.documents_at(vectors)}
         vectors = {path: hit for path, hit in vectors.items() if now.get(path) == hit[0]}
         search_embeddings.save_rolodex_vectors(
@@ -475,9 +473,12 @@ async def _rolodex_matrix(
     if sum(len(pieces) for _, _, pieces in missing) > INLINE_TEXTS:
         return *_stack_rolodex_matrix(items, cached_map, model.dimensions), doc_chunks
     if missing:
-        data_version, total_changes = await _embed_missing_rolodex(
-            connection, model, missing, cached_map, (db_key, model.id, model.dimensions)
-        )
+        try:
+            data_version, total_changes = await _embed_missing_rolodex(
+                connection, model, missing, cached_map, (db_key, model.id, model.dimensions)
+            )
+        except ChangeGoing:
+            return *_stack_rolodex_matrix(items, cached_map, model.dimensions), doc_chunks
         mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, doc_key)
 
     result = _stack_rolodex_matrix(items, cached_map, model.dimensions)
@@ -632,6 +633,21 @@ def _score_rolodex_docs(
     return scored
 
 
+def _read_rolodex(
+    words: str, limit: int, candidate_limit: int | None
+) -> tuple[Found, list[PageDocument], list[str]]:
+    """The pages `words` finds, with a `candidate_limit` also the pages to compare by meaning and
+    every page's path. It waits for a change to the Rolodex, so it runs off the engine's loop."""
+    with pages.one_read():
+        found = pages.search(words, limit)
+        if candidate_limit is None:
+            return found, [], []
+        docs = pages.documents(limit=candidate_limit)
+        if candidate_limit > 0 and len(docs) < candidate_limit:
+            return found, docs, [doc.page.path for doc in docs]
+        return found, docs, [page.path for page in pages.listed()]
+
+
 async def hybrid_search_rolodex(
     connection: sqlite3.Connection,
     words: str,
@@ -646,20 +662,13 @@ async def hybrid_search_rolodex(
     model = None if is_handle(words) else config_embeddings.active_embedding_model()
     semantic_enabled = bool(cleaned and model is not None and paths.ROLODEX_HELD.get() is None)
 
-    docs: list[PageDocument] = []
-    all_paths: list[str] = []
-    with pages.one_read():
-        fts_found = pages.search(words, limit)
-        if is_handle(words):
-            return Found([], every_word=True) if not fts_found.every_word else fts_found
-        if not semantic_enabled:
-            return fts_found
-        docs = pages.documents(limit=candidate_limit)
-        all_paths = (
-            [doc.page.path for doc in docs]
-            if candidate_limit > 0 and len(docs) < candidate_limit
-            else [page.path for page in pages.listed()]
-        )
+    fts_found, docs, all_paths = await asyncio.to_thread(
+        _read_rolodex, words, limit, candidate_limit if semantic_enabled else None
+    )
+    if is_handle(words):
+        return Found([], every_word=True) if not fts_found.every_word else fts_found
+    if not semantic_enabled:
+        return fts_found
 
     assert model is not None
     if not docs:

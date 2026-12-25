@@ -97,7 +97,7 @@ class PageVectors:
         saved = False
         while not saved:
             try:
-                hybrid_search.save_page_vectors(self._database, model, batch, embedded, wait=False)
+                hybrid_search.save_page_vectors(self._database, model, batch, embedded)
                 saved = True
             except ChangeGoing:
                 await asyncio.sleep(CHANGE_LOOKS_EVERY)  # noqa: TID251 - a look for the end of a change, which says nothing as it ends

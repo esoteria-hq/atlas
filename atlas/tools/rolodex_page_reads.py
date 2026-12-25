@@ -2,6 +2,7 @@
 file whole, lists a page's links, finds routes to someone along the links, and lists the
 History; `rolodex_pages` changes the folder."""
 
+import asyncio
 import json
 from typing import Any, get_args
 
@@ -279,11 +280,20 @@ def list_history(args: JsonObject, context: ToolContext) -> str:
 
 async def _found(context: ToolContext, words: str, limit: int) -> Found:
     if "@" in words or is_handle(words):
-        holder = pages.page_for_handle(words) or next(iter(worth.people_reached([words])), None)
-        if holder is not None:
-            page = pages.indexed(holder)
-            return Found([Hit(page, "")] if page else [], every_word=True)
+        held = await asyncio.to_thread(_page_holding, words)
+        if held is not None:
+            return held
     return await hybrid_search_rolodex(context.database, words, limit=limit)
+
+
+def _page_holding(handle: str) -> Found | None:
+    """The page holding `handle`, or None. It waits for a change to the Rolodex, so it runs off
+    the engine's loop."""
+    holder = pages.page_for_handle(handle) or next(iter(worth.people_reached([handle])), None)
+    if holder is None:
+        return None
+    page = pages.indexed(holder)
+    return Found([Hit(page, "")] if page else [], every_word=True)
 
 
 def _entry(hit: Hit) -> JsonObject:

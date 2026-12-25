@@ -2,12 +2,14 @@
 search answers while it runs."""
 
 import asyncio
+import json
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from dataclasses import replace
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -20,7 +22,8 @@ from atlas.store import db, rolodex_pages, search_embeddings
 from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_page_index import PageDocument
 from atlas.store.rolodex_pages import Change
-from atlas.tools import hybrid_search, rolodex_forgets
+from atlas.tools import hybrid_search, rolodex_forgets, rolodex_page_reads
+from atlas.tools.registry import ToolContext
 from tests.waits import HANG_GUARD, HOLD_GIVES_UP, quiet_for
 
 type Vectors = np.ndarray[Any, Any]
@@ -356,7 +359,7 @@ async def test_no_page_is_embedded_with_embeddings_off(
 
 
 @pytest.mark.anyio
-async def test_two_searches_at_once_during_the_fill_answer_alike(
+async def test_two_searches_at_once_during_the_fill_find_the_page_first(
     embedder: Embedder, database: sqlite3.Connection
 ) -> None:
     _add(30)
@@ -364,7 +367,7 @@ async def test_two_searches_at_once_during_the_fill_answer_alike(
         _paths(database, "P 03"), _paths(database, "P 03"), PageVectors(database).look()
     )
 
-    assert one == two == ["people/p-03.md"]
+    assert one[0] == two[0] == "people/p-03.md"
     assert len(_saved(database)) == 30
 
 
@@ -408,36 +411,89 @@ async def test_a_model_answering_in_another_size_is_a_failure_not_tried_at_once_
     assert _saved(database) == {}
 
 
-@pytest.mark.anyio
-async def test_the_engine_goes_on_while_a_batch_waits_for_a_change_to_the_rolodex(
-    embedder: Embedder, database: sqlite3.Connection
-) -> None:
-    _add(3)
-    changing, changed = threading.Event(), threading.Event()
+class LongChange:
+    """A change to the Rolodex another thread makes, going on until `end`, which fails when the
+    engine's loop stood still so long that the change gave up first."""
 
-    def change() -> None:
+    def __init__(self) -> None:
+        self._going, self._ended = threading.Event(), threading.Event()
+        self._gave_up = False
+        self._thread = threading.Thread(target=self._run)
+
+    def _run(self) -> None:
         with one_change_at_a_time():
-            changing.set()
-            changed.wait(timeout=HOLD_GIVES_UP)
+            self._going.set()
+            self._gave_up = not self._ended.wait(timeout=HOLD_GIVES_UP)
 
-    other = threading.Thread(target=change)
+    def begin(self) -> None:
+        self._thread.start()
+        assert self._going.wait(timeout=HANG_GUARD)
 
+    def end(self) -> None:
+        self._ended.set()
+        self._thread.join()
+        assert not self._gave_up
+
+
+@pytest.fixture
+def change() -> Iterator[LongChange]:
+    made = LongChange()
+    yield made
+    made.end()
+
+
+def _begin_as_pages_are_embedded(embedder: Embedder, change: LongChange) -> None:
     def begin() -> None:
         embedder.before_answer = None
-        other.start()
-        changing.wait(timeout=HANG_GUARD)
+        change.begin()
 
     embedder.before_answer = begin
+
+
+@pytest.mark.anyio
+async def test_the_engine_goes_on_while_a_batch_waits_for_a_change_to_the_rolodex(
+    embedder: Embedder, database: sqlite3.Connection, change: LongChange
+) -> None:
+    _add(3)
+    _begin_as_pages_are_embedded(embedder, change)
+
     filling = asyncio.create_task(PageVectors(database).look())
-    assert await asyncio.to_thread(changing.wait, HANG_GUARD)
     assert await asyncio.to_thread(quiet_for, 0.3, filling.done)
     assert _saved(database) == {}
-
-    changed.set()
+    await asyncio.to_thread(change.end)
     await filling
-    other.join()
 
     assert len(_saved(database)) == 3
+
+
+@pytest.mark.anyio
+async def test_a_search_whose_pages_cant_be_saved_yet_answers_and_leaves_them_to_the_fill(
+    embedder: Embedder, database: sqlite3.Connection, change: LongChange
+) -> None:
+    _add(3)
+    _begin_as_pages_are_embedded(embedder, change)
+
+    assert await _paths(database, "P 01") == ["people/p-01.md"]
+    assert _saved(database) == {}
+    change.end()
+    await PageVectors(database).look()
+    assert len(_saved(database)) == 3
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("words", ["P 01", "p-01@northwind.example"])
+async def test_the_engine_goes_on_while_a_search_waits_to_read_the_rolodex(
+    embedder: Embedder, database: sqlite3.Connection, change: LongChange, words: str
+) -> None:
+    _add(3)
+    change.begin()
+
+    context = cast("ToolContext", SimpleNamespace(database=database))
+    searching = asyncio.create_task(rolodex_page_reads.search({"words": words}, context))
+    assert await asyncio.to_thread(quiet_for, 0.3, searching.done)
+    await asyncio.to_thread(change.end)
+
+    assert "pages" in json.loads(await searching)
 
 
 @pytest.mark.anyio
