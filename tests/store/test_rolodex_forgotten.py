@@ -97,7 +97,7 @@ def test_a_forgotten_person_leaves_the_list_of_people_to_read(database: sqlite3.
     forgotten.mark(database, [tom], now=3_000.0)
 
     assert to_read.waiting(database) == 1
-    assert to_read.waiting(database, connection_id) == 1
+    assert to_read.anyone_unread(database, connection_id)
     (priya,) = to_read.next_batch(database, people=10, threads=10)
     assert priya.address == "priya@northwind.com"
     assert [meeting.others for meeting in priya.meetings] == [()]
