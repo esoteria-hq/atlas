@@ -378,15 +378,30 @@ def _rewrite_properties(cfg_text: str, prop: str | None) -> str:
     return "\n".join(out) + "\n"
 
 
+# Cap each JVM heap so parallel TLC runs never default to 25% of host RAM each (e.g. 31 GB on a
+# 124 GB machine). Break checks run single-worker on reduced specs and need far less heap.
+MAX_HEAP = "4g"
+BREAK_MAX_HEAP = "512m"
+# Cap default concurrent formal jobs on shared local dev machines; CI uses every core in its slot.
+LOCAL_MAX_JOBS = 4
+
+
 def run_tlc(
-    folder: Path, spec: str, *, workers: str = "auto", processors: int | None = None
+    folder: Path,
+    spec: str,
+    *,
+    workers: str = "auto",
+    processors: int | None = None,
+    max_heap: str = MAX_HEAP,
 ) -> Result:
     """TLC on `<spec>.tla` with `<spec>.cfg` in `folder`."""
     java, jar = install()
+    tlc_workers = str(processors) if workers == "auto" and processors is not None else workers
     with tempfile.TemporaryDirectory() as states:
         done = subprocess.run(
             [
                 str(java),
+                f"-Xmx{max_heap}",
                 f"-Djava.io.tmpdir={states}",
                 *([f"-XX:ActiveProcessorCount={processors}"] if processors is not None else []),
                 "-XX:+UseParallelGC",
@@ -394,7 +409,7 @@ def run_tlc(
                 str(jar),
                 "tlc2.TLC",
                 "-workers",
-                workers,
+                tlc_workers,
                 "-metadir",
                 states,
                 "-config",
@@ -495,11 +510,16 @@ def spec_name(folder: Path) -> str:
 
 
 def _checked(
-    folder: Path, model: Path, *, workers: str = "auto", processors: int | None = None
+    folder: Path,
+    model: Path,
+    *,
+    workers: str = "auto",
+    processors: int | None = None,
+    max_heap: str = MAX_HEAP,
 ) -> Result:
     if model.suffix == ".lean":
         return run_lean(folder, model.stem)
-    return run_tlc(folder, model.stem, workers=workers, processors=processors)
+    return run_tlc(folder, model.stem, workers=workers, processors=processors, max_heap=max_heap)
 
 
 _work_pool: ThreadPoolExecutor | None = None
@@ -521,7 +541,7 @@ def _check_break(
             else:
                 shutil.copy(config, copy)
         # One worker: an edit that breaks two properties is reported by the same one each run.
-        result = _checked(copy, model, workers="1", processors=processors)
+        result = _checked(copy, model, workers="1", processors=processors, max_heap=BREAK_MAX_HEAP)
     if each.fails in result.violated:
         print(f"formal: {folder.name} catches {each.name!r} ({each.fails} fails)")
         return True
@@ -573,14 +593,7 @@ def check_model(folder: Path, *, processors: int | None = None) -> bool:
     return ok
 
 
-def covered_source(root: Path, path: str, name: str) -> str:
-    """The source of `name` in `path` (a function, or Class.method), or the whole file for '*'."""
-    text = (root / path).read_text()
-    if name == "*":
-        return text
-    if not path.endswith(".py"):
-        return _typescript_member(text, path, name)
-    tree = ast.parse(text)
+def _python_member(text: str, tree: ast.Module, path: str, name: str) -> str:
     scope: list[ast.stmt] = tree.body
     *outer, last = name.split(".")
     for part in outer:
@@ -593,6 +606,30 @@ def covered_source(root: Path, path: str, name: str) -> str:
     segment = ast.get_source_segment(text, matches[0])
     assert segment is not None
     return segment
+
+
+def covered_source(
+    root: Path,
+    path: str,
+    name: str,
+    *,
+    _parsed: dict[str, tuple[str, ast.Module | None]] | None = None,
+) -> str:
+    """The source of `name` in `path` (a function, or Class.method), or the whole file for '*'."""
+    cached = _parsed.get(path) if _parsed is not None else None
+    text = cached[0] if cached is not None else (root / path).read_text()
+    if name == "*":
+        if _parsed is not None and cached is None:
+            _parsed[path] = (text, None)
+        return text
+    if not path.endswith(".py"):
+        if _parsed is not None and cached is None:
+            _parsed[path] = (text, None)
+        return _typescript_member(text, path, name)
+    tree = cached[1] if cached is not None and cached[1] is not None else ast.parse(text)
+    if _parsed is not None:
+        _parsed[path] = (text, tree)
+    return _python_member(text, tree, path, name)
 
 
 def _typescript_member(text: str, path: str, name: str) -> str:
@@ -614,13 +651,19 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def stale(root: Path, covers: dict[str, dict[str, str]]) -> list[str]:
+def stale(
+    root: Path,
+    covers: dict[str, dict[str, str]],
+    *,
+    _parsed: dict[str, tuple[str, ast.Module | None]] | None = None,
+) -> list[str]:
     """Each covered piece of code whose source no longer has its recorded hash."""
+    parsed = _parsed if _parsed is not None else {}
     found: list[str] = []
     for path, names in covers.items():
         for name, recorded in names.items():
             try:
-                now = digest(covered_source(root, path, name))
+                now = digest(covered_source(root, path, name, _parsed=parsed))
             except (OSError, LookupError, ValueError):
                 now = None
             if now != recorded:
@@ -630,12 +673,15 @@ def stale(root: Path, covers: dict[str, dict[str, str]]) -> list[str]:
 
 def check_covers(root: Path, *, update: bool) -> bool:
     ok = True
+    parsed: dict[str, tuple[str, ast.Module | None]] = {}
     for record in sorted((root / "formal").glob("*/covers.json")):
         data = json.loads(record.read_text())
-        changed = stale(root, data["covers"])
+        changed = stale(root, data["covers"], _parsed=parsed)
         if update:
             data["covers"] = {
-                path: {name: digest(covered_source(root, path, name)) for name in names}
+                path: {
+                    name: digest(covered_source(root, path, name, _parsed=parsed)) for name in names
+                }
                 for path, names in data["covers"].items()
             }
             data["sync"] = _head(root)
@@ -658,6 +704,18 @@ def _head(root: Path) -> str:
     ).stdout.strip()
 
 
+def default_jobs(available: int, explicit: int | None) -> int:
+    """Maximum concurrent checks: explicit flag, ATLAS_FORMAL_JOBS, CI cores, or local cap."""
+    if explicit is not None:
+        return min(explicit, available)
+    raw = os.environ.get("ATLAS_FORMAL_JOBS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return min(int(raw), available)
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+        return available
+    return min(available, LOCAL_MAX_JOBS)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Atlas's formal models (formal/).")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -667,7 +725,7 @@ def main() -> int:
         "--jobs",
         type=int,
         default=None,
-        help="maximum checks in parallel (default: all available cores)",
+        help="maximum checks in parallel (default: CI slot cores, or 4 locally)",
     )
     check.add_argument("models", nargs="*")
     covers = commands.add_parser("covers")
@@ -686,24 +744,27 @@ def main() -> int:
         parser.error("--jobs must be positive")
     affinity = getattr(os, "sched_getaffinity", None)
     available = len(affinity(0)) if affinity else os.cpu_count() or 1
-    jobs = min(args.jobs, available) if args.jobs is not None else available
+    jobs = default_jobs(available, args.jobs)
     if jobs <= 1:
-        return 0 if all([check_model(folder) for folder in folders]) else 1
+        return 0 if all([check_model(folder, processors=available) for folder in folders]) else 1
     model_types = {model_file(folder).suffix for folder in folders}
     if ".tla" in model_types:
         install()
     if ".lean" in model_types:
         install_lean()
     folders.sort(key=lambda folder: len(breaks(folder)), reverse=True)
+    concurrent_models = max(1, min(jobs, len(folders)))
+    per_model_processors = max(1, available // concurrent_models)
     global _work_pool
     with (
         ThreadPoolExecutor(max_workers=jobs) as work_pool,
-        ThreadPoolExecutor(max_workers=max(1, len(folders))) as model_pool,
+        ThreadPoolExecutor(max_workers=concurrent_models) as model_pool,
     ):
         _work_pool = work_pool
         try:
             checks = [
-                model_pool.submit(check_model, folder, processors=available) for folder in folders
+                model_pool.submit(check_model, folder, processors=per_model_processors)
+                for folder in folders
             ]
             return 0 if all([check.result() for check in checks]) else 1
         finally:

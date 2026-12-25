@@ -301,6 +301,21 @@ def test_a_formal_models_change_runs_its_check() -> None:
     assert plan(changed, TYPED)[Check.FORMAL_COVERS] == changed
 
 
+def test_formal_check_scopes_to_changed_models_and_runs_all_when_script_changes(
+    tmp_path: Path,
+) -> None:
+    from check_changed import formal_models
+
+    write(tmp_path, "formal/money/Money.tla", "")
+    write(tmp_path, "formal/routines/Routines.tla", "")
+
+    scoped = Change(tmp_path, "main", ["formal/money/Money.tla", "formal/money/breaks.json"])
+    assert formal_models(scoped) == ["money"]
+
+    whole = Change(tmp_path, "main", ["formal/money/Money.tla", "scripts/formal.py"])
+    assert formal_models(whole) == []
+
+
 def test_a_change_to_the_desktops_client_checks_the_models_that_describe_it() -> None:
     changed = ["desktop/src/shared/engine-client.ts"]
     assert plan(changed, TYPED)[Check.FORMAL_COVERS] == changed

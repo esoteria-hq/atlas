@@ -172,7 +172,7 @@ def test_parallel_check_reports_a_failure_after_running_every_model(
     assert sorted(seen) == ["broken", "healthy"]
 
 
-def test_default_jobs_uses_all_available_cores_and_gives_models_all_processors(
+def test_default_jobs_divides_processors_across_concurrent_models(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import sys
@@ -197,10 +197,49 @@ def test_default_jobs_uses_all_available_cores_and_gives_models_all_processors(
     monkeypatch.setattr(formal, "check_model", check)
     monkeypatch.setattr(formal, "install", lambda: None)
     monkeypatch.setattr(formal.os, "sched_getaffinity", eight_cores, raising=False)
+    monkeypatch.delenv("ATLAS_FORMAL_JOBS", raising=False)
+    monkeypatch.setenv("CI", "true")
     monkeypatch.setattr(sys, "argv", ["formal.py", "check"])
 
     assert formal.main() == 0
-    assert seen_processors == [8, 8]
+    assert seen_processors == [4, 4]
+
+
+def test_run_tlc_caps_jvm_heap_and_matches_workers_to_processors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        captured.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "No error has been found\n", "")
+
+    monkeypatch.setattr(formal, "install", lambda: (Path("/usr/bin/java"), Path("/tmp/tlc.jar")))
+    monkeypatch.setattr(formal.subprocess, "run", fake_run)
+
+    result = formal.run_tlc(tmp_path, "Spec", workers="auto", processors=3, max_heap="1g")
+
+    assert result.passed
+    assert "-Xmx1g" in captured[0]
+    assert "-XX:ActiveProcessorCount=3" in captured[0]
+    workers_index = captured[0].index("-workers")
+    assert captured[0][workers_index + 1] == "3"
+
+
+def test_default_jobs_caps_local_runs_unless_ci_or_env_overrides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("ATLAS_FORMAL_JOBS", raising=False)
+    assert formal.default_jobs(32, None) == formal.LOCAL_MAX_JOBS
+
+    monkeypatch.setenv("ATLAS_FORMAL_JOBS", "6")
+    assert formal.default_jobs(32, None) == 6
+
+    monkeypatch.delenv("ATLAS_FORMAL_JOBS", raising=False)
+    monkeypatch.setenv("CI", "true")
+    assert formal.default_jobs(12, None) == 12
 
 
 def test_a_stale_model_names_its_own_skill(
