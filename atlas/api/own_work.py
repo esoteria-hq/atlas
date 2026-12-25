@@ -83,6 +83,7 @@ from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, routine_dispatch, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
+from atlas.skills import first_scan
 from atlas.speech_models import SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
 from atlas.store import (
     background_commands,
@@ -489,6 +490,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
                 database, agent.owner, now=now, active_ids=recovery.active_ids()
             ),
         ),
+        _each_pass("skills_ready", lambda _now: first_scan.done()),
         _each_pass(
             "subagent_reports", lambda now: subagent_reports.wake_parents(database, now=now)
         ),

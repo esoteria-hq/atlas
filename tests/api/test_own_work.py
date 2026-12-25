@@ -37,6 +37,7 @@ from tests.fakes.fake_systemd import FakeSystemd
 
 EVERY_PASS = [
     "heartbeat",
+    "skills_ready",
     "subagent_reports",
     "background_commands",
     "coding_jobs",

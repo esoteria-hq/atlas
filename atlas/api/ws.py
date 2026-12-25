@@ -88,6 +88,7 @@ from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session, prepare_submit_options
 from atlas.api.sign_ins import SignIns
+from atlas.api.skill_methods import NEED_SKILLS
 from atlas.api.ssh_nodes import SshNodeManager
 from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
@@ -110,6 +111,7 @@ from atlas.local_models import LocalModels
 from atlas.local_tts import LocalTtsDownloads
 from atlas.side_model import SideModel
 from atlas.sign_in_return import SignInClient
+from atlas.skills import first_scan
 from atlas.store import (
     action_reviews,
     chat_areas,
@@ -244,6 +246,7 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
         raise RpcError(RpcErrorCode.SESSION_NOT_FOUND, f"No open session {params.session_id!r}.")
     _refuse_other_sources(connection, session.id)
     async with session.arrival_order:
+        await first_scan.done()
         files = await message_files.carried(connection, session.id, params.file_ids)
         card_context = await executions.chat_context(connection, params.execution_id)
         if not session.running:
@@ -762,6 +765,8 @@ async def _answer(connection: RpcConnection, text: str) -> RpcSuccess | RpcFailu
 
     async def carry_out() -> RpcSuccess | RpcFailure:
         try:
+            if method in NEED_SKILLS:
+                await first_scan.done()
             result = await handler(connection, params)
         except RpcError as error:
             return _failure(request_id, error.code, error.message, error.data)

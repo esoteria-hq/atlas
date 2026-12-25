@@ -32,6 +32,7 @@ from atlas.embedding_models import (
 )
 from atlas.integrations import cloud_embeddings
 from atlas.local_embeddings import LocalEmbeddingDownloads
+from atlas.skills import first_scan
 from atlas.tools import skill_retrieval
 
 if TYPE_CHECKING:
@@ -218,6 +219,7 @@ async def keep_ready(
     explicit = config_embeddings.explicit_embedding_model()
     if explicit == OFF:
         return
+    await first_scan.done()
     if (
         config.capabilities().local_embeddings
         and not isinstance(explicit, CloudEmbeddingModel)
