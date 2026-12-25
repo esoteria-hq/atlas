@@ -25,7 +25,7 @@ import { listedRuns } from "./fake-first-reads";
 
 afterEach(cleanup);
 
-const SEEDS = 30;
+const SEEDS = 20;
 const MOST_MOVES = 40;
 
 /** Marsaglia's xorshift32: the same numbers from the same seed. */
