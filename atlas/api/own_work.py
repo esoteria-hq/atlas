@@ -24,6 +24,7 @@ from atlas.api import (
     lessons_review_offers,
     linear_events,
     llm_decider,
+    page_vectors,
     retired_routine_sources,
     rolodex_envelopes,
     rolodex_overviews,
@@ -121,6 +122,7 @@ type OwnWork = Literal[
     "trace_copy",
     "engine_files",
     "local_models",
+    "page_vectors",
 ]
 ALL_OWN_WORK: frozenset[OwnWork] = frozenset(get_args(OwnWork.__value__))
 
@@ -583,7 +585,7 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "rolodex_readings" in work:
         readings = RolodexReadings(agent, database, devices)
         ticks.append(Concern("rolodex_readings", cadence=EveryPass(readings.tick)))
-    ticks.extend(glance_concerns(database))
+    ticks.extend([*glance_concerns(database), *page_vectors.concerns(engine.using, work)])
     if "page_changes" in work:
         using = engine.using
         accounts = PageAccounts(

@@ -55,6 +55,22 @@ def load_rolodex_vectors(
     return {str(row[0]): (str(row[1]), bytes(row[2])) for row in rows}
 
 
+def rolodex_hashes(connection: sqlite3.Connection, model_id: str) -> dict[str, str]:
+    """The `content_hash` each cached Rolodex page was embedded at for `model_id`, by its path."""
+    rows = connection.execute(
+        "SELECT page_path, content_hash FROM rolodex_embeddings WHERE model_id = ?", (model_id,)
+    )
+    return {str(path): str(digest) for path, digest in rows}
+
+
+def rolodex_count(connection: sqlite3.Connection, model_id: str) -> int:
+    """How many Rolodex pages have a cached vector for `model_id`."""
+    row = connection.execute(
+        "SELECT count(*) FROM rolodex_embeddings WHERE model_id = ?", (model_id,)
+    ).fetchone()
+    return int(row[0])
+
+
 def save_rolodex_vectors(
     connection: sqlite3.Connection,
     model_id: str,

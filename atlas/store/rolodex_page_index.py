@@ -192,6 +192,16 @@ def page_documents(index: sqlite3.Connection, *, limit: int = 500) -> list[PageD
     return [PageDocument(_page(row[:5]), str(row[5] or "")) for row in rows]
 
 
+def documents_at(index: sqlite3.Connection, paths: Collection[str]) -> list[PageDocument]:
+    """The pages at `paths` that are there, with their indexed body text."""
+    rows = index.execute(
+        "SELECT path, kind, name, top, updated, body"
+        " FROM pages WHERE path IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(paths)),),
+    )
+    return [PageDocument(_page(row[:5]), str(row[5] or "")) for row in rows]
+
+
 @dataclass(frozen=True)
 class Hit:
     """A page a search found; `said` is its words around the match, empty when only its name
@@ -203,10 +213,12 @@ class Hit:
 
 @dataclass(frozen=True)
 class Found:
-    """`hits` best first; `every_word` whether they hold every word or only some."""
+    """`hits` best first; `every_word` whether they hold every word or only some; `by_words_only`
+    how many of the Rolodex's pages were not compared by meaning, having no vector yet."""
 
     hits: list[Hit]
     every_word: bool
+    by_words_only: int = 0
 
 
 def search(index: sqlite3.Connection, words: str, limit: int) -> Found:
