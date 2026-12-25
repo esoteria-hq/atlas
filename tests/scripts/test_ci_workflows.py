@@ -305,8 +305,13 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert call["uses"] == "./.github/workflows/cloud-computer.yml"
     assert call["needs"] == "changes"
     assert set(triggers(workflow)) == {"pull_request", "workflow_call"}
-    assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3]}
-    assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
+    assert jobs_of(workflow)["service"]["strategy"]["matrix"] == {"shard": [1, 2, 3, 4, 5, 6]}
+    assert jobs_of(workflow)["conformance-core"]["steps"][-1]["run"].endswith(
+        "in-docker.sh --system-core"
+    )
+    assert jobs_of(workflow)["conformance-lifecycle"]["steps"][-1]["run"].endswith(
+        "in-docker.sh --system-lifecycle"
+    )
 
 
 @pytest.mark.parametrize(
@@ -560,7 +565,8 @@ def test_the_desktop_names_the_one_bun_the_repo_pins() -> None:
 
 
 ON_GITHUB = {
-    ("cloud-computer.yml", "conformance"): "ubuntu-22.04",
+    ("cloud-computer.yml", "conformance-core"): "ubuntu-22.04",
+    ("cloud-computer.yml", "conformance-lifecycle"): "ubuntu-22.04",
     ("cloud-computer.yml", "coding-conformance"): "ubuntu-22.04",
     ("codeql.yml", "analyze"): "${{ matrix.runner }}",
     ("docker-image.yml", "build"): "${{ matrix.runner }}",
