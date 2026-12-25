@@ -2,10 +2,12 @@
 
 import sqlite3
 from datetime import datetime, tzinfo
+from pathlib import Path
 
+from atlas import paths
 from atlas.store import rolodex_forgotten, rolodex_history, rolodex_pages
 from atlas.store.lifecycles import TASKS
-from atlas.store.rolodex_page_index import IndexedPage
+from atlas.store.rolodex_history import Commit
 from atlas.store.trail import PEOPLE_A_DAY, By, Entry, Run
 
 _HISTORY_LOOK_BACK = 2_000
@@ -40,9 +42,9 @@ def readings(database: sqlite3.Connection) -> list[Entry]:
 def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     """The people's pages Atlas updated, by the user's day in `zone`: a row each for the day's
     newest few, then one row for the rest. A page gone since has no row."""
-    names = {page.path: shown_name(database, page) for page in rolodex_pages.listed("person")}
+    names = rolodex_pages.names("person")
     days: dict[str, dict[str, float]] = {}
-    for commit in rolodex_history.history(limit=_HISTORY_LOOK_BACK):
+    for commit in _newest_changes():
         if commit.by != "atlas":
             continue
         at = datetime.fromisoformat(commit.at)
@@ -50,6 +52,10 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
         for path in commit.paths:
             if path in names:
                 day[path] = max(day.get(path, 0.0), at.timestamp())
+
+    def shown(path: str) -> str:
+        return shown_name(database, names[path])
+
     entries: list[Entry] = []
     for day, updated in days.items():
         newest = sorted(updated.items(), key=lambda each: -each[1])
@@ -58,7 +64,7 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
                 id=f"rolodex:{day}:{path}",
                 kind="learned",
                 at=at,
-                text=f"Updated {names[path]}'s page",
+                text=f"Updated {shown(path)}'s page",
                 detail="In People",
                 origin=ROLODEX,
             )
@@ -72,7 +78,7 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
                     kind="learned",
                     at=rest[0][1],
                     text=f"Updated {len(rest):,} more {'page' if len(rest) == 1 else 'pages'}",
-                    detail=", ".join(names[path] for path, _ in rest[:3])
+                    detail=", ".join(shown(path) for path, _ in rest[:3])
                     + (" and others" if len(rest) > 3 else ""),
                     origin=ROLODEX,
                     covers=len(rest),
@@ -81,10 +87,30 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     return entries
 
 
-def shown_name(database: sqlite3.Connection, page: IndexedPage) -> str:
-    if "@" not in page.name:
-        return page.name
-    address = page.name.strip().lower()
+# The folder's newest change and the changes read with it: git walks thousands of pages to list
+# them, and they stay as they are until the newest one moves (a forget rewrites it too).
+_read_at: tuple[Path, str, list[Commit]] | None = None
+
+
+def _newest_changes() -> list[Commit]:
+    global _read_at
+    folder, head = paths.rolodex_dir(), rolodex_pages.head()
+    if head is None:
+        _read_at = None
+        return []
+    kept = _read_at
+    if kept is not None and kept[:2] == (folder, head):
+        return kept[2]
+    commits = rolodex_history.history(limit=_HISTORY_LOOK_BACK)
+    _read_at = (folder, head, commits)
+    return commits
+
+
+def shown_name(database: sqlite3.Connection, name: str) -> str:
+    """The name a page called `name` is shown by, never a raw address."""
+    if "@" not in name:
+        return name
+    address = name.strip().lower()
     if rolodex_forgotten.is_forgotten(database, address):
         return address.split("@")[0]
     row = database.execute(

@@ -1,10 +1,12 @@
-"""Every Trail record the store keeps, merged from each of its sources."""
+"""Every Trail record the store keeps, merged from each of its sources: worded whole (`kept`), or
+placed whole (`placed`) and worded a few at a time (`worded`)."""
 
 import sqlite3
+from collections.abc import Iterable
 from datetime import tzinfo
 
 from atlas.store import trail, trail_cards, trail_coding_jobs, trail_reviewed, trail_rolodex
-from atlas.store.trail import Entry
+from atlas.store.trail import Entry, Placed
 
 
 def kept(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
@@ -12,8 +14,39 @@ def kept(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     in `zone`, the user's."""
     return [
         *trail_cards.decided_cards(database),
-        *trail_reviewed.receipts(database),
         *trail.routine_runs(database),
+        *_worded_whole(database, zone),
+    ]
+
+
+def placed(database: sqlite3.Connection, zone: tzinfo) -> list[Placed]:
+    """Where each of `kept` stands, unsorted. Cards and routine runs, which grow with every day's
+    work, are left for `worded`."""
+    return [
+        *trail_cards.placed_cards(database),
+        *trail.placed_runs(database),
+        *map(Placed.of, _worded_whole(database, zone)),
+    ]
+
+
+def worded(database: sqlite3.Connection, ids: Iterable[str]) -> list[Entry]:
+    """The records of `ids` that `placed` left unworded, unsorted; one gone since has none."""
+    cards: list[str] = []
+    runs: list[str] = []
+    for each in ids:
+        if each.startswith(trail_cards.CARD):
+            cards.append(each.removeprefix(trail_cards.CARD))
+        elif each.startswith(trail.RUN):
+            runs.append(each.removeprefix(trail.RUN))
+    return [
+        *(trail_cards.decided_cards(database, cards) if cards else ()),
+        *(trail.routine_runs(database, runs) if runs else ()),
+    ]
+
+
+def _worded_whole(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
+    return [
+        *trail_reviewed.receipts(database),
         *trail.atlas_results(database),
         *trail.briefs(database),
         *trail.files(database),

@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
+from operator import itemgetter
 from typing import TYPE_CHECKING, Any
 
 from atlas import config
@@ -43,6 +44,7 @@ from atlas.api.rpc_errors import RpcError
 from atlas.approvals import skill_suggestions
 from atlas.memory import lessons, log
 from atlas.memory.addressing import as_you
+from atlas.memory.log import MemoryChange
 from atlas.store import (
     card_seen,
     chat_areas,
@@ -57,12 +59,14 @@ from atlas.store import (
 )
 from atlas.store.approvals import find_card, find_cards
 from atlas.store.connections import Connection, list_connections
-from atlas.store.trail import By, Entry, Link
+from atlas.store.trail import By, Entry, Link, Placed
 from atlas.tools.step_words import shown_summary
 from atlas.work_areas import WorkArea
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
+
+_MEMORY = "memory:"
 
 
 async def list_trail(connection: RpcConnection, params: TrailListParams) -> TrailListResult:
@@ -71,7 +75,11 @@ async def list_trail(connection: RpcConnection, params: TrailListParams) -> Trai
 
 @dataclass(frozen=True)
 class _Merged:
-    entries: list[Entry]
+    """The whole Trail placed, newest first, and what a page of it reads to be worded."""
+
+    placed: list[Placed]
+    changes: list[MemoryChange]
+    origins: Origins
     unreadable: list[TrailStore]
     seen: set[str]
     now: float
@@ -94,28 +102,35 @@ def trail_answers(
     turn (each page's `next` asked as the next one's `before`, as a reader of them all asks),
     from one merge of the Trail at `now`. Marks nothing seen or shown."""
     zone = config.rep_timezone() or UTC
-    entries, unreadable = _everything(database, zone)
+    changes = log.read()
+    reviewed = _lessons_learned()
+    placed = [
+        *trail_kept.placed(database, zone),
+        *(_placed_memory(changes) if changes is not None else ()),
+        *map(Placed.of, reviewed or ()),
+    ]
+    placed.sort(key=itemgetter(0, 1, 2), reverse=True)
     today = datetime.fromtimestamp(now, zone).date()
-
-    def is_today(entry: Entry) -> bool:
-        return datetime.fromtimestamp(entry.at, zone).date() == today
-
-    entries.sort(key=lambda e: (e.live is not None, e.at, e.id), reverse=True)
-    counts = {kind: sum(e.kind == kind for e in entries) for kind in ("made", "did", "learned")}
-    month = month_worth.month_of(None, now=now, zone=zone)
-    month_by = Counter(e.by for e in entries if e.out and month.start <= e.at < month.end)
+    counts = Counter(each.kind for each in placed)
+    done_today = Counter(
+        each.kind
+        for each in placed
+        # No day is longer than 25 hours: only the times near now are worth a calendar's reading.
+        if abs(each.at - now) < 26 * 3600
+        and datetime.fromtimestamp(each.at, zone).date() == today
+        and (each.kind == "did" or not each.live)
+    )
     connected = list_connections(database)
     merged = _Merged(
-        entries,
-        unreadable,
+        placed,
+        changes or [],
+        Origins(database),
+        [] if changes is not None and reviewed is not None else ["learned"],
         trail_seen.seen_ids(database),
         now,
         TrailCounts(made=counts["made"], did=counts["did"], learned=counts["learned"]),
-        TrailToday(
-            did=sum(e.kind == "did" and is_today(e) for e in entries),
-            made=sum(e.kind == "made" and e.live is None and is_today(e) for e in entries),
-        ),
-        [TrailMonthBy(by=_by(by), count=count) for by, count in month_by.items()],
+        TrailToday(did=done_today["did"], made=done_today["made"]),
+        _month_by(database, placed, now, zone),
         financial_accounting.in_play(database),
         connected,
         {connection.id: connection.app_name for connection in connected},
@@ -128,19 +143,29 @@ def trail_answers(
     return answers
 
 
+def _month_by(
+    database: sqlite3.Connection, placed: list[Placed], now: float, zone: tzinfo
+) -> list[TrailMonthBy]:
+    """This month's records that went `out`, counted by whose say-so, the newest one's first."""
+    month = month_worth.month_of(None, now=now, zone=zone)
+    cards = trail_cards.went_out(database, month.start, month.end)
+    out = [(went.at, went.id, went.by) for went in cards]
+    out += [
+        (each.at, each.id, each.entry.by)
+        for each in placed
+        if each.entry and each.entry.out and month.start <= each.at < month.end
+    ]
+    out.sort(key=itemgetter(0, 1), reverse=True)
+    return [
+        TrailMonthBy(by=_by(by), count=count) for by, count in Counter(by for *_, by in out).items()
+    ]
+
+
 def _answer(
     database: sqlite3.Connection, params: TrailListParams, merged: _Merged
 ) -> TrailListResult:
     seen, now = merged.seen, merged.now
-    shown = [
-        e
-        for e in merged.entries
-        if _narrowed(e, params)
-        and (not params.unseen_results or (e.went_without_card and not _seen(e, seen, now)))
-    ]
-    if params.before is not None:
-        after = _cursor(params.before)
-        shown = [e for e in shown if e.live is None and (e.at, e.id) < after]
+    shown = _shown(database, params, merged)
     page = shown[: params.limit]
     more = len(shown) > params.limit
     opens = _opens(database, page, merged.connected, merged.apps)
@@ -152,7 +177,7 @@ def _answer(
         records=[
             _record(
                 e,
-                seen=_seen(e, seen, now),
+                seen=_seen(Placed.of(e), seen, now),
                 opens=opens.get(e.id),
                 financial_value=figures.get(_financial_key(e) or ""),
                 area=e.area or areas.get(e.session_id or ""),
@@ -165,6 +190,49 @@ def _answer(
         month=merged.month,
         unreadable=merged.unreadable,
     )
+
+
+def _shown(database: sqlite3.Connection, params: TrailListParams, merged: _Merged) -> list[Entry]:
+    """The records `params` asks for, up to one past its page, wording only as many of the newest
+    as it takes to find them."""
+    asked = merged.placed
+    if params.kind is not None:
+        asked = [each for each in asked if each.kind == params.kind]
+    if params.unseen_results:
+        asked = [
+            each
+            for each in asked
+            if each.may_have_gone_without_card and not _seen(each, merged.seen, merged.now)
+        ]
+    if params.before is not None:
+        after = _cursor(params.before)
+        asked = [each for each in asked if not each.live and (each.at, each.id) < after]
+    words = (params.words or "").strip().casefold()
+    shown: list[Entry] = []
+    start, most = 0, params.limit + 1
+    while start < len(asked) and len(shown) <= params.limit:
+        shown += [
+            entry
+            for entry in _worded(database, asked[start : start + most], merged)
+            if (not words or _says(entry, words))
+            and (entry.went_without_card or not params.unseen_results)
+        ]
+        start, most = start + most, most * 4
+    return shown
+
+
+def _worded(database: sqlite3.Connection, placed: list[Placed], merged: _Merged) -> list[Entry]:
+    """The record each of `placed` is, in their order; one gone since it was placed has none."""
+    left = {each.id for each in placed if each.entry is None}
+    found = {entry.id: entry for entry in trail_kept.worded(database, left)}
+    if any(each.startswith(_MEMORY) for each in left):
+        found |= {
+            entry.id: entry
+            for change in merged.changes
+            if (entry_id := _MEMORY + change.id) in left
+            and (entry := _memory_entry(entry_id, change, merged.origins))
+        }
+    return [entry for each in placed if (entry := each.entry or found.get(each.id))]
 
 
 async def read_trail(connection: RpcConnection, params: TrailReadParams) -> TrailReadResult:
@@ -211,14 +279,6 @@ async def cards_seen(connection: RpcConnection, params: CardSeenParams) -> CardS
     return CardSeenResult()
 
 
-def _everything(database: sqlite3.Connection, zone: tzinfo) -> tuple[list[Entry], list[TrailStore]]:
-    learned = _memory_learned(database)
-    reviewed = _lessons_learned()
-    return [*trail_kept.kept(database, zone), *(learned or []), *(reviewed or [])], (
-        [] if learned is not None and reviewed is not None else ["learned"]
-    )
-
-
 def _lessons_learned() -> list[Entry] | None:
     try:
         return lessons_review.learned(lessons.history())
@@ -226,35 +286,30 @@ def _lessons_learned() -> list[Entry] | None:
         return None
 
 
-def _memory_learned(database: sqlite3.Connection) -> list[Entry] | None:
-    changes = log.read()
-    if changes is None:
-        return None
-    origins = Origins(database)
-    entries: list[Entry] = how_much_moved.learned(changes)
-    for change in changes:
-        if not wrote(change):
-            continue
-        entries.append(
-            Entry(
-                id=f"memory:{change.id}",
-                kind="learned",
-                at=change.at,
-                text=as_you(change.text),
-                detail=origins.of(change).words(),
-                origin="memory",
-                link=Link("memory", tab="learned"),
-            )
-        )
-    return entries
+def _placed_memory(changes: list[MemoryChange]) -> list[Placed]:
+    return [
+        *map(Placed.of, how_much_moved.learned(changes)),
+        *(
+            Placed(live=False, at=change.at, id=_MEMORY + change.id, kind="learned")
+            for change in changes
+            if wrote(change)
+        ),
+    ]
 
 
-def _narrowed(entry: Entry, params: TrailListParams) -> bool:
-    if params.kind is not None and entry.kind != params.kind:
-        return False
-    words = (params.words or "").strip().casefold()
-    if not words:
-        return True
+def _memory_entry(entry_id: str, change: MemoryChange, origins: Origins) -> Entry:
+    return Entry(
+        id=entry_id,
+        kind="learned",
+        at=change.at,
+        text=as_you(change.text),
+        detail=origins.of(change).words(),
+        origin="memory",
+        link=Link("memory", tab="learned"),
+    )
+
+
+def _says(entry: Entry, words: str) -> bool:
     said = [entry.text, entry.detail or ""]
     if entry.sent:
         said += [*entry.sent.to, entry.sent.subject or "", entry.sent.body]
@@ -271,8 +326,8 @@ def _cursor(before: str) -> tuple[float, str]:
         return float("inf"), ""
 
 
-def _seen(entry: Entry, seen: set[str], now: float) -> bool:
-    return entry.live is not None or entry.id in seen or entry.at < now - trail_seen.SEEN_AFTER
+def _seen(each: Placed, seen: set[str], now: float) -> bool:
+    return each.live or each.id in seen or each.at < now - trail_seen.SEEN_AFTER
 
 
 def _opens(

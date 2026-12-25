@@ -16,7 +16,15 @@ from atlas.store.reviewed_calls import (
     on_the_cloud_computer,
 )
 from atlas.store.skill_review import shown_name
-from atlas.store.trail import By, Entry, Link, link_of_session, links, root_sessions
+from atlas.store.trail import (
+    By,
+    Entry,
+    Link,
+    link_of_session,
+    links,
+    root_sessions,
+    session_sources,
+)
 from atlas.tool_names import current_name
 
 REVIEWED = "reviewed:"
@@ -69,9 +77,9 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
     calls = reviewed_calls.every(database)
     if not calls:
         return []
-    sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
     pages = links(database)
-    roots = root_sessions(database)
+    roots = root_sessions(database, {call.task_id for call in calls})
+    sources = session_sources(database, {*roots.values(), *(call.session_id for call in calls)})
     entries = _cloud_computer_entries(calls, sources, pages, roots)
     for call in calls:
         if on_the_cloud_computer(call.tool) or current_name(call.tool) == "CodingAgent":

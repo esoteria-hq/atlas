@@ -313,6 +313,14 @@ def listed(kind: str | None = None) -> list[IndexedPage]:
         return page_index.indexed_pages(index, kind)
 
 
+def names(kind: str) -> dict[str, str]:
+    """Every page of `kind` and its name, by path."""
+    if not _readable():
+        return {}
+    with _index() as index:
+        return page_index.page_names(index, kind)
+
+
 def documents(limit: int = 500) -> list[page_index.PageDocument]:
     """Up to `limit` most recently updated Rolodex pages with their indexed body text."""
     if not _readable():

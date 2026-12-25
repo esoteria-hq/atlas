@@ -19,7 +19,9 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
 - What Atlas did reads through `trail_handlers.py`: `trail.list {before?,
   kind?, words?, limit, unseen_results?}` merges the store's records (`store.trail`, `store.trail_cards`, `store.trail_rolodex`) with the
   memory log's adds and replaces, live briefs first and then newest first, and pages them behind an
-  opaque `at|id` cursor. Home sets `unseen_results` to filter unseen work that ran without a card
+  opaque `at|id` cursor. A read places the whole Trail (each record's time, id and kind,
+  `trail.Placed`) and words only the page's cards, runs and memory lines (`trail_kept.worded`); a
+  search words the newest records first until its page is full. Home sets `unseen_results` to filter unseen work that ran without a card
   before pagination, so unrelated Trail activity never displaces its results; `counts` are the whole Trail's and `today` is in the user's time zone;
   `month` counts the whole Trail's records that went `out` in the user's month (the one
   `worth.tally` counts), by `by`, whatever the page or narrowing: What Atlas did's month line says

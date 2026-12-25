@@ -3,7 +3,7 @@ Atlas did from its executed payload."""
 
 import json
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import assert_never, cast
 
@@ -19,6 +19,7 @@ from atlas.store.skill_review import called, said_plainly, undone_said
 from atlas.store.trail import (
     By,
     Entry,
+    Placed,
     Sent,
     Undo,
     atlas_tasks,
@@ -26,37 +27,136 @@ from atlas.store.trail import (
     links,
     root_sessions,
     routine_tasks,
+    session_sources,
 )
 
 CARD = "card:"
 
 
-def decided_cards(database: sqlite3.Connection) -> list[Entry]:
-    """Each card that was sent, failed or may have gone, as of when it was decided."""
+def placed_cards(database: sqlite3.Connection) -> list[Placed]:
+    """Where each of `decided_cards` stands."""
+    rows = database.execute(
+        "SELECT COALESCE(a.decided_at, a.created_at), a.id,"
+        " a.status = 'sent' AND a.decided_by IS NULL"
+        "  AND EXISTS(SELECT 1 FROM requested_actions WHERE action_id = a.id)"
+        " FROM approvals a JOIN sessions s ON s.id = a.session_id"
+        f" WHERE {month_worth.DECIDED}",
+        month_worth.DECIDED_PARAMS,
+    )
+    return [
+        Placed(
+            live=False,
+            at=at,
+            id=CARD + str(card),
+            kind="did",
+            may_have_gone_without_card=bool(alone),
+        )
+        for at, card, alone in rows
+    ]
+
+
+@dataclass(frozen=True)
+class WentOut:
+    """A card that went out in the user's name, when, and on whose say-so."""
+
+    at: float
+    id: str
+    by: By
+
+
+def went_out(database: sqlite3.Connection, start: float, end: float) -> list[WentOut]:
+    """Each of `decided_cards` that went `out` from `start` up to `end`."""
+    rows = database.execute(
+        "SELECT a.id, a.session_id, a.kind, a.payload, COALESCE(a.decided_at, a.created_at) AS at,"
+        f" {_TASK}, a.account, r.action_id IS NOT NULL, r.allowed_by, r.allowed_rule, a.decided_by"
+        " FROM approvals a JOIN sessions s ON s.id = a.session_id"
+        " LEFT JOIN requested_actions r ON r.action_id = a.id"
+        f" WHERE a.status = 'sent' AND at >= ? AND at < ? AND {month_worth.DECIDED}",
+        (start, end, *month_worth.DECIDED_PARAMS),
+    ).fetchall()
+    # A card the user decided went on their own yes, whatever its task.
+    unsaid = [row for row in rows if row[-1] is None]
+    ran_for = _ran_for(database, [(row[1], row[5]) for row in unsaid])
+    found: list[WentOut] = []
+    for card_id, session_id, kind, stored, at, task_id, account, requested, *said in rows:
+        allowed_by, rule, decided_by = said
+        payload = json.loads(stored)
+        if not _went_out(kind, payload, str(account)):
+            continue
+        by = _by(
+            ran_for.routine(task_id, session_id),
+            Allowed(allowed_by or "asked", rule) if requested and decided_by is None else None,
+            decided_by,
+            account=str(account),
+            own=str(task_id) in ran_for.own,
+        )
+        found.append(WentOut(at, CARD + str(card_id), by))
+    return found
+
+
+# The task a card's work belongs to, over the approvals row `a`.
+_TASK = (
+    "COALESCE((SELECT task_id FROM action_reviews WHERE card_id = a.id),"
+    " (SELECT task_id FROM requested_actions WHERE action_id = a.id))"
+)
+
+
+@dataclass(frozen=True)
+class _RanFor:
+    """What the work behind some cards ran for: a routine, by task and by session, or Atlas's own
+    work."""
+
+    routines: dict[str, tuple[str, str]]
+    by_session: dict[str, tuple[str, str]]
+    own: set[str]
+
+    def routine(self, task_id: object, session_id: str) -> tuple[str, str] | None:
+        found = self.routines.get(str(task_id)) if task_id else None
+        return found or self.by_session.get(session_id)
+
+
+def _ran_for(database: sqlite3.Connection, cards: Sequence[tuple[str, str | None]]) -> _RanFor:
+    """`cards`: each card's session and task."""
+    tasks = {str(task) for _, task in cards if task}
+    in_sessions = database.execute(
+        "SELECT id, session_id FROM tasks WHERE session_id IN (SELECT value FROM json_each(?))"
+        " ORDER BY rowid",
+        (json.dumps(sorted({session for session, _ in cards})),),
+    ).fetchall()
+    routines = routine_tasks(database, {*tasks, *(str(task) for task, _ in in_sessions)})
+    return _RanFor(
+        routines,
+        {
+            str(session): routines[str(task)]
+            for task, session in in_sessions
+            if str(task) in routines
+        },
+        atlas_tasks(database, tasks),
+    )
+
+
+def decided_cards(
+    database: sqlite3.Connection, card_ids: Collection[str] | None = None
+) -> list[Entry]:
+    """Each card that was sent, failed or may have gone, as of when it was decided; only those of
+    `card_ids` when given."""
+    among = "" if card_ids is None else " AND a.id IN (SELECT value FROM json_each(?))"
     rows = database.execute(
         "SELECT a.id, a.session_id, a.kind, a.payload, a.summary, a.status, a.problem,"
-        " COALESCE(a.decided_at, a.created_at), s.source,"
-        " COALESCE((SELECT task_id FROM action_reviews WHERE card_id = a.id),"
-        "  (SELECT task_id FROM requested_actions WHERE action_id = a.id)), a.account,"
+        f" COALESCE(a.decided_at, a.created_at), s.source, {_TASK}, a.account,"
         " EXISTS(SELECT 1 FROM requested_actions WHERE action_id=a.id),"
         f" r.allowed_by, r.allowed_rule, a.decided_by, {month_worth.ANSWERED},"
         f" {sends_not_made_again.times('a.id')}, a.outcome, a.area"
         " FROM approvals a JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN requested_actions r ON r.action_id = a.id"
-        f" WHERE {month_worth.DECIDED}",
-        month_worth.DECIDED_PARAMS,
+        f" WHERE {month_worth.DECIDED}{among}",
+        (*month_worth.DECIDED_PARAMS, *(() if card_ids is None else (json.dumps([*card_ids]),))),
     ).fetchall()
     if not rows:
         return []
-    routines = routine_tasks(database)
-    own = atlas_tasks(database)
-    roots = root_sessions(database)
-    sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
-    by_session = {
-        str(session): routines[str(task)]
-        for task, session in database.execute("SELECT id, session_id FROM tasks")
-        if str(task) in routines
-    }
+    ran_for = _ran_for(database, [(row[1], row[9]) for row in rows])
+    roots = root_sessions(database, {str(row[9]) for row in rows if row[9]})
+    sources = session_sources(database, set(roots.values()))
     worths = card_worth.worth_of_cards(database, [str(row[0]) for row in rows])
     pages = links(database)
     names = rolodex_people.names_of(
@@ -71,13 +171,11 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         payload = json.loads(stored)
         kept = keeps_with_atlas(kind, payload)
         decided = decided_by is not None or not requested
-        routine = routines.get(str(task_id)) if task_id else None
-        routine = routine or by_session.get(session_id)
+        routine = ran_for.routine(task_id, session_id)
         went = status == "sent"
         reached = _sent(kind, payload, str(account), names)
         worth = worths.get(card_id) if went and not kept else None
-        stays = facts(kind).stays_with_the_user or kept
-        out = went and not stays and not _words(kind, payload).alone(reached)
+        out = went and _went_out(kind, payload, str(account))
         undo = _undo(kind, payload, went, outcome)
         text = _text(kind, payload, reached, summary, went)
         link_session = roots.get(str(task_id), str(session_id)) if task_id else str(session_id)
@@ -102,7 +200,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                     None if decided else Allowed(allowed_by or "asked", rule),
                     decided_by,
                     account=str(account),
-                    own=str(task_id) in own,
+                    own=str(task_id) in ran_for.own,
                 ),
                 worth=worth,
                 answer=bool(answered),
@@ -119,6 +217,14 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
             )
         )
     return entries
+
+
+def _went_out(kind: CardKind, payload: JsonObject, account: str) -> bool:
+    """Whether a card that went reached anyone or anything but the user's own things: an invite to
+    nobody else is only on their calendar."""
+    if facts(kind).stays_with_the_user or keeps_with_atlas(kind, payload):
+        return False
+    return kind != "calendar.change" or bool(recipients(kind, payload, account))
 
 
 def _saved_by_atlas(kind: CardKind, payload: JsonObject) -> bool:
@@ -204,7 +310,6 @@ class _Words:
     not_went: Callable[[JsonObject], str] | None = None
     about: Callable[[JsonObject], str | None] = lambda _payload: None
     said: Callable[[JsonObject], tuple[str | None, str]] = lambda _payload: (None, "")
-    alone: Callable[[Sent], bool] = lambda _sent: False
     yes: Callable[[JsonObject], str | None] = lambda _payload: None
     changed: Callable[[JsonObject], tuple[str, ...]] = lambda _payload: ()
 
@@ -245,7 +350,6 @@ _EMAIL = _Words(
 _MEETING = _Words(
     went=lambda payload, _sent: f"{_meeting_verb(payload)} “{payload.get('title', '')}”",
     said=_event_said,
-    alone=lambda sent: not sent.to,
     yes=_meeting_yes,
 )
 _SLACK = _Words(
