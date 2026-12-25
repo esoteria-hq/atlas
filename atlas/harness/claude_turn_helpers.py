@@ -120,7 +120,7 @@ def note_signed_out(run: RunContext, said: str) -> None:
 _AS_WRITTEN = {"CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING": "1"}
 
 
-def streams_sends(run: RunContext) -> bool:
+def _streams_sends(run: RunContext) -> bool:
     """Whether the run's messages show as Claude writes them, as on a key (`loop._reply_events`)."""
     return run.speaks and run.answer_filter is None
 
@@ -143,7 +143,7 @@ def build_agent_options(
 ) -> ClaudeAgentOptions:
     """Build `ClaudeAgentOptions` with read-only MCP annotations enabled."""
     tools = _claude_mcp_tools(run.tools, bridge.handler)
-    streams = streams_sends(run)
+    streams = _streams_sends(run)
     return ClaudeAgentOptions(
         model=spec.chosen_model,
         effort=claude_effort(run.effort),
