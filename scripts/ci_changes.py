@@ -82,6 +82,11 @@ SUITES = {
         ".gitattributes",
     ),
     "mac-desktop": (*DESKTOP_SUITE, ".github/workflows/mac-desktop.yml"),
+    "native-helpers": (
+        "desktop/native/",
+        ".github/workflows/helpers.yml",
+        ".github/workflows/ci.yml",
+    ),
 }
 
 
