@@ -24,6 +24,7 @@ from atlas.api import (
     lessons_review_offers,
     linear_events,
     llm_decider,
+    page_vectors,
     retired_routine_sources,
     rolodex_envelopes,
     rolodex_overviews,
@@ -103,7 +104,6 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.vault import VaultUnavailable
-from atlas.tools.page_vectors import PageVectors
 from atlas.voice import cloud_stt, local_stt
 from atlas.your_voice.learn import YourVoice
 
@@ -585,7 +585,7 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "rolodex_readings" in work:
         readings = RolodexReadings(agent, database, devices)
         ticks.append(Concern("rolodex_readings", cadence=EveryPass(readings.tick)))
-    ticks.extend(glance_concerns(database))
+    ticks.extend([*glance_concerns(database), *page_vectors.concerns(database, work)])
     if "page_changes" in work:
         using = engine.using
         accounts = PageAccounts(
@@ -617,7 +617,6 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         *_upkeep_jobs(engine, work),
         *_trace_copy(engine, work),
         *_local_models(engine, work),
-        *_page_vectors(engine, work),
     ]
 
 
@@ -695,22 +694,6 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
                 stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
             ),
             close=stop_downloads,
-        ),
-    ]
-
-
-def _page_vectors(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
-    if "page_vectors" not in work:
-        return []
-    vectors = PageVectors(engine.using.database)
-    return [
-        Concern(
-            "page_vectors",
-            cadence=Every(
-                vectors.wait,
-                vectors.look,
-                failed="embedding the Rolodex's pages for search failed; a later look tries again",
-            ),
         )
     ]
 

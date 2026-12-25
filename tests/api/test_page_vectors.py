@@ -1,4 +1,4 @@
-"""The engine's fill of Rolodex page vectors (`atlas.tools.page_vectors`), and what a Rolodex
+"""The engine's fill of Rolodex page vectors (`atlas.api.page_vectors`), and what a Rolodex
 search answers while it runs."""
 
 import asyncio
@@ -12,12 +12,13 @@ import numpy as np
 import pytest
 
 from atlas import config_embeddings
+from atlas.api import page_vectors
+from atlas.api.page_vectors import PageVectors
 from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
 from atlas.store import db, rolodex_pages, search_embeddings
 from atlas.store.rolodex_page_index import PageDocument
 from atlas.store.rolodex_pages import Change
-from atlas.tools import hybrid_search, page_vectors, rolodex_forgets
-from atlas.tools.page_vectors import PageVectors
+from atlas.tools import hybrid_search, rolodex_forgets
 
 type Vectors = np.ndarray[Any, Any]
 

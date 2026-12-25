@@ -53,7 +53,7 @@ The Rolodex's page tools, Rolodex notes, the log and a Rolodex reading's toolset
   `said`, the page's words around a match in its text; an email address or a phone, however
   typed, finds the one page holding it, and one no page holds finds none, never the pages
   holding its pieces; with an embedding model active, pages near the words in meaning too
-  (`hybrid_search`), whose vectors the engine's `page_vectors` loop (`tools.page_vectors`) makes
+  (`hybrid_search`), whose vectors the engine's `page_vectors` loop (`api.page_vectors`) makes
   after a start, an import or an edit: a search embeds at most `INLINE_TEXTS` itself, and a page
   with no vector yet is found by its words alone, keeping the place they give it),
   `ReadRolodexFile {path}` (a person's, company's, group's, deal's or topic's page, a source note, RULES.md, index.md or log.md, or the page holding an address,

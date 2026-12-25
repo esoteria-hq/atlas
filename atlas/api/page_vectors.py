@@ -5,9 +5,10 @@ meaning-based search reads is embedded behind the user's work, so no search wait
 import asyncio
 import sqlite3
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 
 from atlas import config_embeddings, host_load
+from atlas.api.engine_work import Concern, Every
 from atlas.embedding_models import EmbeddingModel, LocalEmbeddingModel
 from atlas.store import rolodex_pages, search_embeddings
 from atlas.tools import hybrid_search
@@ -85,6 +86,15 @@ class PageVectors:
 
     def _count(self, model: EmbeddingModel) -> int:
         return search_embeddings.rolodex_count(self._database, model.id)
+
+
+def concerns(database: sqlite3.Connection, work: Collection[str]) -> list[Concern]:
+    """The engine's concern keeping every page's vector, when `work` asks for `page_vectors`."""
+    if "page_vectors" not in work:
+        return []
+    vectors = PageVectors(database)
+    failed = "embedding the Rolodex's pages for search failed; a later look tries again"
+    return [Concern("page_vectors", cadence=Every(vectors.wait, vectors.look, failed=failed))]
 
 
 def _waiting(embedded_at: Mapping[str, str]) -> list[_Page]:

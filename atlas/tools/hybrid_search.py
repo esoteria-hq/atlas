@@ -36,7 +36,7 @@ _CHUNK_OVERLAP = 250
 _MAX_CHUNKS_PER_DOC = 8
 EMBED_BATCH_SIZE = 128
 # The most new texts a Rolodex search embeds itself, about a second's work for a local model; more
-# wait for the engine's fill (`tools.page_vectors`).
+# wait for the engine's fill (`api.page_vectors`).
 INLINE_TEXTS = 16
 _SNIPPET_CHARS = 220
 _ROLODEX_SAID_CHARS = 160
