@@ -15,12 +15,11 @@ enum Accessibility {
   static func string(_ e: AXUIElement, _ a: String) -> String? { nil }
   static func element(_ e: AXUIElement, _ a: String) -> AXUIElement? { World.windowReads += 1; return World.focusedWindow(e) }
 }
-enum WindowPicture { static func screencapture(_ arguments: [String]) -> Bool { true } }
+/// Takes a picture of one white pixel, which a Mac's own image calls then read.
+enum WindowPicture { static func screencapture(_ arguments: [String]) -> Bool {
+  let pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+  return FileManager.default.createFile(atPath: arguments.last!, contents: Data(base64Encoded: pixel)!) } }
 enum AppWindow { static let canvas = CGSize(width: 1280, height: 800) }
-func CGImageSourceCreateWithURL(_ url: Any, _ options: Any?) -> Int? { 1 }
-func CGImageSourceCreateImageAtIndex(_ source: Int, _ index: Int, _ options: Any?) -> CGImage? {
-  CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage() }
 enum World {
   /// The window each app says has the keys, by the app's pid.
   static func focusedWindow(_ app: AXUIElement) -> AXUIElement? {
