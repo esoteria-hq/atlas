@@ -733,6 +733,15 @@ def _beside_recovery(
             ),
         ),
         Concern(
+            "command_ends",
+            cadence=Every(
+                recovery.next_command_look,
+                recovery.follow_commands,
+                failed="following background commands failed; the next look tries again",
+                wake_on_event=True,
+            ),
+        ),
+        Concern(
             "campaign_exclusions",
             cadence=Every(
                 lambda: EXCLUSIONS_EVERY,

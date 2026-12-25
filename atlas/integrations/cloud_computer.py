@@ -56,6 +56,7 @@ from atlas.integrations.cloud_computer_http import (
     UNWOKEN_TIMEOUT,
     http_client,
     send_request,
+    without_unknown_fields,
 )
 from atlas.integrations.cloud_computer_parked import SEND_TIMEOUT, ParkedPages
 from atlas.integrations.cloud_computer_password_managers import PasswordManagers
@@ -559,9 +560,11 @@ class CloudComputer:
     async def command_status_if_awake(self, command_id: str, asker: Asker) -> dict[str, Any]:
         """`command_status`, read only while the cloud computer is awake: it never wakes the
         machine or waits for it (CloudComputerError while it sleeps), so following commands keeps
-        no machine up."""
-        response = await self.wake_recovery.read_awake(
-            "/terminal/status", {"command_id": command_id, **asker.identity_fields()}
+        no machine up. One still running answers without its output."""
+        response = await without_unknown_fields(
+            self._http,
+            {"command_id": command_id, **asker.identity_fields(), "include_output": False},
+            lambda body: self.wake_recovery.read_awake("/terminal/status", body),
         )
         return action_answer("/terminal/status", response, response_object(response))
 

@@ -57,8 +57,9 @@ UPKEEP_EVERY = 10.0
 
 class TaskRecovery:
     """Ready work taken up a pass at a time (`take_up_ready`, the pass's last step), with the work
-    it is preparing (reading its source first), which `close` stops; and the cloud computer's
-    upkeep (`cloud_upkeep`), which renews what is running and preparing."""
+    it is preparing (reading its source first), which `close` stops; the cloud computer's upkeep
+    (`cloud_upkeep`), which renews what is running and preparing; and the background commands
+    running there (`follow_commands`)."""
 
     def __init__(
         self,
@@ -78,6 +79,7 @@ class TaskRecovery:
         self._providers, self._devices = providers, devices
         self._require_github_route = require_github_route
         self.preparing: dict[str, asyncio.Task[None]] = {}
+        self._commands = command_notices.CommandFollower(database)
 
     def active_ids(self) -> frozenset[str]:
         """The tasks this engine is running or preparing, whose leases each pass renews."""
@@ -128,6 +130,14 @@ class TaskRecovery:
             self._devices,
             require_github_route=self._require_github_route,
         )
+
+    async def follow_commands(self) -> None:
+        """Read the background commands that are due, so each one's end is told soon after it."""
+        whole = whole_cloud_computer(self._computer)
+        await self._commands.look(whole, self._clock().timestamp(), slowest=UPKEEP_EVERY)
+
+    def next_command_look(self) -> float:
+        return self._commands.next_look(slowest=UPKEEP_EVERY)
 
     async def close(self) -> None:
         """Stop the work being prepared; its task stays as it was for the next engine."""
@@ -330,11 +340,6 @@ async def _upkeep(
                 task_suspension.suspend_family(database, root, "budget", now=now)
                 computer_costs.retire_admission(database, root, now=now)
             computer_costs.retire_closed(database, now)
-        try:
-            if whole:
-                await command_notices.follow(database, whole, clock().timestamp())
-        except Exception:
-            logger.exception("following background commands failed; the next pass tries again")
         try:
             using = Using(database, providers, clock) if providers is not None else None
             if whole:
