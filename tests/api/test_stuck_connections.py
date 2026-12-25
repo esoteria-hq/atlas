@@ -309,7 +309,7 @@ def google_account(database: db.sqlite3.Connection, address: str, now: float) ->
         database,
         provider="google",
         address=address,
-        name="Rep",
+        name="Maya",
         scopes=("https://www.googleapis.com/auth/calendar",),
         now=now,
     )
@@ -322,7 +322,7 @@ def test_the_connection_check_and_the_brief_loop_leave_an_unchanged_card_alone(
     with closing(db.connect()) as database:
         agent = card_maker(database, now)
         using = Using(database, Providers(fake_google.provider()), clock)
-        accounts = [google_account(database, f"rep{n}@acme.com", now) for n in range(3)]
+        accounts = [google_account(database, f"maya{n}@acme.com", now) for n in range(3)]
         for account, reason in zip(accounts, (None, "expired", "revoked"), strict=True):
             mark_needs_reconnect(database, account, "Refused.", reason=reason, now=now)
         unread_sources.began(database, accounts[0].id, "gmail", "Gmail", now=now)
