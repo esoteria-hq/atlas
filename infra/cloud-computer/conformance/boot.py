@@ -19,6 +19,7 @@ def verify(key: str) -> None:
     assert not Path("/opt/cloud-computer/hibernation").exists(), "Run before hibernation checks"
     name = "boot-" + secrets.token_hex(8)
     give_back_this_months_hours()
+    wait_for_service(key)
     owner = {
         "session_id": name,
         "trigger": "chat",
