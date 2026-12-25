@@ -5,18 +5,23 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   closeSync,
+  cpSync,
   existsSync,
   fstatSync,
   mkdirSync,
   openSync,
   readFileSync,
   readdirSync,
+  renameSync,
+  rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { basename, join } from "node:path";
+import { homedir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 /** A run's `evidence/` and `logs/` in its folder `dir`. With `shared` (the folder the Linux
  * container shares with the Mac) they live there and `dir` links to them, so they reach the Mac
@@ -80,12 +85,100 @@ export function markDesktopBuilt(desktop, fingerprint) {
   writeFileSync(join(desktop, STAMP), JSON.stringify({ fingerprint }));
 }
 
-/** Builds `desktop` unless `skip` or the last build is current. Resolves to "built", "current" or
- * "skipped"; rejects when the build fails or can't start, its output in `log`. */
-export function buildDesktop(desktop, log, skip) {
+// The engine's and cloud computer's files the desktop's code imports, by a path out of `desktop/`.
+const IMPORTED = /["'`(]((?:\.\.\/)+[^"'`()\s]+)["'`)]/g;
+const CODE = /\.(?:[cm]?[jt]sx?|css|html)$/;
+// What the build reads from its environment (electron.vite.config.ts, brand-font.ts, Vite's own).
+const BUILD_ENV = /^(?:ATLAS_DESKTOP_VERSION|ATLAS_SATOSHI.*|(?:MAIN_|PRELOAD_|RENDERER_)?VITE_.*|NODE_ENV)$/;
+const KEPT_BUILDS = 10;
+// What a build says when it couldn't fetch the brand's font and used another (brand-font.ts).
+const FONT_MISSING = "building with Hanken Grotesk";
+
+/** What a build of `desktop` comes from, by content, so two checkouts holding the same files agree:
+ * every file under `desktop/`, each file outside it that one of those imports, the environment the
+ * build reads, and the platform (`bun.lock` stands for `node_modules`). */
+export function buildKey(desktop, env = process.env) {
+  const digest = createHash("sha256");
+  const add = (name, bytes) => digest.update(`${name}\0${bytes.length}\0`).update(bytes);
+  add("platform", `${process.platform} ${process.arch} ${process.version}`);
+  for (const name of Object.keys(env).filter((each) => BUILD_ENV.test(each)).sort())
+    add(`env ${name}`, env[name]);
+  const outside = new Set();
+  const paths = listRead(desktop, "", []).map((line) => line.split("\t")[0]);
+  for (const path of paths.sort()) {
+    const bytes = readFileSync(join(desktop, path));
+    add(path, bytes);
+    if (!CODE.test(path)) continue;
+    for (const [, named] of bytes.toString().matchAll(IMPORTED)) {
+      const file = resolve(desktop, dirname(path), named);
+      if (relative(desktop, file).startsWith("..") && existsSync(file) && statSync(file).isFile())
+        outside.add(file);
+    }
+  }
+  for (const file of [...outside].sort()) add(relative(desktop, file), readFileSync(file));
+  return digest.digest("hex");
+}
+
+/** Where this computer's checkouts share their builds, or null where they don't: on CI a pull
+ * request's build must never reach another's run. */
+export function sharedBuilds(env = process.env) {
+  if (env.CI) return null;
+  return env.ATLAS_VERIFY_BUILDS || join(homedir(), ".cache", "atlas-verify", "desktop-builds");
+}
+
+/** Puts the build `key` names in `desktop/out`; false when no checkout has shared it. */
+function takeShared(shared, key, desktop) {
+  const kept = join(shared, key);
+  if (!existsSync(kept)) return false;
+  const out = join(desktop, "out");
+  try {
+    rmSync(out, { recursive: true, force: true });
+    cpSync(kept, out, { recursive: true });
+    utimesSync(kept, new Date(), new Date());
+    return true;
+  } catch {
+    // Another `up` pruned it mid-copy: the build that follows replaces what was copied.
+    return false;
+  }
+}
+
+/** Keeps `desktop/out` for the other checkouts, whole or not at all, and the newest builds only.
+ * Sharing is a saving, never a reason for `up` to fail. */
+function share(shared, key, desktop) {
+  const partial = join(shared, `.${key}.${process.pid}`);
+  try {
+    mkdirSync(shared, { recursive: true });
+    cpSync(join(desktop, "out"), partial, {
+      recursive: true,
+      filter: (from) => from !== join(desktop, STAMP),
+    });
+    if (existsSync(join(shared, key))) return;
+    renameSync(partial, join(shared, key));
+    const kept = readdirSync(shared)
+      .filter((name) => !name.startsWith("."))
+      .map((name) => ({ name, at: statSync(join(shared, name)).mtimeMs }))
+      .sort((a, b) => b.at - a.at);
+    for (const { name } of kept.slice(KEPT_BUILDS))
+      rmSync(join(shared, name), { recursive: true, force: true });
+  } catch {
+    // The next `up` builds, as it would have.
+  } finally {
+    rmSync(partial, { recursive: true, force: true });
+  }
+}
+
+/** Builds `desktop` unless `skip`, the last build is current or another checkout has shared a build
+ * of the same files. Resolves to "built", "current", "shared" or "skipped"; rejects when the build
+ * fails or can't start, its output in `log`. */
+export function buildDesktop(desktop, log, skip, shared = sharedBuilds()) {
   if (skip) return Promise.resolve("skipped");
   if (desktopBuildCurrent(desktop)) return Promise.resolve("current");
   const fingerprint = readFingerprint(desktop);
+  const key = shared && buildKey(desktop);
+  if (shared && takeShared(shared, key, desktop)) {
+    markDesktopBuilt(desktop, fingerprint);
+    return Promise.resolve("shared");
+  }
   const out = openSync(log, "a");
   let child;
   try {
@@ -101,6 +194,9 @@ export function buildDesktop(desktop, log, skip) {
     child.once("exit", (code) => {
       if (code !== 0)
         return failed(new Error(`the desktop build exited ${code}`));
+      // Not a build whose files changed under it, nor one without the brand's font.
+      const whole = !readFileSync(log, "utf8").includes(FONT_MISSING);
+      if (shared && whole && buildKey(desktop) === key) share(shared, key, desktop);
       markDesktopBuilt(desktop, fingerprint);
       done("built");
     });

@@ -393,6 +393,8 @@ async function up() {
   );
   if (built === "current")
     console.log("desktop build skipped: nothing under desktop/ changed since the last one");
+  if (built === "shared")
+    console.log("desktop build skipped: a checkout on this computer had built the same files");
   console.log(
     `profile ${relative(REPO, home)}, evidence ${relative(REPO, join(dir, "evidence"))}`,
   );

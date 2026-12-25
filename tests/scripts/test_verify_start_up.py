@@ -128,6 +128,112 @@ assert.equal(desktopBuildCurrent(desktop), false, 'an edit whose time is before 
 """)
 
 
+SHARED_BUILD = """
+import assert from 'node:assert/strict';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
+  utimesSync, writeFileSync } from 'node:fs';
+import { buildDesktop, buildKey, sharedBuilds } from MODULE;
+const at = ROOT;
+const shared = at + '/shared';
+const builds = at + '/builds.log';
+mkdirSync(at + '/bin', { recursive: true });
+// The build: says it ran, and writes what it read.
+writeFileSync(at + '/bin/bun', `#!/bin/sh
+echo built >> ${builds}
+mkdir -p "$3/out/main"
+cat "$3/src/main/index.ts" "$3/../engine/limits.json" > "$3/out/main/index.js"
+[ -z "$SAYS" ] || echo "$SAYS"
+`);
+chmodSync(at + '/bin/bun', 0o755);
+process.env.PATH = `${at}/bin:${process.env.PATH}`;
+const ran = () => (existsSync(builds) ? readFileSync(builds, 'utf8').split('\\n').length - 1 : 0);
+function checkout(name, source = 'one') {
+  const desktop = `${at}/${name}/desktop`;
+  mkdirSync(desktop + '/src/main', { recursive: true });
+  mkdirSync(`${at}/${name}/engine`, { recursive: true });
+  const code = `import x from "../../../engine/limits.json"; ${source}`;
+  writeFileSync(desktop + '/src/main/index.ts', code);
+  writeFileSync(`${at}/${name}/engine/limits.json`, '{}');
+  return desktop;
+}
+const up = (desktop) => buildDesktop(desktop, `${at}/build.log`, false, shared);
+const output = (desktop) => readFileSync(desktop + '/out/main/index.js', 'utf8');
+"""
+
+
+def shared_build(tmp_path: Path, script: str) -> None:
+    node(SHARED_BUILD.replace("MODULE", repr(MODULE)).replace("ROOT", repr(str(tmp_path))) + script)
+
+
+def test_a_second_checkout_of_the_same_files_takes_the_firsts_build(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+const [first, second] = [checkout('a'), checkout('b')];
+utimesSync(second + '/src/main/index.ts', 1000, 1000);
+assert.equal(await up(first), 'built');
+assert.equal(await up(second), 'shared');
+assert.equal(output(second), output(first));
+assert.equal(ran(), 1);
+assert.equal(await up(second), 'current');
+""",
+    )
+
+
+def test_a_change_the_build_reads_in_or_out_of_the_desktop_is_built(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+assert.equal(await up(checkout('a')), 'built');
+assert.equal(await up(checkout('edited', 'two')), 'built');
+const outside = checkout('outside');
+writeFileSync(outside + '/../engine/limits.json', '{"most": 1}');
+assert.equal(await up(outside), 'built');
+assert.match(output(outside), /most/);
+const plain = checkout('version');
+assert.notEqual(buildKey(plain, {}), buildKey(plain, { ATLAS_DESKTOP_VERSION: '9.9.9' }));
+assert.equal(buildKey(plain, {}), buildKey(plain, { HOME: '/elsewhere' }));
+""",
+    )
+
+
+def test_a_build_without_the_brands_font_is_not_shared(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+process.env.SAYS = 'atlas: building with Hanken Grotesk, since Satoshi could not be fetched';
+assert.equal(await up(checkout('a')), 'built');
+delete process.env.SAYS;
+rmSync(at + '/build.log');
+assert.equal(await up(checkout('b')), 'built');
+assert.equal(await up(checkout('c')), 'shared');
+""",
+    )
+
+
+def test_only_the_newest_shared_builds_are_kept_and_ci_shares_none(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+for (let n = 0; n < 12; n++) await up(checkout(`c${n}`, `source ${n}`));
+assert.equal(readdirSync(shared).length, 10);
+assert.equal(sharedBuilds({ CI: 'true' }), null);
+assert.equal(sharedBuilds({ ATLAS_VERIFY_BUILDS: '/verify-builds' }), '/verify-builds');
+""",
+    )
+
+
+def test_builds_that_cant_be_shared_still_build(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+writeFileSync(shared, 'a file where the folder goes');
+assert.equal(await up(checkout('a')), 'built');
+assert.equal(await up(checkout('b')), 'built');
+""",
+    )
+
+
 THREW = "Error: [main] window.atlas asks main for what nothing answers:"
 OWED = (
     'window.atlas.pageCopy.erase ("atlas:page-copy-erase", an invoke) has no answer in main: '
