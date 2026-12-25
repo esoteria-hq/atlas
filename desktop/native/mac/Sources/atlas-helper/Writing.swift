@@ -220,7 +220,7 @@ private struct FocusedField: WritingField {
         if value.range.length == 0 { return true }
         // A plain string can't bring back mixed styling, links, attachments or unknown runs.
         var result: CFTypeRef?
-        guard let range = Range(value.range, in: value.text), let selection = rangeValue(value.range),
+        guard let range = characters(value.range, in: value.text), let selection = rangeValue(value.range),
             focused(), AXUIElementCopyParameterizedAttributeValue(field,
                 "AXAttributedStringForRange" as CFString, selection, &result) == .success,
             let attributed = result as? NSAttributedString,

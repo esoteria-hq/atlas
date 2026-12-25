@@ -89,7 +89,7 @@ enum WritingTests {
         for range in [NSRange(location: 1, length: 1), NSRange(location: 0, length: 1),
                       NSRange(location: 3, length: 0), NSRange(location: 0, length: Int.max),
                       NSRange(location: -1, length: 0), NSRange(location: NSNotFound, length: 0)] {
-            precondition(WritingValue("👍🏽", range) == nil)
+            precondition(WritingValue("👍🏽", range) == nil, "\(range) splits an emoji")
         }
         precondition(WritingValue("e\u{301}", NSRange(location: 1, length: 0)) == nil)
         precondition(WritingValue("a\r\nb", NSRange(location: 2, length: 0)) == nil)

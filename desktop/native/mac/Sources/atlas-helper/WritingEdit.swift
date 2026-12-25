@@ -1,6 +1,18 @@
 // The helper keeps only a digest and range until a confirmed edit needs an inverse.
 import Foundation
 
+/// `range`'s place in `text`, when both its ends fall between whole characters. macOS's own
+/// `Range(_:in:)` can also accept an end inside an emoji.
+func characters(_ range: NSRange, in text: String) -> Range<String.Index>? {
+    let units = text.utf16
+    guard range.location >= 0, range.length >= 0,
+        let start = units.index(units.startIndex, offsetBy: range.location, limitedBy: units.endIndex),
+        let end = units.index(start, offsetBy: range.length, limitedBy: units.endIndex),
+        let lower = String.Index(start, within: text), let upper = String.Index(end, within: text)
+    else { return nil }
+    return lower..<upper
+}
+
 struct WritingValue {
     let text: String
     let range: NSRange
@@ -9,7 +21,7 @@ struct WritingValue {
         let length = text.utf16.count
         guard length <= 1_000_000, range.location >= 0, range.location <= length,
             range.length >= 0, range.length <= min(20_000, length - range.location),
-            Range(range, in: text) != nil
+            characters(range, in: text) != nil
         else { return nil }
         self.text = text
         self.range = range
@@ -147,7 +159,7 @@ final class WritingSession {
     {
         clear()
         guard range.length <= 8000, let value = field.read(), value.range == range,
-            field.digest(value.text) == digest, let span = Range(range, in: value.text)
+            field.digest(value.text) == digest, let span = characters(range, in: value.text)
         else { return false }
         let selected = span.isEmpty ? nil : field.digest(String(value.text[span]))
         guard selected == selection else { return false }
@@ -176,7 +188,7 @@ final class WritingSession {
         pending = nil
         let field = target.field
         guard now() < target.deadline, let before = field.read(), target.matches(before),
-            let range = Range(before.range, in: before.text)
+            let range = characters(before.range, in: before.text)
         else { throw WritingFailure.changed }
         guard !text.isEmpty, !text.utf8.contains(0), text.utf16.count <= 20_000,
             before.range.length <= 8000
@@ -184,7 +196,7 @@ final class WritingSession {
         let inserted = NSRange(location: before.range.location, length: text.utf16.count)
         let expected = before.text.replacingCharacters(in: range, with: text)
         let caret = NSRange(location: NSMaxRange(inserted), length: 0)
-        guard expected.utf16.count <= 1_000_000, Range(inserted, in: expected) != nil,
+        guard expected.utf16.count <= 1_000_000, characters(inserted, in: expected) != nil,
             field.canReplace(before)
         else { throw WritingFailure.unavailable }
         guard let checked = field.read(), target.matches(checked), now() < target.deadline
@@ -211,7 +223,7 @@ final class WritingSession {
         let target = undo.target
         let field = target.field
         guard now() < target.deadline, let after = field.read(), target.matches(after),
-            let range = Range(undo.inserted, in: after.text),
+            let range = characters(undo.inserted, in: after.text),
             let span = WritingValue(after.text, undo.inserted), field.canReplace(span)
         else { throw WritingFailure.changed }
         let expected = after.text.replacingCharacters(in: range, with: undo.original)

@@ -212,11 +212,21 @@ BROWSER_INFO = f"""<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 """
 
+FRONT_INFO = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>ai.esoteria.atlas.conformance-notes</string>
+<key>CFBundleName</key><string>Atlas Conformance Notes</string>
+<key>CFBundleExecutable</key><string>fixture</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+"""
+
 
 class fixture:
     """The fixture app, built and running; its pid while inside the block. As a `browser`, it is
     built into an app bundle Launch Services lists for https addresses, unlisted on the way out.
-    With `front`, it comes to the front, as an app the user speaks over is."""
+    With `front`, it is an ordinary app that comes to the front, as one the user speaks over is."""
 
     def __init__(self, browser: bool = False, front: bool = False) -> None:
         self.browser = browser
@@ -230,11 +240,15 @@ class fixture:
             caches.mkdir(parents=True, exist_ok=True)
         self.folder = tempfile.TemporaryDirectory(prefix="atlas-app-fixture-", dir=caches)
         binary = os.path.join(self.folder.name, "fixture")
-        if self.browser:
-            self.bundle = os.path.join(self.folder.name, "Atlas Conformance Browser.app")
-            os.makedirs(os.path.join(self.bundle, "Contents", "MacOS"))
-            Path(self.bundle, "Contents", "Info.plist").write_text(BROWSER_INFO)
-            binary = os.path.join(self.bundle, "Contents", "MacOS", "fixture")
+        if self.browser or self.front:
+            name = "Browser" if self.browser else "Notes"
+            app = os.path.join(self.folder.name, f"Atlas Conformance {name}.app")
+            os.makedirs(os.path.join(app, "Contents", "MacOS"))
+            Path(app, "Contents", "Info.plist").write_text(
+                BROWSER_INFO if self.browser else FRONT_INFO
+            )
+            binary = os.path.join(app, "Contents", "MacOS", "fixture")
+            self.bundle = app if self.browser else ""
         subprocess.run(
             ["swiftc", str(HERE / "mac-app-fixture.swift"), "-o", binary],
             check=True,
