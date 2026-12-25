@@ -77,12 +77,35 @@ READ_AS_TEXT: dict[str, str] = {
     "desktop/src/renderer/app/": (
         "the app map's test walks it, the routine suggestions test reads New routine's templates"
     ),
+    "desktop/native/conformance/": (
+        "the native helper conformance tests read it; the engine never loads it"
+    ),
     ".github/workflows/": "the workflows' tests; not ci.yml",
     ".github/ci-budgets.json": "the CI budgets' tests, through scripts/ci_budgets.py",
     "THIRD_PARTY_NOTICES.md": "the imported skills' checks, that it names each one's licence",
     "cloud_computer/": (
         "the tests that read its files, and the coding jobs' fake, which loads the cloud computer's"
         " picture matcher by its path; not wire"
+    ),
+}
+# Exact files (including metadata under atlas/ and generated contracts under desktop/) that the
+# engine never loads at runtime; checks and tests read them by filename or by walking the repo.
+READ_BY_FILENAME: dict[str, str] = {
+    "atlas/data-modeling.json": "the optional-bag budget checked by scripts/check_changes.py",
+    "atlas/harness/background_prompt_sources.md": (
+        "prompt-change record checked by scripts/prompt_sources.py"
+    ),
+    "atlas/harness/chat_prompt_sources.md": (
+        "prompt-change record checked by scripts/prompt_sources.py"
+    ),
+    "atlas/harness/coordinator_prompt_sources.md": (
+        "prompt-change record checked by scripts/prompt_sources.py"
+    ),
+    "atlas/harness/subagent_prompt_sources.md": (
+        "prompt-change record checked by scripts/prompt_sources.py"
+    ),
+    "desktop/src/contract/generated.ts": (
+        "the generated TypeScript contract checked by scripts/gen_contracts.py"
     ),
 }
 
@@ -498,7 +521,7 @@ class Graph:
         """The code outside the engine that can read `path` as a file: it walks a folder holding
         `path`, lives in the tooling folder holding `path`, or spells the path."""
         top, name = path.split("/")[0], path.rsplit("/", 1)[-1]
-        spelled = name if module_names(path) else top
+        spelled = name if module_names(path) or path in READ_BY_FILENAME else top
         area = next((folder for folder in TOOLING if path.startswith(folder)), None)
         return {
             file
@@ -588,7 +611,11 @@ def select(changed: list[str], root: Path, graph: Graph | None = None) -> Select
             why[path] = reason
         elif module_names(path):
             modules.append(path)
-        elif path.startswith(TOOLING) or path.startswith(tuple(READ_AS_TEXT)):
+        elif (
+            path.startswith(TOOLING)
+            or path.startswith(tuple(READ_AS_TEXT))
+            or path in READ_BY_FILENAME
+        ):
             as_text.append(path)
         else:
             why[path] = _rerun(path, exact=False) or CANT_PLACE
