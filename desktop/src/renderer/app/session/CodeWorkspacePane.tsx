@@ -379,7 +379,7 @@ function ChangesTab({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5 [contain:strict]">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5 [contain:size_layout]">
         <div className="flex min-w-0 items-center gap-2 text-meta">
           <span className="font-medium text-ink">Changes · {files.length}</span>
           <span className="rounded-md bg-paper-3 px-1.5 py-0.5 text-faint text-ink-3">Unified</span>
