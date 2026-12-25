@@ -31,6 +31,12 @@ The profile database: `connect()`, auto-vacuum and compaction, what of Atlas's f
   that has been merged. Migrations expand, then contract: the release before
   must still run on the migrated database.
 
+- Nine tables (cards, approvals, routine runs, tasks and their steps; the list is in
+  `202612251500_page_table_changes.sql`) count their own changes by their `page_*` triggers, so an
+  open page needn't read them again after every commit. A migration that rebuilds one makes its
+  three triggers again; one that rebuilds `execution_cards`, `execution_followups` or `routine_runs`
+  first drops the `page_*` triggers on `tasks`, `task_steps` and `task_todos`, which read them, and
+  makes those again too (`tests/api/test_page_stamps.py` fails without them).
 - A state column's lifecycle (its states, the moves between them, the named groups readers use)
   is declared once in `store/lifecycles.py` and written through its `move`, which refuses an
   undeclared move and fences on the row's current state; `tests/store/test_lifecycles.py` holds
@@ -39,12 +45,6 @@ The profile database: `connect()`, auto-vacuum and compaction, what of Atlas's f
   NULL for one state (a run's `ending` while it goes) names that state `unset`. A topic may have
   its own sibling (`store/*_lifecycles.py`), listed in the same `DECLARED`.
 
-- Nine tables (cards, approvals, routine runs, tasks and their steps; the list is in
-  `202612251500_page_table_changes.sql`) count their own changes by their `page_*` triggers, so an
-  open page needn't read them again after every commit. A migration that rebuilds one makes its
-  three triggers again; one that rebuilds `execution_cards`, `execution_followups` or `routine_runs`
-  first drops the `page_*` triggers on `tasks`, `task_steps` and `task_todos`, which read them, and
-  makes those again too (`tests/api/test_page_stamps.py` fails without them).
 - `messages_fts` (FTS5) indexes message content, tool names and tool calls, tool output only in
   its first 8,192 characters, and the title of the message's chat; triggers keep it in step,
   cascaded deletes and a chat's new title or rename included. The model's `SearchPastChats`
