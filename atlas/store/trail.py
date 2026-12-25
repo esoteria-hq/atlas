@@ -163,8 +163,7 @@ def tasks_and_above(database: sqlite3.Connection, task_ids: Collection[str]) -> 
     return {str(task) for (task,) in rows}
 
 
-# `only` below holds each task asked about and every task above it. The `+` keeps SQLite reading
-# the tables in the order it does without `only`, since the last routine read for a task wins.
+# `only` below holds each task asked about and every task above it.
 _ONLY = "IN (SELECT value FROM json_each(:only))"
 
 
@@ -175,11 +174,11 @@ def routine_tasks(
     rows = database.execute(
         "WITH RECURSIVE tree(task_id, routine_id) AS ("
         " SELECT task_id, routine_id FROM routine_runs WHERE task_id IS NOT NULL"
-        f"{f' AND +task_id {_ONLY}' if narrow else ''}"
+        f"{f' AND task_id {_ONLY}' if narrow else ''}"
         " UNION SELECT task_id, routine_id FROM execution_cards"
-        f"{f' WHERE +task_id {_ONLY}' if narrow else ''}"
+        f"{f' WHERE task_id {_ONLY}' if narrow else ''}"
         " UNION SELECT t.id, tree.routine_id FROM tasks t JOIN tree ON t.parent_id = tree.task_id"
-        f"{f' WHERE +t.id {_ONLY}' if narrow else ''})"
+        f"{f' WHERE t.id {_ONLY}' if narrow else ''})"
         " SELECT tree.task_id, r.id, r.name FROM tree JOIN routines r ON r.id = tree.routine_id",
         {"only": among(only)} if only is not None else {},
     )
@@ -191,10 +190,10 @@ def atlas_tasks(database: sqlite3.Connection, only: Collection[str] | None = Non
     rows = database.execute(
         "WITH RECURSIVE tree(task_id) AS ("
         " SELECT task_id FROM execution_cards WHERE origin_kind IN ('event', 'connection', 'check',"
-        f" 'follow'){f' AND +task_id {_ONLY}' if narrow else ''}"
+        f" 'follow'){f' AND task_id {_ONLY}' if narrow else ''}"
         f" UNION SELECT id FROM tasks WHERE trigger = 'round'{f' AND id {_ONLY}' if narrow else ''}"
         " UNION SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.task_id"
-        f"{f' WHERE +t.id {_ONLY}' if narrow else ''})"
+        f"{f' WHERE t.id {_ONLY}' if narrow else ''})"
         " SELECT task_id FROM tree",
         {"only": among(only)} if only is not None else {},
     )

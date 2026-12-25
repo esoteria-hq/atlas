@@ -3,7 +3,7 @@ Atlas did from its executed payload."""
 
 import json
 import sqlite3
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import assert_never, cast
 
@@ -45,6 +45,30 @@ def placed_cards(database: sqlite3.Connection) -> list[Placed]:
     return [Placed(at, CARD + str(card_id), "did") for at, card_id in rows]
 
 
+def _ran_for(
+    database: sqlite3.Connection, cards: Sequence[tuple[str, str | None]] | None
+) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], set[str], dict[str, str]]:
+    """What tasks ran for: their routines by task and by session, Atlas's own, and their root
+    sessions; just what the session and task of each of `cards` need when given."""
+    if cards is None:
+        tasks = None
+        in_sessions = database.execute("SELECT id, session_id FROM tasks").fetchall()
+    else:
+        # The last task read in a session wins; the `+` keeps SQLite off an index in another order.
+        in_sessions = database.execute(
+            "SELECT id, session_id FROM tasks"
+            " WHERE +session_id IN (SELECT value FROM json_each(?))",
+            (among({session for session, _ in cards}),),
+        ).fetchall()
+        theirs = {str(task) for _, task in cards if task}
+        tasks = tasks_and_above(database, theirs | {str(task) for task, _ in in_sessions})
+    routines = routine_tasks(database, tasks)
+    by_session = {
+        str(session): routines[str(task)] for task, session in in_sessions if str(task) in routines
+    }
+    return routines, by_session, atlas_tasks(database, tasks), root_sessions(database, tasks)
+
+
 def decided_cards(database: sqlite3.Connection, only: Collection[str] | None = None) -> list[Entry]:
     """Each card that was sent, failed or may have gone, as of when it was decided; just the cards
     of `only` when given."""
@@ -64,26 +88,10 @@ def decided_cards(database: sqlite3.Connection, only: Collection[str] | None = N
     ).fetchall()
     if not rows:
         return []
-    their = "+session_id IN (SELECT value FROM json_each(?))"
-    in_sessions = database.execute(
-        f"SELECT id, session_id FROM tasks{'' if only is None else f' WHERE {their}'}",
-        () if only is None else (among({str(row[1]) for row in rows}),),
-    ).fetchall()
-    tasks = (
-        None
-        if only is None
-        else tasks_and_above(
-            database,
-            {str(row[9]) for row in rows if row[9]} | {str(task) for task, _ in in_sessions},
-        )
+    routines, by_session, own, roots = _ran_for(
+        database, None if only is None else [(str(row[1]), row[9]) for row in rows]
     )
-    routines = routine_tasks(database, tasks)
-    own = atlas_tasks(database, tasks)
-    roots = root_sessions(database, tasks)
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
-    by_session = {
-        str(session): routines[str(task)] for task, session in in_sessions if str(task) in routines
-    }
     worths = card_worth.worth_of_cards(database, [str(row[0]) for row in rows])
     pages = links(database)
     names = rolodex_people.names_of(

@@ -5,7 +5,7 @@ import json
 import multiprocessing
 import shutil
 import sqlite3
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from random import Random
@@ -60,6 +60,13 @@ def database() -> Iterator[sqlite3.Connection]:
         yield database
 
 
+def row(database: sqlite3.Connection, table: str, **values: Any) -> None:
+    database.execute(
+        f"INSERT INTO {table}({','.join(values)}) VALUES ({','.join('?' * len(values))})",
+        list(values.values()),
+    )
+
+
 def account(database: sqlite3.Connection, random: Random) -> float:
     """A random account of every age, with rows that name nothing and times that tie or sit on the
     edge of the day, the month and the week Home shows; the time it is read at."""
@@ -77,17 +84,21 @@ def account(database: sqlite3.Connection, random: Random) -> float:
         old = random.choice((1, 8, 40, 400, 4000)) * DAY * random.random()
         return now - (old if random.random() < 0.6 else old // 3600 * 3600)
 
-    def row(table: str, **values: Any) -> None:
-        database.execute(
-            f"INSERT INTO {table}({','.join(values)}) VALUES ({','.join('?' * len(values))})",
-            list(values.values()),
-        )
+    sessions, routines = homes(database, random, now)
+    tasks = work(database, random, now, at, sessions, routines)
+    cards(database, random, now, at, sessions, tasks)
+    database.commit()
+    memory(random, at, sessions)
+    return now
 
+
+def homes(database: sqlite3.Connection, random: Random, now: float) -> tuple[list[str], list[str]]:
     sessions = [f"s{n}" for n in range(random.randint(1, 8))]
     routines = [f"r{n}" for n in range(3)] + ["brief:morning"]
     for each in sessions:
         source = random.choice(("chat", "compose", "job", "event", "round"))
         row(
+            database,
             "sessions",
             id=each,
             source=source,
@@ -98,6 +109,7 @@ def account(database: sqlite3.Connection, random: Random) -> float:
         )
     for each in routines:
         row(
+            database,
             "routines",
             id=each,
             name=f"Routine {each}",
@@ -106,9 +118,21 @@ def account(database: sqlite3.Connection, random: Random) -> float:
             timezone="UTC",
             created_at=now,
         )
+    return sessions, routines
+
+
+def work(
+    database: sqlite3.Connection,
+    random: Random,
+    now: float,
+    at: Callable[[], float],
+    sessions: Sequence[str],
+    routines: Sequence[str],
+) -> list[str]:
     tasks = [f"t{n}" for n in range(random.randint(2, 50))]
     for n, each in enumerate(tasks):
         row(
+            database,
             "tasks",
             id=each,
             session_id=random.choice([*sessions, "gone"]),
@@ -119,12 +143,13 @@ def account(database: sqlite3.Connection, random: Random) -> float:
             parent_id=random.choice([None, "gone", *tasks[:n]]),
             status=random.choice(("completed", "completed", "failed", "stopped", "running")),
             result=random.choice(("", "# Only a heading", "Done \N{SNOWMAN}")),
-            created_at=now,
+            created_at=at(),
             updated_at=at(),
         )
         if random.random() < 0.4:
             routine = random.choice([*routines, "gone"])
             row(
+                database,
                 "routine_runs",
                 routine_id=routine,
                 task_id=each,
@@ -133,6 +158,7 @@ def account(database: sqlite3.Connection, random: Random) -> float:
             )
         if random.random() < 0.4:
             row(
+                database,
                 "execution_cards",
                 task_id=each,
                 routine_id=random.choice([None, "gone", *routines]),
@@ -144,6 +170,7 @@ def account(database: sqlite3.Connection, random: Random) -> float:
             )
     for n in range(random.randint(0, 12)):
         row(
+            database,
             "expired_routine_runs",
             task_id=random.choice((f"old{n}", f"t{n}")),
             routine_id=random.choice([*routines, "gone"]),
@@ -151,9 +178,21 @@ def account(database: sqlite3.Connection, random: Random) -> float:
             ended_at=at(),
             words=random.choice(("", "Old words")),
         )
+    return tasks
+
+
+def cards(
+    database: sqlite3.Connection,
+    random: Random,
+    now: float,
+    at: Callable[[], float],
+    sessions: Sequence[str],
+    tasks: Sequence[str],
+) -> None:
     for n in range(random.randint(0, 70)):
         kind, payload = random.choice((("email.send", EMAIL), ("calendar.change", CALENDAR)))
         row(
+            database,
             "approvals",
             id=f"c{n}",
             session_id=random.choice([*sessions, "gone"]),
@@ -171,6 +210,7 @@ def account(database: sqlite3.Connection, random: Random) -> float:
         )
         if random.random() < 0.5:
             row(
+                database,
                 "action_reviews",
                 card_id=f"c{n}",
                 task_id=random.choice([*tasks, "gone"]),
@@ -179,6 +219,7 @@ def account(database: sqlite3.Connection, random: Random) -> float:
         if random.random() < 0.5:
             by = random.choice((None, "asked", "rule", "always_allow", "auto_review"))
             row(
+                database,
                 "requested_actions",
                 action_id=f"c{n}",
                 task_id=random.choice([*tasks, "gone"]),
@@ -186,8 +227,10 @@ def account(database: sqlite3.Connection, random: Random) -> float:
                 allowed_rule="A rule" if by == "rule" else None,
             )
         if random.random() < 0.2:
-            row("trail_seen", id=f"card:c{n}", seen_at=now)
-    database.commit()
+            row(database, "trail_seen", id=f"card:c{n}", seen_at=now)
+
+
+def memory(random: Random, at: Callable[[], float], sessions: Sequence[str]) -> None:
     paths.memories_dir().mkdir(parents=True, exist_ok=True)
     with (paths.memories_dir() / "changes.jsonl").open("w", encoding="utf-8") as lines:
         for n in range(random.randint(0, 25)):
@@ -204,7 +247,6 @@ def account(database: sqlite3.Connection, random: Random) -> float:
                 "learning": None,
             }
             lines.write(json.dumps(change) + "\n")
-    return now
 
 
 def answers(database: sqlite3.Connection, now: float, limit: int) -> list[TrailListResult]:
@@ -249,12 +291,12 @@ def test_records_gone_since_they_were_placed_are_left_out_of_a_full_page(
     zone = ZoneInfo(paths.config_file().read_text().removeprefix("timezone: ").strip())
     since = min(month_worth.month_of(None, now=now, zone=zone).start, now - 7 * DAY)
     limit = random.choice((1, 3, 10, 50))
-    cards = random.sample([f"c{n}" for n in range(70)], 35)
+    decided = random.sample([f"c{n}" for n in range(70)], 35)
     tasks = random.sample([f"t{n}" for n in range(50)], 25)
     worded = trail_kept.worded
 
     def after_deletes(database: sqlite3.Connection, ids: Iterable[str]) -> list[Entry]:
-        remove(database, "approvals", "id", cards)
+        remove(database, "approvals", "id", decided)
         remove(database, "tasks", "id", tasks)
         remove(database, "expired_routine_runs", "task_id", [f"old{n}" for n in range(6)])
         return worded(database, ids)
