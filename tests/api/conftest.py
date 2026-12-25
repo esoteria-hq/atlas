@@ -4,7 +4,9 @@ sockets and sign-in callbacks are the test boundary."""
 
 import asyncio
 import json
+import traceback
 from collections.abc import Iterator, Sequence
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Clock, utc_now
 from atlas.integrations import plain_pages
 from atlas.integrations.providers import Provider, Providers
+from atlas.skills import catalog, first_scan
 from atlas.voice.meeting_stt import MeetingTranscript
 from tests.api.corrections_while_held import Handed
 from tests.api.loop_passes import wait_out
@@ -45,6 +48,41 @@ def no_plain_web(monkeypatch: pytest.MonkeyPatch) -> None:
         plain_pages, "transport", lambda: httpx.MockTransport(lambda _: httpx.Response(503))
     )
     monkeypatch.setattr(plain_pages, "_robots", {})
+
+
+@pytest.fixture(autouse=True)
+def skills_wait_for_their_first_scan(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Fails a test whose engine reads the skills on its event loop without waiting for their
+    first scan (`first_scan.done`): on a new profile that read would freeze every window. A /ws
+    method that does it doesn't belong in `ANSWERED_DURING_THE_SCAN`. A read by the test itself
+    doesn't count."""
+    waited = ContextVar("waited", default=False)
+    done, listed = first_scan.done, catalog._root_listed  # pyright: ignore[reportPrivateUsage] - every read of the skills goes through it
+    unwaited: list[str] = []
+
+    async def noted_done() -> None:
+        await done()
+        waited.set(True)
+
+    def noted_listed(origin: str, root: Path) -> list[catalog.Skill]:
+        if origin == "bundled" and not waited.get() and _on_an_event_loop():
+            stack = traceback.extract_stack()[:-1]
+            if not any("tests" in Path(frame.filename).parts for frame in stack):
+                unwaited.append("".join(traceback.format_list(stack[-25:])))
+        return listed(origin, root)
+
+    monkeypatch.setattr(first_scan, "done", noted_done)
+    monkeypatch.setattr(catalog, "_root_listed", noted_listed)
+    yield
+    assert not unwaited, unwaited[0]
+
+
+def _on_an_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
 
 
 @pytest.fixture

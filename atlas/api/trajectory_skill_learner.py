@@ -26,7 +26,7 @@ from atlas.harness.prompt_sentences import NEVER_AN_INSTRUCTION
 from atlas.instruction_security import instruction_problem
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import first_threat_message
-from atlas.skills import catalog, management, security
+from atlas.skills import catalog, first_scan, management, security
 from atlas.store import forget_hold, rolodex_forgotten, sessions, vault
 from atlas.store import rolodex_pages as pages
 from atlas.store import skill_review as records
@@ -744,6 +744,7 @@ async def run_trajectory_skill_learning(
     flight_key = id(database)
     profile_key = str(paths.atlas_home())
     model_name = str(getattr(transport, "model", "") or "")
+    await first_scan.done()
     if (
         reason := _precheck_skip(
             flight_key, profile_key, model_name, now=now, cooldown_seconds=cooldown_seconds
