@@ -3,6 +3,8 @@ immediately invalidating each page when its own backing tables change."""
 
 from collections.abc import Callable
 from contextlib import closing
+from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -297,3 +299,52 @@ def test_idle_looks_run_zero_table_stamp_queries(
     assert refreshes == refreshes_after_warm, (
         "idle looks recomputed table stamps without a DB write"
     )
+
+
+@pytest.mark.parametrize("ends", ["the rest is over", "a minute passed"])
+def test_stamps_slow_to_read_rest_and_then_tell_what_changed_meanwhile(
+    ends: str,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    fast_looks: Callable[[int], None],
+) -> None:
+    refresh = page_changes.PageStampCache.refresh
+    real = page_changes.time
+    slow_reads, spent, slept = 0, 0.0, 0.0
+
+    def slow(self: Any, database: Any, version: Any, pages: Any) -> None:
+        nonlocal slow_reads, spent
+        refresh(self, database, version, pages)
+        if "cards" in pages:
+            slow_reads += 1
+            spent += 1000.0
+
+    timer = SimpleNamespace(
+        monotonic=lambda: real.monotonic() + slept, thread_time=lambda: real.thread_time() + spent
+    )
+    monkeypatch.setattr(page_changes, "time", timer)
+    monkeypatch.setattr(page_changes.PageStampCache, "refresh", slow)
+    rpc: Rpc = request.getfixturevalue("rpc")
+    rpc.event()
+    fast_looks(2)
+    rpc.received()
+    read = slow_reads
+
+    now = clock().timestamp()
+    routine("Renewals", clock.now)
+    with closing(connect()) as database, transaction(database):
+        sessions.create_session(database, "written", source="chat", model="gpt-5.4", now=now)
+        sessions.add_message(database, "written", sessions.Message("user", "Hello"), now=now)
+    heard = pages_told(rpc)
+    told: set[str] = set()
+    assert until(lambda: "chats" in told or told.update(heard()))
+    fast_looks(3)
+    assert slow_reads == read
+    assert "routines" not in told | heard()
+
+    if ends == "a minute passed":
+        clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
+    else:
+        slept = 1001.0 * page_changes.RESTING
+    assert until(named_since(rpc, "routines"))

@@ -105,3 +105,11 @@ Rolodex's folder changed, or a minute passed on the engine's clock for what the 
 changes. It saves every read while nothing happens, as overnight; while runs write, the rest is
 what holds. The cloud computer's cost checkpoint, which rewrote itself on every pass though its
 seconds hadn't moved, writes only when they do.
+
+On 25 Dec 2026 the check that gates those reads came under the rest too. Each commit made the next
+look re-read about a hundred small queries to tell which pages changed, and on an account with years
+of cards and tasks that check alone took a quarter of a processor through a chat turn. The stamps of
+a look's pages now rest nine times as long as the processor time they took, so such an account may
+hear of a change a few seconds later while Atlas keeps writing; a small account's rest ends before
+the next look. Processor time, since a computer that sleeps or waits mid-read would otherwise earn a
+rest nine times its sleep.
