@@ -31,7 +31,12 @@ PROOFS = {
         "tests-3": "windows-desktop / tests (3/4)",
         "tests-4": "windows-desktop / tests (4/4)",
     },
-    "mac-desktop": {"tests": "mac-desktop / tests"},
+    "mac-desktop": {
+        "tests-1": "mac-desktop / tests (1/4)",
+        "tests-2": "mac-desktop / tests (2/4)",
+        "tests-3": "mac-desktop / tests (3/4)",
+        "tests-4": "mac-desktop / tests (4/4)",
+    },
 }
 
 
@@ -135,7 +140,7 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             "desktop/native/linux/atlas-helper",
         ),
         (windows_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/4"),
-        (mac_desktop, "tests", "bun run test"),
+        (mac_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/4"),
     )
     for spec, job, command in cases:
         steps = cast(list[dict[str, Any]], spec["jobs"][job]["steps"])
@@ -152,7 +157,7 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
         outputs = cast(dict[str, str], spec["jobs"][job]["outputs"])
         if job == "service":
             names = [f"service-{i}" for i in range(1, 4)]
-        elif spec is windows_desktop:
+        elif spec in (windows_desktop, mac_desktop):
             names = [f"tests-{i}" for i in range(1, 5)]
         else:
             names = [job]
