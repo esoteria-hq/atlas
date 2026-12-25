@@ -102,8 +102,8 @@ jobs:
         env:
           SHARDS: ${{ steps.pick.outputs.python-tests-shards }}
           # The other jobs this run sends the machine: python-static, the six desktop jobs, real-app
-          # and formal, at most.
-          OTHER_JOBS: "9"
+          # and the four formal shards, at most.
+          OTHER_JOBS: "12"
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
           # A fork's pull request never runs on our machine.
@@ -466,10 +466,22 @@ jobs:
   formal:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.formal == 'true' }}
+    name: formal (${{ matrix.name }})
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 1/4, shard: 1/4 }
+          - { name: 2/4, shard: 2/4 }
+          - { name: 3/4, shard: 3/4 }
+          - { name: 4/4, shard: 4/4 }
     outputs:
-      timing: ${{ steps.timing_after.outputs.record }}
+      timing-1: ${{ strategy.job-index == 0 && steps.timing_after.outputs.record || '' }}
+      timing-2: ${{ strategy.job-index == 1 && steps.timing_after.outputs.record || '' }}
+      timing-3: ${{ strategy.job-index == 2 && steps.timing_after.outputs.record || '' }}
+      timing-4: ${{ strategy.job-index == 3 && steps.timing_after.outputs.record || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       # On our machine they stay in the slot's own ~/.cache/atlas-formal.
@@ -481,7 +493,7 @@ jobs:
             !~/.cache/atlas-formal/7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
           key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
       - *timing-before
-      - run: scripts/check formal
+      - run: scripts/check formal --shard=${{ matrix.shard }}
         id: timing_test
         env:
           CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
