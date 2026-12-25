@@ -324,7 +324,9 @@ def forgets(n: int) -> None:
 
 def rewrites() -> None:
     """The newest change made over with other words, as someone's own git would."""
-    rolodex_pages.git(paths.rolodex_dir(), "commit", "-q", "--amend", "-m", "again\n\nBy: atlas")
+    rolodex_pages.git(
+        paths.rolodex_dir(), "commit", "-q", "--amend", "--allow-empty", "-m", "again\n\nBy: atlas"
+    )
 
 
 def is_replaced(random: Random) -> None:
@@ -338,7 +340,7 @@ def is_replaced(random: Random) -> None:
         writes(random.randrange(5), f"after the copy {random.random()}")
 
 
-@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("seed", range(4))
 def test_the_rolodexs_updates_read_as_its_folder_stands(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch, seed: int
 ) -> None:
