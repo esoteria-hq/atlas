@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Collection
 from dataclasses import dataclass
 from email.utils import parseaddr
-from typing import Literal, NamedTuple, Self, cast
+from typing import Literal, NamedTuple, cast
 
 from atlas.store import published_files, round_wake_ups
 from atlas.store.briefs import plain
@@ -122,22 +122,15 @@ class Entry:
 
 
 class Placed(NamedTuple):
-    """Where one record stands in the Trail, read without its words: a long Trail is placed whole
-    and worded a page at a time. `entry` is the record itself where its source words it whole."""
+    """A record known only by when it happened and what it is, for its source to word by its id."""
 
-    live: bool
     at: float
     id: str
     kind: Kind
-    # It may have gone out with no card of its own; its words settle it (`went_without_card`).
-    may_have_gone_without_card: bool = False
-    entry: Entry | None = None
+    live: None = None
 
-    @classmethod
-    def of(cls, entry: Entry) -> Self:
-        return cls(
-            entry.live is not None, entry.at, entry.id, entry.kind, entry.went_without_card, entry
-        )
+
+RUN = "run:"
 
 
 def line(text: str, most: int = _LINE_CHARS) -> str:
@@ -154,83 +147,37 @@ def line(text: str, most: int = _LINE_CHARS) -> str:
     return first if len(first) <= most else first[: most - 1].rstrip() + "…"
 
 
-_AMONG = "IN (SELECT value FROM json_each(?))"
-
-
-def _lineage(
-    database: sqlite3.Connection, task_ids: Collection[str]
-) -> dict[str, tuple[str | None, str]]:
-    """The parent and session of each of `task_ids` that exists and of every task above it."""
-    found: dict[str, tuple[str | None, str]] = {}
-    asked = set(task_ids)
-    while asked:
-        rows = database.execute(
-            f"SELECT id, parent_id, session_id FROM tasks WHERE id {_AMONG}",
-            (json.dumps(sorted(asked)),),
-        )
-        above: set[str] = set()
-        for task_id, parent_id, session_id in rows:
-            found[str(task_id)] = (
-                str(parent_id) if parent_id is not None else None,
-                str(session_id),
-            )
-            if parent_id is not None:
-                above.add(str(parent_id))
-        asked = above - found.keys() - asked
-    return found
-
-
-def routine_tasks(
-    database: sqlite3.Connection, task_ids: Collection[str]
-) -> dict[str, tuple[str, str]]:
-    """The routine (its id and name) each of `task_ids`, or a task above it, ran for; none for a
-    task no routine started."""
-    if not task_ids:
-        return {}
-    among = json.dumps(sorted({*task_ids, *_lineage(database, task_ids)}))
+def routine_tasks(database: sqlite3.Connection) -> dict[str, tuple[str, str]]:
     rows = database.execute(
         "WITH RECURSIVE tree(task_id, routine_id) AS ("
-        f" SELECT task_id, routine_id FROM routine_runs WHERE task_id {_AMONG}"
-        f" UNION SELECT task_id, routine_id FROM execution_cards WHERE task_id {_AMONG}"
-        " UNION SELECT t.id, tree.routine_id FROM tree CROSS JOIN tasks t"
-        f"  ON t.parent_id = tree.task_id WHERE t.id {_AMONG})"
-        " SELECT tree.task_id, r.id, r.name FROM tree JOIN routines r ON r.id = tree.routine_id",
-        (among, among, among),
+        " SELECT task_id, routine_id FROM routine_runs WHERE task_id IS NOT NULL"
+        " UNION SELECT task_id, routine_id FROM execution_cards"
+        " UNION SELECT t.id, tree.routine_id FROM tasks t JOIN tree ON t.parent_id = tree.task_id)"
+        " SELECT tree.task_id, r.id, r.name FROM tree JOIN routines r ON r.id = tree.routine_id"
     )
     return {str(task): (str(routine), str(name)) for task, routine, name in rows}
 
 
-def atlas_tasks(database: sqlite3.Connection, task_ids: Collection[str]) -> set[str]:
-    """Those of `task_ids`, and of the tasks above them, that Atlas's own work ran."""
-    if not task_ids:
-        return set()
-    among = json.dumps(sorted({*task_ids, *_lineage(database, task_ids)}))
+def atlas_tasks(database: sqlite3.Connection) -> set[str]:
     rows = database.execute(
         "WITH RECURSIVE tree(task_id) AS ("
-        f" SELECT task_id FROM execution_cards WHERE task_id {_AMONG}"
-        "  AND origin_kind IN ('event', 'connection', 'check', 'follow')"
-        f" UNION SELECT id FROM tasks WHERE id {_AMONG} AND trigger = 'round'"
-        " UNION SELECT t.id FROM tree CROSS JOIN tasks t"
-        f"  ON t.parent_id = tree.task_id WHERE t.id {_AMONG})"
-        " SELECT task_id FROM tree",
-        (among, among, among),
+        " SELECT task_id FROM execution_cards WHERE origin_kind IN ('event', 'connection', 'check',"
+        " 'follow')"
+        " UNION SELECT id FROM tasks WHERE trigger = 'round'"
+        " UNION SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.task_id)"
+        " SELECT task_id FROM tree"
     )
     return {str(task) for (task,) in rows}
 
 
-def session_sources(database: sqlite3.Connection, session_ids: Collection[str]) -> dict[str, str]:
-    if not session_ids:
-        return {}
-    rows = database.execute(
-        f"SELECT id, source FROM sessions WHERE id {_AMONG}", (json.dumps(sorted(session_ids)),)
-    )
-    return {str(session): str(source) for session, source in rows}
-
-
-def root_sessions(database: sqlite3.Connection, task_ids: Collection[str]) -> dict[str, str]:
-    """Each of `task_ids` that exists mapped to the session id of its highest existing ancestor
-    task."""
-    rows = _lineage(database, task_ids)
+def root_sessions(database: sqlite3.Connection) -> dict[str, str]:
+    """Each task id mapped to the session id of its highest existing ancestor task."""
+    rows = {
+        str(task_id): (str(parent_id) if parent_id is not None else None, str(session_id))
+        for task_id, parent_id, session_id in database.execute(
+            "SELECT id, parent_id, session_id FROM tasks"
+        )
+    }
     resolved: dict[str, str] = {}
 
     for task_id in rows:
@@ -283,50 +230,37 @@ def link_of_session(
     return Link("session", session_id) if source == "chat" else None
 
 
-RUN = "run:"
-
-
-def _ended_runs(columns: str, *, among: bool) -> str:
-    """The query reading `columns` of each run that has ended; `among`: only of the tasks its three
-    parameters, the same JSON list each, hold."""
-    these = f" AND task_id {_AMONG}" if among else ""
-    return (
-        f"SELECT {columns}"
-        " FROM (SELECT task_id, routine_id, NULL AS ended, NULL AS ended_at, NULL AS words"
-        f"  FROM routine_runs WHERE task_id IS NOT NULL{these}"
-        "  UNION SELECT task_id, routine_id, NULL, NULL, NULL FROM execution_cards"
-        f"  WHERE routine_id IS NOT NULL{these}"
-        "  UNION SELECT task_id, routine_id, ended, ended_at, words FROM expired_routine_runs"
-        f"  WHERE task_id NOT IN (SELECT id FROM tasks){these}) run"
-        " JOIN routines r ON r.id = run.routine_id LEFT JOIN tasks t ON t.id = run.task_id"
-        " LEFT JOIN execution_cards e ON e.task_id = t.id"
-        " WHERE r.id NOT LIKE 'brief:%'"
-        f" AND COALESCE(t.status, run.ended) IN {TASKS.sql('finished')}"
-    )
+_ENDED_RUNS = (
+    " FROM (SELECT task_id, routine_id, NULL AS ended, NULL AS ended_at, NULL AS words"
+    "  FROM routine_runs WHERE task_id IS NOT NULL"
+    "  UNION SELECT task_id, routine_id, NULL, NULL, NULL FROM execution_cards"
+    "  UNION SELECT task_id, routine_id, ended, ended_at, words FROM expired_routine_runs"
+    "  WHERE task_id NOT IN (SELECT id FROM tasks)) run"
+    " JOIN routines r ON r.id = run.routine_id LEFT JOIN tasks t ON t.id = run.task_id"
+    " LEFT JOIN execution_cards e ON e.task_id = t.id"
+    " WHERE r.id NOT LIKE 'brief:%'"
+    f" AND COALESCE(t.status, run.ended) IN {TASKS.sql('finished')}"
+)
 
 
 def placed_runs(database: sqlite3.Connection) -> list[Placed]:
-    """Where each of `routine_runs` stands."""
+    """When each of `routine_runs` ended."""
     rows = database.execute(
-        _ended_runs("run.task_id, COALESCE(t.updated_at, run.ended_at)", among=False)
+        f"SELECT COALESCE(t.updated_at, run.ended_at), run.task_id{_ENDED_RUNS}"
     )
-    return [Placed(live=False, at=at, id=f"{RUN}{task_id}", kind="did") for task_id, at in rows]
+    return [Placed(at, f"{RUN}{task_id}", "did") for at, task_id in rows]
 
 
-def routine_runs(
-    database: sqlite3.Connection, task_ids: Collection[str] | None = None
-) -> list[Entry]:
-    """Each run of the user's routines that has ended, in its card's words when it made one; only
-    `task_ids`' runs when given."""
+def routine_runs(database: sqlite3.Connection, only: Collection[str] | None = None) -> list[Entry]:
+    """Each run of the user's routines that has ended, in its card's words when it made one; just
+    the tasks of `only` when given."""
+    among = "" if only is None else " AND run.task_id IN (SELECT value FROM json_each(?))"
     rows = database.execute(
-        _ended_runs(
-            "run.task_id, r.id, r.name, COALESCE(e.title, r.name),"
-            " COALESCE(t.status, run.ended), COALESCE(t.updated_at, run.ended_at),"
-            " COALESCE(e.communication, t.result, run.words), e.communication IS NOT NULL,"
-            " t.session_id",
-            among=task_ids is not None,
-        ),
-        () if task_ids is None else (json.dumps(list(task_ids)),) * 3,
+        "SELECT run.task_id, r.id, r.name, COALESCE(e.title, r.name),"
+        " COALESCE(t.status, run.ended), COALESCE(t.updated_at, run.ended_at),"
+        " COALESCE(e.communication, t.result, run.words), e.communication IS NOT NULL, t.session_id"
+        f"{_ENDED_RUNS}{among}",
+        () if only is None else (json.dumps(list(only)),),
     ).fetchall()
     words = {"failed": "Didn't finish", "stopped": "Stopped"}
     return [

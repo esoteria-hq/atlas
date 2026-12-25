@@ -348,8 +348,7 @@ def test_trail_answers_batches_opens_and_computes_in_play_once(
 
         assert in_play_calls == 1
         assert len(results) >= 4
-        # Each page words its own cards: a fixed few reads a page, none a card.
-        assert len(sql) < 70
+        assert len(sql) < 60
         first_page_opens = [r.opens for r in results[0].records if r.opens is not None]
         assert len(first_page_opens) == 10
         assert all(

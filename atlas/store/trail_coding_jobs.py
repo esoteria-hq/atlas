@@ -6,16 +6,7 @@ import sqlite3
 from atlas.config_coding_agents import agent_display_name
 from atlas.store import coding_jobs, github_events
 from atlas.store.github_events import SetAside
-from atlas.store.trail import (
-    By,
-    Entry,
-    Link,
-    link_of_session,
-    links,
-    root_sessions,
-    routine_tasks,
-    session_sources,
-)
+from atlas.store.trail import By, Entry, Link, link_of_session, links, root_sessions, routine_tasks
 
 CODING_JOB = "coding:"
 PULL_REQUEST = "coding-pr:"
@@ -38,10 +29,9 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
     jobs = coding_jobs.every(database)
     if not jobs:
         return []
-    tasks = {job.task_id for job in jobs}
-    roots = root_sessions(database, tasks)
-    routines_by_task = routine_tasks(database, tasks)
-    sources = session_sources(database, set(roots.values()))
+    roots = root_sessions(database)
+    routines_by_task = routine_tasks(database)
+    sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
     pages = links(database)
     opened: dict[str, tuple[str, float]] = {
         job_id: (url, at)
@@ -109,10 +99,10 @@ def news_set_aside(database: sqlite3.Connection) -> list[Entry]:
     items = github_events.set_aside_for_routines(database)
     if not items:
         return []
-    jobs = [(news, coding_jobs.find(database, news.job_id)) for news in items]
-    routines_by_task = routine_tasks(database, {job.task_id for _, job in jobs if job})
+    routines_by_task = routine_tasks(database)
     entries: list[Entry] = []
-    for news, job in jobs:
+    for news in items:
+        job = coding_jobs.find(database, news.job_id)
         routine = routines_by_task.get(job.task_id) if job else None
         if job is None or routine is None:
             continue

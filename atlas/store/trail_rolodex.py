@@ -42,7 +42,9 @@ def readings(database: sqlite3.Connection) -> list[Entry]:
 def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     """The people's pages Atlas updated, by the user's day in `zone`: a row each for the day's
     newest few, then one row for the rest. A page gone since has no row."""
-    names = rolodex_pages.names("person")
+    names = {
+        path: shown_name(database, name) for path, name in rolodex_pages.names("person").items()
+    }
     days: dict[str, dict[str, float]] = {}
     for commit in _newest_changes():
         if commit.by != "atlas":
@@ -52,10 +54,6 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
         for path in commit.paths:
             if path in names:
                 day[path] = max(day.get(path, 0.0), at.timestamp())
-
-    def shown(path: str) -> str:
-        return shown_name(database, names[path])
-
     entries: list[Entry] = []
     for day, updated in days.items():
         newest = sorted(updated.items(), key=lambda each: -each[1])
@@ -64,7 +62,7 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
                 id=f"rolodex:{day}:{path}",
                 kind="learned",
                 at=at,
-                text=f"Updated {shown(path)}'s page",
+                text=f"Updated {names[path]}'s page",
                 detail="In People",
                 origin=ROLODEX,
             )
@@ -78,7 +76,7 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
                     kind="learned",
                     at=rest[0][1],
                     text=f"Updated {len(rest):,} more {'page' if len(rest) == 1 else 'pages'}",
-                    detail=", ".join(shown(path) for path, _ in rest[:3])
+                    detail=", ".join(names[path] for path, _ in rest[:3])
                     + (" and others" if len(rest) > 3 else ""),
                     origin=ROLODEX,
                     covers=len(rest),
@@ -88,26 +86,23 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
 
 
 # The folder's newest change and the changes read with it: git walks thousands of pages to list
-# them, and they stay as they are until the newest one moves (a forget rewrites it too).
+# them, and a change never alters, so they hold until the newest one moves (a forget, an undo and
+# another process's write all move it).
 _read_at: tuple[Path, str, list[Commit]] | None = None
 
 
 def _newest_changes() -> list[Commit]:
     global _read_at
     folder, head = paths.rolodex_dir(), rolodex_pages.head()
-    if head is None:
-        _read_at = None
-        return []
     kept = _read_at
-    if kept is not None and kept[:2] == (folder, head):
+    if head is not None and kept is not None and kept[:2] == (folder, head):
         return kept[2]
     commits = rolodex_history.history(limit=_HISTORY_LOOK_BACK)
-    _read_at = (folder, head, commits)
+    _read_at = (folder, head, commits) if head is not None else None
     return commits
 
 
 def shown_name(database: sqlite3.Connection, name: str) -> str:
-    """The name a page called `name` is shown by, never a raw address."""
     if "@" not in name:
         return name
     address = name.strip().lower()

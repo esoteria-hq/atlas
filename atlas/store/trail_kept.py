@@ -1,5 +1,4 @@
-"""Every Trail record the store keeps, merged from each of its sources: worded whole (`kept`), or
-placed whole (`placed`) and worded a few at a time (`worded`)."""
+"""Every Trail record the store keeps, merged from each of its sources."""
 
 import sqlite3
 from collections.abc import Iterable
@@ -15,22 +14,28 @@ def kept(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     return [
         *trail_cards.decided_cards(database),
         *trail.routine_runs(database),
-        *_worded_whole(database, zone),
+        *_neither_cards_nor_runs(database, zone),
     ]
 
 
-def placed(database: sqlite3.Connection, zone: tzinfo) -> list[Placed]:
-    """Where each of `kept` stands, unsorted. Cards and routine runs, which grow with every day's
-    work, are left for `worded`."""
-    return [
-        *trail_cards.placed_cards(database),
-        *trail.placed_runs(database),
-        *map(Placed.of, _worded_whole(database, zone)),
-    ]
+def kept_since(
+    database: sqlite3.Connection, zone: tzinfo, since: float
+) -> tuple[list[Entry], list[Placed]]:
+    """`kept`, but the cards decided before `since` and every routine run are only placed: they
+    grow with each day's work, and `worded` words the few a page shows."""
+    cards = trail_cards.placed_cards(database)
+    newer = [card.id.removeprefix(trail_cards.CARD) for card in cards if card.at >= since]
+    return (
+        [
+            *trail_cards.decided_cards(database, newer),
+            *_neither_cards_nor_runs(database, zone),
+        ],
+        [*(card for card in cards if card.at < since), *trail.placed_runs(database)],
+    )
 
 
 def worded(database: sqlite3.Connection, ids: Iterable[str]) -> list[Entry]:
-    """The records of `ids` that `placed` left unworded, unsorted; one gone since has none."""
+    """The records of `ids` that `kept_since` only placed; one gone since then has none."""
     cards: list[str] = []
     runs: list[str] = []
     for each in ids:
@@ -44,7 +49,7 @@ def worded(database: sqlite3.Connection, ids: Iterable[str]) -> list[Entry]:
     ]
 
 
-def _worded_whole(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
+def _neither_cards_nor_runs(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
     return [
         *trail_reviewed.receipts(database),
         *trail.atlas_results(database),
