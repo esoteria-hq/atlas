@@ -168,25 +168,23 @@ async def _hydrate_remote_prompt(run_context: RunContext, req: RemoteHydration) 
     return updated
 
 
-def _needs_remote_checkpoint(task: tasks.Task) -> bool:
-    return task.parent_id is None and task.subagent_type is None and task.iterations == 0
-
-
 def stream_hydrated_turns(
     run_turns_fn: Callable[[RunContext], AsyncGenerator[RunEvent]],
     run_context: RunContext,
     hydration: RemoteHydration,
 ) -> AsyncGenerator[RunEvent]:
     """Hydrate remote Atlas Code instructions/skills once and capture per-turn checkpoints."""
-    needs_hydration = hydration.task.session_id not in hydration.hydrated
-    needs_checkpoint = _needs_remote_checkpoint(hydration.task)
-    if hydration.devices is None or (not needs_hydration and not needs_checkpoint):
+    from atlas.harness import code_run
+
+    needs_hydration = (
+        hydration.devices is not None and hydration.task.session_id not in hydration.hydrated
+    )
+    if not needs_hydration and not code_run.starts_a_turn(hydration.task):
         return run_turns_fn(run_context)
 
     async def _stream() -> AsyncGenerator[RunEvent]:
-        from atlas.harness import code_run
-
         instructions = await _hydrate_remote_prompt(run_context, hydration)
+        await code_run.capture_local_turn_checkpoint(run_context.connection, hydration.task)
         await code_run.capture_remote_turn_checkpoint(
             run_context.connection, hydration.devices, hydration.task
         )

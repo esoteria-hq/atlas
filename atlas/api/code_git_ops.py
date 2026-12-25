@@ -1,9 +1,8 @@
 """Local git reads and explicit user-triggered git actions for Atlas Code workspaces.
 
 Every call runs `git` as an argument list (never a shell) inside a validated workspace root, and
-every path the user names must resolve strictly inside that workspace. Paths in results are
-relative to the workspace (not the repository root) when the workspace is a repo subfolder.
-Synchronous: async callers wrap these in `asyncio.to_thread`."""
+every path the user names must resolve strictly inside it. Paths in results are relative to the
+workspace, not the repository root. Synchronous: async callers wrap these in `asyncio.to_thread`."""
 
 import os
 import re
@@ -16,6 +15,7 @@ from pathlib import Path
 from atlas import paths as atlas_paths
 from atlas.api.contracts import code_tools as _ct
 from atlas.api.contracts.code_sessions import CodeGitRepoEntry
+from atlas.tools.code_checkpoints import wait_for_checkpoint
 from atlas.tools.code_local_exec import (
     WorkspaceBoundaryError,
     resolve_workspace_path,
@@ -647,6 +647,7 @@ def git_action(
 ) -> _ct.CodeGitActionResult:
     """Run one explicit git action. Raises GitOpError for a refused or conflicted request;
     other git or gh failures come back as `ok=False`."""
+    wait_for_checkpoint()
     root = _repo_root(workspace)
     if (special := _SPECIAL_ACTIONS.get(action)) is not None:
         return special(root, options)
@@ -671,9 +672,6 @@ def git_action(
         sha=_head(root) if action == "commit" else None,
         branch=current if action in ("create_branch", "checkout", "commit") else None,
     )
-
-
-# --- repo discovery -----------------------------------------------------------------------
 
 
 @dataclass(frozen=True)

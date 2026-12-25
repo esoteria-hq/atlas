@@ -31,6 +31,7 @@ from atlas.code_hashline import (
     line_hash,
     unified_diff,
 )
+from atlas.tools.code_checkpoints import wait_for_checkpoint
 from atlas.tools.code_diagnostics import collect_file_diagnostics
 
 type JsonObject = dict[str, Any]
@@ -354,6 +355,7 @@ def read_file(
 
 def edit_file(workspace: str | Path, path: str, request: EditRequest) -> JsonObject:
     """Apply hashline-anchored or exact-match edits atomically inside `workspace`."""
+    wait_for_checkpoint()
     root = resolve_workspace_root(workspace)
     target, rel = resolve_workspace_path(root, path, must_exist=True)
     if target.is_dir():
@@ -390,6 +392,7 @@ def edit_file(workspace: str | Path, path: str, request: EditRequest) -> JsonObj
 
 def write_file(workspace: str | Path, path: str, *, content: str) -> JsonObject:
     """Create or overwrite a workspace file atomically, creating missing parent directories."""
+    wait_for_checkpoint()
     root = resolve_workspace_root(workspace)
     target, rel = resolve_workspace_path(root, path, must_exist=False)
     if target.exists() and target.is_dir():

@@ -470,12 +470,13 @@ def test_code_session_failover_auto_return_and_side_call_routing(tmp_path: Path)
         )
         assert [e for e in events if isinstance(e, MessageComplete)][-1].status == "complete"
 
+        sessions_before_reset = len(claude.sessions)
         now[0] = reset + 1.0
         claude.plan_resets()
         claude.turn(fake_claude.Step("Back on Claude for code."))
         events_after = asyncio.run(_collect_code_run(agent, "code-wf", "Check status"))
         assert [e for e in events_after if isinstance(e, MessageComplete)][-1].status == "complete"
-        assert len(claude.sessions) == 2
+        assert len(claude.sessions) == sessions_before_reset + 1
 
 
 def test_code_session_env_key_model_override_bypasses_subscription_waterfall(

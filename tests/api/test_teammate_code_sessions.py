@@ -34,6 +34,7 @@ from atlas.tools.toolsets import TOOLSETS
 from tests.api.loop_passes import engine_acted
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.side_calls import is_side_call
 from tests.waits import until
 
 
@@ -93,8 +94,8 @@ def _matching_requests(fake_openai: FakeOpenAI, *needles: str) -> list[str]:
     ]
 
 
-def _has_text(needle: str) -> Callable[[dict[str, Any]], bool]:
-    return lambda request: needle in _request_text(request)
+def _has_text(*needles: str) -> Callable[[dict[str, Any]], bool]:
+    return lambda body: not is_side_call(body) and all(n in _request_text(body) for n in needles)
 
 
 def _wait_for_history(rpc: Rpc, session_id: str, needle: str) -> None:
@@ -696,9 +697,10 @@ def test_launch_with_worktree_and_auto_create_pr_isolates_branch_and_extracts_pr
         when=_has_text("Launch isolated coding sessions."),
     )
     fake_openai.reply(_send("Launched both.", call_id="call-wt-ack"), when=_has_text("call-wt-pr"))
-    fake_openai.reply("Added retry logic.", when=_has_text("Add retry logic to app.py."))
+    fake_openai.reply("Added retry logic.", when=_has_text("# Atlas Code", "Add retry logic to"))
     fake_openai.reply(
-        f"Committed and opened draft PR: {pr_url}.", when=_has_text("prepare a draft PR.")
+        f"Committed and opened draft PR: {pr_url}.",
+        when=_has_text("# Atlas Code", "prepare a draft PR."),
     )
     fake_openai.reply(
         _send("Draft PR #42 ready.", call_id="call-wt-pr-done"),
