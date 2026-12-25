@@ -14,6 +14,7 @@ from atlas.api import embedding_handlers
 from atlas.embedding_models import BGE_BASE, OPENAI_SMALL, EmbeddingModel
 from atlas.store import db, skill_embeddings
 from atlas.tools import skill_retrieval
+from tests.waits import HANG_GUARD
 
 FILLER = [{"name": f"filler-{n}", "description": f"Water houseplant number {n}"} for n in range(40)]
 INVOICES = {"name": "billing-helper", "description": "Create and send an invoice"}
@@ -104,7 +105,7 @@ async def test_messages_during_the_warm_up_answer_at_once_and_embed_no_skill_twi
             skill_retrieval.relevant_skills_for_skills(connection, "send an invoice", POOL),
             skill_retrieval.relevant_skills_for_skills(connection, "a calendar meeting", POOL),
         ),
-        timeout=5,
+        HANG_GUARD,
     )
     assert "- billing-helper:" in notes[0]
     assert "- calendar-helper:" in notes[1]
