@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import check_changed
 import pytest
 from check_changed import RUNS, Change, Check, holding, lock_path, plan, ready_desktop
 
@@ -314,6 +315,31 @@ def test_formal_check_scopes_to_changed_models_and_runs_all_when_script_changes(
 
     whole = Change(tmp_path, "main", ["formal/money/Money.tla", "scripts/formal.py"])
     assert formal_models(whole) == []
+
+
+def test_a_change_to_covers_json_alone_checks_no_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for model in ("money/Money.tla", "routines/Routines.tla"):
+        write(tmp_path, f"formal/{model}", "")
+    ran: list[list[str]] = []
+
+    def run(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> tuple[bool, str]:
+        ran.append(command[2:])
+        return True, ""
+
+    monkeypatch.setattr(check_changed, "_run", run)
+
+    def formal(*files: str) -> list[list[str]]:
+        ran.clear()
+        assert RUNS[Check.FORMAL](Change(tmp_path, "main", list(files))) == (True, "")
+        return list(ran)
+
+    assert formal("formal/money/covers.json", "formal/routines/covers.json") == []
+    assert formal("formal/money/covers.json", "formal/routines/Routines.tla") == [
+        ["check", "routines"]
+    ]
+    assert formal("formal/money/covers.json", "scripts/formal.py") == [["check"]]
 
 
 def test_a_change_to_the_desktops_client_checks_the_models_that_describe_it() -> None:
