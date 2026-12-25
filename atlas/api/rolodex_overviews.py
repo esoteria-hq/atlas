@@ -136,11 +136,13 @@ async def follow(writer: Writer) -> None:
         head = await asyncio.to_thread(pages.head)
         if head != handled:
             path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
-            if path is not None:
+            while path is not None:
+                passed()
                 await write(writer, path)
-                next_path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
-                if next_path is not None and next_path != path:
-                    continue
+                last = path
+                path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
+                if path == last:
+                    break
             handled = head
         await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
