@@ -2,15 +2,31 @@
 user; the event work lost access held carries on once the user connects it again."""
 
 from contextlib import closing
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from atlas import paths
-from atlas.store import custom_mcp, db
-from atlas.store.connections import find_connection, mark_needs_reconnect
+from atlas.api import brief_delivery, calendar, stuck_connections
+from atlas.connections.reach import Using
+from atlas.integrations.providers import Providers
+from atlas.store import (
+    custom_mcp,
+    db,
+    sessions,
+    stuck_cards,
+    tasks,
+    unread_sources,
+    watched_stuck_cards,
+)
+from atlas.store.connections import (
+    Connection,
+    find_connection,
+    mark_needs_reconnect,
+    save_connection,
+)
 from tests.api.google_accounts import connect_google
 from tests.api.loop_passes import Passes, notifications_of
 from tests.api.model_calls import received, wait_calls
@@ -202,8 +218,6 @@ def test_one_connection_that_cant_be_checked_never_keeps_another_from_its_stuck_
     fake_openai: FakeOpenAI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from atlas.api import stuck_connections
-
     fake_openai.reply("Account review finished quietly.")
     fake_openai.reply("Account review finished quietly.")
     broken = connect_google(rpc, browser, fake_google, "rep@acme.com")
@@ -267,31 +281,80 @@ def test_repeat_google_revocation_stuck_card_includes_security_checkup_link(
     assert "signed atlas out more than once recently" in card["stuck"]["reason"].lower()
 
 
+def card_maker(database: db.sqlite3.Connection, now: float) -> Any:
+    """An agent that only makes a card's task, as `Agent.run` does for one that runs no model."""
+
+    class FakeAgent:
+        def run(self, session_id: str, title: str, **_kwargs: Any) -> None:
+            sessions.create_session(database, session_id, source="event", model="", now=now)
+            message_id = sessions.add_message(
+                database, session_id, sessions.Message("user", title), now=now
+            )
+            tasks.begin(
+                database,
+                session_id=session_id,
+                message_id=message_id,
+                instruction=title,
+                trigger="event",
+                toolset="proactive",
+                owner="atlas",
+                now=now,
+            )
+
+    return FakeAgent()
+
+
+def google_account(database: db.sqlite3.Connection, address: str, now: float) -> Connection:
+    return save_connection(
+        database,
+        provider="google",
+        address=address,
+        name="Maya",
+        scopes=("https://www.googleapis.com/auth/calendar",),
+        now=now,
+    )
+
+
+def test_the_connection_check_and_the_brief_loop_leave_an_unchanged_card_alone(
+    fake_google: FakeGoogle, clock: MovableClock
+) -> None:
+    now = clock().timestamp()
+    with closing(db.connect()) as database:
+        agent = card_maker(database, now)
+        using = Using(database, Providers(fake_google.provider()), clock)
+        accounts = [google_account(database, f"maya{n}@acme.com", now) for n in range(3)]
+        for account, reason in zip(accounts, (None, "expired", "revoked"), strict=True):
+            mark_needs_reconnect(database, account, "Refused.", reason=reason, now=now)
+        unread_sources.began(database, accounts[0].id, "gmail", "Gmail", now=now)
+
+        def both_check(at: float) -> int:
+            """The rows a pass of each loop writes: any one of them wakes the other loop."""
+            before = database.total_changes
+            stuck_connections.sync(agent, database, at)
+            selected = calendar.selected(using, None)
+            assert selected is not None
+            brief_delivery.calendar_stuck(
+                agent, database, selected, True, datetime.fromtimestamp(at, UTC)
+            )
+            return database.total_changes - before
+
+        assert both_check(now) > 0
+        assert [both_check(now + 60 * minute) for minute in range(1, 4)] == [0, 0, 0]
+
+        seen = find_connection(database, accounts[0].id)
+        mark_needs_reconnect(database, seen, "Refused.", reason="admin_blocked", now=now)
+        assert both_check(now + 300) > 0
+        card = watched_stuck_cards.open_task(database, f"connection:{accounts[0].id}")
+        assert card is not None
+        told = stuck_cards.find(database, card)
+        assert told is not None and "administrator blocked" in told.reason
+        assert both_check(now + 360) == 0
+
+
 def test_ensure_card_opens_atomically_and_never_creates_a_duplicate_for_the_same_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from atlas.api import stuck_connections
-    from atlas.store import sessions, tasks, watched_stuck_cards
-
     with closing(db.connect()) as database:
-
-        class FakeAgent:
-            def run(self, session_id: str, title: str, **_kwargs: Any) -> None:
-                sessions.create_session(database, session_id, source="event", model="", now=now)
-                message_id = sessions.add_message(
-                    database, session_id, sessions.Message("user", title), now=now
-                )
-                tasks.begin(
-                    database,
-                    session_id=session_id,
-                    message_id=message_id,
-                    instruction=title,
-                    trigger="event",
-                    toolset="proactive",
-                    owner="atlas",
-                    now=now,
-                )
-
         seen_in_transaction: list[bool] = []
         original_open_task = watched_stuck_cards.open_task
 
@@ -300,8 +363,8 @@ def test_ensure_card_opens_atomically_and_never_creates_a_duplicate_for_the_same
             return original_open_task(conn, key)
 
         monkeypatch.setattr(watched_stuck_cards, "open_task", check_inside_tx)
-        agent: Any = FakeAgent()
         now = 1_797_600_000.0
+        agent = card_maker(database, now)
         stuck_connections.ensure_card(
             agent,
             database,
