@@ -18,6 +18,77 @@ export function actionTarget(page, role, name, flags, fail) {
   return flags.nth === undefined ? found : found.nth(Number(flags.nth));
 }
 
+// A target the page doesn't have is given up on once the page has been still this long.
+const STILL_MS = 3000;
+// While the page keeps changing, or Atlas is at work, a target may still come: Playwright's own wait.
+const LONGEST_MS = 30_000;
+const NAMES_SHOWN = 12;
+
+/** Watches the page for what a user would see change; `still` says how long nothing has. */
+async function watchPage(page) {
+  const start = () =>
+    page.evaluateHandle(() => {
+      const watch = { at: performance.now() };
+      new MutationObserver(() => (watch.at = performance.now())).observe(document, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributeFilter: ["aria-label", "aria-hidden", "aria-expanded", "disabled", "hidden", "open"],
+      });
+      return watch;
+    });
+  let watch = await start();
+  return async () => {
+    try {
+      return await watch.evaluate((each) =>
+        document.querySelector('[aria-busy="true"], [aria-label*="at work"]')
+          ? 0
+          : performance.now() - each.at,
+      );
+    } catch {
+      // The page navigated or reloaded, which is a change.
+      watch = await start().catch(() => watch);
+      return 0;
+    }
+  };
+}
+
+/** The names the page has for `role`, from its accessibility tree, for a target it doesn't have. */
+export function namesOf(tree, role) {
+  const names = [...tree.matchAll(/^\s*- (?:'|")?([a-z]+) "((?:[^"\\]|\\.)*)"/gm)]
+    .filter(([, each]) => each === role)
+    .map(([, , name]) => name);
+  return [...new Set(names)];
+}
+
+/** Resolves once `found` is on the page. A target that isn't there, on a page that has stopped
+ * changing, isn't coming: this fails in seconds with the names the page does have, where the
+ * action itself would wait out half a minute. `timeoutMs` (`--timeout`) waits that long whatever
+ * the page does. */
+export async function present(page, found, { role, name, timeoutMs, fail, stillMs = STILL_MS }) {
+  if ((await found.count()) > 0) return;
+  const began = Date.now();
+  const still = await watchPage(page);
+  for (;;) {
+    if ((await found.count()) > 0) return;
+    const waited = Date.now() - began;
+    const over = timeoutMs === undefined
+      ? waited >= LONGEST_MS || (waited >= stillMs && (await still()) >= stillMs)
+      : waited >= timeoutMs;
+    if (over) {
+      const names = namesOf(await page.locator("body").ariaSnapshot(), role);
+      const shown = names.slice(0, NAMES_SHOWN).map((each) => `"${each}"`).join(", ");
+      const more = names.length > NAMES_SHOWN ? ` and ${names.length - NAMES_SHOWN} more` : "";
+      return fail(
+        `no ${role} "${name}" after ${Math.round(waited / 1000)} s` +
+          `${timeoutMs === undefined ? " (--timeout <ms> waits longer)" : ""}; ` +
+          (names.length ? `the page's ${role} names: ${shown}${more}` : `the page has no ${role} with a name`),
+      );
+    }
+    await page.waitForTimeout(100);
+  }
+}
+
 /** Click the target as the user does: the main button, or with `--right` the secondary one,
  * which opens a context menu (a chat's Rename and Delete in the rail). */
 export function clickTarget(found, flags) {

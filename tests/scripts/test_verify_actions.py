@@ -129,3 +129,73 @@ assert.deepEqual(pressed, ['main', {{ button: 'right' }}]);
         timeout=HANG_GUARD,
     )
     assert checked.returncode == 0, checked.stderr
+
+
+ACTIONS = (Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas/actions.mjs").as_uri()
+# A page whose target shows after `shows` ms, whose last change is as old as `stillFor()` says.
+PAGE = f"""
+import assert from 'node:assert/strict';
+import {{ namesOf, present }} from {ACTIONS!r};
+const began = Date.now();
+const since = () => Date.now() - began;
+const tree = `- navigation "Atlas":
+  - button "Home"
+  - button "Needs you"
+  - 'button "Reply: Acme"'
+  - link "Home"`;
+function pageWith({{ shows = Infinity, stillFor = since }}) {{
+  return {{
+    found: {{ async count() {{ return since() >= shows ? 1 : 0; }} }},
+    async evaluateHandle() {{ return {{ async evaluate() {{ return stillFor(); }} }}; }},
+    async waitForTimeout(ms) {{ await new Promise((done) => setTimeout(done, ms)); }},
+    locator() {{ return {{ async ariaSnapshot() {{ return tree; }} }}; }},
+  }};
+}}
+const fail = (words) => {{ throw new Error(words); }};
+const look = (page, options = {{}}) =>
+  present(page, page.found, {{ role: 'button', name: 'Hoem', fail, stillMs: 300, ...options }});
+"""
+
+
+def acts(script: str) -> None:
+    checked = subprocess.run(
+        ["node", "--input-type=module", "-e", PAGE + script],
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD,
+    )
+    assert checked.returncode == 0, checked.stderr
+
+
+def test_a_target_missing_from_a_still_page_fails_soon_naming_what_is_there() -> None:
+    acts("""
+await assert.rejects(look(pageWith({})), (error) => {
+  assert.match(error.message, /no button "Hoem"/);
+  assert.match(error.message, /"Home", "Needs you", "Reply: Acme"/);
+  assert.match(error.message, /--timeout <ms> waits longer/);
+  return true;
+});
+assert.ok(since() < 5000, `took ${since()} ms`);
+""")
+
+
+def test_a_target_that_comes_while_the_page_still_changes_is_waited_for() -> None:
+    acts("""
+await look(pageWith({ shows: 1200, stillFor: () => 0 }));
+assert.ok(since() >= 1200);
+""")
+
+
+def test_a_timeout_given_is_waited_out_on_a_still_page() -> None:
+    acts("""
+await look(pageWith({ shows: 1200 }), { timeoutMs: 60000 });
+await assert.rejects(look(pageWith({}), { timeoutMs: 200 }), /no button "Hoem"/);
+""")
+
+
+def test_the_names_shown_are_the_roles_own() -> None:
+    acts("""
+assert.deepEqual(namesOf(tree, 'link'), ['Home']);
+assert.deepEqual(namesOf(tree, 'button'), ['Home', 'Needs you', 'Reply: Acme']);
+assert.deepEqual(namesOf(tree, 'tab'), []);
+""")
