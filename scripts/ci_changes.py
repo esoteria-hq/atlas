@@ -76,6 +76,10 @@ SUITES = {
         "desktop/tests/main/processes.ts",
         ".github/workflows/mac-commands.yml",
     ),
+    "native-helpers": (
+        "desktop/native/",
+        ".github/workflows/helpers.yml",
+    ),
     "windows-desktop": (
         *DESKTOP_SUITE,
         ".github/workflows/windows-desktop.yml",
@@ -140,6 +144,17 @@ def _candidates_change() -> list[str] | None:
     return result.stdout.splitlines()
 
 
+def other_jobs_for(jobs: dict[str, bool]) -> int:
+    """How many Linux jobs besides the engine test shards ci.yml sends to our machine:
+    python-static (always), the six desktop jobs, real-app, and formal."""
+    return (
+        1
+        + (6 if jobs.get("desktop") else 0)
+        + (1 if jobs.get("real-app") else 0)
+        + (1 if jobs.get("formal") else 0)
+    )
+
+
 def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
     """Each job's answer and the engine test shards; the engine's tests run only when a shard
     is planned, since a job's matrix can't be empty."""
@@ -147,6 +162,7 @@ def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
     for job, runs in jobs.items():
         print(f"{job}: {'runs' if runs else 'skipped, the change cannot affect it'}")
     lines = "".join(f"{job}={str(runs).lower()}\n" for job, runs in jobs.items())
+    lines += f"other-jobs={other_jobs_for(jobs)}\n"
     lines += f"python-tests-shards={json.dumps(shards)}\n"
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
@@ -158,9 +174,15 @@ def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
 
 def main() -> None:
     changed = _changed()
+    candidate = _candidates_change()
     jobs: dict[str, bool] = jobs_for(changed) if changed is not None else dict.fromkeys(JOBS, True)
+    if changed is None and candidate is not None:
+        # Merge candidates still run python-static (`formal.py covers`) and every engine, desktop,
+        # and real-app test, but skip the 12-14 min TLC/Lean formal job unless a formal model,
+        # scripts/formal.py, or an unknown CI/build path changed.
+        jobs["formal"] = jobs_for(candidate)["formal"]
     shards = shards_for(changed, Path.cwd()) if jobs["python-tests"] else []
-    write_outputs({**jobs, **suites_for(_candidates_change())}, shards)
+    write_outputs({**jobs, **suites_for(candidate)}, shards)
 
 
 if __name__ == "__main__":

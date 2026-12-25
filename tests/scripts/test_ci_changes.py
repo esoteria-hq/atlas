@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ci_changes import SUITES, main, suites_for
+from ci_changes import SUITES, main, other_jobs_for, suites_for
 from ci_jobs import JOBS, jobs_for
 from selected_tests import SHARDS
 
@@ -256,8 +256,10 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "formal": "false",
         "cloud-computer": "false",
         "mac-commands": "false",
+        "native-helpers": "false",
         "windows-desktop": "false",
         "mac-desktop": "false",
+        "other-jobs": "1",
         "python-tests-shards": "[]",
     }
 
@@ -334,6 +336,7 @@ def test_a_merge_candidate_runs_the_cloud_computer_suite_only_for_a_change_to_it
     assert suites_for(["cloud_computer/cloud_computer/browser.py"]) == {
         "cloud-computer": True,
         "mac-commands": False,
+        "native-helpers": False,
         "windows-desktop": False,
         "mac-desktop": False,
     }
@@ -346,10 +349,18 @@ def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them
     assert suites_for(["desktop/src/main/mac-commands/run.ts"]) == {
         "cloud-computer": False,
         "mac-commands": True,
+        "native-helpers": False,
         "windows-desktop": True,
         "mac-desktop": True,
     }
     assert suites_for(["desktop/tests/main/processes.ts"])["mac-commands"]
+
+
+def test_a_merge_candidate_runs_native_helpers_only_for_a_change_to_them() -> None:
+    assert suites_for(["desktop/native/mac/Sources/main.swift"])["native-helpers"]
+    assert suites_for([".github/workflows/helpers.yml"])["native-helpers"]
+    assert not suites_for(["atlas/harness/agent.py"])["native-helpers"]
+    assert not suites_for(["desktop/src/renderer/App.tsx"])["native-helpers"]
 
 
 @pytest.mark.parametrize(
@@ -429,13 +440,49 @@ def test_a_merge_candidate_runs_every_job_and_the_suites_its_change_touches(
     main()
 
     found = outputs(tmp_path / "out")
-    assert all(found[job] == "true" for job in JOBS)
+    assert found["python-tests"] == "true"
+    assert found["desktop"] == "true"
+    assert found["real-app"] == "true"
+    assert found["formal"] == "false"
+    assert found["other-jobs"] == "8"
     assert shards(tmp_path / "out") == EVERY_SHARD
-    assert (found["cloud-computer"], found["mac-commands"], found["windows-desktop"]) == (
+    assert (
+        found["cloud-computer"],
+        found["mac-commands"],
+        found["native-helpers"],
+        found["windows-desktop"],
+    ) == (
         "true",
         "false",
         "false",
+        "false",
     )
+
+
+def test_a_merge_candidate_runs_formal_when_models_or_ci_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge_of(tmp_path, {"formal/card_group_press/CardGroupPress.tla": "---- MODULE X ----\n"})
+    base = subprocess.run(
+        ["git", "rev-parse", "HEAD^1"], cwd=tmp_path, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "merge_group")
+    monkeypatch.setenv("MERGE_BASE", base)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    found = outputs(tmp_path / "out")
+    assert found["formal"] == "true"
+    assert found["other-jobs"] == "9"
+
+
+def test_other_jobs_counts_only_enabled_linux_jobs() -> None:
+    assert other_jobs_for({"desktop": False, "real-app": False, "formal": False}) == 1
+    assert other_jobs_for({"desktop": False, "real-app": True, "formal": False}) == 2
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": False}) == 8
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": True}) == 9
 
 
 def test_a_merge_candidate_whose_base_cant_be_read_runs_every_suite(
