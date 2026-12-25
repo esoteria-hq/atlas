@@ -17,13 +17,14 @@ from atlas.integrations import mcp_stdio
 from atlas.integrations.errors import ProviderError
 from tests.waits import until
 
-# Counts the calls of its own life, and logs each start and call to the file it is given.
+# Counts the calls of its own life, and logs each start and call by a clock all processes share, to
+# a file of its own: on Windows two processes appending to one file garble it.
 _SERVER = """
 import json, os, sys, time
 log, how = sys.argv[1], sys.argv[2:]
 def note(*what):
-    with open(log, "a") as lines:
-        lines.write(json.dumps([os.getpid(), *what]) + "\\n")
+    with open(f"{log}-{os.getpid()}", "a") as lines:
+        lines.write(json.dumps([time.perf_counter_ns(), *what]) + "\\n")
 def say(request, **answer):
     print(json.dumps({"jsonrpc": "2.0", "id": request["id"], **answer}), flush=True)
 note("start")
@@ -81,8 +82,9 @@ class _Notes:
         return answer
 
     def logged(self, *what: str) -> list[list[Any]]:
-        lines = self._log.read_text().splitlines() if self._log.exists() else []
-        return [each for each in map(json.loads, lines) if each[1] in what]
+        logs = self._log.parent.glob(f"{self._log.name}-*")
+        lines = [line for log in logs for line in log.read_text().splitlines()]
+        return [each for each in sorted(map(json.loads, lines)) if each[1] in what]
 
     @property
     def starts(self) -> int:
