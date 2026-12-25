@@ -511,3 +511,13 @@ def test_desktop_packaging_excludes_tree_sitter_bash_native_prebuilds() -> None:
     assert "npmRebuild: false" in packaging
     assert '"!**/node_modules/tree-sitter-bash/prebuilds/**"' in packaging
     assert '"!**/node_modules/tree-sitter-bash/build/**"' in packaging
+
+
+def test_mac_release_notarizes_once_staples_both_and_packs_updater_zip_from_stapled_app() -> None:
+    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
+    assert "notarize: false" in packaging
+    assert packaging.count('"notarytool", "submit"') == 1
+    assert '["stapler", "staple", dmg]' in packaging
+    assert '["stapler", "staple", appPath]' in packaging
+    assert "prepackaged: appPath" in packaging
+    assert 'Platform.MAC.createTarget(["zip"], Arch[arch])' in packaging
