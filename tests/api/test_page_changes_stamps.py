@@ -3,6 +3,7 @@ immediately invalidating each page when its own backing tables change."""
 
 from collections.abc import Callable
 from contextlib import closing
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -300,7 +301,9 @@ def test_idle_looks_run_zero_table_stamp_queries(
     )
 
 
+@pytest.mark.parametrize("ends", ["the rest is over", "a minute passed"])
 def test_stamps_slow_to_read_rest_and_then_tell_what_changed_meanwhile(
+    ends: str,
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,
@@ -340,5 +343,8 @@ def test_stamps_slow_to_read_rest_and_then_tell_what_changed_meanwhile(
     assert slow_reads == read
     assert "routines" not in told | heard()
 
-    slept = 1001.0 * page_changes.RESTING
+    if ends == "a minute passed":
+        clock.now = clock.now + timedelta(seconds=page_changes.STILL_EVERY)
+    else:
+        slept = 1001.0 * page_changes.RESTING
     assert until(named_since(rpc, "routines"))
