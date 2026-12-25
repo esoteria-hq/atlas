@@ -40,7 +40,10 @@ enum World {
   }
   static func deliver(_ e: CGEvent) { _ = tap?(0, e.type, e, nil); landed.append("\(front ?? 0):\(e.type)\(e.text)"); afterEvent() }
 }
-func CGWindowListCopyWindowInfo(_ o: CGWindowListOption, _ w: CGWindowID) -> Any? { World.windows }
+// These take and return just what macOS's own do, so on a Mac they stand in for them.
+func CGWindowListCopyWindowInfo(_ o: CGWindowListOption, _ w: CGWindowID) -> CFArray? { World.windows as CFArray }
+func AXIsProcessTrusted() -> Bool { true }
+func AXUIElementCopyElementAtPosition(_ e: AXUIElement, _ x: Float, _ y: Float, _ out: inout AXUIElement?) -> AXError { .failure }
 func CGPreflightScreenCaptureAccess() -> Bool { World.duringCapture(); return true }
 func CGMainDisplayID() -> UInt32 { 1 }
 func CGDisplayBounds(_ d: UInt32) -> CGRect { CGRect(x: 0, y: 0, width: 1440, height: 900) }
@@ -74,7 +77,7 @@ final class CGEvent {
   static func tapCreate(tap: CGEventTapLocation, place: CGEventTapPlacement, options: CGEventTapOptions, eventsOfInterest: CGEventMask, callback: @escaping CGEventTapCallBack, userInfo: UnsafeMutableRawPointer?) -> CFMachPort? { World.tap = callback; return CFMachPort() }
   static func tapEnable(tap: CFMachPort, enable: Bool) { if !enable { World.tap = nil } }
 }
-func AXUIElementCopyAttributeValue(_ e: AXUIElement, _ a: String, _ v: inout Any?) -> AXError { .failure }
+func AXUIElementCopyAttributeValue(_ e: AXUIElement, _ a: CFString, _ v: inout CFTypeRef?) -> AXError { .failure }
 
 @main
 enum ScreenInputTests {
