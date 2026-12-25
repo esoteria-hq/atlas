@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
@@ -28,6 +29,11 @@ from atlas.tools.code_local_exec import (
     WorkspaceBoundaryError,
     resolve_workspace_path,
     resolve_workspace_root,
+)
+from atlas.tools.code_symbol_text import (
+    could_define,
+    searchable_parts,
+    strip_comments_and_strings,
 )
 from atlas.tools.code_tools import session_or_error
 from atlas.tools.declarations import ONLY_READS, JsonObject, Step, Words, register
@@ -328,38 +334,6 @@ def _walk_python_body(
     return symbols
 
 
-def _strip_comments_and_strings(line: str, *, in_block: bool) -> tuple[str, bool]:
-    out: list[str] = []
-    idx, length, quote = 0, len(line), None
-    while idx < length:
-        ch, nxt = line[idx], line[idx + 1] if idx + 1 < length else ""
-        if in_block:
-            if ch == "*" and nxt == "/":
-                in_block, idx = False, idx + 2
-            else:
-                idx += 1
-            continue
-        if quote is not None:
-            if ch == "\\" and idx + 1 < length:
-                idx += 2
-                continue
-            if ch == quote:
-                quote = None
-            idx += 1
-            continue
-        if ch == "/" and nxt == "/":
-            break
-        if ch == "/" and nxt == "*":
-            in_block, idx = True, idx + 2
-            continue
-        if ch in ('"', "'", "`"):
-            quote, idx = ch, idx + 1
-            continue
-        out.append(ch)
-        idx += 1
-    return "".join(out), in_block
-
-
 def _find_brace_end(cleaned_lines: list[str], start_idx: int) -> int:
     depth, opened = 0, False
     max_header_idx = min(len(cleaned_lines), start_idx + 4)
@@ -398,7 +372,7 @@ def _extract_brace_symbols(source: str, rel_path: str, language: str) -> list[Sy
     cleaned: list[str] = []
     in_block = False
     for line in lines:
-        stripped, in_block = _strip_comments_and_strings(line, in_block=in_block)
+        stripped, in_block = strip_comments_and_strings(line, in_block=in_block)
         cleaned.append(stripped)
     symbols: list[SymbolInfo] = []
     containers: list[tuple[str, int]] = []
@@ -462,27 +436,39 @@ def _resolve_scope(root: Path, raw_path: str | None) -> tuple[Path, str | None]:
     return target, None
 
 
+def _is_plain_file(path: str) -> bool:
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
 def _iter_source_files(root: Path, base: Path, glob_filter: str | None) -> list[tuple[Path, str]]:
     if base.is_file():
         rel = base.relative_to(root).as_posix()
         return [] if (glob_filter and not _glob_matches(rel, glob_filter)) else [(base, rel)]
     found: list[tuple[Path, str]] = []
     for dirpath, dirnames, filenames in os.walk(base):
+        # A folder can be swapped for a link after its parent was listed.
+        in_place = os.path.realpath(dirpath) == dirpath
         dirnames[:] = sorted(
             d
             for d in dirnames
             if d not in _SKIP_DIRS
-            and (Path(dirpath) / d).resolve(strict=False).is_relative_to(root)
+            and (in_place or (Path(dirpath) / d).resolve(strict=False).is_relative_to(root))
         )
-        current = Path(dirpath)
+        folder = Path(dirpath).relative_to(root).as_posix()
+        prefix = "" if folder == "." else f"{folder}/"
         for filename in sorted(filenames):
-            candidate = (current / filename).resolve(strict=False)
-            if not candidate.is_relative_to(root) or not candidate.is_file():
-                continue
-            rel = candidate.relative_to(root).as_posix()
+            path, rel = os.path.join(dirpath, filename), prefix + filename
+            if not (in_place and _is_plain_file(path)):
+                candidate = Path(path).resolve(strict=False)
+                if not candidate.is_relative_to(root) or not candidate.is_file():
+                    continue
+                path, rel = str(candidate), candidate.relative_to(root).as_posix()
             if glob_filter and not _glob_matches(rel, glob_filter):
                 continue
-            found.append((candidate, rel))
+            found.append((Path(path), rel))
             if len(found) >= _MAX_SCAN_FILES:
                 return found
     return found
@@ -547,10 +533,12 @@ def find_symbols(
     target, glob_filter = _resolve_scope(root, path)
     q_lower = query.lower()
     scored: list[tuple[int, int, str, int, SymbolInfo]] = []
+    parts = searchable_parts(query)
     for file_path, rel in _iter_source_files(root, target, glob_filter):
         if (
-            _language_for(rel) is None
+            (language := _language_for(rel)) is None
             or (source := _read_source(file_path, max_bytes=_MAX_SCAN_BYTES)) is None
+            or not could_define(source, parts, python=language == "python")
         ):
             continue
         scored.extend(
