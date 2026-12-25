@@ -22,12 +22,13 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from atlas import paths
 from atlas.tools.arguments import count, text
 from atlas.tools.code_local_exec import (
     WorkspaceBoundaryError,
     resolve_workspace_path,
     resolve_workspace_root,
+    rg_matches,
+    run_rg,
 )
 from atlas.tools.code_tools import session_or_error
 from atlas.tools.declarations import ONLY_READS, JsonObject, Step, Words, register
@@ -565,24 +566,6 @@ def find_symbols(
     return _bounded_result("find", "symbols", rows, len(scored), cap, query=query)
 
 
-def _parse_rg_ref_line(raw_line: str, root: Path) -> tuple[str, int, str] | None:
-    if not raw_line:
-        return None
-    try:
-        event = cast(JsonObject, json.loads(raw_line))
-    except json.JSONDecodeError:
-        return None
-    if event.get("type") != "match":
-        return None
-    data = cast(JsonObject, event.get("data") or {})
-    raw_path = str(cast(JsonObject, data.get("path") or {}).get("text") or "")
-    resolved = (root / raw_path).resolve(strict=False) if raw_path else None
-    if resolved is None or not resolved.is_relative_to(root):
-        return None
-    line_text = str(cast(JsonObject, data.get("lines") or {}).get("text") or "").rstrip("\r\n")
-    return resolved.relative_to(root).as_posix(), int(data.get("line_number") or 0), line_text
-
-
 async def _scan_refs_rg(
     rg_bin: str, root: Path, target: Path, query: str, glob_filter: str | None
 ) -> list[tuple[str, int, str]]:
@@ -592,18 +575,10 @@ async def _scan_refs_rg(
     if glob_filter:
         cmd.extend(["--glob", glob_filter])
     cmd.extend(["--", rf"\b{re.escape(query)}\b", str(target)])
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(root),
-        env=paths.program_environment(),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    stdout_bytes, stderr_bytes = await asyncio.wait_for(proc.communicate(), timeout=30)
-    if proc.returncode not in (0, 1):
-        raise ValueError(stderr_bytes.decode("utf-8", errors="replace").strip() or "ripgrep failed")
-    lines = stdout_bytes.decode("utf-8", errors="replace").splitlines()
-    return [hit for raw in lines if (hit := _parse_rg_ref_line(raw, root)) is not None]
+    returncode, stdout, stderr = await run_rg(cmd, root)
+    if returncode not in (0, 1):
+        raise ValueError(stderr.decode("utf-8", errors="replace").strip() or "ripgrep failed")
+    return await asyncio.to_thread(lambda: list(rg_matches(stdout, root)))
 
 
 def _scan_refs_python(
@@ -645,6 +620,12 @@ async def find_references(
         raw_hits = await _scan_refs_rg(rg_bin, root, target, query, glob_filter)
     else:
         raw_hits = await asyncio.to_thread(_scan_refs_python, root, target, query, glob_filter)
+    return await asyncio.to_thread(_marked_references, root, query, raw_hits, max_results)
+
+
+def _marked_references(
+    root: Path, query: str, raw_hits: list[tuple[str, int, str]], max_results: int
+) -> JsonObject:
     raw_hits.sort(key=lambda item: (item[0], item[1]))
     cap = max(1, min(max_results, _MAX_RESULTS))
     def_cache: dict[str, frozenset[int]] = {}

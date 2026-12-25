@@ -182,6 +182,7 @@ jobs:
           tests/api/test_engine_files.py
           tests/api/test_engine_file_search.py
           tests/api/test_engine_device.py
+          tests/tools/test_code_search.py
           tests/tools/test_own_work_engine_folders.py
           tests/tools/test_video_parts.py
           '@ -split '\s+' | Where-Object { $_ })
