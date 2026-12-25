@@ -161,6 +161,7 @@ FORMAL_COVERED = (
     "desktop/src/renderer/store/sent-once.ts",
     "formal/",
     "scripts/formal.py",
+    "scripts/formal_covers.py",
 )
 PYTHON_TEST = re.compile(r"^tests/(.+/)?test_[^/]*\.py$")
 DESKTOP_TEST = re.compile(r"^desktop/tests/.*\.test\.tsx?$")
