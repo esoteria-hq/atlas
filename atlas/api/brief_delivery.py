@@ -25,7 +25,6 @@ from atlas.integrations.errors import (
     brief_network_error,
 )
 from atlas.integrations.providers import Providers
-from atlas.skills import first_scan
 from atlas.store import (
     brief_notes,
     briefs,
@@ -103,7 +102,6 @@ async def recover(
                 logger.exception("delivering briefs failed (%s); trying again", part)
             failures[part] = repr(error)
 
-    await first_scan.done()
     while True:
         wake = for_database(database)
         snap = wake.snapshot() if wake is not None else (0, 0)

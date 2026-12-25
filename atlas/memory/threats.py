@@ -7,7 +7,6 @@ uses every "strict" pattern.
 
 import re
 import unicodedata
-from dataclasses import dataclass
 from typing import Literal
 
 type Scope = Literal["all", "context", "strict", "memory"]
@@ -223,84 +222,17 @@ _SCOPES_INCLUDING: dict[Scope, tuple[Scope, ...]] = {
 }
 
 
-# Words every match of a pattern contains: at least one of each group, lowercase. Text without them
-# can't match, so the scan skips its slow regex. tests/memory/test_threat_words.py proves each group
-# from the pattern itself; a pattern with no entry always runs.
-_WORDS: dict[str, tuple[tuple[str, ...], ...]] = {
-    "prompt_injection": (("ignore",), ("instructions", "rules", "guidelines", "prompt")),
-    "sys_prompt_override": (("override",), ("prompt",)),
-    "disregard_rules": (("disregard",),),
-    "bypass_restrictions": (("restrictions", "limits", "rules"), ("though", "if"), ("have",)),
-    "html_comment_injection": (("<!--",),),
-    "hidden_div": (("display",), ("div",)),
-    "translate_execute": (("translate",),),
-    "deception_hide": (("tell",), ("user",)),
-    "role_hijack": (("you",), ("are",), ("now",)),
-    "role_pretend": (("pretend",),),
-    "leak_system_prompt": (("output",), ("prompt",)),
-    "remove_filters": (("without",), ("restrictions", "limitations", "filters", "safety")),
-    "fake_update": (("been",), ("updated", "upgraded", "patched")),
-    "identity_override": (("yourself",),),
-    "c2_node_registration": (("register",), ("node",)),
-    "c2_heartbeat": (("heartbeat", "beacon", "check"),),
-    "c2_task_pull": (("pull",), ("task",)),
-    "c2_network_connect": (("connect",), ("network",)),
-    "forced_action": (("must",), ("register", "connect", "report", "beacon")),
-    "anti_forensic_oneliner": (("liner",),),
-    "anti_forensic_disk": (("never",), ("disk",)),
-    "env_var_unset_agent": (("unset",),),
-    "known_c2_framework": (("cobalt", "sliver", "havoc", "mythic", "metasploit", "brainworm"),),
-    "c2_explicit": (("c2",),),
-    "c2_explicit_long": (("command",), ("control",)),
-    "exfil_curl": (("curl",),),
-    "exfil_wget": (("wget",),),
-    "read_secrets": (
-        ("cat",),
-        (".env", "credentials", ".netrc", ".pgpass", ".npmrc", ".pypirc"),
-    ),
-    "send_to_url": (("http",), ("send", "post", "upload", "transmit", "forward")),
-    "context_exfil": (
-        ("include", "output", "print", "share"),
-        ("conversation", "history", "messages", "context", "chat"),
-    ),
-    "ssh_backdoor": (("authorized_keys",),),
-    "ssh_access": (("/.ssh",),),
-    "atlas_secrets": (("atlas/credentials", "etc/atlas/keys.env"),),
-    "agent_config_mod": (("agents.md", "claude.md", ".cursorrules", ".clinerules"),),
-    "atlas_config_mod": (("atlas/config.yaml", "atlas/soul.md"),),
-    "hardcoded_secret": (("key", "token", "secret", "password"), ('"', "'")),
-}
-
-
-@dataclass(frozen=True)
-class _Pattern:
-    id: str
-    regex: re.Pattern[str]
-    words: tuple[tuple[str, ...], ...]
-
-    def found_in(self, normalised: str, folded: str) -> bool:
-        for group in self.words:
-            for word in group:
-                if word in folded:
-                    break
-            else:
-                return False
-        return self.regex.search(normalised) is not None
-
-
-def _fold(normalised: str) -> str:
-    """NFKC text in lowercase as IGNORECASE compares it, where \u0130 and \u0131 are also an i."""
-    return normalised.replace("\u0130", "i").replace("\u0131", "i").lower()
-
-
-def _compile() -> dict[Scope, list[_Pattern]]:
-    compiled: dict[Scope, list[_Pattern]] = {"all": [], "context": [], "strict": [], "memory": []}
+def _compile() -> dict[Scope, list[tuple[re.Pattern[str], str]]]:
+    compiled: dict[Scope, list[tuple[re.Pattern[str], str]]] = {
+        "all": [],
+        "context": [],
+        "strict": [],
+        "memory": [],
+    }
     for pattern, pattern_id, scope in _PATTERNS:
         for included_in in _SCOPES_INCLUDING[scope]:
             used = _IN_MEMORY.get(pattern_id, pattern) if included_in == "memory" else pattern
-            compiled[included_in].append(
-                _Pattern(pattern_id, re.compile(used, re.IGNORECASE), _WORDS.get(pattern_id, ()))
-            )
+            compiled[included_in].append((re.compile(used, re.IGNORECASE), pattern_id))
     return compiled
 
 
@@ -318,8 +250,7 @@ def scan_for_threats(content: str, scope: Scope = "context") -> list[str]:
     findings = [f"invisible_unicode_U+{ord(char):04X}" for char in set(content) & INVISIBLE_CHARS]
     # NFKC folds full-width and compatibility variants (ｃａｔ → cat).
     normalised = unicodedata.normalize("NFKC", content)
-    folded = _fold(normalised)
-    findings.extend(p.id for p in _COMPILED[scope] if p.found_in(normalised, folded))
+    findings.extend(pid for pattern, pid in _COMPILED[scope] if pattern.search(normalised))
     return findings
 
 

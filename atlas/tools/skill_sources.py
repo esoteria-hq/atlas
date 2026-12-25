@@ -13,7 +13,7 @@ from atlas import paths
 from atlas.integrations import cloud_computer_files
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
-from atlas.skills import catalog
+from atlas.skills import catalog, first_scan
 from atlas.store import teammates
 from atlas.tools import github
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, computer_client
@@ -171,6 +171,7 @@ async def prompt(context: ToolContext, *, snapshot: SkillSnapshot | None = None)
         if snapshot is not None:
             snapshot.skills = []
         return ""
+    await first_scan.done()
     skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
     connected = connected_connectors(context.database)
     all_entries: list[dict[str, Any]] = catalog.metadata_entries(

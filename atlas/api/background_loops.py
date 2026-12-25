@@ -14,6 +14,7 @@ from typing import Any
 
 from atlas.api.contracts.health import LoopFailure, LoopHealth, LoopState
 from atlas.one_off_tasks import OneOffTasks
+from atlas.skills import first_scan
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +166,7 @@ class BackgroundLoops:
                 # real clock: how long a run lasted, which its restart backoff reads
                 started = time.monotonic()
                 loop.restarting, loop.last_pass = False, started
-                loop.running = asyncio.create_task(_awaited(run))
+                loop.running = asyncio.create_task(_run_of(loop, run))
                 try:
                     await loop.running
                     loop.failure = LoopFailure(how="returned")
@@ -191,7 +192,11 @@ class BackgroundLoops:
                 del self._loops[loop.name]
 
 
-async def _awaited(run: Callable[[], Awaitable[None]]) -> None:
+async def _run_of(loop: _Loop, run: Callable[[], Awaitable[None]]) -> None:
+    """The loop's run. It may read the skills anywhere, so it waits for their first scan here,
+    except the one loop that says the engine is alive, which reads none of the user's data."""
+    if loop.pauses:
+        await first_scan.done()
     await run()
 
 

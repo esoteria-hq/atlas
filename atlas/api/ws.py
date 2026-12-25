@@ -88,7 +88,7 @@ from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session, prepare_submit_options
 from atlas.api.sign_ins import SignIns
-from atlas.api.skill_methods import NEED_SKILLS
+from atlas.api.skill_wait import ANSWERED_DURING_THE_SCAN
 from atlas.api.ssh_nodes import SshNodeManager
 from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
@@ -765,7 +765,7 @@ async def _answer(connection: RpcConnection, text: str) -> RpcSuccess | RpcFailu
 
     async def carry_out() -> RpcSuccess | RpcFailure:
         try:
-            if method in NEED_SKILLS:
+            if method not in ANSWERED_DURING_THE_SCAN:
                 await first_scan.done()
             result = await handler(connection, params)
         except RpcError as error:

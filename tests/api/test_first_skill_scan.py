@@ -1,6 +1,7 @@
 """While a new profile's shipped skills are scanned, the engine answers everything else, and no
 skill is offered or loaded before its scan ends."""
 
+import asyncio
 import threading
 from collections.abc import Generator
 from pathlib import Path
@@ -8,10 +9,11 @@ from pathlib import Path
 import pytest
 
 from atlas import paths
-from atlas.api import skill_methods, ws
+from atlas.api import skill_wait, ws
+from atlas.api.background_loops import BackgroundLoops
 from atlas.skills import catalog, first_scan, security
 from atlas.tools import skill_guides
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
 from tests.waits import HANG_GUARD, HOLD_GIVES_UP, quiet_for
@@ -97,5 +99,56 @@ def test_a_page_that_reads_the_skills_waits_alone(
     assert rpc.answer(asked)
 
 
-def test_every_method_held_for_the_skills_is_one_the_engine_answers() -> None:
-    assert set(ws.HANDLERS) >= skill_methods.NEED_SKILLS
+def test_every_method_answered_during_the_scan_is_one_the_engine_answers() -> None:
+    assert set(ws.HANDLERS) >= skill_wait.ANSWERED_DURING_THE_SCAN
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_background_work_waits_for_the_scan_but_the_engine_still_says_it_is_alive(
+    scan: HeldScan, anyio_backend: str
+) -> None:
+    loops, began = BackgroundLoops(), asyncio.Queue[str]()
+
+    async def run(name: str) -> None:
+        began.put_nowait(name)
+        await asyncio.Event().wait()
+
+    going = [
+        loops.start("source_admission", lambda: run("source_admission")),
+        loops.start("watchdog", lambda: run("watchdog"), pauses=False),
+    ]
+    assert await asyncio.wait_for(began.get(), HANG_GUARD) == "watchdog"
+    assert await asyncio.to_thread(scan.begun.wait, HANG_GUARD)
+    assert began.empty()
+
+    scan.release.set()
+    assert await asyncio.wait_for(began.get(), HANG_GUARD) == "source_admission"
+    for loop in going:
+        loop.cancel()
+    await asyncio.gather(*going, return_exceptions=True)
+
+
+def test_a_scan_that_breaks_ends_the_wait_and_offers_no_skill(
+    scanning: HeldScan, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(origin: str, folder: Path) -> tuple[dict[str, object], str, str | None]:
+        raise RuntimeError("the scan broke")
+
+    session = rpc.call("session.create")["session_id"]
+    with monkeypatch.context() as breaking:
+        breaking.setattr(catalog, "_scanned", broken)
+        waiting = [
+            rpc.send("skill.list"),
+            rpc.send("prompt.submit", {"session_id": session, "text": "Hi"}),
+        ]
+        scanning.release.set()
+        for asked in waiting:
+            with pytest.raises(RpcError, match="internal error"):
+                rpc.answer(asked)
+        assert rpc.call("session.list") == {"sessions": []}
+        assert fake_openai.requests == []
+
+    fake_openai.reply("Hello.")
+    rpc.submit(session, "Hi again")
+    assert "poisoned" not in prompt_sent(fake_openai.requests[0])
