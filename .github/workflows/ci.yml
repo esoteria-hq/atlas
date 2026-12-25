@@ -58,6 +58,7 @@ jobs:
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
       windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
       mac-desktop: ${{ steps.pick.outputs.mac-desktop }}
+      native-helpers: ${{ steps.pick.outputs.native-helpers }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -530,7 +531,8 @@ jobs:
       contents: read
 
   native-helpers:
-    if: ${{ github.event_name == 'merge_group' }}
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native-helpers == 'true' }}
     uses: ./.github/workflows/helpers.yml
     permissions:
       contents: read
@@ -642,10 +644,14 @@ jobs:
             passed_outputs("windows-desktop") as $windows_desktop |
             passed_outputs("mac-desktop") as $mac_desktop |
             {
-              "cloud-computer / service (1/3)": $cloud["service-1"],
-              "cloud-computer / service (2/3)": $cloud["service-2"],
-              "cloud-computer / service (3/3)": $cloud["service-3"],
-              "cloud-computer / conformance": $cloud.conformance,
+              "cloud-computer / service (1/6)": $cloud["service-1"],
+              "cloud-computer / service (2/6)": $cloud["service-2"],
+              "cloud-computer / service (3/6)": $cloud["service-3"],
+              "cloud-computer / service (4/6)": $cloud["service-4"],
+              "cloud-computer / service (5/6)": $cloud["service-5"],
+              "cloud-computer / service (6/6)": $cloud["service-6"],
+              "cloud-computer / conformance-core": $cloud["conformance-core"],
+              "cloud-computer / conformance-lifecycle": $cloud["conformance-lifecycle"],
               "cloud-computer / coding-conformance": $cloud["coding-conformance"],
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
@@ -655,7 +661,10 @@ jobs:
               "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
               "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
               "windows-desktop / tests (4/4)": $windows_desktop["tests-4"],
-              "mac-desktop / tests": $mac_desktop.tests
+              "mac-desktop / tests (1/4)": $mac_desktop["tests-1"],
+              "mac-desktop / tests (2/4)": $mac_desktop["tests-2"],
+              "mac-desktop / tests (3/4)": $mac_desktop["tests-3"],
+              "mac-desktop / tests (4/4)": $mac_desktop["tests-4"]
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")
