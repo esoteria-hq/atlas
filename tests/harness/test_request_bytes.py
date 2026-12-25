@@ -7,7 +7,7 @@ from typing import Any
 import httpx2
 import openai
 import pytest
-from openai.resources.responses import responses as sdk
+from openai._utils import async_maybe_transform
 
 from atlas.harness.model_apis import DEEPSEEK, KIMI, OPENAI, SERVER, ModelApi
 from atlas.harness.openai_transport import (
@@ -116,11 +116,10 @@ async def test_a_call_leaves_as_the_bytes_the_sdk_would_send(
     monkeypatch: pytest.MonkeyPatch, api: ModelApi, kind: str
 ) -> None:
     wire, checked = Wire(), list[dict[str, Any]]()
-    check = sdk.async_maybe_transform
 
     async def watched(data: Any, expected: Any) -> Any:
         checked.append(data)
-        return await check(data, expected)
+        return await async_maybe_transform(data, expected)
 
     with closing(connect()) as database:
         own = OwnKeyRoute(api, price_of(MODEL), 200_000, None)
@@ -131,7 +130,7 @@ async def test_a_call_leaves_as_the_bytes_the_sdk_would_send(
             await _client(wire).responses.create(
                 **transport.responses_body(REQUESTS[kind]), stream=True
             )
-        monkeypatch.setattr(sdk, "async_maybe_transform", watched)
+        monkeypatch.setattr("openai.resources.responses.responses.async_maybe_transform", watched)
         with pytest.raises(ModelError):
             await transport.reply(REQUESTS[kind])
 
@@ -143,7 +142,7 @@ async def test_a_call_leaves_as_the_bytes_the_sdk_would_send(
 
 async def test_a_coding_agents_call_leaves_as_the_bytes_the_sdk_would_send() -> None:
     wire = Wire()
-    for asked in (
+    calls: list[dict[str, Any]] = [
         {"input": "Fix the login bug"},
         {
             "input": [
@@ -154,8 +153,9 @@ async def test_a_coding_agents_call_leaves_as_the_bytes_the_sdk_would_send() -> 
             "tools": [TOOL],
             "temperature": 0.2,
         },
-    ):
-        body = {**asked, "model": MODEL, "store": False}
+    ]
+    for asked in calls:
+        body: dict[str, Any] = {**asked, "model": MODEL, "store": False}
         wire.bodies.clear()
         for sent in (body, past_sdk_check(body)):
             with pytest.raises(openai.BadRequestError):
