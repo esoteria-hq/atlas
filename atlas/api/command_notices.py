@@ -20,7 +20,6 @@ GAVE_UP: dict[str, object] = {
     "output": "Atlas couldn't read how it ended: the cloud computer didn't say by its time limit.",
 }
 
-
 # A command still running is read again once it has run this share longer, never within
 # `_SOONEST` seconds: its end is told soon for how long it took, and a long one asks little.
 _SHARE = 0.02

@@ -18,6 +18,7 @@ from atlas.api import (
 )
 from atlas.api.background_loops import part_of_pass
 from atlas.api.card_views import review_problem
+from atlas.api.engine_work import Concern, Every
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.reconciliation import reconcile, release_stuck_read_reconciliations
 from atlas.api.routine_guard import Environment, ExecutionConnection
@@ -145,6 +146,29 @@ class TaskRecovery:
         for running in pending:
             running.cancel()
         await asyncio.gather(*pending, return_exceptions=True)
+
+
+def cloud_concerns(recovery: TaskRecovery) -> list[Concern]:
+    """The cloud computer's part of the engine's own work, each on a loop of its own."""
+    return [
+        Concern(
+            "cloud_upkeep",
+            cadence=Every(
+                lambda: UPKEEP_EVERY,
+                recovery.cloud_upkeep,
+                failed="the cloud computer's upkeep failed; the next pass tries again",
+            ),
+        ),
+        Concern(
+            "command_ends",
+            cadence=Every(
+                recovery.next_command_look,
+                recovery.follow_commands,
+                failed="following background commands failed; the next look tries again",
+                wake_on_event=True,
+            ),
+        ),
+    ]
 
 
 class WaitingCards:

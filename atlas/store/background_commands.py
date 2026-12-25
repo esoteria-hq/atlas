@@ -64,8 +64,7 @@ def started(
 
 def following(database: sqlite3.Connection) -> list[Followed]:
     rows = database.execute(
-        "SELECT b.command_id,b.task_id,t.session_id,t.trigger,t.epoch,b.give_up_at,"
-        "b.started_at "
+        "SELECT b.command_id,b.task_id,t.session_id,t.trigger,t.epoch,b.give_up_at,b.started_at "
         "FROM background_commands b JOIN tasks t ON t.id=b.task_id "
         "WHERE b.dropped=0 AND b.outcome IS NULL AND t.stop_requested=0 AND t.superseded=0 "
         f"AND t.status NOT IN {TASKS.sql('finished')} ORDER BY b.started_at"

@@ -141,8 +141,8 @@ async def without_unknown_fields(
     body: dict[str, object],
     ask: Callable[[dict[str, object]], Awaitable[httpx.Response]],
 ) -> httpx.Response:
-    """`ask` with `body`, and again without each field a cloud computer on an older release
-    refuses as unknown, which `client`'s later requests leave out from the start."""
+    """`ask` with `body`, and again without each field the cloud computer refuses as
+    unknown, which `client`'s later requests leave out from the start."""
     if unsupported := _UNSUPPORTED_FIELDS.get(client):
         body = {key: value for key, value in body.items() if key not in unsupported}
     response = await ask(body)
