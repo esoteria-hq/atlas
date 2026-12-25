@@ -533,6 +533,6 @@ def test_find_reads_nothing_through_a_folder_swapped_for_a_link_during_the_walk(
                 (workspace / "src").symlink_to(outside)
                 yield from real_walk(workspace / "src")
 
-    monkeypatch.setattr(os, "walk", swapping_walk)
-
-    assert _call({"action": "find", "query": "target"}, ctx)["total"] == 0
+    with monkeypatch.context() as walking:
+        walking.setattr(os, "walk", swapping_walk)
+        assert _call({"action": "find", "query": "target"}, ctx)["total"] == 0
