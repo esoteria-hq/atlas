@@ -158,9 +158,15 @@ def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
 
 def main() -> None:
     changed = _changed()
+    candidate = _candidates_change()
     jobs: dict[str, bool] = jobs_for(changed) if changed is not None else dict.fromkeys(JOBS, True)
+    # On merge_group, python-static still runs `scripts/formal.py covers`, which fails if any
+    # covered code changed without updating its model; skip re-running TLC/Lean when neither the
+    # models nor unknown infrastructure files changed.
+    if changed is None and candidate is not None:
+        jobs["formal"] = jobs_for(candidate)["formal"]
     shards = shards_for(changed, Path.cwd()) if jobs["python-tests"] else []
-    write_outputs({**jobs, **suites_for(_candidates_change())}, shards)
+    write_outputs({**jobs, **suites_for(candidate)}, shards)
 
 
 if __name__ == "__main__":
