@@ -162,3 +162,80 @@ def test_a_run_of_another_routine_has_no_words_to_read(rpc: Rpc, routine_runs: N
         )
 
     assert refused.value.code == RpcErrorCode.INVALID_PARAMS
+
+
+NEWEST = {"run_results": False, "run_words": "start", "runs": "newest"}
+
+
+def test_a_list_asked_for_the_newest_runs_carries_one_and_reads_the_rest_as_it_opens(
+    rpc: Rpc, routine_runs: None
+) -> None:
+    whole, _ = _runs(rpc, run_results=False, run_words="start")
+
+    light, _ = _runs(rpc, **NEWEST)
+    opened, _ = _runs(rpc, run_results=False, run_words="start", routine_id=whole["id"])
+
+    newest = whole["runs"][0]["id"]
+    assert light == {
+        **whole,
+        "runs": whole["runs"][:1],
+        "run_words": {newest: whole["run_words"][newest]},
+        "checks": [check for check in whole["checks"] if check["task_id"] == newest],
+        "runs_left_out": True,
+    }
+    assert opened == whole
+    assert len(opened["runs"]) == 50 and not opened["runs_left_out"]
+
+
+def test_a_list_of_the_newest_runs_keeps_each_run_still_going(rpc: Rpc, routine_runs: None) -> None:
+    runs = [run["id"] for run in _runs(rpc)[0]["runs"]]
+    with closing(connect()) as database, transaction(database):
+        database.execute("UPDATE tasks SET status='waiting' WHERE id=?", (runs[7],))
+        database.execute("UPDATE tasks SET status='running' WHERE id=?", (runs[30],))
+
+    light, words = _runs(rpc, **NEWEST)
+
+    assert [run["id"] for run in light["runs"]] == [runs[0], runs[7], runs[30]]
+    assert set(words) == {runs[0], runs[7], runs[30]}
+
+
+def test_the_newest_run_is_the_one_begun_last_not_the_one_due_last(
+    rpc: Rpc, routine_runs: None
+) -> None:
+    runs = [run["id"] for run in _runs(rpc)[0]["runs"]]
+    with closing(connect()) as database, transaction(database):
+        database.execute(
+            "UPDATE tasks SET created_at=(SELECT created_at+60 FROM tasks WHERE id=?) WHERE id=?",
+            (runs[0], runs[3]),
+        )
+
+    light, _ = _runs(rpc, **NEWEST)
+
+    assert [run["id"] for run in light["runs"]] == [runs[3]]
+
+
+def test_a_routine_with_one_run_or_none_leaves_nothing_out(rpc: Rpc, routine_runs: None) -> None:
+    with closing(connect()) as database, transaction(database):
+        database.execute(
+            "DELETE FROM routine_runs WHERE scheduled_at<"
+            "(SELECT max(scheduled_at) FROM routine_runs)"
+        )
+    one, _ = _runs(rpc, **NEWEST)
+    with closing(connect()) as database, transaction(database):
+        database.execute("DELETE FROM routine_runs")
+    none, _ = _runs(rpc, **NEWEST)
+
+    assert (len(one["runs"]), one["runs_left_out"]) == (1, False)
+    assert (none["runs"], none["runs_left_out"]) == ([], False)
+
+
+def test_reading_one_routine_answers_that_one_alone(rpc: Rpc, clock: MovableClock) -> None:
+    with closing(connect()) as database:
+        seed.routines_year(database, now=clock().timestamp(), count=2)
+    listed = [routine["id"] for routine in rpc.call("routine.list")["routines"]]
+
+    assert len(listed) == 2
+    for routine_id in listed:
+        answer = rpc.call("routine.list", {"routine_id": routine_id})
+        assert [routine["id"] for routine in answer["routines"]] == [routine_id]
+    assert rpc.call("routine.list", {"routine_id": "gone"})["routines"] == []

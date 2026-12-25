@@ -222,19 +222,12 @@ export class FakeTaskEngine {
           return routine ? [{ ...routine, ended: endOf(routine) }] : [];
         }),
       }),
-    "routine.list": ({ run_results, run_words, teammate_id }, { answer }) =>
+    "routine.list": ({ teammate_id, routine_id, ...asked }, { answer }) =>
       answer({
         routines: [...this.routines.values()]
           .filter((r) => teammate_id == null || r.teammate_id === teammate_id)
-          .map((r) =>
-            listedRuns(
-              { ...r, ended: endOf(r) },
-              {
-                ...(run_results !== undefined ? { run_results } : {}),
-                ...(run_words !== undefined ? { run_words } : {}),
-              },
-            ),
-          ),
+          .filter((r) => routine_id == null || r.id === routine_id)
+          .map((r) => listedRuns({ ...r, ended: endOf(r) }, asked)),
         worth: this.routinesWorth,
       }),
     "routine.run_words": ({ routine_id, task_id }, { answer, refuse }) => {

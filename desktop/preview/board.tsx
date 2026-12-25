@@ -252,6 +252,7 @@ const ROUTINE: Routine = {
   next: NEXT_RUN.toISOString(),
   running: false,
   hasRuns: true,
+  runsLeftOut: false,
   runs: [
     { at: new Date(NEXT_RUN.getTime() - 7 * 86_400_000).toISOString(), status: "ran" },
   ] as Routine["runs"],

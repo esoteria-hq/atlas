@@ -157,6 +157,7 @@ const routine = (over: Partial<Routine> & Pick<Routine, "id" | "name">): Routine
   next: null,
   running: false,
   hasRuns: true,
+  runsLeftOut: false,
   runs: [],
   ...over,
 });

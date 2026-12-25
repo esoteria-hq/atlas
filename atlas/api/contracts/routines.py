@@ -545,6 +545,13 @@ class RoutineView(BaseModel):
     max_delay_seconds: int = 3600
     skipped: list[SkippedOccurrence] = Field(default_factory=list[SkippedOccurrence])
     runs: list[TaskView] = Field(default_factory=list[TaskView])
+    runs_left_out: bool = Field(
+        default=False,
+        description=(
+            "`runs` isn't all of the routine's latest runs, as a list asked for it: they come "
+            "with routine.list and its `routine_id`."
+        ),
+    )
     documents: dict[str, str] = Field(
         default_factory=dict[str, str],
         description=(
@@ -591,6 +598,9 @@ class RoutineFixResult(BaseModel):
 # than its row's two lines and its card's last-run line show), marked `cut`, the rest read with
 # routine.run_words when its row opens.
 type RoutineRunWordsShown = Literal["whole", "start"]
+# Which of each routine's latest runs a list carries: all of them, or only what a row shows, the
+# newest run and any still going.
+type RoutineRunsListed = Literal["all", "newest"]
 
 
 class RoutineListParams(BaseModel):
@@ -606,7 +616,17 @@ class RoutineListParams(BaseModel):
     run_words: RoutineRunWordsShown = Field(
         default="whole", description="A desktop that doesn't ask reads each run's words whole."
     )
+    runs: RoutineRunsListed = Field(
+        default="all",
+        description=(
+            "`newest` lists each routine's newest run and any still going, marking "
+            "`runs_left_out`; a desktop that doesn't ask, as 0.1.22 doesn't, reads them all."
+        ),
+    )
     teammate_id: str | None = Field(default=None, min_length=1, max_length=128)
+    routine_id: str | None = Field(
+        default=None, min_length=1, max_length=128, description="Only this routine, as it opens."
+    )
 
 
 class RoutineRunWordsParams(BaseModel):

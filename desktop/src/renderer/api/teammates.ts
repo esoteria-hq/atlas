@@ -17,6 +17,7 @@ import type {
 import { answerOf, type EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 import { followed } from "./followed-pages";
+import { RUNS_LIGHT } from "./engine-routines";
 import { ROUTINES_KEY } from "./routines";
 
 const TEAMMATES_KEY = ["teammates"] as const;
@@ -113,11 +114,11 @@ export function useTeammateRoutines(teammateId: string | null) {
     queryFn: async () => {
       if (!teammateId) return [];
       return (
-        await engine.request("routine.list", {
-          teammate_id: teammateId,
-          run_results: false,
-          run_words: "start",
-        })
+        await engine.requestNewer(
+          "routine.list",
+          { ...RUNS_LIGHT, teammate_id: teammateId, runs: "newest" },
+          { ...RUNS_LIGHT, teammate_id: teammateId },
+        )
       ).routines;
     },
     enabled: teammateId !== null,

@@ -102,8 +102,14 @@ def test_a_year_of_what_atlas_did_stays_within_budget(
 def test_a_years_routines_stay_within_budget(rpc: Rpc, database: Any, clock: MovableClock) -> None:
     seed.routines_year(database, now=clock().timestamp(), count=12)
 
-    answer = rpc.call("routine.list", {"run_results": False, "run_words": "start"})
+    asked = {"run_results": False, "run_words": "start"}
+    light = rpc.call("routine.list", {**asked, "runs": "newest"})
+    answer = rpc.call("routine.list", asked)
 
+    assert sent(light) < 35 * KB
+    assert [len(routine["runs"]) for routine in light["routines"] if routine["run_count"]] == [
+        1
+    ] * 12
     assert sent(answer) < 670 * KB
     assert all(len(routine["runs"]) == 50 for routine in answer["routines"])
     assert all(

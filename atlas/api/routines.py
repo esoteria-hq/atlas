@@ -31,6 +31,7 @@ from atlas.api.contracts.routines import (
     RoutineReadParams,
     RoutineReadResult,
     RoutineRunResult,
+    RoutineRunsListed,
     RoutineRunWordsShown,
     RoutineSaveParams,
     RoutineSaveResult,
@@ -131,6 +132,7 @@ def shown(
     now: float,
     run_results: bool = True,
     run_words: RoutineRunWordsShown = "whole",
+    runs_listed: RoutineRunsListed = "all",
     benefits: routine_money.RoutinesMoney | None = None,
     counts: dict[str, tuple[int, int]] | None = None,
     linked_canvases: dict[str, list[RoutineLinkedCanvas]] | None = None,
@@ -139,7 +141,13 @@ def shown(
     `now`; without `run_results`, each run's result is left empty. Reads only."""
     from atlas.api.routine_actions import automation_view, stuck_view
 
-    runs = routines.runs(connection, routine.id)
+    checks = routine_memory.checks(connection, routine.id)
+    if runs_listed == "newest":
+        runs, runs_left_out = routines.newest_runs(connection, routine.id)
+        kept = {task.id for task in runs}
+        checks = [check for check in checks if check["task_id"] in kept]
+    else:
+        runs, runs_left_out = routines.runs(connection, routine.id), False
     run_count, failure_count = (
         counts.get(routine.id, (0, 0))
         if counts is not None
@@ -171,10 +179,7 @@ def shown(
             "built_in": routine.id in {"brief:" + k for k in SKILLS},
             "ended": ended(routine, routine_automation.find(connection, routine.id), now),
             "cadence": built_in_cadence(connection, routine.id),
-            "checks": [
-                RoutineCheck.model_validate(c)
-                for c in routine_memory.checks(connection, routine.id)
-            ],
+            "checks": [RoutineCheck.model_validate(c) for c in checks],
             "memory": RoutineMemoryView.model_validate(
                 routine_memory.summary(connection, routine.id)
             ),
@@ -182,6 +187,7 @@ def shown(
                 task_view(connection, task).model_copy(update={} if run_results else {"result": ""})
                 for task in runs
             ],
+            "runs_left_out": runs_left_out,
             "documents": documents_of(connection, [task.id for task in runs]),
             "run_words": words_of(connection, routine, runs, run_words),
             "skipped": [
@@ -218,6 +224,7 @@ def routines_shown(connection: Connection, params: RoutineListParams) -> Routine
                 now=now,
                 run_results=params.run_results,
                 run_words=params.run_words,
+                runs_listed=params.runs,
                 benefits=benefits,
                 counts=counts,
                 linked_canvases=linked_canvases,
@@ -240,6 +247,7 @@ def _listed(database: sqlite3.Connection, params: RoutineListParams) -> list[rou
             else routines.list_routines(database)
         )
         if r is not None
+        and (params.routine_id is None or r.id == params.routine_id)
         and (params.teammate_id is None or r.teammate_id == params.teammate_id)
         and not database.execute(
             "SELECT 1 FROM open_item_checks WHERE routine_id=?", (r.id,)

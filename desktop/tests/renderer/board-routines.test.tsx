@@ -28,6 +28,7 @@ const routine = (id: string, name: string, extra: Partial<Routine> = {}): Routin
   next: new Date(NOW + 86_400_000).toISOString(),
   running: false,
   hasRuns: true,
+  runsLeftOut: false,
   runs: [
     { at: new Date(NOW - 86_400_000).toISOString(), status: "ran" },
     { at: new Date(NOW - 2 * 86_400_000).toISOString(), status: "ran" },

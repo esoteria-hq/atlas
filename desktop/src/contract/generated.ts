@@ -14980,6 +14980,11 @@ export interface RoutineView {
   skipped?: SkippedOccurrence[];
   runs?: TaskView[];
   /**
+   * `runs` isn't all of the routine's latest runs, as a list asked for it: they come with
+   * routine.list and its `routine_id`.
+   */
+  runs_left_out?: boolean;
+  /**
    * The document each of its runs wrote, by the run's task id: a brief's, which its Open the result
    * opens (a brief is a document, never a card on Approvals).
    */
@@ -15011,6 +15016,8 @@ export interface RoutineFixResult {
 
 export type RoutineRunWordsShown = "whole" | "start";
 
+export type RoutineRunsListed = "all" | "newest";
+
 export interface RoutineListParams {
   include_deleted?: boolean;
   /**
@@ -15020,7 +15027,14 @@ export interface RoutineListParams {
   run_results?: boolean;
   /** A desktop that doesn't ask reads each run's words whole. */
   run_words?: RoutineRunWordsShown;
+  /**
+   * `newest` lists each routine's newest run and any still going, marking `runs_left_out`; a
+   * desktop that doesn't ask, as 0.1.22 doesn't, reads them all.
+   */
+  runs?: RoutineRunsListed;
   teammate_id?: string | null;
+  /** Only this routine, as it opens. */
+  routine_id?: string | null;
 }
 
 /** One run of a routine, whose words its row reads whole when it opens. */

@@ -191,6 +191,9 @@ export interface Routine {
   hasRuns: boolean;
   /** This week's runs, newest first. */
   runs: Run[];
+  /** `runs` lists only its newest run and any still going, with the times it was skipped; the rest
+   * are read as it opens (`useRoutineRuns`). */
+  runsLeftOut: boolean;
   /** What its drafts that went out this month put in play, one figure per book and currency
    * (the engine's count: each deal once), largest first; empty or missing for a routine whose
    * work is Answer (a brief, a summary). */
@@ -320,8 +323,11 @@ export type RunAnswer =
   | { nothing: string; connect?: string | null };
 
 export interface RoutinesApi {
-  /** The user's routines and the built-in ones, with this week's runs. */
+  /** The user's routines and the built-in ones, with this week's runs, or each one's newest
+   * (`Routine.runsLeftOut`). */
   routines(): Promise<RoutinesRead>;
+  /** All of one routine's latest runs, newest first; absent where the list carries them. */
+  routineRuns?(routineId: string): Promise<Run[]>;
   /** What one run said, whole, as its row says it once open: a run whose listed words are only
    * their start (`Run.cut`); absent where every run's words come whole. */
   runWords?(routineId: string, taskId: string): Promise<string>;
@@ -374,6 +380,8 @@ const landing = (runs: readonly { status: string }[]): boolean =>
 
 const RECHECK_MS = 5 * 60_000;
 const RUNNING_RECHECK_MS = 4_000;
+const recheck = (runs: readonly { status: string }[] | undefined): number | false =>
+  !runs ? false : landing(runs) ? RUNNING_RECHECK_MS : RECHECK_MS;
 
 /** The routines, read again while the page is open (more often while a run the user started is
  * going), or only when an engine that follows them says they changed. */
@@ -388,13 +396,31 @@ export const routinesQuery = (sources: Pick<RoutinesApi, "routines">) =>
     ...followed(
       "routines",
       ({ state }: Query<RoutinesRead, Error, RoutinesRead, typeof ROUTINES_KEY>) =>
-        !state.data
-          ? false
-          : state.data.routines.some((r) => landing(r.runs))
-            ? RUNNING_RECHECK_MS
-            : RECHECK_MS,
+        recheck(state.data?.routines.flatMap((r) => r.runs)),
     ),
   });
+
+/** An open routine's runs, the ones its list left out read once it opens and again whenever the
+ * routines are; until they come, the runs it was listed with, which stay as listed. */
+export function useRoutineRuns(r: Routine | undefined) {
+  const { routineRuns } = useRoutinesApi();
+  const queryFn = r?.runsLeftOut && routineRuns ? () => routineRuns(r.id) : skipToken;
+  const asks = queryFn !== skipToken;
+  const read = useQuery({
+    queryKey: [...ROUTINES_KEY, "runs", r?.id],
+    queryFn,
+    ...followed("routines", ({ state }: Query<Run[]>) => recheck(state.data)),
+  });
+  const listed = r?.runs ?? [];
+  const ids = new Set(listed.map((run) => run.refs?.taskId));
+  const older = asks ? (read.data ?? []).filter((run) => !ids.has(run.refs?.taskId)) : [];
+  return {
+    runs: [...listed, ...older].sort((a, b) => b.at.localeCompare(a.at)),
+    reading: asks && read.isPending,
+    failed: asks && read.isLoadingError,
+    retry: () => void read.refetch(),
+  };
+}
 
 /** A run's whole words once its row is `open`, for a row whose words came cut
  * (`RoutinesApi.runWords`), else the words it has; `reading` while the rest is on its way. */

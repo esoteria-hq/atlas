@@ -20,6 +20,7 @@ const routine = (r: Partial<Routine> & Pick<Routine, "id" | "name" | "does" | "c
   next: null,
   running: false,
   hasRuns: true,
+  runsLeftOut: false,
   runs: [],
   ...r,
 });
@@ -124,6 +125,7 @@ let routines: Routine[] = [
     does: "Keeps what was promised in a meeting, by you and to you, on the write-up and your brief.",
     cadence: "after meetings",
     hasRuns: false,
+    runsLeftOut: false,
   }),
 ];
 

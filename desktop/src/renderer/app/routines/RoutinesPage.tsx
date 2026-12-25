@@ -10,6 +10,7 @@ import {
   type RoutineTemplate,
   ROUTINES_KEY,
   type RoutinesRead,
+  useRoutineRuns,
   useRoutines,
   useRoutineSuggestions,
   useRoutineTemplates,
@@ -392,6 +393,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
   const { open, setOpen, asking, setAsking, switches } = page;
   const close = () => setOpen(null);
   const runsOf = open?.what === "runs" ? page.rows?.find((r) => r.id === open.id) : undefined;
+  const history = useRoutineRuns(runsOf);
   const runsTrigger = runsOf?.schedule?.trigger ?? null;
   return (
     <>
@@ -399,7 +401,8 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         <RoutineRuns
           key={runsOf.id}
           r={runsOf}
-          rows={runRows(runsOf, page.now, page.zone)}
+          rows={runRows({ ...runsOf, runs: history.runs }, page.now, page.zone)}
+          older={history}
           unread={runsUnread}
           next={page.next(runsOf)}
           onClose={close}
