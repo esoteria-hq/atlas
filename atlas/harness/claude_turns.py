@@ -411,7 +411,7 @@ class _Turn:
         )
         if not settled:
             return False
-        handle.model = self._model
+        handle.model, handle.last_call = self._model, self._usage.get(self._message_id or "")
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return warm_chat_sessions.park_warm_session(self._run, handle, after)
 

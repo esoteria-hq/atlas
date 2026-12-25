@@ -327,3 +327,70 @@ def test_pool_enforces_lru_cap_sweep_idle_and_aclose() -> None:
         assert c1.closed and s2.closed and c3.closed
 
     asyncio.run(run())
+
+
+def _awake(pool: WarmChatPool, clock: _Clock, seconds: int) -> None:
+    for _ in range(seconds // 60):
+        clock.advance(60.0)
+        pool.sweep_idle()
+
+
+def test_only_the_last_two_long_chats_are_kept_past_five_minutes_and_none_past_the_hour() -> None:
+    async def run() -> None:
+        clock = _Clock(datetime(2026, 12, 17, 10, 0, tzinfo=UTC))
+        one_offs = OneOffTasks()
+        pool = WarmChatPool(one_offs=one_offs, clock=clock)
+        before: list[JsonObject] = [{"type": "message", "role": "user", "content": "Hi"}]
+        now = [*before, {"type": "message", "role": "user", "content": "Back"}]
+        clients: dict[str, _FakeClaudeClient] = {}
+        for name in ("short", "long-1", "long-2", "long-3"):
+            entry, clients[name] = _warm_claude(before)
+            entry.long_chat = name != "short"
+            pool.park(name, entry)
+            clock.advance(1.0)
+
+        _awake(pool, clock, 360)
+        await asyncio.sleep(0)
+        assert [name for name, client in clients.items() if client.closed] == ["short", "long-1"]
+
+        _awake(pool, clock, 2700)
+        taken = pool.take_claude("long-2", _claude_key(), now)
+        assert taken is not None and taken[1] == now[1:]
+        assert pool.take_claude("long-3", _claude_key(instructions="b"), now) is None, (
+            "a long chat whose instructions changed starts afresh, as any other"
+        )
+
+        pool.park("long-2", taken[0])
+        _awake(pool, clock, 3360)
+        assert pool.active_count() == 0
+        await pool.aclose()
+        await one_offs.aclose()
+        assert all(client.closed for client in clients.values())
+
+    asyncio.run(run())
+
+
+def test_a_long_chat_is_not_kept_past_five_minutes_once_the_computer_slept() -> None:
+    async def run() -> None:
+        clock = _Clock(datetime(2026, 12, 17, 10, 0, tzinfo=UTC))
+        one_offs = OneOffTasks()
+        pool = WarmChatPool(one_offs=one_offs, clock=clock)
+        before: list[JsonObject] = [{"type": "message", "role": "user", "content": "Hi"}]
+        now = [*before, {"type": "message", "role": "user", "content": "Back"}]
+
+        long_sleep, _ = _warm_claude(before)
+        long_sleep.long_chat = True
+        pool.park("s", long_sleep)
+        clock.advance(1800.0)
+        assert pool.take_claude("s", _claude_key(), now) is None, "before any sweep after waking"
+
+        short_sleep, _ = _warm_claude(before)
+        short_sleep.long_chat = True
+        pool.park("s", short_sleep)
+        clock.advance(200.0)
+        _awake(pool, clock, 120)
+        assert pool.active_count() == 0, "its connection may have died in the sleep"
+        await pool.aclose()
+        await one_offs.aclose()
+
+    asyncio.run(run())

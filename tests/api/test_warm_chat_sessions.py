@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from claude_agent_sdk import ClaudeSDKError
 
+from atlas.harness import warm_chat_sessions
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.codex_turns import ON_AN_API_KEY
 from atlas.store.db import connect
@@ -98,6 +101,39 @@ def test_claude_chat_falls_back_to_cold_session_after_idle_ttl_expiry(
     later = fake_claude.sessions[1].prompt
     assert "Who is Dana?" in later and ANSWER in later and "OK, what now?" in later
     assert '<atlas_called tool="SearchRolodex">' in later
+
+
+@pytest.mark.parametrize(
+    ("chat_mode", "long_from", "sessions"),
+    [("direct", 1500, 1), ("direct", 1501, 2), (None, 1500, 2)],
+    ids=["a long chat", "a short chat", "a chat that answers through SendToUser"],
+)
+def test_only_a_long_chat_goes_on_in_the_same_claude_session_after_half_an_hour(
+    rpc: Rpc,
+    fake_claude: FakeClaude,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    chat_mode: str | None,
+    long_from: int,
+    sessions: int,
+) -> None:
+    monkeypatch.setattr(warm_chat_sessions, "LONG_CHAT_TOKENS", long_from)
+    monkeypatch.setattr(warm_chat_sessions, "SLEPT_AFTER_SECONDS", 3600.0)
+    for words, call_id in ((ANSWER, "toolu_send_1"), ("Then add her.", "toolu_send_2")):
+        fake_claude.turn(
+            ClaudeStep(words if chat_mode == "direct" else _claude_said(words, call_id))
+        )
+    session = rpc.call("session.create", {"chat_mode": chat_mode})["session_id"]
+
+    rpc.submit(session, "Who is Dana?")
+    clock.now += timedelta(minutes=30)
+    events = rpc.submit(session, "OK, what now?")
+
+    assert "Then add her." in json.dumps(events)
+    assert len(fake_claude.sessions) == sessions
+    last = fake_claude.sessions[-1].prompt
+    assert "OK, what now?" in last
+    assert ("The chat so far" in last) == (sessions == 2)
 
 
 def test_claude_chat_retries_cold_when_warm_client_dies_before_next_turn(
