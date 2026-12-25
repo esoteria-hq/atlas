@@ -443,30 +443,29 @@ def _is_plain_file(path: str) -> bool:
         return False
 
 
-def _iter_source_files(
-    root: Path, base: Path, glob_filter: str | None, *, languages_only: bool = False
-) -> list[tuple[Path, str]]:
+def _iter_source_files(root: Path, base: Path, glob_filter: str | None) -> list[tuple[Path, str]]:
     if base.is_file():
         rel = base.relative_to(root).as_posix()
         return [] if (glob_filter and not _glob_matches(rel, glob_filter)) else [(base, rel)]
     found: list[tuple[Path, str]] = []
     for dirpath, dirnames, filenames in os.walk(base):
         # A folder can be swapped for a link after its parent was listed.
-        if os.path.realpath(dirpath) != dirpath:
-            dirnames.clear()
-            continue
-        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
+        in_place = os.path.realpath(dirpath) == dirpath
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in _SKIP_DIRS
+            and (in_place or (Path(dirpath) / d).resolve(strict=False).is_relative_to(root))
+        )
         folder = Path(dirpath).relative_to(root).as_posix()
         prefix = "" if folder == "." else f"{folder}/"
         for filename in sorted(filenames):
             path, rel = os.path.join(dirpath, filename), prefix + filename
-            if not _is_plain_file(path):
+            if not (in_place and _is_plain_file(path)):
                 candidate = Path(path).resolve(strict=False)
                 if not candidate.is_relative_to(root) or not candidate.is_file():
                     continue
                 path, rel = str(candidate), candidate.relative_to(root).as_posix()
-            if languages_only and _language_for(rel) is None:
-                continue
             if glob_filter and not _glob_matches(rel, glob_filter):
                 continue
             found.append((Path(path), rel))
@@ -535,9 +534,12 @@ def find_symbols(
     q_lower = query.lower()
     scored: list[tuple[int, int, str, int, SymbolInfo]] = []
     parts = searchable_parts(query)
-    for file_path, rel in _iter_source_files(root, target, glob_filter, languages_only=True):
-        source = _read_source(file_path, max_bytes=_MAX_SCAN_BYTES)
-        if source is None or not could_define(source, parts, python=_language_for(rel) == "python"):
+    for file_path, rel in _iter_source_files(root, target, glob_filter):
+        if (
+            (language := _language_for(rel)) is None
+            or (source := _read_source(file_path, max_bytes=_MAX_SCAN_BYTES)) is None
+            or not could_define(source, parts, python=language == "python")
+        ):
             continue
         scored.extend(
             (rank, len(sym.name), sym.path, sym.line, sym)

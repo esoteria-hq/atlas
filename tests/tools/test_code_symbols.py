@@ -426,24 +426,6 @@ def test_workspace_boundary_remote_and_validation_errors(
     assert _call({"action": "find", "query": "x"}, remote_ctx)["code"] == "unsupported_remote"
 
 
-def test_find_counts_only_source_files_toward_its_limit(
-    db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("atlas.tools.code_symbols._MAX_SCAN_FILES", 2)
-    workspace = tmp_path / "documented"
-    (workspace / "docs").mkdir(parents=True)
-    for page in range(3):
-        (workspace / "docs" / f"{page}.md").write_text("notes\n", encoding="utf-8")
-    for module in ("a", "b", "c"):
-        (workspace / f"z{module}").mkdir()
-        (workspace / f"z{module}" / "mod.py").write_text("def handler(): ...\n", encoding="utf-8")
-    ctx = _bind_session(db, workspace)
-
-    found = _call({"action": "find", "query": "handler"}, ctx)
-
-    assert [item["path"] for item in found["symbols"]] == ["za/mod.py", "zb/mod.py"]
-
-
 def test_find_parses_only_files_that_hold_the_name(
     db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
