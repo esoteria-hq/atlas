@@ -189,5 +189,6 @@ def test_looking_for_a_page_to_write_reads_no_pages_top_block_again(
 
     monkeypatch.setattr(rolodex_top_block, "top_fields", counted)
 
-    assert rolodex_overviews._next_waiting(0.0) == SAM
+    waiting = rolodex_overviews._next_waiting(0.0)  # pyright: ignore[reportPrivateUsage] - counts what one look reads
+    assert waiting == SAM
     assert reads == []
