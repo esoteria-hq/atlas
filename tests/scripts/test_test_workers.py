@@ -41,6 +41,11 @@ def test_a_run_that_picks_tests_stays_in_one_process() -> None:
     assert asked("tests/api/test_slow.py", "-n", "4") == 1
 
 
+def test_plugins_turned_off_leave_a_run_split_unless_the_plugin_is_what_splits_it() -> None:
+    assert asked("tests/api/test_slow.py", "-p", "no:cacheprovider") == MOST
+    assert asked("tests/api/test_slow.py", "-p", "no:xdist") == 1
+
+
 def test_a_part_of_a_dealt_run_starts_no_processes_of_its_own(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
