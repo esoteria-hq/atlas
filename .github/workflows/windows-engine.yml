@@ -185,7 +185,7 @@ jobs:
           tests/tools/test_own_work_engine_folders.py
           tests/tools/test_video_parts.py
           '@ -split '\s+' | Where-Object { $_ })
-          $selected = @(uv run python -c "import sys; from pathlib import Path; sys.path.insert(0, 'scripts'); from shard_parts import deal, recorded; i, n = map(int, sys.argv[1].split('/')); files = sorted(p.as_posix() for t in sys.argv[2:] for p in (Path(t).rglob('test_*.py') if Path(t).is_dir() else [Path(t)])); print(chr(10).join(deal(files, recorded(), n)[i - 1]))" "${{ matrix.shard }}/${{ matrix.shards }}" @targets)
+          $selected = @(uv run python -c "import sys; from pathlib import Path; sys.path.insert(0, 'scripts'); from shard_parts import deal, recorded; i, n = map(int, sys.argv[1].split('/')); files = sorted(p.as_posix() for t in sys.argv[2:] for p in (Path(t).rglob('test_*.py') if Path(t).is_dir() else [Path(t)])); print(chr(10).join(sorted(deal(files, recorded(), n)[i - 1])))" "${{ matrix.shard }}/${{ matrix.shards }}" @targets)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run pytest -n logical --dist worksteal -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest" @selected `
             --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes `
