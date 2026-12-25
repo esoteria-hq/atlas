@@ -11,6 +11,7 @@ import pytest
 
 from atlas.harness import compressed_http, kept_connections
 from atlas.harness.compressed_http import llm_http_client
+from atlas.harness.model_call_limits import READ_OUT_SECONDS, READ_OUT_TRIES
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
 from atlas.store.sessions import Message
 from tests.fakes.fake_model_line import ModelLine, model_line
@@ -77,6 +78,34 @@ async def test_an_answer_whose_end_never_comes_is_given_and_its_connection_close
         await _answers(transport, 2)
 
         assert line.calls == [1, 2]
+
+
+async def test_a_connection_that_breaks_after_the_answer_does_not_fail_it() -> None:
+    async with model_line(holds_the_end=True) as line:
+        transport = _transport(line)
+        parts = transport.stream(_request())
+        replies: list[str] = []
+        async for part in parts:
+            if isinstance(part, ModelReply):
+                replies.append(part.text)
+                line.lines[0].transport.abort()
+
+        assert replies == [ANSWER]
+        line.ended.set()
+        await _answers(transport)
+        assert line.calls == [1, 2]
+
+
+async def test_a_server_that_always_keeps_the_end_back_stops_being_waited_for() -> None:
+    async with model_line(holds_the_end=True) as line:
+        transport = _transport(line)
+        await _answers(transport, READ_OUT_TRIES)
+
+        began = time.monotonic()
+        await _answers(transport, 10)
+
+        assert time.monotonic() - began < 10 * READ_OUT_SECONDS
+        assert len(line.calls) == len(set(line.calls)) == READ_OUT_TRIES + 10
 
 
 async def test_the_answer_comes_before_the_wait_for_its_end() -> None:

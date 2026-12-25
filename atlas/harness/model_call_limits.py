@@ -3,7 +3,8 @@ silent (before the model begins answering, after, and while it thinks without a 
 wait a refusing API asked for."""
 
 import asyncio
-import contextlib
+import logging
+from collections import Counter
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -23,9 +24,13 @@ from openai.types.responses import (
 
 from atlas.config import ExecutionPolicy
 
-# How long a finished answer's connection waits for the end of the body, which comes with the answer
-# or just after it.
+logger = logging.getLogger(__name__)
+
+# How long a finished answer waits for the end of its body, which comes with the answer or just
+# after it. A server that keeps it back this many times in a row isn't waited for again.
 READ_OUT_SECONDS = 0.1
+READ_OUT_TRIES = 5
+_kept_back: Counter[str] = Counter()
 
 FIRST_TOKEN = (ResponseTextDeltaEvent, ResponseOutputItemAddedEvent)
 
@@ -141,13 +146,21 @@ class _Heard(httpx2.AsyncByteStream):
             self._heard()
             yield chunk
 
-    async def read_out(self) -> None:
+    async def read_out(self, server: str) -> None:
         """Read what follows a finished answer, unparsed: a connection closed before the end of
         its response can't take the next call. Nothing here can change or fail the answer."""
-        with contextlib.suppress(Exception):
+        if _kept_back[server] >= READ_OUT_TRIES:
+            return
+        try:
             async with asyncio.timeout(READ_OUT_SECONDS):
                 async for _ in self._chunks:
                     pass
+        except TimeoutError:
+            _kept_back[server] += 1
+        except Exception as error:  # noqa: BLE001 - the answer is already given
+            logger.debug("a finished answer's connection broke before its end: %s", error)
+        else:
+            del _kept_back[server]
 
     async def aclose(self) -> None:
         await self._stream.aclose()
@@ -186,7 +199,7 @@ async def watched(
     finally:
         try:
             if body is not None and isinstance(event, ResponseCompletedEvent):
-                await body.read_out()
+                await body.read_out(response.url.netloc.decode())
         finally:
             await close_stream(events)
 
