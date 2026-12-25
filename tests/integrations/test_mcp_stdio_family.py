@@ -15,7 +15,7 @@ import pytest
 from atlas import paths
 from atlas.integrations import mcp_stdio
 from atlas.integrations.errors import ProviderError
-from tests.waits import until
+from tests.waits import quiet_for, until
 
 # `npx` stands as a launcher in front of the server; this one passes no signal on, and may leave
 # first. The server stays after its input closes, as one with an open timer or database pool does.
@@ -136,7 +136,7 @@ def test_none_is_left_after_a_cancelled_call(
         await asyncio.to_thread(until, servers.running)
         for _ in range(times):
             calling.cancel()
-            await asyncio.wait([calling], timeout=0.1)
+            await asyncio.to_thread(quiet_for, 0.1, calling.done)
         with pytest.raises(asyncio.CancelledError):
             await calling
 
