@@ -467,6 +467,43 @@ it("says so when a routine's earlier runs couldn't be read, and reads them on Tr
   expect(sheet.queryByRole("alert")).toBeNull();
 });
 
+it("a routine opened again says when the runs it kept are behind, and when they can't be read", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  const first = await openWatch(user);
+  expect(await within(first.runs).findByText("Initech registered.")).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  const list = engine.handlers["routine.list"];
+  let refuseRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id)
+      refuseRuns = () => exchange.refuse({ code: -32000, message: "Engine busy" });
+    else list(params, exchange);
+  };
+  watchWith(engine, { fifth: "Umbrella registered.", fourth: "Stark registered.", ...THREE_RUNS });
+  engine.pages.changed(["routines"]);
+  await screen.findByText(/Umbrella registered/);
+  const { sheet, runs } = await openWatch(user);
+  expect(runs).toHaveTextContent("Umbrella registered.");
+  expect(runs).not.toHaveTextContent("Stark");
+  expect(sheet.getByRole("status")).toHaveTextContent("Reading its earlier runs.");
+
+  refuseRuns();
+  expect(await sheet.findByRole("alert")).toHaveTextContent(
+    "Atlas couldn't read its earlier runs.",
+  );
+  expect(sheet.queryByRole("status")).toBeNull();
+
+  engine.handlers["routine.list"] = list;
+  await user.click(sheet.getByRole("button", { name: "Try again" }));
+  expect(await within(runs).findByText("Stark registered.")).toBeVisible();
+  expect(sheet.queryByRole("alert")).toBeNull();
+});
+
 it("an engine from before lists every run, so an opened routine asks for no more", async () => {
   const engine = new FakeEngine();
   olderEngine(engine);

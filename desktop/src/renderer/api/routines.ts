@@ -400,6 +400,17 @@ export const routinesQuery = (sources: Pick<RoutinesApi, "routines">) =>
     ),
   });
 
+/** Whether a routine's runs, kept since it was last open, are older than its list, which names its
+ * newest run and every one still going. */
+function behind(kept: readonly Run[], listed: readonly Run[]): boolean {
+  const lacks = (runs: readonly Run[], run: Run) =>
+    !runs.some((other) => other.refs?.taskId === run.refs?.taskId);
+  return (
+    listed.some((run) => run.status !== "skipped" && lacks(kept, run)) ||
+    kept.some((run) => run.status === "running" && lacks(listed, run))
+  );
+}
+
 /** An open routine's runs, the ones its list left out read once it opens and again whenever the
  * routines are; until they come, the runs it was listed with, which stay as listed. */
 export function useRoutineRuns(r: Routine | undefined) {
@@ -415,14 +426,16 @@ export function useRoutineRuns(r: Routine | undefined) {
   const ids = new Set(listed.map((run) => run.refs?.taskId));
   const older = asks ? (read.data ?? []).filter((run) => !ids.has(run.refs?.taskId)) : [];
   const newest = listed.findIndex((run) => run.status !== "skipped");
+  const reading =
+    asks && (!read.data ? read.isPending : read.isFetching && behind(read.data, listed));
   return {
     // A time it was skipped shows in its place among the runs, so an older one waits for them.
     runs:
       asks && !read.data
         ? listed.filter((run, at) => run.status !== "skipped" || at < newest)
         : [...listed, ...older].sort((a, b) => b.at.localeCompare(a.at)),
-    reading: asks && read.isPending,
-    failed: asks && read.isLoadingError,
+    reading,
+    failed: asks && read.isError && !reading,
     retry: () => void read.refetch(),
   };
 }
