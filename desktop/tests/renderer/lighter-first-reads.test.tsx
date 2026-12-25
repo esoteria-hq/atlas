@@ -393,6 +393,43 @@ it("a routine lists its newest run, and once open reads and draws the earlier on
   expect(sheet.queryByRole("status")).toBeNull();
 });
 
+it("the times a routine was skipped wait for the runs between them", async () => {
+  const engine = new FakeEngine();
+  watchWith(engine, THREE_RUNS);
+  const watch = engine.routines.get("watch");
+  if (!watch) throw new Error("No watch");
+  const now = Date.now() / 1000;
+  const skip = (hours: number) => ({ at: now - 60 - hours * 3600, reason: `Skipped ${hours} h.` });
+  engine.routines.set("watch", { ...watch, skipped: [skip(-0.01), skip(0.5), skip(1.5)] });
+  const list = engine.handlers["routine.list"];
+  let answerRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id) answerRuns = () => list(params, exchange);
+    else list(params, exchange);
+  };
+  const { user } = await openMainWindow({ engine });
+  const { sheet, runs } = await openWatch(user);
+
+  const said = () =>
+    within(runs)
+      .getAllByText(/registered|Skipped .* h/)
+      .map((line) => line.textContent);
+  expect(said()).toEqual(["Skipped -0.01 h.", "Wingtip registered."]);
+  expect(sheet.getByText("3 skipped runs")).toBeVisible();
+
+  answerRuns();
+  await waitFor(() =>
+    expect(said()).toEqual([
+      "Skipped -0.01 h.",
+      "Wingtip registered.",
+      "Skipped 0.5 h.",
+      "Hooli registered.",
+      "Skipped 1.5 h.",
+      "Initech registered.",
+    ]),
+  );
+});
+
 it("an open routine shows an earlier run's change once the engine names the routines", async () => {
   const engine = new FakeEngine();
   engine.pages.follows = ["routines"];

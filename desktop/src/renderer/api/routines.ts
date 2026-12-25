@@ -414,8 +414,13 @@ export function useRoutineRuns(r: Routine | undefined) {
   const listed = r?.runs ?? [];
   const ids = new Set(listed.map((run) => run.refs?.taskId));
   const older = asks ? (read.data ?? []).filter((run) => !ids.has(run.refs?.taskId)) : [];
+  const newest = listed.findIndex((run) => run.status !== "skipped");
   return {
-    runs: [...listed, ...older].sort((a, b) => b.at.localeCompare(a.at)),
+    // A time it was skipped shows in its place among the runs, so an older one waits for them.
+    runs:
+      asks && !read.data
+        ? listed.filter((run, at) => run.status !== "skipped" || at < newest)
+        : [...listed, ...older].sort((a, b) => b.at.localeCompare(a.at)),
     reading: asks && read.isPending,
     failed: asks && read.isLoadingError,
     retry: () => void read.refetch(),
