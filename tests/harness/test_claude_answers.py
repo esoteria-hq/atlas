@@ -1,7 +1,10 @@
 """The words Claude is still writing when a step starts (`claude_answers.AnswerStream`)."""
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+
+from claude_agent_sdk import Message
+from claude_agent_sdk.types import StreamEvent
 
 from atlas.harness.claude_answers import AnswerStream
 from atlas.harness.claude_sends import Words
@@ -30,3 +33,23 @@ def test_words_being_written_when_a_step_starts_show_below_it_where_they_are_kep
         MessageDelta("Sam"),
         MessageRetract("And Sam"),
     ]
+
+
+def test_thinking_and_a_tools_input_never_show_as_the_answer() -> None:
+    deltas = [
+        {"type": "thinking_delta", "thinking": "Private."},
+        {"type": "signature_delta", "signature": "c2ln"},
+        {"type": "input_json_delta", "partial_json": '{"name": "Sam"}'},
+        {"type": "text_delta", "text": "Hello."},
+    ]
+
+    async def session() -> AsyncIterator[Message]:
+        for delta in deltas:
+            yield StreamEvent(
+                "event-1", "session-1", {"type": "content_block_delta", "delta": delta}
+            )
+
+    async def heard() -> list[Message | Words]:
+        return [message async for message in AnswerStream().heard(session())]
+
+    assert asyncio.run(heard()) == [Words(MessageDelta("Hello."))]
