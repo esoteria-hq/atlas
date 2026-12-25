@@ -110,7 +110,7 @@ def test_last_settled_at_returns_timestamp_of_settled_card() -> None:
     "marked_since",
     [
         {"reason": "Another reason."},
-        {"fix": "take_over"},
+        "UPDATE stuck_cards SET fix='take_over'",
         {"connector": "microsoft"},
         {"by": "helper"},
         {"said": True},
