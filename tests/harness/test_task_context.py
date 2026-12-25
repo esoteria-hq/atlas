@@ -634,3 +634,67 @@ def test_task_note_delta_omits_unchanged_standing_purpose_and_dismissed_cards(
     )
     assert "standing_purpose" not in _trusted_state(note3.trusted)
     assert len(cast(list[object], note3.task_state["dismissed_cards"])) == 2
+
+
+def test_task_note_emits_null_when_conditional_delta_field_clears_and_reemits_when_set_again(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.harness import task_note
+    from atlas.store import chat_areas
+    from atlas.store.sessions import Message, StoredNote
+
+    request = asked(database, "Track finance renewals")
+    chat_areas.choose(database, request.session_id, "finance")
+    context = _context(database, request)
+
+    def _run_note(history: list[Message]) -> task_note.ContextNote:
+        return task_note.task_note(
+            database,
+            request,
+            frozen_prompt="",
+            tools=[],
+            history=history,
+            skill_note="",
+            closing_request=None,
+            reminding=False,
+            as_of=context.clock(),
+            context=context,
+        )
+
+    note1 = _run_note([Message("user", "Turn 1")])
+    assert _trusted_state(note1.trusted)["work_area"]["area"] == "finance"
+
+    msg1 = Message(
+        "user",
+        "Turn 1",
+        notes=(StoredNote(evidence=note1.evidence_text(), trusted=note1.trusted),),
+    )
+    note2 = _run_note([msg1, Message("user", "Turn 2")])
+    assert "work_area" not in _trusted_state(note2.trusted)
+
+    chat_areas.choose(database, request.session_id, None)
+    msg2 = Message(
+        "user",
+        "Turn 2",
+        notes=(StoredNote(evidence=note2.evidence_text(), trusted=note2.trusted),),
+    )
+    note3 = _run_note([msg1, msg2, Message("user", "Turn 3")])
+    trusted3 = _trusted_state(note3.trusted)
+    assert "work_area" in trusted3 and trusted3["work_area"] is None
+
+    msg3 = Message(
+        "user",
+        "Turn 3",
+        notes=(StoredNote(evidence=note3.evidence_text(), trusted=note3.trusted),),
+    )
+    note4 = _run_note([msg1, msg2, msg3, Message("user", "Turn 4")])
+    assert "work_area" not in _trusted_state(note4.trusted)
+
+    chat_areas.choose(database, request.session_id, "finance")
+    msg4 = Message(
+        "user",
+        "Turn 4",
+        notes=(StoredNote(evidence=note4.evidence_text(), trusted=note4.trusted),),
+    )
+    note5 = _run_note([msg1, msg2, msg3, msg4, Message("user", "Turn 5")])
+    assert _trusted_state(note5.trusted)["work_area"]["area"] == "finance"
