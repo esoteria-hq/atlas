@@ -231,7 +231,19 @@ def skill_changes(skill_note: str, frozen_prompt: str, history: Sequence[Message
         parts.append(f"No longer available: {', '.join(gone)}")
     if stale:
         parts.append(RELOAD + ", ".join(stale))
-    return "\n".join(parts)
+    rendered = "\n".join(parts)
+    if rendered and _last_skill_changes(history[:-1]) == rendered:
+        return ""
+    return rendered
+
+
+def _last_skill_changes(history: Sequence[Message]) -> str | None:
+    for message in reversed(history):
+        for note in reversed(message.notes):
+            for block in reversed(context_of(note.evidence).split("\n\n")):
+                if block.startswith((SKILLS_CHANGED, RELOAD)):
+                    return block
+    return None
 
 
 def _changed_since_loaded(live: list[JsonObject], history: Sequence[Message]) -> list[str]:

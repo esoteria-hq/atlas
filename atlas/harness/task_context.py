@@ -176,8 +176,11 @@ def _apply_delta(
     if capability and capability != prior.capability_line:
         header_lines.append(capability)
     for key in _DELTA_KEYS:
-        if key in state and key in prior.values and _same_json(state[key], prior.values[key]):
-            del state[key]
+        if key in state:
+            if key in prior.values and _same_json(state[key], prior.values[key]):
+                del state[key]
+        elif key in prior.values and prior.values[key] is not None:
+            state[key] = None
     return TASK_CONTEXT_MARKER + "".join(f"{each}\n" for each in header_lines)
 
 
