@@ -149,6 +149,9 @@ def starts(source: str) -> list[tuple[int, str, str]]:
     """Each place in `source` that starts a task: its line, the enclosing function's qualified
     name (`<module>` outside one) and what it calls; or that imports one of those under another
     name (`create_task as begin`)."""
+    # Parsing a module that never says one of the names was nearly all of this check's time.
+    if not any(name in source for name in STARTS):
+        return []
     found: list[tuple[int, str, str]] = []
 
     def walk(node: ast.AST, scope: str, in_class: bool) -> None:

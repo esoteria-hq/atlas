@@ -4,7 +4,8 @@ allowance that allows no read, or says no why, fails."""
 
 from pathlib import Path
 
-from check_clock_reads import problems, reads
+import pytest
+from check_clock_reads import WORTH_READING, allowances, problems, reads
 
 
 def _engine(root: Path, rel: str, source: str) -> None:
@@ -108,3 +109,21 @@ def test_an_allowance_that_allows_no_read_or_says_no_why_fails(tmp_path: Path) -
         "atlas/api/brief_chat.py:4: `# real clock:` says no why: say what the read measures, a "
         "timeout, a duration, a log's timestamp or a cache's freshness",
     ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import time as clock\n",
+        "import time \\\n    as clock\n",
+        "from time import perf_counter_ns\n",
+        "import time\nat = time.monotonic()\n",
+        "def due(loop):\n    return loop.time()\n",
+        "def due(loop):\n    return loop. \\\n        time()\n",
+        "def due(loop, late):\n    loop.call_at(1, late)\n",
+        "x = 1  # real clock: nothing here reads one\n",
+    ],
+)
+def test_a_module_with_anything_to_report_is_never_passed_over(source: str) -> None:
+    assert reads(source) or allowances(source)
+    assert WORTH_READING.search(source)

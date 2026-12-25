@@ -22,6 +22,11 @@ MONOTONIC = {"monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns"}
 LOOP_MAKERS = {"get_running_loop", "get_event_loop", "new_event_loop"}
 TIMERS = {"call_later", "call_at"}
 ALLOWED = re.compile(r"#\s*real clock:\s*(?P<why>.*)$")
+# Everything `reads` and `allowances` look for has one of these in its text, so a module with none
+# has nothing to report and isn't parsed: parsing all of `atlas/` was nearly all of this check.
+WORTH_READING = re.compile(
+    "|".join(sorted(MONOTONIC | TIMERS)) + r"|real clock|\btime[\s\\]+as\b|\.[\s\\]*time\b"
+)
 
 FIX = (
     "pace or schedule engine work on the clock it is handed: read `clock()` (`Using.clock`, "
@@ -127,6 +132,8 @@ def problems(root: Path = ROOT) -> list[str]:
     for path in sorted((root / ENGINE).rglob("*.py")):
         relative = path.relative_to(root).as_posix()
         source = path.read_text()
+        if not WORTH_READING.search(source):
+            continue
         allowed = allowances(source)
         used: set[int] = set()
         for first, last, what in reads(source):
