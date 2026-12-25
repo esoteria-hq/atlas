@@ -15,6 +15,7 @@ from atlas.api import (
     chat_wakes,
     coding_job_cards,
     connect_cards,
+    custom_mcp,
     embedding_handlers,
     engine_stop,
     failed_yes_tries,
@@ -267,7 +268,7 @@ def _services(engine: Engine) -> list[Concern]:
         ),
         Concern("model_relay", needs=("database", "agent")),
         Concern("recording_processor", needs=("database",)),
-        Concern("custom_mcp", needs=("providers",), close=engine.hosted.close),
+        custom_mcp.concern(engine.hosted),
         Concern(
             ONE_OFF_TASKS,
             needs=("agent", "desk", "sessions", "recording_processor", "custom_mcp"),

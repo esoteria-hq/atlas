@@ -2,7 +2,7 @@
 so nothing it started outlives a time limit or the user's Stop. On Mac and Linux it is the process
 group the program leads. On Windows it is a Job Object that holds the program from its first
 instruction, caps each of its processes' memory, and goes with the engine if the engine dies
-holding it."""
+holding it, as a family on Mac and Linux does when asked (`Family.end_with_engine`)."""
 
 import asyncio
 import os
@@ -17,6 +17,7 @@ from atlas import paths
 
 _MB = 1024 * 1024
 _BACKGROUND_NICE = 10
+_GUARD = 'read -r _; sleep 1; kill -s TERM -- "-$1"; sleep 1; kill -s KILL -- "-$1"'
 
 
 class Family:
@@ -26,6 +27,21 @@ class Family:
     def __init__(self, leader: int, job: int | None) -> None:
         self.leader = leader
         self._job = job
+        self._guard: subprocess.Popen[bytes] | None = None
+
+    def end_with_engine(self) -> None:
+        """Have the family end soon after the engine does, however the engine ends. A Job Object
+        does it on Windows; on Mac and Linux a shell waits for the pipe only the engine holds to
+        close, then gives the family a second to leave, asks it to and kills it."""
+        if sys.platform != "win32":
+            self._guard = subprocess.Popen(
+                ["/bin/sh", "-c", _GUARD, "sh", str(self.leader)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=paths.program_environment(),
+                start_new_session=True,
+            )
 
     def terminate(self) -> None:
         """Ask every process of the family to exit (SIGTERM on POSIX, Job end on Windows)."""
@@ -44,6 +60,10 @@ class Family:
         else:
             with suppress(ProcessLookupError, PermissionError, OSError):
                 os.killpg(self.leader, signal.SIGKILL)
+            guard, self._guard = self._guard, None
+            if guard is not None:
+                guard.kill()
+                guard.communicate()
 
 
 @dataclass(frozen=True)
