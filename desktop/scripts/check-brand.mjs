@@ -220,6 +220,12 @@ const meaningUse = (token) =>
     `(?<![\\w-])(?:[a-z]+:)*(?:text|bg|border|ring|fill|stroke|outline|decoration|shadow|accent|caret|from|via|to|divide)-${token}(?:-soft|-line)?(?![\\w-])|dotlight-${token === "work" ? "working" : token}(?![\\w-])|var\\(--color-${token}(?:-soft|-line)?\\)`,
     "g",
   );
+const MEANING_RE = {
+  work: meaningUse("work"),
+  warn: meaningUse("warn"),
+  grow: new RegExp(meaningUse("grow").source),
+  save: new RegExp(meaningUse("save").source),
+};
 
 // Blur belongs to what floats over the page: a dialog's scrim (default 2px, stronger 8px for
 // full-app restart confirmation, plus reduce-transparency reset) and the picture viewer's.
@@ -303,25 +309,34 @@ function checkSource() {
       const at = `${file}:${i + 1}`;
       for (const m of line.matchAll(PALETTE))
         fail("retired", at, `Tailwind palette colour ${m[0]}`);
-      const colours = [
-        ...[...line.matchAll(HEX)].map((m) => hexOf(m[1])),
-        ...[...line.matchAll(RGB)].map((m) => rgbHex(m[1], m[2], m[3])),
-      ];
-      for (const hex of colours) {
-        if (BANNED.has(hex) && !COLOUR_AS_IS.has(file))
-          fail("retired", at, `#${hex} is a banned brand token`);
-        if (retired(hex) && !COLOUR_AS_IS.has(file) && !RETIRED_AS_IS.has(file))
-          fail("retired", at, `#${hex} is a retired hue`);
-        if (inRenderer && !BRAND.has(hex)) bump(counts.colour, file, at);
+      if (line.includes("#") || line.includes("rgb")) {
+        const colours = [
+          ...(line.includes("#") ? [...line.matchAll(HEX)].map((m) => hexOf(m[1])) : []),
+          ...(line.includes("rgb")
+            ? [...line.matchAll(RGB)].map((m) => rgbHex(m[1], m[2], m[3]))
+            : []),
+        ];
+        for (const hex of colours) {
+          if (BANNED.has(hex) && !COLOUR_AS_IS.has(file))
+            fail("retired", at, `#${hex} is a banned brand token`);
+          if (retired(hex) && !COLOUR_AS_IS.has(file) && !RETIRED_AS_IS.has(file))
+            fail("retired", at, `#${hex} is a retired hue`);
+          if (inRenderer && !BRAND.has(hex)) bump(counts.colour, file, at);
+        }
       }
       if (!inRenderer) return;
-      for (const token of ["work", "warn"])
-        for (let n = [...line.matchAll(meaningUse(token))].length; n > 0; n--)
+      for (const token of ["work", "warn"]) {
+        if (!line.includes(token)) continue;
+        for (let n = [...line.matchAll(MEANING_RE[token])].length; n > 0; n--)
           bump(counts[token], file, at);
-      for (const book of ["grow", "save"])
-        if (!MONEY.has(file) && (meaningUse(book).test(line) || BOOK_HEX[book].test(line)))
-          fail("meaning", at, `${book} colour where no money is drawn: use ink`);
-      for (let n = [...line.matchAll(GLASS)].length; n > 0; n--) bump(counts.glass, file, at);
+      }
+      if (!MONEY.has(file)) {
+        for (const book of ["grow", "save"])
+          if (MEANING_RE[book].test(line) || BOOK_HEX[book].test(line))
+            fail("meaning", at, `${book} colour where no money is drawn: use ink`);
+      }
+      if (line.includes("backdrop-"))
+        for (let n = [...line.matchAll(GLASS)].length; n > 0; n--) bump(counts.glass, file, at);
       if (/\.tsx?$/.test(file)) {
         if (EMDASH.test(line)) fail("words", at, "em dash");
         if (EMOJI.test(line)) bump(counts.words, file, at);
