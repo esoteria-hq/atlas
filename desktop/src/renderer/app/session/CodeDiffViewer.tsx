@@ -395,6 +395,22 @@ function DraftCommentCard({
   );
 }
 
+const BLOCK_LINES = 100;
+
+// Keeps every line in the page (Tab, screen readers), but lays out and paints only what is near
+// view. It clips to its own box, so the box is as wide as the widest line.
+const OUT_OF_VIEW_SKIPPED = "[content-visibility:auto] [overflow-clip-margin:8px]";
+
+const linesHeight = (count: number) => `calc(var(--text-faint) * 1.625 * ${count})`;
+
+/** A hunk's lines in blocks, so a long hunk is skipped piece by piece. */
+function blocksOf(lines: readonly DiffLine[]): DiffLine[][] {
+  const blocks: DiffLine[][] = [];
+  for (let at = 0; at < lines.length; at += BLOCK_LINES)
+    blocks.push(lines.slice(at, at + BLOCK_LINES));
+  return blocks;
+}
+
 function DiffHunkBlock({
   hunk,
   staged,
@@ -443,7 +459,11 @@ function DiffHunkBlock({
   };
 
   return (
-    <div data-diff-hunk={hunk.id} className="flex flex-col">
+    <div
+      data-diff-hunk={hunk.id}
+      className={cn(OUT_OF_VIEW_SKIPPED, "flex flex-col *:w-[100cqw]")}
+      style={{ containIntrinsicHeight: `auto calc(40px + ${linesHeight(hunk.lines.length)})` }}
+    >
       {hunk.header && (
         <div className="flex items-center gap-2 border-y border-hair bg-paper-2 px-2.5 py-1">
           <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink-3">
@@ -520,86 +540,96 @@ function DiffHunkBlock({
           onSave={(body) => onSaveNewComment(hunkTarget, body)}
         />
       )}
-      {hunk.lines.map((line) => {
-        const lineNum = line.newLine ?? line.oldLine;
-        const lineTarget: ComposerTarget = {
-          targetKey: line.id,
-          filePath: hunk.filePath,
-          hunkHeader: hunk.header,
-          lineNumber: lineNum,
-          lineKind: line.kind,
-          snippet: line.raw,
-        };
-        const lineDrafts = draftsByTarget.get(line.id) ?? [];
-        const interactive = line.kind !== "meta";
-        return (
-          <div key={line.id} data-diff-line={line.id} className="flex flex-col">
-            <div
-              className={cn(
-                "group/line flex items-stretch font-mono text-faint leading-relaxed hover:bg-paper-2",
-                line.kind === "add" && "bg-done/[0.06]",
-                line.kind === "del" && "bg-paper-3/60",
-              )}
-            >
-              <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
-                {line.oldLine ?? ""}
-              </span>
-              <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
-                {line.newLine ?? ""}
-              </span>
-              {interactive ? (
-                <button
-                  type="button"
-                  data-raw="chip"
-                  aria-label={`Comment on line ${lineNum ?? ""}`}
-                  title="Add inline review comment"
-                  onClick={() => onOpenComposer(lineTarget)}
-                  className="flex w-5 flex-none items-center justify-center text-ink-3 opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-ink focus-visible:opacity-100"
+      {blocksOf(hunk.lines).map((lines) => (
+        <div
+          key={lines[0]?.id}
+          className={cn(OUT_OF_VIEW_SKIPPED, "flex w-full! flex-col *:w-[100cqw]")}
+          style={{ containIntrinsicHeight: `auto ${linesHeight(lines.length)}` }}
+        >
+          {lines.map((line) => {
+            const lineNum = line.newLine ?? line.oldLine;
+            const lineTarget: ComposerTarget = {
+              targetKey: line.id,
+              filePath: hunk.filePath,
+              hunkHeader: hunk.header,
+              lineNumber: lineNum,
+              lineKind: line.kind,
+              snippet: line.raw,
+            };
+            const lineDrafts = draftsByTarget.get(line.id) ?? [];
+            const interactive = line.kind !== "meta";
+            return (
+              <div key={line.id} data-diff-line={line.id} className="flex flex-col">
+                <div
+                  className={cn(
+                    "group/line flex items-stretch font-mono text-faint leading-relaxed hover:bg-paper-2",
+                    line.kind === "add" && "bg-done/[0.06]",
+                    line.kind === "del" && "bg-paper-3/60",
+                  )}
                 >
-                  +
-                </button>
-              ) : (
-                <span className="w-5 flex-none" aria-hidden="true" />
-              )}
-              {interactive ? (
-                <button
-                  type="button"
-                  data-raw="row"
-                  onClick={() => onOpenComposer(lineTarget)}
-                  className="min-w-0 flex-1 whitespace-pre px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                >
-                  <span className={lineTone(line.kind)}>{line.raw || " "}</span>
-                </button>
-              ) : (
-                <span className={cn("min-w-0 flex-1 whitespace-pre px-1.5", lineTone(line.kind))}>
-                  {line.raw || " "}
-                </span>
-              )}
-            </div>
-            {lineDrafts.map((draft) => (
-              <DraftCommentCard
-                key={draft.id}
-                draft={draft}
-                editing={editingId === draft.id}
-                onStartEdit={() => onStartEdit(draft.id)}
-                onCancelEdit={onCancelEdit}
-                onSaveEdit={(body) => {
-                  onUpdateDraft(draft.id, body);
-                  onCancelEdit();
-                }}
-                onDelete={() => onDeleteDraft(draft.id)}
-              />
-            ))}
-            {composer?.targetKey === line.id && (
-              <InlineCommentComposer
-                label={`Comment on ${hunk.filePath}${lineNum !== null ? `:${lineNum}` : ""}`}
-                onCancel={onCloseComposer}
-                onSave={(body) => onSaveNewComment(lineTarget, body)}
-              />
-            )}
-          </div>
-        );
-      })}
+                  <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
+                    {line.oldLine ?? ""}
+                  </span>
+                  <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
+                    {line.newLine ?? ""}
+                  </span>
+                  {interactive ? (
+                    <button
+                      type="button"
+                      data-raw="chip"
+                      aria-label={`Comment on line ${lineNum ?? ""}`}
+                      title="Add inline review comment"
+                      onClick={() => onOpenComposer(lineTarget)}
+                      className="flex w-5 flex-none items-center justify-center text-ink-3 opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-ink focus-visible:opacity-100"
+                    >
+                      +
+                    </button>
+                  ) : (
+                    <span className="w-5 flex-none" aria-hidden="true" />
+                  )}
+                  {interactive ? (
+                    <button
+                      type="button"
+                      data-raw="row"
+                      onClick={() => onOpenComposer(lineTarget)}
+                      className="min-w-0 flex-1 whitespace-pre px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ink"
+                    >
+                      <span className={lineTone(line.kind)}>{line.raw || " "}</span>
+                    </button>
+                  ) : (
+                    <span
+                      className={cn("min-w-0 flex-1 whitespace-pre px-1.5", lineTone(line.kind))}
+                    >
+                      {line.raw || " "}
+                    </span>
+                  )}
+                </div>
+                {lineDrafts.map((draft) => (
+                  <DraftCommentCard
+                    key={draft.id}
+                    draft={draft}
+                    editing={editingId === draft.id}
+                    onStartEdit={() => onStartEdit(draft.id)}
+                    onCancelEdit={onCancelEdit}
+                    onSaveEdit={(body) => {
+                      onUpdateDraft(draft.id, body);
+                      onCancelEdit();
+                    }}
+                    onDelete={() => onDeleteDraft(draft.id)}
+                  />
+                ))}
+                {composer?.targetKey === line.id && (
+                  <InlineCommentComposer
+                    label={`Comment on ${hunk.filePath}${lineNum !== null ? `:${lineNum}` : ""}`}
+                    onCancel={onCloseComposer}
+                    onSave={(body) => onSaveNewComment(lineTarget, body)}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -720,48 +750,60 @@ export function CodeDiffViewer({
         <div
           role="region"
           aria-label="Unified diff"
-          className="flex flex-col overflow-x-auto rounded-md border border-hair bg-paper"
+          className="@container flex flex-col overflow-x-auto rounded-md border border-hair bg-paper"
         >
-          {files.map((file) => (
-            <div key={file.id} data-diff-file={file.path} className="flex flex-col">
-              {(files.length > 1 || path === null) && (
-                <div className="border-b border-hair bg-paper-2 px-2.5 py-1 font-mono text-faint font-medium text-ink">
-                  {file.path}
-                </div>
-              )}
-              {file.hunks.map((hunk) => (
-                <DiffHunkBlock
-                  key={hunk.id}
-                  hunk={hunk}
-                  staged={staged}
-                  reverting={reverting}
-                  arming={armingHunkId === hunk.id}
-                  onArm={() => setArmingHunkId(hunk.id)}
-                  onCancelArm={() => setArmingHunkId(null)}
-                  onConfirmRevert={() => {
-                    setArmingHunkId(null);
-                    if (onRevertHunk) void onRevertHunk(hunk, buildHunkPatch(hunk));
-                  }}
-                  draftsByTarget={draftsByTarget}
-                  composer={composer}
-                  editingId={editingId}
-                  onOpenComposer={(target) => {
-                    setEditingId(null);
-                    setComposer(target);
-                  }}
-                  onCloseComposer={() => setComposer(null)}
-                  onSaveNewComment={saveNewComment}
-                  onStartEdit={(id) => {
-                    setComposer(null);
-                    setEditingId(id);
-                  }}
-                  onCancelEdit={() => setEditingId(null)}
-                  onUpdateDraft={onUpdateDraft}
-                  onDeleteDraft={onDeleteDraft}
-                />
-              ))}
+          <div className="flex w-max min-w-full flex-col">
+            {/* Every line's words, unseen, so the box keeps the widest line's width. */}
+            <div
+              data-diff-width=""
+              aria-hidden="true"
+              className="invisible h-0 overflow-hidden pl-[90px] font-mono text-faint whitespace-pre select-none"
+            >
+              {files
+                .flatMap((file) => file.hunks.flatMap((hunk) => hunk.lines.map((line) => line.raw)))
+                .join("\n")}
             </div>
-          ))}
+            {files.map((file) => (
+              <div key={file.id} data-diff-file={file.path} className="flex flex-col">
+                {(files.length > 1 || path === null) && (
+                  <div className="w-[100cqw] border-b border-hair bg-paper-2 px-2.5 py-1 font-mono text-faint font-medium text-ink">
+                    {file.path}
+                  </div>
+                )}
+                {file.hunks.map((hunk) => (
+                  <DiffHunkBlock
+                    key={hunk.id}
+                    hunk={hunk}
+                    staged={staged}
+                    reverting={reverting}
+                    arming={armingHunkId === hunk.id}
+                    onArm={() => setArmingHunkId(hunk.id)}
+                    onCancelArm={() => setArmingHunkId(null)}
+                    onConfirmRevert={() => {
+                      setArmingHunkId(null);
+                      if (onRevertHunk) void onRevertHunk(hunk, buildHunkPatch(hunk));
+                    }}
+                    draftsByTarget={draftsByTarget}
+                    composer={composer}
+                    editingId={editingId}
+                    onOpenComposer={(target) => {
+                      setEditingId(null);
+                      setComposer(target);
+                    }}
+                    onCloseComposer={() => setComposer(null)}
+                    onSaveNewComment={saveNewComment}
+                    onStartEdit={(id) => {
+                      setComposer(null);
+                      setEditingId(id);
+                    }}
+                    onCancelEdit={() => setEditingId(null)}
+                    onUpdateDraft={onUpdateDraft}
+                    onDeleteDraft={onDeleteDraft}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -257,7 +257,6 @@ function ChangesTab({
 }) {
   const engine = useEngine();
   const chatStore = useChatStores().chat;
-  const chatState = useStore(chatStore.$chat);
   const status = useCodeGitStatus(sessionId);
   const [selected, setSelected] = useState<string | null>(null);
   const [staged, setStaged] = useState(false);
@@ -322,14 +321,15 @@ function ChangesTab({
     if (drafts.length === 0 || sendingReview) return;
     const text = formatDiffReviewComments(drafts);
     const count = drafts.length;
+    const chatNow = chatStore.$chat.get();
     setSendingReview(true);
     let sent = true;
     if (onComment) {
       onComment(text);
     } else if (
       typeof chatStore.send === "function" &&
-      chatState.sessionId === sessionId &&
-      chatState.connection === "open"
+      chatNow.sessionId === sessionId &&
+      chatNow.connection === "open"
     ) {
       if (!chatStore.send(text)) {
         toast("Atlas can't take those review comments right now.");
@@ -379,7 +379,7 @@ function ChangesTab({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5 [contain:strict]">
         <div className="flex min-w-0 items-center gap-2 text-meta">
           <span className="font-medium text-ink">Changes · {files.length}</span>
           <span className="rounded-md bg-paper-3 px-1.5 py-0.5 text-faint text-ink-3">Unified</span>

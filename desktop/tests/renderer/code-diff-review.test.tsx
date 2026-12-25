@@ -259,6 +259,19 @@ describe("CodeWorkspacePane inline diff review and hunk revert", () => {
     await waitFor(() => expect(screen.queryByText(/review comment/)).toBeNull());
   });
 
+  it("keeps every line of a long hunk in the page, in order, in blocks the page can skip", async () => {
+    const lines = Array.from({ length: 250 }, (_, at) => `+line ${at}`);
+    renderPane({
+      diff: ["--- a/src/app.ts", "+++ b/src/app.ts", "@@ -0,0 +1,250 @@", ...lines].join("\n"),
+    });
+
+    const region = await screen.findByRole("region", { name: "Unified diff" });
+    const drawn = [...region.querySelectorAll<HTMLElement>("[data-diff-line]")];
+    const words = within(region).getAllByText(/^\+line \d+$/);
+    expect(words.map((word) => word.textContent)).toEqual(lines);
+    expect(new Set(drawn.map((line) => line.parentElement)).size).toBe(3);
+  });
+
   it("confirms 1-click hunk revert inline and sends revert_hunk with a valid single-hunk patch", async () => {
     const { actions, user } = renderPane();
 
