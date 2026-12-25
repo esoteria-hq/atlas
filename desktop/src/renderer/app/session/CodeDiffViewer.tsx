@@ -159,10 +159,6 @@ function DraftCommentCard({
 
 const BLOCK_LINES = 100;
 
-// Keeps every line in the page (Tab, screen readers), but lays out and paints only what is near
-// view. It clips to its own box, so the box is as wide as the widest line.
-const OUT_OF_VIEW_SKIPPED = "[content-visibility:auto] [overflow-clip-margin:8px]";
-
 const linesHeight = (count: number) => `calc(var(--text-faint) * 1.625 * ${count})`;
 
 /** A hunk's lines in blocks, so a long hunk is skipped piece by piece. */
@@ -220,10 +216,12 @@ function DiffHunkBlock({
     snippet: hunkSnippet(hunk),
   };
 
+  // content-visibility keeps every line in the page (Tab, screen readers), but lays out and paints
+  // only what is near view. It clips to its own box, so the box is as wide as the widest line.
   return (
     <div
       data-diff-hunk={hunk.id}
-      className={cn(OUT_OF_VIEW_SKIPPED, "flex flex-col *:w-[100cqw]")}
+      className="flex flex-col [content-visibility:auto] [overflow-clip-margin:8px] *:w-[100cqw]"
       style={{ containIntrinsicHeight: `auto calc(40px + ${linesHeight(hunk.lines.length)})` }}
     >
       {hunk.header && (
@@ -305,7 +303,7 @@ function DiffHunkBlock({
       {blocksOf(hunk.lines).map((lines) => (
         <div
           key={lines[0]?.id}
-          className={cn(OUT_OF_VIEW_SKIPPED, "flex w-full! flex-col *:w-[100cqw]")}
+          className="flex w-full! flex-col [content-visibility:auto] [overflow-clip-margin:8px] *:w-[100cqw]"
           style={{ containIntrinsicHeight: `auto ${linesHeight(lines.length)}` }}
         >
           {lines.map((line) => {
