@@ -3,19 +3,21 @@
 # the conformance suite in it. KEEP=1 keeps the container for a look inside. The container runs
 # privileged, for systemd and nftables.
 #
-#   in-docker.sh [--use-built-image] [--system | --only <script> [its options]]
+#   in-docker.sh [--use-built-image] [--system | --system-core | --system-lifecycle | --only <script> [its options]]
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 build=true
-run_coding=true
+mode=all
 only=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --use-built-image) build=false; shift ;;
-    --system) run_coding=false; shift ;;
+    --system) mode=system; shift ;;
+    --system-core) mode=system-core; shift ;;
+    --system-lifecycle) mode=system-lifecycle; shift ;;
     --only) shift; only=("$@"); break ;;
-    *) echo "usage: $0 [--use-built-image] [--system | --only <script> [its options]]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--use-built-image] [--system | --system-core | --system-lifecycle | --only <script> [its options]]" >&2; exit 2 ;;
   esac
 done
 
@@ -49,30 +51,37 @@ if [ ${#only[@]} -gt 0 ]; then
   fi
   exit 0
 fi
-if ! docker exec "$name" python3 /src/infra/cloud-computer/conformance/run.py --key="$key"; then
-  docker exec "$name" journalctl -u cloud-computer.service -u cloud-computer-terminal.service --no-pager -n 120
-  exit 1
+if [ "$mode" = all ] || [ "$mode" = system ] || [ "$mode" = system-core ]; then
+  if ! docker exec "$name" python3 /src/infra/cloud-computer/conformance/run.py --key="$key"; then
+    docker exec "$name" journalctl -u cloud-computer.service -u cloud-computer-terminal.service --no-pager -n 120
+    exit 1
+  fi
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/startup.py --key="$key"
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/network.py --key="$key"
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/browsing.py --key="$key"
+  docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
+    /src/infra/cloud-computer/conformance/mac_route.py --key="$key"
+  docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
+    /src/infra/cloud-computer/conformance/password_managers.py --key="$key"
 fi
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/startup.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/network.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/browsing.py --key="$key"
-docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
-  /src/infra/cloud-computer/conformance/mac_route.py --key="$key"
-docker exec "$name" /opt/cloud-computer/current/.venv/bin/python \
-  /src/infra/cloud-computer/conformance/password_managers.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/boot.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/data_analysis.py --key="$key"
-if $run_coding; then
-  docker exec "$name" python3 /src/infra/cloud-computer/conformance/coding_job.py --key="$key"
+if [ "$mode" = all ] || [ "$mode" = system ] || [ "$mode" = system-lifecycle ]; then
+  if ! docker exec "$name" python3 /src/infra/cloud-computer/conformance/boot.py --key="$key"; then
+    docker exec "$name" journalctl -u cloud-computer.service -u cloud-computer-terminal.service --no-pager -n 120
+    exit 1
+  fi
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/data_analysis.py --key="$key"
+  if [ "$mode" = all ]; then
+    docker exec "$name" python3 /src/infra/cloud-computer/conformance/coding_job.py --key="$key"
+  fi
+  if [ "$(docker exec "$name" uname -m)" = x86_64 ]; then
+    docker exec "$name" systemctl stop cloud-computer cloud-computer-terminal
+    docker exec "$name" python3 /src/infra/cloud-computer/conformance/chrome_update.py \
+      --provision /src/infra/cloud-computer/provision.sh --source /src/cloud_computer
+    docker exec "$name" systemctl start cloud-computer-terminal cloud-computer
+  fi
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/office_copy.py --key="$key"
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/native_desktop.py --key="$key"
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/time_sync.py
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/hibernation.py --key="$key"
+  docker exec "$name" python3 /src/infra/cloud-computer/conformance/recovery.py --key="$key"
 fi
-if [ "$(docker exec "$name" uname -m)" = x86_64 ]; then
-  docker exec "$name" systemctl stop cloud-computer cloud-computer-terminal
-  docker exec "$name" python3 /src/infra/cloud-computer/conformance/chrome_update.py \
-    --provision /src/infra/cloud-computer/provision.sh --source /src/cloud_computer
-  docker exec "$name" systemctl start cloud-computer-terminal cloud-computer
-fi
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/office_copy.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/native_desktop.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/time_sync.py
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/hibernation.py --key="$key"
-docker exec "$name" python3 /src/infra/cloud-computer/conformance/recovery.py --key="$key"

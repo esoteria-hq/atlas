@@ -580,3 +580,42 @@ def test_a_linux_feed_published_to_a_folder_carries_its_signature_beside_it(
             "latest-linux.yml.sig",
         ]
     )
+
+
+def test_parallel_publish_keeps_strict_phase_barriers_across_all_targets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    from scripts.publish_desktop import publish
+
+    staged(tmp_path)
+    lock = threading.Lock()
+    written: list[str] = []
+
+    def request(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if command[2] in ("get-object", "head-object"):
+            return subprocess.CompletedProcess(command, 1, "", "NoSuchKey")
+        with lock:
+            written.append(command[command.index("--key") + 1])
+        return subprocess.CompletedProcess(command, 0, "{}", "")
+
+    monkeypatch.setattr(subprocess, "run", request)
+    plan = plan_release(tmp_path, COMMIT, tuple(TARGETS.values()))
+    publish(plan, "test-bucket", "atlas")
+
+    payload_keys = {f"atlas/{u.key}" for u in plan.payloads}
+    manifest_keys = {f"atlas/{m.key}" for m in plan.manifests}
+    sig_keys = {f"atlas/{m.signature.key}" for m in plan.manifests if m.signature}
+    latest_keys = {f"atlas/{u.key}" for u in plan.latest}
+
+    last_payload = max(i for i, k in enumerate(written) if k in payload_keys)
+    first_manifest = min(i for i, k in enumerate(written) if k in manifest_keys)
+    last_manifest_or_sig = max(i for i, k in enumerate(written) if k in manifest_keys | sig_keys)
+    first_latest = min(i for i, k in enumerate(written) if k in latest_keys)
+
+    assert last_payload < first_manifest
+    assert last_manifest_or_sig < first_latest
+    for sig in sig_keys:
+        feed = sig.removesuffix(".sig")
+        assert written.index(feed) < written.index(sig)

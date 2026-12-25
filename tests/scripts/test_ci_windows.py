@@ -14,13 +14,16 @@ from release import ROOT
 
 from tests.scripts.test_ci_workflows import WORKFLOWS, ci_jobs, jobs_of, triggers
 
-# Each computer's workflow and runner; the Mac is the one the desktop release builds on.
-DESKTOP_SUITES = [("windows-desktop.yml", "windows-latest"), ("mac-desktop.yml", "macos-15")]
+# Each computer's workflow, runner and shard count (Mac matches the release runner).
+DESKTOP_SUITES = [
+    ("windows-desktop.yml", "windows-latest", 4),
+    ("mac-desktop.yml", "macos-15", 4),
+]
 
 
-@pytest.mark.parametrize(("name", "runner"), DESKTOP_SUITES)
+@pytest.mark.parametrize(("name", "runner", "shards"), DESKTOP_SUITES)
 def test_a_pr_runs_the_desktops_suite_on_each_computer_when_the_desktop_or_a_file_it_reads_changes(
-    name: str, runner: str
+    name: str, runner: str, shards: int | None
 ) -> None:
     workflow = WORKFLOWS / name
     paths = {path.removesuffix("**") for path in triggers(workflow)["pull_request"]["paths"]}
@@ -28,9 +31,14 @@ def test_a_pr_runs_the_desktops_suite_on_each_computer_when_the_desktop_or_a_fil
 
     assert {"desktop/", *READ_BY_DESKTOP} <= paths
     assert job["runs-on"] == runner
-    assert "strategy" not in job
+    if shards is None:
+        assert "strategy" not in job
+        expected_run = "bun run test"
+    else:
+        assert job["strategy"]["matrix"] == {"shard": list(range(1, shards + 1))}
+        expected_run = f"bun run test --shard=${{{{ matrix.shard }}}}/{shards}"
     assert job["steps"][-1] == {
-        "run": "bun run test",
+        "run": expected_run,
         "id": "tested",
         "working-directory": "desktop",
     }

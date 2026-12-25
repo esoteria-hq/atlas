@@ -109,6 +109,45 @@ def test_codex_cold_start_compacts_when_serialized_first_message_exceeds_char_ce
     assert "Continue helping the user on Primary." in chat_run.prompt
 
 
+def test_codex_cold_start_compacts_when_older_base64_picture_exceeds_char_ceiling(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from atlas.harness import codex_compaction, sent_pictures
+    from atlas.pictures import Picture
+
+    monkeypatch.setattr(codex_compaction, "CODEX_MAX_INPUT_CHARS", 25_000)
+    fake_codex.answer(SUMMARY_TEXT, when=_is_summary_call)
+    fake_codex.turn(Step(_said("Compacted oversized picture.")))
+
+    session = rpc.call("session.create")["session_id"]
+    with connect() as database:
+        if find_session(database, session) is None:
+            create_session(
+                database, session, source="chat", model=config.language_model().model, now=1.0
+            )
+        first_user_id = add_message(
+            database, session, Message("user", "Older screenshot attached."), now=1.0
+        )
+        add_message(database, session, Message("assistant", "Got the screenshot."), now=2.0)
+        for n in range(1, 6):
+            add_message(database, session, Message("user", f"Short turn {n}"), now=n * 2 + 1)
+            add_message(database, session, Message("assistant", f"Short reply {n}"), now=n * 2 + 2)
+
+    sent_pictures.remember(session, first_user_id, [Picture("image/png", "A" * 40_000)])
+    try:
+        events = rpc.submit(session, "What about now?")
+    finally:
+        sent_pictures.forget(session)
+
+    assert events[-1]["payload"]["status"] == "complete"
+    assert _compacted_events(events)
+    [chat_run] = fake_codex.runs
+    assert len(json.dumps(chat_run.inputs, ensure_ascii=False)) <= 25_000
+    assert "Continue helping the user on Primary." in chat_run.prompt
+
+
 class _RefusingServer:
     """Wraps a FakeCodex AppServer to refuse chat `turn/start` with Codex's 1 MiB error when
     `should_refuse` returns True."""
