@@ -22,6 +22,7 @@ from atlas.api.contracts.custom_mcp import (
     McpStartResult,
     McpToolView,
 )
+from atlas.api.engine_work import Concern, Every
 from atlas.api.sign_ins import Returned
 from atlas.connections.custom_mcp import load_stdio_env
 from atlas.credential_values import remember
@@ -107,7 +108,8 @@ class HostedMcp:
     async def _inspect(self, attempt_id: str) -> None:
         attempt = self.attempt(attempt_id, self._clock().timestamp())
         if attempt.transport == "stdio":
-            tools = await discover_stdio(attempt.command, attempt.args, attempt.env)
+            with mcp_stdio.keeping(self.providers.local_mcp, None):
+                tools = await discover_stdio(attempt.command, attempt.args, attempt.env)
         else:
             require_url(attempt.url, attempt.preset_id)
             token = attempt.tokens.access_token if attempt.tokens else attempt.secret
@@ -339,6 +341,7 @@ class HostedMcp:
         with transaction(self.database):
             connections.delete_connection(self.database, connection_id)
             delete_tokens(saved.credential_id)
+        await self.providers.local_mcp.close()
         if saved.registration:
             try:
                 if stored:
@@ -439,3 +442,18 @@ def view(saved: SavedMcp) -> McpConnectionView:
         except ValueError as error:
             fields.update(state="unavailable", problem=str(error))
     return McpConnectionView.model_validate(fields)
+
+
+def concern(hosted: HostedMcp) -> Concern:
+    """The engine's custom MCP work: the local servers left unused are closed, and setups end with
+    the engine."""
+    return Concern(
+        "custom_mcp",
+        needs=("providers",),
+        cadence=Every(
+            lambda: mcp_stdio.LOOK_SECONDS,
+            hosted.providers.local_mcp.close_unused,
+            failed="closing the unused local MCP servers failed; the next look tries again",
+        ),
+        close=hosted.close,
+    )
