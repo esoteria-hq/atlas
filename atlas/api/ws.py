@@ -373,6 +373,8 @@ async def _session_interrupt(
     session = connection.sessions.get(params.session_id)
     if session is None:
         observable_session(connection, params.session_id)
+    else:
+        await first_scan.behind(session.arrival_order)
     interrupted = session.interrupt() if session else False
     connection.agent.status_lines.clear(params.session_id)
     actions_stopped = connection.accounts.desk.stop_session(params.session_id)

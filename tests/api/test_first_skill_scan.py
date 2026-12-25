@@ -88,6 +88,20 @@ def test_the_engine_answers_while_the_shipped_skills_are_scanned(
     assert "Ignore all previous" not in str(refused)
 
 
+def test_a_stop_sent_while_a_message_waits_for_the_scan_stops_it(
+    scanning: HeldScan, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session = rpc.call("session.create")["session_id"]
+    fake_openai.reply("Too late.")
+    sent = rpc.send("prompt.submit", {"session_id": session, "text": "Hi"})
+    stopped = rpc.send("session.interrupt", {"session_id": session})
+    assert rpc.call("session.list") == {"sessions": []}
+
+    scanning.release.set()
+    assert rpc.answer(sent)["status"] == "streaming"
+    assert rpc.answer(stopped)["status"] == "interrupted"
+
+
 @pytest.mark.parametrize("method", ["playbook.list", "starters.today"])
 def test_a_page_that_reads_the_skills_waits_alone(
     scanning: HeldScan, rpc: Rpc, method: str
