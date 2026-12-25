@@ -128,7 +128,8 @@ private struct FocusedField: WritingField {
         guard let meta = Accessibility.completeValues(field,
             [kAXRoleAttribute, kAXSubroleAttribute, kAXEnabledAttribute, "AXProtectedContent"] + hints),
             let role = meta[kAXRoleAttribute] as? String, role == kAXTextFieldRole || role == kAXTextAreaRole,
-            meta[kAXEnabledAttribute] as? Bool == true,
+            // A text view, as in Notes or TextEdit, says nothing of being enabled.
+            meta[kAXEnabledAttribute] as? Bool != false,
             meta["AXProtectedContent"] == nil || meta["AXProtectedContent"] as? Bool == false,
             meta[kAXSubroleAttribute] == nil || meta[kAXSubroleAttribute] as? String == "AXSearchField"
         else { return false }

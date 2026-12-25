@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
-from mac_app_driving import REPLY_SECONDS, Report, Session, find, fixture
+from mac_app_driving import HERE, REPLY_SECONDS, Report, Session, find, fixture
 
 
 def checks(binary: str) -> int:
@@ -56,6 +59,8 @@ def writing(session: Session, report: Report, pid: int, role: str) -> None:
     """Dictation into a real field of this role: written, undone, and refused once it changed."""
     named = {"placeholder": "Type here"} if role == "AXTextField" else {}
 
+    failed: list[str] = []
+
     def ask(cmd: str, **fields: Any) -> dict[str, Any]:
         return session.ask({"cmd": cmd, "blocked": BLOCKED, **fields})
 
@@ -66,6 +71,7 @@ def writing(session: Session, report: Report, pid: int, role: str) -> None:
         report.check(f"{role}: {name}", passed)
         if not passed:
             print(f"      {json.dumps(seen, ensure_ascii=False)}")
+            failed.append(name)
 
     def put(text: str) -> None:
         """The field holds `text` alone, with the caret at its end."""
@@ -139,6 +145,18 @@ def writing(session: Session, report: Report, pid: int, role: str) -> None:
         restored=restored,
         after=after,
     )
+    if failed:
+        report_field(pid)
+
+
+def report_field(pid: int) -> None:
+    """What macOS says of the field in focus, for whoever reads the failure."""
+    with tempfile.TemporaryDirectory(prefix="atlas-field-report-") as folder:
+        binary = str(Path(folder) / "report")
+        source = str(HERE / "mac-field-report.swift")
+        subprocess.run(["swiftc", source, "-o", binary], check=True, capture_output=True)
+        said = subprocess.run([binary, str(pid)], capture_output=True, text=True, check=False)
+        print(said.stdout + said.stderr)
 
 
 def spoken_clicks(session: Session, report: Report, pid: int) -> None:
