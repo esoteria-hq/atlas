@@ -31,17 +31,46 @@ struct WritingValue {
 /// Whether plain text put back in place of these runs looks as it did: every run has one ordinary
 /// style, which the field gives its replacement too. A text view reports a font and a colour even
 /// for plain text. A link, a list, an attachment or a second style can't be put back.
-func oneOrdinaryStyle(_ runs: [[String: Any]]) -> Bool {
-    let marks: Set<String> = ["AXMisspelled", "AXMarkedMisspelled", "AXAutocorrected"]
+/// `next` is the run after a selection that ends its paragraph: the words put in its place join that
+/// one, so it must sit the same way.
+func oneOrdinaryStyle(_ runs: [[String: Any]], next: [String: Any]? = nil) -> Bool {
     let styles: Set<String> = [
         "AXFont", "AXForegroundColor", "AXBackgroundColor", "AXNaturalLanguageText",
         // The paragraph's own, which macOS reports for plain text too and a replacement keeps.
-        "AXATextAlignmentValue",
+        alignment,
     ]
-    let kept = runs.map { run in run.filter { !marks.contains($0.key) } }
+    let kept = runs.map(unmarked)
     guard kept.allSatisfy({ $0.keys.allSatisfy(styles.contains) }) else { return false }
     let looks = kept.map { NSDictionary(dictionary: $0) }
-    return looks.allSatisfy { $0.isEqual(looks[0]) }
+    guard looks.allSatisfy({ $0.isEqual(looks[0]) }) else { return false }
+    guard let next, let last = kept.last else { return true }
+    return NSDictionary(dictionary: next.filter { $0.key == alignment })
+        .isEqual(NSDictionary(dictionary: last.filter { $0.key == alignment }))
+}
+
+private let alignment = "AXATextAlignmentValue"
+
+/// A run without what a spelling check adds of its own accord.
+private func unmarked(_ run: [String: Any]) -> [String: Any] {
+    run.filter { !["AXMisspelled", "AXMarkedMisspelled", "AXAutocorrected"].contains($0.key) }
+}
+
+/// How a stretch of text looks: its styles in order and how far each runs.
+struct WritingLook: Equatable {
+    private var styles: [NSDictionary] = []
+    private var lengths: [Int] = []
+
+    init(_ runs: [(length: Int, style: [String: Any])]) {
+        for run in runs {
+            let style = NSDictionary(dictionary: unmarked(run.style))
+            if let last = styles.last, last.isEqual(style) {
+                lengths[lengths.count - 1] += run.length
+            } else {
+                styles.append(style)
+                lengths.append(run.length)
+            }
+        }
+    }
 }
 
 /// A title without what comes and goes while its document stays: an edited mark at either end and, on
@@ -65,6 +94,8 @@ protocol WritingField {
     /// The same field after an edit, which may have changed what its window or page is called.
     func reread() -> (field: WritingField, value: WritingValue)?
     func canReplace(_ value: WritingValue) -> Bool
+    /// How the value's range looks; nil when the app doesn't say.
+    func look(_ value: WritingValue) -> WritingLook?
     func select(_ range: NSRange) -> Bool
     func replace(_ text: String) -> Bool
 }
@@ -99,6 +130,8 @@ final class WritingSession {
         let target: Target
         let inserted: NSRange
         let original: String
+        /// The inserted words' look as they went in, an emoji's own font and all.
+        let look: WritingLook?
     }
 
     private var pending: Target?
@@ -213,7 +246,9 @@ final class WritingSession {
         let receipt = UUID().uuidString
         let post = Target(id: receipt, field: after.field, digest: field.digest(after.value.text),
             range: caret, deadline: now() + 30)
-        inverse = Undo(target: post, inserted: inserted, original: String(before.text[range]))
+        let look = before.range.length == 0
+            ? nil : WritingValue(after.value.text, inserted).flatMap(after.field.look)
+        inverse = Undo(target: post, inserted: inserted, original: String(before.text[range]), look: look)
         later(30) { [weak self] in
             if self?.inverse?.target.id == receipt { self?.inverse = nil }
         }
@@ -225,12 +260,14 @@ final class WritingSession {
         inverse = nil
         let target = undo.target
         let field = target.field
-        // With nothing to bring back, only Atlas's own words go, whatever they look like: macOS
-        // draws an emoji or another script in a second font.
-        func plain(_ value: WritingValue) -> Bool { undo.original.isEmpty || field.canReplace(value) }
+        // What comes back takes the look of the words it replaces, so those must look as they did
+        // when Atlas put them in. With nothing to bring back, they only go.
+        func asWritten(_ value: WritingValue) -> Bool {
+            undo.original.isEmpty || (undo.look != nil && field.look(value) == undo.look)
+        }
         guard now() < target.deadline, let after = field.read(), target.matches(after),
             let range = characters(undo.inserted, in: after.text),
-            let span = WritingValue(after.text, undo.inserted), plain(span)
+            let span = WritingValue(after.text, undo.inserted), asWritten(span)
         else { throw WritingFailure.changed }
         let expected = after.text.replacingCharacters(in: range, with: undo.original)
         let caret = NSRange(location: undo.inserted.location + undo.original.utf16.count,
@@ -239,7 +276,7 @@ final class WritingSession {
         else { throw WritingFailure.changed }
         guard field.select(undo.inserted),
             let selected = settled(field, text: after.text, range: undo.inserted).now?.value,
-            plain(selected), let checked = field.read(),
+            asWritten(selected), let checked = field.read(),
             checked.range == undo.inserted, checked.text.utf8.elementsEqual(after.text.utf8),
             now() < target.deadline, field.replace(undo.original),
             settled(field, text: expected, range: caret).now != nil

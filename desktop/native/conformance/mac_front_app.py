@@ -7,8 +7,12 @@ so only CI runs it. `mac_app_driving.py` checks what a spoken click refuses behi
 
 from __future__ import annotations
 
+import atexit
+import functools
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,29 +26,34 @@ from mac_app_driving import HERE, REPLY_SECONDS, Report, Session, find, fixture
 def checks(binary: str) -> int:
     """The number of checks that failed."""
     report = Report()
+    if not os.environ.get("CI"):
+        report.skip("the app in front", "it takes the front, so only CI runs it")
+        return 0
     session = Session(binary)
     try:
         if session.ask({"cmd": "permissions"}).get("accessibility") is True:
             in_front(session, report)
         else:
-            report.skip("the app in front", "Accessibility is not granted")
+            report.check("Accessibility is granted, which every check here needs", False)
     finally:
         session.close()
     return report.failures
 
 
 def in_front(session: Session, report: Report) -> None:
-    if not os.environ.get("CI"):
-        report.skip("the app in front", "it takes the front, so only CI runs it")
-        return
+    for private in ("password", "code"):
+        with fixture(front=private) as pid:
+            if not fronted(session, report, pid):
+                return
+            refused = session.ask({"cmd": "capture-writing", "blocked": BLOCKED})
+            report.check(
+                f"dictation is refused in a {private} field",
+                refused == {"ok": False, "error": "not_insertable"},
+                refused,
+            )
     for role in ("AXTextField", "AXTextArea"):
         with fixture(front=role) as pid:
-            deadline = time.monotonic() + REPLY_SECONDS
-            while (now := session.ask({"cmd": "frontmost"})).get("pid") != pid:
-                if time.monotonic() >= deadline:
-                    break
-                time.sleep(0.1)
-            if not report.check("the fixture came to the front", now.get("pid") == pid, now):
+            if not fronted(session, report, pid):
                 return
             writing(session, report, pid, role)
             if role == "AXTextField":
@@ -60,6 +69,15 @@ def in_front(session: Session, report: Report) -> None:
                     clicked == {"ok": True, "via": "ax_focus"},
                     clicked,
                 )
+
+
+def fronted(session: Session, report: Report, pid: int) -> bool:
+    deadline = time.monotonic() + REPLY_SECONDS
+    while (now := session.ask({"cmd": "frontmost"})).get("pid") != pid:
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.1)
+    return report.check("the fixture came to the front", now.get("pid") == pid, now)
 
 
 # What Atlas always sends: a helper told of no blocked app or site refuses to write at all.
@@ -134,40 +152,56 @@ def writing(session: Session, report: Report, pid: int, role: str) -> None:
         refused=refused,
         after=after,
     )
-    put("Old words")
-    # The fixture has no Edit menu to give it Select All.
-    session.ask({"cmd": "app-key", "pid": pid, "key": "cmd+shift+up"})
-    time.sleep(0.3)
-    selected = ask("capture-writing")
-    replaced = ask("write-text", target=selected.get("target"), text="New words")
-    between = now()
-    restored = ask("undo-writing", receipt=replaced.get("receipt"))
-    after = now()
-    check(
-        "a plain selection is replaced, and Undo brings it back",
-        selected.get("has_selection") is True
-        and replaced.get("ok") is True
-        and between == "New words"
-        and restored.get("ok") is True
-        and after == "Old words",
-        selected=selected,
-        replaced=replaced,
-        between=between,
-        restored=restored,
-        after=after,
-    )
+    for kind, words in (("plain words", "New words"), ("an emoji", "\U0001f44b\U0001f3fd שלום")):
+        put("Old words")
+        fonts = fonts_of(report_field(pid))
+        # The fixture has no Edit menu to give it Select All.
+        session.ask({"cmd": "app-key", "pid": pid, "key": "cmd+shift+up"})
+        time.sleep(0.3)
+        selected = ask("capture-writing")
+        replaced = ask("write-text", target=selected.get("target"), text=words)
+        between = now()
+        restored = ask("undo-writing", receipt=replaced.get("receipt"))
+        after = now()
+        fonts_after = fonts_of(report_field(pid))
+        check(
+            f"a plain selection is replaced by {kind}, and Undo brings it back as it looked",
+            selected.get("has_selection") is True
+            and replaced.get("ok") is True
+            and between == words
+            and restored.get("ok") is True
+            and after == "Old words"
+            and fonts_after == fonts != [],
+            selected=selected,
+            replaced=replaced,
+            between=between,
+            restored=restored,
+            after=after,
+            fonts=[fonts, fonts_after],
+        )
     if failed:
-        report_field(pid)
+        print(report_field(pid))
 
 
-def report_field(pid: int) -> None:
-    """What macOS says of the field in focus, for whoever reads the failure."""
-    with tempfile.TemporaryDirectory(prefix="atlas-field-report-") as folder:
-        binary = str(Path(folder) / "report")
-        source = str(HERE / "mac-field-report.swift")
-        subprocess.run(["swiftc", source, "-o", binary], check=True, capture_output=True)
-        said = subprocess.run([binary, str(pid)], capture_output=True, text=True, check=False)
-        print(said.stdout + said.stderr)
+def fonts_of(said: str) -> list[str]:
+    return re.findall(r'AXFontName = "?([^";]+)', said)
+
+
+def report_field(pid: int) -> str:
+    """What macOS says of the field in focus."""
+    said = subprocess.run([reporter(), str(pid)], capture_output=True, text=True, check=False)
+    return said.stdout + said.stderr
+
+
+@functools.cache
+def reporter() -> str:
+    """The report's program, built once for the run."""
+    folder = tempfile.mkdtemp(prefix="atlas-field-report-")
+    atexit.register(shutil.rmtree, folder, ignore_errors=True)
+    binary = str(Path(folder) / "report")
+    source = str(HERE / "mac-field-report.swift")
+    subprocess.run(["swiftc", source, "-o", binary], check=True, capture_output=True)
+    return binary
 
 
 def spoken_clicks(session: Session, report: Report, pid: int) -> None:

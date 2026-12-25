@@ -42,6 +42,12 @@ private final class Field: WritingField {
     }
 
     func canReplace(_ value: WritingValue) -> Bool { !formatted }
+    // An emoji has a font of its own, as on a Mac.
+    func look(_ value: WritingValue) -> WritingLook? {
+        let words = String(value.text[characters(value.range, in: value.text)!])
+        let runs = words.map { (String($0).utf16.count, ["AXFont": $0.isASCII ? "plain" : "emoji"] as [String: Any]) }
+        return WritingLook(runs + (formatted ? [(0, ["AXFont": "bold"])] : []))
+    }
 
     func select(_ newRange: NSRange) -> Bool {
         selects += 1
@@ -99,6 +105,12 @@ enum WritingTests {
         precondition((try? session.undo(styledReceipt)) == nil && styled.selects == 0)
         precondition(styled.writes == 1 && styled.text == "one three one")
 
+        let over = Field()
+        let overReceipt = try session.write(session.capture(over)!, "see 👋🏽")
+        precondition(over.text == "one see 👋🏽 one")
+        try session.undo(overReceipt)
+        precondition(over.text == "one two one", "Undo brings a selection back after an emoji too")
+
         let emoji = Field()
         emoji.range = NSRange(location: 4, length: 0)
         let emojiReceipt = try session.write(session.capture(emoji)!, "👋🏽 ")
@@ -119,6 +131,12 @@ enum WritingTests {
                      [["AXAttachment": "x"]], [["AXUnderline": 1]], [["AXListItemPrefix": "1."]]] {
             precondition(!oneOrdinaryStyle(runs), "\(runs)")
         }
+
+        precondition(oneOrdinaryStyle([plain], next: bold), "A heading may end above plain text")
+        precondition(!oneOrdinaryStyle([centred], next: plain) && !oneOrdinaryStyle([plain], next: centred),
+            "Joining it would move the paragraph below")
+        precondition(WritingLook([(2, plain), (3, plain.merging(["AXMisspelled": true]) { a, _ in a })])
+            == WritingLook([(5, plain)]) && WritingLook([(5, plain)]) != WritingLook([(5, bold)]))
 
         let changedStyle = Field()
         let receipt2 = try session.write(session.capture(changedStyle)!, "three")

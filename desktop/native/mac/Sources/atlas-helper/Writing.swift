@@ -221,6 +221,25 @@ private struct FocusedField: WritingField {
     func canReplace(_ value: WritingValue) -> Bool {
         if value.range.length == 0 { return true }
         // A plain string can't bring back mixed styling, links, attachments or unknown runs.
+        guard let range = characters(value.range, in: value.text) else { return false }
+        // Replacing a paragraph's end joins it to the next, whose first character is read as well.
+        let ends = value.text[range].last?.isNewline == true && range.upperBound < value.text.endIndex
+        let next = ends ? String(value.text[range.upperBound]).utf16.count : 0
+        let asked = NSRange(location: value.range.location, length: value.range.length + next)
+        guard let read = WritingValue(value.text, asked), let runs = styled(read) else { return false }
+        let last = ends ? runs.last?.style : nil
+        var left = value.range.length
+        let own = runs.prefix { run in
+            defer { left -= run.length }
+            return left > 0
+        }
+        return oneOrdinaryStyle(own.map(\.style), next: last)
+    }
+
+    func look(_ value: WritingValue) -> WritingLook? { styled(value).map(WritingLook.init) }
+
+    /// The range's runs, when the app shows them for exactly that text and no attachment is in it.
+    private func styled(_ value: WritingValue) -> [(length: Int, style: [String: Any])]? {
         var result: CFTypeRef?
         guard let range = characters(value.range, in: value.text), let selection = rangeValue(value.range),
             focused(), AXUIElementCopyParameterizedAttributeValue(field,
@@ -228,12 +247,12 @@ private struct FocusedField: WritingField {
             let attributed = result as? NSAttributedString,
             attributed.string.utf8.elementsEqual(value.text[range].utf8),
             !attributed.string.contains("\u{fffc}")
-        else { return false }
-        var runs: [[String: Any]] = []
-        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attrs, _, _ in
-            runs.append(Dictionary(uniqueKeysWithValues: attrs.map { ($0.key.rawValue, $0.value) }))
+        else { return nil }
+        var runs: [(length: Int, style: [String: Any])] = []
+        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attrs, at, _ in
+            runs.append((at.length, Dictionary(uniqueKeysWithValues: attrs.map { ($0.key.rawValue, $0.value) })))
         }
-        return oneOrdinaryStyle(runs)
+        return runs
     }
 
     func select(_ range: NSRange) -> Bool {

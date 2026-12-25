@@ -226,8 +226,8 @@ FRONT_INFO = """<?xml version="1.0" encoding="UTF-8"?>
 class fixture:
     """The fixture app, built and running; its pid while inside the block. As a `browser`, it is
     built into an app bundle Launch Services lists for https addresses, unlisted on the way out.
-    With `front`, it is an ordinary app that comes to the front, the caret in its field of that
-    role."""
+    With `front`, it is an ordinary app that comes to the front, the caret in that
+    field."""
 
     def __init__(self, browser: bool = False, front: str = "") -> None:
         self.browser = browser

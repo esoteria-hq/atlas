@@ -382,7 +382,8 @@ the clipboard alone.
   limited to 20,000 UTF-16 units and the full field to 1,000,000. The helper returns a `receipt`
   only after reading the exact new field and collapsed caret in the same destination, reading again
   for up to 0.2 s as Chromium shows an edit late.
-- `undo-writing` consumes that `receipt` within 30 seconds. It checks the field, contents and caret,
+- `undo-writing` consumes that `receipt` within 30 seconds. It checks the field, contents, caret
+  and, when the words replaced a selection, that they still look as they did when they went in,
   selects just the inserted range, checks again, restores the replaced fragment, and returns
   `restored: true` only after verifying the restored text and caret. Only that fragment is kept
   in memory for undo, discarded on use, expiry or a new writing capture.
