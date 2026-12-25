@@ -116,7 +116,7 @@ def test_the_settle_sees_the_engine_make_its_passes_and_read_its_commands(
 
     assert _chat(rpc, "When does Acme renew?") == "Acme renews on Friday."
     engine = settle.engine
-    until(lambda: engine.follows_ended)
+    until(lambda: engine.looks_ended)
     assert engine.loops == 1
     assert engine.ended > 0
     assert engine.owner is not None

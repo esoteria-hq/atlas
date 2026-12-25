@@ -32,7 +32,6 @@ from atlas.api import (
     saved_logins,
     screen_control,
     source_observers,
-    task_recovery,
     teammate_routines,
     upkeep_jobs,
 )
@@ -58,7 +57,7 @@ from atlas.api.rounds import Rounds
 from atlas.api.routine_guard import Environment, ExecutionConnection
 from atlas.api.sign_ins import SignIns
 from atlas.api.skill_review import SkillReview
-from atlas.api.task_recovery import TaskRecovery, WaitingCards
+from atlas.api.task_recovery import TaskRecovery, WaitingCards, cloud_concerns
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
 from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeQueue
@@ -724,14 +723,7 @@ def _beside_recovery(
 ) -> list[Concern]:
     using = Using(engine.using.database, engine.using.providers, engine.using.clock)
     beside = [
-        Concern(
-            "cloud_upkeep",
-            cadence=Every(
-                lambda: task_recovery.UPKEEP_EVERY,
-                recovery.cloud_upkeep,
-                failed="the cloud computer's upkeep failed; the next pass tries again",
-            ),
-        ),
+        *cloud_concerns(recovery),
         Concern(
             "campaign_exclusions",
             cadence=Every(

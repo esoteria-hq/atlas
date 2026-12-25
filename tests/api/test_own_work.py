@@ -130,6 +130,7 @@ EVERYTHING = [
     *EVERY_PASS[EVERY_PASS.index("command_wakes") : -1],
     "restart_yield",
     "cloud_upkeep",
+    "command_ends",
     "campaign_exclusions",
     "finished_work_expiry",
     "rolodex_envelopes",
@@ -222,6 +223,7 @@ def test_with_all_its_own_work_the_engine_lists_every_concern_in_start_order(
         "trace_copy",
         "local_models",
         "cloud_upkeep",
+        "command_ends",
         "campaign_exclusions",
     ]
     assert [c.name for c in listed if isinstance(c.cadence, Loop)] == [
