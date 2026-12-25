@@ -5,7 +5,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   closeSync,
-  cpSync,
   existsSync,
   fstatSync,
   mkdirSync,
@@ -47,7 +46,8 @@ const NOT_READ = new Set([
   "obj",
   ".vite",
 ]);
-const STAMP = join("out", ".verify-build.json");
+const STAMP_NAME = ".verify-build.json";
+const STAMP = join("out", STAMP_NAME);
 
 // Paths relative to `desktop/`, so the Mac and the container (which mounts it elsewhere) agree.
 function listRead(desktop, dir, into) {
@@ -91,16 +91,32 @@ const CODE = /\.(?:[cm]?[jt]sx?|css|html)$/;
 // What the build reads from its environment (electron.vite.config.ts, brand-font.ts, Vite's own).
 const BUILD_ENV = /^(?:ATLAS_DESKTOP_VERSION|ATLAS_SATOSHI.*|(?:MAIN_|PRELOAD_|RENDERER_)?VITE_.*|NODE_ENV)$/;
 const KEPT_BUILDS = 10;
+const FILES_NAME = ".verify-files.txt";
 // What a build says when it couldn't fetch the brand's font and used another (brand-font.ts).
 const FONT_MISSING = "building with Hanken Grotesk";
 
+/** The version of each package `package.json` names that is installed, which `bun.lock` alone
+ * doesn't tell: a checkout can pull a new lockfile and not install from it yet. */
+function installedVersions(desktop) {
+  const read = (path) => {
+    const file = join(desktop, path);
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  };
+  const { dependencies, devDependencies } = read("package.json");
+  return Object.keys({ ...dependencies, ...devDependencies })
+    .sort()
+    .map((name) => `${name} ${read(join("node_modules", name, "package.json")).version}`)
+    .join("\n");
+}
+
 /** What a build of `desktop` comes from, by content, so two checkouts holding the same files agree:
- * every file under `desktop/`, each file outside it that one of those imports, the environment the
- * build reads, and the platform (`bun.lock` stands for `node_modules`). */
+ * every file under `desktop/`, each file outside it that one of those imports, the packages
+ * installed, the environment the build reads, and the platform. */
 export function buildKey(desktop, env = process.env) {
   const digest = createHash("sha256");
   const add = (name, bytes) => digest.update(`${name}\0${bytes.length}\0`).update(bytes);
   add("platform", `${process.platform} ${process.arch} ${process.version}`);
+  add("packages", installedVersions(desktop));
   for (const name of Object.keys(env).filter((each) => BUILD_ENV.test(each)).sort())
     add(`env ${name}`, env[name]);
   const outside = new Set();
@@ -120,24 +136,45 @@ export function buildKey(desktop, env = process.env) {
 }
 
 /** Where this computer's checkouts share their builds, or null where they don't: on CI a pull
- * request's build must never reach another's run. */
+ * request's build must never reach another's run, and fonts given by folder aren't in the key. */
 export function sharedBuilds(env = process.env) {
-  if (env.CI) return null;
+  if (env.CI || env.ATLAS_SATOSHI_FONTS_DIR) return null;
   return env.ATLAS_VERIFY_BUILDS || join(homedir(), ".cache", "atlas-verify", "desktop-builds");
 }
 
-/** Puts the build `key` names in `desktop/out`; false when no checkout has shared it. */
+/** `buildKey`, or null for a tree this can't read whole, which is then built and not shared. */
+function sharedKey(desktop) {
+  try {
+    return buildKey(desktop);
+  } catch {
+    return null;
+  }
+}
+
+/** Every file of a build with its size, so a copy can be told from the whole. */
+function filesOf(build) {
+  return readdirSync(build, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && ![STAMP_NAME, FILES_NAME].includes(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .map((file) => `${relative(build, file)}\t${statSync(file).size}`)
+    .sort()
+    .join("\n");
+}
+
+// `cp` in a process of its own: Node's cpSync ends this one when a folder goes while it copies.
+const copied = (from, to) => spawnSync("cp", ["-R", from, to], { stdio: "ignore" }).status === 0;
+
+/** Puts the build `key` names in `desktop/out`; false when no checkout has shared it, or it didn't
+ * come across whole (another `up` was removing it), and the build that follows replaces it. */
 function takeShared(shared, key, desktop) {
   const kept = join(shared, key);
-  if (!existsSync(kept)) return false;
   const out = join(desktop, "out");
   try {
-    rmSync(out, { recursive: true, force: true });
-    cpSync(kept, out, { recursive: true });
+    const files = readFileSync(join(kept, FILES_NAME), "utf8");
     utimesSync(kept, new Date(), new Date());
-    return true;
+    rmSync(out, { recursive: true, force: true });
+    return copied(kept, out) && filesOf(out) === files;
   } catch {
-    // Another `up` pruned it mid-copy: the build that follows replaces what was copied.
     return false;
   }
 }
@@ -148,10 +185,9 @@ function share(shared, key, desktop) {
   const partial = join(shared, `.${key}.${process.pid}`);
   try {
     mkdirSync(shared, { recursive: true });
-    cpSync(join(desktop, "out"), partial, {
-      recursive: true,
-      filter: (from) => from !== join(desktop, STAMP),
-    });
+    if (!copied(join(desktop, "out"), partial)) return;
+    rmSync(join(partial, STAMP_NAME), { force: true });
+    writeFileSync(join(partial, FILES_NAME), filesOf(partial));
     if (existsSync(join(shared, key))) return;
     renameSync(partial, join(shared, key));
     const kept = readdirSync(shared)
@@ -174,8 +210,8 @@ export function buildDesktop(desktop, log, skip, shared = sharedBuilds()) {
   if (skip) return Promise.resolve("skipped");
   if (desktopBuildCurrent(desktop)) return Promise.resolve("current");
   const fingerprint = readFingerprint(desktop);
-  const key = shared && buildKey(desktop);
-  if (shared && takeShared(shared, key, desktop)) {
+  const key = shared && sharedKey(desktop);
+  if (key && takeShared(shared, key, desktop)) {
     markDesktopBuilt(desktop, fingerprint);
     return Promise.resolve("shared");
   }
@@ -196,7 +232,7 @@ export function buildDesktop(desktop, log, skip, shared = sharedBuilds()) {
         return failed(new Error(`the desktop build exited ${code}`));
       // Not a build whose files changed under it, nor one without the brand's font.
       const whole = !readFileSync(log, "utf8").includes(FONT_MISSING);
-      if (shared && whole && buildKey(desktop) === key) share(shared, key, desktop);
+      if (key && whole && sharedKey(desktop) === key) share(shared, key, desktop);
       markDesktopBuilt(desktop, fingerprint);
       done("built");
     });

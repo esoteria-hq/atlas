@@ -131,7 +131,7 @@ assert.equal(desktopBuildCurrent(desktop), false, 'an edit whose time is before 
 SHARED_BUILD = """
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
-  utimesSync, writeFileSync } from 'node:fs';
+  symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { buildDesktop, buildKey, sharedBuilds } from MODULE;
 const at = ROOT;
 const shared = at + '/shared';
@@ -193,6 +193,13 @@ assert.match(output(outside), /most/);
 const plain = checkout('version');
 assert.notEqual(buildKey(plain, {}), buildKey(plain, { ATLAS_DESKTOP_VERSION: '9.9.9' }));
 assert.equal(buildKey(plain, {}), buildKey(plain, { HOME: '/elsewhere' }));
+writeFileSync(plain + '/package.json', '{"dependencies": {"react": "19"}}');
+mkdirSync(plain + '/node_modules/react', { recursive: true });
+const holding = (version) => {
+  writeFileSync(plain + '/node_modules/react/package.json', JSON.stringify({ version }));
+  return buildKey(plain, {});
+};
+assert.notEqual(holding('19.0.0'), holding('19.1.0'));
 """,
     )
 
@@ -218,7 +225,34 @@ def test_only_the_newest_shared_builds_are_kept_and_ci_shares_none(tmp_path: Pat
 for (let n = 0; n < 12; n++) await up(checkout(`c${n}`, `source ${n}`));
 assert.equal(readdirSync(shared).length, 10);
 assert.equal(sharedBuilds({ CI: 'true' }), null);
+assert.equal(sharedBuilds({ ATLAS_SATOSHI_FONTS_DIR: '/fonts' }), null);
 assert.equal(sharedBuilds({ ATLAS_VERIFY_BUILDS: '/verify-builds' }), '/verify-builds');
+""",
+    )
+
+
+def test_a_shared_build_missing_a_file_is_built_again(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+assert.equal(await up(checkout('a')), 'built');
+rmSync(`${shared}/${readdirSync(shared)[0]}/main/index.js`);
+const second = checkout('b');
+assert.equal(await up(second), 'built');
+assert.match(output(second), /one/);
+""",
+    )
+
+
+def test_a_tree_that_cant_be_read_whole_is_built_and_not_shared(tmp_path: Path) -> None:
+    shared_build(
+        tmp_path,
+        """
+const desktop = checkout('a');
+mkdirSync(at + '/elsewhere');
+symlinkSync(at + '/elsewhere', desktop + '/src/linked');
+assert.equal(await up(desktop), 'built');
+assert.equal(existsSync(shared), false);
 """,
     )
 
