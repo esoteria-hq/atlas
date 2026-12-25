@@ -40,6 +40,8 @@ _FAMILY_CTE = (
 
 # Every card `_collect_pending` could find waiting on the user, read from what waits up to the cards
 # whose family it is in. What makes a card wait there must also be here, or its run goes unheard.
+# The teammates' chats are here because a pass moves the approvals it delivers into them. A turn
+# that is no card, follow-up or Subagent is in no card's family, and long chats hold thousands.
 _WAITING_CARDS = (
     "WITH RECURSIVE up(id) AS ("
     "SELECT id FROM tasks WHERE status = 'waiting' AND wait_reason = 'answer' "
@@ -48,7 +50,10 @@ _WAITING_CARDS = (
     "UNION SELECT task_id FROM connect_cards WHERE state = 'waiting' AND task_id IS NOT NULL "
     "UNION SELECT id FROM tasks WHERE session_id IN ("
     "SELECT session_id FROM approvals WHERE status = 'pending' "
-    "UNION SELECT session_id FROM connect_cards WHERE state = 'waiting') "
+    "UNION SELECT session_id FROM connect_cards WHERE state = 'waiting' "
+    "UNION SELECT session_id FROM teammates) "
+    "AND (parent_id IS NOT NULL OR id IN (SELECT task_id FROM execution_followups) "
+    "OR id IN (SELECT task_id FROM execution_cards)) "
     "UNION SELECT t.parent_id FROM tasks t JOIN up ON t.id = up.id WHERE t.parent_id IS NOT NULL) "
     "SELECT id FROM up "
     "UNION SELECT f.execution_id FROM execution_followups f JOIN up ON f.task_id = up.id"

@@ -291,6 +291,24 @@ def test_a_run_kept_from_the_user_is_told_once_it_has_something_to_say(
     assert "A lead replied." in _told(database_in_memory, maya)[1]
 
 
+def test_a_card_moved_into_the_teammates_chat_reaches_the_quiet_run_working_there_at_once(
+    database_in_memory: sqlite3.Connection,
+) -> None:
+    routine, maya = _routine(database_in_memory)
+    spoke = _run(database_in_memory, routine.id, "spoke", quiet=False)
+    _approval(database_in_memory, spoke.session_id)
+    quiet = _run(database_in_memory, routine.id, "quiet")
+    follow_up = _task(database_in_memory, maya.session_id, "Go on with it.")
+    tasks.finish(database_in_memory, follow_up, "completed", now=NOW, result="")
+    database_in_memory.execute(
+        "INSERT INTO execution_followups VALUES(?, ?)", (follow_up.id, quiet.id)
+    )
+
+    assert _deliver(database_in_memory) == 2
+    told = _told(database_in_memory, maya)
+    assert [spoke.id in told[0], quiet.id in told[1]] == [True, True]
+
+
 def test_a_pass_asks_the_database_no_more_for_a_month_of_quiet_runs(
     database_in_memory: sqlite3.Connection,
 ) -> None:
