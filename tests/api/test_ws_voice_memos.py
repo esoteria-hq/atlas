@@ -8,8 +8,10 @@ import base64
 import io
 import json
 import logging
+import random
 from contextlib import closing
 from datetime import UTC, datetime
+from itertools import pairwise
 from typing import Any
 
 import httpx
@@ -17,13 +19,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import config, local_tts, log_lines, paths, trace_view
-from atlas.api.voice_memos import segments
+from atlas.api.voice_memos import segments, stretches
 from atlas.integrations import deepgram_speak, tts_server
 from atlas.integrations.providers import Providers
+from atlas.local_tts import LocalTtsDownloads
 from atlas.proactive import run_metrics, trace_copy
 from atlas.proactive.worker import Worker
-from atlas.store import traces
+from atlas.store import traces, voice_memo_audio
 from atlas.store.db import connect
+from atlas.tts_models import DEFAULT_LOCAL, DeepgramTtsChoice, LocalTtsChoice, ServerTtsChoice
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.fake_mac_files import MacFolders
 from tests.api.rpc import Json, Rpc, RpcError
@@ -255,6 +259,143 @@ def test_a_memo_is_spoken_in_stretches() -> None:
     assert all(len(stretch) > 1_500 - len(sentence) for stretch in cut[1:])
     assert " ".join(cut) == " ".join(long.split())[: len(" ".join(cut))]
     assert segments("Short and sweet.") == (["Short and sweet."], False)
+
+
+LOCAL = LocalTtsChoice(DEFAULT_LOCAL, "af_heart")
+
+
+def _squeezed(text: str) -> str:
+    return "".join(text.split())
+
+
+def test_the_local_voice_speaks_the_same_words_in_finer_stretches_cut_at_sentences() -> None:
+    long = "This is one short sentence of the memo. " * 200
+    whole, truncated = segments(long)
+
+    cut, also_truncated = stretches(long, LOCAL, LocalTtsDownloads())
+
+    assert truncated and also_truncated
+    assert " ".join(cut) == " ".join(whole)
+    assert all(stretch.endswith(".") for stretch in cut[:-1])
+    assert len(cut[0]) <= 120 and max(map(len, cut)) <= 450
+    assert all(len(after) <= 2 * len(before) for before, after in pairwise(cut))
+
+
+def test_a_reply_begun_on_the_earlier_weights_keeps_its_stretches_until_a_restart() -> None:
+    earlier = DEFAULT_LOCAL.earlier_weights
+    assert earlier is not None
+    folder = paths.atlas_home() / "models" / "tts" / DEFAULT_LOCAL.id
+    folder.mkdir(parents=True)
+    for pinned in (earlier, DEFAULT_LOCAL.voices_file, *DEFAULT_LOCAL.lexicons):
+        with (folder / pinned.name).open("wb") as sparse:
+            sparse.truncate(pinned.size)
+    long = "This is one short sentence of the memo. " * 40
+    downloads = LocalTtsDownloads()
+
+    assert stretches(long, LOCAL, downloads) == segments(long)
+    with (folder / DEFAULT_LOCAL.weights.name).open("wb") as sparse:
+        sparse.truncate(DEFAULT_LOCAL.weights.size)
+    assert stretches(long, LOCAL, downloads) == segments(long)
+    assert len(stretches(long, LOCAL, LocalTtsDownloads())[0][0]) <= 120
+
+
+def test_the_paid_and_server_voices_keep_their_stretches() -> None:
+    long = "This is one short sentence of the memo. " * 200
+
+    for choice in (
+        DeepgramTtsChoice("aura-2-thalia-en"),
+        ServerTtsChoice("http://localhost:8000", "tts-1", "alloy"),
+    ):
+        assert stretches(long, choice, LocalTtsDownloads()) == segments(long)
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        "Your nine o'clock tomorrow morning, in the small room on the second floor, is with Dr. ",
+        "Send the shorter version of the deck to all of the people on the second list first, e.g. ",
+        "The signed copy of the renewal that we were waiting for since last week came from J. ",
+    ],
+)
+def test_a_stretch_never_ends_at_a_full_stop_inside_a_sentence(opening: str) -> None:
+    cut, _ = stretches(
+        opening + "Patel and then the rest of the sentence goes on. " * 3,
+        LOCAL,
+        LocalTtsDownloads(),
+    )
+
+    assert not cut[0].endswith(opening.split()[-1])
+
+
+def test_no_local_stretch_is_without_a_word_the_voice_can_say() -> None:
+    mixed = (
+        ("\u4f60\u597d\u3002" * 60)
+        + " Then we met Jo. "
+        + ("\U0001f642 " * 200)
+        + "And left. " * 30
+    )
+
+    cut, _ = stretches(mixed + "\u2705 " * 90, LOCAL, LocalTtsDownloads())
+
+    assert all(any(c.isascii() and c.isalnum() for c in stretch) for stretch in cut)
+    assert stretches("\U0001f642 " * 100, LOCAL, LocalTtsDownloads())[0] == [
+        "\U0001f642 " * 99 + "\U0001f642"
+    ]
+
+
+def test_every_word_is_spoken_once_whatever_the_text() -> None:
+    seeded = random.Random(1225)
+    pieces = [
+        *"abZ09 \n\t.,;:!?\u2014\u2026\"')(\u201d",
+        "Dr. ",
+        "e.g. ",
+        "word ",
+        "Go on. ",
+        "\u597d",
+        "x" * 130,
+    ]
+    for _ in range(3_000):
+        text = "".join(seeded.choices(pieces, k=seeded.randint(1, 400)))
+        whole, truncated = segments(text)
+
+        cut, also_truncated = stretches(text, LOCAL, LocalTtsDownloads())
+
+        assert _squeezed("".join(cut)) == _squeezed("".join(whole))
+        assert truncated == also_truncated
+        assert all(cut) and all(stretch == stretch.strip() for stretch in cut)
+
+
+def test_speech_kept_before_the_stretches_were_cut_finer_is_never_played_for_other_words(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+
+    async def fake_local_speak(text: str, *_: Any) -> bytes:
+        return f"ID3:{text}".encode()
+
+    def _noop_prefetch(_self: LocalTtsDownloads, _model: Any) -> None:
+        return None
+
+    monkeypatch.setattr(local_tts, "speak", fake_local_speak)
+    monkeypatch.setattr(LocalTtsDownloads, "prefetch", _noop_prefetch)
+    fake_openai.reply(memo("This is one short sentence of the memo. " * 20))
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    named = {"session_id": session, "tool_call_id": "memo"}
+    with closing(connect()) as database:
+        for segment in range(5):
+            voice_memo_audio.keep(
+                database, session, "memo", segment, "kokoro-82m-onnx:af_heart", b"ID3:old", now=0
+            )
+
+    words = rpc.call("voice_memo.segments", named)["segments"]
+    played = [
+        base64.b64decode(rpc.call("voice_memo.audio", {**named, "segment": segment})["data"])
+        for segment in range(len(words))
+    ]
+
+    assert len(words) > 2
+    assert played == [f"ID3:{stretch}".encode() for stretch in words]
 
 
 def test_playing_a_memo_without_deepgram_key_speaks_locally_for_free(

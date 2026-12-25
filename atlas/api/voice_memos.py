@@ -51,7 +51,22 @@ FIRST_CHARACTERS = 280
 LATER_CHARACTERS = 1_500
 MOST_SEGMENTS = 5
 
+# The local voice makes speech only a little faster than it plays on a busy computer, so the same
+# words are cut finer for it: about a sentence first, then each stretch at most 1.4 times the one
+# before (or 100 characters), so it is made while that one plays.
+LOCAL_FIRST_CHARACTERS = 120
+LOCAL_NEXT_CHARACTERS = 100
+LOCAL_LATER_CHARACTERS = 450
+
 _WORD = re.compile(r"\S+\s*")
+_SAID = re.compile(r"[A-Za-z0-9]")
+_SPACE = re.compile(r"\s+")
+_PAUSE = re.compile(r"[,;:—][\"')\]”’]*\s+")
+_SENTENCE_END = re.compile(r"(\S*[^\s.!?…])[.!?…]+[\"')\]”’]*\s+")
+# "Dr. Patel", "e.g. this", "J. Smith" and "2. Call Sam" go on past their full stop.
+_NO_SENTENCE_END = re.compile(
+    r"[\"'(\[“‘]*(?:mr|mrs|ms|dr|st|vs|etc|no|e\.g|i\.e|a\.m|p\.m|[a-z]|\d{1,2})", re.IGNORECASE
+)
 _making: dict[tuple[str, str, int, str], asyncio.Lock] = {}
 
 
@@ -81,11 +96,56 @@ def segments(text: str) -> tuple[list[str], bool]:
     return cut, False
 
 
+def stretches(text: str, choice: TtsChoice, downloads: LocalTtsDownloads) -> tuple[list[str], bool]:
+    """The stretches `choice` speaks `text` in, and whether words were left past the last. The
+    earlier local weights make speech slower than it plays, so finer ones would only add pauses."""
+    cut, truncated = segments(text)
+    if isinstance(choice, LocalTtsChoice) and not downloads.began_on_earlier_weights(choice.model):
+        cut = _finer(" ".join(cut))
+    return cut, truncated
+
+
+def _finer(text: str) -> list[str]:
+    """`text` in stretches for the local voice, none of them without a word it can say: it
+    refuses those, and the listener would hear the reply stop there."""
+    cut: list[str] = []
+    limit = LOCAL_FIRST_CHARACTERS
+    while said := _SAID.search(text):
+        if len(text) <= said.start() + limit:
+            return [*cut, text]
+        at = _cut_at(text, said.start(), limit)
+        cut.append(text[:at].strip())
+        text = text[at:].strip()
+        limit = min(LOCAL_LATER_CHARACTERS, max(LOCAL_NEXT_CHARACTERS, len(cut[-1]) * 7 // 5))
+    return [*cut[:-1], f"{cut[-1]} {text}".strip()] if cut else [text] if text else []
+
+
+def _cut_at(text: str, start: int, limit: int) -> int:
+    """Where to cut `text`, at most `limit` past `start`: after the last sentence that ends past
+    three fifths of it, else at the last pause there, else between words, else in a long word."""
+    most, least = start + limit, start + limit * 3 // 5
+    sentences = (
+        found
+        for found in _SENTENCE_END.finditer(text, start, most + 1)
+        if not _NO_SENTENCE_END.fullmatch(found[1])
+    )
+    for breaks, past in (
+        (sentences, least),
+        (_PAUSE.finditer(text, start, most + 1), least),
+        (_SPACE.finditer(text, start, most + 1), start),
+    ):
+        ends = [found.end() for found in breaks if found.end() > past]
+        if ends:
+            return ends[-1]
+    return most
+
+
 async def memo_segments(
     connection: RpcConnection, params: VoiceMemoParams
 ) -> VoiceMemoSegmentsResult:
-    cut, truncated = segments(_memo(connection.database, params).content)
     choice = config_voice.tts_choice()
+    memo = _memo(connection.database, params)
+    cut, truncated = stretches(memo.content, choice, connection.accounts.tts_downloads)
     if isinstance(choice, LocalTtsChoice):
         connection.accounts.tts_downloads.prefetch(choice.model)
     return VoiceMemoSegmentsResult(segments=cut, truncated=truncated)
@@ -95,11 +155,12 @@ async def memo_audio(
     connection: RpcConnection, params: VoiceMemoAudioParams
 ) -> VoiceMemoAudioResult:
     database = connection.database
-    cut, _ = segments(_memo(database, params).content)
+    choice = config_voice.tts_choice()
+    memo = _memo(database, params)
+    cut, _ = stretches(memo.content, choice, connection.accounts.tts_downloads)
     if params.segment >= len(cut):
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "The memo has no such stretch.")
-    choice = config_voice.tts_choice()
-    cache_key = cache_voice_key(choice)
+    cache_key = cache_voice_key(choice, cut[params.segment])
     key = (params.session_id, params.tool_call_id, params.segment, cache_key)
     async with _making.setdefault(key, asyncio.Lock()):
         audio = voice_memo_audio.kept(database, *key)
@@ -199,10 +260,10 @@ async def read_aloud(
     cleaned = params.text.strip()
     if not cleaned:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Nothing to read aloud.")
-    cut, truncated = segments(cleaned)
+    choice = config_voice.tts_choice()
+    cut, truncated = stretches(cleaned, choice, connection.accounts.tts_downloads)
     if params.segment >= len(cut):
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "No such speech stretch.")
-    choice = config_voice.tts_choice()
     if isinstance(choice, LocalTtsChoice):
         connection.accounts.tts_downloads.prefetch(choice.model)
     audio, media_type = await _speak(

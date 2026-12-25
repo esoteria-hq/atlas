@@ -200,6 +200,14 @@ class LocalTtsDownloads:
         self._progress: dict[str, tuple[int, int]] = {}
         self._failed: set[str] = set()
         self._stopped: set[str] = set()
+        self._began_on_earlier: dict[str, bool] = {}
+
+    def began_on_earlier_weights(self, model: LocalTtsModel) -> bool:
+        """Whether `model`'s earlier weights were its voice when this engine was first asked. The
+        answer holds until the engine restarts, so a reply is cut one way while it plays."""
+        if model.id not in self._began_on_earlier:
+            self._began_on_earlier[model.id] = on_disk(model) is not None and not _up_to_date(model)
+        return self._began_on_earlier[model.id]
 
     def state(self, model: LocalTtsModel) -> TtsDownloadState:
         if _up_to_date(model):
