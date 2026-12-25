@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import sqlite3
 from collections.abc import Iterator
@@ -19,8 +20,9 @@ from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions, sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
+from atlas.tools import code_symbols as code_symbols_module
 from atlas.tools.acts import acts
-from atlas.tools.code_symbols import code_symbols
+from atlas.tools.code_symbols import code_symbols, extract_file_symbols
 from atlas.tools.declarations import from_others, namespace_of, registered_names
 from atlas.tools.registry import subagent_manifest
 from atlas.tools.step_words import step_words
@@ -422,3 +424,132 @@ def test_workspace_boundary_remote_and_validation_errors(
 
     remote_ctx = _bind_session(db, workspace, session_id="s-remote", device_id="mac-1")
     assert _call({"action": "find", "query": "x"}, remote_ctx)["code"] == "unsupported_remote"
+
+
+def test_find_counts_only_source_files_toward_its_limit(
+    db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("atlas.tools.code_symbols._MAX_SCAN_FILES", 2)
+    workspace = tmp_path / "documented"
+    (workspace / "docs").mkdir(parents=True)
+    for page in range(3):
+        (workspace / "docs" / f"{page}.md").write_text("notes\n", encoding="utf-8")
+    for module in ("a", "b", "c"):
+        (workspace / f"z{module}").mkdir()
+        (workspace / f"z{module}" / "mod.py").write_text("def handler(): ...\n", encoding="utf-8")
+    ctx = _bind_session(db, workspace)
+
+    found = _call({"action": "find", "query": "handler"}, ctx)
+
+    assert [item["path"] for item in found["symbols"]] == ["za/mod.py", "zb/mod.py"]
+
+
+def test_find_parses_only_files_that_hold_the_name(
+    db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace = tmp_path / "sparse"
+    workspace.mkdir()
+    (workspace / "hit.py").write_text("class Store:\n    def save(self): ...\n", encoding="utf-8")
+    (workspace / "half.py").write_text("class Store: ...\n", encoding="utf-8")
+    (workspace / "miss.ts").write_text("export class Widget {}\n", encoding="utf-8")
+    ctx = _bind_session(db, workspace)
+    parsed: list[str] = []
+
+    def recorded(source: str, rel_path: str) -> list[code_symbols_module.SymbolInfo]:
+        parsed.append(rel_path)
+        return extract_file_symbols(source, rel_path)
+
+    monkeypatch.setattr(code_symbols_module, "extract_file_symbols", recorded)
+
+    assert _call({"action": "find", "query": "Store.save"}, ctx)["total"] == 1
+    assert parsed == ["hit.py"]
+
+
+@pytest.mark.parametrize(
+    ("filename", "source", "query", "name"),
+    [
+        ("ligature.py", "def \ufb01nd_user(): ...\n", "find_user", "find_user"),
+        ("fullwidth.py", "class Ａccount: ...\n", "account", "Account"),
+        ("kelvin.go", "func to\u212aelvin() {\n}\n", "tokelvin", "to\u212aelvin"),
+        ("accent.py", "def café_menu(): ...\n", "CAFÉ", "café_menu"),
+        ("comment.ts", "export class Load/* the */Queue {\n}\n", "loadqueue", "LoadQueue"),
+        (
+            "sigma.ts",
+            "export class A\u03a3/* the */\u0391 {\n}\n",
+            "A\u03a3\u0391",
+            "A\u03a3\u0391",
+        ),
+        ("strings.go", 'func Read""``Line() {\n}\n', "readline", "ReadLine"),
+        ("nested.swift", "extension Outer.Inner {\n}\n", "outer.inner", "Outer.Inner"),
+        ("method.cpp", "void Vec::/* fast */norm() {\n}\n", "vec::norm", "Vec::norm"),
+    ],
+)
+def test_find_matches_names_the_source_spells_another_way(
+    db: sqlite3.Connection, tmp_path: Path, filename: str, source: str, query: str, name: str
+) -> None:
+    workspace = tmp_path / "spelled"
+    workspace.mkdir()
+    (workspace / filename).write_text(source, encoding="utf-8")
+    ctx = _bind_session(db, workspace)
+
+    found = _call({"action": "find", "query": query}, ctx)
+
+    assert [item["name"] for item in found["symbols"]] == [name]
+
+
+def test_find_follows_file_links_only_inside_the_workspace(
+    db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("def target(): ...\n", encoding="utf-8")
+    workspace = tmp_path / "linked"
+    (workspace / "node_modules").mkdir(parents=True)
+    (workspace / "src").mkdir()
+    (workspace / "node_modules" / "dep.py").write_text("def target(): ...\n", encoding="utf-8")
+    (workspace / "src" / "real.py").write_text("def target(): ...\n", encoding="utf-8")
+    links = {
+        "alias.txt": workspace / "src" / "real.py",
+        "dep.py": workspace / "node_modules" / "dep.py",
+        "file_out.py": outside / "secret.py",
+        "folder_in": workspace / "src",
+        "folder_out": outside,
+        "up": workspace,
+        "gone.py": workspace / "missing.py",
+    }
+    for name, to in links.items():
+        (workspace / name).symlink_to(to)
+    os.mkfifo(workspace / "pipe.py")
+    ctx = _bind_session(db, workspace)
+
+    found = _call({"action": "find", "query": "target"}, ctx)
+
+    assert [item["path"] for item in found["symbols"]] == [
+        "node_modules/dep.py",
+        "src/real.py",
+        "src/real.py",
+    ]
+
+
+def test_find_reads_nothing_through_a_folder_swapped_for_a_link_during_the_walk(
+    db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("def target(): ...\n", encoding="utf-8")
+    workspace = tmp_path / "swapped"
+    (workspace / "src").mkdir(parents=True)
+    ctx = _bind_session(db, workspace)
+    real_walk = os.walk
+
+    def swapping_walk(top: Path) -> Iterator[tuple[str, list[str], list[str]]]:
+        for folder, folders, files in real_walk(top):
+            yield folder, folders, files
+            if Path(folder) == workspace:
+                (workspace / "src").rmdir()
+                (workspace / "src").symlink_to(outside)
+                yield from real_walk(workspace / "src")
+
+    monkeypatch.setattr(os, "walk", swapping_walk)
+
+    assert _call({"action": "find", "query": "target"}, ctx)["total"] == 0
