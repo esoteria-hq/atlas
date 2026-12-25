@@ -56,7 +56,7 @@ def _pools(
     proxied = client._mounts.values()  # pyright: ignore[reportPrivateUsage] - the environment's proxies, as above
     for transport in (own, *proxied):
         if isinstance(transport, httpx2.AsyncHTTPTransport):
-            pool = transport._pool  # pyright: ignore[reportPrivateUsage] - as above
+            pool = transport._pool  # pyright: ignore[reportPrivateUsage] - httpx2 names no public way
             yield cast(httpcore2.AsyncConnectionPool, pool)
 
 
