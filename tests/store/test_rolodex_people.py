@@ -16,6 +16,7 @@ from atlas.store.rolodex_people import (
     crm_links_of,
     crm_person,
     deal_by_key,
+    deals,
     deals_of,
     leave_out,
     left_out_of,
@@ -152,7 +153,7 @@ def test_leaving_out_by_the_user_needs_their_words() -> None:
 
 
 def test_deals_and_crm_links_come_from_the_pages() -> None:
-    (deal,) = deals_of("people/priya-shah.md")
+    (deal,) = deals_of(["people/priya-shah.md"], deals())
     assert (deal.key, deal.amount, deal.currency, deal.next_step, deal.open) == (
         "companies/northwind.md#Pilot",
         30000.0,

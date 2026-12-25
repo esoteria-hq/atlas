@@ -9,7 +9,7 @@ from typing import Any, cast
 from atlas.config import rep_timezone
 from atlas.store import routines
 from atlas.store.rolodex_page_index import IndexedPage
-from atlas.store.rolodex_people import outside, page_for_address, rep_addresses
+from atlas.store.rolodex_people import Listing, outside, page_for_address, rep_addresses
 from atlas.store.routine_suggestion_found import (
     Found,
     counted,
@@ -54,7 +54,7 @@ class _Outside:
     page: IndexedPage | None
 
 
-def week_ahead(database: sqlite3.Connection, now: float) -> Found | None:
+def week_ahead(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
     """`_WEEK_AT_LEAST` or more meetings with people outside the user's company in the coming
     week: how many, the first one's guest and when, the next two guests and how many more people,
     and the largest deal any of them is on."""
@@ -71,11 +71,13 @@ def week_ahead(database: sqlite3.Connection, now: float) -> Found | None:
         + (f", then {listed(after)}" if after else "")
         + ".",
         subjects_of(pages),
-        people_worth(pages),
+        people_worth(pages, listing),
     )
 
 
-def brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | None:
+def brief_before_meetings(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
     """Pre-meeting briefs switched off while meetings with people outside the user's company are
     on the calendar Atlas read for the coming week: how many, the first one's guest and when, and
     the largest deal their guests are on."""
@@ -94,7 +96,7 @@ def brief_before_meetings(database: sqlite3.Connection, now: float) -> Found | N
         + _first(coming[0], now)
         + ".",
         subjects_of(pages),
-        people_worth(pages),
+        people_worth(pages, listing),
     )
 
 
@@ -128,7 +130,9 @@ def _when(start: float, now: float) -> str:
     return f"{day} at {hour} {'am' if at.hour < 12 else 'pm'}"
 
 
-def manager_one_on_one_prep(database: sqlite3.Connection, now: float) -> Found | None:
+def manager_one_on_one_prep(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
     """A meeting this week, on the calendar Atlas read, with one person from the user's own
     company: perhaps their manager, which a run judges from the user's work. No money: it is a
     colleague's."""

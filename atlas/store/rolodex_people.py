@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any, Literal, cast
 
 import yaml
@@ -69,21 +70,52 @@ class Deal:
         return self.stage not in {"won", "lost"}
 
 
-def people_on(deal: Deal, people: Sequence[IndexedPage]) -> list[IndexedPage]:
-    """The deal's people among `people`, or everyone at its company when it names no one."""
-    named = [p for p in people if p.path in deal.people]
-    if named or deal.people:
-        return named
-    return [p for p in people if f"{p.top.get('company')}.md" == deal.company]
+class Listing:
+    """The Rolodex's people, companies and deals, each listed once when first asked for. A later
+    change isn't in it, so each request makes its own; its pages are shared, only to be read."""
+
+    def __init__(self, every: Sequence[IndexedPage] | None = None) -> None:
+        """`every`: every page, when the caller has listed them."""
+        self._every = every
+
+    def _kind(self, kind: str) -> Sequence[IndexedPage]:
+        if self._every is None:
+            return pages.listed(kind)
+        return [page for page in self._every if page.kind == kind]
+
+    @cached_property
+    def people(self) -> Sequence[IndexedPage]:
+        return self._kind("person")
+
+    @cached_property
+    def companies(self) -> Sequence[IndexedPage]:
+        return self._kind("company")
+
+    @cached_property
+    def deals(self) -> Sequence[Deal]:
+        return _deals_on(self.companies)
+
+    @cached_property
+    def people_at(self) -> Mapping[str, Sequence[IndexedPage]]:
+        """The people whose page names a company, by that company's path."""
+        found: dict[str, list[IndexedPage]] = {}
+        for page in self.people:
+            found.setdefault(f"{page.top.get('company')}.md", []).append(page)
+        return found
 
 
-def last_in_touch(
-    deal: Deal, people: Sequence[IndexedPage]
-) -> tuple[IndexedPage, datetime.date] | None:
+def people_on(deal: Deal, listing: Listing) -> Sequence[IndexedPage]:
+    """The deal's people, or everyone at its company when it names no one."""
+    if deal.people:
+        return [p for p in listing.people if p.path in deal.people]
+    return listing.people_at.get(deal.company, [])
+
+
+def last_in_touch(deal: Deal, listing: Listing) -> tuple[IndexedPage, datetime.date] | None:
     """Whoever on the deal (`people_on`) the user was in touch with last, and that day by their
     page; None when no one on it names a day."""
     touched: list[tuple[datetime.date, IndexedPage]] = []
-    for page in people_on(deal, people):
+    for page in people_on(deal, listing):
         said = page.top.get("last_touch")
         try:
             touched.append((datetime.date.fromisoformat(str(said)[:10]), page))
@@ -159,8 +191,12 @@ def leave_out(
 
 
 def deals() -> list[Deal]:
+    return _deals_on(pages.listed("company"))
+
+
+def _deals_on(companies: Iterable[IndexedPage]) -> list[Deal]:
     found: list[Deal] = []
-    for company in pages.listed("company"):
+    for company in companies:
         for deal in cast("list[Mapping[str, Any]]", company.top.get("deals") or []):
             found.append(_deal(company, deal))
     return found
@@ -170,18 +206,21 @@ def deal_by_key(key: str) -> Deal | None:
     return next((deal for deal in deals() if deal.key == key), None)
 
 
-def deals_of(person_path: str) -> list[Deal]:
-    """The deals a person is on, or their company's when they're on none by name."""
-    every = deals()
-    named = [deal for deal in every if person_path in deal.people]
-    if named:
-        return named
-    person = pages.indexed(person_path)
-    company = person.top.get("company") if person else None
-    return [deal for deal in every if company and deal.company == f"{company}.md"]
+def deals_of(person_paths: Collection[str], every: Sequence[Deal]) -> list[Deal]:
+    """The deals among `every` these people are on: for each person those naming them, or their
+    company's when none does."""
+    named = {person for deal in every for person in deal.people}
+    unnamed = pages.indexed_at([path for path in person_paths if path not in named])
+    companies = {
+        f"{page.top['company']}.md" for page in unnamed.values() if page.top.get("company")
+    }
+    wanted = set(person_paths)
+    return [
+        deal for deal in every if deal.company in companies or not wanted.isdisjoint(deal.people)
+    ]
 
 
-def company_people(company: IndexedPage) -> list[IndexedPage]:
+def company_people(company: IndexedPage, listing: Listing | None = None) -> list[IndexedPage]:
     """The person pages at `company`, by name: those naming it as their company, and those on its
     deals naming no company."""
     own = company.path.removesuffix(".md")
@@ -191,7 +230,7 @@ def company_people(company: IndexedPage) -> list[IndexedPage]:
         for person in cast("list[object]", deal.get("people") or [])
     }
     people: list[IndexedPage] = []
-    for person in pages.listed("person"):
+    for person in (listing or Listing()).people:
         theirs = str(person.top.get("company") or "").removesuffix(".md")
         if theirs == own or (not theirs and person.path.removesuffix(".md") in on_deals):
             people.append(person)
