@@ -1,4 +1,4 @@
-/* global matchMedia, document, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame */
+/* global matchMedia, document, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout */
 /* The Atlas orb (brand v6.6): one dot engine for the logo mark, the app orb and the website. */
 
 const TAU = Math.PI * 2,
@@ -211,21 +211,37 @@ const reduced = () => {
 const orbs = new Set();
 const ticking = new Set();
 let tick = 0;
+let rest = 0;
+/** While every orb only drifts (about 4 px a second at 30 px), this long passes before the next
+ * frame is asked for: about 20 drawings a second, on a display of any speed. */
+const DRIFT_MS = 45;
 function loop(now) {
   tick = 0;
-  for (const o of Array.from(ticking)) o.frame(now);
-  if (ticking.size) tick = requestAnimationFrame(loop);
+  let drifting = true;
+  for (const o of Array.from(ticking)) {
+    o.frame(now);
+    drifting &&= o.drifting();
+  }
+  if (!ticking.size) return;
+  if (drifting) rest = setTimeout(nextFrame, DRIFT_MS);
+  else nextFrame();
+}
+function nextFrame() {
+  clearTimeout(rest);
+  rest = 0;
+  if (!tick) tick = requestAnimationFrame(loop);
 }
 function startTicking(o) {
   ticking.add(o);
-  if (!tick) tick = requestAnimationFrame(loop);
+  nextFrame();
 }
 function stopTicking(o) {
   ticking.delete(o);
-  if (!ticking.size && tick) {
-    cancelAnimationFrame(tick);
-    tick = 0;
-  }
+  if (ticking.size) return;
+  cancelAnimationFrame(tick);
+  clearTimeout(rest);
+  tick = 0;
+  rest = 0;
 }
 let watching = false;
 function watchScreen() {
@@ -729,17 +745,36 @@ export function createAtlasOrb(canvas, opts = {}) {
     }
   }
 
+  let drifting = false;
+  /** Whether only the slow turn is left: nothing is blending in, gathering, settling or arriving. */
+  const onlyDrifts = () =>
+    small &&
+    (state === "idle" || gatherFor(state, st) === 1) &&
+    fade >= 1 &&
+    !settling &&
+    !fig &&
+    !hideAt &&
+    performance.now() - born >= 1200;
+  /** Back to every frame, from where the drift has got to by now. */
+  function wake() {
+    if (!drifting) return;
+    self.frame(performance.now());
+    drifting = false;
+    nextFrame();
+  }
   const self = {
     frame(now) {
       if (!running) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = clamp((now - last) / 1000, 0, drifting ? 0.1 : 0.05);
       last = now;
       draw(dt);
+      drifting = onlyDrifts();
       if (settling && performance.now() - settling.from >= settling.ms && fade >= 1) {
         settling = null;
         stop();
       }
     },
+    drifting: () => drifting,
     motionChanged() {
       if (reduced()) {
         stop();
@@ -760,6 +795,7 @@ export function createAtlasOrb(canvas, opts = {}) {
   }
   function stop() {
     running = false;
+    drifting = false;
     stopTicking(self);
   }
   function resume() {
@@ -780,6 +816,7 @@ export function createAtlasOrb(canvas, opts = {}) {
   function settle(ms = SETTLE_MS) {
     wanted = false;
     if (!running) return;
+    wake();
     if (!settling) settling = { from: performance.now(), ms };
   }
   orbs.add(self);
@@ -789,6 +826,7 @@ export function createAtlasOrb(canvas, opts = {}) {
   return {
     setState(s) {
       if (s === state || !(s in YAW)) return;
+      wake();
       prev = state;
       pst = st;
       state = s;
