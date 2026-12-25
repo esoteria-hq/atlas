@@ -1,0 +1,362 @@
+"""The engine's fill of Rolodex page vectors (`atlas.tools.page_vectors`), and what a Rolodex
+search answers while it runs."""
+
+import asyncio
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import closing
+from typing import Any
+
+import numpy as np
+import pytest
+
+from atlas import config_embeddings
+from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
+from atlas.store import db, rolodex_pages, search_embeddings
+from atlas.store.rolodex_pages import Change
+from atlas.tools import hybrid_search, page_vectors, rolodex_forgets
+from atlas.tools.page_vectors import PageVectors
+
+type Vectors = np.ndarray[Any, Any]
+
+
+def _model(name: str = "one") -> CloudEmbeddingModel:
+    return CloudEmbeddingModel(
+        id=f"openai:{name}",
+        name=name,
+        provider=OPENAI_PROVIDER,
+        model=name,
+        dimensions=2,
+        floor=0.5,
+    )
+
+
+class Embedder:
+    """Stands in for the model: "pricing" and "quote" mean one thing, every other word another."""
+
+    def __init__(self) -> None:
+        self.model: CloudEmbeddingModel | None = _model()
+        self.batches: list[list[str]] = []
+        self.before_answer: Callable[[], object] | None = None
+        self.fails = False
+
+    async def embed(self, _model: Any, texts: list[str], *, is_query: bool = False) -> Vectors:
+        if not is_query:
+            self.batches.append(texts)
+            if self.fails:
+                raise TimeoutError("the embedding provider timed out")
+            if self.before_answer is not None:
+                self.before_answer()
+        await asyncio.sleep(0)
+        rows = [[1.0, 0.0] if "pric" in t or "quote" in t else [0.0, 1.0] for t in texts]
+        return np.asarray(rows, dtype=np.float32)
+
+
+@pytest.fixture
+def embedder(monkeypatch: pytest.MonkeyPatch) -> Embedder:
+    made = Embedder()
+    monkeypatch.setattr(config_embeddings, "active_embedding_model", lambda: made.model)
+    monkeypatch.setattr(hybrid_search, "_embed", made.embed)
+    monkeypatch.setattr(page_vectors, "CLOUD_BATCH", 4)
+    return made
+
+
+@pytest.fixture
+def database() -> Iterator[sqlite3.Connection]:
+    with closing(db.connect()) as connection:
+        yield connection
+
+
+def _page(slug: str, body: str, *, name: str | None = None) -> str:
+    called = name or slug.replace("-", " ").title()
+    return (
+        f"---\nkind: person\nname: {called}\nupdated: 2026-10-15\n---\n\n# {called}\n\n{body}"
+        "\n\nUncertainties: none.\n"
+    )
+
+
+def _add(count: int, body: str = "Runs security reviews.") -> None:
+    rolodex_pages.write(
+        [Change(f"people/p-{n:02}.md", _page(f"p-{n:02}", body)) for n in range(count)],
+        by="test",
+        why="import",
+    )
+
+
+def _change(slug: str, text: str | None) -> None:
+    page = rolodex_pages.read(f"people/{slug}.md")
+    assert page is not None
+    rolodex_pages.write(
+        [Change(f"people/{slug}.md", text, base=page.version)], by="test", why="edit"
+    )
+
+
+def _saved(database: sqlite3.Connection, model: str = "openai:one") -> dict[str, str]:
+    return search_embeddings.rolodex_hashes(database, model)
+
+
+async def _paths(database: sqlite3.Connection, words: str, limit: int = 10) -> list[str]:
+    found = await hybrid_search.hybrid_search_rolodex(database, words, limit=limit)
+    return [hit.page.path for hit in found.hits]
+
+
+@pytest.mark.anyio
+async def test_a_search_after_an_import_embeds_no_page_and_answers_by_words(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(hybrid_search.INLINE_TEXTS + 1)
+
+    assert await _paths(database, "P 03") == ["people/p-03.md"]
+    assert embedder.batches == []
+
+
+@pytest.mark.anyio
+async def test_the_fill_makes_every_page_findable_by_meaning_and_then_rests(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(20)
+    _change("p-07", _page("p-07", "Sent the annual pricing."))
+    fill = PageVectors(database)
+
+    assert await _paths(database, "quote") == []
+    await fill.look()
+
+    assert await _paths(database, "quote") == ["people/p-07.md"]
+    assert len(_saved(database)) == 20
+    assert max(len(batch) for batch in embedder.batches) <= 4
+    embedder.batches.clear()
+    await fill.look()
+    assert embedder.batches == []
+    assert fill.wait() == page_vectors.LOOKS_EVERY
+
+
+@pytest.mark.anyio
+async def test_an_edit_is_embedded_by_the_next_look(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(5)
+    fill = PageVectors(database)
+    await fill.look()
+    embedder.batches.clear()
+
+    _change("p-02", _page("p-02", "Sent the annual pricing."))
+    await fill.look()
+
+    assert [len(batch) for batch in embedder.batches] == [1]
+    assert await _paths(database, "quote") == ["people/p-02.md"]
+
+
+@pytest.mark.anyio
+async def test_a_page_with_no_vector_yet_keeps_its_place_above_one_that_has_one(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(hybrid_search.INLINE_TEXTS + 2)
+    best = _page("pricing-lead", "Pricing pricing pricing.", name="Pricing Lead")
+    rolodex_pages.write(
+        [
+            Change("people/pricing-lead.md", best),
+            Change("people/other.md", _page("other", "Runs security. Once asked about pricing.")),
+        ],
+        by="test",
+        why="import",
+    )
+    model = embedder.model
+    assert model is not None
+    (other,) = rolodex_pages.documents_at(["people/other.md"])
+    digest, pieces = hybrid_search.page_chunks(other)
+    hybrid_search.save_page_vectors(
+        database,
+        model,
+        [("people/other.md", digest, pieces)],
+        np.asarray([[1.0, 0.0]], dtype=np.float32),
+    )
+
+    partly = await _paths(database, "pricing")
+    await PageVectors(database).look()
+
+    assert partly == ["people/pricing-lead.md", "people/other.md"]
+    assert await _paths(database, "pricing") == partly
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("change", ["edited", "deleted", "renamed", "merged", "forgotten"])
+async def test_a_page_changed_while_it_is_embedded_is_not_saved_as_it_was(
+    embedder: Embedder, database: sqlite3.Connection, change: str
+) -> None:
+    _add(3)
+    old = _saved_digest("p-01")
+
+    def meanwhile() -> None:
+        embedder.before_answer = None
+        if change == "edited":
+            _change("p-01", _page("p-01", "Sent the annual pricing."))
+            return
+        if change == "renamed":
+            rolodex_pages.write(
+                [Change("people/new-name.md", _page("new-name", "Runs security reviews."))],
+                by="test",
+                why="rename",
+            )
+        if change == "merged":
+            _change("p-02", _page("p-02", "Also known as P 01. Sent the annual pricing."))
+        _change("p-01", None)
+        if change == "forgotten":
+            rolodex_forgets.keep_out(database, [], ["people/p-01.md"], now=1.0)
+
+    embedder.before_answer = meanwhile
+    fill = PageVectors(database)
+    await fill.look()
+
+    assert _saved(database).get("people/p-01.md") != old
+    if change != "edited":
+        assert "people/p-01.md" not in _saved(database)
+    await fill.look()
+    assert set(_saved(database)) == {page.path for page in rolodex_pages.listed()}
+
+
+@pytest.mark.anyio
+async def test_a_search_embedding_a_page_never_saves_it_once_it_is_forgotten(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(2)
+
+    def forget() -> None:
+        embedder.before_answer = None
+        _change("p-01", None)
+        rolodex_forgets.keep_out(database, [], ["people/p-01.md"], now=1.0)
+
+    embedder.before_answer = forget
+    await _paths(database, "quote")
+
+    assert set(_saved(database)) == {"people/p-00.md"}
+
+
+def _saved_digest(slug: str) -> str:
+    (doc,) = rolodex_pages.documents_at([f"people/{slug}.md"])
+    return hybrid_search.page_chunks(doc)[0]
+
+
+@pytest.mark.anyio
+async def test_vectors_dropped_by_a_forget_of_lines_are_made_again(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(3)
+    fill = PageVectors(database)
+    await fill.look()
+
+    search_embeddings.forget_all(database)
+    await fill.look()
+
+    assert len(_saved(database)) == 3
+
+
+@pytest.mark.anyio
+async def test_a_model_chosen_midway_gets_its_own_vectors_from_the_next_look(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(10)
+
+    def choose() -> None:
+        embedder.model = _model("two")
+
+    embedder.before_answer = choose
+    fill = PageVectors(database)
+    await fill.look()
+
+    assert len(_saved(database)) == 4
+    assert fill.wait() == 0
+    await fill.look()
+    assert len(_saved(database, "openai:two")) == 10
+    assert len(_saved(database)) == 4
+
+
+@pytest.mark.anyio
+async def test_a_failing_model_waits_longer_each_time_and_keeps_what_was_saved(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(20)
+    fill = PageVectors(database)
+
+    def then_fail() -> None:
+        embedder.fails = True
+
+    embedder.before_answer = then_fail
+    waits: list[float] = []
+    for _ in range(9):
+        with pytest.raises(TimeoutError):
+            await fill.look()
+        waits.append(fill.wait())
+
+    assert waits[:3] == [5.0, 10.0, 20.0]
+    assert waits[-1] == page_vectors.LONGEST_RETRY_WAIT
+    assert len(_saved(database)) == 4
+    assert await _paths(database, "P 03") == ["people/p-03.md"]
+    embedder.fails, embedder.before_answer = False, None
+    await fill.look()
+    assert len(_saved(database)) == 20
+    assert fill.wait() == page_vectors.LOOKS_EVERY
+
+
+@pytest.mark.anyio
+async def test_a_fill_stopped_midway_goes_on_where_it_was(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(12)
+    stopped = asyncio.Event()
+
+    def stop() -> None:
+        if len(embedder.batches) == 2:
+            stopped.set()
+
+    embedder.before_answer = stop
+    going = asyncio.create_task(PageVectors(database).look())
+    await stopped.wait()
+    going.cancel()
+    await asyncio.gather(going, return_exceptions=True)
+    kept = len(_saved(database))
+    assert kept == 4
+
+    embedder.batches.clear()
+    await PageVectors(database).look()
+
+    assert sum(len(batch) for batch in embedder.batches) == 12 - kept
+    assert len(_saved(database)) == 12
+
+
+@pytest.mark.anyio
+async def test_a_long_fill_ends_its_look_and_goes_on_at_once(
+    embedder: Embedder, database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _add(6)
+    monkeypatch.setattr(page_vectors, "LOOK_LASTS", 0.0)
+    fill = PageVectors(database)
+
+    await fill.look()
+
+    assert embedder.batches == []
+    assert fill.wait() == 0
+
+
+@pytest.mark.anyio
+async def test_no_page_is_embedded_with_embeddings_off(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(3)
+    embedder.model = None
+
+    await PageVectors(database).look()
+
+    assert embedder.batches == []
+
+
+@pytest.mark.anyio
+async def test_two_searches_at_once_during_the_fill_answer_alike(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(30)
+    one, two, _ = await asyncio.gather(
+        _paths(database, "P 03"), _paths(database, "P 03"), PageVectors(database).look()
+    )
+
+    assert one == two == ["people/p-03.md"]
+    assert len(_saved(database)) == 30

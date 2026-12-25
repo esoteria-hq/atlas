@@ -10,7 +10,7 @@ import os
 import re
 import sqlite3
 from collections import OrderedDict
-from collections.abc import Hashable, Sequence
+from collections.abc import Collection, Hashable, Sequence
 from functools import lru_cache
 from typing import Any, Required, TypedDict, Unpack, cast
 
@@ -21,6 +21,7 @@ from atlas.embedding_models import CloudEmbeddingModel, EmbeddingModel, LocalEmb
 from atlas.integrations import cloud_embeddings
 from atlas.store import rolodex_pages as pages
 from atlas.store import search_embeddings, session_search
+from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_page_index import Found, Hit, PageDocument
 from atlas.store.rolodex_top_block import is_handle
 from atlas.store.session_search import MessageCandidate, MessageMatch
@@ -34,6 +35,9 @@ _MAX_EMBED_CHARS = 2_000
 _CHUNK_OVERLAP = 250
 _MAX_CHUNKS_PER_DOC = 8
 EMBED_BATCH_SIZE = 128
+# The most new texts a Rolodex search embeds itself, about a second's work for a local model; more
+# wait for the engine's fill (`tools.page_vectors`).
+INLINE_TEXTS = 16
 _SNIPPET_CHARS = 220
 _ROLODEX_SAID_CHARS = 160
 _INF_RANK = 10**9
@@ -101,9 +105,12 @@ def reciprocal_rank_fusion[T: Hashable](
     secondary: Sequence[T],
     *,
     k: int = RRF_K,
+    unscored: Collection[T] = (),
 ) -> list[T]:
     """Fuse two ranked lists with Reciprocal Rank Fusion (`score = sum(1 / (k + rank))`). Ties
-    break in favor of `primary` (exact FTS5) rank first, then `secondary` (semantic) rank."""
+    break in favor of `primary` (exact FTS5) rank first, then `secondary` (semantic) rank. An item
+    `secondary` never scored (`unscored`) counts there at its `primary` rank, so one it did score
+    gains nothing by that alone."""
     primary_rank: dict[T, int] = {}
     for idx, item in enumerate(primary, start=1):
         primary_rank.setdefault(item, idx)
@@ -113,7 +120,7 @@ def reciprocal_rank_fusion[T: Hashable](
 
     scores: dict[T, float] = {}
     for item, rank in primary_rank.items():
-        scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
+        scores[item] = (2.0 if item in unscored else 1.0) / (k + rank)
     for item, rank in secondary_rank.items():
         scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
 
@@ -127,7 +134,7 @@ def reciprocal_rank_fusion[T: Hashable](
     )
 
 
-async def _embed_batched(
+async def embed_batched(
     model: EmbeddingModel,
     texts: Sequence[str],
     *,
@@ -271,7 +278,7 @@ def _rolodex_full_text(doc: PageDocument) -> str:
     return " | ".join(parts)
 
 
-def _rolodex_embed_chunks(doc: PageDocument) -> tuple[str, list[str]]:
+def page_chunks(doc: PageDocument) -> tuple[str, list[str]]:
     chunks = _chunk_text(_rolodex_full_text(doc))
     return _content_hash("\x1f".join(chunks)), chunks
 
@@ -309,7 +316,7 @@ async def _message_vectors(
 
     if missing:
         flat_texts = [piece for _, _, pieces in missing for piece in pieces]
-        embedded = await _embed_batched(model, flat_texts, is_query=False)
+        embedded = await embed_batched(model, flat_texts, is_query=False)
         to_save: list[tuple[int, str, bytes]] = []
         offset = 0
         for message_id, digest, pieces in missing:
@@ -368,6 +375,33 @@ def _load_cached_rolodex_map(
     return db_key, data_version, total_changes, cached_map
 
 
+def save_page_vectors(
+    connection: sqlite3.Connection,
+    model: EmbeddingModel,
+    made: Sequence[tuple[str, str, list[str]]],
+    embedded: np.ndarray[Any, Any],
+) -> _RolodexVecMap:
+    """Save the vectors `embedded` holds for the pages in `made` (path, digest, chunks) that still
+    say what was embedded, and return them. No page changes meanwhile, so one edited, renamed or
+    forgotten since it was read is never saved again."""
+    vectors: _RolodexVecMap = {}
+    offset = 0
+    for path, digest, pieces in made:
+        mat = embedded[offset : offset + len(pieces)].astype(np.float32, copy=False)
+        offset += len(pieces)
+        if mat.shape == (len(pieces), model.dimensions):
+            vectors[path] = (digest, mat)
+    with one_change_at_a_time():
+        now = {doc.page.path: page_chunks(doc)[0] for doc in pages.documents_at(vectors)}
+        vectors = {path: hit for path, hit in vectors.items() if now.get(path) == hit[0]}
+        search_embeddings.save_rolodex_vectors(
+            connection,
+            model.id,
+            [(path, digest, mat.tobytes()) for path, (digest, mat) in vectors.items()],
+        )
+    return vectors
+
+
 async def _embed_missing_rolodex(
     connection: sqlite3.Connection,
     model: EmbeddingModel,
@@ -376,17 +410,8 @@ async def _embed_missing_rolodex(
     vec_key: tuple[str, str, int],
 ) -> tuple[int, int]:
     flat_texts = [piece for _, _, pieces in missing for piece in pieces]
-    embedded = await _embed_batched(model, flat_texts, is_query=False)
-    to_save: list[tuple[str, str, bytes]] = []
-    offset = 0
-    for path, digest, pieces in missing:
-        count = len(pieces)
-        mat = embedded[offset : offset + count].astype(np.float32, copy=False)
-        offset += count
-        if mat.ndim == 2 and mat.shape[1] == model.dimensions:
-            cached_map[path] = (digest, mat)
-        to_save.append((path, digest, mat.tobytes()))
-    search_embeddings.save_rolodex_vectors(connection, model.id, to_save)
+    embedded = await embed_batched(model, flat_texts, is_query=False)
+    cached_map.update(save_page_vectors(connection, model, missing, embedded))
     _, data_version, total_changes = _db_state(connection)
     _put_lru(_rolodex_db_vectors, vec_key, (data_version, total_changes, cached_map))
     return data_version, total_changes
@@ -424,7 +449,7 @@ async def _rolodex_matrix(
     items: list[tuple[str, list[str], str]] = []
     doc_chunks: list[list[str]] = []
     for doc in docs:
-        digest, pieces = _rolodex_embed_chunks(doc)
+        digest, pieces = page_chunks(doc)
         items.append((doc.page.path, pieces, digest))
         doc_chunks.append(pieces)
     db_key, data_version, total_changes, cached_map = _load_cached_rolodex_map(
@@ -444,7 +469,7 @@ async def _rolodex_matrix(
         or hit[0] != digest
         or hit[1].shape[0] != len(pieces)
     ]
-    if missing:
+    if 0 < sum(len(pieces) for _, _, pieces in missing) <= INLINE_TEXTS:
         data_version, total_changes = await _embed_missing_rolodex(
             connection, model, missing, cached_map, (db_key, model.id, model.dimensions)
         )
@@ -610,7 +635,8 @@ async def hybrid_search_rolodex(
     candidate_limit: int = MAX_CANDIDATES,
 ) -> Found:
     """Hybrid FTS5 + semantic RRF search over Rolodex pages, keeping exact handle semantics and
-    falling back to pure FTS5 when embeddings are off or unavailable."""
+    falling back to pure FTS5 when embeddings are off or unavailable. While many pages have no
+    vector yet, those are found by their words alone."""
     cleaned = words.strip()
     model = None if is_handle(words) else config_embeddings.active_embedding_model()
     semantic_enabled = bool(cleaned and model is not None and paths.ROLODEX_HELD.get() is None)
@@ -664,6 +690,7 @@ async def hybrid_search_rolodex(
     fused_paths = reciprocal_rank_fusion(
         [hit.page.path for hit in fts_found.hits],
         list(semantic_by_path.keys()),
+        unscored={docs[idx].page.path for idx in set(range(len(docs))) - set(doc_indices)},
     )
     fused_hits = [
         fts_by_path[path] if path in fts_by_path else semantic_by_path[path]

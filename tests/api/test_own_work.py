@@ -127,6 +127,7 @@ EVERYTHING = [
     "lessons_review",
     "trace_copy",
     "local_models",
+    "page_vectors",
     *EVERY_PASS[EVERY_PASS.index("command_wakes") : -1],
     "restart_yield",
     "cloud_upkeep",
@@ -221,6 +222,7 @@ def test_with_all_its_own_work_the_engine_lists_every_concern_in_start_order(
         "lessons_review",
         "trace_copy",
         "local_models",
+        "page_vectors",
         "cloud_upkeep",
         "campaign_exclusions",
     ]

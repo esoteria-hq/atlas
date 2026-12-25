@@ -321,6 +321,14 @@ def documents(limit: int = 500) -> list[page_index.PageDocument]:
         return page_index.page_documents(index, limit=limit)
 
 
+def documents_at(paths: Collection[str]) -> list[page_index.PageDocument]:
+    """The Rolodex pages at `paths` that are there now, with their indexed body text."""
+    if not _readable() or not paths:
+        return []
+    with _index() as index:
+        return page_index.documents_at(index, paths)
+
+
 def person_names(handles: Collection[str]) -> dict[str, str]:
     """The name on the person page holding each of `handles` (each as `normal_handle` gives it),
     by the handle."""
