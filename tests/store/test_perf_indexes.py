@@ -105,6 +105,16 @@ def test_approvals_waiting_and_dismissed_use_indexes_without_temp_sort(
     )
 
 
+def test_looking_for_what_a_task_sent_never_reads_every_sent_card(
+    database_in_memory: sqlite3.Connection,
+) -> None:
+    [sql] = _traced_sql(
+        database_in_memory, lambda: execution_cards.has_deliverable(database_in_memory, "task-1")
+    )
+    plan = _plan(database_in_memory, sql)
+    assert any("approvals USING INDEX approvals_by_session" in step for step in plan), plan
+
+
 def test_hot_lookup_tables_use_new_indexes(database_in_memory: sqlite3.Connection) -> None:
     followup_plan = _plan(
         database_in_memory,
