@@ -643,7 +643,10 @@ jobs:
               "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
               "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
               "windows-desktop / tests (4/4)": $windows_desktop["tests-4"],
-              "mac-desktop / tests": $mac_desktop.tests
+              "mac-desktop / tests (1/4)": $mac_desktop["tests-1"],
+              "mac-desktop / tests (2/4)": $mac_desktop["tests-2"],
+              "mac-desktop / tests (3/4)": $mac_desktop["tests-3"],
+              "mac-desktop / tests (4/4)": $mac_desktop["tests-4"]
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")
