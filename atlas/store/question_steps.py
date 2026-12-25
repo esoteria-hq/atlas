@@ -20,6 +20,7 @@ OPTION_STYLES: tuple[OptionStyle, ...] = ("default", "primary", "danger")
 
 MOST_QUESTIONS = 3
 FEWEST_OPTIONS, MOST_OPTIONS = 2, 4
+MOST_SUGGESTED_WHY = 200
 FEWEST_WIDGET_OPTIONS, MOST_WIDGET_OPTIONS = 1, 6
 
 _ASKED_BY = ", ".join(f"'{name}'" for name in (ASK_USER_QUESTION, *old_names(SEND_TO_USER)))
@@ -141,7 +142,67 @@ def _question(item: object) -> Question | None:
     many, danger = fields.get("multi_select", False), fields.get("danger")
     if not isinstance(many, bool) or (danger is not None and danger not in texts):
         return None
-    return Question(question.strip(), texts, kind, many, cast(str | None, danger), texts)
+    return Question(
+        question.strip(),
+        texts,
+        kind,
+        many,
+        cast(str | None, danger),
+        texts,
+        option_details=_suggestion(fields, texts),
+    )
+
+
+def _suggestion(fields: dict[str, Any], options: list[str]) -> dict[str, OptionDetails]:
+    """The option Atlas suggests, as the question card marks it, with why under it; none for a
+    suggestion `suggestion_refusal` would refuse, so the question still shows."""
+    picked, why = fields.get("suggested"), fields.get("suggested_why")
+    if picked is None or _suggestion_refusal(fields, options):
+        return {}
+    return {str(picked).strip(): OptionDetails(str(why).strip(), "primary")}
+
+
+def suggested_whys(questions: list[Question]) -> list[str]:
+    """Why Atlas suggests each answer it does, as the cards say it."""
+    return [
+        details.description
+        for question in questions
+        if question.presentation == "question"
+        for details in question.option_details.values()
+        if details.description
+    ]
+
+
+def suggestion_refusal(arguments: dict[str, Any]) -> str | None:
+    """Why a question's suggested answer can't be shown, in words for the model; None when every
+    question suggests nothing or a fair one."""
+    for item in cast(list[dict[str, Any]], arguments.get("questions") or []):
+        options = [str(option).strip() for option in cast(list[object], item.get("options") or [])]
+        if refused := _suggestion_refusal(item, options):
+            return refused
+    return None
+
+
+def _suggestion_refusal(fields: dict[str, Any], options: list[str]) -> str | None:
+    picked, why = fields.get("suggested"), fields.get("suggested_why")
+    if picked is None:
+        return (
+            "suggested_why goes with suggested: name the option, or leave both out."
+            if why
+            else None
+        )
+    if not isinstance(picked, str) or picked.strip() not in options:
+        return "suggested is one of the question's options, word for word, or left out."
+    if picked.strip() == str(fields.get("danger") or "").strip():
+        return "Never suggest the option that destroys something: leave suggested out."
+    if fields.get("multi_select") is True:
+        return "A question with multi_select suggests nothing: leave suggested out."
+    if not isinstance(why, str) or not why.strip() or len(why) > MOST_SUGGESTED_WHY:
+        return (
+            "suggested needs suggested_why: the fact you found that points to it, in at most "
+            f"{MOST_SUGGESTED_WHY} characters."
+        )
+    return None
 
 
 def newest(database: sqlite3.Connection, task_id: str) -> tuple[str, dict[str, Any]] | None:

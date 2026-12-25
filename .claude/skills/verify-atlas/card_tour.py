@@ -472,6 +472,8 @@ def _own_work(model: FakeOpenAI, team: str) -> None:
                         {
                             "question": "When should the Acme pilot start?",
                             "options": ["This month", "Next month", "Once SSO is ready"],
+                            "suggested": "Once SSO is ready",
+                            "suggested_why": "Acme asked for an SSO plan before signing",
                         }
                     ],
                 }

@@ -1,6 +1,5 @@
 // What needs the user, drawn once for the Needs you page and for Home: one thing open at a time.
 import { useStore } from "@nanostores/react";
-import { useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
   useEffect,
@@ -10,8 +9,6 @@ import {
   useState,
 } from "react";
 import { NOTHING_SEEN, seenOf, useCardSeen } from "../../api/card-seen";
-import { useEngine } from "../../api/engine-context";
-import { kept } from "../../api/page-copy";
 import {
   isUrgentAlert,
   liveTasks,
@@ -39,6 +36,7 @@ import { aboutWords, CardCloses, CardStatePill, RovingCards } from "../../compon
 import type { IconName } from "../../components/icon";
 import { OpenLayer } from "../../components/open-layer";
 import { SectionLabel } from "../../components/page";
+import { UndoBar } from "../../components/say";
 import type { ApprovalCard } from "../../../contract/generated";
 import { useApprovals } from "../../store/approvals";
 import { useTeammateAttention } from "../../api/teammates";
@@ -50,6 +48,7 @@ import {
   leave,
   type MovedBy,
   onRow,
+  pressUndoMs,
   show,
   unlight,
 } from "../../store/voice";
@@ -64,6 +63,7 @@ import { CategoryTag, type CategoryOf, WorkCategoryTag } from "../approvals/Cate
 import { ReasonPlace } from "../cards/DismissReasons";
 import { ResultCard } from "../cards/ResultCard";
 import { WorkAsks } from "../cards/WorkAsks";
+import { useAskedRow } from "./asked-row";
 import { RowQuickActions, rowPreview } from "./RowQuickActions";
 import { HomeMore, HomeRow, HomeRows } from "../home/home-parts";
 import { after, nextFrame } from "../../lib/timers";
@@ -568,29 +568,45 @@ function NeedLine({
 }) {
   const card = need.from === "approval" ? need.part.card : null;
   const { title, line, detail } = needWords(need);
-  const question = useChatQuestion(need);
+  const asked = useAskedRow(need);
+  const { question, suggestion } = asked;
+  const { held, said, undo } = asked.held;
+  const answering = held ?? said;
   const w = needWorth(need);
   const stopped = need.when === "now";
   const from = fromWords(need, fromOf);
   const oneLine = stopped && need.kind === "unblock";
-  const second = oneLine
-    ? from && !String(question ?? title).includes(from)
-      ? from
-      : ""
-    : [need.kind === "yes" ? null : KIND_WORDS[need.kind], line || from]
-        .filter(Boolean)
-        .join(" · ");
+  const second = answering
+    ? `Your answer: ${answering.words}`
+    : suggestion
+      ? `Suggested: ${suggestion.option} · ${suggestion.why}`
+      : oneLine
+        ? from && !String(question ?? title).includes(from)
+          ? from
+          : ""
+        : [need.kind === "yes" ? null : KIND_WORDS[need.kind], line || from]
+            .filter(Boolean)
+            .join(" · ");
   const preview = !plain && !detail && !second ? rowPreview(need) : undefined;
   return (
     <HomeRow
       icon={card ? ICON[card.kind] : workNeedIcon(need)}
       title={question ?? title}
-      line={detail ?? (plain ? undefined : second || preview || undefined)}
+      line={detail ?? (plain && !answering ? undefined : second || preview || undefined)}
       end={<NeedTag need={need} fromOf={fromOf} />}
-      hoverActions={!plain ? <RowQuickActions need={need} /> : undefined}
+      after={
+        held ? (
+          <UndoBar said={null} doing="Answering" at={held.at} wait={pressUndoMs()} onUndo={undo} />
+        ) : undefined
+      }
+      afterRoom="pr-56"
+      hoverActions={
+        !plain && !answering ? <RowQuickActions need={need} asked={asked} /> : undefined
+      }
       label={`${question ?? title}, ${KIND_WORDS[need.kind].toLowerCase()}`}
       description={[
         stopped ? "Atlas is stopped on this" : null,
+        answering || suggestion ? second : null,
         detail,
         plain ? line || from || null : oneLine ? line || null : null,
         w ? `${w.book === "grow" ? "Grow" : "Save"} ${figure(w)}` : null,
@@ -716,30 +732,6 @@ function fromWords(need: Need, fromOf: FromOf): string {
 }
 
 type FromOf = ReturnType<typeof workOf>;
-
-function askingTask(need: Need): string | null {
-  if (need.kind !== "answer") return null;
-  if (need.from === "work")
-    return (
-      liveTasks(need.work).find(
-        (task) => waitsOnRep(task, need.work) && task.wait_reason === "answer",
-      )?.id ?? null
-    );
-  return null;
-}
-
-function useChatQuestion(need: Need): string | null {
-  const engine = useEngine();
-  const id = askingTask(need);
-  const read = useQuery({
-    queryKey: ["task-questions", id],
-    queryFn: () => engine.request("task.questions", { task_id: id ?? "" }),
-    enabled: !!id,
-    ...kept,
-    staleTime: 30_000,
-  });
-  return id ? (read.data?.questions[0]?.question ?? null) : null;
-}
 
 function workNeedIcon(need: Need): IconName {
   if (need.from !== "work") return KIND_ICON[need.kind];

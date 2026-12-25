@@ -9,6 +9,7 @@ import { aboutWords } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
 import { useApprovals } from "../../store/approvals";
 import { useCardAttention } from "../cards/use-card-attention";
+import type { AskedRow } from "./asked-row";
 
 /** Short one-line context shown under a collapsed Needs you row when no other detail is printed. */
 export function rowPreview(need: Need): string | undefined {
@@ -25,8 +26,9 @@ export function rowPreview(need: Need): string | undefined {
   return undefined;
 }
 
-/** Hover quick actions for collapsed Needs you rows (safe drafts, stuck retries, alerts). */
-export function RowQuickActions({ need }: { need: Need }) {
+/** Hover quick actions for collapsed Needs you rows (safe drafts, suggested answers, stuck retries,
+ * alerts). */
+export function RowQuickActions({ need, asked }: { need: Need; asked: AskedRow }) {
   const approvals = useApprovals();
   const engine = useEngine();
   const queries = useQueryClient();
@@ -69,6 +71,33 @@ export function RowQuickActions({ need }: { need: Need }) {
           onClick={() => act("approve")}
         >
           {card.yes_word || "Approve"}
+        </Button>
+      </>
+    );
+  }
+
+  const { suggestion } = asked;
+  if (work && suggestion) {
+    return (
+      <>
+        <Button
+          size="sm"
+          variant="ghost"
+          tabIndex={-1}
+          disabled={attention.busy}
+          onClick={() => attention.questionNotNow(asked.questionId, asked.taskId)}
+        >
+          Not now
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          tabIndex={-1}
+          disabled={attention.busy}
+          className="max-w-60"
+          onClick={() => asked.held.hold({ text: suggestion.option, by: "pressed" })}
+        >
+          <span className="truncate">{suggestion.option}</span>
         </Button>
       </>
     );

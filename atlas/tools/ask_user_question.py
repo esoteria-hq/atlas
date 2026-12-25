@@ -21,13 +21,17 @@ from atlas.store.question_steps import (
     FEWEST_OPTIONS,
     MOST_OPTIONS,
     MOST_QUESTIONS,
+    MOST_SUGGESTED_WHY,
     WIDGET,
     Question,
     questions_asked,
+    suggested_whys,
+    suggestion_refusal,
 )
 from atlas.store.sessions import active_messages
 from atlas.tool_names import current_call
 from atlas.tools import card_arrival, useful_until
+from atlas.tools.action_decision import floor
 from atlas.tools.declarations import Effects, cites_an_open_item
 from atlas.tools.registry import (
     ASK_USER_QUESTION,
@@ -56,6 +60,24 @@ class AskQuestionItem(BaseModel):
     )
     danger: str | None = Field(
         default=None, description="The option, word for word, that destroys something."
+    )
+    suggested: str | None = Field(
+        default=None,
+        description=(
+            "The option, word for word, that what you found clearly points to, so the user can "
+            "take it at a glance. Leave it out when the choice is their taste or something only "
+            "they know, when what you found points both ways, and with multi_select. Never the "
+            "danger option, nor one that pays, buys, signs, deletes, cancels or gives access; on "
+            "such a question suggest only holding back, when what you found calls for it."
+        ),
+    )
+    suggested_why: str | None = Field(
+        default=None,
+        max_length=MOST_SUGGESTED_WHY,
+        description=(
+            "With suggested: the fact you found that points to it, in a few plain words the user "
+            "can check, such as 'Priya asked for Thursday in her last email'."
+        ),
     )
 
 
@@ -143,6 +165,25 @@ def _offers_choices(questions: list[Question]) -> bool:
     return all(question.answer_kind == "choice" for question in questions)
 
 
+def refused_suggestion(args: JsonObject) -> str | None:
+    """Why a suggested answer can't go on the card, one out of shape or one the user must reach
+    unprompted, in words for the model; None when every suggestion may show."""
+    if refused := suggestion_refusal(args):
+        return refused
+    for question in args["questions"]:
+        picked = question.get("suggested")
+        if picked is not None and not floor.answer_clear(
+            question["question"], question["options"], picked
+        ):
+            return (
+                f"Don't suggest {picked!r}: on a question about money, access, or signing, "
+                "deleting or cancelling something, suggest only an answer that holds back and "
+                "does nothing else, such as waiting or checking first. Ask again with suggested "
+                "and suggested_why left out."
+            )
+    return None
+
+
 ONE_AT_A_TIME = (
     "This turn already asks the user something, and only one can be open at a time, so this one "
     "was not shown. The user's answer arrives as the next message; ask this then if it still "
@@ -158,13 +199,16 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
             " (they may always write their own answer). To get a file, ask for it in your"
             " message instead."
         )
+    if refused := refused_suggestion(args):
+        return tool_error(refused)
     if context.run_state.task is not None and asked_already(context):
         return tool_error(ONE_AT_A_TIME)
     happened = args.get("happened", "")
     if not isinstance(happened, str) or len(happened) > 2000:
         return tool_error("Say what happened in a few plain sentences, at most 2000 characters.")
-    if carries_a_secret(happened):
-        return tool_error("Keep credentials out of what happened.")
+    whys = " ".join(suggested_whys(questions))
+    if carries_a_secret(happened) or carries_a_secret(whys):
+        return tool_error("Keep credentials out of what happened and suggested_why.")
     arrival = card_arrival.read({"quiet": args.get("quiet")}, context)
     if isinstance(arrival, str):
         return tool_error(arrival)
@@ -181,16 +225,16 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
     if context.run_state.task and card:
         source = execution_cards.given_words(context.database, context.session_id)
         if (
-            happened.strip()
-            and card_headings.unwritten_dollars(happened, source)
+            (shown := f"{happened}\n{whys}").strip()
+            and card_headings.unwritten_dollars(shown, source)
             and execution_cards.owning_card(
                 context.database, context.run_state.task.id, discussions=False
             )
         ):
             return tool_error(
-                "What happened names a dollar figure no evidence in this work writes as money; "
-                "state only figures the sources write as an amount (with $, USD, a money label "
-                "such as Amount or Budget, or under a money column)."
+                "What happened or suggested_why names a dollar figure no evidence in this work "
+                "writes as money; state only figures the sources write as an amount (with $, "
+                "USD, a money label such as Amount or Budget, or under a money column)."
             )
         item = _item_of(args, context, card)
         if isinstance(item, Refusal):

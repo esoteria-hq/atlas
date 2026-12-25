@@ -54,6 +54,7 @@ import {
   letterKey,
   letterOf,
   SKIPPED,
+  suggestionOf,
   SOMETHING_ELSE,
   useSteps,
 } from "./question-steps";
@@ -595,6 +596,7 @@ export function Options({
   other?: { open: boolean; onOpen: () => void } | undefined;
 }) {
   const optionId = useId();
+  const suggested = readOnly ? null : suggestionOf(question);
   if (question.options.length === 0) return null;
   return (
     <div role="group" aria-label={question.question} className="flex flex-col gap-2">
@@ -614,12 +616,13 @@ export function Options({
                 onClick={() => onPick(option)}
                 danger={details?.style === "danger" || option === question.danger}
                 primary={details?.style === "primary"}
+                suggested={suggested?.option === option}
                 descriptionId={descriptionId}
               >
                 {option}
               </OptionRow>
               {details?.description && (
-                <p id={descriptionId} className="m-0 pb-1.5 pl-11 text-meta text-ink-3">
+                <p id={descriptionId} className="m-0 pb-1.5 pl-10 text-meta text-ink-3">
                   {details.description}
                 </p>
               )}
@@ -653,6 +656,7 @@ function OptionRow({
   letter,
   picked,
   primary = false,
+  suggested = false,
   expanded,
   disabled,
   danger = false,
@@ -667,6 +671,7 @@ function OptionRow({
   disabled: boolean;
   danger?: boolean | undefined;
   primary?: boolean | undefined;
+  suggested?: boolean | undefined;
   descriptionId?: string | undefined;
   quiet?: boolean | undefined;
   onClick: () => void;
@@ -692,6 +697,7 @@ function OptionRow({
       <span className={cn((picked || primary) && "font-medium", danger && "text-warn")}>
         {children}
       </span>
+      {suggested && <span className="flex-none text-meta text-ink-3">Suggested</span>}
     </button>
   );
 }
