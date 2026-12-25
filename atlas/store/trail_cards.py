@@ -117,6 +117,8 @@ class _RanFor:
 
 def _ran_for(database: sqlite3.Connection, cards: Sequence[tuple[str, str | None]]) -> _RanFor:
     """`cards`: each card's session and task."""
+    if not cards:
+        return _RanFor({}, {}, set())
     tasks = {str(task) for _, task in cards if task}
     in_sessions = database.execute(
         "SELECT id, session_id FROM tasks WHERE session_id IN (SELECT value FROM json_each(?))"

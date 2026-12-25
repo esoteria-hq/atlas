@@ -157,7 +157,7 @@ def line(text: str, most: int = _LINE_CHARS) -> str:
 _AMONG = "IN (SELECT value FROM json_each(?))"
 
 
-def lineage(
+def _lineage(
     database: sqlite3.Connection, task_ids: Collection[str]
 ) -> dict[str, tuple[str | None, str]]:
     """The parent and session of each of `task_ids` that exists and of every task above it."""
@@ -185,7 +185,9 @@ def routine_tasks(
 ) -> dict[str, tuple[str, str]]:
     """The routine (its id and name) each of `task_ids`, or a task above it, ran for; none for a
     task no routine started."""
-    among = json.dumps(sorted({*task_ids, *lineage(database, task_ids)}))
+    if not task_ids:
+        return {}
+    among = json.dumps(sorted({*task_ids, *_lineage(database, task_ids)}))
     rows = database.execute(
         "WITH RECURSIVE tree(task_id, routine_id) AS ("
         f" SELECT task_id, routine_id FROM routine_runs WHERE task_id {_AMONG}"
@@ -200,7 +202,9 @@ def routine_tasks(
 
 def atlas_tasks(database: sqlite3.Connection, task_ids: Collection[str]) -> set[str]:
     """Those of `task_ids`, and of the tasks above them, that Atlas's own work ran."""
-    among = json.dumps(sorted({*task_ids, *lineage(database, task_ids)}))
+    if not task_ids:
+        return set()
+    among = json.dumps(sorted({*task_ids, *_lineage(database, task_ids)}))
     rows = database.execute(
         "WITH RECURSIVE tree(task_id) AS ("
         f" SELECT task_id FROM execution_cards WHERE task_id {_AMONG}"
@@ -215,6 +219,8 @@ def atlas_tasks(database: sqlite3.Connection, task_ids: Collection[str]) -> set[
 
 
 def session_sources(database: sqlite3.Connection, session_ids: Collection[str]) -> dict[str, str]:
+    if not session_ids:
+        return {}
     rows = database.execute(
         f"SELECT id, source FROM sessions WHERE id {_AMONG}", (json.dumps(sorted(session_ids)),)
     )
@@ -224,7 +230,7 @@ def session_sources(database: sqlite3.Connection, session_ids: Collection[str]) 
 def root_sessions(database: sqlite3.Connection, task_ids: Collection[str]) -> dict[str, str]:
     """Each of `task_ids` that exists mapped to the session id of its highest existing ancestor
     task."""
-    rows = lineage(database, task_ids)
+    rows = _lineage(database, task_ids)
     resolved: dict[str, str] = {}
 
     for task_id in rows:
