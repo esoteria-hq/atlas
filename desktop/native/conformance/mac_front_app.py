@@ -49,6 +49,17 @@ def in_front(session: Session, report: Report) -> None:
             writing(session, report, pid, role)
             if role == "AXTextField":
                 spoken_clicks(session, report, pid)
+                state = session.ask({"cmd": "app-state", "pid": pid})
+                aim = {
+                    "snapshot": state.get("snapshot"),
+                    "element": find(state, "AXTextArea").get("id"),
+                }
+                clicked = session.ask({"cmd": "app-click", "pid": pid, **aim})
+                report.check(
+                    "a chat's click puts the caret in a text view with no name",
+                    clicked == {"ok": True, "via": "ax_focus"},
+                    clicked,
+                )
 
 
 # What Atlas always sends: a helper told of no blocked app or site refuses to write at all.

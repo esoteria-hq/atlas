@@ -39,7 +39,7 @@ enum Accessibility {
     }
     static func frame(_ e: AXUIElement) -> CGRect? { CGRect(x: 0, y: 0, width: 100, height: 100) }
     static func frame(of values: [String: Any]) -> CGRect? { CGRect(x: 10, y: 10, width: 20, height: 20) }
-    static func completeValues(_ e: AXUIElement, _ names: [String]) -> [String: Any]? { Tree.id(e).flatMap { Tree.nodes[$0]?.values } }
+    static func completeValues(_ e: AXUIElement, _ names: [String], unset: [String] = []) -> [String: Any]? { Tree.id(e).flatMap { Tree.nodes[$0]?.values } }
 }
 enum AppState { static func settable(_ e: AXUIElement, _ name: String) -> Bool { false } }
 enum AppTarget { static func app(_ pid: pid_t) throws -> Int { 0 } }

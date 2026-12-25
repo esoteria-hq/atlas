@@ -13,6 +13,10 @@ struct ObservedElement {
         kAXValueAttribute, kAXSelectedAttribute,
     ] as [String]
 
+    private static let labels = [
+        kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
+    ] as [String]
+
     private struct Identity: Equatable {
         let role: String?
         let subrole: String?
@@ -34,8 +38,7 @@ struct ObservedElement {
             frame = Accessibility.frame(of: values)
             enabled = values[kAXEnabledAttribute] as? Bool
             selected = values[kAXSelectedAttribute] as? Bool
-            labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute]
-                .map { values[$0] as? String }
+            labels = ObservedElement.labels.map { values[$0] as? String }
             // Compare the value before a press without retaining field contents.
             let raw = values[kAXValueAttribute]
             if subrole != "AXSecureTextField",
@@ -60,7 +63,8 @@ struct ObservedElement {
         } else if strict {
             throw Refusal("element_not_found")
         }
-        guard let values = Accessibility.completeValues(element, Self.attributes) else {
+        let unset = strict ? Self.labels : Self.attributes.filter { $0 != kAXRoleAttribute }
+        guard let values = Accessibility.completeValues(element, Self.attributes, unset: unset) else {
             throw Refusal("element_not_found")
         }
         let current = Identity(values)

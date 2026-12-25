@@ -56,12 +56,17 @@ enum Accessibility {
     }
 
     /// A privacy scan must distinguish an absent attribute from a read that didn't finish.
-    static func completeValues(_ element: AXUIElement, _ attributes: [String]) -> [String: Any]? {
-        readValues(element, attributes, allowPartial: false)
+    /// AppKit says a text it was never given, such as a text view's description, failed rather than
+    /// has no value. For those named in `unset`, that answer means absent too; a read the app never
+    /// answered still doesn't.
+    static func completeValues(
+        _ element: AXUIElement, _ attributes: [String], unset: [String] = []
+    ) -> [String: Any]? {
+        readValues(element, attributes, allowPartial: false, unset: unset)
     }
 
     private static func readValues(
-        _ element: AXUIElement, _ attributes: [String], allowPartial: Bool
+        _ element: AXUIElement, _ attributes: [String], allowPartial: Bool, unset: [String] = []
     ) -> [String: Any]? {
         var result: CFArray?
         guard
@@ -78,7 +83,9 @@ enum Accessibility {
             {
                 var error = AXError.failure
                 AXValueGetValue(wrapped as! AXValue, .axError, &error)
-                if !allowPartial, error != .attributeUnsupported, error != .noValue { return nil }
+                let absent = error == .attributeUnsupported || error == .noValue
+                    || (error == .failure && unset.contains(name))
+                if !allowPartial, !absent { return nil }
                 continue
             }
             named[name] = value
