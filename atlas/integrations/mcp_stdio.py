@@ -8,16 +8,16 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
-from atlas import config
+from atlas import config, process_families
 from atlas.authority import check_research
 from atlas.integrations import mcp
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.json_shapes import json_object
+from atlas.process_families import Family
 
 _MAX_LINE_BYTES = 2 * 1024 * 1024
 _TIMEOUT_SECONDS = 20.0
@@ -138,26 +138,32 @@ async def _read_response(
     raise ProviderError("failed", f"{server} did not answer Atlas's request.")
 
 
-async def _close(process: asyncio.subprocess.Process) -> None:
-    if process.stdin is not None:
-        with contextlib.suppress(OSError):
-            process.stdin.close()
-    if process.returncode is not None:
-        return
+async def _gone(process: asyncio.subprocess.Process) -> bool:
+    """Whether the server and all it started that holds its output leave within a second."""
+    assert process.stdout is not None
     with contextlib.suppress(TimeoutError):
         async with asyncio.timeout(1.0):
+            while await process.stdout.read(65536):
+                pass
             await process.wait()
-            return
-    with contextlib.suppress(ProcessLookupError):
-        process.terminate()
-    with contextlib.suppress(TimeoutError):
-        async with asyncio.timeout(1.0):
-            await process.wait()
-            return
-    with contextlib.suppress(ProcessLookupError):
-        process.kill()
-    with contextlib.suppress(OSError):
-        await process.wait()
+            return True
+    return False
+
+
+async def _close(process: asyncio.subprocess.Process, family: Family) -> None:
+    """Close the server's input, as MCP's stdio transport asks, and end whatever stays. A launcher
+    such as `npx` can leave before the server it started, so the whole family is ended."""
+    try:
+        if process.stdin is not None:
+            with contextlib.suppress(OSError):
+                process.stdin.close()
+        if not await _gone(process):
+            family.terminate()
+            if not await _gone(process):
+                family.stop()
+                await _gone(process)
+    finally:
+        family.stop()
 
 
 async def _spawn_and_init(
@@ -167,7 +173,7 @@ async def _spawn_and_init(
     *,
     server: str,
     strict: bool,
-) -> asyncio.subprocess.Process:
+) -> tuple[asyncio.subprocess.Process, Family]:
     cleaned, clean_args, clean_env = validate_command(command, args, env)
     check_research()
     child_env = _child_env(clean_env)
@@ -176,23 +182,24 @@ async def _spawn_and_init(
         resolved = shutil.which(cleaned, path=child_env.get("PATH"))
         if resolved is not None:
             executable = resolved
-    flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
-        process = await asyncio.create_subprocess_exec(
-            executable,
-            *clean_args,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+        process, family = await process_families.start_async(
+            [executable, *clean_args],
             env=child_env,
-            limit=_MAX_LINE_BYTES,
-            creationflags=flags,
+            options=process_families.SpawnOptions(
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                limit=_MAX_LINE_BYTES,
+            ),
         )
     except FileNotFoundError as error:
         raise ProviderError("failed", f"Command not found: {cleaned}") from error
     except OSError as error:
         raise ProviderError("failed", f"Could not start {server}: {error}") from error
     try:
+        with contextlib.suppress(OSError):
+            family.end_with_engine()
         await _send(
             process,
             {
@@ -210,9 +217,9 @@ async def _spawn_and_init(
         if strict and not isinstance(result.get("capabilities"), dict):
             raise ProviderError("failed", f"{server} did not return valid MCP capabilities.")
         await _send(process, {"jsonrpc": "2.0", "method": "notifications/initialized"})
-        return process
-    except Exception:
-        await _close(process)
+        return process, family
+    except BaseException:
+        await _close(process, family)
         raise
 
 
@@ -227,7 +234,9 @@ async def list_tools(
     """Start the local stdio MCP server, list all its tools, and shut it down cleanly."""
     try:
         async with asyncio.timeout(_TIMEOUT_SECONDS):
-            process = await _spawn_and_init(command, args, env, server=server, strict=strict)
+            process, family = await _spawn_and_init(
+                command, args, env, server=server, strict=strict
+            )
             try:
                 tools: list[mcp.McpTool] = []
                 cursor: object = None
@@ -257,7 +266,7 @@ async def list_tools(
                         return tools
                 raise ProviderError("failed", f"{server} lists more tools than Atlas reads.")
             finally:
-                await _close(process)
+                await _close(process, family)
     except TimeoutError as error:
         raise ProviderError("failed", f"{server} timed out while listing tools.") from error
 
@@ -275,7 +284,9 @@ async def call_tool_result(
     """Run one tool call on a local stdio MCP server and return its raw CallToolResult."""
     try:
         async with asyncio.timeout(_TIMEOUT_SECONDS):
-            process = await _spawn_and_init(command, args, env, server=server, strict=strict)
+            process, family = await _spawn_and_init(
+                command, args, env, server=server, strict=strict
+            )
             try:
                 await _send(
                     process,
@@ -291,6 +302,6 @@ async def call_tool_result(
                     raise ProviderError("failed", f"{server} returned a malformed MCP tool result.")
                 return result
             finally:
-                await _close(process)
+                await _close(process, family)
     except TimeoutError as error:
         raise ProviderError("failed", f"{server} timed out while running {tool}.") from error
