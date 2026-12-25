@@ -36,7 +36,8 @@ user only walked past.
   set (`components/icon.tsx`), never lucide or an emoji. The orb everywhere
   (`components/orb/atlas-orb.js`, `Orb.tsx`) is brand v5's one engine, the logo's and the
   website's: one shared animation frame draws every running orb, Reduce Motion and the screen's
-  pixel ratio are followed live, and an idle orb settles (its light eases to rest in about 300 ms,
+  pixel ratio are followed live, small orbs that only drift (at rest, or gathered and waiting on the
+  user) are drawn about 20 times a second instead of on every frame, and an idle orb settles (its light eases to rest in about 300 ms,
   then stops) while Atlas is behind another app, moving again on focus. Every page shares one,
   at the top bar's right end (`app/shell/PageOrb.tsx`), and draws none of its own
   (`docs/adr/2026-12-22-one-orb-on-every-page.md`).
