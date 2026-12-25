@@ -14,6 +14,7 @@ from pydantic import SecretStr
 from atlas.harness import own_model
 from atlas.harness.compressed_http import (
     KEEPALIVE_EXPIRY_SECONDS,
+    RESPONSES_LIMITS,
     CompressingTransport,
     encoding_for_url,
     llm_http_client,
@@ -129,7 +130,7 @@ async def test_confirmed_transport_does_not_disable_compression_on_later_400() -
     assert [enc for enc, _ in inner.requests] == ["zstd", "zstd", "zstd"]
 
 
-async def test_llm_http_client_sets_60s_keepalive_expiry() -> None:
+async def test_a_kept_connection_expires_sooner_on_the_responses_api() -> None:
     timeout = httpx2.Timeout(30.0, connect=5.0)
     openai_client = llm_http_client(
         base_url="https://api.openai.com/v1", wire="responses", timeout=timeout
@@ -137,17 +138,23 @@ async def test_llm_http_client_sets_60s_keepalive_expiry() -> None:
     deepseek_client = llm_http_client(
         base_url="https://api.deepseek.com", wire="responses", timeout=timeout
     )
+    openrouter_client = llm_http_client(
+        base_url="https://openrouter.ai/api", wire="messages", timeout=timeout
+    )
     try:
         openai_transport: Any = openai_client._transport  # pyright: ignore[reportPrivateUsage] - checks configured transport and keepalive
         assert isinstance(openai_transport, CompressingTransport)
         inner: Any = openai_transport._inner  # pyright: ignore[reportPrivateUsage] - verifies wrapped pool keepalive expiry
-        assert inner._pool._keepalive_expiry == KEEPALIVE_EXPIRY_SECONDS
+        assert inner._pool._keepalive_expiry == RESPONSES_LIMITS.keepalive_expiry
         deepseek_transport: Any = deepseek_client._transport  # pyright: ignore[reportPrivateUsage] - checks configured transport and keepalive
         assert not isinstance(deepseek_transport, CompressingTransport)
-        assert deepseek_transport._pool._keepalive_expiry == KEEPALIVE_EXPIRY_SECONDS
+        assert deepseek_transport._pool._keepalive_expiry == RESPONSES_LIMITS.keepalive_expiry
+        openrouter_transport: Any = openrouter_client._transport  # pyright: ignore[reportPrivateUsage] - checks configured keepalive
+        assert openrouter_transport._pool._keepalive_expiry == KEEPALIVE_EXPIRY_SECONDS
     finally:
         await openai_client.aclose()
         await deepseek_client.aclose()
+        await openrouter_client.aclose()
 
 
 @pytest.fixture
