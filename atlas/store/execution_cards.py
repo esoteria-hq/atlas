@@ -568,6 +568,7 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
     from atlas.store.notifications import record
     from atlas.store.routine_automation import finish_one_off
 
+    # The first test of the hold reads only the card, so one never held costs no look at its task.
     rows = database.execute(
         "SELECT c.task_id, COALESCE(m.muted, 0) FROM execution_cards c "
         "CROSS JOIN tasks t ON t.id=c.task_id "
