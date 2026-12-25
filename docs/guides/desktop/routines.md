@@ -44,7 +44,8 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   (`RoutineRuns`) lists its runs as rows (`runRows`: a dot, plum for a run that found something, ink
   for one waiting for the user, grey for nothing new; the time in bold; a short outcome from the
   run's own words, `RoutineView.run_words` (`routine.list` with `run_results: false`: the words come
-  once); two lines, a cut row opening in place), with Review
+  once); two lines, a cut row opening in place; the page's list carries each routine's newest run
+  and any still going, and the panel reads the earlier ones as it opens, `useRoutineRuns`), with Review
   only on a run that left something on Needs you (`use-run-reviews.ts`, read from `needsOf`) and
   Open the brief on a brief's run, and Run it now, Edit, Pause and Delete at its foot. Edit starts
   from the description and Atlas reads the change against the saved routine (`readRoutine` with
