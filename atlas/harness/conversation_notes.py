@@ -4,7 +4,7 @@ after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 import json
 import re
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC
 from typing import TYPE_CHECKING
@@ -160,12 +160,14 @@ def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
     return asks
 
 
-def _note(run: "RunContext", closing: str | None) -> ContextNote:
+def _note(
+    run: "RunContext", closing: str | None, messages: Sequence[Message] | None = None
+) -> ContextNote:
     return task_note(
         run.connection,
         run.tool_context.run_state.task,
         frozen_prompt=run.instructions,
-        history=history(run),
+        history=history(run) if messages is None else messages,
         skill_note=run.skill_note,
         relevant_skills=run.relevant_skills,
         closing_request=closing,
@@ -177,19 +179,27 @@ def _note(run: "RunContext", closing: str | None) -> ContextNote:
     )
 
 
-def _opens_chat_turn(run: "RunContext", after: StoredMessage, closing: str | None) -> bool:
+def _opens_chat_turn(
+    run: "RunContext",
+    after: StoredMessage,
+    closing: str | None,
+    messages: Sequence[Message],
+) -> bool:
     if not run.speaks or run.note_on is not None or closing is not None or run.reminding:
         return False
     message = after.message
     shown = message.display_metadata
-    return (
+    if not (
         message.role == "user" and not message.summary and not shown.hidden and not shown.from_atlas
-    )
+    ):
+        return False
+    return not any(FIRST_STEP_PACE in note.trusted for each in messages[:-1] for note in each.notes)
 
 
 def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) -> None:
-    note = _note(run, closing)
-    if _opens_chat_turn(run, after, closing):
+    messages = history(run)
+    note = _note(run, closing, messages)
+    if _opens_chat_turn(run, after, closing, messages):
         note = ContextNote(
             f"{note.trusted}\n\n{FIRST_STEP_PACE}".strip(), note.task_state, note.context
         )

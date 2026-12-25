@@ -444,3 +444,69 @@ async def test_proactive_from_atlas_turn_attaches_relevant_skills_while_guards_h
         assert noted_run.relevant_skills == ""
     finally:
         conn.close()
+
+
+def _relevant_block(*skill_lines: str) -> str:
+    return "\n".join(
+        [
+            "<relevant_skills>",
+            "Skills retrieved as potentially relevant to this message:",
+            *skill_lines,
+            "</relevant_skills>",
+        ]
+    )
+
+
+def test_task_note_deduplicates_relevant_skills_across_turns_and_refreshes_after_compaction() -> (
+    None
+):
+    from atlas.store.sessions import StoredNote
+
+    conn = db.connect()
+    try:
+        as_of = datetime(2026, 12, 9, 15, tzinfo=UTC)
+        frozen = f"<agent_skills>\n{RETRIEVED_PER_TURN}\n</agent_skills>"
+        stakeholder = "- stakeholder-map: Map key decision makers at an account"
+        stage_gate = "- stage-gate-audit: Audit deal stage gates"
+        deal_mgmt = "- deal-management: Track deal progression and next steps"
+        block_ab = _relevant_block(stakeholder, stage_gate)
+        block_ac = _relevant_block(stakeholder, deal_mgmt)
+
+        def build(history: list[Message], skills: str) -> str:
+            return task_note.task_note(
+                conn,
+                None,
+                frozen_prompt=frozen,
+                tools=[],
+                history=history,
+                skill_note="",
+                relevant_skills=skills,
+                closing_request=None,
+                reminding=False,
+                as_of=as_of,
+            ).trusted
+
+        trusted1 = build([Message("user", "Turn 1")], block_ab)
+        assert "<relevant_skills>" in trusted1
+        assert "- stakeholder-map:" in trusted1 and "- stage-gate-audit:" in trusted1
+
+        history2 = [
+            Message("user", "Turn 1", notes=(StoredNote(trusted=trusted1),)),
+            Message("assistant", "Done."),
+            Message("user", "Turn 2"),
+        ]
+        trusted2_dupes = build(history2, block_ab)
+        assert "<relevant_skills>" not in trusted2_dupes
+        assert "</relevant_skills>" not in trusted2_dupes
+
+        trusted2_partial = build(history2, block_ac)
+        assert "<relevant_skills>" in trusted2_partial
+        assert "- deal-management:" in trusted2_partial
+        assert "- stakeholder-map:" not in trusted2_partial
+
+        compacted = [Message("user", "Compacted summary", summary=True), Message("user", "Turn 3")]
+        trusted3 = build(compacted, block_ab)
+        assert "<relevant_skills>" in trusted3
+        assert "- stakeholder-map:" in trusted3 and "- stage-gate-audit:" in trusted3
+    finally:
+        conn.close()

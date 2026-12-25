@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DURATIONS = ROOT / "tests" / "durations.json"
 # pytest's "no tests ran": a part of files that hold only skipped or no tests.
 NO_TESTS = 5
+# Cap default local pytest workers so concurrent agent worktrees don't thrash CPU/RAM (32 workers
+# reach ~25-36 GB RSS on a 32-core dev host). CI runners keep every core in their slot.
+LOCAL_MAX_WORKERS = 8
 
 
 def recorded() -> dict[str, float]:
@@ -137,8 +140,20 @@ def cores() -> int:
     return len(allowed(0)) if allowed else os.cpu_count() or 1
 
 
+def workers() -> int:
+    """How many test processes `main` starts: ATLAS_TEST_WORKERS when set, every slot core on CI,
+    or at most LOCAL_MAX_WORKERS on a shared local machine."""
+    available = cores()
+    raw = os.environ.get("ATLAS_TEST_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return min(int(raw), available)
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+        return available
+    return min(available, LOCAL_MAX_WORKERS)
+
+
 def main(argv: Sequence[str]) -> int:
-    parts, options = plan(argv, cores(), recorded())
+    parts, options = plan(argv, workers(), recorded())
     files = sum(len(part) for part in parts)
     print(f"== {files} test files in {len(parts)} processes side by side", flush=True)
     return 0 if run(parts, options, ("scripts/test.sh",)) else 1
