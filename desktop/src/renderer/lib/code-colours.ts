@@ -1,5 +1,5 @@
 // Shared Shiki syntax highlighter using the zero-WASM JS regex engine and GitHub light/dark themes.
-import type { HighlighterCore } from "shiki/core";
+import type { GrammarState, HighlighterCore, ThemedToken } from "shiki/core";
 
 export interface Coloured {
   text: string;
@@ -21,6 +21,13 @@ const BOLD = 2;
 
 const MAX_CACHE_ENTRIES = 256;
 const MAX_CACHED_TEXT_LENGTH = 50_000;
+
+// Shiki stops colouring a line when its time limit passes, and gives the rest one colour. The time
+// includes compiling the grammar's patterns, each once, when a line first needs it, so on a busy
+// computer the first line could run out. A line this short has no limit: whatever it holds, it is
+// little work (0.13 s at worst when measured). A longer one can take many seconds, so it keeps one.
+const UNTIMED_LINE_LENGTH = 500;
+const LONG_LINE_MS = 500;
 
 const THEME_NAMES: Record<CodeTheme, string> = {
   light: "github-light-default",
@@ -148,6 +155,58 @@ export function peekColourLines(
   return cache.get(`${theme}:${shikiLang}:${text}`);
 }
 
+function colouredRun(token: ThemedToken): Coloured {
+  return {
+    text: token.content,
+    ...(token.color !== undefined ? { color: token.color } : {}),
+    italic: ((token.fontStyle ?? 0) & ITALIC) !== 0,
+    bold: ((token.fontStyle ?? 0) & BOLD) !== 0,
+  };
+}
+
+interface ColouredText {
+  lines: Coloured[][];
+  /** A long line ran out of time: what it hadn't reached is plain. */
+  cutShort: boolean;
+}
+
+function colourText(
+  shiki: HighlighterCore,
+  text: string,
+  shikiLang: string,
+  theme: CodeTheme,
+): ColouredText {
+  let grammarState: GrammarState | undefined;
+  let cutShort = false;
+  const colour = (line: string, tokenizeTimeLimit: number) =>
+    shiki.codeToTokens(line, {
+      lang: shikiLang,
+      theme: THEME_NAMES[theme],
+      tokenizeTimeLimit,
+      ...(grammarState ? { grammarState } : {}),
+    });
+
+  const lines = text.split(/\r?\n/).map((line) => {
+    const long = line.length > UNTIMED_LINE_LENGTH;
+    // Compiles the patterns the line's start needs before its time starts.
+    if (long) colour(line.slice(0, UNTIMED_LINE_LENGTH), 0);
+    const started = Date.now();
+    const result = colour(line, long ? LONG_LINE_MS : 0);
+    const runs = (result.tokens[0] ?? []).map(colouredRun);
+    // Shiki doesn't say it stopped, but it can only have if this much time passed on its clock.
+    if (long && Date.now() - started > LONG_LINE_MS) {
+      cutShort = true;
+      const rest = runs.pop();
+      // The next line carries on from where this one started: where it stopped may be inside a
+      // string.
+      return rest ? [...runs, { text: rest.text, italic: false, bold: false }] : runs;
+    }
+    grammarState = result.grammarState;
+    return runs;
+  });
+  return { lines, cutShort };
+}
+
 export async function colourLines(
   text: string,
   language: string,
@@ -161,19 +220,8 @@ export async function colourLines(
   const cached = readCache(cacheKey);
   if (cached) return cached;
 
-  const shiki = await loaded();
-  const { tokens } = shiki.codeToTokens(text, {
-    lang: shikiLang,
-    theme: THEME_NAMES[theme],
-  });
-  const lines = tokens.map((line) =>
-    line.map((token) => ({
-      text: token.content,
-      ...(token.color !== undefined ? { color: token.color } : {}),
-      italic: ((token.fontStyle ?? 0) & ITALIC) !== 0,
-      bold: ((token.fontStyle ?? 0) & BOLD) !== 0,
-    })),
-  );
-  if (options.cache !== false && text.length <= MAX_CACHED_TEXT_LENGTH) writeCache(cacheKey, lines);
+  const { lines, cutShort } = colourText(await loaded(), text, shikiLang, theme);
+  if (!cutShort && options.cache !== false && text.length <= MAX_CACHED_TEXT_LENGTH)
+    writeCache(cacheKey, lines);
   return lines;
 }
