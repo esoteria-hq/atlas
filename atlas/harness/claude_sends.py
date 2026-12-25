@@ -5,11 +5,13 @@ from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
-from claude_agent_sdk import ClaudeSDKError, Message
+from claude_agent_sdk import AssistantMessage, ClaudeSDKError, Message
 from claude_agent_sdk.types import StreamEvent
 
+from atlas.harness.claude_history import ATLAS_TOOLS
 from atlas.harness.events import (
     MessageComplete,
+    MessageDelta,
     MessageSentDelta,
     MessageSentRetract,
     RunEvent,
@@ -17,21 +19,28 @@ from atlas.harness.events import (
 )
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.send_stream import SendStreamParser
+from atlas.tools.registry import SEND_TO_USER
+
+# SendToUser, as a Claude session names it.
+SEND = ATLAS_TOOLS + SEND_TO_USER
 
 type _Change = MessageSentDelta | MessageSentRetract
 
 
 @dataclass(frozen=True)
 class Words:
-    """What a raw stream event changes on screen."""
+    """What a raw stream event changes on screen; None: a message began, so what no whole block
+    settled goes."""
 
-    event: _Change
+    event: MessageDelta | _Change | None
 
 
 class SendStreams:
     """The words of each SendToUser (`tool`, as the session names it) that a Claude session
     writes, from the session's raw stream events. A message cut off, or begun again by Claude Code
-    itself, retracts each call it wrote words of; `still` drops that for a call that came."""
+    itself, retracts each call it wrote words of; `changes` drops that for a call that came."""
+
+    ahead = ""
 
     def __init__(self, tool: str) -> None:
         self._tool = tool
@@ -49,8 +58,19 @@ class SendStreams:
             else:
                 yield message
 
-    def still(self, words: _Change) -> bool:
-        return isinstance(words, MessageSentDelta) or words.call_id in self._on_screen
+    def changes(self, words: Words) -> list[RunEvent]:
+        match words.event:
+            case MessageSentRetract(call_id=call_id) if call_id not in self._on_screen:
+                return []
+            case None:
+                return []
+            case event:
+                return [event]
+
+    def landed(self, message: AssistantMessage) -> list[RunEvent]:
+        """Nothing: plain text is private in a chat that talks through SendToUser."""
+        del message
+        return []
 
     def take_back(self) -> list[RunEvent]:
         taken: list[RunEvent] = [MessageSentRetract(call_id) for call_id in self._on_screen]

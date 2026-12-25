@@ -25,6 +25,8 @@ from atlas.harness import (
 from atlas.harness.agent import Agent
 from atlas.harness.events import (
     MessageComplete,
+    MessageDelta,
+    MessageRetract,
     MessageSent,
     MessageSentDelta,
     MessageSentRetract,
@@ -440,6 +442,47 @@ def test_words_claude_was_writing_at_its_limit_go_before_the_other_plan_answers(
         assert [e.message.content for e in shown[2:] if isinstance(e, MessageSent)] == [
             "ChatGPT carried on."
         ]
+
+
+def test_an_answer_claude_was_writing_at_its_limit_goes_before_the_other_plan_answers() -> None:
+    with closing(connect()) as db, _fakes() as (claude, codex):
+        model_keys.choose_subscription(db, "claude", model="claude-sonnet-5-5", now=NOW)
+        backup = SubscriptionSpec("chatgpt", version="0.172.0", model="gpt-6-luna")
+        waterfall_store.save_backup(db, backup, now=NOW + 1)
+        cut = fake_claude.Said(("Half ", "an"), cut=True, limit=NOW + 600)
+        claude.turn(fake_claude.Step(cut))
+        codex.turn(fake_codex.Step("ChatGPT carried on."))
+        sessions.create_session(
+            db,
+            "cut",
+            source="chat",
+            model=config.language_model().model,
+            now=NOW,
+            chat_options=sessions.ChatOptions(chat_mode="direct"),
+        )
+        agent = Agent(
+            db,
+            None,
+            language_model=config.language_model(),
+            profile="dana",
+            clock=lambda: datetime.fromtimestamp(NOW, tz=UTC),
+        )
+
+        async def talk() -> list[RunEvent]:
+            run = agent.run("cut", "Sum it up", trigger="chat", toolset="direct_chat")
+            return [event async for event in run.events]
+
+        events = asyncio.run(talk())
+        shown = [each for each in events if isinstance(each, MessageDelta | MessageRetract)]
+        assert shown[:3] == [MessageDelta("Half "), MessageDelta("an"), MessageRetract("Half an")]
+        [ending] = [each for each in events if isinstance(each, MessageComplete)]
+        assert (ending.status, ending.text) == ("complete", "ChatGPT carried on.")
+        kept = [
+            each.message.content
+            for each in sessions.active_history(db, "cut")
+            if each.message.role == "assistant"
+        ]
+        assert kept == ["ChatGPT carried on."]
 
 
 def test_code_session_failover_auto_return_and_side_call_routing(tmp_path: Path) -> None:

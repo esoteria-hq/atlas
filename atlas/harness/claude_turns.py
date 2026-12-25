@@ -42,6 +42,7 @@ from atlas.harness import (
 from atlas.harness import subscription_turn_common as sub_common
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar
+from atlas.harness.claude_answers import AnswerStream
 from atlas.harness.claude_history import (
     ATLAS_TOOLS,
     PromptPart,
@@ -50,7 +51,7 @@ from atlas.harness.claude_history import (
 )
 from atlas.harness.claude_history import claude_effort as claude_effort
 from atlas.harness.claude_history import usage_of as usage_of
-from atlas.harness.claude_sends import SendStreams, Words
+from atlas.harness.claude_sends import SEND, SendStreams, Words
 from atlas.harness.claude_turn_helpers import (
     AT_ITS_LIMIT as AT_ITS_LIMIT,
 )
@@ -68,7 +69,9 @@ from atlas.harness.claude_turn_helpers import (
     FinishContext,
     build_agent_options,
     classify_finished,
+    log_session,
     note_signed_out,
+    streams_answer,
 )
 from atlas.harness.claude_turn_helpers import (
     failure as failure,
@@ -93,7 +96,6 @@ from atlas.store import sessions as stored
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
-from atlas.tools.registry import SEND_TO_USER
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -235,7 +237,7 @@ class _Turn:
         self._broke = False
         self._handed_over = False
         self._settle_asked: _Asked | None = None
-        self._sends = SendStreams(ATLAS_TOOLS + SEND_TO_USER)
+        self._live = AnswerStream() if streams_answer(run) else SendStreams(SEND)
 
     async def events(self, request: Callable[[], ModelRequest]) -> AsyncGenerator[RunEvent]:
         """The session's events, ending with the run's MessageComplete, or with none when the run
@@ -258,7 +260,7 @@ class _Turn:
             while True:
                 reader = asyncio.ensure_future(self._read(handle.client))
                 try:
-                    async for event in self._sends.settled(self._steps()):
+                    async for event in self._live.settled(self._steps()):
                         if isinstance(event, MessageComplete):
                             ending = event
                         else:
@@ -456,10 +458,16 @@ class _Turn:
                 for event in stopped_calls.stop(self._run, self._so_far(), self.total):
                     yield event
             else:
-                self._words = ""
-                self._redirected = True
+                self._corrected()
         finally:
             await self._wave.cancel_all()
+
+    def _corrected(self) -> None:
+        if isinstance(self._live, AnswerStream):
+            # The user saw these words, so they stay, as on a key.
+            stopped_calls.cut_short(self._run, self._so_far())
+        self._words = self._live.ahead = ""
+        self._redirected = True
 
     async def _drive_steps(
         self, control: Any, first_wait: float, longest_wait: float
@@ -470,8 +478,7 @@ class _Turn:
                 async for event in self._drain_wave():
                     yield event
                 if not self._ended:
-                    self._words = ""
-                    self._redirected = True
+                    self._corrected()
                 return
             if self._wave.active:
                 async for event in self._poll_active_wave():
@@ -510,7 +517,7 @@ class _Turn:
 
     async def _read(self, client: ClaudeClient) -> None:
         try:
-            async for message in self._sends.heard(client.receive_response()):
+            async for message in self._live.heard(client.receive_response()):
                 self._queue.put_nowait(message)
         except ClaudeSDKError as error:
             self._queue.put_nowait(_Over(error))
@@ -519,10 +526,13 @@ class _Turn:
 
     async def _took(self, item: _Item) -> AsyncGenerator[RunEvent]:
         match item:
-            case Words(event=words) if self._sends.still(words):
-                yield words
+            case Words():
+                for event in self._live.changes(item):
+                    yield event
             case AssistantMessage():
                 self._said(item)
+                for event in self._live.landed(item):
+                    yield event
                 for block in item.content:
                     if self._ended:
                         return
@@ -534,7 +544,7 @@ class _Turn:
             case _Asked(call=call) if call.call_id in self._seen or not item.hooked:
                 if not item.hooked:
                     # With no id of Claude's, which words on screen are its own isn't known.
-                    for taken in self._sends.take_back():
+                    for taken in self._live.take_back():
                         yield taken
                 async for event in self._dispatch_asked(item):
                     yield event
@@ -544,15 +554,7 @@ class _Turn:
                 if isinstance(model := item.data.get("model"), str) and model:
                     self._model = model
                     runs.ran_on(model)
-                offered = cast(list[object], item.data.get("tools") or [])
-                others = [str(name) for name in offered if not str(name).startswith(ATLAS_TOOLS)]
-                logger.info(
-                    "Claude subscription session: apiKeySource=%s model=%s tools=%d not Atlas's=%s",
-                    item.data.get("apiKeySource"),
-                    item.data.get("model"),
-                    len(offered),
-                    others,
-                )
+                log_session(item.data)
             case RateLimitEvent(rate_limit_info=limit) if limit.status == "rejected":
                 raw = float(limit.resets_at) if limit.resets_at is not None else None
                 norm = raw / 1000.0 if raw is not None and raw > 10_000_000_000 else raw
@@ -767,7 +769,7 @@ class _Turn:
         return self._end(MessageComplete("error", "", said, usage=self.total, reason=why))
 
     def _so_far(self) -> SoFar:
-        words, _ = deliver_reply(self._run, self._words)
+        words, _ = deliver_reply(self._run, self._words + self._live.ahead)
         return SoFar(self._model, text=words)
 
     def _options(self, instructions: Path, bridge: ClaudeSessionBridge) -> ClaudeAgentOptions:

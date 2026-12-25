@@ -49,7 +49,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self, cast
+from typing import Any, Self, TypeGuard, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -91,6 +91,16 @@ class Use:
 
 
 @dataclass(frozen=True)
+class Said:
+    """Words as Claude writes them, piece by piece; `cut`: it never finishes them, and the block
+    never comes. `limit`: the plan's limit cut them, and when it resets."""
+
+    chunks: tuple[str | Hold, ...]
+    cut: bool = False
+    limit: float | None = None
+
+
+@dataclass(frozen=True)
 class Cut:
     """A tool use Claude never finished writing; `told`: whether Claude Code ended the cut message
     (`message_stop`), as it does from 2.1.290 on."""
@@ -107,9 +117,9 @@ class Step:
     """One model call of the turn: its words and tool uses, in order; a Hold keeps Claude thinking
     there, before it says any of them, until the test releases it."""
 
-    parts: tuple[str | Use | Hold | Cut, ...]
+    parts: tuple[str | Use | Hold | Cut | Said, ...]
 
-    def __init__(self, *parts: str | Use | Hold | Cut) -> None:
+    def __init__(self, *parts: str | Use | Hold | Cut | Said) -> None:
         object.__setattr__(self, "parts", parts)
 
 
@@ -422,12 +432,12 @@ class _Client:
                     )
                     return
             streams = self._session.options.include_partial_messages
-            if cuts := [part for part in step.parts if isinstance(part, Cut)]:
+            if unfinished := next(filter(_unfinished, step.parts), None):
                 if streams:
-                    async for event in self._cut(cuts[0]):
+                    async for event in self._cut(unfinished):
                         yield event
-                if cuts[0].limit is not None:
-                    for message in limit_messages(cuts[0].limit):
+                if unfinished.limit is not None:
+                    for message in limit_messages(unfinished.limit):
                         yield message
                     return
                 continue
@@ -438,32 +448,14 @@ class _Client:
             ]
             blocks = iter(uses)
             content: list[ContentBlock] = [
-                TextBlock(part) if isinstance(part, str) else next(blocks)
+                next(blocks) if isinstance(part, Use) else TextBlock(_whole(part))
                 for part in step.parts
                 if not isinstance(part, Hold | Cut)
             ]
             usage = {"input_tokens": 1200, "cache_read_input_tokens": 300, "output_tokens": 40}
             if streams:
-                chunks = {
-                    use.id: part.chunks
-                    for use, part in zip(
-                        uses, [part for part in step.parts if isinstance(part, Use)], strict=True
-                    )
-                }
-                yield _event({"type": "message_start", "message": {"id": message_id}})
-                for index, block in enumerate(content):
-                    if isinstance(block, ToolUseBlock):
-                        whole = (json.dumps(block.input, ensure_ascii=False),)
-                        written = self._written(
-                            index, block.id, block.name, chunks[block.id] or whole
-                        )
-                        async for event in written:
-                            yield event
-                        if self._interrupted.is_set():
-                            break
-                    yield AssistantMessage([block], MODEL, usage=usage, message_id=message_id)
-                    yield _event({"type": "content_block_stop", "index": index})
-                yield _event({"type": "message_stop"})
+                async for message in self._streamed(step, content, usage, message_id):
+                    yield message
                 if self._interrupted.is_set():
                     continue
             else:
@@ -491,11 +483,48 @@ class _Client:
         if held:
             yield _input_event(index, held)
 
-    async def _cut(self, cut: Cut) -> AsyncIterator[Message]:
+    async def _saying(self, index: int, chunks: tuple[str | Hold, ...]) -> AsyncIterator[Message]:
+        block = {"type": "text", "text": ""}
+        yield _event({"type": "content_block_start", "index": index, "content_block": block})
+        for chunk in chunks:
+            if isinstance(chunk, Hold):
+                if await self._wait_or_interrupt(chunk):
+                    return
+                continue
+            delta = {"type": "text_delta", "text": chunk}
+            yield _event({"type": "content_block_delta", "index": index, "delta": delta})
+
+    async def _streamed(
+        self, step: Step, content: list[ContentBlock], usage: dict[str, Any], message_id: str
+    ) -> AsyncIterator[Message]:
+        """A whole message as Claude writes it, each block coming whole once it is written."""
+        yield _event({"type": "message_start", "message": {"id": message_id}})
+        parts = [part for part in step.parts if not isinstance(part, Hold | Cut)]
+        for index, (part, block) in enumerate(zip(parts, content, strict=True)):
+            if isinstance(part, Use):
+                assert isinstance(block, ToolUseBlock)
+                whole = (json.dumps(block.input, ensure_ascii=False),)
+                written = self._written(index, block.id, block.name, part.chunks or whole)
+            else:
+                written = self._saying(index, (part,) if isinstance(part, str) else part.chunks)
+            async for event in written:
+                yield event
+            if self._interrupted.is_set():
+                break
+            yield AssistantMessage([block], MODEL, usage=usage, message_id=message_id)
+            yield _event({"type": "content_block_stop", "index": index})
+        yield _event({"type": "message_stop"})
+
+    async def _cut(self, cut: Cut | Said) -> AsyncIterator[Message]:
         yield _event({"type": "message_start", "message": {"id": f"msg_{next(_ids)}"}})
-        async for event in self._written(0, cut.id, cut.name, cut.chunks):
+        written = (
+            self._written(0, cut.id, cut.name, cut.chunks)
+            if isinstance(cut, Cut)
+            else self._saying(0, cut.chunks)
+        )
+        async for event in written:
             yield event
-        if cut.told:
+        if isinstance(cut, Cut) and cut.told:
             yield _event({"type": "message_stop"})
 
     async def _wait_or_interrupt(self, hold: Hold) -> bool:
@@ -555,6 +584,17 @@ class _Client:
         assert self._tools is not None
         result = await self._tools.call_tool(use.name.removeprefix("mcp__atlas__"), use.input)
         return "".join(getattr(part, "text", "") for part in result.content)
+
+
+def _unfinished(part: "str | Use | Hold | Cut | Said") -> "TypeGuard[Cut | Said]":
+    return isinstance(part, Cut) or (isinstance(part, Said) and part.cut)
+
+
+def _whole(part: "str | Said | Use | Hold | Cut") -> str:
+    if isinstance(part, str):
+        return part
+    assert isinstance(part, Said)
+    return "".join(chunk for chunk in part.chunks if isinstance(chunk, str))
 
 
 def _input_event(index: int, chunk: str) -> StreamEvent:
