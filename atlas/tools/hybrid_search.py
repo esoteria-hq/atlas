@@ -11,6 +11,7 @@ import re
 import sqlite3
 from collections import OrderedDict
 from collections.abc import Collection, Hashable, Sequence
+from dataclasses import replace
 from functools import lru_cache
 from typing import Any, Required, TypedDict, Unpack, cast
 
@@ -21,7 +22,7 @@ from atlas.embedding_models import CloudEmbeddingModel, EmbeddingModel, LocalEmb
 from atlas.integrations import cloud_embeddings
 from atlas.store import rolodex_pages as pages
 from atlas.store import search_embeddings, session_search
-from atlas.store.rolodex_lock import ChangeGoing, one_change_at_a_time
+from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_page_index import Found, Hit, PageDocument
 from atlas.store.rolodex_top_block import is_handle
 from atlas.store.session_search import MessageCandidate, MessageMatch
@@ -47,6 +48,8 @@ _SKIP_TOP_KEYS = frozenset({"kind", "name", "other_names", "updated", "handles",
 _CACHE_LIMIT = 8
 type _RolodexVecMap = dict[str, tuple[str, np.ndarray[Any, Any]]]
 type _RolodexDocKey = tuple[tuple[str, str], ...]
+# The digests of the pages the latest search needed vectors for and left to the fill, by model id.
+_left_to_fill: dict[str, frozenset[str]] = {}
 _rolodex_db_vectors: OrderedDict[tuple[str, str, int], tuple[int, int, _RolodexVecMap]] = (
     OrderedDict()
 )
@@ -375,6 +378,11 @@ def _load_cached_rolodex_map(
     return db_key, data_version, total_changes, cached_map
 
 
+def left_to_fill(model: EmbeddingModel) -> frozenset[str]:
+    """The digests of the pages the latest search asked `model` for, and left to the fill."""
+    return _left_to_fill.get(model.id, frozenset())
+
+
 def save_page_vectors(
     connection: sqlite3.Connection,
     model: EmbeddingModel,
@@ -471,13 +479,16 @@ async def _rolodex_matrix(
         or hit[1].shape[0] != len(pieces)
     ]
     if sum(len(pieces) for _, _, pieces in missing) > INLINE_TEXTS:
+        _left_to_fill[model.id] = frozenset(digest for _, digest, _ in missing)
         return *_stack_rolodex_matrix(items, cached_map, model.dimensions), doc_chunks
     if missing:
         try:
             data_version, total_changes = await _embed_missing_rolodex(
                 connection, model, missing, cached_map, (db_key, model.id, model.dimensions)
             )
-        except ChangeGoing:
+        except Exception as error:  # noqa: BLE001 - the pages with a vector still answer
+            logger.warning("Rolodex search left pages without a vector: %s", error)
+            _left_to_fill[model.id] = frozenset(digest for _, digest, _ in missing)
             return *_stack_rolodex_matrix(items, cached_map, model.dimensions), doc_chunks
         mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, doc_key)
 
@@ -689,8 +700,9 @@ async def hybrid_search_rolodex(
     scored = _score_rolodex_docs(
         docs, (doc_indices, chunk_indices, mat), query_vec, floor=model.floor
     )
+    unscored = {docs[idx].page.path for idx in set(range(len(docs))) - set(doc_indices)}
     if not scored:
-        return fts_found
+        return replace(fts_found, by_words_only=len(unscored))
 
     doc_pos_by_path = {doc.page.path: idx for idx, doc in enumerate(docs)}
     semantic_by_path: dict[str, Hit] = {}
@@ -704,11 +716,11 @@ async def hybrid_search_rolodex(
     fused_paths = reciprocal_rank_fusion(
         [hit.page.path for hit in fts_found.hits],
         list(semantic_by_path.keys()),
-        unscored={docs[idx].page.path for idx in set(range(len(docs))) - set(doc_indices)},
+        unscored=unscored,
     )
     fused_hits = [
         fts_by_path[path] if path in fts_by_path else semantic_by_path[path]
         for path in fused_paths[:limit]
     ]
     every_word = fts_found.every_word if fts_found.hits else True
-    return Found(fused_hits, every_word=every_word)
+    return Found(fused_hits, every_word=every_word, by_words_only=len(unscored))

@@ -213,10 +213,12 @@ class Hit:
 
 @dataclass(frozen=True)
 class Found:
-    """`hits` best first; `every_word` whether they hold every word or only some."""
+    """`hits` best first; `every_word` whether they hold every word or only some; `by_words_only`
+    how many of the Rolodex's pages were not compared by meaning, having no vector yet."""
 
     hits: list[Hit]
     every_word: bool
+    by_words_only: int = 0
 
 
 def search(index: sqlite3.Connection, words: str, limit: int) -> Found:

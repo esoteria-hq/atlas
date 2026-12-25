@@ -84,6 +84,11 @@ async def search(args: JsonObject, context: ToolContext) -> str:
         )
     else:
         message = f"No page holds any word of {words!r}. Try another name or other words."
+    if found.by_words_only:
+        message += (
+            f" {counted(found.by_words_only, 'page')} can be found only by the words on them for"
+            " now, not by meaning: before you say nobody fits, search again with other words."
+        )
     return answer(pages=[_entry(hit) for hit in found.hits], message=message)
 
 

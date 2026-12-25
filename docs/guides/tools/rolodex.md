@@ -54,8 +54,10 @@ The Rolodex's page tools, Rolodex notes, the log and a Rolodex reading's toolset
   typed, finds the one page holding it, and one no page holds finds none, never the pages
   holding its pieces; with an embedding model active, pages near the words in meaning too
   (`hybrid_search`), whose vectors the engine's `page_vectors` loop (`api.page_vectors`) makes
-  after a start, an import or an edit: a search embeds at most `INLINE_TEXTS` itself, and a page
-  with no vector yet is found by its words alone, keeping the place they give it),
+  after a start, an import or an edit (for the hosted default, which nobody chose, only the pages
+  a search left): a search embeds at most `INLINE_TEXTS` itself, and a page with no vector yet is
+  found by its words alone, keeping the place they give it, the answer's message saying how many
+  such pages there are),
   `ReadRolodexFile {path}` (a person's, company's, group's, deal's or topic's page, a source note, RULES.md, index.md or log.md, or the page holding an address,
   with its `version`; past 32,000 characters its start and end, saved whole with `kept`; log.md
   as many of its newest 40 headings as fit in 32,000; a page that doesn't exist yet answers

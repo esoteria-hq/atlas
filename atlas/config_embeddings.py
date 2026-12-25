@@ -75,6 +75,12 @@ def active_embedding_model() -> EmbeddingModel | None:
     return None
 
 
+def may_embed_ahead(model: EmbeddingModel) -> bool:
+    """Whether `model` may be given the user's text before a search needs it: it runs on this
+    computer, or the user chose it. The hosted default is a provider nobody chose."""
+    return isinstance(model, LocalEmbeddingModel) or explicit_embedding_model() == model
+
+
 def save_embedding_model(model_id: str) -> None:
     """Use the embedding model `model_id` names from now on (`"off"` keeps the static skill list),
     in `embeddings:` beside any other embedding settings."""

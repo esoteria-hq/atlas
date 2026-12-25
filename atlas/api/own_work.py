@@ -585,7 +585,7 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "rolodex_readings" in work:
         readings = RolodexReadings(agent, database, devices)
         ticks.append(Concern("rolodex_readings", cadence=EveryPass(readings.tick)))
-    ticks.extend([*glance_concerns(database), *page_vectors.concerns(database, work)])
+    ticks.extend([*glance_concerns(database), *page_vectors.concerns(engine.using, work)])
     if "page_changes" in work:
         using = engine.using
         accounts = PageAccounts(
