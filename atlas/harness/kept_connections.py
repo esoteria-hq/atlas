@@ -52,11 +52,11 @@ def let_go_when_stale(
 def _pools(
     client: httpx2.AsyncClient, inner: httpx2.AsyncBaseTransport | None
 ) -> Iterator[httpcore2.AsyncConnectionPool]:
-    # httpx2 has no public way to a client's pools, the environment's proxies' among them.
-    own = inner or client._transport  # pyright: ignore[reportPrivateUsage]
-    for transport in (own, *client._mounts.values()):  # pyright: ignore[reportPrivateUsage]
+    own = inner or client._transport  # pyright: ignore[reportPrivateUsage] - httpx2 names no public way to a pool
+    proxied = client._mounts.values()  # pyright: ignore[reportPrivateUsage] - the environment's proxies, as above
+    for transport in (own, *proxied):
         if isinstance(transport, httpx2.AsyncHTTPTransport):
-            pool = transport._pool  # pyright: ignore[reportPrivateUsage]
+            pool = transport._pool  # pyright: ignore[reportPrivateUsage] - as above
             yield cast(httpcore2.AsyncConnectionPool, pool)
 
 
