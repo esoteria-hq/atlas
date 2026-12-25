@@ -4,7 +4,6 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterator
-from itertools import chain, repeat
 from typing import Any, Protocol
 
 import httpx
@@ -14,14 +13,19 @@ from atlas.integrations.cloud_computer_answers import CloudComputerError, respon
 from atlas.integrations.cloud_computer_types import Asker, ComputerUpdate, Listener
 
 ASK_AGAIN_AFTER = 0.5
-# These add up to ASK_AGAIN_AFTER, so every later look falls when it would without them.
-_FIRST_LOOKS_AFTER = (0.02, 0.04, 0.08, 0.16, 0.2)
+_FIRST_LOOK_AFTER = 0.02
 
 
-def waits_between_looks() -> Iterator[float]:
-    """The wait before each look at a running command: short at first, as most commands end at
-    once, then `ASK_AGAIN_AFTER` each."""
-    return chain(_FIRST_LOOKS_AFTER, repeat(ASK_AGAIN_AFTER))
+def waits_between_looks(clock: Callable[[], float]) -> Iterator[float]:
+    """The wait before each look at a command that just started: short ones first, as most end at
+    once, until `ASK_AGAIN_AFTER` has gone by on `clock`, then `ASK_AGAIN_AFTER` each."""
+    steady_from, wait = clock() + ASK_AGAIN_AFTER, _FIRST_LOOK_AFTER
+    while (left := steady_from - clock()) > wait:
+        yield wait
+        wait *= 2
+    yield max(left, 0)
+    while True:
+        yield ASK_AGAIN_AFTER
 
 
 def _browser_named() -> str:

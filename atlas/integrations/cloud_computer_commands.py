@@ -56,7 +56,7 @@ async def _settled(
     clock: Callable[[], float],
 ) -> CommandRun:
     if command_id is not None:
-        waits = waits_between_looks()
+        waits = waits_between_looks(clock)
         while answer.get("status") == "running":
             if clock() >= deadline:
                 raise NoAnswer(

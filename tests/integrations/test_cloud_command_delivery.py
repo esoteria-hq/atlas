@@ -2,11 +2,13 @@
 
 import json
 from collections.abc import Awaitable, Callable
+from itertools import pairwise
 
 import httpx
 import pytest
 
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError, NoAnswer
+from atlas.integrations.cloud_computer_turns import waits_between_looks
 from atlas.integrations.cloud_computer_types import Asker
 
 pytestmark = pytest.mark.anyio
@@ -104,6 +106,28 @@ async def test_a_commands_end_is_looked_for_soon_then_every_half_second(
     assert result.output == "hi"
     assert now == pytest.approx(told_at)
     assert len(looked) <= 5 + told_at / 0.5
+
+
+@pytest.mark.parametrize("ask_takes", [0.015, 0.3, 0.9])
+async def test_the_early_looks_never_push_back_the_steady_ones_by_more_than_one(
+    ask_takes: float,
+) -> None:
+    clock = [0.0]
+    looked: list[float] = []
+
+    for wait in waits_between_looks(lambda: clock[0]):
+        looked.append(clock[0] + wait)
+        clock[0] = looked[-1] + ask_takes
+        if clock[0] > 10:
+            break
+
+    steady = next(at for at in looked if at >= 0.5)
+    assert steady <= 0.5 + ask_takes
+    after = [at for at in looked if at >= steady]
+    assert [later - at for at, later in pairwise(after)] == pytest.approx(
+        [0.5 + ask_takes] * (len(after) - 1)
+    )
+    assert len(looked) - len(after) <= 4
 
 
 @pytest.mark.parametrize("refusal", [None, 401, 403, 409])

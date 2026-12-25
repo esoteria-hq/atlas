@@ -110,7 +110,8 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
             answer = await _start(command, ceiling, identity, watch, context)
         except NoAnswer:
             answer = await _start(command, ceiling, identity, watch, context)
-        waits = waits_between_looks()
+        # real clock: how long ago the command started
+        waits = waits_between_looks(time.monotonic)
         while answer.get("status") == "running":
             # real clock: the time limit the model set on a command
             left = deadline - time.monotonic()
