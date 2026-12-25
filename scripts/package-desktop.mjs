@@ -131,12 +131,14 @@ const config = {
   artifactName: names.update,
   publish: feed,
   mac: {
-    target: smoke ? ["dir"] : ["dmg", "zip"], category: "public.app-category.productivity",
+    // Build only the signed DMG in pass 1, notarize the DMG once (which notarizes both the DMG and
+    // Atlas.app inside it), staple both, then package the stapled Atlas.app into the updater zip.
+    target: smoke ? ["dir"] : ["dmg"], category: "public.app-category.productivity",
     // The logo's tile, made by scripts/make_app_icon.py.
     icon: "build/icon.icns",
     // A smoke build is signed ad hoc: macOS ties a permission switch to a signature.
     // No hardened runtime ad hoc: macOS would refuse the app's own frameworks and not open it.
-    hardenedRuntime: !smoke, notarize: !smoke, identity: smoke ? "-" : undefined,
+    hardenedRuntime: !smoke, notarize: false, identity: smoke ? "-" : undefined,
     entitlements: "build/entitlements.mac.plist", entitlementsInherit: "build/entitlements.mac.plist",
     binaries: ["Contents/Resources/atlas-helper"],
     extendInfo: { NSMicrophoneUsageDescription: "Atlas uses the microphone for Dictate and Compose.", NSAudioCaptureUsageDescription: "Atlas captures meeting audio only after you choose to record.", NSAppleEventsUsageDescription: "Atlas uses Messages to send the texts and files you approve, Notes to read and add to your notes, and Mail to read your mail and save drafts.", NSContactsUsageDescription: "Atlas finds people in your Contacts when you ask, and names the people in your texts." },
@@ -151,18 +153,34 @@ const config = {
   toolsets: { appimage: "1.0.3" },
 };
 await build({ projectDir: desktop, targets: made.builder.createTarget(undefined, Arch[arch]), config, publish: "never" });
-const installer = platform === "darwin" && !smoke ? notarizeDmg(output) : undefined;
+let installer;
+if (platform === "darwin" && !smoke) {
+  const appPath = join(output, `mac-${arch}`, `${identity.productName}.app`);
+  installer = await notarizeMacRelease(output, appPath);
+  // Package the signed and stapled app bundle into the auto-updater zip, blockmap, and latest-mac.yml.
+  await build({
+    projectDir: desktop,
+    prepackaged: appPath,
+    targets: Platform.MAC.createTarget(["zip"], Arch[arch]),
+    config: { ...config, forceCodeSigning: false, mac: { ...config.mac, target: ["zip"], notarize: false, identity: null } },
+    publish: "never",
+  });
+}
 writeFileSync(join(output, "release.json"), JSON.stringify(installer ? { ...stamp, installer } : stamp));
 console.log(`Built Atlas ${version} from ${commit} in ${output}`);
 
-// The DMG notarized by Apple and its ticket stapled in, so the downloaded file itself opens with no
-// "Apple cannot check it" warning, even offline; its name and digest for the publisher to check.
-function notarizeDmg(directory) {
+// Submit the signed DMG to Apple once so both the DMG and the nested Atlas.app receive tickets,
+// staple both concurrently, and return the stapled DMG's name and digest for the publisher to check.
+async function notarizeMacRelease(directory, appPath) {
   const [name, ...others] = readdirSync(directory).filter((file) => file.endsWith(".dmg"));
   if (!name || others.length) throw new Error("Expected exactly one DMG to notarize.");
+  if (!existsSync(appPath)) throw new Error(`Expected packaged Mac app at ${appPath}.`);
   const dmg = join(directory, name);
   execFileSync("xcrun", ["notarytool", "submit", dmg, "--apple-id", process.env.APPLE_ID, "--password", process.env.APPLE_APP_SPECIFIC_PASSWORD, "--team-id", process.env.APPLE_TEAM_ID, "--wait"], { stdio: "inherit" });
-  execFileSync("xcrun", ["stapler", "staple", dmg], { stdio: "inherit" });
+  await Promise.all([
+    spawnChecked("xcrun", ["stapler", "staple", dmg], { stdio: "inherit" }),
+    spawnChecked("xcrun", ["stapler", "staple", appPath], { stdio: "inherit" }),
+  ]);
   const bytes = readFileSync(dmg);
   return { name, sha512: createHash("sha512").update(bytes).digest("base64"), size: bytes.length };
 }
