@@ -40,7 +40,10 @@ PR_CHECKS_RUN_WHEN = {
     ("ci.yml", "mac-commands"): (
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
-    ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "native-helpers"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.native-helpers == 'true' }}"
+    ),
     ("ci.yml", "windows-desktop"): (
         "${{ github.event_name == 'merge_group' && "
         "needs.changes.outputs.windows-desktop == 'true' }}"
@@ -653,7 +656,7 @@ def test_the_queue_calls_the_native_helper_workflow() -> None:
     workflow = WORKFLOWS / "helpers.yml"
 
     assert call["uses"] == "./.github/workflows/helpers.yml"
-    assert "needs" not in call
+    assert call["needs"] == "changes"
     assert "workflow_call" in triggers(workflow)
     assert "push" not in triggers(workflow)
     assert set(jobs_of(workflow)) == {"mac", "windows", "windows-arm", "linux-x64", "linux-arm64"}

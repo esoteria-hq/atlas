@@ -167,7 +167,8 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
 
 
 @pytest.mark.parametrize(
-    "unreached", ["cloud-computer", "mac-commands", "windows-desktop", "mac-desktop"]
+    "unreached",
+    ["cloud-computer", "mac-commands", "native-helpers", "windows-desktop", "mac-desktop"],
 )
 def test_a_suite_the_change_does_not_reach_needs_no_proof(
     successful: dict[str, Any], unreached: str

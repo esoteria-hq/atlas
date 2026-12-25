@@ -58,6 +58,7 @@ jobs:
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
       windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
       mac-desktop: ${{ steps.pick.outputs.mac-desktop }}
+      native-helpers: ${{ steps.pick.outputs.native-helpers }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -530,7 +531,8 @@ jobs:
       contents: read
 
   native-helpers:
-    if: ${{ github.event_name == 'merge_group' }}
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native-helpers == 'true' }}
     uses: ./.github/workflows/helpers.yml
     permissions:
       contents: read
