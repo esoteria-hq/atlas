@@ -156,7 +156,8 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   an account the user let Atlas use the mail or the calendar of (`rolodex_batches.envelope_sources`)
   (`rolodex_sources.from_envelopes`; `docs/adr/2026-10-24-code-lists-the-people-the-rolodex-reads.md`):
   `rolodex_envelopes.follow`, a loop beside the pass loop (`own_work`'s `rolodex_envelopes`), reads each one's mail headers back `BACK` (three years, newest first, a page a pass
-  within `mail_reading.per_minute`, the page token kept with its query's end) and its calendar
+  within `mail_reading.per_minute`, the loop waking when the next page may be read
+  (`EnvelopeReader.next_page_in`), the page token kept with its query's end) and its calendar
   back whole up to now (a meeting counts once held; one cancelled or declined since is taken away), then what
   is new every `LOOK_EVERY`, the user's own addresses asked for once an hour; spam, promotions, `MailHeaders.bulk`, robot
   addresses and the user's own addresses never reach `store.rolodex_envelopes`. Such a source is

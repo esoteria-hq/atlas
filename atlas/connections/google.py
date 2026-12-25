@@ -255,8 +255,10 @@ class _Gmail:
 class _GmailReading:
     @property
     def per_minute(self) -> int:
-        # Gmail charges 5 quota units a read or page: 600 a minute leaves most of it to the user.
-        return 600
+        # Gmail charges 20 quota units a message's headers and allows each user 6,000 a minute
+        # (https://developers.google.com/workspace/gmail/api/reference/quota): a page of 100 every
+        # half minute leaves a third to the user.
+        return 200
 
     async def own_addresses(self, line: Line) -> list[str]:
         http = line.http
