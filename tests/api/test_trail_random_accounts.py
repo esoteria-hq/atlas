@@ -23,6 +23,7 @@ from atlas.store.rolodex_forget import forget
 from atlas.store.rolodex_pages import Change, read, write
 from atlas.store.trail import Entry, Placed
 from atlas.store.trail_rolodex import page_updates
+from tests.waits import HANG_GUARD
 
 DAY = 86400.0
 ZONES = (
@@ -347,7 +348,7 @@ def writes(n: int, note: str) -> None:
 def another_process_writes(n: int, note: str) -> None:
     process = multiprocessing.get_context("spawn").Process(target=writes, args=(n, note))
     process.start()
-    process.join(60)
+    process.join(HANG_GUARD)
     assert process.exitcode == 0
 
 
