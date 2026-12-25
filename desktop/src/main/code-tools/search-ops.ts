@@ -16,6 +16,21 @@ import {
 } from "./workspace";
 
 const SEARCH_TIMEOUT_MS = 30_000;
+const LONGEST_HOLD_MS = 8;
+
+/** Lets the windows have the main process back whenever a search has held it for 8 ms. */
+function breather(): () => Promise<void> | undefined {
+  let since = performance.now();
+  return () => {
+    if (performance.now() - since < LONGEST_HOLD_MS) return undefined;
+    return new Promise((resolve) =>
+      setImmediate(() => {
+        since = performance.now();
+        resolve();
+      }),
+    );
+  };
+}
 
 type CodeSearchHandlers = Pick<DeviceHandlers, "code.grep" | "code.glob">;
 
@@ -230,13 +245,17 @@ function resolveSafePath(
   return { real, relative: relative(root, real).split(sep).join("/") };
 }
 
-function parseRgJsonMatches(
+async function parseRgJsonMatches(
   stdout: string,
   root: string,
   offLimits?: (real: string) => boolean,
-): CodeGrepMatch[] {
+): Promise<CodeGrepMatch[]> {
   const matches: CodeGrepMatch[] = [];
+  const resolved = new Map<string, ReturnType<typeof resolveSafePath>>();
+  const breathe = breather();
   for (const rawLine of stdout.split("\n")) {
+    const pause = breathe();
+    if (pause) await pause;
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
     let parsed: unknown;
@@ -248,7 +267,11 @@ function parseRgJsonMatches(
     if (!isRgMatchEvent(parsed)) continue;
     const rawPath = parsed.data.path.text;
     const candidate = isAbsolute(rawPath) ? rawPath : join(root, rawPath);
-    const safe = resolveSafePath(root, candidate, offLimits);
+    let safe = resolved.get(candidate);
+    if (safe === undefined) {
+      safe = resolveSafePath(root, candidate, offLimits);
+      resolved.set(candidate, safe);
+    }
     if (!safe) continue;
     const text = (parsed.data.lines.text ?? "").replace(/\r?\n$/, "");
     matches.push({
@@ -284,7 +307,7 @@ function isRgMatchEvent(value: unknown): value is RgMatchEvent {
   );
 }
 
-function nodeFallbackGrep(opts: {
+async function nodeFallbackGrep(opts: {
   root: string;
   target: string;
   targetRelative: string;
@@ -293,7 +316,7 @@ function nodeFallbackGrep(opts: {
   fixedStrings: boolean;
   caseSensitive: boolean;
   offLimits?: ((real: string) => boolean) | undefined;
-}): CodeGrepMatch[] {
+}): Promise<CodeGrepMatch[]> {
   let matcher: (line: string) => boolean;
   if (opts.fixedStrings) {
     const needle = opts.caseSensitive ? opts.pattern : opts.pattern.toLowerCase();
@@ -311,7 +334,7 @@ function nodeFallbackGrep(opts: {
   }
 
   const globMatcher = opts.glob ? compileGlobMatcher(opts.glob) : null;
-  const files = walkWorkspaceFiles(
+  const files = await walkWorkspaceFiles(
     opts.root,
     opts.target,
     opts.targetRelative.startsWith(".atlas-code"),
@@ -319,7 +342,10 @@ function nodeFallbackGrep(opts: {
   );
   const matches: CodeGrepMatch[] = [];
 
+  const breathe = breather();
   for (const file of files) {
+    const pause = breathe();
+    if (pause) await pause;
     if (globMatcher && !globMatcher(file.relative)) continue;
     let raw: Buffer;
     try {
@@ -353,6 +379,7 @@ async function runGlob(opts: {
   rgBinary?: string | null | undefined;
   signal?: AbortSignal | undefined;
 }): Promise<string[]> {
+  const breathe = breather();
   let entries: Array<{ real: string; relative: string }> | null = null;
 
   if (opts.rgBinary !== null) {
@@ -369,6 +396,8 @@ async function runGlob(opts: {
       }
       entries = [];
       for (const rawLine of ran.stdout.split("\n")) {
+        const pause = breathe();
+        if (pause) await pause;
         const trimmed = rawLine.trim();
         if (!trimmed) continue;
         const candidate = isAbsolute(trimmed) ? trimmed : join(opts.root, trimmed);
@@ -379,7 +408,7 @@ async function runGlob(opts: {
   }
 
   if (entries === null) {
-    const walked = walkWorkspaceFiles(
+    const walked = await walkWorkspaceFiles(
       opts.root,
       opts.target,
       opts.targetRelative.startsWith(".atlas-code"),
@@ -389,30 +418,36 @@ async function runGlob(opts: {
     entries = globMatcher ? walked.filter((item) => globMatcher(item.relative)) : walked;
   }
 
-  const withMtime = entries.map((entry) => {
+  const withMtime: Array<{ relative: string; mtime: number }> = [];
+  for (const entry of entries) {
+    const pause = breathe();
+    if (pause) await pause;
     let mtime = 0;
     try {
       mtime = statSync(entry.real).mtimeMs;
     } catch {
       // Unreadable stat falls back to 0.
     }
-    return { relative: entry.relative, mtime };
-  });
+    withMtime.push({ relative: entry.relative, mtime });
+  }
 
   withMtime.sort((a, b) => b.mtime - a.mtime || a.relative.localeCompare(b.relative));
   return withMtime.map((item) => item.relative);
 }
 
-function walkWorkspaceFiles(
+async function walkWorkspaceFiles(
   root: string,
   start: string,
   includeAtlasCode: boolean,
   offLimits?: (real: string) => boolean,
-): Array<{ real: string; relative: string }> {
+): Promise<Array<{ real: string; relative: string }>> {
+  const breathe = breather();
   const results: Array<{ real: string; relative: string }> = [];
   const visitedDirs = new Set<string>();
 
-  const visit = (current: string) => {
+  const visit = async (current: string): Promise<void> => {
+    const pause = breathe();
+    if (pause) await pause;
     const safe = resolveSafePath(root, current, offLimits);
     if (!safe) return;
     let stats;
@@ -445,11 +480,11 @@ function walkWorkspaceFiles(
       } catch {
         continue;
       }
-      visit(childPath);
+      await visit(childPath);
     }
   };
 
-  visit(start);
+  await visit(start);
   return results;
 }
 

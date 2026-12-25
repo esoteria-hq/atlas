@@ -8,8 +8,7 @@ import os
 import shutil
 import sys
 import threading
-import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
@@ -24,8 +23,9 @@ from atlas.tools.code_local_exec import (
     rg_matches,
 )
 from atlas.tools.code_symbols import find_references
+from tests.waits import until
 
-type Search = Callable[[Path], Awaitable[dict[str, Any]]]
+type Search = Callable[[Path], Coroutine[Any, Any, dict[str, Any]]]
 
 
 async def _grep(workspace: Path) -> dict[str, Any]:
@@ -44,10 +44,10 @@ SEARCHES = pytest.mark.parametrize("search", [_grep, _glob, _references])
 
 
 def _paths(result: dict[str, Any]) -> list[str]:
-    found = result.get("files") or [
-        match["path"] for match in result.get("matches") or result.get("references") or []
-    ]
-    return sorted(found)
+    if "files" in result:
+        return sorted(result["files"])
+    matches: list[dict[str, Any]] = result["matches" if "matches" in result else "references"]
+    return sorted(match["path"] for match in matches)
 
 
 @pytest.fixture
@@ -219,21 +219,14 @@ def test_ripgrep_ends_with_its_search(
 
     async def main() -> None:
         running = asyncio.ensure_future(search(workspace))
-        await asyncio.to_thread(_until, started.exists)
+        await asyncio.to_thread(until, started.exists)
         if ending == "stopped":
             running.cancel()
         with pytest.raises(asyncio.CancelledError if ending == "stopped" else TimeoutError):
             await running
-        await asyncio.to_thread(_until, lambda: _gone(int(started.read_text())))
+        await asyncio.to_thread(until, lambda: _gone(int(started.read_text())))
 
     asyncio.run(main())
-
-
-def _until(true: Callable[[], bool]) -> None:
-    give_up = time.monotonic() + 5
-    while not true():
-        assert time.monotonic() < give_up, "still waiting after 5 seconds"
-        time.sleep(0.01)
 
 
 def _gone(pid: int) -> bool:
