@@ -19,6 +19,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.google_data import Mail
+from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
@@ -52,7 +53,7 @@ class Watched:
         self.most[host] = max(self.most[host], self._open[host])
         try:
             if "/threads/" in request.url.path or "/me/messages" in request.url.path:
-                async with asyncio.timeout(5):
+                async with asyncio.timeout(HANG_GUARD):
                     if self.most[host] >= self._together:
                         self._full.set()
                     await self._full.wait()
