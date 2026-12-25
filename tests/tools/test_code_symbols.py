@@ -501,7 +501,8 @@ def test_find_follows_file_links_only_inside_the_workspace(
     }
     for name, to in links.items():
         (workspace / name).symlink_to(to)
-    os.mkfifo(workspace / "pipe.py")
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(workspace / "pipe.py")
     ctx = _bind_session(db, workspace)
 
     found = _call({"action": "find", "query": "target"}, ctx)
