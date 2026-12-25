@@ -282,7 +282,7 @@ card is bound to (`execution_cards.reviews`), oldest first, as the same `Approva
 lists (same id, payload and state; a helper's withdrawn draft is left out). It is computed by the
 engine, never linked by the model, and an approval appears on at most one card. The card's
 `needs_you` holds while any of its reviews is pending, whatever its tasks are doing, so a finished
-result whose review still waits needs the user (`tests/api/test_execution_needs_you.py`). Home/Approvals
+result whose review still waits needs the user. Home/Approvals
 render each review inside its card with the ordinary approval component and decide it through
 `approval.decide`; the file opens on What Atlas did. Notifications
 (`store/notifications.py`) are for a card that

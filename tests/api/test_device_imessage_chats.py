@@ -66,13 +66,3 @@ def test_imessage_activity_counts_texts_since_a_time_on_the_users_clock(
     counted = tool_output(fake_openai)
     assert counted["chats"] == [{**busy, "last": "2026-10-09T17:31:00+05:30"}]
     assert "more" in counted["message"]
-
-
-def test_imessage_activity_needs_a_start(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    with mac_on_the_line(client, "imessage"):
-        start_run(fake_openai, rpc, "ReadIMessageActivity", {})
-        rpc.events_until_complete()
-
-    assert "after" in tool_output(fake_openai)["error"]

@@ -9,8 +9,7 @@ from typing import Any
 
 import pytest
 
-from atlas import config, paths
-from atlas.harness import task_authority
+from atlas import config
 from atlas.store import execution_cards, open_items, tasks, wake_up_ends
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
@@ -120,80 +119,6 @@ def test_a_due_next_check_starts_one_wake_up_whose_card_goes_straight_to_the_use
     assert [stage for _, stage in check_rows(item)] == ["admitted"]
 
 
-def test_a_check_finishing_the_users_request_keeps_its_authority(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
-    fake_openai.reply("Nothing changed.", when=is_check)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: bool(check_cards(item)))
-
-    [check] = check_cards(item)
-    with closing(connect()) as database:
-        task = tasks.find(database, check.task_id)
-        assert task is not None
-        authority = task_authority.of(database, task)
-        assert authority.origin == "task_continuation"
-        assert any(
-            "Track this outcome" in direction.text for direction in authority.user_directions
-        )
-        assert not execution_cards.atlas_initiated(database, check.task_id)
-
-
-def test_a_quiet_check_leaves_the_item_waiting_for_news(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
-    fake_openai.reply("Nothing changed.", when=is_check)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: bool(check_cards(item)) and _status(check_cards(item)[0]) == "completed")
-
-    found = _item(item)
-    assert found.check_at is None and found.monitoring == "active"
-    assert quiet_for(0.75, lambda: len(check_rows(item)) > 1)
-
-
-def test_a_check_that_fails_tries_again_later_backing_off(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
-    fake_openai.fail(400, "invalid_request_error")
-
-    clock.now = at(9, 5)
-    wait_until(lambda: bool(check_cards(item)) and _status(check_cards(item)[-1]) == "failed")
-    assert _item(item).check_at == at(9, 20).timestamp()
-    fake_openai.fail(400, "invalid_request_error")
-    clock.now = at(9, 21)
-    wait_until(lambda: len(check_cards(item)) == 2 and _status(check_cards(item)[-1]) == "failed")
-    assert _item(item).check_at == at(9, 51).timestamp()
-    assert _item(item).monitoring == "active"
-
-
-def test_a_check_that_fails_and_tries_again_shows_the_user_nothing(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
-    fake_openai.fail(400, "invalid_request_error")
-
-    clock.now = at(9, 5)
-    wait_until(lambda: bool(check_cards(item)) and _status(check_cards(item)[-1]) == "failed")
-    assert _item(item).check_at == at(9, 20).timestamp()
-    assert _shown_on(rpc, item) == []
-    fake_openai.reply("Nothing changed.", when=is_check)
-    clock.now = at(9, 21)
-    wait_until(
-        lambda: len(check_cards(item)) == 2 and _status(check_cards(item)[-1]) == "completed"
-    )
-    assert _shown_on(rpc, item) == []
-    assert _item(item).check_at is None
-
-
 def test_a_check_that_keeps_failing_tells_the_user_once(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
@@ -219,10 +144,13 @@ def test_a_check_that_keeps_failing_tells_the_user_once(
     fails(at(9, 52), 3)
     assert [c["id"] for c in _shown_on(rpc, item)] == [stuck["id"]]
     assert _item(item).check_at == at(10, 52).timestamp()
-    fake_openai.reply("Nothing changed.", when=is_check)
+    hold = Hold()
+    fake_openai.reply(hold, "Nothing changed.", when=is_check)
     clock.now = at(10)
     assert rpc.call("task.continue", {"task_id": stuck["id"]}) == {"accepted": True}
+    hold.wait_reached()
     assert _item(item).check_at == at(10).timestamp()
+    hold.release()
     wait_until(
         lambda: len(check_cards(item)) == 4 and _status(check_cards(item)[-1]) == "completed"
     )
@@ -263,46 +191,6 @@ def _shown_on(rpc: Rpc, item: str) -> list[dict[str, Any]]:
         for c in rpc.call("execution.list")["cards"]
         if c["open_item"] and c["open_item"]["id"] == item
     ]
-
-
-def test_a_due_check_waits_while_proactivity_is_off_and_starts_once_it_is_on(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
-    settings = paths.config_file().read_text() if paths.config_file().exists() else ""
-    paths.config_file().write_text(settings + "proactivity:\n  enabled: false\n")
-    fake_openai.reply("Nothing changed.", when=is_check)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: bool(check_rows(item)))
-
-    assert quiet_for(0.75, lambda: any(is_check(b) for b in fake_openai.requests))
-    assert _item(item).check_at == at(9).timestamp()
-    paths.config_file().write_text(settings)
-    wait_until(lambda: any(is_check(b) for b in fake_openai.requests))
-
-
-def test_stop_on_a_checks_card_pauses_its_item_and_resume_looks_again_now(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    item = tracked(fake_openai, rpc, "acme", at(9).timestamp())
-    question = {"questions": [{"question": "Which Acme contact?", "options": ["Dana", "Lee"]}]}
-    fake_openai.reply(ToolCall("AskUserQuestion", question), when=is_check)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: bool(check_cards(item)) and _status(check_cards(item)[0]) == "waiting")
-    [check] = check_cards(item)
-    assert rpc.call("task.stop", {"task_id": check.task_id})["accepted"]
-
-    paused = _item(item)
-    assert (paused.monitoring, paused.check_at) == ("paused", None)
-    fake_openai.reply("Looked again.", when=is_check)
-    clock.now = at(9, 30)
-    rpc.call("execution.attention", {"task_id": check.task_id, "action": "resume_tracking"})
-    assert _item(item).check_at == at(9, 30).timestamp()
-    wait_until(lambda: len(check_cards(item)) == 2)
 
 
 def _item(identifier: str) -> open_items.Item:

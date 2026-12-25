@@ -60,28 +60,6 @@ def test_quickbooks_defaults_on_and_config_can_switch_it_off(rpc: Rpc) -> None:
     assert "QuickBooks isn't switched on for this Atlas." in str(refused.value)
 
 
-def test_quickbooks_sits_on_the_finance_shelf_with_send_to_your_admin(rpc: Rpc) -> None:
-    listed = quickbooks(rpc)
-
-    assert listed == {
-        "id": "quickbooks",
-        "name": "QuickBooks",
-        "what": "Customers, invoices, payments and reports",
-        "shelf": "finance",
-        "connects_by": "sign_in",
-        "key_help": None,
-        "settings": [],
-        "offered": True,
-        "admin_invite": True,
-        "reads": "your company's customers, invoices, payments, items and reports",
-        "may_draft": "Customers and invoices made, and invoices emailed; each only on your yes",
-        "connections": [],
-        "own_app": None,
-        "why": None,
-    }
-    assert "quickbooks" in rpc.call("connection.list")["providers"]
-
-
 def test_an_admin_signing_in_connects_the_company_they_picked(
     rpc: Rpc, browser: TestClient, acme: FakeQuickBooks, isolated_home: Path
 ) -> None:

@@ -267,8 +267,8 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
 def test_other_jobs_counts_only_enabled_linux_jobs() -> None:
     assert other_jobs_for({"desktop": False, "real-app": False, "formal": False}) == 1
     assert other_jobs_for({"desktop": False, "real-app": True, "formal": False}) == 2
-    assert other_jobs_for({"desktop": True, "real-app": True, "formal": False}) == 8
-    assert other_jobs_for({"desktop": True, "real-app": True, "formal": True}) == 12
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": False}) == 10
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": True}) == 14
 
 
 def test_a_pull_requests_engine_tests_run_only_the_files_its_change_reaches(

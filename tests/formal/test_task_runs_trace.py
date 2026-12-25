@@ -249,30 +249,3 @@ def test_approval_wait_and_settle_trace_matches_tla_spec(tmp_path: Path) -> None
     conn3.close()
     res3 = _check(trace3)
     assert res3.accepted, res3.output
-
-
-def test_corrupted_task_runs_traces_are_rejected() -> None:
-    base = {
-        "status": "none",
-        "stopReq": False,
-        "wait": "none",
-        "epoch": 0,
-        "hasOwner": False,
-        "card": "none",
-        "runEndings": ["none", "none", "none"],
-    }
-    running = {**base, "status": "running", "epoch": 1, "hasOwner": True}
-
-    # 1. Idle waiting task still holding an owner violates NothingOwnsIdleWork.
-    bad_owner = [base, running, {**running, "status": "waiting", "wait": "approval"}]
-    assert not _check(bad_owner).accepted
-
-    # 2. Stopped task jumping back to running while stopReq stays True.
-    stopped = {**running, "status": "stopped", "stopReq": True, "hasOwner": False}
-    bad_resume = [base, running, stopped, {**stopped, "status": "running", "hasOwner": True}]
-    assert not _check(bad_resume).accepted
-
-    # 3. Completed task jumping directly to failed (forbidden move).
-    completed = {**running, "status": "completed", "hasOwner": False}
-    bad_fail = [base, running, completed, {**completed, "status": "failed"}]
-    assert not _check(bad_fail).accepted

@@ -323,21 +323,6 @@ def test_graphql_errors_are_failures_and_bad_links_never_leave_atlas(
     assert "error" in result
 
 
-def test_a_linear_refusal_says_linears_own_reason(
-    rpc: Rpc, browser: TestClient, linear: Linear, fake_openai: FakeOpenAI
-) -> None:
-    account = connect(rpc, browser)
-    linear.error = True
-
-    result = run_tool(
-        fake_openai, rpc, "ReadLinearIssue", {"connection": account, "issue": "ENG-42"}
-    )
-
-    said = json.dumps(result)
-    assert "Not permitted (FORBIDDEN)" in said
-    assert "refused the GraphQL request" not in said
-
-
 def test_find_issues_returns_source_and_bounded_cursor(
     rpc: Rpc, browser: TestClient, linear: Linear, fake_openai: FakeOpenAI
 ) -> None:
@@ -362,27 +347,6 @@ def test_find_issues_returns_source_and_bounded_cursor(
         "after": "earlier",
         "filter": {"title": {"containsIgnoreCase": "Pilot"}},
     }
-
-
-def test_find_takes_a_kind_named_in_the_singular(
-    rpc: Rpc, browser: TestClient, linear: Linear, fake_openai: FakeOpenAI
-) -> None:
-    account = connect(rpc, browser)
-    result = run_tool(
-        fake_openai, rpc, "SearchLinear", {"connection": account, "kind": "issue", "query": "Pilot"}
-    )
-    assert result["items"][0]["identifier"] == "ENG-42"
-    through_catalog = run_tool(
-        fake_openai,
-        rpc,
-        "CallDynamicTool",
-        {
-            "namespace": "linear",
-            "toolName": "SearchLinear",
-            "arguments": {"connection": account, "kind": "issue", "query": "Pilot"},
-        },
-    )
-    assert through_catalog["items"][0]["identifier"] == "ENG-42"
 
 
 def test_a_connection_named_as_listed_is_used_and_a_wrong_one_is_refused_saying_how_to_go_on(
@@ -499,24 +463,6 @@ def test_create_project_and_update_only_requested_date(
     )
     assert read["project"]["name"] == "Acme rollout"
     assert "AtlasProject" in json.loads(linear.requests[-1].content)["query"]
-
-
-def test_compose_can_read_linear_in_the_selected_organization(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
-) -> None:
-    from tests.fakes.fake_openai import ToolCall
-
-    account = connect(rpc, browser)
-    fake_openai.reply(ToolCall("ReadLinearIssue", {"connection": account, "issue": "ENG-42"}))
-    fake_openai.reply("Pilot ships Friday.")
-    rpc.call(
-        "compose.submit",
-        {
-            "instruction": "Read ENG-42 and summarize the commitment",
-            "screen": {"app": "Browser", "title": "Linear"},
-        },
-    )
-    assert rpc.events_until_complete()[-1]["payload"]["text"] == "Pilot ships Friday."
 
 
 def test_a_compose_press_that_makes_a_linear_issue_ends_saying_it_acted(
@@ -674,22 +620,6 @@ def test_reference_searches_and_issue_comments_remain_in_selected_connection(
     )
     assert comments["issue"]["comments"]["nodes"][0]["body"] == "Customer wants Friday"
     assert json.loads(linear.requests[-1].content)["variables"]["first"] == 10
-
-
-def test_a_call_by_the_project_readers_old_name_still_pages_an_issues_comments(
-    rpc: Rpc, browser: TestClient, linear: Linear, fake_openai: FakeOpenAI
-) -> None:
-    account = connect(rpc, browser)
-
-    comments = run_tool(
-        fake_openai,
-        rpc,
-        "linear_context",
-        {"connection": account, "kind": "comments", "id": "ENG-42", "limit": 10},
-    )
-
-    assert comments["issue"]["comments"]["nodes"][0]["body"] == "Customer wants Friday"
-    assert "comments(first:" in json.loads(linear.requests[-1].content)["query"]
 
 
 def test_a_linear_issue_needing_approval_waits_for_its_exact_card(

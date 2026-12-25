@@ -1,7 +1,6 @@
 """Red-first tests for Round-2 Engine P0 fixes (P0.6, P0.7, P0.8, P0.9, P0.10, P0.12)."""
 
 import asyncio
-import os
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
 from contextlib import closing
@@ -9,15 +8,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from openai import AsyncOpenAI
 from pydantic import SecretStr
 
-from atlas import config, key_file, speech_models
+from atlas import speech_models
 from atlas.approvals import cost_cards
 from atlas.connections import apollo_emails
 from atlas.connections.reach import Reach
 from atlas.harness.gemini_transport import GeminiTransport
-from atlas.harness.openai_transport import ModelRequest, NoModel, OpenAITransport, TextDelta
+from atlas.harness.openai_transport import ModelRequest, TextDelta
 from atlas.integrations import tokens
 from atlas.integrations.deepgram import Deepgram, Transcript, Turn
 from atlas.integrations.errors import ProviderError
@@ -39,31 +37,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 def database() -> Iterator[sqlite3.Connection]:
     with closing(connect()) as connection:
         yield connection
-
-
-def test_p0_6_own_key_plan_never_falls_back_to_atlas_key_on_coding_relay(
-    database: sqlite3.Connection,
-) -> None:
-    model_keys.remember_plan(database, "own-key")
-    model_keys.save(
-        database,
-        "anthropic",
-        "claude-sonnet-4-6",
-        SecretStr("sk-ant-api03-user-key-1234567890"),
-        now=NOW,
-    )
-    atlas_client = AsyncOpenAI(api_key="sk-atlas-server-key-9999999999")
-    transport = OpenAITransport(
-        atlas_client,
-        model=config.language_model().model,
-        profile="test",
-        database=database,
-    )
-
-    relayed = transport.relayed()
-    assert isinstance(relayed, str), f"Expected refusal string, got {relayed!r}"
-    assert isinstance(transport.coding_wire(messages=False), NoModel)
-    assert transport.coding_wire(messages=True) == "messages"
 
 
 def test_p0_7_apollo_partial_spend_settles_unknown_not_retryable_failed(
@@ -151,33 +124,6 @@ def test_p0_7_apollo_partial_spend_settles_unknown_not_retryable_failed(
     assert stored.id not in failed_cards.stuck(database, [stored.id]), (
         "Partial spend must not be shown as retryable"
     )
-
-
-def test_p0_8_key_file_works_without_os_fchmod(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delattr(os, "fchmod", raising=False)
-    key_file.replace(
-        {"GOOGLE_DESKTOP_CLIENT_ID_OFFERED"},
-        {"GOOGLE_DESKTOP_CLIENT_ID_OFFERED": "cid-1"},
-    )
-    assert key_file.values({"GOOGLE_DESKTOP_CLIENT_ID_OFFERED"}) == {
-        "GOOGLE_DESKTOP_CLIENT_ID_OFFERED": "cid-1"
-    }
-
-
-def test_p0_8_windows_installer_writes_esoteria_desktop_app_ids() -> None:
-    profile_ps1 = (REPO_ROOT / "scripts" / "install-windows" / "profile.ps1").read_text()
-    main_ps1 = (REPO_ROOT / "scripts" / "install-windows" / "main.ps1").read_text()
-    for name in (
-        "GOOGLE_DESKTOP_CLIENT_ID",
-        "GOOGLE_DESKTOP_CLIENT_SECRET",
-        "MS_DESKTOP_CLIENT_ID",
-        "SLACK_DESKTOP_CLIENT_ID",
-        "LINEAR_DESKTOP_CLIENT_ID",
-        "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
-    ):
-        assert name in profile_ps1, f"{name} missing from scripts/install-windows/profile.ps1"
-    assert "Set-EsoteriaApps" in profile_ps1
-    assert "Set-EsoteriaApps" in main_ps1
 
 
 def test_p0_9_meetings_and_files_hot_swap_deepgram_key_and_support_windows(

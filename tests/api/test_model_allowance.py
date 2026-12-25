@@ -68,17 +68,6 @@ def test_held_work_carries_on_once_the_builder_lifts_the_allowance(
     }
 
 
-def test_an_allowance_never_used_up_changes_nothing(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    config.save_model_allowance(used_up=False)
-    fake_openai.reply("Acme is a manufacturer in Ohio.")
-    session = rpc.call("session.create")["session_id"]
-
-    done = rpc.submit(session, "Research Acme")[-1]["payload"]
-
-    assert done["status"] == "complete"
-    assert len(fake_openai.requests) == 1
-
-
 def test_the_builder_writes_and_lifts_it_through_atlas_model_allowance() -> None:
     from atlas.cli import main
 

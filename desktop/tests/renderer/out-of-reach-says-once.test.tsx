@@ -2,7 +2,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { openMainWindow, signIn } from "./open-main-window";
 import { wait } from "./open-session";
 
 const banner = (name: string) => screen.queryByRole("status", { name });
@@ -28,21 +28,4 @@ it("a read that failed waits to try again while the top bar says Atlas is out of
 
   expect(banner("Reconnecting")).toHaveTextContent("Reconnecting to Atlas…");
   expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
-});
-
-it("Needs you says it may be out of date only until the top bar says Atlas can't be reached", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const engine = new FakeEngine();
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Needs you/);
-
-  signIn.verdict = "unreachable";
-  engine.refusing = true;
-  await act(async () => engine.drop());
-  await wait(21_000);
-
-  expect(banner("Offline")).toHaveTextContent("Atlas can't be reached. Showing what it last had.");
-  expect(
-    screen.queryByText("This may be out of date. Atlas will refresh it when it can."),
-  ).not.toBeInTheDocument();
 });

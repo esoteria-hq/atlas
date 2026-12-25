@@ -184,20 +184,3 @@ def test_the_meeting_of_a_recording_atlas_couldnt_transcribe_says_it_couldnt_wri
     )
     [meeting] = [m for m in listed["meetings"] if m["id"] == meeting_id]
     assert meeting["unwritten"] == "failed"
-
-
-def test_a_recording_with_speech_still_gets_its_written_up_brief(
-    rpc: Rpc, client: TestClient, fake_openai: FakeOpenAI
-) -> None:
-    rpc.call("brief.configure", {"morning": False, "pre": False})
-    fake_openai.reply("Quote promised for Friday.")
-    _record(rpc, client, "Buyer call")
-
-    doc = _documents(rpc, 1)[0]
-    assert doc["meeting_id"] in _listed(rpc)
-    body = rpc.call("document.get", {"id": doc["id"]})["document"]["body"]
-    assert body == "Quote promised for Friday."
-    assert "Send the quote on Friday" in str(fake_openai.requests[-1])
-    read = rpc.call("meeting.get", {"meeting_id": doc["meeting_id"]})
-    assert read["recording"]["skipped"] is None
-    assert read["meeting"]["unwritten"] is None

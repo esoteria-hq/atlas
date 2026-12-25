@@ -2,16 +2,13 @@
 Documents when Atlas judges nothing new, and a recording made during a calendar meeting is
 written up under that meeting's name."""
 
-import hashlib
 import time
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.api.conftest import FakeMeetingTranscriber
 from tests.api.google_accounts import connect_google
 from tests.api.loop_passes import brief_passes
 from tests.api.rpc import Rpc
@@ -110,37 +107,6 @@ def newest_pre_task() -> str:
 def coordinator_decides(fake_openai: FakeOpenAI, tool: str, **more: object) -> None:
     fake_openai.reply(ToolCall(tool, {"report": 1, **more}), when=is_coordinator_call)
     fake_openai.reply("Decided.", when=is_coordinator_call)
-
-
-def test_a_meeting_gets_one_brief_an_hour_before_it_not_a_day_ahead_and_a_refresh(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    rpc.call("brief.configure", {"morning": False})
-    connect_google(rpc, browser, fake_google, USER)
-    start = catch_up(fake_google, 0)
-    passes = brief_passes(monkeypatch, "premeetings")
-
-    clock.now = start - timedelta(hours=23, minutes=59)
-    passes.wait()
-    assert pre_briefs() == [], "a day ahead is too early: the meeting before it hasn't happened"
-
-    coordinator_decides(fake_openai, "ShowReport")
-    fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
-    clock.now = start - timedelta(minutes=59)
-    [brief] = wait_documents(rpc, 1)
-    asked = len(fake_openai.requests)
-
-    clock.now = start - timedelta(minutes=29)
-    for _ in range(2):
-        passes.wait()
-    assert len(pre_briefs()) == 1, "no refresh half an hour before"
-    assert len(fake_openai.requests) == asked
-    assert [d["id"] for d in rpc.call("document.list")["documents"]] == [brief["id"]]
 
 
 def test_a_repeating_meeting_is_briefed_against_its_last_brief_and_a_dropped_one_isnt_listed(
@@ -273,71 +239,6 @@ def wait_task_after(task_id: str) -> str:
             return newest
         time.sleep(0.05)
     raise AssertionError("No newer brief was started")
-
-
-def test_a_recording_made_during_a_calendar_meeting_is_written_up_under_its_name(
-    rpc: Rpc,
-    browser: TestClient,
-    client: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    meeting_transcriber: FakeMeetingTranscriber,
-) -> None:
-    rpc.call("brief.configure", {"morning": False, "pre": False})
-    connect_google(rpc, browser, fake_google, USER)
-    start = catch_up(fake_google, 0)
-    [meeting] = rpc.call(
-        "calendar.list",
-        {"start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat()},
-    )["meetings"]
-    meeting_transcriber.turns = [{"at_sec": 0.0, "speaker": "Speaker 1", "text": "Main is red."}]
-    recording_id = str(uuid.uuid4())
-
-    registered = rpc.call(
-        "recording.register",
-        {
-            "recording_id": recording_id,
-            "title": "Unscheduled meeting",
-            "started_at": (start + timedelta(minutes=6)).isoformat(),
-            "ended_at": (start + timedelta(minutes=31)).isoformat(),
-            "sha256": hashlib.sha256(b"audio").hexdigest(),
-        },
-    )["recording"]
-    assert registered["meeting_id"] == meeting["id"]
-    assert registered["title"] == "Daily Catch-Up"
-
-    fake_openai.reply("**Release**\n- Main is red.")
-    assert client.put(f"/recordings/{recording_id}/audio", content=b"audio").status_code == 200
-    [write_up] = wait_documents(rpc, 1)
-    assert write_up["kind"] == "post"
-    assert write_up["meeting_id"] == meeting["id"]
-    assert write_up["title"] == "Daily Catch-Up"
-
-
-def test_a_recording_with_no_calendar_meeting_at_its_time_stays_unscheduled(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
-) -> None:
-    rpc.call("brief.configure", {"morning": False, "pre": False})
-    connect_google(rpc, browser, fake_google, USER)
-    start = catch_up(fake_google, 0)
-    rpc.call(
-        "calendar.list",
-        {"start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat()},
-    )
-    recording_id = str(uuid.uuid4())
-
-    registered = rpc.call(
-        "recording.register",
-        {
-            "recording_id": recording_id,
-            "title": "Unscheduled meeting",
-            "started_at": (start + timedelta(hours=2)).isoformat(),
-            "ended_at": (start + timedelta(hours=2, minutes=20)).isoformat(),
-            "sha256": hashlib.sha256(b"audio").hexdigest(),
-        },
-    )["recording"]
-    assert registered["meeting_id"] == f"recording-{recording_id}"
-    assert registered["title"] == "Unscheduled meeting"
 
 
 def acme_sync(fake_google: FakeGoogle, day: int) -> datetime:

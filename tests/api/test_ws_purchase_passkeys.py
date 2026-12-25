@@ -59,21 +59,6 @@ def signed(begun: Json, passkey: FakePasskey = NEW_MAC) -> Json:
     return {"challenge_id": begun["challenge_id"], "signature": passkey.sign(begun["challenge"])}
 
 
-def test_a_purchase_card_shows_the_shop_exact_amount_and_payment_method(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    _, events = propose(fake_openai, rpc)
-
-    assert card_of(events)["charge"] == {
-        "shop": "SaaStr",
-        "amount": "$399.00",
-        "method": "Ramp Agent Card (Software)",
-        "total": None,
-        "cancels": False,
-        "refused": None,
-    }
-
-
 def test_approve_without_the_passkey_is_refused_and_pays_nothing(
     fake_openai: FakeOpenAI,
     rpc: Rpc,

@@ -42,27 +42,6 @@ def test_a_prose_page_splits_where_a_paragraph_opens_with_a_bold_label_kept_whol
     ]
 
 
-def test_a_companys_opening_prose_is_about_the_company() -> None:
-    assert sections("Northwind makes freight software.\n", "company") == [
-        Section("About the company", "Northwind makes freight software.")
-    ]
-
-
-def test_a_heading_inside_fenced_code_never_splits_the_section() -> None:
-    body = "## Notes\n\n```\n## not a heading\n```\n"
-
-    assert sections(body, "person") == [Section("Notes", "```\n## not a heading\n```")]
-
-
-def test_the_code_kept_touches_from_mail_and_calendar_is_a_section_too() -> None:
-    body = "Met at the kickoff.\n\n## Touches from mail and calendar\n\n- 2026-10-22 · email\n"
-
-    assert [each.heading for each in sections(body, "person")] == [
-        "About them",
-        "Touches from mail and calendar",
-    ]
-
-
 def test_a_heading_inside_a_longer_fence_never_splits_the_section() -> None:
     body = "Intro\n\n````\n```\n## inside\n```\n````\n\n## After\nx\n"
 

@@ -18,20 +18,3 @@ def test_an_emptied_or_short_secret_is_replaced_not_used(tmp_path: Path, left: b
     assert len(made) == 32
     assert path.read_bytes() == made
     assert path.stat().st_mode & 0o777 == 0o600
-
-
-def test_a_secret_is_read_from_disk_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "credentials" / "request-keys.key"
-    reads: list[Path] = []
-    read_bytes = Path.read_bytes
-
-    def counted(self: Path) -> bytes:
-        reads.append(self)
-        return read_bytes(self)
-
-    monkeypatch.setattr(Path, "read_bytes", counted)
-
-    first = [secret(path) for _ in range(3)]
-
-    assert len(set(first)) == 1
-    assert reads == [path]

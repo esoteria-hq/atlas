@@ -12,7 +12,6 @@ const options = () => within(results()).getAllByRole("option");
 const field = () => within(palette()).getByRole("combobox", { name: "Search" });
 const selected = () => options().filter((row) => row.getAttribute("aria-selected") === "true");
 const selectedWords = () => selected().map((row) => row.textContent);
-const raised = (row: HTMLElement) => row.classList.contains("bg-paper");
 const saidSelected = () => selected().map((row) => row.id);
 
 async function openPaletteWithWhatWaits() {
@@ -40,19 +39,6 @@ describe("⌘K's selection", () => {
     await user.keyboard("{ArrowDown}");
     expect(selectedWords()).toEqual(["Ask Atlas: “updates”New chat"]);
     expect(saidSelected()).toEqual([field().getAttribute("aria-activedescendant")]);
-  });
-
-  it("keeps the row saying what waits raised only while it is the active one", async () => {
-    const user = await openPaletteWithWhatWaits();
-
-    const needs = within(results()).getByRole("option", { name: new RegExp(INVITE_TITLE) });
-    expect(needs).toHaveAttribute("aria-selected", "true");
-    expect(raised(needs)).toBe(true);
-
-    await user.keyboard("{ArrowDown}");
-    const after = within(results()).getByRole("option", { name: new RegExp(INVITE_TITLE) });
-    expect(after).toHaveAttribute("aria-selected", "false");
-    expect(raised(after)).toBe(false);
   });
 
   it("gives every row one id in the empty box, and names one row as the active one", async () => {

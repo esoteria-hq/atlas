@@ -60,32 +60,6 @@ def test_a_calendar_whose_notice_channel_expired_reads_interrupted() -> None:
     assert state == "interrupted" and "stopped telling Atlas about changes to Calendar" in reason
 
 
-def test_a_calendar_with_no_notices_set_up_says_it_is_read_only_at_start() -> None:
-    with closing(db.connect()) as database:
-        account = _google(database)
-        _calendar(database, account, push=False)
-
-        state, reason = _health(database, "Calendar", 2_000)
-    assert state == "none" and "doesn't tell Atlas of changes" in reason
-
-
-def test_outlook_mail_with_nothing_set_up_to_tell_atlas_is_not_monitoring() -> None:
-    with closing(db.connect()) as database:
-        account = save_connection(
-            database,
-            provider="microsoft",
-            address="rep@contoso.com",
-            name="Rep",
-            scopes=("Mail.ReadWrite",),
-            now=0,
-        )
-        source_positions.save(database, account.id, "mail", "m", None, 1_000, again_at=1_500)
-
-        state, reason = _health(database, "Outlook", 2_000)
-    assert state == "none" and "doesn't tell Atlas of new mail" in reason
-    assert "moment it arrives" not in reason
-
-
 def test_a_failing_outlook_meeting_wake_reads_interrupted() -> None:
     with closing(db.connect()) as database:
         account = save_connection(

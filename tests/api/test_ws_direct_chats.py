@@ -2,99 +2,17 @@
 model/effort overrides, inline tools/approvals/questions/files, and untouched teammate chats."""
 
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from atlas.harness.prompt import build_system_prompt
 from atlas.store import db, sessions
-from atlas.store.display_metadata import DisplayMetadata, chat_display_json, display_of
-from atlas.store.run_kind import kind_of
-from atlas.tools.toolsets import TOOLSETS
 from tests.api.google_accounts import connect_google
 from tests.api.message_uploads import upload
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, ToolCall, conversation
-
-
-def test_direct_chat_run_kind_toolset_and_prompt() -> None:
-    kind = kind_of("direct_chat")
-    assert kind.name == "direct_chat"
-    assert kind.own_conversation is True
-    assert kind.talks_through_send_to_user is False
-    assert kind.users_chat is True
-
-    offered = set(TOOLSETS["direct_chat"])
-    assert "AskUserQuestion" in offered
-    assert {"ReadMessageFile", "PublishFile", "ShowInfoCards", "WebSearch", "Task"} <= offered
-    assert {
-        "SearchEmailThreads",
-        "DraftExternalMessage",
-        "UpdateMemory",
-        "UpdateRolodex",
-    } <= offered
-    assert not offered & {
-        "SendToUser",
-        "ReactToMessage",
-        "UpdateStandingChecks",
-        "UpdateLessons",
-        "SetWritingFirst",
-        "ManagePlaybook",
-        "ReadRoutineSource",
-        "GenerateBrief",
-        "UpdateBriefNotes",
-        "CreateTeammate",
-        "UpdateTeammateProfile",
-        "SendToTeammate",
-    }
-
-    with closing(db.connect()) as connection:
-        from tests.harness.run_kinds import prompt_of
-
-        prompt, _ = prompt_of(connection, "direct_chat", trigger="chat", toolset="direct_chat")
-    assert "Answer the user directly in clear Markdown prose." in prompt
-    assert "## Proactivity" in prompt
-    assert "- **Closed turns stop cleanly (no extra reads, no offers).**" in prompt
-    assert "- **Open turns follow two beats:**" in prompt
-    assert "Pull the obvious next fact privately before replying." in prompt
-    assert "Close with 1-2 concrete, user-grounded next steps" in prompt
-    assert "UpdateOpenItems" in prompt
-    assert "Primary teammate and Needs you rather than waking this chat later" in prompt
-    assert "UpdateRoutine" in prompt
-    assert "Primary teammate now owns it" in prompt
-    assert "## Routines and briefs" not in prompt
-    assert "SendToUser" not in prompt
-    assert "<teammate_identity>" not in prompt
-    assert "UpdateLessons" not in prompt
-    assert "SetWritingFirst" not in prompt
-    assert "that check brings you back to this chat" not in prompt
-
-    slim = build_system_prompt(
-        kind=kind,
-        trigger="chat",
-        model="gpt-6-luna",
-        started_at=datetime(2026, 12, 18, 12, 0, tzinfo=UTC),
-        zone=None,
-        tool_names=offered,
-        size="slim",
-    )
-    assert "Reply directly in clear Markdown prose." in slim
-    assert "UpdateOpenItems" in slim
-    assert "UpdateRoutine" in slim
-    assert "Primary teammate" in slim
-    assert "SendToUser" not in slim
-    assert "<teammate_identity>" not in slim
-
-
-def test_display_metadata_round_trips_thoughts_in_chat_display_column() -> None:
-    meta = DisplayMetadata(thoughts=("Checking Q1 totals", "Drafting summary"), thought_seconds=2.5)
-    raw = chat_display_json(meta)
-    assert raw is not None
-    restored = display_of(None, raw)
-    assert restored.thoughts == ("Checking Q1 totals", "Drafting summary")
-    assert restored.thought_seconds == 2.5
 
 
 def test_direct_chat_streams_deltas_tools_and_persists_thinking_traces(

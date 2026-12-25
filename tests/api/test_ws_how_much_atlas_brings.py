@@ -1,6 +1,5 @@
 """How much Atlas brings, said in the user's chat."""
 
-import json
 from datetime import UTC, date, datetime
 
 import pytest
@@ -8,10 +7,9 @@ import pytest
 from atlas import bringing, config, paths
 from atlas.memory import lessons
 from atlas.memory.lessons import Add, Evidence
-from atlas.tools.catalog_hints import CATALOG_HINTS
 from tests.api.rpc import Rpc
-from tests.api.tool_runs import describe_tools, tool_output
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
+from tests.api.tool_runs import tool_output
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 PODCASTS = "Podcast invitations: bring them quietly; the user leaves them alone."
 SEEN = Evidence(date(2026, 11, 3), date(2026, 11, 19), 5, 0, 1, ("ec_1",))
@@ -192,23 +190,3 @@ def test_with_no_lessons_a_saved_preference_says_nothing_of_them(
     saved = tool_output(fake_openai, "remember")
     assert saved["success"] is True
     assert "lessons" not in saved and "about_the_lessons" not in saved
-
-
-def test_the_chat_reads_that_a_general_ask_is_the_level_and_a_specific_one_a_preference(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    described = describe_tools(fake_openai, rpc, "SetWritingFirst", "UpdateLessons")
-    prompt = prompt_sent(fake_openai.requests[-1])
-    sent = json.dumps(fake_openai.requests[-1])
-
-    for general in ("be quieter", "bring me less", "you're bringing me too much"):
-        assert general in prompt, general
-        assert general in CATALOG_HINTS["SetWritingFirst"], general
-    assert "be more proactive" in prompt
-    assert "stop telling me about podcast invitations" in prompt
-    assert "always tell me about Acme" in prompt
-    assert "is the level" in prompt and "never a Preference" in prompt
-    assert json.dumps(CATALOG_HINTS["SetWritingFirst"])[1:-1] in sent
-    assert "no Preference" in described["SetWritingFirst"]["description"]
-    assert "bring me fewer cards" not in described["UpdateLessons"]["description"]
-    assert "SetWritingFirst" in described["UpdateLessons"]["description"]

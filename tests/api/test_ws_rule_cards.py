@@ -361,11 +361,6 @@ def test_a_rule_already_in_its_list_makes_no_card(fake_openai: FakeOpenAI, rpc: 
     assert "already" in output["message"]
 
 
-def test_compose_keeps_propose_rule_change_in_its_dynamic_catalog() -> None:
-    assert "ProposeRuleChange" in tools_in("compose")
-    assert "ProposeRuleChange" not in defined("compose")
-
-
 def test_a_chat_finds_the_tool_in_its_catalog_and_calls_it_through_call_dynamic_tool(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

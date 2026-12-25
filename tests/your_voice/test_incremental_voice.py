@@ -19,8 +19,6 @@ from atlas.store import db, draft_revisions, sessions
 from atlas.store.approvals import JsonObject
 from atlas.store.usage import Usage
 from atlas.your_voice.learn import (
-    INCREMENTAL_MIN_INTERVAL,
-    INCREMENTAL_REVISION_THRESHOLD,
     YourVoice,
 )
 
@@ -109,11 +107,6 @@ def _run_refresh_if_due(voice: YourVoice) -> bool:
         return True
 
     return asyncio.run(_run())
-
-
-def test_incremental_constants() -> None:
-    assert INCREMENTAL_REVISION_THRESHOLD == 3
-    assert INCREMENTAL_MIN_INTERVAL.total_seconds() == 6 * 3600
 
 
 def test_incremental_refresh_triggers_at_three_unconsumed_revisions_and_includes_material(

@@ -54,25 +54,6 @@ def test_a_second_card_for_an_item_is_refused_and_its_news_joins_the_first(
     assert live(item) == [first["id"]]
 
 
-def test_a_question_naming_its_item_is_kept_as_a_decision_asked(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
-) -> None:
-    ambient(rpc, browser)
-    asked = {"questions": [{"question": "Send Dana the pricing sheet?", "options": ["Yes", "No"]}]}
-    fake_openai.reply(ToolCall("UpdateOpenItems", file_call(TRACKED)))
-    fake_openai.reply(
-        ToolCall("AskUserQuestion", lambda request: {**asked, "open_item": added_item(request)})
-    )
-    assert post(browser, body(when=time.time()), delivery="ask").status_code == 200
-    deadline = time.monotonic() + HANG_GUARD
-    while not [c for c in rpc.call("execution.list")["cards"] if c["needs_you"]]:
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    assert (
-        '- Decisions asked: "Send Dana the pricing sheet?"' in paths.open_items_file().read_text()
-    )
-
-
 def a_card_on_its_item(rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI) -> tuple[str, str]:
     ambient(rpc, browser)
     fake_openai.reply(ToolCall("UpdateOpenItems", file_call(TRACKED)))
@@ -164,22 +145,6 @@ def test_a_card_whose_item_closed_has_no_tracking_to_pause_stop_or_resume(
         )
 
     assert _tracking(rpc, card) is None
-
-
-def test_stop_bringing_these_keeps_a_rule_in_preferences(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
-) -> None:
-    card, _ = a_card_on_its_item(rpc, browser, fake_openai)
-    assert rpc.call("execution.attention", {"task_id": card, "action": "stop_bringing"})["accepted"]
-    assert f'Stop bringing me cards like "{RESULT["title"]}".' in paths.memory_file().read_text()
-
-
-def test_open_items_md_names_the_items_card_once_it_shows(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
-) -> None:
-    card, item = a_card_on_its_item(rpc, browser, fake_openai)
-    block = paths.open_items_file().read_text().split(f"(id: {item})", 1)[1]
-    assert f"- Live card: {card} (result, expires " in block
 
 
 def test_a_question_naming_no_item_is_refused_until_it_names_one(

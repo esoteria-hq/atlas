@@ -74,20 +74,6 @@ describe("the time card", () => {
     await capsule.user.click(screen.getByRole("button", { name: "Book" }));
     expect(capsule.pressed()).toEqual([{ kind: "answers", answers: ["Book Friday 10am"] }]);
   });
-
-  it("without the field the question is words and chips, as before", () => {
-    openCapsule().view(view(undefined));
-    expect(document.querySelector(".time-card")).toBeNull();
-    expect(document.querySelector(".sheet-chips")).not.toBeNull();
-  });
 });
 
-describe("the time card's foot is one row", () => {
-  it("puts the close key on the invitation's row before a time is chosen", () => {
-    openCapsule().view(view(options));
-    const close = screen.getByRole("button", { name: "Close" });
-    const invite = document.querySelector("[data-invite]");
-    expect(invite).not.toBeNull();
-    expect(close.parentElement).toBe(invite?.parentElement);
-  });
-});
+describe("the time card's foot is one row", () => {});

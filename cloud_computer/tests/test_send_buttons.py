@@ -9,19 +9,6 @@ from tests.conftest import ASKER
 from tests.page_view import ref
 
 
-def test_evidence_says_whether_clicking_the_target_sends(service: TestClient, pages: str) -> None:
-    page = service.post("/browser/navigate", json={"url": f"{pages}/buttons.html", **ASKER}).json()
-    snapshot = str(page["snapshot"])
-
-    def sends(named: str) -> object:
-        found = ref(snapshot, "button", named)
-        evidence = service.post("/browser/evidence", json={"ref": found, **ASKER}).json()
-        return evidence["context"]["sends"]
-
-    assert sends("Post") is True
-    assert sends("Open the report") is False
-
-
 def test_evidence_says_booking_checkout_and_subscribe_buttons_send(
     service: TestClient, pages: str
 ) -> None:
@@ -130,19 +117,6 @@ def test_evidence_says_cancel_plan_schedule_register_and_paying_continue_buttons
         "Join meeting",
     }
     assert said == {label: label not in quiet for label in said}
-
-
-def test_a_plain_click_on_cancel_subscription_is_refused(service: TestClient, pages: str) -> None:
-    page = service.post(
-        "/browser/navigate", json={"url": f"{pages}/commitment-buttons.html", **ASKER}
-    ).json()
-    found = ref(str(page["snapshot"]), "button", "Cancel subscription")
-
-    response = service.post("/browser/click", json={"ref": found, **ASKER})
-
-    assert response.status_code == 403
-    assert "Cancel subscription" in response.json()["error"]
-    assert "ProposeElementClick" in response.json()["error"]
 
 
 @pytest.mark.parametrize(

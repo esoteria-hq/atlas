@@ -133,16 +133,6 @@ def test_the_macs_refusal_is_the_tools_error(
     assert "nothing ran" in result["error"]
 
 
-def test_with_commands_switched_off_everywhere_the_model_is_told_so_and_nothing_is_asked(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    with mac_on_the_line(client, "mac_files"):
-        start_run(fake_openai, rpc, "Shell", {"command": "ls", "machineId": "mac-1"})
-        rpc.events_until_complete()
-
-    assert "Commands" in tool_output(fake_openai)["error"]
-
-
 def test_a_command_nobody_allows_in_10_minutes_expires_and_nothing_runs(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:

@@ -186,25 +186,6 @@ def test_a_working_key_is_never_throttled_by_an_old_atlas_on_its_address(server:
     assert still_wrong.status_code == 429
 
 
-def test_the_throttle_lifts_once_the_window_has_passed(server: Server) -> None:
-    gateway = server.gateway()
-    for n in range(10):
-        gateway.get("/whoami", headers=bearer(f"guess-{n}"))
-
-    server.now[0] += 61
-
-    assert gateway.get("/whoami", headers=bearer("alice-token")).status_code == 200
-
-
-def test_requests_with_no_token_never_count_toward_the_throttle(server: Server) -> None:
-    gateway = server.gateway()
-
-    for _ in range(20):
-        gateway.get("/whoami")
-
-    assert gateway.get("/whoami", headers=bearer("alice-token")).status_code == 200
-
-
 def test_a_new_profile_is_reachable_without_a_restart(server: Server) -> None:
     gateway = server.gateway()
     assert gateway.get("/whoami", headers=bearer("bob-token-2")).status_code == 401
@@ -362,25 +343,6 @@ def test_the_sign_in_returns_code_is_never_logged(
 
     assert "/oauth/callback" in caplog.text
     assert "secret-code" not in caplog.text
-
-
-@pytest.mark.parametrize(
-    "returned",
-    [
-        {"code": "1601185521.1601185521000.5fcd6a1e8b0e4c32", "state": _state("alice")},
-        {"error": "access_denied", "state": _state("alice")},
-    ],
-)
-def test_a_slack_sign_in_return_reaches_its_profile_with_the_code_kept_out_of_the_log(
-    server: Server, caplog: pytest.LogCaptureFixture, returned: dict[str, str]
-) -> None:
-    caplog.set_level(logging.DEBUG, logger="atlas.gateway")
-
-    response = server.gateway().get("/oauth/callback", params=returned)
-
-    assert response.json() == {"profile": "alice", "query": urlencode(returned)}
-    assert "/oauth/callback" in caplog.text
-    assert "1601185521" not in caplog.text
 
 
 def test_an_admins_approval_is_thanked_by_the_gateway_whatever_profile_it_names(

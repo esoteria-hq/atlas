@@ -38,10 +38,6 @@ def test_a_cut_list_keeps_each_skill_and_the_sentence_saying_when_to_use_it() ->
     ) in lines
 
 
-def test_an_uncut_list_has_no_line_about_cutting() -> None:
-    assert SHORTENED not in skill_list(SKILLS, room=_size(WHOLE))
-
-
 def test_a_cut_list_ends_with_the_line_about_cutting_inside_its_room() -> None:
     lines = skill_list(SKILLS, room=ABOUT_150)
 

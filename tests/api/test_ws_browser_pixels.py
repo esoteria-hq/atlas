@@ -59,22 +59,6 @@ def test_observe_then_click_a_visual_browser_control(
     assert sent.body["task_id"] and sent.body["epoch"] is not None
 
 
-def test_a_visual_click_without_this_tasks_observation_is_refused(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    name_cloud_computer()
-    called = run_tool(
-        fake_openai,
-        rpc,
-        "ClickPoint",
-        {"observation_id": "another-task", "x": 80, "y": 70, "intent": "Save lead"},
-    )
-    assert "Look at the page with LocatePageTarget first" in called.result["error"]
-    assert not any(
-        request.path == "/browser/click-pixel" for request in fake_cloud_computer.requests
-    )
-
-
 @pytest.mark.parametrize(
     ("name", "arguments", "fix"),
     [

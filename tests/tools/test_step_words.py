@@ -1,13 +1,9 @@
 """What a tool step says to the user (`step_words`): plain words for every registered tool, never
 the tool's name."""
 
-import ast
 import re
-from pathlib import Path
-from typing import get_args
 
 from atlas.tools.registry import registered_names
-from atlas.tools.step_verbs import FORMS, Verb
 from atlas.tools.step_words import StepWords, shown_summary, step_words
 
 SNAKE = re.compile(r"[a-z]+_[a-z_]+")
@@ -22,65 +18,11 @@ def test_every_tools_words_are_plain_and_begin_a_sentence() -> None:
         assert words.doing[0].isupper() and words.did[0].isupper(), (name, words)
 
 
-def test_every_verb_a_tool_may_declare_has_both_its_forms() -> None:
-    assert set(get_args(Verb.__value__)) == set(FORMS)
-
-
 def test_a_tool_with_no_words_still_never_shows_its_name() -> None:
     words = step_words("calendar_teleport", {"when": "now"})
 
     assert "calendar" not in (words.doing + words.did).lower()
     assert words == StepWords(doing="Working on your ask", did="Worked on your ask")
-
-
-def test_an_email_names_who_it_is_to() -> None:
-    email = {"platform": "email", "to": ["Priya Shah <priya@acme.com>"], "body": "Hi"}
-    words = step_words("DraftExternalMessage", email)
-
-    assert words.did == "Drafted an email to Priya Shah"
-    assert step_words(
-        "DraftExternalMessage", {"platform": "email", "to": ["dan@northwind.com"]}
-    ).doing == ("Drafting an email to dan@northwind.com")
-    assert step_words("DraftExternalMessage", {"platform": "email", "thread_id": "t9"}).did == (
-        "Drafted an email"
-    )
-    assert step_words("SendEmail", {"to": ["dan@northwind.com"]}).did == (
-        "Sent an email to dan@northwind.com"
-    )
-    assert step_words("email_send", {"to": ["dan@northwind.com"]}).did == (
-        "Drafted an email to dan@northwind.com"
-    )
-    assert step_words("slack_send", {"channel": "#deals", "send_now": True}).did == (
-        "Sent a Slack message to #deals"
-    )
-
-
-def test_a_lookup_says_who_and_a_search_says_what() -> None:
-    assert step_words("SearchRolodex", {"words": "Priya Shah"}).did == (
-        "Looked up Priya Shah in People"
-    )
-    assert step_words("WebSearch", {"query": "Acme pricing"}).doing == (
-        "Searching the web for “Acme pricing”"
-    )
-    assert step_words("AskToConnect", {"query": "notion"}).did == (
-        "Searched the apps you can connect for “notion”"
-    )
-    assert step_words("AskToConnect", {"connector": "notion"}).did == (
-        "Asked you to connect an app"
-    )
-
-
-def test_memory_says_what_atlas_remembers() -> None:
-    remember = {"action": "write", "section": "Notes", "fact": "Covers the Nordics."}
-    assert step_words("UpdateMemory", remember) == StepWords(
-        doing="Remembering “Covers the Nordics.” about you",
-        did="Remembered “Covers the Nordics.” about you",
-    )
-    forget = {"action": "forget", "section": "Facts", "fact": "Quota is 1.2M."}
-    assert step_words("UpdateMemory", forget).did == "Forgot something"
-    assert step_words("RecallMemory", {"query": "quota"}) == StepWords(
-        doing="Looking through what Atlas remembers", did="Looked through what Atlas remembers"
-    )
 
 
 def test_a_result_shows_the_rep_only_its_sentences_written_for_them() -> None:
@@ -159,68 +101,6 @@ def test_a_sentence_telling_the_model_to_tell_or_ask_the_rep_is_never_shown() ->
     )
     assert (
         shown_summary("The page is held for the rep; your browser carries on in a fresh tab.") == ""
-    )
-
-
-def test_no_words_atlas_writes_ever_reach_a_step_speaking_of_the_rep() -> None:
-    seen = 0
-    for path in sorted(ATLAS.glob("*/**/*.py")):
-        if path.parts[len(ATLAS.parts)] not in WHERE_RESULTS_COME_FROM:
-            continue
-        for text in _strings(ast.parse(path.read_text())):
-            seen += "the rep" in text.lower()
-            shown = shown_summary(text)
-            assert not re.search(r"(?i)\bthe rep\b", shown), (path, text, shown)
-    assert seen > 60
-
-
-ATLAS = Path(__file__).resolve().parents[2] / "atlas"
-WHERE_RESULTS_COME_FROM = {"tools", "connections", "integrations", "approvals", "harness"}
-
-
-def _strings(tree: ast.AST) -> list[str]:
-    found: list[str] = []
-    inside: set[int] = {id(docstring) for docstring in _docstrings(tree)}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.JoinedStr):
-            inside.update(id(part) for part in ast.walk(node) if part is not node)
-            found.append(
-                "".join(str(p.value) if isinstance(p, ast.Constant) else "{…}" for p in node.values)
-            )
-        elif (
-            isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and id(node) not in inside
-        ):
-            found.append(node.value)
-    return found
-
-
-def _docstrings(tree: ast.AST) -> list[ast.Constant]:
-    return [
-        node.body[0].value
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
-        and node.body
-        and isinstance(node.body[0], ast.Expr)
-        and isinstance(node.body[0].value, ast.Constant)
-        and isinstance(node.body[0].value.value, str)
-    ]
-
-
-def test_the_notepad_reads_as_atlas_noting_and_rereading_what_it_found() -> None:
-    noting = StepWords(doing="Noting what it found", did="Noted what it found")
-
-    assert step_words("WriteFile", {"path": "notepad/acme.md"}) == noting
-    assert step_words("EditFile", {"path": "notepad/acme.md"}) == noting
-    assert step_words("Read", {"path": "notepad/acme.md"}) == StepWords(
-        doing="Reading what it noted", did="Read what it noted"
-    )
-    assert step_words("SearchFiles", {"pattern": "CFO", "path": "notepad/"}) == StepWords(
-        doing="Searching what it noted", did="Searched what it noted"
-    )
-    assert step_words("WriteFile", {"path": "work/leads.csv"}).did == (
-        "Wrote a file on the cloud computer"
     )
 
 

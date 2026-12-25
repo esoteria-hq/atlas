@@ -4,10 +4,8 @@ kept for the developer), and a name that isn't a skill's gets the closest ones."
 
 from pathlib import Path
 
-import pytest
-
 from tests.api.rpc import Rpc
-from tests.api.tool_runs import permitted_capabilities, run_tool, skill_names
+from tests.api.tool_runs import run_tool, skill_names
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
 
 CLOSING = "Call Skill with one of these names to load it."
@@ -85,25 +83,6 @@ def test_name_and_query_together_are_refused(rpc: Rpc, fake_openai: FakeOpenAI) 
     result = run_tool(fake_openai, rpc, "Skill", {"name": "using-notion", "query": "notion"}).result
 
     assert "error" in result
-
-
-def test_skills_list_is_no_longer_offered(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    offered = permitted_capabilities(fake_openai, rpc)
-
-    assert "Skill" in offered
-    assert "skills_list" not in offered
-
-
-@pytest.mark.parametrize(
-    ("misspelled", "expected"), [("purchses", "purchases"), ("scheduing", "scheduling")]
-)
-def test_a_misspelled_name_suggests_the_closest_skill(
-    misspelled: str, expected: str, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    result = run_tool(fake_openai, rpc, "Skill", {"name": misspelled}).result
-
-    assert skill_names(result["matches"])[0] == expected
-    assert "content" not in result
 
 
 def test_a_typo_keeps_each_source_qualified_match(

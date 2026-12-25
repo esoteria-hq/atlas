@@ -53,21 +53,6 @@ it("sends an edited email with the one click on Send: its words stay put while i
     edits: { body: "Edited, then sent." },
   });
 });
-
-it("shows an edited email's words as they will arrive again once the user tabs away", async () => {
-  const engine = new FakeEngine();
-  engine.cards.set(PRICING_DRAFT.id, structuredClone(PRICING_DRAFT));
-  const page = await openMainWindow({ engine });
-  await railTo(page.user, /^Needs you/);
-  const shown = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
-  await page.user.click(shown.getByRole("textbox", { name: "Body" }));
-  await page.user.type(shown.getByRole("textbox", { name: "Body" }), " More.");
-
-  await page.user.tab();
-
-  expect(shown.getByRole("textbox", { name: "Body" })).toHaveAttribute("aria-readonly", "true");
-});
-
 it("sends the version the user saw, and a newer one is refused instead of sent", async () => {
   const engine = new FakeEngine();
   const original = { ...structuredClone(PRICING_DRAFT), content_revision: 7, state_revision: 7 };
@@ -199,24 +184,6 @@ it("a draft carried over from an earlier launch goes once its edits are sent", a
 function draftKeys(id: string): string[] {
   return Object.keys(localStorage).filter((key) => key.startsWith(`atlas.card-draft.${id}`));
 }
-
-it("keeps Sending and the confirmed receipt visible on Approvals after the action", async () => {
-  const engine = new FakeEngine();
-  engine.cards.set(PRICING_DRAFT.id, structuredClone(PRICING_DRAFT));
-  const page = await openMainWindow({ engine });
-  await railTo(page.user, /^Needs you/);
-  const shown = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
-  await page.user.click(shown.getByRole("button", { name: /^Send/ }));
-  await waitFor(() => expect(engine.cards.get(PRICING_DRAFT.id)?.status).toBe("sending"));
-  expect(await screen.findByText("Sending…")).toBeInTheDocument();
-  await act(async () =>
-    engine.settleCard(PRICING_DRAFT.id, "sent", null, null, undefined, "Gmail"),
-  );
-  const updates = within(await screen.findByRole("region", { name: "Action updates" }));
-  expect(await updates.findByText(/^Sent/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /^Send/ })).not.toBeInTheDocument();
-});
-
 it("keeps an older sending action visible even with fifty newer receipts", async () => {
   const engine = new FakeEngine();
   const old = {

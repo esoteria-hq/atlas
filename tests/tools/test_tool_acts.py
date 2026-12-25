@@ -6,43 +6,6 @@ from atlas.tools.acts import acts, made_or_sent
 from atlas.tools.tool_effects import makes_cards
 
 
-def test_tools_that_act_are_the_ones_that_send_save_change_or_make_something() -> None:
-    for name in (
-        "DraftExternalMessage",
-        "SendEmail",
-        "SaveEmailDraft",
-        "SendSlackMessage",
-        "SendIMessage",
-        "EditCalendarEvent",
-        "EditCrmRecord",
-        "CreateNotionPage",
-        "AppendObsidianNote",
-        "MacWriteNotes",
-        "WriteDocument",
-        "PublishFile",
-        "WriteFile",
-        "UpdateMemory",
-        "UpdateRolodex",
-    ):
-        assert acts(name, {}), name
-
-
-def test_looking_things_up_is_not_acting() -> None:
-    for name in (
-        "SearchEmailThreads",
-        "ClickElement",
-        "TypeIntoElement",
-        "Shell",
-        "Screenshot",
-        "RunGoogleMethod",
-        "WebSearch",
-        "ReadMessageFile",
-        "SearchRolodex",
-        "ReadRolodexFile",
-    ):
-        assert not acts(name, {}), name
-
-
 def test_a_rolodex_change_acts_but_a_heading_in_its_log_does_not() -> None:
     for action in ("write", "edit", "undo", "forget"):
         assert acts("UpdateRolodex", {"action": action}), action

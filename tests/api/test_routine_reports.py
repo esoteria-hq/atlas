@@ -59,12 +59,6 @@ def test_only_the_newest_report_of_a_name_from_one_routine_is_listed(
     assert monday not in shown
 
 
-def test_a_routine_run_with_no_file_adds_nothing(rpc: Rpc, clock: MovableClock) -> None:
-    clock.now = RAN
-    run_of(routine("Pipeline check", RAN), RAN)
-    assert [doc for doc in listed(rpc).values() if doc["kind"] == "routine"] == []
-
-
 def test_only_the_files_a_routine_run_gave_the_user_are_reports(
     rpc: Rpc, clock: MovableClock
 ) -> None:

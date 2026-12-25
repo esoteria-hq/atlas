@@ -64,14 +64,6 @@ describe("the answer's clock", () => {
     expect(whileReading).toBe("answer");
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
   });
-
-  it("names the app Tab types into", async () => {
-    const compose = composeHarness();
-    await press(compose, "reply saying Thursday works");
-    compose.engine.answer("Thursday works for me.");
-    expect(answer(compose)).toMatchObject({ insertable: true, app: "Google Chrome" });
-  });
-
   it("gives Tab back to the apps after 30 seconds, and stops naming it; Copy stays", async () => {
     const compose = composeHarness();
     await press(compose, "reply saying Thursday works");

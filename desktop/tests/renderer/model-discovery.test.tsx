@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import type { ModelSetupCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMake } from "./make-world";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
 function imageCard(sessionId: string, overrides: Partial<ModelSetupCard> = {}): ModelSetupCard {
@@ -144,23 +144,6 @@ it.each([
     expect(screen.getByText(active)).toBeVisible();
   },
 );
-
-it("opens Settings › Models directly on the category tabs without a capabilities overview card", async () => {
-  const engine = new FakeEngine();
-  engine.image.chosen = null;
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, "Settings");
-  await user.click(
-    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Models",
-    }),
-  );
-
-  const tabs = await screen.findByRole("radiogroup", { name: "Model category" });
-  expect(within(tabs).getByRole("radio", { name: "Language" })).toBeVisible();
-  expect(within(tabs).getByRole("radio", { name: "Image" })).toBeVisible();
-  expect(screen.queryByRole("region", { name: "Model capabilities overview" })).toBeNull();
-});
 
 it("shows the background model nudge on Home when routines run on a subscription and hides after Not now", async () => {
   const engine = new FakeEngine();

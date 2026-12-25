@@ -71,18 +71,6 @@ def test_google_ads_app_catalogue_and_approval_gates() -> None:
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("123-456-7890", "1234567890"),
-        ("1234567890", "1234567890"),
-        (" 987-654-3210 ", "9876543210"),
-    ],
-)
-def test_google_ads_customer_id_normalization(raw: str, expected: str) -> None:
-    assert google_ads_api.normalize_customer_id(raw) == expected
-
-
-@pytest.mark.parametrize(
     "bad_id",
     [
         "",

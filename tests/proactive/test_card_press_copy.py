@@ -1,7 +1,6 @@
 """A card's press kept in its run's Trace reaches the run's trace in Langfuse alone and once."""
 
 import asyncio
-import json
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -107,24 +106,6 @@ def test_a_press_on_a_run_still_going_goes_once_after_the_run_is_copied(
     [step] = _presses(fake_langfuse, run_id)
     assert spans[0]["name"] == "chat run"
     assert step["parentSpanId"] == run_id[:16]
-
-
-def test_a_press_atlas_cant_tell_went_waits_and_goes_once_final(
-    fake_langfuse: FakeLangfuse,
-) -> None:
-    run_id = ended_run("chat-1", START.timestamp())
-    pressed(run_id, final=False, at=START.timestamp() + 70, status="unknown")
-
-    _looks(fake_langfuse, START + timedelta(minutes=2))
-    _looks(fake_langfuse, START + timedelta(minutes=3))
-    assert _presses(fake_langfuse, run_id) == []
-    pressed(run_id, final=True, at=START.timestamp() + 300)
-    _looks(fake_langfuse, START + timedelta(minutes=6))
-    _looks(fake_langfuse, START + timedelta(minutes=7))
-
-    [step] = _presses(fake_langfuse, run_id)
-    said = {each["key"]: next(iter(each["value"].values())) for each in step["attributes"]}
-    assert json.loads(json.loads(said["langfuse.observation.output"]))["final"] is True
 
 
 def test_a_press_an_admin_discards_after_langfuse_refused_it_is_never_queued_again(

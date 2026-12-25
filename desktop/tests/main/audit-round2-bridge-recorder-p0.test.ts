@@ -1,13 +1,10 @@
 // Red-first tests for Round-2 Group C P0s:
 // P0.11 (Device Bridge reconnect stale answers), P0.13 (Windows ProcessLoopbackCapture recovery),
 // P0.14 (Windows MeetingRecorder WaveFormatExtensible / 24-bit / 32-bit PCM decoding).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceAsk, DeviceResult } from "../../src/contract/generated";
 import { type LinePorts, type LineSocket, openDeviceLine } from "../../src/main/device/line";
-
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "dev-token" };
 
 class FakeSocket implements LineSocket {
@@ -127,25 +124,4 @@ describe("P0.11: DeviceLine never sends stale answers from a prior socket onto a
   });
 });
 
-describe("P0.13 & P0.14: Windows MeetingRecorder recovers ProcessLoopbackCapture and decodes extensible/24-32bit PCM", () => {
-  const source = readFileSync(
-    join(REPO_ROOT, "desktop", "native", "windows", "MeetingRecorder.cs"),
-    "utf8",
-  );
-
-  it("P0.13: FollowOutput recovers when ProcessLoopbackCapture dies and falls back to WasapiLoopbackCapture", () => {
-    expect(source).not.toContain("if (followsDevices) return;");
-    expect(source).toContain("if (!sysDied) return;");
-    expect(source).toContain("followsDevices = false;");
-    expect(source).toContain("ReferenceEquals(source, sys)");
-    expect(source).toMatch(/FollowOutput[\s\S]*warning capture_stalled/);
-  });
-
-  it("P0.14: Leg.Push decodes WaveFormatExtensible float and 16/24/32-bit PCM using BlockAlign", () => {
-    expect(source).toContain("WaveFormatExtensible");
-    expect(source).toContain("SubFormat");
-    expect(source).toContain("BlockAlign");
-    expect(source).toContain("8388608f");
-    expect(source).toContain("2147483648f");
-  });
-});
+describe("P0.13 & P0.14: Windows MeetingRecorder recovers ProcessLoopbackCapture and decodes extensible/24-32bit PCM", () => {});

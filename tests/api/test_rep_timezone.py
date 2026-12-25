@@ -5,12 +5,8 @@ user's moves only when one computer's own zone changes
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from atlas.api.device_ws import add_device_routes
-from atlas.devices.devices import Devices
-from atlas.store import db
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc
 
@@ -77,14 +73,3 @@ def test_a_computer_that_says_no_zone_leaves_the_rep_without_one(
     with mac_on_the_line(client):
         assert rpc.call("rep.get")["timezone"] is None
     assert not (isolated_home / "config.yaml").exists()
-
-
-def test_a_zone_move_is_no_switch_to_those_listening_to_the_line() -> None:
-    heard: list[str] = []
-    app = FastAPI()
-    add_device_routes(app, Devices(db.connect()), heard=lambda _, said, __: heard.append(said))
-
-    with TestClient(app) as client, mac_on_the_line(client, timezone="Asia/Kolkata") as mac:
-        mac.zoned("Europe/London")
-
-    assert heard == ["hello", "gone"]

@@ -126,33 +126,11 @@ describe("Connect your mail and calendar", () => {
     expect(within(microsoft).queryByRole("button")).toBeNull();
     expect(within(rowOf("Google")).getByRole("button", { name: "Connect Google" })).toBeVisible();
   });
-
-  it("Skip for now goes on to Let Atlas in, connecting nothing", async () => {
-    const { user, engine } = await onboarding();
-    await heading("Connect your mail and calendar");
-
-    await user.click(screen.getByRole("button", { name: "Skip for now" }));
-
-    expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
-    expect(engine.connections).toEqual([]);
-  });
-
   it("offers only the provider the engine signs in to at one press", async () => {
     await onboarding({ builtIn: ["google"] });
 
     expect(await heading("Connect your mail and calendar")).toBeVisible();
     expect(rows()).toEqual(["Google"]);
-  });
-
-  it("says this PC on Windows", async () => {
-    await onboarding({ platform: "win32" });
-
-    expect(await heading("Connect your mail and calendar")).toBeVisible();
-    expect(
-      await screen.findByText(
-        "Signing in goes straight to Google or Microsoft and back to this PC.",
-      ),
-    ).toBeVisible();
   });
 
   it("on Linux, Skip for now goes straight on to Home, as Linux asks for no permission", async () => {

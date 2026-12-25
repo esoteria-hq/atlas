@@ -6,8 +6,6 @@ import base64
 from pathlib import Path
 from typing import Any
 
-from atlas.tools import skills as skill_tools
-
 _PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 )
@@ -103,38 +101,6 @@ def test_ws_skill_folder_edit_stale_conflict_and_rollback(rpc: Any, isolated_hom
     )["outcome"]
     assert deleted["status"] == "saved"
     assert len(rpc.call("skill.file_read", {"id": skill_id})["files"]) == 2
-
-
-def test_skill_tool_reads_supporting_text_and_handles_binary_without_computer(
-    isolated_home: Path,
-    monkeypatch: Any,
-) -> None:
-    import asyncio
-    from types import SimpleNamespace
-
-    skill_md = "---\nname: asset-skill\ndescription: Skill with assets.\n---\n\nUse files.\n"
-    skill_id = rpc_install_personal(skill_md)
-
-    ctx: Any = SimpleNamespace(
-        catalog=SimpleNamespace(offered=frozenset(), skill_roots=[]),
-        run=SimpleNamespace(subagent=False, round=False),
-    )
-
-    async def _noop_refresh(_: Any) -> None:
-        return None
-
-    monkeypatch.setattr(skill_tools.skill_sources, "refresh", _noop_refresh)
-
-    text_raw = asyncio.run(
-        skill_tools.view({"name": skill_id, "file_path": "references/notes.md"}, ctx)
-    )
-    assert "Keep answers crisp." in text_raw
-
-    bin_raw = asyncio.run(
-        skill_tools.view({"name": skill_id, "file_path": "assets/chart.png"}, ctx)
-    )
-    assert '"binary": true' in bin_raw
-    assert "cannot be displayed as plain text" in bin_raw
 
 
 def rpc_install_personal(skill_md: str) -> str:

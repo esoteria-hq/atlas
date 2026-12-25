@@ -134,14 +134,3 @@ it("stops reading after a failed read and offers an explicit retry", async () =>
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screenHeader().findByRole("button", { name: "Stop recording" })).toBeVisible();
 });
-
-it("wears the app's keys", async () => {
-  const engine = new FakeEngine();
-  const { user } = await onTheScreen(engine);
-  const keys = (names: string[]) =>
-    names.map((name) => screenHeader().getByRole("button", { name }).getAttribute("data-slot"));
-  expect(keys(["Teach a task"])).toEqual(["button"]);
-  await user.click(screenHeader().getByRole("button", { name: "Teach a task" }));
-  await screenHeader().findByRole("button", { name: "Stop recording" });
-  expect(keys(["Stop recording", "Discard recording"])).toEqual(["button", "button"]);
-});

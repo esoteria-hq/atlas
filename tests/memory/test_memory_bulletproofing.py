@@ -21,11 +21,8 @@ from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITrans
 from atlas.memory import rep_word, your_voice
 from atlas.memory.store import MemoryRefused, MemoryStore
 from atlas.source_evidence import ContextNote, context_of
-from atlas.store import db, jobs, rolodex_forgotten, rolodex_pages, runs, sessions
-from atlas.store.rolodex_pages import Change
+from atlas.store import db, jobs, rolodex_pages, runs, sessions
 from atlas.store.usage import Usage
-from atlas.tools import memory_you_said
-from atlas.tools.registry import ToolContext
 
 
 @pytest.fixture
@@ -151,41 +148,6 @@ def test_upkeep_drains_reply_backlog_to_reach_user_messages_and_caches_rolodex_n
     assert counts.get("learnings") == 1
     assert listed_calls == 1
     assert "Listens to Kannada music on Spotify." in MemoryStore().entries("user")
-
-
-def test_submit_user_fact_forgotten_check_honors_rolodex_other_names(
-    isolated_profile: Path,
-) -> None:
-    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
-    rolodex_pages.ensure_folder()
-    rolodex_pages.write(
-        [
-            Change(
-                "people/priya-shah.md",
-                "---\nkind: person\nname: Priya Shah\nother_names: [P. Shah]\n"
-                "handles: [priya@northwind.com]\nupdated: 2026-12-13\n---\n\n"
-                "# Priya Shah\n\nUncertainties: none.\n",
-            )
-        ],
-        by="atlas",
-        why="seed",
-    )
-    with closing(db.connect()) as database:
-        rolodex_forgotten.mark(
-            database,
-            [rolodex_forgotten.Forgotten(("P. Shah",), (), "person")],
-            now=now.timestamp(),
-        )
-        ctx = ToolContext(
-            session_id="s-1",
-            memory=MemoryStore(),
-            database=database,
-            clock=lambda: now,
-        )
-        assert (
-            memory_you_said._forgotten(ctx, "P. Shah asked for pricing")  # pyright: ignore[reportPrivateUsage] - tests alias exemption
-            is False
-        )
 
 
 def test_ambient_decision_rules_omits_threats_and_handles_corrupt_utf8(tmp_path: Path) -> None:

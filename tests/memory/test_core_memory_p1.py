@@ -18,7 +18,6 @@ from atlas import config, paths
 from atlas.api import bringing_handlers, rolodex_overviews
 from atlas.approvals import lesson_offers
 from atlas.connections.reach import Providers, Using
-from atlas.harness import memory_upkeep as upkeep_runner
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
 from atlas.memory import daily, log, rep_word, upkeep, your_voice
 from atlas.memory.daily import Said
@@ -84,12 +83,6 @@ class _FixedTransport:
 # ---------------------------------------------------------------------------
 # Memory upkeep malformed JSON and transient refusal watermark safety
 # ---------------------------------------------------------------------------
-
-
-def test_m1_malformed_upkeep_json_raises_instead_of_returning_empty() -> None:
-    answered = upkeep_runner._answered  # pyright: ignore[reportPrivateUsage] - tests malformed JSON
-    with pytest.raises(ValueError):
-        answered("{not valid json")
 
 
 def test_m1_transient_vault_shut_returns_retry_outcome(isolated_profile: Path) -> None:

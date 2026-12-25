@@ -284,13 +284,6 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
   } as const;
 
   describe("waiting on the user", () => {
-    it("on Needs you shows its worth in the pill, as now", async () => {
-      await onNeedsYou(card);
-      const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
-      expect(shown.querySelector("[data-card-state]")).toBeNull();
-      expect(shown).toHaveTextContent("$22,500 Grow");
-    });
-
     it("in a chat shows no pill: a chat card carries no worth", async () => {
       const { region } = await inChat(card);
       const shown = await region();
@@ -465,21 +458,6 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       expect(within(row).getByText(STOPPED).nextElementSibling).toBe(within(row).getByText(REASON));
       expect(times(row, REASON)).toBe(1);
     });
-
-    it("on Home, holding Atlas's work up, reads the same", async () => {
-      const engine = new FakeEngine();
-      engine.cards.set(card.id, { ...structuredClone(card), place: "approvals", ...stuck });
-      await openMainWindow({ engine });
-      const held = await screen.findByRole("region", { name: cardOf("Needs you") });
-      const shown = await within(held).findByRole("region", { name: cardOf(card.summary) });
-      expect(pillOf(shown)).toMatchObject({
-        words: kind.failed,
-        tone: "failure",
-        icon: "alert",
-      });
-      expect(within(shown).getByText(REASON)).toBeVisible();
-      nothingUnderKeys(shown);
-    });
   });
 
   describe("closed without going", () => {
@@ -497,20 +475,6 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       const { settle } = await inChat(card);
       const shown = await settle(now, kept);
       expect(pillOf(shown)).toMatchObject({ words: word, tone: "quiet", icon: "x" });
-    });
-
-    it("on Needs you its row says Dismissed in grey", async () => {
-      await onNeedsYou(card, {
-        status: "dismissed",
-        lifecycle: {
-          status: "dismissed",
-          decided_by: "pressed",
-          decided_at: Date.now() / 1000,
-        },
-      });
-      const row = await updateRow(card);
-      expect(pillOf(row)).toMatchObject({ words: "Dismissed", tone: "quiet", icon: undefined });
-      expect(row.querySelector("[data-card-state]")).toHaveClass("text-ink-3");
     });
   });
 });

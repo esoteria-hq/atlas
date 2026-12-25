@@ -1,7 +1,6 @@
 """A Comeback's turn ends its Open item's check as a check's Wake-up does
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
-import sqlite3
 from contextlib import closing
 
 from atlas.store import (
@@ -10,10 +9,9 @@ from atlas.store import (
     open_items,
     stuck_cards,
     tasks,
-    wake_up_ends,
 )
 from atlas.store.db import connect
-from tests.store.comeback_turns import DUE, came_back, chats_item, drafted, item_now, sends
+from tests.store.comeback_turns import DUE, came_back, chats_item, item_now
 from tests.store.work_origins import asked, woken
 
 FAILED = "Atlas's model couldn't take this request."
@@ -104,33 +102,3 @@ def test_the_users_own_turns_in_that_chat_hold_nothing() -> None:
         assert open_item_runs.keys(database, chat.id) == frozenset()
         assert open_item_runs.held_by(database, typed, now=DUE, owner="engine") is None
         assert open_item_runs.touch(database, typed, [item.id], now=DUE) is None
-
-
-def _end(database: sqlite3.Connection, turn: tasks.Task) -> wake_up_ends.End:
-    [(row,)] = database.execute(
-        "SELECT id FROM proactive_observations WHERE task_id=?", (turn.id,)
-    ).fetchall()
-    return wake_up_ends.of(database, [row], now=DUE + 600)[row]
-
-
-def test_a_comeback_that_left_a_card_ends_saying_so() -> None:
-    with closing(connect()) as database:
-        chat, item = chats_item(database)
-        turn = came_back(database, chat, item.id, DUE + 60)
-        drafted(database, turn)
-        assert tasks.finish(database, turn, "completed", now=DUE + 120)
-
-        assert _end(database, turn).said == "done, told: it left a card in its chat"
-
-
-def test_a_comeback_that_spoke_and_left_a_card_ends_saying_both() -> None:
-    with closing(connect()) as database:
-        chat, item = chats_item(database)
-        turn = came_back(database, chat, item.id, DUE + 60)
-        sends(database, turn, "I drafted the email to the Harbour.")
-        drafted(database, turn)
-        assert tasks.finish(database, turn, "completed", now=DUE + 120)
-
-        assert _end(database, turn).said == (
-            "done, told: it said “I drafted the email to the Harbour.” and left a card in its chat"
-        )

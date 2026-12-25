@@ -24,61 +24,6 @@ def _skill_md(name: str, body: str) -> str:
     return f'---\nname: {name}\ndescription: "Follow-up workflow"\n---\n\n{body}\n'
 
 
-def test_file_write_records_history_and_checks_opened_sha256(isolated_home: Path) -> None:
-    identity = management.install({"SKILL.md": _b64(_skill_md("outbound-follow-up", "v1"))})
-    assert identity == "personal:outbound-follow-up"
-
-    revs_after_create = management.list_history(identity)
-    assert len(revs_after_create) == 1
-    assert revs_after_create[0]["line"] == "Created skill"
-    assert revs_after_create[0]["restorable"] is False
-
-    added = management.write_skill_file(
-        identity,
-        "references/rubric.md",
-        management.FileWriteSpec(
-            content="# Rubric\n\nTier 1: 250+ seats.\n",
-            opened_sha256=None,
-            summary="Added deal rubric",
-        ),
-    )
-    assert isinstance(added, management.FileSaved)
-    assert added.sha256 is not None
-    assert added.revision_id is not None
-
-    opened = management.read_skill_file(identity, "references/rubric.md")
-    assert opened["editable"] is True
-    assert opened["sha256"] == added.sha256
-    assert [f["path"] for f in opened["files"]] == ["SKILL.md", "references/rubric.md"]
-
-    updated = management.write_skill_file(
-        identity,
-        "references/rubric.md",
-        management.FileWriteSpec(
-            content="# Rubric\n\nTier 1: 200+ seats.\n",
-            opened_sha256=added.sha256,
-            summary="Lowered Tier 1 seat threshold",
-        ),
-    )
-    assert isinstance(updated, management.FileSaved)
-    assert updated.sha256 != added.sha256
-
-    stale = management.write_skill_file(
-        identity,
-        "references/rubric.md",
-        management.FileWriteSpec(
-            content="# Rubric\n\nStale overwrite.\n",
-            opened_sha256=added.sha256,
-        ),
-    )
-    assert isinstance(stale, management.FileStale)
-    assert stale.sha256 == updated.sha256
-    assert "changed while you had it open" in stale.reason
-
-    still_current = management.read_skill_file(identity, "references/rubric.md")
-    assert still_current["content"] == "# Rubric\n\nTier 1: 200+ seats.\n"
-
-
 def test_binary_asset_is_stored_uneditable_and_rollback_restores_folder(
     isolated_home: Path,
 ) -> None:

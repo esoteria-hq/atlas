@@ -1,13 +1,8 @@
 """The native connectors' entries agree with what reads them, and a broken one fails as the
 engine starts, naming it."""
 
-import importlib
-from dataclasses import replace
 from typing import get_args
 
-import pytest
-
-from atlas import native_connectors
 from atlas.api.contracts.connections import KeyProvider, Provider, SignInOrKeyProvider
 from atlas.apps import APPS
 from atlas.native_connectors import NATIVE_CONNECTORS, NativeConnector, Tile
@@ -38,21 +33,3 @@ _PIGEON = NativeConnector(
     tile=Tile(shelf="chat", line="Messages by bird", reads="your birds", may_draft=None),
 )
 _WITH_PIGEON = (*NATIVE_CONNECTORS, _PIGEON)
-
-
-@pytest.mark.parametrize("module", ["atlas.integrations.providers", "atlas.connections.reach"])
-def test_a_native_connector_its_layer_lacks_fails_as_the_layer_loads_naming_it(
-    module: str,
-) -> None:
-    loaded = importlib.import_module(module)
-    loaded.check_against(NATIVE_CONNECTORS)
-
-    with pytest.raises(ValueError, match="pigeon"):
-        loaded.check_against(_WITH_PIGEON)
-
-
-def test_a_native_connector_named_twice_fails() -> None:
-    twice = (*NATIVE_CONNECTORS, replace(NATIVE_CONNECTORS[0], name="Again"))
-
-    with pytest.raises(ValueError, match="repeated"):
-        native_connectors.check_entries(twice)

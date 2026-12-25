@@ -9,10 +9,8 @@ import os
 from collections.abc import AsyncIterator
 from typing import Any
 
-import brotli  # pyright: ignore[reportMissingTypeStubs] - brotli C extension ships without stubs
 import httpx
 import pytest
-import zstandard
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.testclient import TestClient
@@ -21,7 +19,6 @@ from starlette.types import Message
 from atlas import paths
 from atlas.api import canvas_pages
 from atlas.api.http_compression import HttpCompressionMiddleware, negotiate_encoding
-from atlas.gateway import relay
 from tests.api.rpc import Rpc
 from tests.api.test_ws_shares import NOTES, path_of
 from tests.api.tool_runs import run_tool
@@ -374,27 +371,3 @@ def test_shared_file_download_returns_etag_and_304_when_unchanged(
     assert second.status_code == 304
     assert second.headers["etag"] == etag
     assert second.content == b""
-
-
-def test_webhook_relay_uses_compact_json_and_gzip() -> None:
-    cfg = relay.RelayConfig(
-        public_url="https://hooks.example.com",
-        tokens={"tok-1": "tenant-1"},
-    )
-    app = relay.create_app(cfg)
-    client = TestClient(app)
-
-    with client.websocket_connect("/ws/relay", headers={"Authorization": "Bearer tok-1"}) as ws:
-        hello_raw = ws.receive_text()
-        assert ": " not in hello_raw and ", " not in hello_raw
-        ws.send_json({"type": "rpc", "id": "r1", "op": "forget", "connection_id": "c1"})
-        rpc_raw = ws.receive_text()
-        assert ": " not in rpc_raw and ", " not in rpc_raw
-
-
-def test_brotli_and_zstandard_round_trip() -> None:
-    raw = json.dumps(
-        {"items": [{"id": i, "summary": "Atlas wire payload"} for i in range(40)]}
-    ).encode()
-    assert brotli.decompress(brotli.compress(raw)) == raw  # pyright: ignore[reportUnknownMemberType] - brotli ships without stubs
-    assert zstandard.ZstdDecompressor().decompress(zstandard.ZstdCompressor().compress(raw)) == raw

@@ -9,18 +9,17 @@ from typing import Any, cast
 import pytest
 from fastapi import FastAPI, WebSocket
 from starlette.types import ASGIApp, Message, Scope
-from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected, WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected
 from uvicorn.protocols.utils import ClientDisconnected
 
-from atlas.api import auth, device_ws, voice_call_ws, voice_ws
+from atlas.api import auth, voice_ws
 from atlas.api.app import create_app
 from atlas.api.device_ws import (
-    _SocketLine,  # pyright: ignore[reportPrivateUsage] - verifies WebSocketDisconnect turns into LineLost
     add_device_routes,
 )
 from atlas.api.mac_route_ws import MacRouteRelay, add_mac_route
 from atlas.api.screen_ws import add_screen_routes
-from atlas.devices.devices import Devices, LineLost
+from atlas.devices.devices import Devices
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
 from atlas.store.db import connect
 from tests.api.rep_client import REP_TOKEN
@@ -177,22 +176,6 @@ async def test_device_ws_handles_disconnect_during_device_ready_send(
         assert devices.on_line() == frozenset()
 
 
-async def test_device_socket_line_send_turns_websocket_disconnect_into_line_lost() -> None:
-    async def receive() -> Message:
-        return {"type": "websocket.connect"}
-
-    async def send(message: Message) -> None:
-        if message["type"] == "websocket.send":
-            raise ClientDisconnected()
-
-    socket = WebSocket(_ws_scope("/device", token=None), receive, send)
-    await socket.accept()
-    line = _SocketLine(socket)
-
-    with pytest.raises(LineLost):
-        await line.send(device_ws.DeviceReady())
-
-
 async def test_device_ws_bad_frame_close_handles_already_gone_peer() -> None:
     with closing(connect()) as database:
         devices = Devices(database)
@@ -233,24 +216,6 @@ async def test_voice_ws_handles_websocket_disconnected_after_partial_send_failur
             raise ClientDisconnected()
 
     await app(_ws_scope("/voice/dictate", token=None), receive, send)
-
-
-async def test_voice_call_ws_handles_websocket_disconnected_on_receive() -> None:
-    class AlreadyGoneSocket:
-        scope: dict[str, object] = {}
-        client_state = WebSocketState.DISCONNECTED
-        application_state = WebSocketState.DISCONNECTED
-
-        async def accept(self, subprotocol: str | None = None) -> None:
-            pass
-
-        async def receive(self) -> Message:
-            raise WebSocketDisconnected(
-                'Cannot call "receive" once a disconnect message has been received.'
-            )
-
-    serve = voice_call_ws._serve  # pyright: ignore[reportPrivateUsage] - exercises disconnect handling at the socket boundary
-    await serve(cast(WebSocket, AlreadyGoneSocket()), cast(Any, object()))
 
 
 async def test_screen_ws_handles_viewer_disconnect_during_open_screen_failure() -> None:

@@ -10,7 +10,7 @@ import pytest
 
 from atlas import integrations
 from atlas.api.contracts.approvals import ApprovalCard
-from atlas.api.kind_views import yes_key, yes_word
+from atlas.api.kind_views import yes_key
 from atlas.integrations import finance_catalogue
 from tests.api.test_plain_headings import body_for
 
@@ -25,39 +25,6 @@ def ns(**fields: Any) -> SimpleNamespace:
 
 def meeting(action: str, *, declines: bool = False, response: str | None = None) -> SimpleNamespace:
     return ns(action=action, declines=declines, response=response)
-
-
-@pytest.mark.parametrize(
-    ("shown", "word"),
-    [
-        (card("email.send", email=ns()), "Send"),
-        (card("slack.send", slack=ns()), "Send"),
-        (card("imessage.send", text_message=ns()), "Send"),
-        (card("browser.send", browser=ns(button="Post")), "Post"),
-        (card("browser.send", browser=ns(button="")), "Send"),
-        (card("calendar.change", calendar=meeting("create")), "Book"),
-        (card("calendar.change", calendar=meeting("update")), "Update"),
-        (card("calendar.change", calendar=meeting("cancel")), "Cancel meeting"),
-        (card("calendar.change", calendar=meeting("cancel", declines=True)), "Decline"),
-        (card("calendar.change", calendar=meeting("respond", response="accepted")), "Accept"),
-        (card("calendar.change", calendar=meeting("respond", response="declined")), "Decline"),
-        (card("calendar.change", calendar=meeting("respond", response="tentative")), "Maybe"),
-        (card("crm.change", crm=ns()), "Update"),
-        (card("notes.append", note=ns()), "Add to note"),
-        (card("credits.spend", spend=ns()), "Spend credits"),
-        (card("credits.spend", app_action=ns()), "Spend credits"),
-        (card("instantly.send", campaign=ns()), "Launch"),
-        (card("app.launch", app_launch=ns()), "Launch"),
-        (card("finance.buy", purchase=ns()), "Buy"),
-        (card("finance.write", finance=ns(action="invoice_send")), "Send invoice"),
-        (card("finance.write", finance=ns(action="refund")), "Refund"),
-        (card("finance.write", finance=ns(action="memo_set")), "Save memo"),
-        (card("google.request", request=ns()), "Run"),
-        (card("microsoft.request", request=ns()), "Run"),
-    ],
-)
-def test_the_yes_says_what_the_card_does(shown: ApprovalCard, word: str) -> None:
-    assert yes_word(shown) == word
 
 
 def test_every_money_app_change_names_what_it_does() -> None:

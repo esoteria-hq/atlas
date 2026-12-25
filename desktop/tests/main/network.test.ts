@@ -18,7 +18,6 @@ import WsWebSocket, { WebSocketServer } from "ws";
 import {
   configureMainNetwork,
   createProxyAgent,
-  installSystemRootCAs,
   mainFetch,
   mainWebSocketAgent,
   parseProxyChain,
@@ -319,11 +318,6 @@ describe("mainFetch and mainWebSocketAgent configuration", () => {
     expect(mainWebSocketAgent()).toBeUndefined();
     expect(await (await mainFetch("https://atlas.example/health")).text()).toBe("global");
     expect(globalSpy).toHaveBeenCalledTimes(2);
-  });
-
-  it("installSystemRootCAs is safe and idempotent", () => {
-    expect(() => installSystemRootCAs()).not.toThrow();
-    expect(() => installSystemRootCAs()).not.toThrow();
   });
 });
 

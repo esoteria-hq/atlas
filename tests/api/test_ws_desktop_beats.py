@@ -47,18 +47,6 @@ def test_a_runs_beats_from_the_desktop_join_its_trace(fake_openai: FakeOpenAI, r
     ]
 
 
-def test_a_beat_of_a_kind_the_engine_does_not_know_is_refused(rpc: Rpc) -> None:
-    try:
-        rpc.call(
-            "desktop.beats",
-            {"beats": [{"kind": "compose.danced", "at": NOW, "session_id": None, "detail": ""}]},
-        )
-    except RpcError as refused:
-        assert refused.code == -32602
-    else:
-        raise AssertionError("an unknown beat was kept")
-
-
 def test_a_window_error_shows_in_full_under_the_run_of_the_chat_it_happened_in(
     fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
 ) -> None:

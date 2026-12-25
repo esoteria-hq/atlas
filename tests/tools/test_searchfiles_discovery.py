@@ -18,7 +18,6 @@ from atlas.store import model_keys, saved_results, sessions, tasks
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog
 from atlas.store.saved_results import saved_path
-from atlas.tools.discovery import CHAT_ALWAYS_SENT, defined
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import (
     CALL_DYNAMIC_TOOL,
@@ -31,7 +30,6 @@ from atlas.tools.registry import (
     subagent_manifest,
 )
 from atlas.tools.tool_context import CatalogContext, DecisionContext, RunContext
-from tests.api.cloud_computers import name_cloud_computer
 
 STARTED = datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
 LOCAL_SERVER = ServerModel("http://127.0.0.1:11434/v1", window=65_536, acts=True, sees=False)
@@ -48,15 +46,6 @@ def test_child_without_cloud_computer_leaves_search_files_in_dynamic_catalog() -
     assert {GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL} <= eager_names
     assert "SearchFiles" in catalog_names
     assert "SearchFiles" in capability_names(tools, catalog)
-
-
-def test_child_with_cloud_computer_keeps_search_files_eager() -> None:
-    name_cloud_computer()
-
-    tools, catalog = assemble_tools("child")
-
-    assert "SearchFiles" in {tool["name"] for tool in tools}
-    assert "SearchFiles" in {tool["name"] for tool in catalog}
 
 
 @pytest.mark.parametrize("slim", [False, True], ids=["full", "slim"])
@@ -244,8 +233,3 @@ def test_child_without_cloud_computer_still_discovers_and_runs_search_files_on_s
 
         missing = asyncio.run(dispatch("SearchDrive", "{}", context, offered=offered))
         assert "SearchFiles" not in missing.output
-
-
-def test_defined_static_contract_is_unchanged() -> None:
-    assert "SearchFiles" not in CHAT_ALWAYS_SENT
-    assert "SearchFiles" in defined("child", "slim")

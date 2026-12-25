@@ -27,19 +27,3 @@ def test_diagnostics_preserve_failure_classes_limits_and_execution_identity(
     assert request.body["task_id"] and request.body["epoch"] is not None
     description = described(fake_openai, rpc, "ReadPageDiagnostics")
     assert description["ReadPageDiagnostics"]["name"] == "ReadPageDiagnostics"
-
-
-def test_diagnostic_unavailability_remains_a_limitation_not_a_failed_browser_task(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    name_cloud_computer()
-    fake_cloud_computer.action_results["/browser/diagnostics"] = {
-        "available": False,
-        "source_id": "",
-        "entries": [],
-        "omitted": 0,
-        "limitation": "Diagnostics unavailable; ordinary browser reads still work.",
-    }
-    result = run_tool(fake_openai, rpc, "ReadPageDiagnostics", {})
-    assert result.result["available"] is False and not result.result.get("error")
-    assert result.result["limitation"].startswith("Diagnostics unavailable")

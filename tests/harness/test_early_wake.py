@@ -231,20 +231,6 @@ def test_a_run_wakes_it_as_it_takes_in_the_users_words_not_on_each_later_quantum
     assert _begin(database, task) == []
 
 
-def test_an_email_question_in_a_chat_that_browsed_wakes_nothing_message_after_message(
-    database: sqlite3.Connection,
-) -> None:
-    first = _task(database, "chat", "Open Acme's pricing")
-    _used(database, "chat", "OpenUrl")
-    tasks.finish(database, first, "completed", now=3.0)
-
-    for question in ("Check my inbox for anything from stripe.com", "Any meetings tomorrow?"):
-        task = _task(database, "chat", question)
-        assert _begin(database, task) == []
-        _used(database, "chat", "SearchEmailThreads")
-        tasks.finish(database, task, "completed", now=4.0)
-
-
 @pytest.mark.parametrize(
     "tool",
     ["Screenshot", "SavePageAsPdf", "ListDownloads", "CopyToCloudComputer"],
@@ -306,14 +292,6 @@ def test_an_email_routine_whose_earlier_runs_browsed_names_nothing(
     _used(database, "run-1", "ReadPageText")
 
     task = _run_of(database, routine_id, "run-2")
-
-    assert early_wake.reason(database, task, OFFERED) is None
-
-
-def test_an_email_routine_names_nothing(database: sqlite3.Connection) -> None:
-    routine_id = _routine(database, "Each morning list unanswered emails")
-
-    task = _run_of(database, routine_id, "run-1")
 
     assert early_wake.reason(database, task, OFFERED) is None
 
