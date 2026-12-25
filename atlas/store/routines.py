@@ -386,6 +386,24 @@ def runs(database: sqlite3.Connection, routine_id: str) -> list[tasks.Task]:
     return [task for task_id in ids if (task := tasks.find(database, task_id))]
 
 
+def newest_runs(database: sqlite3.Connection, routine_id: str) -> tuple[list[tasks.Task], bool]:
+    """Of `runs`, the one begun last and each unfinished one, and whether that left any out."""
+    listed = database.execute(
+        "SELECT t.id,t.status,t.created_at FROM (SELECT task_id,scheduled_at,rowid AS place "
+        "FROM routine_runs WHERE routine_id=? AND task_id IS NOT NULL "
+        "ORDER BY scheduled_at DESC,rowid DESC LIMIT ?) r JOIN tasks t ON t.id=r.task_id "
+        "ORDER BY r.scheduled_at DESC,r.place DESC",
+        (routine_id, HISTORY_RUNS),
+    ).fetchall()
+    if not listed:
+        return [], False
+    newest = max(listed, key=lambda run: run[2])[0]
+    finished = TASKS.group("finished")
+    kept = [run[0] for run in listed if run[0] == newest or run[1] not in finished]
+    found = [task for task_id in kept if (task := tasks.find(database, task_id))]
+    return found, len(kept) < len(listed)
+
+
 def set_muted(
     database: sqlite3.Connection, routine_id: str, *, muted: bool, now: float
 ) -> Routine | None:

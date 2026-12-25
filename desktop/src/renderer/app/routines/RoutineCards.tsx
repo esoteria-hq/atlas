@@ -30,6 +30,7 @@ export function RoutineRow({
   next,
   fresh = false,
   onOpen,
+  onAhead,
   onSet,
   onFix,
   onRun,
@@ -41,6 +42,8 @@ export function RoutineRow({
   next: string | null;
   fresh?: boolean;
   onOpen: () => void;
+  /** The pointer or the keyboard reached it, so what opening it reads can be read ahead. */
+  onAhead: () => void;
   onSet: (on: boolean) => void;
   onFix: (answer?: string) => void;
   onRun: () => void;
@@ -86,6 +89,8 @@ export function RoutineRow({
             type="button"
             {...ROVING_ROW}
             onClick={onOpen}
+            onPointerEnter={onAhead}
+            onFocus={onAhead}
             aria-describedby={said}
             className={cn("min-w-0 text-left text-row font-medium", !r.on && "text-ink-3")}
           >

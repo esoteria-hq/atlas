@@ -127,9 +127,9 @@ it("an engine from before asks the old way, once refused, and draws the same", a
   await railTo(user, "Routines");
   await screen.findByRole("heading", { level: 1, name: "Routines" });
   const asked = [...paramsOf(engine, "execution.list"), ...paramsOf(engine, "routine.list")];
-  expect(asked.filter((params) => "discussion" in params || "run_results" in params)).toEqual([
+  expect(asked.filter((params) => "discussion" in params || "runs" in params)).toEqual([
     { discussion: "newest", followups: "live" },
-    { run_results: false, run_words: "start" },
+    { run_results: false, run_words: "start", runs: "newest" },
   ]);
   expect(asked.length).toBeGreaterThan(2);
 });
@@ -216,6 +216,7 @@ it("Routines reads each run's words once and draws them as before", async () => 
     expect(paramsOf(engine, "routine.list")).toContainEqual({
       run_results: false,
       run_words: "start",
+      runs: "newest",
     }),
   );
 });
@@ -313,4 +314,327 @@ it("a finished run's row lists the start of its words, and opened reads and show
   answerRead();
   expect(await within(runs).findByText(whole)).toBeVisible();
   expect(within(runs).queryByRole("status")).toBeNull();
+});
+
+const NEWEST_RUNS = { run_results: false, run_words: "start", runs: "newest" };
+const WATCHS_RUNS = { run_results: false, run_words: "start", routine_id: "watch" };
+
+function watchWith(engine: FakeEngine, results: Record<string, string>): void {
+  const now = Date.now() / 1000;
+  engine.routines.set("watch", {
+    skipped: [],
+    id: "watch",
+    name: "Partner portal watch",
+    instruction: "Check the partner portal.",
+    description: "Tells you what changed on the partner portal.",
+    trigger: { kind: "schedule", cron: "0 9 * * 1-5" },
+    timezone: "UTC",
+    enabled: true,
+    next_at: 1800000000,
+    runs: Object.entries(results).map(([id, result], at) => ({
+      steps: [],
+      id,
+      session_id: `${id}-session`,
+      instruction: "Check the partner portal.",
+      parent_id: null,
+      status: "completed",
+      wait_reason: null,
+      result,
+      stop_requested: false,
+      iterations: 1,
+      spent_usd: 0,
+      created_at: now - 60 - at * 3600,
+      updated_at: now - 60 - at * 3600,
+    })),
+  });
+}
+
+const THREE_RUNS = {
+  third: "Wingtip registered.",
+  second: "Hooli registered.",
+  first: "Initech registered.",
+};
+
+async function openWatch(user: Awaited<ReturnType<typeof openMainWindow>>["user"]) {
+  await railTo(user, "Routines");
+  await user.click(await screen.findByRole("button", { name: /^Partner portal watch/ }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Partner portal watch" }));
+  return { sheet, runs: sheet.getByRole("list", { name: "Recent runs" }) };
+}
+
+it("a routine lists its newest run, and once open reads and draws the earlier ones", async () => {
+  const engine = new FakeEngine();
+  watchWith(engine, THREE_RUNS);
+  const list = engine.handlers["routine.list"];
+  let answerRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id) answerRuns = () => list(params, exchange);
+    else list(params, exchange);
+  };
+  const { user } = await openMainWindow({ engine });
+
+  const { sheet, runs } = await openWatch(user);
+  expect(runs).toHaveTextContent("Wingtip registered.");
+  expect(runs).not.toHaveTextContent("Hooli");
+  expect(sheet.getByRole("status")).toHaveTextContent("Reading its earlier runs.");
+  const asked = paramsOf(engine, "routine.list");
+  expect(asked.at(-1)).toEqual(WATCHS_RUNS);
+  expect(asked.slice(0, -1).every((params) => "runs" in params)).toBe(true);
+  expect(asked[0]).toEqual(NEWEST_RUNS);
+
+  answerRuns();
+  await waitFor(() =>
+    expect(
+      within(runs)
+        .getAllByText(/registered/)
+        .map((line) => line.textContent),
+    ).toEqual(Object.values(THREE_RUNS)),
+  );
+  expect(sheet.queryByRole("status")).toBeNull();
+});
+
+it("the times a routine was skipped wait for the runs between them", async () => {
+  const engine = new FakeEngine();
+  watchWith(engine, THREE_RUNS);
+  const watch = engine.routines.get("watch");
+  if (!watch) throw new Error("No watch");
+  const now = Date.now() / 1000;
+  const skip = (hours: number) => ({ at: now - 60 - hours * 3600, reason: `Skipped ${hours} h.` });
+  engine.routines.set("watch", { ...watch, skipped: [skip(-0.01), skip(0.5), skip(1.5)] });
+  const list = engine.handlers["routine.list"];
+  let answerRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id) answerRuns = () => list(params, exchange);
+    else list(params, exchange);
+  };
+  const { user } = await openMainWindow({ engine });
+  const { sheet, runs } = await openWatch(user);
+
+  const said = () =>
+    within(runs)
+      .getAllByText(/registered|Skipped .* h/)
+      .map((line) => line.textContent);
+  expect(said()).toEqual(["Skipped -0.01 h.", "Wingtip registered."]);
+  expect(sheet.getByText("3 skipped runs")).toBeVisible();
+
+  answerRuns();
+  await waitFor(() =>
+    expect(said()).toEqual([
+      "Skipped -0.01 h.",
+      "Wingtip registered.",
+      "Skipped 0.5 h.",
+      "Hooli registered.",
+      "Skipped 1.5 h.",
+      "Initech registered.",
+    ]),
+  );
+});
+
+it("an open routine shows an earlier run's change once the engine names the routines", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  const { runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech registered.")).toBeVisible();
+
+  watchWith(engine, { ...THREE_RUNS, first: "Initech withdrew." });
+  engine.pages.changed(["routines"]);
+
+  expect(await within(runs).findByText("Initech withdrew.")).toBeVisible();
+  expect(within(runs).queryByText("Initech registered.")).toBeNull();
+});
+
+it("says so when a routine's earlier runs couldn't be read, and reads them on Try again", async () => {
+  const engine = new FakeEngine();
+  watchWith(engine, THREE_RUNS);
+  const list = engine.handlers["routine.list"];
+  engine.handlers["routine.list"] = (params, exchange) =>
+    params.routine_id
+      ? exchange.refuse({ code: -32000, message: "Engine busy" })
+      : list(params, exchange);
+  const { user } = await openMainWindow({ engine });
+
+  const { sheet, runs } = await openWatch(user);
+  expect(await sheet.findByRole("alert")).toHaveTextContent(
+    "Atlas couldn't read its earlier runs.",
+  );
+  expect(runs).toHaveTextContent("Wingtip registered.");
+
+  engine.handlers["routine.list"] = list;
+  await user.click(sheet.getByRole("button", { name: "Try again" }));
+  expect(await within(runs).findByText("Initech registered.")).toBeVisible();
+  expect(sheet.queryByRole("alert")).toBeNull();
+});
+
+it("a routine pointed at has its earlier runs by the time it opens", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  const row = await screen.findByRole("button", { name: /^Partner portal watch/ });
+  const histories = () =>
+    paramsOf(engine, "routine.list").filter((params) => "routine_id" in params);
+  expect(histories()).toEqual([]);
+
+  await user.hover(row);
+  await waitFor(() => expect(histories()).toEqual([WATCHS_RUNS]));
+  await user.click(row);
+  const sheet = within(await screen.findByRole("dialog", { name: "Partner portal watch" }));
+
+  expect(sheet.getByRole("list", { name: "Recent runs" })).toHaveTextContent("Initech registered.");
+  expect(sheet.queryByRole("status")).toBeNull();
+  expect(histories()).toEqual([WATCHS_RUNS]);
+});
+
+it("a routine whose runs couldn't be read ahead is read as it opens, and not before", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  const row = await screen.findByRole("button", { name: /^Partner portal watch/ });
+  const list = engine.handlers["routine.list"];
+  engine.handlers["routine.list"] = (params, exchange) =>
+    params.routine_id
+      ? exchange.refuse({ code: -32000, message: "Engine busy" })
+      : list(params, exchange);
+  const histories = () =>
+    paramsOf(engine, "routine.list").filter((params) => "routine_id" in params).length;
+  await user.hover(row);
+  await waitFor(() => expect(histories()).toBe(1));
+  engine.handlers["routine.list"] = list;
+
+  engine.drop();
+  await waitFor(() => expect(paramsOf(engine, "routine.list").at(-1)).toEqual(NEWEST_RUNS));
+  expect(histories()).toBe(1);
+
+  const { runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech registered.")).toBeVisible();
+});
+
+it("a run listed as waiting that has ended says so only once its answer is in", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const watch = engine.routines.get("watch");
+  if (!watch) throw new Error("No watch");
+  const second = (status: TaskView["status"]) => ({
+    ...watch,
+    runs: (watch.runs ?? []).map((run) => (run.id === "second" ? { ...run, status } : run)),
+  });
+  engine.routines.set("watch", second("waiting"));
+  const { user } = await openMainWindow({ engine });
+  const { sheet, runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech registered.")).toBeVisible();
+  expect(sheet.queryByRole("status")).toBeNull();
+
+  const list = engine.handlers["routine.list"];
+  let answerRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id) answerRuns = () => list(params, exchange);
+    else list(params, exchange);
+  };
+  engine.routines.set("watch", second("completed"));
+  engine.pages.changed(["routines"]);
+  expect(await sheet.findByRole("status")).toHaveTextContent("Reading its earlier runs.");
+
+  answerRuns();
+  await waitFor(() => expect(sheet.queryByRole("status")).toBeNull());
+  expect(runs).toHaveTextContent("Hooli registered.");
+});
+
+it("a change while a routine is read ahead reads it again once it opens", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  const row = await screen.findByRole("button", { name: /^Partner portal watch/ });
+  const list = engine.handlers["routine.list"];
+  let answerOld: (() => void) | undefined;
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (!params.routine_id) return list(params, exchange);
+    const asked = engine.routines.get("watch");
+    engine.handlers["routine.list"] = list;
+    answerOld = () => {
+      const now = engine.routines.get("watch");
+      if (asked) engine.routines.set("watch", asked);
+      list(params, exchange);
+      if (now) engine.routines.set("watch", now);
+    };
+  };
+  await user.hover(row);
+  await waitFor(() => expect(answerOld).toBeDefined());
+  watchWith(engine, { ...THREE_RUNS, first: "Initech withdrew." });
+  const listsBefore = paramsOf(engine, "routine.list").length;
+  engine.pages.changed(["routines"]);
+  await waitFor(() => expect(paramsOf(engine, "routine.list").length).toBeGreaterThan(listsBefore));
+  answerOld?.();
+
+  const { runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech withdrew.")).toBeVisible();
+  expect(within(runs).queryByText("Initech registered.")).toBeNull();
+});
+
+it("a routine opened again says when the runs it kept are behind, and when they can't be read", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  const first = await openWatch(user);
+  expect(await within(first.runs).findByText("Initech registered.")).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  const list = engine.handlers["routine.list"];
+  let refuseRuns = () => {};
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (params.routine_id)
+      refuseRuns = () => exchange.refuse({ code: -32000, message: "Engine busy" });
+    else list(params, exchange);
+  };
+  watchWith(engine, { fifth: "Umbrella registered.", fourth: "Stark registered.", ...THREE_RUNS });
+  engine.pages.changed(["routines"]);
+  await screen.findByText(/Umbrella registered/);
+  const { sheet, runs } = await openWatch(user);
+  expect(runs).toHaveTextContent("Umbrella registered.");
+  expect(runs).not.toHaveTextContent("Stark");
+  expect(sheet.getByRole("status")).toHaveTextContent("Reading its earlier runs.");
+
+  refuseRuns();
+  expect(await sheet.findByRole("alert")).toHaveTextContent(
+    "Atlas couldn't read its earlier runs.",
+  );
+  expect(sheet.queryByRole("status")).toBeNull();
+
+  engine.handlers["routine.list"] = list;
+  await user.click(sheet.getByRole("button", { name: "Try again" }));
+  expect(await within(runs).findByText("Stark registered.")).toBeVisible();
+  expect(sheet.queryByRole("alert")).toBeNull();
+});
+
+it("an engine from before lists every run, so an opened routine asks for no more", async () => {
+  const engine = new FakeEngine();
+  olderEngine(engine);
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+
+  const { sheet, runs } = await openWatch(user);
+
+  expect(runs).toHaveTextContent("Initech registered.");
+  expect(sheet.queryByRole("status")).toBeNull();
+  expect(paramsOf(engine, "routine.list").filter((params) => "routine_id" in params)).toEqual([]);
+});
+
+it("a routine with one run asks for no more once open", async () => {
+  const engine = new FakeEngine();
+  watchWith(engine, { only: "Wingtip registered." });
+  const { user } = await openMainWindow({ engine });
+
+  const { runs } = await openWatch(user);
+
+  expect(runs).toHaveTextContent("Wingtip registered.");
+  expect(paramsOf(engine, "routine.list").filter((params) => "routine_id" in params)).toEqual([]);
 });

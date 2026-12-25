@@ -344,6 +344,7 @@ describe("Connectors: adding apps", () => {
       next: null,
       running: false,
       hasRuns: true,
+      runsLeftOut: false,
       runs: [
         {
           at: new Date(2026, 9, 9, 3, 30).toISOString(),

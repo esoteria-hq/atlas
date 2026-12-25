@@ -55,25 +55,34 @@ const startOf = (run: TaskView | undefined, words: RoutineRunWords): RoutineRunW
     : words;
 };
 
-/** The routine as routine.list carries it for `run_results` and `run_words`. */
+/** The routine as routine.list carries it for `run_results`, `run_words` and `runs`. */
 export function listedRuns(
   routine: RoutineView,
-  { run_results = true, run_words = "whole" }: RoutineListParams = {},
+  { run_results = true, run_words = "whole", runs: which = "all" }: RoutineListParams = {},
 ): RoutineView {
-  const runs = routine.runs ?? [];
-  const words = Object.entries(wholeWords(routine)).map(([id, said]) => [
-    id,
-    run_words === "start"
-      ? startOf(
-          runs.find((run) => run.id === id),
-          said,
-        )
-      : said,
-  ]);
+  const all = routine.runs ?? [];
+  const newest = Math.max(...all.map((run) => run.created_at));
+  const runs =
+    which === "newest"
+      ? all.filter((run) => run.created_at === newest || !FINISHED.has(run.status))
+      : all;
+  const listed = new Set(runs.map((run) => run.id));
+  const words = Object.entries(wholeWords(routine))
+    .filter(([id]) => which === "all" || listed.has(id))
+    .map(([id, said]) => [
+      id,
+      run_words === "start"
+        ? startOf(
+            runs.find((run) => run.id === id),
+            said,
+          )
+        : said,
+    ]);
   return {
     ...routine,
     run_words: Object.fromEntries(words),
     runs: run_results ? runs : runs.map((run) => ({ ...run, result: "" })),
+    runs_left_out: runs.length < all.length,
   };
 }
 
@@ -86,5 +95,7 @@ export function olderEngine(engine: FakeEngine): void {
     "discussion" in params ? exchange.refuse(refused) : list(params, exchange);
   const routines = engine.handlers["routine.list"];
   engine.handlers["routine.list"] = (params, exchange) =>
-    "run_results" in params ? exchange.refuse(refused) : routines(params, exchange);
+    "runs" in params || "routine_id" in params
+      ? exchange.refuse(refused)
+      : routines(params, exchange);
 }
