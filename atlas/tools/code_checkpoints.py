@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from atlas import paths
+from atlas.tools.code_checkpoint_index import run_git, run_git_bytes, seed_index
 
-_GIT_TIMEOUT_S = 20.0
 _TREE_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 _MAX_UNTRACKED_PREVIEW_BYTES = 12_000
 _MAX_UNTRACKED_PREVIEW_FILES = 6
@@ -37,47 +37,6 @@ class WorkspaceDiffSnapshot:
     truncated: bool = False
 
 
-def _git_env(index_file: str | None = None) -> dict[str, str]:
-    env = {
-        **paths.program_environment(),
-        "GIT_TERMINAL_PROMPT": "0",
-        "GIT_OPTIONAL_LOCKS": "0",
-        "LC_ALL": "C",
-    }
-    if index_file is not None:
-        env["GIT_INDEX_FILE"] = index_file
-    return env
-
-
-def _git(root: Path, *args: str, index_file: str | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-c", "core.quotePath=false", "-c", "color.ui=never", *args],
-        cwd=root,
-        env=_git_env(index_file),
-        shell=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=_GIT_TIMEOUT_S,
-        check=False,
-    )
-
-
-def _git_bytes(
-    root: Path, *args: str, index_file: str | None = None
-) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(
-        ["git", "-c", "core.quotePath=false", "-c", "color.ui=never", *args],
-        cwd=root,
-        env=_git_env(index_file),
-        shell=False,
-        capture_output=True,
-        timeout=_GIT_TIMEOUT_S,
-        check=False,
-    )
-
-
 def _repo_root(workspace: str | Path) -> Path | None:
     try:
         candidate = paths.expand_user_path(workspace).resolve()
@@ -86,7 +45,7 @@ def _repo_root(workspace: str | Path) -> Path | None:
     if not candidate.is_dir():
         return None
     try:
-        top = _git(candidate, "rev-parse", "--show-toplevel")
+        top = run_git(candidate, "rev-parse", "--show-toplevel")
     except (OSError, subprocess.SubprocessError):
         return None
     if top.returncode != 0 or not top.stdout.strip():
@@ -96,6 +55,14 @@ def _repo_root(workspace: str | Path) -> Path | None:
     except OSError:
         return None
     return resolved if resolved.is_dir() else None
+
+
+def _write_tree(repo_root: Path, tmp_index: str) -> str | None:
+    if run_git(repo_root, "add", "-A", index_file=tmp_index).returncode != 0:
+        return None
+    written = run_git(repo_root, "write-tree", index_file=tmp_index)
+    sha = written.stdout.strip()
+    return sha if written.returncode == 0 and _TREE_SHA_RE.fullmatch(sha) else None
 
 
 def snapshot_workspace(workspace: str | Path) -> str | None:
@@ -114,20 +81,21 @@ def _snapshot(workspace: str | Path) -> str | None:
         return None
     try:
         with tempfile.TemporaryDirectory(prefix="atlas-ckpt-") as tmp_dir:
-            tmp_index = str(Path(tmp_dir) / "index")
-            has_head = _git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
+            has_head = (
+                run_git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
+            )
             if has_head:
-                read_tree = _git(repo_root, "read-tree", "HEAD", index_file=tmp_index)
+                seeded_index = str(Path(tmp_dir) / "seeded")
+                if seed_index(repo_root, seeded_index) and (
+                    tree_sha := _write_tree(repo_root, seeded_index)
+                ):
+                    return tree_sha
+            tmp_index = str(Path(tmp_dir) / "index")
+            if has_head:
+                read_tree = run_git(repo_root, "read-tree", "HEAD", index_file=tmp_index)
                 if read_tree.returncode != 0:
                     return None
-            added = _git(repo_root, "add", "-A", index_file=tmp_index)
-            if added.returncode != 0:
-                return None
-            written = _git(repo_root, "write-tree", index_file=tmp_index)
-            if written.returncode != 0:
-                return None
-            sha = written.stdout.strip()
-            return sha if _TREE_SHA_RE.fullmatch(sha) else None
+            return _write_tree(repo_root, tmp_index)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -198,19 +166,19 @@ def _restore(workspace: str | Path, tree_sha: str) -> str:
     repo_root = _repo_root(workspace)
     if repo_root is None:
         raise ValueError("Workspace is not inside a git repository.")
-    obj_type = _git(repo_root, "cat-file", "-t", tree_sha)
+    obj_type = run_git(repo_root, "cat-file", "-t", tree_sha)
     if obj_type.returncode != 0 or obj_type.stdout.strip() != "tree":
         raise ValueError(f"Checkpoint tree {tree_sha[:12]} is not available in git.")
 
     with tempfile.TemporaryDirectory(prefix="atlas-ckpt-") as tmp_dir:
         tmp_index = str(Path(tmp_dir) / "index")
-        read_tree = _git(repo_root, "read-tree", tree_sha, index_file=tmp_index)
+        read_tree = run_git(repo_root, "read-tree", tree_sha, index_file=tmp_index)
         if read_tree.returncode != 0:
             raise RuntimeError(read_tree.stderr.strip() or "git read-tree failed.")
 
         # Relative to the temporary index holding `tree_sha`, any non-ignored file in the working
         # tree that was not part of `tree_sha` reports as `??`.
-        status = _git_bytes(
+        status = run_git_bytes(
             repo_root, "status", "--porcelain=v1", "-z", "-uall", index_file=tmp_index
         )
         if status.returncode != 0:
@@ -223,7 +191,7 @@ def _restore(workspace: str | Path, tree_sha: str) -> str:
             if _remove_extra_path(repo_root, rel_path):
                 removed += 1
 
-        checkout = _git(repo_root, "checkout-index", "-a", "-f", index_file=tmp_index)
+        checkout = run_git(repo_root, "checkout-index", "-a", "-f", index_file=tmp_index)
         if checkout.returncode != 0:
             raise RuntimeError(checkout.stderr.strip() or "git checkout-index failed.")
 
@@ -270,17 +238,17 @@ def workspace_diff_snapshot(
     if repo_root is None:
         return None
     try:
-        branch_proc = _git(repo_root, "rev-parse", "--abbrev-ref", "HEAD")
+        branch_proc = run_git(repo_root, "rev-parse", "--abbrev-ref", "HEAD")
         branch = branch_proc.stdout.strip() if branch_proc.returncode == 0 else ""
-        status_proc = _git(repo_root, "status", "--short")
+        status_proc = run_git(repo_root, "status", "--short")
         status_short = status_proc.stdout.strip() if status_proc.returncode == 0 else ""
-        has_head = _git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
+        has_head = run_git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
         diff_args = (
             ("diff", "--no-ext-diff", "HEAD", "--", ".", ":!.atlas-code")
             if has_head
             else ("diff", "--no-ext-diff", "--", ".", ":!.atlas-code")
         )
-        diff_proc = _git(repo_root, *diff_args)
+        diff_proc = run_git(repo_root, *diff_args)
         diff_parts = [
             part
             for part in (diff_proc.stdout.strip(), _untracked_previews(repo_root, status_short))
