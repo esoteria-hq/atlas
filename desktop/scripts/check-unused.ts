@@ -3,7 +3,7 @@
 // and newly added unused exports on changed files (`--changed <base>`, called by
 // `scripts/check_changes.py`).
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 
@@ -29,7 +29,12 @@ function walkCode(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function resolveImport(desktopRoot: string, fromFile: string, specifier: string): string | null {
+function resolveImport(
+  desktopRoot: string,
+  fromFile: string,
+  specifier: string,
+  knownFiles: ReadonlySet<string>,
+): string | null {
   let base: string;
   if (specifier.startsWith("@renderer/"))
     base = join(desktopRoot, "src/renderer", specifier.slice("@renderer/".length));
@@ -45,9 +50,14 @@ function resolveImport(desktopRoot: string, fromFile: string, specifier: string)
     join(base, "index.tsx"),
   ];
   for (const candidate of candidates) {
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+    if (knownFiles.has(candidate)) return candidate;
   }
   return null;
+}
+
+function scanSpecifiers(_file: string, source: string): string[] {
+  if (!source.includes("import") && !source.includes("export")) return [];
+  return ts.preProcessFile(source, true, true).importedFiles.map((entry) => entry.fileName);
 }
 
 function viteEntrypoints(desktopRoot: string): Set<string> {
@@ -66,7 +76,25 @@ interface ImportGraph {
   importedNames: Map<string, Set<string>>;
 }
 
-function buildImportGraph(desktopRoot: string, allFiles: string[]): ImportGraph {
+function buildImportedFiles(desktopRoot: string, allFiles: string[]): Set<string> {
+  const knownFiles = new Set(allFiles);
+  const importedFiles = new Set<string>();
+  for (const file of allFiles) {
+    const source = readFileSync(file, "utf8");
+    for (const specifier of scanSpecifiers(file, source)) {
+      const target = resolveImport(desktopRoot, file, specifier, knownFiles);
+      if (target) importedFiles.add(target);
+    }
+  }
+  return importedFiles;
+}
+
+function buildImportGraph(
+  desktopRoot: string,
+  allFiles: string[],
+  wantedTargets?: ReadonlySet<string>,
+): ImportGraph {
+  const knownFiles = new Set(allFiles);
   const importedFiles = new Set<string>();
   const importedNames = new Map<string, Set<string>>();
 
@@ -81,9 +109,21 @@ function buildImportGraph(desktopRoot: string, allFiles: string[]): ImportGraph 
   };
 
   for (const file of allFiles) {
-    const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    const source = readFileSync(file, "utf8");
+    if (wantedTargets) {
+      let hitsTarget = false;
+      for (const specifier of scanSpecifiers(file, source)) {
+        const target = resolveImport(desktopRoot, file, specifier, knownFiles);
+        if (target && wantedTargets.has(target)) {
+          hitsTarget = true;
+          break;
+        }
+      }
+      if (!hitsTarget) continue;
+    }
+    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
     const visit = (node: ts.Node) => {
-      markNodeImports(desktopRoot, file, node, mark);
+      markNodeImports(desktopRoot, file, node, knownFiles, mark);
       ts.forEachChild(node, visit);
     };
     visit(sf);
@@ -95,10 +135,11 @@ function markNodeImports(
   desktopRoot: string,
   file: string,
   node: ts.Node,
+  knownFiles: ReadonlySet<string>,
   mark: (target: string, name: string) => void,
 ): void {
   if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-    const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text);
+    const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text, knownFiles);
     if (!target) return;
     const clause = node.importClause;
     if (!clause) {
@@ -120,7 +161,7 @@ function markNodeImports(
     node.moduleSpecifier &&
     ts.isStringLiteral(node.moduleSpecifier)
   ) {
-    const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text);
+    const target = resolveImport(desktopRoot, file, node.moduleSpecifier.text, knownFiles);
     if (!target) return;
     if (node.exportClause && ts.isNamedExports(node.exportClause)) {
       for (const el of node.exportClause.elements) mark(target, (el.propertyName ?? el.name).text);
@@ -135,7 +176,7 @@ function markNodeImports(
     node.arguments[0] &&
     ts.isStringLiteral(node.arguments[0])
   ) {
-    const target = resolveImport(desktopRoot, file, node.arguments[0].text);
+    const target = resolveImport(desktopRoot, file, node.arguments[0].text, knownFiles);
     if (target) mark(target, "*");
   }
 }
@@ -188,7 +229,7 @@ function exportedSymbols(source: string, fileName: string): Map<string, number> 
 
 export function orphanFiles(desktopRoot: string): string[] {
   const allFiles = walkCode(desktopRoot);
-  const { importedFiles } = buildImportGraph(desktopRoot, allFiles);
+  const importedFiles = buildImportedFiles(desktopRoot, allFiles);
   const entrypoints = new Set([...ENTRYPOINTS, ...viteEntrypoints(desktopRoot)]);
   const problems: string[] = [];
 
@@ -231,7 +272,8 @@ export function unusedAddedExports(
   if (!targets.length) return [];
 
   const allFiles = walkCode(desktopRoot);
-  const { importedNames } = buildImportGraph(desktopRoot, allFiles);
+  const wantedTargets = new Set(targets.map((rel) => join(desktopRoot, rel)));
+  const { importedNames } = buildImportGraph(desktopRoot, allFiles, wantedTargets);
   const problems: string[] = [];
 
   for (const rel of targets) {
