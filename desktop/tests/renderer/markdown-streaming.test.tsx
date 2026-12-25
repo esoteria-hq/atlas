@@ -65,6 +65,8 @@ const CASES: Record<string, string> = {
     "a\n\n    one\n\n    two\n\n\n    three\n\nb\n\n- c\n\n      in c\n\n  d\n\n e\n",
   "lists right after indented code":
     "    a\n\n- \n\n    b\n\n2. c\n\n- d\n\n      e\n\n* \n\nf\n\n+ \n\n    g\n1. \n\nh\n",
+  "emoji and a byte-order mark":
+    "\u{1F600} a\n\n\u{1F469}\u200D\u{1F4BB} b\n\n\uFEFF```\nc\n\n- d\n\n\uFEFF- e\n\nf\n",
   "right-to-left words":
     "# \u0645\u0631\u062d\u0628\u0627\n\n- \u0623\u0647\u0644\u0627\n\n1. \u05e9\u05dc\u05d5\u05dd\n\n\u05e9\u05dc\u05d5\u05dd **\u05e2\u05d5\u05dc\u05dd**\n",
   "blank starts and spaces for blank lines":
@@ -95,25 +97,36 @@ describe("a streaming reply's blocks", () => {
     }
   });
 
-  it("are drawn once: words already written keep their place and aren't read again", () => {
+  it("are drawn once while the words after them stream", () => {
     const follow = vi.fn(() => null);
-    const page = (text: string) => <Markdown text={text} follow={follow} streaming />;
-    const { rerender } = render(page("See [the plan](https://a.example).\n\nN"));
-    const first = screen.getByText("the plan");
-    const next = screen.getByText("N");
-    follow.mockClear();
-    for (const more of ["Ne", "Next", "Next words\n\n- a", "Next words\n\n- a\n- b\n\nEnd"]) {
-      rerender(page(`See [the plan](https://a.example).\n\n${more}`));
-    }
-    rerender(
-      <Markdown
-        text={"See [the plan](https://a.example).\n\nNext words\n\n- a\n- b\n\nEnd."}
-        follow={follow}
-      />,
+    const page = (more: string) => (
+      <Markdown text={`See [the plan](https://a.example).\n\n${more}`} follow={follow} streaming />
     );
+    const { rerender } = render(page("Next words\n\n"));
+    follow.mockClear();
+    for (const more of ["", "- a", "- a\n- b\n\nEnd", "- a\n- b\n\nEnd\n\nMore"]) {
+      rerender(page(`Next words\n\n${more}`));
+    }
     expect(follow).not.toHaveBeenCalled();
-    expect(screen.getByText("the plan")).toBe(first);
-    expect(screen.getByText("Next words")).toBe(next);
+  });
+
+  it("keep their place on the page to the end, a late definition and the finish included", () => {
+    const text = "One.\n\n- a\n- b\n\n```\ncode\n```\n\nSee [the plan].\n\n| A |\n| - |\n| 1 |\n\n";
+    const { container, rerender } = render(<Markdown text={text} streaming />);
+    const before = [...(container.firstElementChild?.children ?? [])];
+    expect(before).toHaveLength(5);
+    const kept = () => [...(container.firstElementChild?.children ?? [])].slice(0, 5);
+    for (const more of [
+      "Next.\n\n",
+      "Next.\n\nLast\n\n",
+      "Next.\n\nLast\n\n[the plan]: https://a.example\n",
+    ]) {
+      rerender(<Markdown text={text + more} streaming />);
+      kept().forEach((node, index) => expect(node).toBe(before[index]));
+    }
+    expect(screen.getByRole("link", { name: "the plan" })).toBeInTheDocument();
+    rerender(<Markdown text={`${text}Next.\n\nLast\n\n[the plan]: https://a.example\n`} />);
+    kept().forEach((node, index) => expect(node).toBe(before[index]));
   });
 
   it("start over when the words before them change", () => {

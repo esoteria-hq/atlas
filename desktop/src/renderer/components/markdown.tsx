@@ -1,13 +1,13 @@
 // Markdown Atlas wrote, as GitHub-flavoured markdown with syntax-highlighted code blocks,
 // supercharged tables, and KaTeX math: no raw HTML, no images, links open outside the app.
 import "katex/dist/katex.min.css";
-import { Fragment, memo, type ReactNode, useState } from "react";
-import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
+import { memo, type ReactNode, useState } from "react";
+import { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { parseSkillHref } from "../lib/skill-links";
 import { mathRehypePlugin, mathRemarkPlugin, prepareMathMarkdown } from "../lib/markdown-math";
 import { Icon } from "./icon";
-import { blockCutter } from "./markdown-blocks";
+import { replyDrawing } from "./markdown-blocks";
 import { MarkdownCodeBlock, MarkdownStreamingContext } from "./markdown-code";
 import { MarkdownTable } from "./markdown-table";
 
@@ -131,26 +131,27 @@ const STEPPED: Components = {
   h5: ({ children }) => <h6 data-level="5">{children}</h6>,
 };
 
-/** Memoized: a block already written is not parsed again while the ones after it stream. */
-const MarkdownBlock = memo(function MarkdownBlock({
+/** Its own component, so React's compiler keeps `components` from one update to the next: the
+ * blocks already drawn hold only while it does. */
+function Drawn({
   text,
   components,
+  streaming,
 }: {
   text: string;
   components: Components;
+  streaming: boolean;
 }) {
-  return (
-    <ReactMarkdown
-      remarkPlugins={REMARK_PLUGINS}
-      rehypePlugins={REHYPE_PLUGINS}
-      urlTransform={transformMarkdownUrl}
-      components={components}
-      skipHtml
-    >
-      {text}
-    </ReactMarkdown>
-  );
-});
+  const [draw] = useState(replyDrawing);
+  const options = {
+    remarkPlugins: REMARK_PLUGINS,
+    rehypePlugins: REHYPE_PLUGINS,
+    urlTransform: transformMarkdownUrl,
+    components,
+    skipHtml: true,
+  };
+  return draw(text, options, streaming);
+}
 
 /** Memoized: an earlier answer is not re-parsed while a later one streams. */
 export const Markdown = memo(function Markdown({
@@ -180,7 +181,6 @@ export const Markdown = memo(function Markdown({
   /** True while this markdown is actively receiving streamed deltas. */
   streaming?: boolean | undefined;
 }) {
-  const [blocksOf] = useState(blockCutter);
   const base = inner ? { ...COMPONENTS, ...STEPPED } : COMPONENTS;
   const components: Components =
     follow || linkTitle || onOpenSkill
@@ -219,12 +219,7 @@ export const Markdown = memo(function Markdown({
   return (
     <div className={variant === "document" ? "markdown markdown-document" : "markdown"}>
       <MarkdownStreamingContext value={streaming}>
-        {blocksOf(prepareMathMarkdown(text), streaming).map((block, index) => (
-          <Fragment key={index}>
-            {index > 0 && "\n"}
-            <MarkdownBlock text={block} components={components} />
-          </Fragment>
-        ))}
+        <Drawn text={prepareMathMarkdown(text)} components={components} streaming={streaming} />
       </MarkdownStreamingContext>
     </div>
   );
