@@ -3,6 +3,7 @@ plain text, each of the user's unsent drafts in it saying so."""
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import date, datetime, tzinfo
 from email.utils import getaddresses
 from typing import Any
@@ -26,6 +27,7 @@ from atlas.tools.arguments import count, text
 from atlas.tools.connected import reach_from, reachable_from
 from atlas.tools.registry import (
     Account,
+    InARun,
     JsonObject,
     Step,
     ToolContext,
@@ -94,6 +96,11 @@ async def email_search(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(result, ensure_ascii=False)
 
 
+# Gmail allows a user 6,000 quota units a minute and charges 120 for a whole thread
+# (https://developers.google.com/workspace/gmail/api/reference/quota): this many take a third.
+_SIDE_BY_SIDE_A_MINUTE = 16
+
+
 async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
     thread_id = text(args, "thread_id")
     if thread_id is None:
@@ -102,6 +109,8 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
         reach = reach_from(context, text(args, "account"), "mail")
         if not reach.allows("mail"):
             return tool_error(not_allowed([reach], "mail"))
+        reach = replace(reach, turn=context.run_state.turn)
+        await reach.beside_others(a_minute=_SIDE_BY_SIDE_A_MINUTE)
         thread = await mail.read_thread(reach, thread_id)
     except (NotConnected, ProviderError) as error:
         return tool_error(str(error))
@@ -150,6 +159,16 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
         whole = "\n\n---\n\n".join(_whole(message, reach.account, zone) for message in messages)
         result |= saved_whole(context, f"email {thread.subject} {thread.thread_id}", whole)
     return json.dumps({**result, "message": note}, ensure_ascii=False)
+
+
+def _of_a_gmail_that_answers(args: JsonObject, context: ToolContext) -> bool:
+    """Gmail threads are read side by side until Gmail is busy. Outlook's never: Microsoft allows an
+    app four requests at once per mailbox, and reading one Outlook thread sends one per message."""
+    try:
+        reach = reach_from(context, text(args, "account"), "mail")
+    except NotConnected:
+        return False
+    return reach.connection.provider == "google" and not reach.busy_lately
 
 
 async def _search(
@@ -330,5 +349,6 @@ register(
     needs=Account("mail"),
     namespace="email",
     step=("read", "an email thread"),
+    in_a_run=InARun(side_by_side=_of_a_gmail_that_answers),
     row=("Read email", "reads"),
 )
