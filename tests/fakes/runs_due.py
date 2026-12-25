@@ -48,6 +48,7 @@ class _Engine:
         self.ended = 0
         self.now = 0.0
         self.owner: str | None = None
+        self.looks_ended = 0
         self.reads_started: Counter[str] = Counter()
         self.reads_ended: Counter[str] = Counter()
         self.brought: Counter[str] = Counter()
@@ -55,9 +56,10 @@ class _Engine:
         self._wakes: list[Any] = []
         self._want_target = 0
         self._changed = threading.Condition()
-        take_up, run_passes, read, heartbeat, prepare = (
+        take_up, run_passes, look, read, heartbeat, prepare = (
             task_recovery.TaskRecovery.take_up_ready,
             engine_work.run_passes,
+            command_notices.CommandFollower.look,
             command_notices.CommandFollower.read,
             tasks.heartbeat,
             task_recovery._prepare_monitor,  # pyright: ignore[reportPrivateUsage] - the one step that prepares a task
@@ -90,6 +92,12 @@ class _Engine:
                         self._wakes.remove(wake)
                     self._changed.notify_all()
 
+        async def looking(*args: Any, **options: Any) -> None:
+            await look(*args, **options)
+            with self._changed:
+                self.looks_ended += 1
+                self._changed.notify_all()
+
         async def reading(
             follower: command_notices.CommandFollower,
             followed: background_commands.Followed,
@@ -117,6 +125,7 @@ class _Engine:
         monkeypatch.setattr(task_recovery.TaskRecovery, "take_up_ready", counted)
         monkeypatch.setattr(tasks, "heartbeat", renewed)
         monkeypatch.setattr(engine_work, "run_passes", looping)
+        monkeypatch.setattr(command_notices.CommandFollower, "look", looking)
         monkeypatch.setattr(command_notices.CommandFollower, "read", reading)
         monkeypatch.setattr(task_recovery, "_prepare_monitor", preparing)
         self._count_bringing(monkeypatch)
