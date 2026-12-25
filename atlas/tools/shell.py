@@ -21,7 +21,7 @@ from atlas.integrations.cloud_computer import (
     cloud_computer_configured,
 )
 from atlas.integrations.cloud_computer_answers import Unreachable
-from atlas.integrations.cloud_computer_turns import ASK_AGAIN_AFTER
+from atlas.integrations.cloud_computer_turns import waits_between_looks
 from atlas.store import background_commands
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.arguments import flag, text
@@ -110,6 +110,7 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
             answer = await _start(command, ceiling, identity, watch, context)
         except NoAnswer:
             answer = await _start(command, ceiling, identity, watch, context)
+        waits = waits_between_looks()
         while answer.get("status") == "running":
             # real clock: the time limit the model set on a command
             left = deadline - time.monotonic()
@@ -117,7 +118,7 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
                 return await _moved_to_background(
                     command, ceiling, identity, watch, block_ms, context
                 )
-            await asyncio.sleep(min(ASK_AGAIN_AFTER, left))  # noqa: TID251 - polls a running command until its time limit
+            await asyncio.sleep(min(next(waits), left))  # noqa: TID251 - polls a running command until its time limit
             try:
                 answer = await ask_whole_cloud_computer(
                     context, lambda computer, asker: computer.command_status(identity, asker)

@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
+from itertools import accumulate
 
 import pytest
 
@@ -146,6 +147,23 @@ def test_shell_caps_blocking_wait_at_240s_and_moves_command_to_background_withou
         (result["shell_id"],),
     ).fetchall()
     assert followed == [("python3 train.py",)]
+
+
+def test_shell_looks_soon_for_a_quick_command_and_every_half_second_for_a_long_one(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeCloudComputer()
+    fake.background_command("make test", output="running\n")
+    sleeps = _patch_shell_clock(monkeypatch)
+
+    asyncio.run(
+        shell_tools.shell(
+            {"command": "make test", "block_until_ms": 3_000}, _task_context(database, fake)
+        )
+    )
+
+    looked_at = [round(at, 2) for at in accumulate(sleeps)]
+    assert looked_at == [0.02, 0.06, 0.14, 0.3, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
 
 
 def test_shell_without_task_caps_foreground_wait_at_240s(database: sqlite3.Connection) -> None:

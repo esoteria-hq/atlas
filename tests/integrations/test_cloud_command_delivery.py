@@ -68,6 +68,44 @@ async def test_brief_service_loss_keeps_reading_the_same_managed_command_receipt
     assert polls == 3
 
 
+@pytest.mark.parametrize(
+    ("ends_at", "told_at"), [(0.015, 0.02), (0.1, 0.14), (0.4, 0.5), (0.9, 1.0), (7.2, 7.5)]
+)
+@pytest.mark.parametrize("receipts", [200, 503])
+async def test_a_commands_end_is_looked_for_soon_then_every_half_second(
+    ends_at: float, told_at: float, receipts: int
+) -> None:
+    now = 0.0
+    looked: list[float] = []
+
+    def server(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/terminal/start":
+            return httpx.Response(200, json={"status": "running"})
+        looked.append(now)
+        if now < ends_at:
+            return httpx.Response(receipts, json={"status": "running"})
+        return httpx.Response(200, json={"status": "completed", "exit_code": 0, "output": "hi"})
+
+    async def wait(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    computer = CloudComputer(
+        "http://cloud.test",
+        "test-key",
+        transport=httpx.MockTransport(server),
+        wait=wait,
+        clock=lambda: now,
+    )
+    try:
+        result = await computer.run("echo hi", 60, Asker("chat", "chat"), "quick")
+    finally:
+        await computer.aclose()
+    assert result.output == "hi"
+    assert now == pytest.approx(told_at)
+    assert len(looked) <= 5 + told_at / 0.5
+
+
 @pytest.mark.parametrize("refusal", [None, 401, 403, 409])
 async def test_receipt_read_failures_keep_the_deadline_and_execution_refusals(
     refusal: int | None,
