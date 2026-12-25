@@ -147,8 +147,8 @@ def test_a_card_is_reworded_only_when_something_it_says_changed(
         if isinstance(marked_since, str):
             database.execute(marked_since)
         else:
-            changed = {"reason": says["text"], "fix": "connect", "connector": "google"}
-            stuck_cards.mark(database, card, now=150.0, **(changed | marked_since))
+            marks = {"reason": says["text"], "fix": says["fix"], "connector": says["connector"]}
+            stuck_cards.mark(database, card, now=150.0, **{**marks, **marked_since})
         watched_stuck_cards.reword(database, card, now=200.0, **says)
         assert row() == (*first[:6], 200.0, first[7])
 
