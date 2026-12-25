@@ -25,7 +25,7 @@ MOST = 4
 AS_ASKED = re.compile(
     r"-n.*|--(numprocesses|dist|maxprocesses|shard|record-durations|pdb|trace|capture=no"
     r"|collect-only|co|lf|last-failed|sw|stepwise|fixtures|help|version)(=.*)?"
-    r"|-[qvxl]*s|-[kmph].*|.*::.*"
+    r"|-[qvxl]*s|-[kmh].*|(-p)?no:xdist|.*::.*"
 )
 
 
