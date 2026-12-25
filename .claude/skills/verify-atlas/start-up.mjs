@@ -63,13 +63,32 @@ function listRead(desktop, dir, into) {
   return into;
 }
 
+const IMPORTED = /["'`(]((?:\.\.\/)+[^"'`()\s]+)["'`)]/g;
+const CODE = /\.(?:[cm]?[jt]sx?|css|html)$/;
+
+/** The engine's and cloud computer's files that the desktop's code at `paths` imports, by a path
+ * out of `desktop/`. */
+function importedOutside(desktop, paths) {
+  const outside = new Set();
+  for (const path of paths.filter((each) => CODE.test(each)))
+    for (const [, named] of readFileSync(join(desktop, path), "utf8").matchAll(IMPORTED)) {
+      const file = relative(desktop, resolve(desktop, dirname(path), named));
+      if (file.startsWith("..") && statSync(join(desktop, file), { throwIfNoEntry: false })?.isFile())
+        outside.add(file);
+    }
+  return [...outside].sort();
+}
+
 /** Every file the build reads, by path, size and time, as one digest: a file added, edited or
  * deleted changes it, whatever the clock that stamped it (the Mac's files against the container's
  * clock, which can run ahead). */
 export function readFingerprint(desktop) {
-  return createHash("sha256")
-    .update(listRead(desktop, "", []).sort().join("\n"))
-    .digest("hex");
+  const read = listRead(desktop, "", []).sort();
+  for (const path of importedOutside(desktop, read.map((line) => line.split("\t")[0]))) {
+    const { size, mtimeMs } = statSync(join(desktop, path));
+    read.push(`${path}\t${size}\t${mtimeMs}`);
+  }
+  return createHash("sha256").update(read.join("\n")).digest("hex");
 }
 
 /** True when `up` built `desktop/out` from exactly the files `desktop/` holds now. */
@@ -85,9 +104,6 @@ export function markDesktopBuilt(desktop, fingerprint) {
   writeFileSync(join(desktop, STAMP), JSON.stringify({ fingerprint }));
 }
 
-// The engine's and cloud computer's files the desktop's code imports, by a path out of `desktop/`.
-const IMPORTED = /["'`(]((?:\.\.\/)+[^"'`()\s]+)["'`)]/g;
-const CODE = /\.(?:[cm]?[jt]sx?|css|html)$/;
 // What the build reads from its environment (electron.vite.config.ts, brand-font.ts, Vite's own).
 const BUILD_ENV = /^(?:ATLAS_DESKTOP_VERSION|ATLAS_SATOSHI.*|(?:MAIN_|PRELOAD_|RENDERER_)?VITE_.*|NODE_ENV)$/;
 const KEPT_BUILDS = 10;
@@ -119,19 +135,9 @@ export function buildKey(desktop, env = process.env) {
   add("packages", installedVersions(desktop));
   for (const name of Object.keys(env).filter((each) => BUILD_ENV.test(each)).sort())
     add(`env ${name}`, env[name]);
-  const outside = new Set();
-  const paths = listRead(desktop, "", []).map((line) => line.split("\t")[0]);
-  for (const path of paths.sort()) {
-    const bytes = readFileSync(join(desktop, path));
-    add(path, bytes);
-    if (!CODE.test(path)) continue;
-    for (const [, named] of bytes.toString().matchAll(IMPORTED)) {
-      const file = resolve(desktop, dirname(path), named);
-      if (relative(desktop, file).startsWith("..") && existsSync(file) && statSync(file).isFile())
-        outside.add(file);
-    }
-  }
-  for (const file of [...outside].sort()) add(relative(desktop, file), readFileSync(file));
+  const paths = listRead(desktop, "", []).map((line) => line.split("\t")[0]).sort();
+  for (const path of [...paths, ...importedOutside(desktop, paths)])
+    add(path, readFileSync(join(desktop, path)));
   return digest.digest("hex");
 }
 
@@ -165,7 +171,8 @@ function filesOf(build) {
 const copied = (from, to) => spawnSync("cp", ["-R", from, to], { stdio: "ignore" }).status === 0;
 
 /** Puts the build `key` names in `desktop/out`; false when no checkout has shared it, or it didn't
- * come across whole (another `up` was removing it), and the build that follows replaces it. */
+ * come across whole (another `up` was removing it, or it lost a file), and the build that follows
+ * replaces it. */
 function takeShared(shared, key, desktop) {
   const kept = join(shared, key);
   const out = join(desktop, "out");
@@ -173,10 +180,12 @@ function takeShared(shared, key, desktop) {
     const files = readFileSync(join(kept, FILES_NAME), "utf8");
     utimesSync(kept, new Date(), new Date());
     rmSync(out, { recursive: true, force: true });
-    return copied(kept, out) && filesOf(out) === files;
+    if (copied(kept, out) && filesOf(out) === files) return true;
+    rmSync(kept, { recursive: true, force: true });
   } catch {
-    return false;
+    // None shared, or it went meanwhile.
   }
+  return false;
 }
 
 /** Keeps `desktop/out` for the other checkouts, whole or not at all, and the newest builds only.

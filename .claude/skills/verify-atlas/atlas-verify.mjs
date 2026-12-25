@@ -392,7 +392,7 @@ async function up() {
     `run ${id}: engine 127.0.0.1:${state.enginePort}, desktop DevTools ${state.cdpPort} (ready in ${Math.round((Date.now() - began) / 1000)} s)`,
   );
   if (built === "current")
-    console.log("desktop build skipped: nothing under desktop/ changed since the last one");
+    console.log("desktop build skipped: nothing it reads changed since the last one");
   if (built === "shared")
     console.log("desktop build skipped: a checkout on this computer had built the same files");
   console.log(

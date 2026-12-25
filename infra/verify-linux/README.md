@@ -30,8 +30,8 @@ else the latest run's. A feature page's `ATLAS_HOME=.verify/<run>/home <command>
 `verify exec <command>` here: run on the Mac it makes a new empty profile. Copy what the proof
 needs into the run's `evidence/` before `down`, which deletes the profile.
 
-`up` builds the desktop while the engine starts, and skips the build when nothing under
-`desktop/` changed since the last one, or when another checkout's container has built the same
+`up` builds the desktop while the engine starts, and skips the build when nothing it
+reads changed since the last one, or when another checkout's container has built the same
 files (kept in the `atlas-verify-builds-<arch>` volume, by the content of everything the build
 reads; `docker volume rm` it to build afresh); it waits for the engine and the window as long as each
 lives, up to five minutes, and prints how long it took. In the container `uv run` doesn't sync
