@@ -33,7 +33,8 @@ class PageVectors:
 
     def __init__(self, database: sqlite3.Connection) -> None:
         self._database = database
-        # The Rolodex's newest change, the model and its count of vectors when every page had one.
+        # The Rolodex's newest change, the model and its count of vectors as a look read them,
+        # finding every page with its vector.
         self._full: tuple[str | None, str, int] | None = None
         self._more = False
         self._failures = 0
@@ -55,6 +56,9 @@ class PageVectors:
             return
         embedded_at = search_embeddings.rolodex_hashes(self._database, model.id)
         waiting = await asyncio.to_thread(_waiting, embedded_at)
+        if not waiting:
+            self._full = (head, model.id, len(embedded_at))
+            return
         # real clock: how long this look has embedded
         ends = time.monotonic() + LOOK_LASTS
         for batch in _batches(waiting, _batch_size(model)):
@@ -63,13 +67,14 @@ class PageVectors:
                 self._more = True
                 return
             await self._embed(model, batch)
-        self._full = (head, model.id, self._count(model))
 
     async def _embed(self, model: EmbeddingModel, batch: Sequence[_Page]) -> None:
         began = time.monotonic()  # real clock: how long the batch took, which its rest follows
         texts = [piece for _, _, pieces in batch for piece in pieces]
         try:
             embedded = await hybrid_search.embed_batched(model, texts)
+            if embedded.shape != (len(texts), model.dimensions):
+                raise ValueError(f"{model.id} answered with vectors of another size")
         except Exception:
             self._failures += 1
             raise

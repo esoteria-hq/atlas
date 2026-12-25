@@ -5,6 +5,7 @@ import asyncio
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import closing
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -13,6 +14,7 @@ import pytest
 from atlas import config_embeddings
 from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
 from atlas.store import db, rolodex_pages, search_embeddings
+from atlas.store.rolodex_page_index import PageDocument
 from atlas.store.rolodex_pages import Change
 from atlas.tools import hybrid_search, page_vectors, rolodex_forgets
 from atlas.tools.page_vectors import PageVectors
@@ -360,3 +362,43 @@ async def test_two_searches_at_once_during_the_fill_answer_alike(
 
     assert one == two == ["people/p-03.md"]
     assert len(_saved(database)) == 30
+
+
+@pytest.mark.anyio
+async def test_vectors_dropped_while_a_look_reads_the_pages_are_made_again(
+    embedder: Embedder, database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _add(3)
+    fill = PageVectors(database)
+    await fill.look()
+    read = rolodex_pages.documents
+
+    def read_then_drop(limit: int = 500) -> list[PageDocument]:
+        found = read(limit)
+        with closing(db.connect()) as other:
+            search_embeddings.forget_all(other)
+        return found
+
+    monkeypatch.setattr(rolodex_pages, "documents", read_then_drop)
+    await fill.look()
+    monkeypatch.setattr(rolodex_pages, "documents", read)
+    assert _saved(database) == {}
+    await fill.look()
+
+    assert len(_saved(database)) == 3
+
+
+@pytest.mark.anyio
+async def test_a_model_answering_in_another_size_is_a_failure_not_tried_at_once_again(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(3)
+    embedder.model = replace(_model(), dimensions=3)
+    fill = PageVectors(database)
+
+    for wait in (5.0, 10.0):
+        with pytest.raises(ValueError, match="size"):
+            await fill.look()
+        assert fill.wait() == wait
+
+    assert _saved(database) == {}
