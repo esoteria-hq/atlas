@@ -86,7 +86,7 @@ def test_a_run_asks_the_machine_for_room_for_every_job_it_sends_beside_its_shard
     route = ci_jobs()["changes"]["steps"][-1]
 
     assert route["env"]["OTHER_JOBS"] == str(sent_the_machine(ci_jobs(), "changes"))
-    assert route["env"]["OTHER_JOBS"] == "9"
+    assert route["env"]["OTHER_JOBS"] == "12"
 
 
 def test_a_failed_where_still_runs_each_job_on_githubs_machines_never_skips_it() -> None:

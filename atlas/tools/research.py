@@ -6,6 +6,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Sequence
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -138,7 +139,7 @@ def _subscription_configured() -> bool:
     if not paths.database().is_file():
         return False
     try:
-        with connect() as database:
+        with closing(connect()) as database:
             return model_keys.subscription(database) is not None
     except (sqlite3.Error, OSError):
         return False
