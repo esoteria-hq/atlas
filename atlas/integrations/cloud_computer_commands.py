@@ -6,7 +6,7 @@ from typing import Any
 
 from atlas.integrations.cloud_computer_answers import NoAnswer, Unreachable
 from atlas.integrations.cloud_computer_http import status_without_output
-from atlas.integrations.cloud_computer_turns import ASK_AGAIN_AFTER
+from atlas.integrations.cloud_computer_turns import waits_between_looks
 from atlas.integrations.cloud_computer_types import Asker, CommandRun
 
 
@@ -56,13 +56,14 @@ async def _settled(
     clock: Callable[[], float],
 ) -> CommandRun:
     if command_id is not None:
+        waits = waits_between_looks(clock)
         while answer.get("status") == "running":
             if clock() >= deadline:
                 raise NoAnswer(
                     "The command has not settled. Read its saved receipt before continuing; "
                     "it was not restarted."
                 )
-            await wait(ASK_AGAIN_AFTER)
+            await wait(next(waits))
             try:
                 with status_without_output():
                     answer = await status(command_id, asker)
