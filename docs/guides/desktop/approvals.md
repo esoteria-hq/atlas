@@ -164,10 +164,13 @@ once, grouped Now, Today and Whenever; a chat's cards, questions and waits never
 reactive part, and what it waits on is in the chat and bold in the rail (the user, 2026-11-06), with one item open at a time
 (`app/needs/NeedsList.tsx`). Within a group, what holds Atlas up goes first, then the cards that end by noon
 tomorrow (a card's own `ends`, never a question's; the clock is the day's start, so nothing moves while the user works),
-then the most money, the soonest end and the newest (`needsOf`; why, `evals/needs-you`). A question of
+then the most money (another currency by about what it is worth, `roughDollars`), the soonest end and
+the newest (`needsOf`; why, `evals/needs-you`). A question of
 Atlas's own work may suggest one answer (`suggestionOf`, from the option's `primary` style and its
 description): the card marks it Suggested with the fact under it, and its row says both and offers it
-as its key, held for the Undo as a pick on the card is (`app/needs/asked-row.ts`). The toolbar's Send key
+as its key, held for the Undo as a pick on the card is (`app/needs/asked-row.ts`). A row's own Send is the
+card's: the version shown, after the same Undo, drawn on the row, and none while the user has edits of
+their own on it. The toolbar's Send key
 is for one card group, the first with two or more everyday drafts whose card isn't open, and says who
 it reaches, as one press decides one group. A group has one press at a time, owned by the window
 (`store/group-press.ts`): its card and the toolbar show and undo the same countdown, leaving the page

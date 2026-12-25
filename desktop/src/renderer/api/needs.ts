@@ -11,6 +11,7 @@ import type {
 import { WAIT_MEANINGS } from "../../contract/generated";
 import type { CardPart } from "../store/chat";
 import { stuckParts, useApprovals, waitingParts } from "../store/approvals";
+import { roughDollars } from "../../shared/money";
 import { useToday } from "../lib/use-now";
 import { useOutOfReachSince, useReachNow } from "../store/reach";
 import { $whyDismissed, leavingNeed } from "../store/dismiss-reasons";
@@ -306,11 +307,11 @@ export function needWorth(need: Need): CardWorth | undefined {
   return need.group ? groupWorth(need.group.map((part) => part.card)) : worthOf(need.part.card);
 }
 
-/** Numeric dollar magnitude used to sort Needs you items highest-value first within each bucket. */
+/** About how many dollars a need is worth, only to put the most money first. */
 function needDollars(need: Need): number {
   const worth = needWorth(need);
   if (!worth) return 0;
-  if (worth.other) return worth.other.amount;
+  if (worth.other) return roughDollars(worth.other.amount, worth.other.currency);
   return worth.inPlay === undefined ? worth.usd : (worth.inPlay ?? worth.usd);
 }
 

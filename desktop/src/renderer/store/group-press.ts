@@ -44,6 +44,7 @@ const SOME_WENT =
   "Some of them were already sent, so this press sent nothing more. Check the rest.";
 const UNSURE = "Some may have been sent: check them before you send again.";
 const ON_ITS_OWN = "You're sending one of them on its own, so the rest weren't sent.";
+const ALREADY_GOING = "One of them is already on its way. Send the rest once it has gone.";
 const NOTHING_SENT = "Nothing was sent.";
 /** How long a warning against sending twice stays up. */
 const UNSURE_MS = 10_000;
@@ -51,6 +52,9 @@ const UNSURE_MS = 10_000;
 /** The user has edits of their own on the card, kept in this window and not yet on it. */
 export const hasOwnEdits = (card: ApprovalCard): boolean =>
   !!draftSubmission({ id: card.id, revision: card.content_revision ?? 1 }).snapshot;
+
+/** The user's own yes on the card alone is counting down. */
+const goesAlone = (id: string) => $heard.get()[id]?.verb === "approve";
 
 const gone = (card: ApprovalCard | undefined) =>
   card?.status === "sending" || card?.status === "sent";
@@ -82,6 +86,10 @@ function end(group: string): void {
 /** Starts the press; one already under way for the group is the user's only one. */
 function start(engine: EngineClient, group: string, ask: GroupPressAsk): void {
   if ($groupPresses.get()[group]) return;
+  if (ask.decision === "approve" && ask.cards.some((card) => goesAlone(card.id))) {
+    toast(ALREADY_GOING);
+    return;
+  }
   const at = Date.now();
   const { decision, waitMs } = ask;
   const held = { engine, decision, count: ask.cards.length, at, waitMs };
@@ -101,11 +109,9 @@ function start(engine: EngineClient, group: string, ask: GroupPressAsk): void {
     end(group);
     toast(OUT_OF_REACH);
   });
-  const ids = new Set(ask.cards.map((card) => card.id));
-  const unheard = $heard.listen((heard) => {
-    // Any other answer to one of them is told as the cards are read again.
-    if (!Object.values(heard).some(({ target, verb }) => ids.has(target) && verb === "approve"))
-      return;
+  // Any other answer to one of them is told as the cards are read again.
+  const unheard = $heard.listen(() => {
+    if (!ask.cards.some((card) => goesAlone(card.id))) return;
     end(group);
     toast(ON_ITS_OWN);
   });

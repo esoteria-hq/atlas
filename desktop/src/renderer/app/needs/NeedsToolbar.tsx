@@ -14,7 +14,7 @@ import { useApprovals } from "../../store/approvals";
 import { nameOfAddress } from "../../../shared/address-name";
 import type { CardPart } from "../../store/chat";
 import { useNavigator } from "../../store/nav";
-import { pressUndoMs } from "../../store/voice";
+import { $heard, pressUndoMs } from "../../store/voice";
 import { $groupPresses, hasOwnEdits, useGroupPress } from "../../store/group-press";
 import { iconOf } from "../trail";
 
@@ -25,7 +25,11 @@ const SAFE_BATCH_KINDS = new Set(["email.send", "slack.send"]);
 /** The first card group with two or more everyday drafts to send, and those drafts: one group, as
  * one press decides one (`approval.decide_all`). The open card has its own key, and drafts of other
  * work are other decisions (docs/adr/2026-11-09-one-card-for-many-approvals.md). */
-function draftsToSend(items: readonly Need[], open: string | null): CardPart[] {
+function draftsToSend(
+  items: readonly Need[],
+  open: string | null,
+  going: Readonly<Record<string, unknown>>,
+): CardPart[] {
   for (const need of items) {
     if (need.key === open) continue;
     if (need.from !== "approval" || need.kind !== "yes" || need.heldBy || need.leaving) continue;
@@ -33,6 +37,7 @@ function draftsToSend(items: readonly Need[], open: string | null): CardPart[] {
       (part) =>
         part.card.status === "pending" &&
         !part.deciding &&
+        !going[part.card.id] &&
         SAFE_BATCH_KINDS.has(part.card.kind) &&
         !part.card.click_only &&
         !part.card.review_problem &&
@@ -130,7 +135,7 @@ export function NeedsToolbar({
   const approvals = useApprovals();
   const presses = useStore($groupPresses);
   const open = useStore($openNeedKey);
-  const drafts = draftsToSend(items, open);
+  const drafts = draftsToSend(items, open, useStore($heard));
   // A press under way keeps the toolbar's place until it ends, whatever comes first meanwhile.
   const under = items.find(
     (need) =>

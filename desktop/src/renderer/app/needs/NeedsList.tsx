@@ -36,7 +36,6 @@ import { aboutWords, CardCloses, CardStatePill, RovingCards } from "../../compon
 import type { IconName } from "../../components/icon";
 import { OpenLayer } from "../../components/open-layer";
 import { SectionLabel } from "../../components/page";
-import { UndoBar } from "../../components/say";
 import type { ApprovalCard } from "../../../contract/generated";
 import { useApprovals } from "../../store/approvals";
 import { useTeammateAttention } from "../../api/teammates";
@@ -48,7 +47,6 @@ import {
   leave,
   type MovedBy,
   onRow,
-  pressUndoMs,
   show,
   unlight,
 } from "../../store/voice";
@@ -64,6 +62,7 @@ import { ReasonPlace } from "../cards/DismissReasons";
 import { ResultCard } from "../cards/ResultCard";
 import { WorkAsks } from "../cards/WorkAsks";
 import { useAskedRow } from "./asked-row";
+import { useRowCountdown } from "./row-countdown";
 import { RowQuickActions, rowPreview } from "./RowQuickActions";
 import { HomeMore, HomeRow, HomeRows } from "../home/home-parts";
 import { after, nextFrame } from "../../lib/timers";
@@ -533,6 +532,9 @@ function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number;
   );
 }
 
+/** The need's own card, when it is one card and not a group. */
+const voiced = (need: Need) => (need.from === "approval" && !need.group ? need.part.card : null);
+
 function NeedRow({
   need,
   onOpen,
@@ -544,12 +546,11 @@ function NeedRow({
   fromOf: FromOf;
   plain?: boolean;
 }) {
-  const card = need.from === "approval" ? need.part.card : null;
-  const voiced = need.from === "approval" && !need.group ? card : null;
-  const actable = useActableOf(voiced);
+  const single = voiced(need);
+  const actable = useActableOf(single);
   useEffect(
-    () => (voiced && actable && takesVoice(voiced) ? addActable(voiced.id, actable) : undefined),
-    [voiced, actable],
+    () => (single && actable && takesVoice(single) ? addActable(single.id, actable) : undefined),
+    [single, actable],
   );
   if (need.from === "approval" && need.heldBy) return <HeldRow need={need} onOpen={onOpen} />;
   return <NeedLine need={need} onOpen={onOpen} fromOf={fromOf} plain={plain} />;
@@ -570,43 +571,44 @@ function NeedLine({
   const { title, line, detail } = needWords(need);
   const asked = useAskedRow(need);
   const { question, suggestion } = asked;
-  const { held, said, undo } = asked.held;
-  const answering = held ?? said;
+  const answering = asked.held.held ?? asked.held.said;
+  const countdown = useRowCountdown(need, asked.held);
+  const refused = need.from === "approval" && !need.group ? need.part.problem : null;
   const w = needWorth(need);
   const stopped = need.when === "now";
   const from = fromWords(need, fromOf);
   const oneLine = stopped && need.kind === "unblock";
-  const second = answering
-    ? `Your answer: ${answering.words}`
-    : suggestion
-      ? `Suggested: ${suggestion.option} · ${suggestion.why}`
-      : oneLine
-        ? from && !String(question ?? title).includes(from)
-          ? from
-          : ""
-        : [need.kind === "yes" ? null : KIND_WORDS[need.kind], line || from]
-            .filter(Boolean)
-            .join(" · ");
+  const second = refused
+    ? refused
+    : answering
+      ? `Your answer: ${answering.words}`
+      : suggestion
+        ? `Suggested: ${suggestion.option} · ${suggestion.why}`
+        : oneLine
+          ? from && !String(question ?? title).includes(from)
+            ? from
+            : ""
+          : [need.kind === "yes" ? null : KIND_WORDS[need.kind], line || from]
+              .filter(Boolean)
+              .join(" · ");
   const preview = !plain && !detail && !second ? rowPreview(need) : undefined;
   return (
     <HomeRow
       icon={card ? ICON[card.kind] : workNeedIcon(need)}
       title={question ?? title}
-      line={detail ?? (plain && !answering ? undefined : second || preview || undefined)}
+      line={refused ?? detail ?? (plain && !answering ? undefined : second || preview || undefined)}
       end={<NeedTag need={need} fromOf={fromOf} />}
-      after={
-        held ? (
-          <UndoBar said={null} doing="Answering" at={held.at} wait={pressUndoMs()} onUndo={undo} />
-        ) : undefined
-      }
+      after={countdown ?? undefined}
       afterRoom="pr-56"
       hoverActions={
-        !plain && !answering ? <RowQuickActions need={need} asked={asked} /> : undefined
+        !plain && !answering && !countdown ? (
+          <RowQuickActions need={need} asked={asked} />
+        ) : undefined
       }
       label={`${question ?? title}, ${KIND_WORDS[need.kind].toLowerCase()}`}
       description={[
         stopped ? "Atlas is stopped on this" : null,
-        answering || suggestion ? second : null,
+        refused || answering || suggestion ? second : null,
         detail,
         plain ? line || from || null : oneLine ? line || null : null,
         w ? `${w.book === "grow" ? "Grow" : "Save"} ${figure(w)}` : null,

@@ -42,6 +42,12 @@ missing.
   sending one of them on its own, and the toast says which happened. The engine still checks each card as it goes and names any it leaves. When no answer
   comes back, the toast says some may have been sent, never that nothing was.
 
+- **A row's Send is its card's Send.** It went at once, with no Undo, and always as version 1, so a
+  draft revised since was refused. It now sends the version shown after the same Undo, or says why it
+  didn't.
+- **Money in another currency is ranked by about what it is worth**, from a table kept by hand and used
+  for order alone; 10,000 yen used to come before $900.
+
 An answer still settles only what was asked. No action that needed a card goes without one.
 
 ## Considered options

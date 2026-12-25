@@ -117,6 +117,24 @@ describe("the one list", () => {
     ).toEqual(["ends-today", "ends-tomorrow-morning", "rich", "ends-tomorrow-afternoon"]);
   });
 
+  it("puts the most money first across currencies, by about what each is worth", () => {
+    const inYen = worth(1_000_000);
+    const inEuros = worth(5_000_000);
+    const unknown = worth(900_000_000);
+    if (unknown.value) unknown.value.currency = "XTS";
+    if (inYen.value) inYen.value.currency = "JPY";
+    if (inEuros.value) inEuros.value.currency = "EUR";
+    expect(
+      orderOf([
+        draft("10,000 yen", 1, inYen),
+        draft("$900", 2, worth(90_000)),
+        draft("50,000 euros", 3, inEuros),
+        draft("$51,000", 4, worth(5_100_000)),
+        draft("a currency Atlas can't place", 5, unknown),
+      ]),
+    ).toEqual(["50,000 euros", "$51,000", "$900", "10,000 yen", "a currency Atlas can't place"]);
+  });
+
   it("with no money between them, the soonest end goes first, then the newest", () => {
     expect(
       orderOf([
