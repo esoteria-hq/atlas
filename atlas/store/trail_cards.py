@@ -22,11 +22,13 @@ from atlas.store.trail import (
     Placed,
     Sent,
     Undo,
+    among,
     atlas_tasks,
     link_of_session,
     links,
     root_sessions,
     routine_tasks,
+    tasks_and_above,
 )
 
 CARD = "card:"
@@ -46,7 +48,7 @@ def placed_cards(database: sqlite3.Connection) -> list[Placed]:
 def decided_cards(database: sqlite3.Connection, only: Collection[str] | None = None) -> list[Entry]:
     """Each card that was sent, failed or may have gone, as of when it was decided; just the cards
     of `only` when given."""
-    among = "" if only is None else " AND a.id IN (SELECT value FROM json_each(?))"
+    these = "" if only is None else " AND a.id IN (SELECT value FROM json_each(?))"
     rows = database.execute(
         "SELECT a.id, a.session_id, a.kind, a.payload, a.summary, a.status, a.problem,"
         " COALESCE(a.decided_at, a.created_at), s.source,"
@@ -57,19 +59,30 @@ def decided_cards(database: sqlite3.Connection, only: Collection[str] | None = N
         f" {sends_not_made_again.times('a.id')}, a.outcome, a.area"
         " FROM approvals a JOIN sessions s ON s.id = a.session_id"
         " LEFT JOIN requested_actions r ON r.action_id = a.id"
-        f" WHERE {month_worth.DECIDED}{among}",
-        (*month_worth.DECIDED_PARAMS, *(() if only is None else (json.dumps(list(only)),))),
+        f" WHERE {month_worth.DECIDED}{these}",
+        (*month_worth.DECIDED_PARAMS, *(() if only is None else (among(only),))),
     ).fetchall()
     if not rows:
         return []
-    routines = routine_tasks(database)
-    own = atlas_tasks(database)
-    roots = root_sessions(database)
+    their = "+session_id IN (SELECT value FROM json_each(?))"
+    in_sessions = database.execute(
+        f"SELECT id, session_id FROM tasks{'' if only is None else f' WHERE {their}'}",
+        () if only is None else (among({str(row[1]) for row in rows}),),
+    ).fetchall()
+    tasks = (
+        None
+        if only is None
+        else tasks_and_above(
+            database,
+            {str(row[9]) for row in rows if row[9]} | {str(task) for task, _ in in_sessions},
+        )
+    )
+    routines = routine_tasks(database, tasks)
+    own = atlas_tasks(database, tasks)
+    roots = root_sessions(database, tasks)
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
     by_session = {
-        str(session): routines[str(task)]
-        for task, session in database.execute("SELECT id, session_id FROM tasks")
-        if str(task) in routines
+        str(session): routines[str(task)] for task, session in in_sessions if str(task) in routines
     }
     worths = card_worth.worth_of_cards(database, [str(row[0]) for row in rows])
     pages = links(database)

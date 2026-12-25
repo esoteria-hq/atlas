@@ -147,35 +147,70 @@ def line(text: str, most: int = _LINE_CHARS) -> str:
     return first if len(first) <= most else first[: most - 1].rstrip() + "…"
 
 
-def routine_tasks(database: sqlite3.Connection) -> dict[str, tuple[str, str]]:
-    rows = database.execute(
-        "WITH RECURSIVE tree(task_id, routine_id) AS ("
-        " SELECT task_id, routine_id FROM routine_runs WHERE task_id IS NOT NULL"
-        " UNION SELECT task_id, routine_id FROM execution_cards"
-        " UNION SELECT t.id, tree.routine_id FROM tasks t JOIN tree ON t.parent_id = tree.task_id)"
-        " SELECT tree.task_id, r.id, r.name FROM tree JOIN routines r ON r.id = tree.routine_id"
-    )
-    return {str(task): (str(routine), str(name)) for task, routine, name in rows}
+def among(ids: Collection[str]) -> str:
+    return json.dumps(sorted(ids))
 
 
-def atlas_tasks(database: sqlite3.Connection) -> set[str]:
+def tasks_and_above(database: sqlite3.Connection, task_ids: Collection[str]) -> set[str]:
+    """`task_ids` and every task above them."""
     rows = database.execute(
-        "WITH RECURSIVE tree(task_id) AS ("
-        " SELECT task_id FROM execution_cards WHERE origin_kind IN ('event', 'connection', 'check',"
-        " 'follow')"
-        " UNION SELECT id FROM tasks WHERE trigger = 'round'"
-        " UNION SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.task_id)"
-        " SELECT task_id FROM tree"
+        "WITH RECURSIVE up(id) AS (SELECT value FROM json_each(?)"
+        " UNION SELECT t.parent_id FROM up CROSS JOIN tasks t ON t.id = up.id"
+        "  WHERE t.parent_id IS NOT NULL)"
+        " SELECT id FROM up",
+        (among(task_ids),),
     )
     return {str(task) for (task,) in rows}
 
 
-def root_sessions(database: sqlite3.Connection) -> dict[str, str]:
+# `only` below holds each task asked about and every task above it. The `+` keeps SQLite reading
+# the tables in the order it does without `only`, since the last routine read for a task wins.
+_ONLY = "IN (SELECT value FROM json_each(:only))"
+
+
+def routine_tasks(
+    database: sqlite3.Connection, only: Collection[str] | None = None
+) -> dict[str, tuple[str, str]]:
+    narrow = only is not None
+    rows = database.execute(
+        "WITH RECURSIVE tree(task_id, routine_id) AS ("
+        " SELECT task_id, routine_id FROM routine_runs WHERE task_id IS NOT NULL"
+        f"{f' AND +task_id {_ONLY}' if narrow else ''}"
+        " UNION SELECT task_id, routine_id FROM execution_cards"
+        f"{f' WHERE +task_id {_ONLY}' if narrow else ''}"
+        " UNION SELECT t.id, tree.routine_id FROM tasks t JOIN tree ON t.parent_id = tree.task_id"
+        f"{f' WHERE +t.id {_ONLY}' if narrow else ''})"
+        " SELECT tree.task_id, r.id, r.name FROM tree JOIN routines r ON r.id = tree.routine_id",
+        {"only": among(only)} if only is not None else {},
+    )
+    return {str(task): (str(routine), str(name)) for task, routine, name in rows}
+
+
+def atlas_tasks(database: sqlite3.Connection, only: Collection[str] | None = None) -> set[str]:
+    narrow = only is not None
+    rows = database.execute(
+        "WITH RECURSIVE tree(task_id) AS ("
+        " SELECT task_id FROM execution_cards WHERE origin_kind IN ('event', 'connection', 'check',"
+        f" 'follow'){f' AND +task_id {_ONLY}' if narrow else ''}"
+        f" UNION SELECT id FROM tasks WHERE trigger = 'round'{f' AND id {_ONLY}' if narrow else ''}"
+        " UNION SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.task_id"
+        f"{f' WHERE +t.id {_ONLY}' if narrow else ''})"
+        " SELECT task_id FROM tree",
+        {"only": among(only)} if only is not None else {},
+    )
+    return {str(task) for (task,) in rows}
+
+
+def root_sessions(
+    database: sqlite3.Connection, only: Collection[str] | None = None
+) -> dict[str, str]:
     """Each task id mapped to the session id of its highest existing ancestor task."""
     rows = {
         str(task_id): (str(parent_id) if parent_id is not None else None, str(session_id))
         for task_id, parent_id, session_id in database.execute(
             "SELECT id, parent_id, session_id FROM tasks"
+            f"{f' WHERE id {_ONLY}' if only is not None else ''}",
+            {"only": among(only)} if only is not None else {},
         )
     }
     resolved: dict[str, str] = {}
