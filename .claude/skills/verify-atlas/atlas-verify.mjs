@@ -22,7 +22,7 @@ import { parseArgs } from "node:util";
 import { HELP } from "./help.mjs";
 import { screenInput } from "./screen-input.mjs";
 import { FIXTURES, fixtureLabel, profileVaultKey, runEnvironment } from "./fixture-modes.mjs";
-import { actionTarget, clickTarget, disclose, present, sayToWindow, setField, undoAfter } from "./actions.mjs";
+import { actionTarget, actionTimeout, clickTarget, disclose, present, sayToWindow, setField, undoAfter } from "./actions.mjs";
 import { fault } from "./faults.mjs";
 import { engineCall } from "./engine-rpc.mjs";
 import { alive, relaunched, stopGroup } from "./processes.mjs";
@@ -96,9 +96,6 @@ const { values: flags, positionals } = parseArgs({
   },
 });
 const [command = "help", ...args] = positionals;
-// An action waits as long as the page may still bring its target, unless told how long.
-const actionTimeoutMs = flags.timeout === undefined ? undefined : Number(flags.timeout);
-flags.timeout ??= "15000";
 // A packaged app (`--app`, e.g. a Linux AppImage) is driven as built: nothing to build.
 if (flags.app !== undefined) flags["no-build"] = true;
 
@@ -119,6 +116,10 @@ const fail = (message) => {
   console.error(`atlas-verify: ${message}`);
   process.exit(1);
 };
+
+// An action waits as long as the page may still bring its target, unless told how long.
+const actionTimeoutMs = actionTimeout(flags.timeout, fail);
+flags.timeout ??= "15000";
 
 // --- the run's state ------------------------------------------------------------------------
 
@@ -256,7 +257,7 @@ const target = (page, role, name) =>
 /** The target of an action, once the page has it. */
 async function presentTarget(page, role, name) {
   const found = target(page, role, name);
-  await present(page, found, { role, name, timeoutMs: actionTimeoutMs, fail });
+  await present(page, found, { role, name, flags, timeoutMs: actionTimeoutMs, fail });
   return found;
 }
 

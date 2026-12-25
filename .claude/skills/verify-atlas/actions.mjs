@@ -22,6 +22,8 @@ export function actionTarget(page, role, name, flags, fail) {
 const STILL_MS = 3000;
 // While the page keeps changing, or Atlas is at work, a target may still come: Playwright's own wait.
 const LONGEST_MS = 30_000;
+// A page this new may still be waiting on the engine for what it shows, however still it looks.
+const NEW_PAGE_MS = 15_000;
 const NAMES_SHOWN = 12;
 
 /** Watches the page for what a user would see change; `still` says how long nothing has. */
@@ -40,10 +42,13 @@ async function watchPage(page) {
   let watch = await start();
   return async () => {
     try {
-      return await watch.evaluate((each) =>
-        document.querySelector('[aria-busy="true"], [aria-label*="at work"]')
-          ? 0
-          : performance.now() - each.at,
+      return await watch.evaluate(
+        (each, newFor) =>
+          performance.now() < newFor ||
+          document.querySelector('[aria-busy="true"], [aria-label*="at work"]')
+            ? 0
+            : performance.now() - each.at,
+        NEW_PAGE_MS,
       );
     } catch {
       // The page navigated or reloaded, which is a change.
@@ -53,19 +58,47 @@ async function watchPage(page) {
   };
 }
 
-/** The names the page has for `role`, from its accessibility tree, for a target it doesn't have. */
+/** The names an accessibility tree has for `role`. */
 export function namesOf(tree, role) {
-  const names = [...tree.matchAll(/^\s*- (?:'|")?([a-z]+) "((?:[^"\\]|\\.)*)"/gm)]
-    .filter(([, each]) => each === role)
-    .map(([, , name]) => name);
+  const names = [];
+  for (const line of tree.split("\n")) {
+    // A line YAML has to quote doubles its own single quotes.
+    const quoted = /^\s*- '(.*)'(?::.*)?$/.exec(line);
+    const said = quoted ? quoted[1].replaceAll("''", "'") : line.replace(/^\s*- /, "");
+    const [, each, name] = /^([a-z]+) ("(?:[^"\\]|\\.)*")/.exec(said) ?? [];
+    if (each === role) names.push(JSON.parse(name));
+  }
   return [...new Set(names)];
 }
 
+/** What a missing target's failure says is there instead: the role's names in `scope` (`--in`), or
+ * on the page. Nothing when the page can't be read, as while it reloads. */
+async function namesThere(scope, role) {
+  try {
+    const names = namesOf(await scope.ariaSnapshot({ timeout: 2000 }), role);
+    if (!names.length) return `; no ${role} there has a name`;
+    const shown = names.slice(0, NAMES_SHOWN).map((each) => `"${each}"`).join(", ");
+    const more = names.length > NAMES_SHOWN ? ` and ${names.length - NAMES_SHOWN} more` : "";
+    return `; each ${role} there: ${shown}${more}`;
+  } catch {
+    return "";
+  }
+}
+
+/** `--timeout` for an action: undefined when it isn't given. */
+export function actionTimeout(given, fail) {
+  if (given === undefined) return undefined;
+  const ms = Number(given);
+  if (given.trim() === "" || !Number.isFinite(ms) || ms < 0)
+    fail(`--timeout takes milliseconds, not "${given}"`);
+  return ms;
+}
+
 /** Resolves once `found` is on the page. A target that isn't there, on a page that has stopped
- * changing, isn't coming: this fails in seconds with the names the page does have, where the
- * action itself would wait out half a minute. `timeoutMs` (`--timeout`) waits that long whatever
- * the page does. */
-export async function present(page, found, { role, name, timeoutMs, fail, stillMs = STILL_MS }) {
+ * changing, isn't coming: this fails in seconds with the names that are there, where the action
+ * itself would wait out half a minute. `timeoutMs` (`--timeout`) waits that long whatever the page
+ * does. */
+export async function present(page, found, { role, name, flags = {}, timeoutMs, fail, stillMs = STILL_MS }) {
   if ((await found.count()) > 0) return;
   const began = Date.now();
   const still = await watchPage(page);
@@ -76,13 +109,13 @@ export async function present(page, found, { role, name, timeoutMs, fail, stillM
       ? waited >= LONGEST_MS || (waited >= stillMs && (await still()) >= stillMs)
       : waited >= timeoutMs;
     if (over) {
-      const names = namesOf(await page.locator("body").ariaSnapshot(), role);
-      const shown = names.slice(0, NAMES_SHOWN).map((each) => `"${each}"`).join(", ");
-      const more = names.length > NAMES_SHOWN ? ` and ${names.length - NAMES_SHOWN} more` : "";
+      const scope = flags.in ? scopeOf(page, flags, fail) : page.locator("body");
+      const place = flags.in ? ` in ${flags.in}` : "";
+      const which = flags.nth === undefined ? "" : ` at --nth ${flags.nth}`;
+      const longer = timeoutMs === undefined ? " (--timeout <ms> waits longer)" : "";
       return fail(
-        `no ${role} "${name}" after ${Math.round(waited / 1000)} s` +
-          `${timeoutMs === undefined ? " (--timeout <ms> waits longer)" : ""}; ` +
-          (names.length ? `the page's ${role} names: ${shown}${more}` : `the page has no ${role} with a name`),
+        `no ${role} "${name}"${which}${place} after ${Math.round(waited / 1000)} s${longer}` +
+          (await namesThere(scope, role)),
       );
     }
     await page.waitForTimeout(100);
