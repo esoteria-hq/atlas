@@ -34,6 +34,7 @@ from atlas.tools.toolsets import TOOLSETS
 from tests.api.loop_passes import engine_acted
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.side_calls import is_side_call
 from tests.waits import until
 
 
@@ -94,7 +95,8 @@ def _matching_requests(fake_openai: FakeOpenAI, *needles: str) -> list[str]:
 
 
 def _has_text(needle: str) -> Callable[[dict[str, Any]], bool]:
-    return lambda request: needle in _request_text(request)
+    """Matches a run's request, never the chat's title request, which carries the same words."""
+    return lambda request: not is_side_call(request) and needle in _request_text(request)
 
 
 def _wait_for_history(rpc: Rpc, session_id: str, needle: str) -> None:
@@ -386,6 +388,7 @@ def test_atlas_code_repos_and_stop_idle_session(
     )
     rpc.call("session.resume", {"session_id": primary["session_id"]})
     rpc.submit(primary["session_id"], "List repos and stop the session.")
+    _wait_for_history(rpc, primary["session_id"], "Listed repos and checked stop.")
 
     repos_out = _tool_output(fake_openai, "call-repos-list")
     assert any(r["path"] == str(repo.resolve()) for r in repos_out["repositories"])

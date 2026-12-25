@@ -15,6 +15,7 @@ from selected_tests import (
     GIT_LISTS,
     KNOWN_DYNAMIC,
     READ_AS_TEXT,
+    READ_BY_FILENAME,
     RERUN_EVERYTHING,
     SHARDS,
     TOOLING,
@@ -536,8 +537,16 @@ def test_the_outputs_run_the_engines_tests_only_when_a_shard_is_planned(
     assert json.loads(written["python-tests-shards"]) == []
 
 
-def test_every_dynamic_import_the_graph_cant_resolve_is_known_and_says_how_it_is_covered() -> None:
-    found = dynamic_imports(Graph.build(ROOT))
+@pytest.fixture(scope="module")
+def repo_graph() -> Graph:
+    """Build the real repository graph once for all read-only structural checks in this module."""
+    return Graph.build(ROOT)
+
+
+def test_every_dynamic_import_the_graph_cant_resolve_is_known_and_says_how_it_is_covered(
+    repo_graph: Graph,
+) -> None:
+    found = dynamic_imports(repo_graph)
 
     assert found == set(KNOWN_DYNAMIC), (
         "A dynamic import the graph can't follow: add it to KNOWN_DYNAMIC with how its target is "
@@ -588,8 +597,8 @@ def test_the_engine_names_no_input_only_tests_read_as_text() -> None:
 CLOUD_COMPUTER_IMPORT = re.compile(r"^\s*(?:from|import) cloud_computer\b", re.MULTILINE)
 
 
-def test_no_engine_test_loads_the_cloud_computers_own_code() -> None:
-    graph = Graph.build(ROOT)
+def test_no_engine_test_loads_the_cloud_computers_own_code(repo_graph: Graph) -> None:
+    graph = repo_graph
     importing = {
         path
         for path, facts in graph.facts.items()
@@ -617,6 +626,36 @@ def test_every_path_on_the_rerun_everything_list_exists() -> None:
         assert (ROOT / path.rstrip("/")).exists(), path
 
 
+def test_read_by_filename_entries_exist_and_are_never_read_by_the_engine(
+    repo_graph: Graph,
+) -> None:
+    graph = repo_graph
+    for path, why in READ_BY_FILENAME.items():
+        assert why
+        assert (ROOT / path).is_file(), path
+        filename = path.rsplit("/", 1)[-1]
+        engine_readers = [
+            module
+            for module, facts in graph.facts.items()
+            if module.startswith("atlas/") and filename in facts.segments
+        ]
+        assert not engine_readers, (path, engine_readers)
+
+
+def test_read_by_filename_selects_only_tests_that_name_or_walk_it(tmp_path: Path) -> None:
+    root = tree(
+        tmp_path,
+        ENGINE
+        | {
+            "scripts/check_changes.py": 'BUDGET = "atlas/data-modeling.json"\n',
+            "tests/scripts/test_check_changes.py": "import check_changes\n",
+            "tests/test_mentions_atlas.py": 'LABEL = "atlas"\n',
+        },
+    )
+
+    assert selected(root, "atlas/data-modeling.json") == {"tests/scripts/test_check_changes.py"}
+
+
 GIT_IN_A_FOLDER_OF_ITS_OWN = {
     "atlas/api/code_git_ops.py": "runs git inside the user's bound Atlas Code workspace",
     "atlas/tools/code_local_exec.py": "searches the user's bound Atlas Code workspace",
@@ -625,8 +664,8 @@ GIT_IN_A_FOLDER_OF_ITS_OWN = {
 }
 
 
-def test_every_file_whose_git_lists_a_folder_of_its_own_is_known() -> None:
-    graph = Graph.build(ROOT)
+def test_every_file_whose_git_lists_a_folder_of_its_own_is_known(repo_graph: Graph) -> None:
+    graph = repo_graph
     elsewhere = {
         path
         for path, facts in graph.facts.items()
@@ -662,8 +701,10 @@ def _names_a_root(text: str) -> bool:
     return "__file__" in names or any(ROOT_LIKE.search(name) for name in names)
 
 
-def test_every_file_that_lists_files_and_names_a_root_yet_walks_no_repo_folder_is_known() -> None:
-    graph = Graph.build(ROOT)
+def test_every_file_that_lists_files_and_names_a_root_yet_walks_no_repo_folder_is_known(
+    repo_graph: Graph,
+) -> None:
+    graph = repo_graph
     walking_none = {
         path
         for path, facts in graph.facts.items()
@@ -680,8 +721,8 @@ def test_every_file_that_lists_files_and_names_a_root_yet_walks_no_repo_folder_i
     )
 
 
-def test_no_code_every_test_imports_reads_every_file() -> None:
-    graph = Graph.build(ROOT)
+def test_no_code_every_test_imports_reads_every_file(repo_graph: Graph) -> None:
+    graph = repo_graph
     walkers = [path for path, facts in graph.facts.items() if "" in facts.walks]
 
     assert walkers
