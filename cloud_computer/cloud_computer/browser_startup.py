@@ -55,7 +55,7 @@ class TabPage(TargetPage):
 
     async def _ensure_session(self) -> str:
         if self._session_id is None:
-            self._session_id = self._tab.page_session(self._target_id)
+            self._session_id = await self._tab.page_session(self._target_id)
             if self._session_id is None:
                 self._tab.keep_page_session(self._target_id, await super()._ensure_session())
         return await super()._ensure_session()
@@ -190,12 +190,18 @@ class ReadySession(BrowserSession):
         page = await super().get_current_page()
         return page and TabPage(self, page._target_id)  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its target id private
 
-    def page_session(self, target_id: TargetID) -> str | None:
-        """The tab's session for page calls, while Chrome still has it attached to that tab."""
+    async def page_session(self, target_id: TargetID) -> str | None:
+        """The tab's session for page calls, while Chrome still has it attached to that tab. The
+        driver learns a tab's title only as a session attaches, so it is told here instead."""
         kept, manager = self._page_sessions.get(target_id), self.session_manager
-        if kept and manager and manager.get_target_id_from_session_id(kept) == target_id:
-            return kept
-        return None
+        if kept is None or manager is None:
+            return None
+        tab = manager.get_target(target_id)
+        if tab is None or manager.get_target_id_from_session_id(kept) != target_id:
+            return None
+        info = await self.cdp_client.send.Target.getTargetInfo(params={"targetId": target_id})
+        tab.url, tab.title = info["targetInfo"]["url"], info["targetInfo"]["title"]
+        return kept
 
     def keep_page_session(self, target_id: TargetID, session_id: str) -> None:
         self._page_sessions[target_id] = session_id
