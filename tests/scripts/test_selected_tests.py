@@ -658,6 +658,7 @@ def test_read_by_filename_selects_only_tests_that_name_or_walk_it(tmp_path: Path
 
 GIT_IN_A_FOLDER_OF_ITS_OWN = {
     "atlas/api/code_git_ops.py": "runs git inside the user's bound Atlas Code workspace",
+    "atlas/tools/code_checkpoint_index.py": "runs git inside the user's bound workspace",
     "atlas/tools/code_local_exec.py": "searches the user's bound Atlas Code workspace",
     "atlas/tools/code_script_exec.py": "runs Code Mode helpers inside the user's bound workspace",
     "tests/fakes/fake_github_git.py": "the bare repo the fake makes in a scratch folder",
