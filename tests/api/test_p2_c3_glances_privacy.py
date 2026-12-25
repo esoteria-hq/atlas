@@ -7,10 +7,13 @@ from datetime import UTC, datetime
 
 from atlas.store import db, glances
 from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 
 
-def test_glances_clear_deletes_stored_glances_and_fts_index(rpc: Rpc) -> None:
-    now = datetime(2026, 6, 15, 10, 0, tzinfo=UTC).timestamp()
+def test_glances_clear_deletes_stored_glances_and_fts_index(rpc: Rpc, clock: MovableClock) -> None:
+    # The engine's own day, so its hourly upkeep doesn't forget the glance first as an old one.
+    clock.now = datetime(2026, 6, 15, 10, 0, tzinfo=UTC)
+    now = clock.now.timestamp()
     with closing(db.connect()) as database:
         glances.keep(
             database,
