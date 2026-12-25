@@ -37,6 +37,7 @@ COPIED = (
     "scripts/user_facing_words.py",
     "scripts/workaround_comments.py",
     "scripts/test.sh",
+    "scripts/test_workers.py",
 )
 PYPROJECT = (
     '[tool.pyright]\ninclude = ["atlas", "tests"]\n\n'

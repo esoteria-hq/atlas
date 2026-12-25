@@ -11,6 +11,9 @@ How the engine's tests are laid out and run: the throwaway `ATLAS_HOME` and its 
   database itself from empty is marked `@pytest.mark.no_database`. `scripts/check` runs the
   tests in parallel, one process per core, each given its part of the files by their recorded
   times (`scripts/shard_parts.py`), so no test may rely on another's order or leftovers.
+  `scripts/test.sh` runs files whose recorded times add up to six seconds or more in up to four
+  processes (`scripts/test_workers.py`); `-n 1` keeps them in one, as `-s`, `--pdb`, `-k` and a
+  single test do.
   `tests/conftest.py` imports no engine code, so xdist's controller (`-n`, run by hand), which
   runs no test, starts its workers at once; a fixture every test sees goes in
   `tests/suite_fixtures.py`.
