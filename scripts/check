@@ -172,7 +172,7 @@ desktop_tests() {
 
 formal() {
   echo "== formal models: TLC and Lean pass each, and each catches its breaks"
-  python3 scripts/formal.py check
+  python3 scripts/formal.py check ${shard:+"$shard"}
 }
 
 changed() {

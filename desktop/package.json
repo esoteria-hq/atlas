@@ -16,7 +16,7 @@
     "builds": "node scripts/checks.mjs builds",
     "test": "node scripts/test.mjs",
     "test:tear": "tear test tests/shared/*.tear.ts",
-    "package": "bun run build && node ../scripts/package-desktop.mjs",
+    "package": "node ../scripts/package-desktop.mjs --with-build",
     "preview": "vite --config preview/vite.config.ts",
     "preview:build": "vite build --config preview/vite.config.ts --logLevel warn",
     "web:build": "vite build --config web/vite.config.ts --logLevel warn",

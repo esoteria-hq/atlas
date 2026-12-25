@@ -716,6 +716,50 @@ def default_jobs(available: int, explicit: int | None) -> int:
     return min(available, LOCAL_MAX_JOBS)
 
 
+# Known heavy TLA+ models get dedicated weight so sharding isolates them from other TLC runs.
+SHARD_WEIGHTS: dict[str, int] = {
+    "card_group_press": 300,
+    "wake_ups": 200,
+}
+
+
+def shard_models(folders: list[Path], shard: str) -> list[Path]:
+    """The models assigned to shard `i/n`: keeps Lean isolated in shard `n` when both model kinds
+    exist so TLA+ shards never download Lean, and balances TLA+ models by weight across 1..n-1."""
+    raw_index, sep, raw_count = shard.partition("/")
+    if not sep or not raw_index.isdecimal() or not raw_count.isdecimal():
+        raise ValueError(f"invalid shard {shard!r}: expected i/n")
+    index, count = int(raw_index), int(raw_count)
+    if index < 1 or count < 1 or index > count:
+        raise ValueError(f"invalid shard {shard!r}: expected 1 <= i <= n")
+    if count == 1:
+        return list(folders)
+    tla = [folder for folder in folders if model_file(folder).suffix == ".tla"]
+    lean = [folder for folder in folders if model_file(folder).suffix == ".lean"]
+    if tla and lean:
+        if index == count:
+            return lean
+        return _pack_models(tla, count - 1)[index - 1]
+    return _pack_models(folders, count)[index - 1]
+
+
+def _pack_models(folders: list[Path], count: int) -> list[list[Path]]:
+    buckets: list[list[Path]] = [[] for _ in range(count)]
+    totals = [0] * count
+    weighted = sorted(
+        folders,
+        key=lambda folder: (
+            -SHARD_WEIGHTS.get(folder.name, max(1, len(breaks(folder)))),
+            folder.name,
+        ),
+    )
+    for folder in weighted:
+        lightest = totals.index(min(totals))
+        buckets[lightest].append(folder)
+        totals[lightest] += SHARD_WEIGHTS.get(folder.name, max(1, len(breaks(folder))))
+    return buckets
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Atlas's formal models (formal/).")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -726,6 +770,11 @@ def main() -> int:
         type=int,
         default=None,
         help="maximum checks in parallel (default: CI slot cores, or 4 locally)",
+    )
+    check.add_argument(
+        "--shard",
+        default=None,
+        help="run only the i-th of n shards (i/n)",
     )
     check.add_argument("models", nargs="*")
     covers = commands.add_parser("covers")
@@ -740,6 +789,13 @@ def main() -> int:
     folders = [MODELS / name for name in args.models] or sorted(
         {model.parent for pattern in ("*/*.tla", "*/*.lean") for model in MODELS.glob(pattern)}
     )
+    if args.shard is not None:
+        try:
+            folders = shard_models(folders, args.shard)
+        except ValueError as error:
+            parser.error(str(error))
+    if not folders:
+        return 0
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be positive")
     affinity = getattr(os, "sched_getaffinity", None)

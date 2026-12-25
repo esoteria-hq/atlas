@@ -52,10 +52,11 @@ concurrency:
 jobs:
   engine:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    name: engine (${{ matrix.runner }}, ${{ matrix.shard }}/${{ matrix.shards }})
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "windows-11-arm"]') }}
+        include: ${{ fromJSON(inputs.install_only && '[{"runner":"windows-latest","shard":1,"shards":1},{"runner":"windows-11-arm","shard":1,"shards":1}]' || (github.event_name == 'pull_request' && '[{"runner":"windows-latest","shard":1,"shards":4},{"runner":"windows-latest","shard":2,"shards":4},{"runner":"windows-latest","shard":3,"shards":4},{"runner":"windows-latest","shard":4,"shards":4}]' || '[{"runner":"windows-latest","shard":1,"shards":4},{"runner":"windows-latest","shard":2,"shards":4},{"runner":"windows-latest","shard":3,"shards":4},{"runner":"windows-latest","shard":4,"shards":4},{"runner":"windows-11-arm","shard":1,"shards":4},{"runner":"windows-11-arm","shard":2,"shards":4},{"runner":"windows-11-arm","shard":3,"shards":4},{"runner":"windows-11-arm","shard":4,"shards":4}]')) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.runner == 'windows-11-arm' && 50 || 30 }}
     env:
@@ -89,6 +90,7 @@ jobs:
           "the engine's Python is built for $built, on a $env:PROCESSOR_ARCHITECTURE runner"
           if ($built -ne "win-amd64") { throw "the engine's Python is built for $built, not x64" }
       - name: atlas serve answers /health
+        if: ${{ matrix.shard == 1 }}
         run: |
           $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "atlas-home"
           "windows-ci" | .venv\Scripts\atlas.exe token set
@@ -127,8 +129,8 @@ jobs:
       # under AppData, where the engine reads nothing, so the tests make their homes elsewhere.
       - name: engine tests that hold on Windows
         if: ${{ !inputs.install_only }}
-        run: >
-          uv run pytest -n logical --dist worksteal -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
+        run: |
+          $targets = (@'
           tests/test_file_locks.py
           tests/test_no_follow.py
           tests/test_key_file.py
@@ -182,20 +184,24 @@ jobs:
           tests/api/test_engine_device.py
           tests/tools/test_own_work_engine_folders.py
           tests/tools/test_video_parts.py
-          --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes
-          --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason
-          --deselect tests/devices/test_local_folders.py::test_the_mounted_documents_are_where_atlas_documents_names_them
-          --deselect "tests/api/test_engine_files.py::test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed[mounted]"
-          --deselect tests/api/test_engine_files.py::test_files_read_refuses_a_file_that_changed_while_it_was_read
+          '@ -split '\s+' | Where-Object { $_ })
+          $selected = @(uv run python -c "import sys; from pathlib import Path; sys.path.insert(0, 'scripts'); from shard_parts import deal, recorded; i, n = map(int, sys.argv[1].split('/')); files = sorted(p.as_posix() for t in sys.argv[2:] for p in (Path(t).rglob('test_*.py') if Path(t).is_dir() else [Path(t)])); print(chr(10).join(sorted(deal(files, recorded(), n)[i - 1])))" "${{ matrix.shard }}/${{ matrix.shards }}" @targets)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run pytest -n logical --dist worksteal -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest" @selected `
+            --deselect tests/integrations/test_file_text.py::test_a_page_renders_as_a_jpeg_whose_long_side_is_what_the_model_takes `
+            --deselect tests/integrations/test_file_text.py::test_a_page_the_pdf_doesnt_have_is_refused_with_a_reason `
+            --deselect tests/devices/test_local_folders.py::test_the_mounted_documents_are_where_atlas_documents_names_them `
+            --deselect "tests/api/test_engine_files.py::test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed[mounted]" `
+            --deselect tests/api/test_engine_files.py::test_files_read_refuses_a_file_that_changed_while_it_was_read
       - name: cloud-computer tests that hold on Windows
-        if: ${{ !inputs.install_only }}
+        if: ${{ !inputs.install_only && matrix.shard == 1 }}
         run: |
           uv sync --project cloud_computer --locked
           uv run --project cloud_computer pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest-cc" cloud_computer/tests/test_windows_compat.py
       # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
       # only when run by hand, each night or by the release, whether or not the tests passed.
       - name: install.ps1 installs Atlas for real, then removes it
-        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+        if: ${{ !cancelled() && matrix.shard == 1 && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
         run: |
           $env:ATLAS_HOME = Join-Path $env:RUNNER_TEMP "installed-home"
           $dir = "$env:LOCALAPPDATA\atlas"

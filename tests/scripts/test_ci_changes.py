@@ -429,13 +429,31 @@ def test_a_merge_candidate_runs_every_job_and_the_suites_its_change_touches(
     main()
 
     found = outputs(tmp_path / "out")
-    assert all(found[job] == "true" for job in JOBS)
+    assert all(found[job] == "true" for job in JOBS if job != "formal")
+    assert found["formal"] == "false"
     assert shards(tmp_path / "out") == EVERY_SHARD
     assert (found["cloud-computer"], found["mac-commands"], found["windows-desktop"]) == (
         "true",
         "false",
         "false",
     )
+
+
+def test_a_merge_candidate_runs_formal_when_a_model_or_unknown_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    merge_of(tmp_path, {"formal/money/Money.tla": "---- MODULE Money ----\n====\n"})
+    base = subprocess.run(
+        ["git", "rev-parse", "HEAD^1"], cwd=tmp_path, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "merge_group")
+    monkeypatch.setenv("MERGE_BASE", base)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+
+    main()
+
+    assert outputs(tmp_path / "out")["formal"] == "true"
 
 
 def test_a_merge_candidate_whose_base_cant_be_read_runs_every_suite(
@@ -450,4 +468,5 @@ def test_a_merge_candidate_whose_base_cant_be_read_runs_every_suite(
     main()
 
     found = outputs(tmp_path / "out")
+    assert found["formal"] == "true"
     assert {found[suite] for suite in SUITES} == {"true"}

@@ -1,8 +1,8 @@
-"""Which CodeQL language jobs a workflow run needs, from the files a pull request changed.
+"""Which CodeQL language jobs a workflow run needs, from the files a pull request or push changed.
 
-On pushes to main, scheduled runs, workflow_dispatch, or changes to the CodeQL workflow/config
-itself, every language runs. On a pull request, only the languages whose analyzed files changed
-run, so a Python or desktop PR never waits on a macOS Swift build.
+On scheduled runs, workflow_dispatch, unreadable diffs, or changes to the CodeQL workflow/config
+itself, every language runs. On a pull request or push to main, only the languages whose analyzed
+files changed run, so a Python or desktop change never waits on a macOS Swift build.
 
     python3 scripts/codeql_languages.py    writes `matrix=` and `has-languages=` to $GITHUB_OUTPUT
 
@@ -98,11 +98,39 @@ def languages_for(changed: list[str] | None) -> list[LanguageJob]:
     ]
 
 
+ZERO_SHA = "0" * 40
+
+
+def _push_base() -> str | None:
+    before = os.environ.get("PUSH_BEFORE", "").strip()
+    if not before or before == ZERO_SHA:
+        return None
+    present = subprocess.run(
+        ["git", "cat-file", "-e", f"{before}^{{commit}}"],
+        capture_output=True,
+        check=False,
+    )
+    if present.returncode != 0:
+        subprocess.run(
+            ["git", "fetch", "--quiet", "--depth=1", "origin", before],
+            capture_output=True,
+            check=False,
+        )
+    return before
+
+
 def _changed_files() -> list[str] | None:
-    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    if event == "pull_request":
+        base = "HEAD^1"
+    elif event == "push":
+        base = _push_base()
+        if base is None:
+            return None
+    else:
         return None
     result = subprocess.run(
-        ["git", "diff", "--name-only", "--no-renames", "HEAD^1", "HEAD"],
+        ["git", "diff", "--name-only", "--no-renames", base, "HEAD"],
         capture_output=True,
         text=True,
         check=False,

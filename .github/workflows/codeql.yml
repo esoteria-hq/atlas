@@ -36,6 +36,8 @@ jobs:
           sparse-checkout: scripts/codeql_languages.py
           sparse-checkout-cone-mode: false
       - id: pick
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
         run: python3 scripts/codeql_languages.py
 
   analyze:

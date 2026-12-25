@@ -310,6 +310,7 @@ jobs:
           name: web-bundle
           path: desktop/dist/web/*
           if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
@@ -322,6 +323,8 @@ jobs:
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.yml
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
           if-no-files-found: error
+          # Installers (.dmg, .zip, .exe, .AppImage) are already compressed.
+          compression-level: 0
   # Atlas installed for real on an x64 and an ARM PC. The engine's tests that hold on Windows ran
   # on an x64 PC for each PR that reached them, and on both PCs in windows-engine's nightly run.
   windows-engine:
@@ -396,10 +399,20 @@ jobs:
             [ -f "$file" ] && assets+=("$file")
           done
           test "${#assets[@]}" -gt 0
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
-          elif [[ "$RELEASE_CHANNEL" == nightly ]]; then
-            gh release create "$RELEASE_TAG" "${assets[@]}" --target "$(git rev-parse HEAD)" --title "$RELEASE_TAG" --prerelease --generate-notes
-          else
-            gh release create "$RELEASE_TAG" "${assets[@]}" --title "$RELEASE_TAG" --generate-notes
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            if [[ "$RELEASE_CHANNEL" == nightly ]]; then
+              gh release create "$RELEASE_TAG" --target "$(git rev-parse HEAD)" --title "$RELEASE_TAG" --prerelease --generate-notes
+            else
+              gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --generate-notes
+            fi
           fi
+          pids=()
+          for file in "${assets[@]}"; do
+            gh release upload "$RELEASE_TAG" "$file" --clobber &
+            pids+=("$!")
+          done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          test "$failed" -eq 0

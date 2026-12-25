@@ -169,9 +169,15 @@ async function passedAgain(group, workers, { passed, output }) {
   return (await run(group, hung, Math.min(workers, hung.length), true)).passed;
 }
 
+const hasNode = busy.some(({ group }) => group.name === "node");
 const passes = await Promise.all(
   busy.map(async ({ group, mine }) => {
-    const workers = Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
+    // On Windows, keep node to one worker and give dom the rest so shell tests never starve.
+    const workers = WINDOWS
+      ? group.name === "dom"
+        ? Math.max(1, CORES - (hasNode ? 1 : 0))
+        : 1
+      : Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
     return passedAgain(group, workers, await run(group, mine, workers));
   }),
 );
