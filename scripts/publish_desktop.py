@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -290,94 +291,127 @@ def aws(*args: str, allow_missing: bool = False) -> dict[str, Any] | None:
     return json.loads(result.stdout) if result.stdout.strip() else {}
 
 
+def _s3_key(prefix: str, relative: str) -> str:
+    return "/".join(filter(None, (prefix.strip("/"), relative)))
+
+
+def _upload_payload(bucket: str, prefix: str, payload: Upload) -> None:
+    key = _s3_key(prefix, payload.key)
+    found = aws("head-object", "--bucket", bucket, "--key", key, allow_missing=True)
+    if found:
+        if found.get("Metadata", {}).get("sha512") != payload.digest:
+            raise ValueError(f"immutable artifact already exists with different bytes: {key}")
+        return
+    aws(
+        "put-object",
+        "--bucket",
+        bucket,
+        "--key",
+        key,
+        "--body",
+        str(payload.path),
+        "--if-none-match",
+        "*",
+        "--metadata",
+        f"sha512={payload.digest}",
+        "--cache-control",
+        "public,max-age=31536000,immutable",
+    )
+
+
+def _upload_manifest(bucket: str, prefix: str, manifest: Manifest, etag: str | None) -> None:
+    key = _s3_key(prefix, manifest.key)
+    condition = ["--if-match", etag] if etag else ["--if-none-match", "*"]
+    aws(
+        "put-object",
+        "--bucket",
+        bucket,
+        "--key",
+        key,
+        "--body",
+        str(manifest.path),
+        "--content-type",
+        "text/yaml",
+        "--cache-control",
+        "no-cache,max-age=0",
+        *condition,
+    )
+    if manifest.signature:
+        aws(
+            "put-object",
+            "--bucket",
+            bucket,
+            "--key",
+            _s3_key(prefix, manifest.signature.key),
+            "--body",
+            str(manifest.signature.path),
+            "--content-type",
+            "text/plain",
+            "--cache-control",
+            "no-cache,max-age=0",
+        )
+
+
+def _upload_latest(bucket: str, prefix: str, version: str, installer: Newest) -> None:
+    saved_as = "Atlas" + Path(installer.key).suffix
+    aws(
+        "put-object",
+        "--bucket",
+        bucket,
+        "--key",
+        _s3_key(prefix, installer.key),
+        "--body",
+        str(installer.path),
+        "--content-type",
+        installer.content_type,
+        "--content-disposition",
+        f'attachment; filename="{saved_as}"',
+        "--cache-control",
+        "no-cache,max-age=0",
+        "--metadata",
+        f"sha512={installer.digest},version={version}",
+    )
+
+
 def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
-    """Conditional writes prevent replacing an immutable payload or racing a channel promotion."""
-    previous: dict[str, str | None] = {}
-    with tempfile.TemporaryDirectory(prefix="atlas-channel-") as temporary:
-        for index, manifest in enumerate(plan.manifests):
-            key = "/".join(filter(None, (prefix.strip("/"), manifest.key)))
+    """Conditional writes prevent replacing an immutable payload or racing a channel promotion.
+
+    Each phase runs concurrently across targets while keeping strict phase barriers: verify all
+    existing manifests, then upload all immutable payloads, then publish all channel manifests
+    (each followed immediately by its signature), then update all always-newest installers.
+    """
+    with (
+        tempfile.TemporaryDirectory(prefix="atlas-channel-") as temporary,
+        ThreadPoolExecutor(max_workers=6) as pool,
+    ):
+
+        def check_manifest(item: tuple[int, Manifest]) -> tuple[str, str | None]:
+            index, manifest = item
+            key = _s3_key(prefix, manifest.key)
             path = Path(temporary) / str(index)
             found = aws(
                 "get-object", "--bucket", bucket, "--key", key, str(path), allow_missing=True
             )
-            previous[key] = found["ETag"] if found else None
             if found:
                 _follows(plan, yaml.safe_load(path.read_text()))
-        for payload in plan.payloads:
-            key = "/".join(filter(None, (prefix.strip("/"), payload.key)))
-            found = aws("head-object", "--bucket", bucket, "--key", key, allow_missing=True)
-            if found:
-                if found.get("Metadata", {}).get("sha512") != payload.digest:
-                    raise ValueError(
-                        f"immutable artifact already exists with different bytes: {key}"
-                    )
-                continue
-            aws(
-                "put-object",
-                "--bucket",
-                bucket,
-                "--key",
-                key,
-                "--body",
-                str(payload.path),
-                "--if-none-match",
-                "*",
-                "--metadata",
-                f"sha512={payload.digest}",
-                "--cache-control",
-                "public,max-age=31536000,immutable",
-            )
-        for manifest in plan.manifests:
-            key = "/".join(filter(None, (prefix.strip("/"), manifest.key)))
-            etag = previous[key]
-            condition = ["--if-match", etag] if etag else ["--if-none-match", "*"]
-            aws(
-                "put-object",
-                "--bucket",
-                bucket,
-                "--key",
-                key,
-                "--body",
-                str(manifest.path),
-                "--content-type",
-                "text/yaml",
-                "--cache-control",
-                "no-cache,max-age=0",
-                *condition,
-            )
-            if manifest.signature:
-                aws(
-                    "put-object",
-                    "--bucket",
-                    bucket,
-                    "--key",
-                    "/".join(filter(None, (prefix.strip("/"), manifest.signature.key))),
-                    "--body",
-                    str(manifest.signature.path),
-                    "--content-type",
-                    "text/plain",
-                    "--cache-control",
-                    "no-cache,max-age=0",
-                )
-        for installer in plan.latest:
-            saved_as = "Atlas" + Path(installer.key).suffix
-            aws(
-                "put-object",
-                "--bucket",
-                bucket,
-                "--key",
-                "/".join(filter(None, (prefix.strip("/"), installer.key))),
-                "--body",
-                str(installer.path),
-                "--content-type",
-                installer.content_type,
-                "--content-disposition",
-                f'attachment; filename="{saved_as}"',
-                "--cache-control",
-                "no-cache,max-age=0",
-                "--metadata",
-                f"sha512={installer.digest},version={plan.version}",
-            )
+            return key, found["ETag"] if found else None
+
+        def send_payload(payload: Upload) -> None:
+            _upload_payload(bucket, prefix, payload)
+
+        def send_manifest(manifest: Manifest) -> None:
+            _upload_manifest(bucket, prefix, manifest, previous[_s3_key(prefix, manifest.key)])
+
+        def send_latest(installer: Newest) -> None:
+            _upload_latest(bucket, prefix, plan.version, installer)
+
+        previous = dict(pool.map(check_manifest, enumerate(plan.manifests)))
+        for _ in pool.map(send_payload, plan.payloads):
+            pass
+        for _ in pool.map(send_manifest, plan.manifests):
+            pass
+        for _ in pool.map(send_latest, plan.latest):
+            pass
 
 
 def _follows(plan: ReleasePlan, published: dict[str, Any]) -> None:

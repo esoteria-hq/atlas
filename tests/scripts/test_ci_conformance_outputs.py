@@ -13,10 +13,14 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 SHA = "23cfb2344dd9c213e2e4da58df4d70a5dd7814bc"
 PROOFS = {
     "cloud-computer": {
-        "service-1": "cloud-computer / service (1/3)",
-        "service-2": "cloud-computer / service (2/3)",
-        "service-3": "cloud-computer / service (3/3)",
-        "conformance": "cloud-computer / conformance",
+        "service-1": "cloud-computer / service (1/6)",
+        "service-2": "cloud-computer / service (2/6)",
+        "service-3": "cloud-computer / service (3/6)",
+        "service-4": "cloud-computer / service (4/6)",
+        "service-5": "cloud-computer / service (5/6)",
+        "service-6": "cloud-computer / service (6/6)",
+        "conformance-core": "cloud-computer / conformance-core",
+        "conformance-lifecycle": "cloud-computer / conformance-lifecycle",
         "coding-conformance": "cloud-computer / coding-conformance",
     },
     "mac-commands": {"box": "mac-commands / box"},
@@ -25,8 +29,18 @@ PROOFS = {
         "windows": "native-helpers / windows",
         "linux-x64": "native-helpers / linux-x64",
     },
-    "windows-desktop": {"tests": "windows-desktop / tests"},
-    "mac-desktop": {"tests": "mac-desktop / tests"},
+    "windows-desktop": {
+        "tests-1": "windows-desktop / tests (1/4)",
+        "tests-2": "windows-desktop / tests (2/4)",
+        "tests-3": "windows-desktop / tests (3/4)",
+        "tests-4": "windows-desktop / tests (4/4)",
+    },
+    "mac-desktop": {
+        "tests-1": "mac-desktop / tests (1/4)",
+        "tests-2": "mac-desktop / tests (2/4)",
+        "tests-3": "mac-desktop / tests (3/4)",
+        "tests-4": "mac-desktop / tests (4/4)",
+    },
 }
 
 
@@ -103,8 +117,13 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
     windows_desktop = workflow("windows-desktop")
     mac_desktop = workflow("mac-desktop")
     cases = (
-        (cloud, "service", "scripts/check cloud-computer --shard=${{ matrix.shard }}/3"),
-        (cloud, "conformance", "infra/cloud-computer/conformance/in-docker.sh --system"),
+        (cloud, "service", "scripts/check cloud-computer --shard=${{ matrix.shard }}/6"),
+        (cloud, "conformance-core", "infra/cloud-computer/conformance/in-docker.sh --system-core"),
+        (
+            cloud,
+            "conformance-lifecycle",
+            "infra/cloud-computer/conformance/in-docker.sh --system-lifecycle",
+        ),
         (
             cloud,
             "coding-conformance",
@@ -129,8 +148,8 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             "xvfb-run -a python3 desktop/native/conformance/run.py "
             "desktop/native/linux/atlas-helper",
         ),
-        (windows_desktop, "tests", "bun run test"),
-        (mac_desktop, "tests", "bun run test"),
+        (windows_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/4"),
+        (mac_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/4"),
     )
     for spec, job, command in cases:
         steps = cast(list[dict[str, Any]], spec["jobs"][job]["steps"])
@@ -145,18 +164,25 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             assert not any(step.get("continue-on-error") for step in steps)
         call = spec["on"]["workflow_call"]["outputs"]
         outputs = cast(dict[str, str], spec["jobs"][job]["outputs"])
-        names = [f"service-{i}" for i in range(1, 4)] if job == "service" else [job]
+        if job == "service":
+            names = [f"service-{i}" for i in range(1, 7)]
+        elif spec in (windows_desktop, mac_desktop):
+            names = [f"tests-{i}" for i in range(1, 5)]
+        else:
+            names = [job]
+        sharded = len(names) > 1
         for index, name in enumerate(names, 1):
             value = outputs[name]
             assert "steps.tested.outcome == 'success'" in value
             assert "steps.source.outputs.commit" in value
-            if job == "service":
+            if sharded:
                 assert f"matrix.shard == {index} &&" in value
             assert call[name]["value"] == "${{ jobs." + job + ".outputs." + name + " }}"
 
 
 @pytest.mark.parametrize(
-    "unreached", ["cloud-computer", "mac-commands", "windows-desktop", "mac-desktop"]
+    "unreached",
+    ["cloud-computer", "mac-commands", "native-helpers", "windows-desktop", "mac-desktop"],
 )
 def test_a_suite_the_change_does_not_reach_needs_no_proof(
     successful: dict[str, Any], unreached: str

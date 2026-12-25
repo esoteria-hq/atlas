@@ -3,8 +3,13 @@ and pull requests scan only the languages they changed."""
 
 from __future__ import annotations
 
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
 import yaml
-from codeql_languages import ALL_LANGUAGES, IGNORED_PREFIXES, languages_for
+from codeql_languages import ALL_LANGUAGES, IGNORED_PREFIXES, languages_for, main
 from release import ROOT
 
 from tests.scripts.test_ci_workflows import WORKFLOWS, jobs_of, triggers
@@ -97,3 +102,41 @@ def test_every_workflow_declares_explicit_top_level_permissions() -> None:
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
         doc = yaml.safe_load(workflow.read_text())
         assert isinstance(doc.get("permissions"), dict) and doc["permissions"], workflow.name
+
+
+def test_push_event_scopes_to_changed_languages_and_fails_open_when_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "Test")
+    (tmp_path / "README.md").write_text("Atlas\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    before = git("rev-parse", "HEAD")
+    (tmp_path / "atlas").mkdir()
+    (tmp_path / "atlas/app.py").write_text("x = 1\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "python change")
+
+    out = tmp_path / "out"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setenv("PUSH_BEFORE", before)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert main() == 0
+    lines = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    assert [entry["language"] for entry in json.loads(lines["matrix"])] == ["python"]
+
+    out.unlink()
+    monkeypatch.setenv("PUSH_BEFORE", "0" * 40)
+    assert main() == 0
+    lines = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    assert [entry["language"] for entry in json.loads(lines["matrix"])] == [
+        job.language for job in ALL_LANGUAGES
+    ]

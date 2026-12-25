@@ -1,5 +1,5 @@
 // Build a desktop release with its feed and commit identity sealed inside the signed package.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -17,6 +17,18 @@ const require = createRequire(join(desktop, "package.json"));
 const { build, Platform, Arch } = require("electron-builder");
 const platform = process.platform;
 const smoke = process.argv.includes("--smoke");
+const withBuild = process.argv.includes("--with-build");
+
+function spawnChecked(command, args = [], options = {}) {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(command, args, options);
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code === 0) resolvePromise();
+      else reject(new Error(`${command} failed (${signal ?? code})`));
+    });
+  });
+}
 // Each computer a release is built on: the chips it builds on, the one it builds for (one Mac app
 // for Apple chip and Intel alike; each Windows and Linux chip gets its own), how its
 // release is code-signed from the settings given, its installer's files and its native helper. A Mac
@@ -30,16 +42,16 @@ const BUILDS = {
       for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) if (!env[name]) throw new Error(`Missing release signing setting: ${name}`);
       return { signed: true };
     },
-    helper: { make: () => execFileSync(join(desktop, "native/mac/build-universal.sh"), { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/mac/.build/universal/atlas-helper"), to: "atlas-helper" },
+    helper: { make: () => spawnChecked(join(desktop, "native/mac/build-universal.sh"), [], { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/mac/.build/universal/atlas-helper"), to: "atlas-helper" },
   },
   // A PC builds either chip's release; only a PC of that chip can run it, so each builds its own.
   win32: {
     chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: ["install.ps1", "install-windows"], sign: windowsSigning, buildsOtherChips: true,
-    helper: { make: (chip) => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
+    helper: { make: (chip) => spawnChecked("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
   },
   linux: {
     chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: ["install.sh", "install-unix"], sign: () => ({ signed: false }),
-    helper: { make: () => execFileSync(join(desktop, "native/linux/build.sh"), { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/linux/atlas-helper"), to: "atlas-helper" },
+    helper: { make: () => spawnChecked(join(desktop, "native/linux/build.sh"), [], { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/linux/atlas-helper"), to: "atlas-helper" },
   },
 };
 const made = BUILDS[platform];
@@ -59,14 +71,18 @@ const commit = git("rev-parse", "HEAD");
 if (!smoke && git("status", "--porcelain", "--", "desktop", "scripts/package-desktop.mjs", "scripts/desktop-identity.mjs", "scripts/desktop-fuses.mjs", "scripts/esoteria-apps.mjs", "scripts/release-artifacts.mjs", "scripts/windows-release.mjs", "scripts/install.sh", "scripts/install.ps1", "scripts/install-unix", "scripts/install-windows")) throw new Error("Commit desktop changes before building a release.");
 const feed = updateFeed({ base: process.env.ATLAS_DESKTOP_UPDATE_URL, release: !smoke, platform, arch, channel });
 const signing = smoke ? { signed: false } : made.sign(process.env);
-made.helper?.make(chip);
-if (made.helper && !existsSync(made.helper.path)) throw new Error("Build the release native helper first.");
 const output = join(desktop, "dist", `${platform}-${arch}`);
 if (existsSync(output) && readdirSync(output).length) throw new Error("Use a fresh desktop/dist directory for each release build.");
-const resources = join(desktop, "dist", "identity");
-mkdirSync(resources, { recursive: true });
 // The release notes scripts/release_notes.py writes: a stable release refuses to build without them.
 if (requireReleaseNotes) execFileSync("bun", ["scripts/check-release-notes.ts", "--release"], { cwd: desktop, stdio: "inherit" });
+// Overlap the JS bundle build (`bun run build`) with the platform's native helper build.
+const prep = [];
+if (withBuild) prep.push(spawnChecked("bun", ["run", "build"], { cwd: desktop, stdio: "inherit" }));
+if (made.helper) prep.push(made.helper.make(chip));
+await Promise.all(prep);
+if (made.helper && !existsSync(made.helper.path)) throw new Error("Build the release native helper first.");
+const resources = join(desktop, "dist", "identity");
+mkdirSync(resources, { recursive: true });
 const notesFile = join(desktop, "release-notes", `${version}.json`);
 const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")) : null;
 // builtAt: when this build was made, so it knows when it is past the most a build may age

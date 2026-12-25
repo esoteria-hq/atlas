@@ -143,8 +143,18 @@ function dealt(tests, i, n) {
   return new Set(shards[i - 1].files);
 }
 
+const LOCAL_MAX_WORKERS = 8;
+
+function workerCount() {
+  const available = availableParallelism();
+  const raw = process.env.ATLAS_TEST_WORKERS?.trim() ?? "";
+  if (/^\d+$/.test(raw) && Number(raw) > 0) return Math.min(Number(raw), available);
+  if (process.env.CI || process.env.GITHUB_ACTIONS) return available;
+  return Math.min(available, LOCAL_MAX_WORKERS);
+}
+
 console.log(`bun test: seed ${seed} (repeat with --seed=${seed})`);
-const CORES = availableParallelism();
+const CORES = workerCount();
 const timeOf = timesFrom(passed.find((arg) => arg.startsWith("--timings")));
 const tests = files.filter((file) => GROUPS.some((group) => group.matches.test(file)));
 const [i, n] = (shard ?? "1/1").split("/").map(Number);
@@ -169,9 +179,15 @@ async function passedAgain(group, workers, { passed, output }) {
   return (await run(group, hung, Math.min(workers, hung.length), true)).passed;
 }
 
+const hasNode = busy.some(({ group }) => group.name === "node");
 const passes = await Promise.all(
   busy.map(async ({ group, mine }) => {
-    const workers = Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
+    // On Windows, keep node to one worker and give dom the rest so shell tests never starve.
+    const workers = WINDOWS
+      ? group.name === "dom"
+        ? Math.max(1, CORES - (hasNode ? 1 : 0))
+        : 1
+      : Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
     return passedAgain(group, workers, await run(group, mine, workers));
   }),
 );

@@ -26,12 +26,15 @@ concurrency:
 jobs:
   look:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    name: look (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, themes: "Light,Dark,Obsidian" }
-          - { os: macos-15, themes: "Light" }
+          - { name: linux-light, os: ubuntu-24.04, themes: "Light" }
+          - { name: linux-dark, os: ubuntu-24.04, themes: "Dark" }
+          - { name: linux-obsidian, os: ubuntu-24.04, themes: "Obsidian" }
+          - { name: macos-light, os: macos-15, themes: "Light" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -40,11 +43,28 @@ jobs:
         with:
           version: "0.13.12"
       - if: runner.os == 'Linux'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-ubuntu-2404-${{ runner.arch }}-real-app-${{ hashFiles('infra/verify-linux/apt-packages.txt') }}-${{ github.run_id }}
+          restore-keys: |
+            apt-ubuntu-2404-${{ runner.arch }}-real-app-${{ hashFiles('infra/verify-linux/apt-packages.txt') }}-
+            apt-ubuntu-2404-${{ runner.arch }}-real-app-
+      - if: runner.os == 'Linux'
         name: install the app's Linux libraries and a virtual screen
         run: |
-          sudo apt-get update -q
-          grep -v '^#' infra/verify-linux/apt-packages.txt \
-            | xargs sudo apt-get install -y -q --no-install-recommends
+          mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          sudo rm -f /var/lib/man-db/auto-update /etc/apt/apt.conf.d/99needrestart
+          echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/ci-unsafe-io > /dev/null
+          kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
+          mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' infra/verify-linux/apt-packages.txt)
+          install() {
+            if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
+              sudo apt-get update "${kept[@]}" || return
+              sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}" || return
+            fi
+          }
+          (set +e; install > "$RUNNER_TEMP/apt.log" 2>&1; echo $? > "$RUNNER_TEMP/apt.status") &
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -58,6 +78,12 @@ jobs:
       - uses: ./.github/actions/desktop-packages
       - run: node desktop/node_modules/electron/install.js
       - run: uv sync --locked
+      - if: runner.os == 'Linux'
+        name: wait for the app's Linux libraries and a virtual screen
+        run: |
+          until [ -f "$RUNNER_TEMP/apt.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/apt.log"
+          exit "$(cat "$RUNNER_TEMP/apt.status")"
       - name: look at every screen
         env:
           THEMES: ${{ matrix.themes }}
@@ -71,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: look-${{ runner.os }}
+          name: look-${{ matrix.name }}
           path: |
             .verify/*/evidence/look
             .verify/*/logs

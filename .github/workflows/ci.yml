@@ -58,6 +58,7 @@ jobs:
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
       windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
       mac-desktop: ${{ steps.pick.outputs.mac-desktop }}
+      native-helpers: ${{ steps.pick.outputs.native-helpers }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -102,8 +103,8 @@ jobs:
         env:
           SHARDS: ${{ steps.pick.outputs.python-tests-shards }}
           # The other jobs this run sends the machine: python-static, the six desktop jobs, real-app
-          # and formal, at most.
-          OTHER_JOBS: "9"
+          # and the four formal shards, at most.
+          OTHER_JOBS: "12"
           GH_TOKEN: ${{ github.token }}
           RUNNERS_TOKEN: ${{ secrets.OWN_RUNNERS_TOKEN }}
           # A fork's pull request never runs on our machine.
@@ -392,13 +393,18 @@ jobs:
         name: install the app's Linux libraries and a virtual screen
         run: |
           mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          sudo rm -f /var/lib/man-db/auto-update /etc/apt/apt.conf.d/99needrestart
+          echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/ci-unsafe-io > /dev/null
           kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
           mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' infra/verify-linux/apt-packages.txt)
-          if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
-            sudo apt-get update "${kept[@]}"
-            sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}"
-          fi
-          sudo chown -R "$USER" ~/apt-archives
+          install() {
+            if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
+              sudo apt-get update "${kept[@]}" || return
+              sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}" || return
+            fi
+            sudo chown -R "$USER" ~/apt-archives
+          }
+          (set +e; install > "$RUNNER_TEMP/apt.log" 2>&1; echo $? > "$RUNNER_TEMP/apt.status") &
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -417,11 +423,17 @@ jobs:
       - run: uv sync --locked
       - id: main-desktop
         name: restore the verified build from the PR's main base
-        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.machine }}
+        if: ${{ github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci_smoke_build.py restore
+      - if: ${{ !needs.changes.outputs.machine }}
+        name: wait for the app's Linux libraries and a virtual screen
+        run: |
+          until [ -f "$RUNNER_TEMP/apt.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/apt.log"
+          exit "$(cat "$RUNNER_TEMP/apt.status")"
       - *timing-before
       - name: Run infra/verify-linux/smoke.sh
         id: timing_test
@@ -448,7 +460,7 @@ jobs:
             .verify/*/logs/*.log
           if-no-files-found: ${{ steps.timing_test.outcome == 'success' && 'error' || 'ignore' }}
       - id: desktop-build
-        if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine }}
+        if: ${{ github.event_name == 'merge_group' }}
         run: python3 scripts/ci_smoke_build.py key
       - if: ${{ steps.desktop-build.outputs.key }}
         # This archive only saves time on future PRs. The smoke and its evidence above are required.
@@ -466,10 +478,22 @@ jobs:
   formal:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.formal == 'true' }}
+    name: formal (${{ matrix.name }})
     runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 1/4, shard: 1/4 }
+          - { name: 2/4, shard: 2/4 }
+          - { name: 3/4, shard: 3/4 }
+          - { name: 4/4, shard: 4/4 }
     outputs:
-      timing: ${{ steps.timing_after.outputs.record }}
+      timing-1: ${{ strategy.job-index == 0 && steps.timing_after.outputs.record || '' }}
+      timing-2: ${{ strategy.job-index == 1 && steps.timing_after.outputs.record || '' }}
+      timing-3: ${{ strategy.job-index == 2 && steps.timing_after.outputs.record || '' }}
+      timing-4: ${{ strategy.job-index == 3 && steps.timing_after.outputs.record || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       # On our machine they stay in the slot's own ~/.cache/atlas-formal.
@@ -481,7 +505,7 @@ jobs:
             !~/.cache/atlas-formal/7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
           key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
       - *timing-before
-      - run: scripts/check formal
+      - run: scripts/check formal --shard=${{ matrix.shard }}
         id: timing_test
         env:
           CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
@@ -507,7 +531,8 @@ jobs:
       contents: read
 
   native-helpers:
-    if: ${{ github.event_name == 'merge_group' }}
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native-helpers == 'true' }}
     uses: ./.github/workflows/helpers.yml
     permissions:
       contents: read
@@ -619,17 +644,27 @@ jobs:
             passed_outputs("windows-desktop") as $windows_desktop |
             passed_outputs("mac-desktop") as $mac_desktop |
             {
-              "cloud-computer / service (1/3)": $cloud["service-1"],
-              "cloud-computer / service (2/3)": $cloud["service-2"],
-              "cloud-computer / service (3/3)": $cloud["service-3"],
-              "cloud-computer / conformance": $cloud.conformance,
+              "cloud-computer / service (1/6)": $cloud["service-1"],
+              "cloud-computer / service (2/6)": $cloud["service-2"],
+              "cloud-computer / service (3/6)": $cloud["service-3"],
+              "cloud-computer / service (4/6)": $cloud["service-4"],
+              "cloud-computer / service (5/6)": $cloud["service-5"],
+              "cloud-computer / service (6/6)": $cloud["service-6"],
+              "cloud-computer / conformance-core": $cloud["conformance-core"],
+              "cloud-computer / conformance-lifecycle": $cloud["conformance-lifecycle"],
               "cloud-computer / coding-conformance": $cloud["coding-conformance"],
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows,
               "native-helpers / linux-x64": $native["linux-x64"],
-              "windows-desktop / tests": $windows_desktop.tests,
-              "mac-desktop / tests": $mac_desktop.tests
+              "windows-desktop / tests (1/4)": $windows_desktop["tests-1"],
+              "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
+              "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
+              "windows-desktop / tests (4/4)": $windows_desktop["tests-4"],
+              "mac-desktop / tests (1/4)": $mac_desktop["tests-1"],
+              "mac-desktop / tests (2/4)": $mac_desktop["tests-2"],
+              "mac-desktop / tests (3/4)": $mac_desktop["tests-3"],
+              "mac-desktop / tests (4/4)": $mac_desktop["tests-4"]
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")
