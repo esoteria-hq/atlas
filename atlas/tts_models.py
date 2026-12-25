@@ -40,6 +40,8 @@ class LocalTtsModel:
     voices_file: PinnedTtsFile
     lexicons: tuple[PinnedTtsFile, ...]
     voices: tuple[TtsVoice, ...]
+    earlier_weights: PinnedTtsFile | None = None
+    """What an earlier Atlas downloaded as `weights`: spoken from until `weights` arrives."""
 
     @property
     def files(self) -> tuple[PinnedTtsFile, ...]:
@@ -132,6 +134,12 @@ KOKORO_82M = LocalTtsModel(
     name="Kokoro 82M",
     summary="Free · Private · English (US & UK)",
     weights=PinnedTtsFile(
+        "kokoro-v1.0.fp16.onnx",
+        f"{_KOKORO_RELEASE}/kokoro-v1.0.fp16.onnx",
+        177464787,
+        "c1610a859f3bdea01107e73e50100685af38fff88f5cd8e5c56df109ec880204",
+    ),
+    earlier_weights=PinnedTtsFile(
         "kokoro-v1.0.int8.onnx",
         f"{_KOKORO_RELEASE}/kokoro-v1.0.int8.onnx",
         92361271,

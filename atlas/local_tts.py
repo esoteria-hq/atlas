@@ -61,6 +61,8 @@ class InstalledTts:
     folder: Path
     weights: Path
     voices_file: Path
+    replaced: Path | None = None
+    """The earlier weights file, which goes once `weights` has loaded."""
 
 
 def _folder(model: LocalTtsModel) -> Path:
@@ -74,16 +76,33 @@ def _present(pinned: PinnedTtsFile, target: Path) -> bool:
         return False
 
 
-def on_disk(model: LocalTtsModel) -> InstalledTts | None:
-    """The installed TTS files when every pinned asset is complete on disk; else None."""
+def _up_to_date(model: LocalTtsModel) -> bool:
     folder = _folder(model)
-    if all(_present(pinned, folder / pinned.name) for pinned in model.files):
-        return InstalledTts(
-            model_id=model.id,
-            folder=folder,
-            weights=folder / model.weights.name,
-            voices_file=folder / model.voices_file.name,
-        )
+    return all(_present(pinned, folder / pinned.name) for pinned in model.files)
+
+
+def _installed(model: LocalTtsModel, weights: PinnedTtsFile) -> InstalledTts:
+    folder, earlier = _folder(model), model.earlier_weights
+    return InstalledTts(
+        model_id=model.id,
+        folder=folder,
+        weights=folder / weights.name,
+        voices_file=folder / model.voices_file.name,
+        replaced=folder / earlier.name if earlier and weights is not earlier else None,
+    )
+
+
+def on_disk(model: LocalTtsModel) -> InstalledTts | None:
+    """The installed TTS files when every pinned asset is complete on disk, the earlier weights
+    standing in until the pinned ones arrive; else None."""
+    if _up_to_date(model):
+        return _installed(model, model.weights)
+    folder, earlier = _folder(model), model.earlier_weights
+    if earlier and all(
+        _present(pinned, folder / pinned.name)
+        for pinned in (earlier, model.voices_file, *model.lexicons)
+    ):
+        return _installed(model, earlier)
     return None
 
 
@@ -170,12 +189,7 @@ async def install(
         raise LocalTtsUnavailable(
             f"Atlas couldn't download {model.name}. Check your connection and disk space."
         ) from None
-    return InstalledTts(
-        model_id=model.id,
-        folder=folder,
-        weights=folder / model.weights.name,
-        voices_file=folder / model.voices_file.name,
-    )
+    return _installed(model, model.weights)
 
 
 class LocalTtsDownloads:
@@ -186,13 +200,23 @@ class LocalTtsDownloads:
         self._progress: dict[str, tuple[int, int]] = {}
         self._failed: set[str] = set()
         self._stopped: set[str] = set()
+        self._began_on_earlier: dict[str, bool] = {}
+
+    def began_on_earlier_weights(self, model: LocalTtsModel) -> bool:
+        """Whether `model`'s earlier weights were its voice when this engine was first asked. The
+        answer holds until the engine restarts, so a reply is cut one way while it plays."""
+        if model.id not in self._began_on_earlier:
+            self._began_on_earlier[model.id] = on_disk(model) is not None and not _up_to_date(model)
+        return self._began_on_earlier[model.id]
 
     def state(self, model: LocalTtsModel) -> TtsDownloadState:
-        if on_disk(model) is not None:
+        if _up_to_date(model):
             return "installed"
         task = self._tasks.get(model.id)
         if task is not None and not task.done():
             return "downloading"
+        if on_disk(model) is not None:
+            return "installed"
         return "failed" if model.id in self._failed else "missing"
 
     def progress(self, model: LocalTtsModel) -> tuple[int, int] | None:
@@ -202,7 +226,7 @@ class LocalTtsDownloads:
         return None
 
     def prefetch(self, model: LocalTtsModel) -> None:
-        """Start downloading `model` silently unless already installed, running, failed, or
+        """Start downloading `model` silently unless already up to date, running, failed, or
         explicitly cancelled by the user."""
         if model.id in self._stopped or model.id in self._failed:
             return
@@ -210,7 +234,7 @@ class LocalTtsDownloads:
 
     def start(self, model: LocalTtsModel, *, http: httpx.AsyncClient | None = None) -> None:
         self._stopped.discard(model.id)
-        if on_disk(model) is not None:
+        if _up_to_date(model):
             return
         running = self._tasks.get(model.id)
         if running is not None and not running.done():
@@ -281,7 +305,7 @@ class LocalTtsDownloads:
 
 
 _CACHE_LOCK = threading.Lock()
-_SESSIONS: dict[str, Any] = {}
+_SESSIONS: dict[str, tuple[Path, Any]] = {}
 _VOICES: dict[str, dict[str, np.ndarray[Any, Any]]] = {}
 _PHONEMIZERS: dict[tuple[str, TtsAccent], KokoroPhonemizer] = {}
 
@@ -307,10 +331,13 @@ def _load_session(weights_path: Path) -> Any:
 
 def _get_session(installed: InstalledTts) -> Any:
     with _CACHE_LOCK:
-        session = _SESSIONS.get(installed.model_id)
-        if session is None:
+        weights, session = _SESSIONS.get(installed.model_id, (None, None))
+        if session is None or weights == installed.replaced:
             session = _load_session(installed.weights)
-            _SESSIONS[installed.model_id] = session
+            _SESSIONS[installed.model_id] = (installed.weights, session)
+            if installed.replaced is not None:
+                with suppress(OSError):
+                    installed.replaced.unlink(missing_ok=True)
         return session
 
 
