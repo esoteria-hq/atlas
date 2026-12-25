@@ -204,6 +204,25 @@ assert.notEqual(holding('19.0.0'), holding('19.1.0'));
     )
 
 
+def test_a_checkout_builds_again_when_a_file_it_imports_from_outside_changes(
+    tmp_path: Path,
+) -> None:
+    shared_build(
+        tmp_path,
+        """
+const desktop = checkout('a');
+assert.equal(await up(desktop), 'built');
+assert.equal(await up(desktop), 'current');
+writeFileSync(desktop + '/../engine/limits.json', '{"most": 1}');
+assert.equal(await up(desktop), 'built');
+assert.match(output(desktop), /most/);
+writeFileSync(desktop + '/../engine/limits.json', '{}');
+assert.equal(await up(desktop), 'shared');
+assert.doesNotMatch(output(desktop), /most/);
+""",
+    )
+
+
 def test_a_build_without_the_brands_font_is_not_shared(tmp_path: Path) -> None:
     shared_build(
         tmp_path,
@@ -240,6 +259,7 @@ rmSync(`${shared}/${readdirSync(shared)[0]}/main/index.js`);
 const second = checkout('b');
 assert.equal(await up(second), 'built');
 assert.match(output(second), /one/);
+assert.equal(await up(checkout('c')), 'shared', 'the whole build replaced the broken one');
 """,
     )
 
