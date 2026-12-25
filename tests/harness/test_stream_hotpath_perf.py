@@ -481,7 +481,7 @@ async def test_messages_transport_stream_accumulation_matches_expected_reply() -
         ),
     ]
     final_msg = SimpleNamespace(
-        stop_reason="end_turn",
+        stop_reason="tool_use",
         usage=SimpleNamespace(
             input_tokens=100,
             output_tokens=200,

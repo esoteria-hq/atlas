@@ -13,6 +13,7 @@ API reference documents one (`provider_model_lists.LISTS`), and Save's small cal
     fake = FakeProviders(keys={"sk-ant-good-key"})
     fake.reply("Hel", "lo")                               # one text block, two deltas
     fake.reply(Thinking("Checking the calendar"), ToolUse("Calendar", {"day": "today"}))
+    fake.reply(ToolUse("SendToUser", chunks=('{"content": "Hel', hold, 'lo"}')))
     fake.fail(401)                                        # the next call refused
     fake.reply("Hel", StreamError("overloaded_error"))    # an error event after a 200 began
     fake.reply("Acme", Stopped("model_context_window_exceeded"))  # the reply's stop reason
@@ -28,7 +29,7 @@ API reference documents one (`provider_model_lists.LISTS`), and Save's small cal
 
 import gzip
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Collection, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
@@ -37,12 +38,15 @@ import zstandard
 
 from atlas.harness.model_tries import TRY_TOOL
 from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.holds import Hold
 from tests.fakes.provider_model_lists import (
     LISTS,
     no_such_model,
     refuses_thinking,
     takes_no_tools,
 )
+
+EAGER = "eager_input_streaming"
 
 
 @dataclass(frozen=True)
@@ -53,9 +57,23 @@ class Thinking:
 
 @dataclass(frozen=True)
 class ToolUse:
+    """A tool call. `chunks` writes its input as raw pieces of JSON, with Holds between them, as
+    Anthropic does for a tool with `eager_input_streaming`; for any other tool it holds the input
+    back until all of it is written. `closed=False` leaves the call's block open."""
+
     name: str
-    arguments: dict[str, Any]
+    arguments: dict[str, Any] = field(default_factory=dict[str, Any])
     id: str = "toolu_1"
+    chunks: tuple[str | Hold, ...] = ()
+    closed: bool = True
+
+    def written(self, *, eager: bool) -> tuple[str | Hold, ...]:
+        if not self.chunks:
+            return (json.dumps(self.arguments),)
+        if eager:
+            return self.chunks
+        holds = [chunk for chunk in self.chunks if isinstance(chunk, Hold)]
+        return (*holds, "".join(chunk for chunk in self.chunks if isinstance(chunk, str)))
 
 
 @dataclass(frozen=True)
@@ -171,6 +189,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
     toolless: set[str] = field(default_factory=set[str])
     # Models that refuse a call asking for reasoning effort or thinking, as a chat's calls do.
     unthinking: set[str] = field(default_factory=set[str])
+    # Whether it refuses a call with a tool that asks for `eager_input_streaming`.
+    refuses_eager: bool = False
     # What the provider answers a try of a model for another reason, by the model.
     refusals: dict[str, httpx2.Response] = field(default_factory=dict[str, httpx2.Response])
     tries: list[str] = field(default_factory=list[str])
@@ -214,6 +234,8 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             if google:
                 return _google_error(400, "INVALID_ARGUMENT", KEY_NOT_VALID, "API_KEY_INVALID")
             return _error(401, "invalid x-api-key")
+        if self.refuses_eager and any(EAGER in tool for tool in body.get("tools", [])):
+            return _error(400, f"tools.0.custom.{EAGER}: Extra inputs are not permitted")
         if "tools" not in body:
             side = self.side_reply
             scripted: tuple[Any, ...] | int | Refusal = (side,) if isinstance(side, str) else side
@@ -234,9 +256,11 @@ class FakeProviders(httpx2.AsyncBaseTransport):
             return httpx2.Response(
                 200, headers={"content-type": "text/event-stream"}, content=chunks.encode()
             )
-        events = "".join(_sse(event) for event in _events(body["model"], scripted))
+        eager = {tool["name"] for tool in body.get("tools", []) if tool.get(EAGER)}
         return httpx2.Response(
-            200, headers={"content-type": "text/event-stream"}, content=events.encode()
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=_streamed(_events(body["model"], scripted, eager)),
         )
 
     def _tried(self, request: httpx2.Request, raw: bytes) -> httpx2.Response:
@@ -338,7 +362,17 @@ def _sse(event: dict[str, Any]) -> str:
     return f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
 
 
-def _events(model: str, parts: tuple[Any, ...]) -> Iterator[dict[str, Any]]:
+async def _streamed(events: Iterator[dict[str, Any] | Hold]) -> AsyncIterator[bytes]:
+    for event in events:
+        if isinstance(event, Hold):
+            await event.reach()
+        else:
+            yield _sse(event).encode()
+
+
+def _events(
+    model: str, parts: tuple[Any, ...], eager: Collection[str]
+) -> Iterator[dict[str, Any] | Hold]:
     yield {
         "type": "message_start",
         "message": {
@@ -376,9 +410,14 @@ def _events(model: str, parts: tuple[Any, ...]) -> Iterator[dict[str, Any]]:
         else:
             used_tools = True
             yield _start(index, {"type": "tool_use", "id": part.id, "name": part.name, "input": {}})
-            yield _delta(
-                index, {"type": "input_json_delta", "partial_json": json.dumps(part.arguments)}
-            )
+            for chunk in part.written(eager=part.name in eager):
+                if isinstance(chunk, Hold):
+                    yield chunk
+                else:
+                    yield _delta(index, {"type": "input_json_delta", "partial_json": chunk})
+            if not part.closed:
+                index += 1
+                continue
         yield {"type": "content_block_stop", "index": index}
         index += 1
     if open_text:

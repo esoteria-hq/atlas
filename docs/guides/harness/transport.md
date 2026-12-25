@@ -43,7 +43,12 @@ One history format and three transports (the Responses API's, the Messages API's
   (`responses_body`) and says it again as a Messages API request: instructions as the cached
   system prompt, developer notes as the user's turn, each turn's tool results first, tools as
   `input_schema`, structured output as `output_config.format`, the effort as
-  `output_config.effort`. It streams back the same parts; a thinking block is stored as the
+  `output_config.effort`. On an Anthropic key its SendToUser asks for `eager_input_streaming`:
+  Anthropic otherwise holds a reply's words back until all are written. It no longer checks that
+  call's input, so one that isn't whole JSON goes to the tool as written and is refused, one left
+  open, or in a reply that didn't stop to call it, is a retried ModelError, and either takes back
+  the words already shown; a 400 naming the field sends the call again without it. OpenRouter is
+  never sent the field. It streams back the same parts; a thinking block is stored as the
   reasoning item it came as and resent unchanged, to the same model only. Its errors follow the
   rules below by status, an error event sent mid-stream after a 200 (`overloaded_error`,
   `api_error`, `rate_limit_error`) by the status its type stands for, so a busy provider is
