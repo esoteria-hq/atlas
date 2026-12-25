@@ -20,7 +20,6 @@ from atlas.api.contracts.routines import (
     RoutineActionResult,
     RoutineCardsParams,
     RoutineCardsResult,
-    RoutineCheck,
     RoutineEnd,
     RoutineFixParams,
     RoutineFixResult,
@@ -41,7 +40,7 @@ from atlas.api.contracts.routines import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.month_worth import month_benefits, routine_worth, routines_worth
 from atlas.api.routine_event_coverage import drive_file_heard
-from atlas.api.routine_run_words import documents_of, words_of
+from atlas.api.routine_run_words import documents_of, runs_shown, words_of
 from atlas.api.routine_triggers import read_trigger, starts_on
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_views import view as task_view
@@ -141,18 +140,10 @@ def shown(
     `now`; without `run_results`, each run's result is left empty. Reads only."""
     from atlas.api.routine_actions import automation_view, stuck_view
 
-    checks = routine_memory.checks(connection, routine.id)
-    if runs_listed == "newest":
-        runs, runs_left_out = routines.newest_runs(connection, routine.id)
-        kept = {task.id for task in runs}
-        checks = [check for check in checks if check["task_id"] in kept]
-    else:
-        runs, runs_left_out = routines.runs(connection, routine.id), False
-    run_count, failure_count = (
-        counts.get(routine.id, (0, 0))
-        if counts is not None
-        else routines.run_counts_by_routine(connection, [routine.id]).get(routine.id, (0, 0))
-    )
+    runs, runs_left_out, checks = runs_shown(connection, routine.id, runs_listed)
+    if counts is None:
+        counts = routines.run_counts_by_routine(connection, [routine.id])
+    run_count, failure_count = counts.get(routine.id, (0, 0))
     return RoutineView.model_validate(
         {
             "id": routine.id,
@@ -179,7 +170,7 @@ def shown(
             "built_in": routine.id in {"brief:" + k for k in SKILLS},
             "ended": ended(routine, routine_automation.find(connection, routine.id), now),
             "cadence": built_in_cadence(connection, routine.id),
-            "checks": [RoutineCheck.model_validate(c) for c in checks],
+            "checks": checks,
             "memory": RoutineMemoryView.model_validate(
                 routine_memory.summary(connection, routine.id)
             ),

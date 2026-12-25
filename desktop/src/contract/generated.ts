@@ -14575,6 +14575,55 @@ export interface RoutineSuggestionAddParams {
   trigger?: RoutineTrigger | null;
 }
 
+// atlas.api.contracts.routine_upcoming: What runs in the user's next days (routine.upcoming).
+
+export interface RoutineUpcomingParams {
+  /** How many of the user's days, today first. */
+  days?: number;
+}
+
+export type UpcomingRunKind = "routine" | "morning" | "pre_meeting";
+
+export interface UpcomingMeeting {
+  id: string;
+  title: string;
+}
+
+export interface UpcomingRun {
+  /** Unix seconds: a scheduled routine's time, a brief's time to be written. */
+  at: number;
+  routine_id: string;
+  /** The routine's name, as Routines lists it. */
+  name: string;
+  kind: UpcomingRunKind;
+  /** The meeting a pre-meeting brief is for; null for every other run. */
+  meeting?: UpcomingMeeting | null;
+}
+
+export interface UpcomingDay {
+  /** The user's local date, YYYY-MM-DD. */
+  date: string;
+  runs: UpcomingRun[];
+  /**
+   * The routines that run more often that day than `runs` lists (`routine_upcoming.RUNS_A_DAY`), by
+   * id: their first runs are listed, the rest left out.
+   */
+  more_of?: string[];
+}
+
+/**
+ * What runs in the user's next days, earliest first, by the day it falls on in `timezone`:
+ * each scheduled or one-off routine that is on, each morning brief, and each pre-meeting brief at
+ * the time the brief loop writes it. A day with nothing to run is left out, and so is a routine
+ * an app's event starts, which has no time until that event comes.
+ */
+export interface RoutineUpcomingResult {
+  timezone: string;
+  days: UpcomingDay[];
+  /** Pre-meeting briefs are on and the selected calendar couldn't be read, so none are listed. */
+  calendar_unread?: boolean;
+}
+
 // atlas.api.contracts.routines: Durable routines and their actual task outcomes over the engine
 // socket.
 
@@ -15135,53 +15184,6 @@ export interface EventIngestParams {
   routine_id: string;
   event_id: string;
   payload?: { [key: string]: JsonValue };
-}
-
-export interface RoutineUpcomingParams {
-  /** How many of the user's days, today first. */
-  days?: number;
-}
-
-export type UpcomingRunKind = "routine" | "morning" | "pre_meeting";
-
-export interface UpcomingMeeting {
-  id: string;
-  title: string;
-}
-
-export interface UpcomingRun {
-  /** Unix seconds: a scheduled routine's time, a brief's time to be written. */
-  at: number;
-  routine_id: string;
-  /** The routine's name, as Routines lists it. */
-  name: string;
-  kind: UpcomingRunKind;
-  /** The meeting a pre-meeting brief is for; null for every other run. */
-  meeting?: UpcomingMeeting | null;
-}
-
-export interface UpcomingDay {
-  /** The user's local date, YYYY-MM-DD. */
-  date: string;
-  runs: UpcomingRun[];
-  /**
-   * The routines that run more often that day than `runs` lists (`routine_upcoming.RUNS_A_DAY`), by
-   * id: their first runs are listed, the rest left out.
-   */
-  more_of?: string[];
-}
-
-/**
- * What runs in the user's next days, earliest first, by the day it falls on in `timezone`:
- * each scheduled or one-off routine that is on, each morning brief, and each pre-meeting brief at
- * the time the brief loop writes it. A day with nothing to run is left out, and so is a routine
- * an app's event starts, which has no time until that event comes.
- */
-export interface RoutineUpcomingResult {
-  timezone: string;
-  days: UpcomingDay[];
-  /** Pre-meeting briefs are on and the selected calendar couldn't be read, so none are listed. */
-  calendar_unread?: boolean;
 }
 
 /**

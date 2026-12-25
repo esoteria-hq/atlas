@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from atlas import config
 from atlas.api import calendar_ahead
 from atlas.api.brief_delivery import FIRST_AHEAD, morning_slot, pre_brief_at
-from atlas.api.contracts.routines import (
+from atlas.api.contracts.routine_upcoming import (
     RoutineUpcomingParams,
     RoutineUpcomingResult,
     UpcomingDay,
