@@ -2,9 +2,11 @@
 
 Consecutive messages in an interactive chat reuse the live CLI process and its in-memory transcript
 so follow-up turns skip subprocess boot and hit the provider's prompt cache via
-`claude_history.follow_up()`. Any divergence (idle TTL, settings/model/effort/sign-in/prompt/tools
-change, compaction, edit/truncate, backend switch, or dead subprocess) closes the parked session
-and falls back cleanly to a fresh cold session rebuilt from Atlas's database.
+`claude_history.follow_up()`. A session waits five minutes for the next message; those of the user's
+last two long Claude chats wait for most of the hour Anthropic keeps their cache. Any divergence
+(idle TTL, settings/model/effort/sign-in/prompt/tools change, compaction, edit/truncate, backend
+switch, or dead subprocess) closes the parked session and falls back cleanly to a fresh cold session
+rebuilt from Atlas's database.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ from atlas.one_off_tasks import OneOffTasks
 from atlas.store import background_commands, coding_jobs, subagent_reports
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
+from atlas.store.usage import Usage
 from atlas.tools.registry import concrete_call, parse_arguments, waits_on
 
 if TYPE_CHECKING:
@@ -57,6 +60,13 @@ logger = logging.getLogger(__name__)
 
 IDLE_TTL_SECONDS = 300.0
 MAX_WARM_SESSIONS = 8
+# Claude Code asks Anthropic to keep a plan's cache for an hour after each call.
+LONG_CHAT_TTL_SECONDS = 55 * 60.0
+# The instructions and tools are about 45,000 tokens, which a fresh session reads from the cache.
+LONG_CHAT_TOKENS = 75_000
+MAX_LONG_CHATS = 2
+# `sweep_idle` runs at least once a minute while the computer is awake.
+SLEPT_AFTER_SECONDS = 90.0
 
 
 def text_digest(text: str) -> str:
@@ -235,6 +245,9 @@ class WarmClaudeSession:
     model: str | None
     history: HistorySnapshot
     parked_at: float = 0.0
+    # What Claude said its last model call read; None when it didn't say.
+    last_call: Usage | None = None
+    long_chat: bool = False
 
     def instructions_intact(self) -> bool:
         return (Path(self.folder.name) / "instructions.md").is_file()
@@ -291,6 +304,16 @@ async def open_cold_claude(
     return WarmClaudeSession(key, client, bridge, folder, model=None, history=HistorySnapshot(()))
 
 
+def _is_long_chat(run: RunContext, last_call: Usage | None) -> bool:
+    kind = run.tool_context.run.kind
+    # A reply through SendToUser ends Claude's turn mid-call, which Claude Code tells Claude as the
+    # user rejecting it; a fresh session is told it was sent.
+    if last_call is None or not kind.users_chat or kind.talks_through_send_to_user:
+        return False
+    read = last_call.input_tokens + last_call.cached_tokens + last_call.cache_write_tokens
+    return read >= LONG_CHAT_TOKENS
+
+
 def park_warm_session(
     run: RunContext,
     handle: WarmSession,
@@ -302,6 +325,7 @@ def park_warm_session(
     handle.history = snapshot_history(after_items)
     if isinstance(handle, WarmClaudeSession):
         handle.bridge.unbind()
+        handle.long_chat = _is_long_chat(run, handle.last_call)
     run.warm_chats.park(run.session_id, handle)
     return True
 
@@ -329,6 +353,7 @@ class WarmChatPool:
         self._idle_ttl = idle_ttl_seconds
         self._max_sessions = max_sessions
         self._closed = False
+        self._looked_at = clock().timestamp()
         self._sessions: dict[str, WarmSession] = {}
         self._closing: dict[int, WarmSession] = {}
         self._codex_standby = CodexStandbyPool(
@@ -353,10 +378,11 @@ class WarmChatPool:
     def take_claude(
         self, session_id: str, key: ClaudeWarmKey, items: Sequence[JsonObject]
     ) -> tuple[WarmClaudeSession, list[JsonObject]] | None:
+        self._notice_sleep()
         entry = self._sessions.pop(session_id, None)
         if entry is None:
             return None
-        if not isinstance(entry, WarmClaudeSession) or not self._fresh(entry.parked_at):
+        if not isinstance(entry, WarmClaudeSession) or not self._fresh(entry):
             self._schedule_close(entry)
             return None
         if entry.key != key or not entry.instructions_intact():
@@ -374,7 +400,7 @@ class WarmChatPool:
         entry = self._sessions.pop(session_id, None)
         if entry is None:
             return None
-        if not isinstance(entry, WarmCodexSession) or not self._fresh(entry.parked_at):
+        if not isinstance(entry, WarmCodexSession) or not self._fresh(entry):
             self._schedule_close(entry)
             return None
         if entry.key != key:
@@ -412,7 +438,9 @@ class WarmChatPool:
         self._codex_standby.evict_all()
 
     def sweep_idle(self) -> int:
-        expired = [sid for sid, entry in self._sessions.items() if not self._fresh(entry.parked_at)]
+        self._notice_sleep()
+        self._keep_few_long_chats()
+        expired = [sid for sid, entry in self._sessions.items() if not self._fresh(entry)]
         for sid in expired:
             self._schedule_close(self._sessions.pop(sid))
         return len(expired) + self._codex_standby.sweep_idle()
@@ -426,8 +454,32 @@ class WarmChatPool:
             await _close_entry(entry)
         await self._codex_standby.aclose()
 
-    def _fresh(self, parked_at: float) -> bool:
-        return not self._closed and (self._clock().timestamp() - parked_at) <= self._idle_ttl
+    def _fresh(self, entry: WarmSession) -> bool:
+        long_chat = isinstance(entry, WarmClaudeSession) and entry.long_chat
+        ttl = LONG_CHAT_TTL_SECONDS if long_chat else self._idle_ttl
+        return not self._closed and (self._clock().timestamp() - entry.parked_at) <= ttl
+
+    def _long_chats(self) -> list[WarmClaudeSession]:
+        return [
+            entry
+            for entry in self._sessions.values()
+            if isinstance(entry, WarmClaudeSession) and entry.long_chat
+        ]
+
+    def _keep_few_long_chats(self) -> None:
+        newest_first = sorted(self._long_chats(), key=lambda entry: entry.parked_at, reverse=True)
+        for entry in newest_first[MAX_LONG_CHATS:]:
+            entry.long_chat = False
+
+    def _notice_sleep(self) -> None:
+        """After the computer slept, no session waiting is kept past `_idle_ttl`. Claude Code drops
+        its connection to Anthropic after five idle minutes awake; one that died in a sleep before
+        that held the next message for three minutes (measured 2026-12-25)."""
+        now = self._clock().timestamp()
+        if now - self._looked_at > SLEPT_AFTER_SECONDS:
+            for entry in self._long_chats():
+                entry.long_chat = False
+        self._looked_at = now
 
     def _schedule_close(self, entry: WarmSession) -> None:
         key = id(entry)
