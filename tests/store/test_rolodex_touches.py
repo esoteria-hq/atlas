@@ -18,7 +18,14 @@ PRIYA = (
 )
 
 
-def _meeting(database: sqlite3.Connection, connection_id: str, item_id: str, at: float) -> None:
+def _meeting(
+    database: sqlite3.Connection,
+    connection_id: str,
+    item_id: str,
+    at: float,
+    title: str = "Pricing call",
+    address: str = "priya@northwind.com",
+) -> None:
     envelopes.read_of(database, connection_id, "calendar", connected_at=0.0, reads_back_to=0.0)
     envelopes.read_back(
         database,
@@ -30,10 +37,10 @@ def _meeting(database: sqlite3.Connection, connection_id: str, item_id: str, at:
                 item_id,
                 "uid-1@google.com",
                 at,
-                "Pricing call",
-                "priya@northwind.com",
+                title,
+                address,
                 False,
-                (("priya@northwind.com", "Priya Shah", "organizer"),),
+                ((address, "Priya Shah", "organizer"),),
             )
         ],
         cursor=None,
@@ -76,3 +83,78 @@ def test_a_meeting_on_two_of_the_users_calendars_is_listed_once(
     assert page.text.endswith(
         "## Touches from mail and calendar\n\n- 2026-10-06 · meeting · “Pricing call”\n"
     )
+
+
+def _emails(database: sqlite3.Connection, emails: list[tuple[str, str, float, str, str]]) -> None:
+    (maya,) = database.execute("SELECT id FROM connections").fetchone()
+    envelopes.read_of(database, maya, "mail", connected_at=0.0, reads_back_to=0.0)
+    envelopes.read_back(
+        database,
+        maya,
+        "mail",
+        [
+            Item("email", item_id, thread, at, subject, sender, False, ((sender, "", "from"),))
+            for item_id, thread, at, subject, sender in emails
+        ],
+        cursor=None,
+        reached=0.0,
+        done=True,
+        now=2_000.0,
+    )
+
+
+def _touches(database: sqlite3.Connection, handles: str) -> str:
+    page = PRIYA.replace("priya@northwind.com", handles)
+    write([Change("people/priya-shah.md", page)], by="atlas", why="reading")
+    rolodex_touches.refresh(database)
+    written = read("people/priya-shah.md")
+    assert written is not None
+    return written.text.partition("## Touches from mail and calendar\n\n")[2]
+
+
+def test_of_emails_that_came_at_one_moment_the_first_indexed_is_the_threads_last(
+    database: sqlite3.Connection,
+) -> None:
+    _emails(
+        database,
+        [
+            ("z", "t-1", 1_000.0, "Pricing", "priya@work.com"),
+            ("a", "t-1", 1_000.0, "Re: Pricing", "priya@home.com"),
+        ],
+    )
+
+    touches = _touches(database, "priya@home.com, priya@work.com")
+
+    assert "“Pricing” · 2 messages, last from priya@work.com" in touches
+
+
+def test_meetings_held_at_one_moment_are_listed_as_they_were_indexed(
+    database: sqlite3.Connection,
+) -> None:
+    (maya,) = database.execute("SELECT id FROM connections").fetchone()
+    _meeting(database, maya, "z", 1_000.0, "Kickoff", "priya@work.com")
+    _meeting(database, maya, "a", 1_000.0, "Budget", "priya@home.com")
+
+    touches = _touches(database, "priya@home.com, priya@work.com")
+
+    assert touches.index("Kickoff") < touches.index("Budget")
+
+
+def test_a_refresh_looks_up_each_persons_items_and_never_reads_every_one(
+    database: sqlite3.Connection,
+) -> None:
+    _emails(database, [("a", "t-1", 1_000.0, "Pricing", "priya@northwind.com")])
+    sent: list[str] = []
+    database.set_trace_callback(sent.append)
+    assert "Pricing" in _touches(database, "priya@northwind.com")
+    database.set_trace_callback(None)
+
+    plans = [
+        str(step[-1])
+        for query in sent
+        if "FROM rolodex_items" in query
+        for step in database.execute("EXPLAIN QUERY PLAN " + query)
+    ]
+
+    assert plans
+    assert not [step for step in plans if step.startswith("SCAN")]
