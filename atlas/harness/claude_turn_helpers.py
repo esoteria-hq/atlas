@@ -7,7 +7,7 @@ from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 from claude_agent_sdk import (
     ClaudeAgentOptions,
@@ -21,7 +21,7 @@ from mcp.types import ToolAnnotations
 
 from atlas import paths
 from atlas.harness import claude_subscription, plan_limit, subscription_choice
-from atlas.harness.claude_history import claude_effort, function_tools, tool_schema
+from atlas.harness.claude_history import ATLAS_TOOLS, claude_effort, function_tools, tool_schema
 from atlas.harness.events import MessageComplete, RunFailure
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.subscription_turn_common import (
@@ -104,6 +104,18 @@ def _claude_mcp_tools(
     return built
 
 
+def log_session(began: dict[str, Any]) -> None:
+    offered = cast(list[object], began.get("tools") or [])
+    others = [str(name) for name in offered if not str(name).startswith(ATLAS_TOOLS)]
+    logger.info(
+        "Claude subscription session: apiKeySource=%s model=%s tools=%d not Atlas's=%s",
+        began.get("apiKeySource"),
+        began.get("model"),
+        len(offered),
+        others,
+    )
+
+
 def note_signed_out(run: RunContext, said: str) -> None:
     model_holds.noted(
         run.connection,
@@ -123,6 +135,13 @@ _AS_WRITTEN = {"CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING": "1"}
 def _streams_sends(run: RunContext) -> bool:
     """Whether the run's messages show as Claude writes them, as on a key (`loop._reply_events`)."""
     return run.speaks and run.answer_filter is None
+
+
+def streams_answer(run: RunContext) -> bool:
+    """Whether the run is a "Start a new chat" chat answering the user, whose plain text shows as
+    Claude writes it, as on a key."""
+    info = run.tool_context.run
+    return info.kind.name == "direct_chat" and info.trigger == "chat" and run.answer_filter is None
 
 
 @dataclass(frozen=True)
@@ -150,7 +169,7 @@ def build_agent_options(
         system_prompt={"type": "file", "path": str(instructions)},
         mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
         tools=[],
-        include_partial_messages=streams,
+        include_partial_messages=streams or streams_answer(run),
         strict_mcp_config=True,
         setting_sources=[],
         can_use_tool=bridge.may_use,

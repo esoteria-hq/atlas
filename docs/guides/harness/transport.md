@@ -114,9 +114,12 @@ One history format and three transports (the Responses API's, the Messages API's
   id comes from the PreToolUse hook; its step is saved with the call before `run_tool` runs it,
   and Claude reads the result as the model would (`source_evidence.tool_result`). A run that speaks
   asks for the session's raw stream events (`include_partial_messages`) and for tool input as Claude
-  writes it (`CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING`), from which `claude_sends.SendStreams`
-  shows a SendToUser's words as Claude writes them; words whose call never comes (a message Claude
-  Code began again, a Stop, a correction, a limit) are taken back. Usage is
+  writes it (`CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING`), from which
+  `claude_sends.SendStreams` shows a SendToUser's words as Claude writes them; words whose call
+  never comes (a message Claude Code began again, a Stop, a correction, a limit) are taken back. A
+  "Start a new chat" chat the user writes in asks for the same events, and
+  `claude_answers.AnswerStream` shows its plain text from them, settled by each block once it comes
+  whole; a Stop or a correction keeps the part on screen, as on a key. Usage is
   recorded per Claude call at no cost. A call beside a run goes to Claude at the top of
   `OpenAITransport.stream` (`claude_subscription.serves`, `claude_once`): one session with no tools,
   JSON through Claude Code's structured output (`output_format`), a single answer tool (Auto
