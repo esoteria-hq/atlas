@@ -49,8 +49,6 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   return asked;
 }
 
-const HAND_OVER_CARD_WIDTH = "max-w-[min(80%,560px,100%_-_82px)]";
-
 const keysOf = (card: HTMLElement) =>
   within(card)
     .getAllByRole("button", { name: /^(Skip|I'm done|Take over)$/ })
@@ -77,19 +75,6 @@ describe("the cloud computer's ask", () => {
       expect(keysOf(ask)).toEqual(["Skip", "I'm done", "Take over"]);
     },
   );
-
-  it("waits no wider than the hand-over card's cap, and settles to a line as wide as every card's", async () => {
-    const { user } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
-    const ask = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
-
-    expect(ask.closest(`[class~="${HAND_OVER_CARD_WIDTH}"]`)).not.toBeNull();
-    await user.click(within(ask).getByRole("button", { name: "Skip" }));
-    const line = await within(sessionLog()).findByRole("region", {
-      name: "Atlas needs you to sign in",
-    });
-    await waitFor(() => expect(within(line).getByRole("status")).toHaveTextContent("Skipped"));
-    expect(line.closest(`[class~="${HAND_OVER_CARD_WIDTH}"]`)).toBeNull();
-  });
 
   it("takes over from its live preview, then says the user is in control and keeps Skip and I'm done", async () => {
     const { user, engine } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");

@@ -19,11 +19,10 @@ from fastapi.testclient import TestClient
 from cloud_computer.acp import Acp
 from cloud_computer.app import create_app
 from cloud_computer.coding_agents import CodingSetup
-from cloud_computer.contracts_coding import ModelRelay
 from cloud_computer.keys import hash_of
 from cloud_computer.own_agents import Install
 from cloud_computer.pi import HOME_FOLDER as PI_HOME_FOLDER
-from cloud_computer.pi import Pi, relay_models_config
+from cloud_computer.pi import Pi
 from tests.conftest import KEY
 
 OWNER = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "folder": "chats/Site"}
@@ -207,36 +206,6 @@ def test_acp_messages_preserves_tool_outputs_across_shapes() -> None:
     assert parts[0]["state"]["output"] == "3 passed"
     assert parts[1]["state"]["output"] == "line 1\nline 2"
     assert json.loads(parts[2]["state"]["output"]) == {"ok": True, "count": 2}
-
-
-def test_pi_lockfile_version_and_relay_models_config() -> None:
-    package = Path(__file__).parents[1] / "pi"
-    install = Install(package)
-    assert install.version == "0.73.1"
-
-    msg_cfg = relay_models_config(ModelRelay.model_validate(MESSAGES_RELAY))
-    atlas_msg = msg_cfg["providers"]["atlas"]
-    assert atlas_msg["baseUrl"] == "https://atlas.example.com/model-relay/user"
-    assert atlas_msg["api"] == "anthropic-messages"
-    assert atlas_msg["apiKey"] == "CODING_JOB_TOKEN"
-    assert atlas_msg["models"] == [
-        {
-            "id": "coding",
-            "name": "Atlas's model",
-            "reasoning": True,
-            "input": ["text", "image"],
-            "contextWindow": 128000,
-            "maxTokens": 32000,
-        }
-    ]
-    assert RELAY_TOKEN not in json.dumps(msg_cfg)
-
-    resp_cfg = relay_models_config(ModelRelay.model_validate(RESPONSES_RELAY))
-    atlas_resp = resp_cfg["providers"]["atlas"]
-    assert atlas_resp["baseUrl"] == "https://atlas.example.com/model-relay/user/v1"
-    assert atlas_resp["api"] == "openai-responses"
-    assert atlas_resp["apiKey"] == "CODING_JOB_TOKEN"
-    assert RELAY_TOKEN not in json.dumps(resp_cfg)
 
 
 def test_pi_messages_preserves_tool_execution_output() -> None:

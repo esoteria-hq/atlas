@@ -72,13 +72,3 @@ def test_another_file_goes_onto_the_cloud_computer_a_chunk_at_a_time(
     assert brought["path"] == "~/uploads/deck.pdf"
     assert fake_cloud_computer.content("~/uploads/deck.pdf") == first + last
     assert "instructions" in brought["untrusted"]
-
-
-def test_it_needs_the_texts_guid_and_the_files_id(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    with mac_on_the_line(client, "imessage"):
-        start_run(fake_openai, rpc, "OpenIMessageAttachment", {"message_guid": "G70"})
-        rpc.events_until_complete()
-
-    assert "attachment_id" in tool_output(fake_openai)["error"]

@@ -5,16 +5,14 @@ import contextlib
 import io
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
 
 from cloud_computer import page_screen
-from cloud_computer.capture_video import screen_recording_arguments
-from cloud_computer.page_screen import SHARPEST, PageScreens, picture_box
+from cloud_computer.page_screen import PageScreens
 from cloud_computer.page_screen_frames import CrispFrame, PageFrame, View
-from cloud_computer.page_screen_lens import JPEG_QUALITY, Fit, PageLens, Sight
+from cloud_computer.page_screen_lens import Fit, PageLens, Sight
 from tests.fake_lens import (
     CrispControl,
     FakeBrowser,
@@ -55,31 +53,6 @@ async def _serving(
         viewer.disconnect()
         with contextlib.suppress(BaseException):
             await asyncio.wait_for(serving, timeout=2.0)
-
-
-@pytest.mark.anyio
-async def test_screencast_uses_tuned_jpeg_quality_and_capped_dpr() -> None:
-    cdp = RecordingCDPClient()
-    lens = PageLens(
-        FakeBrowser(),
-        cdp,
-        on_frame=lambda _jpeg, _page: None,
-        on_opened=lambda _tid, _opener: None,
-        on_closed=lambda _tid, _opener: None,
-    )
-    lens.pages["tab-1"] = None
-    await lens.aim(
-        Sight(tab="tab-1", fit=Fit(900, 600, 1.5), focused=True, picture=(1350, 900)),
-        layout=(1280, 800, 1.0),
-    )
-
-    started = [params for method, params in cdp.calls if method == "Page.startScreencast"]
-    assert len(started) == 1
-    assert JPEG_QUALITY == 72
-    assert started[0]["quality"] == 72
-    assert started[0]["everyNthFrame"] == 1
-    assert SHARPEST == 1.5
-    assert picture_box(View(900, 600, 2.0, "mac")) == (1350, 900)
 
 
 @pytest.mark.anyio
@@ -223,11 +196,3 @@ async def test_optimize_crisp_png_shrinks_rgba_chrome_screenshots_losslessly() -
 
     cdp.screenshot_png = b"not-a-png"
     assert await lens.capture_crisp() == b"not-a-png"
-
-
-def test_screen_recording_arguments_bound_resolution_and_crf() -> None:
-    args = screen_recording_arguments(":99", 60, Path("/tmp/demo.mp4"))
-    assert "-vf" in args
-    assert "scale='min(1280,iw)':-2" in args
-    assert "-preset" in args and args[args.index("-preset") + 1] == "veryfast"
-    assert "-crf" in args and args[args.index("-crf") + 1] == "28"

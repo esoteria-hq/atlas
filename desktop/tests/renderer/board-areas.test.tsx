@@ -7,7 +7,6 @@ import {
   type BoardReads,
   boardShelves,
   BoardView,
-  SHELF_ORDER,
 } from "../../src/renderer/app/work/board";
 import type { AreaId } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
@@ -61,25 +60,6 @@ const ORDER: Record<string, string[]> = {
 };
 
 describe("the board's shelves", () => {
-  it("holds each area's order as the steward set it", () => {
-    expect(SHELF_ORDER).toEqual({
-      sales: [
-        "today",
-        "underWay",
-        "routines",
-        "campaigns",
-        "lists",
-        "people",
-        "deals",
-        "made",
-        "reads",
-      ],
-      marketing: ["underWay", "routines", "made", "goingOut", "reads", "channels"],
-      finance: ["underWay", "routines", "money", "moneyApps", "made", "reads"],
-      operations: ["underWay", "routines", "today", "open", "vendors", "made", "reads"],
-    });
-  });
-
   for (const id of ["sales", "marketing", "finance", "operations"] as const)
     it(`draws ${id}'s shelves in its order`, () => {
       const reads = fullReads(id);

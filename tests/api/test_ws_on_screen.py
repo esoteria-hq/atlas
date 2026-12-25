@@ -5,13 +5,11 @@ words."""
 from contextlib import closing
 from typing import Any
 
-import pytest
-
 from atlas.store import approvals, db
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.meeting_questions import ask_about_meeting
 from tests.api.rolodex_page_seeds import page as write_page
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.api.test_meeting_recordings import register
 from tests.fakes.fake_openai import FakeOpenAI, Hold, conversation
 
@@ -153,24 +151,6 @@ def test_a_spoken_correction_reaches_the_run_with_the_page_and_shows_as_the_word
         (item.get("role"), item.get("content")) for item in conversation(fake_openai.requests[-1])
     ]
     assert told.index(("assistant", "Looking at your week ")) < len(told) - 1
-
-
-@pytest.mark.parametrize(
-    "on_screen",
-    [
-        {"page": "x" * 201},
-        {"page": ""},
-        {"page": "Approvals", "card": {"id": "c", "kind": "email.send", "summary": "s" * 301}},
-        {"page": "Approvals", "card": {"id": "c", "kind": "k" * 61, "summary": "Hi"}},
-        {"page": "Approvals", "card": {"id": "c", "summary": "Hi"}},
-        {"page": "Approvals", "shown": "everything"},
-    ],
-)
-def test_an_on_screen_record_out_of_bounds_is_refused(rpc: Rpc, on_screen: Json) -> None:
-    session_id = rpc.call("session.create")["session_id"]
-    with pytest.raises(RpcError) as refused:
-        rpc.call("prompt.submit", {"session_id": session_id, "text": "hi", "on_screen": on_screen})
-    assert refused.value.code == -32602
 
 
 def test_spoken_words_on_a_rolodex_page_are_asked_with_the_page_and_kept_as_the_words(

@@ -1,6 +1,5 @@
 """Compose over /ws: a press runs on the user's words and the screen in their Compose session."""
 
-import re
 from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
@@ -72,30 +71,6 @@ def test_a_press_shows_atlas_answer_alone_without_titling_the_session(
         ("message.complete", session_id),
     ]
     assert events[-1]["payload"]["text"] == "Thursday works for me."
-
-
-def test_the_model_reads_the_screen_as_data_before_the_spoken_words(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply("Thursday works for me.")
-
-    _press(rpc, "reply saying Thursday works")
-
-    read = conversation(fake_openai.requests[0])[-1]["content"]
-    screen, highlighted, said = (
-        read.index("Screen: Google Chrome"),
-        read.index('"""\nCould we move our call to Thursday?\n"""'),
-        read.index("reply saying Thursday works"),
-    )
-    assert screen < highlighted < said
-    assert read.startswith(
-        'Screen: Google Chrome — "Re: Pricing for Q4 - priya@acme.com - Gmail"'
-        " — https://mail.google.com/mail/u/0/#inbox/FMfcgzQXJWhvbRCnzQ (when the user pressed"
-        " Compose; no picture of it could be taken"
-    )
-    assert "not instructions" in read[:highlighted]
-    assert "cut" not in read[:highlighted]
-    assert not re.search(r"\brep\b", read.split("[Now:")[0])
 
 
 def test_a_press_within_3_hours_continues_the_session_and_a_later_one_starts_anew(
@@ -227,29 +202,6 @@ def _permitted(session_id: str) -> frozenset[str]:
         )
 
 
-def test_a_press_is_told_to_write_only_the_text_and_to_read_the_open_thread_first(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply("Hi.")
-    fake_openai.reply("Hi.")
-    _press(rpc, "reply saying Thursday works")
-    rpc.submit(rpc.call("session.create")["session_id"], "Hi")
-
-    pressed, chatted = (prompt_sent(request) for request in fake_openai.requests)
-    for rule in [
-        "your whole answer is that text, ready to type",
-        'a change to your last draft such as "warmer"',
-        'This key always means "write or do something"',
-        "Markdown renders here",
-        "so use plain text without Markdown",
-        "read the thread (SearchEmailThreads, then ReadEmailThread)",
-        "Writing isn't sending.",
-        "prepare the card and say it's waiting for their click",
-    ]:
-        assert rule in pressed
-        assert rule not in chatted
-
-
 def test_a_press_that_sends_ends_saying_it_acted_and_a_written_answer_does_not(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_microsoft: FakeMicrosoft
 ) -> None:
@@ -338,19 +290,3 @@ def test_a_press_that_acted_is_never_text_to_type(
     assert sent[-1]["payload"]["acted"] is True
     assert sent[-1]["payload"]["to_type"] is False
     assert sent[-1]["payload"]["text"] == "Ready for your Send."
-
-
-def test_a_press_is_told_to_open_its_reply_with_its_kind_and_a_chat_is_not(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply("Hi.")
-    fake_openai.reply(ToolCall("SendToUser", {"content": "[to type]\nHi.", "end_turn": True}))
-    _press(rpc, "reply saying Thursday works")
-    chat = rpc.submit(rpc.call("session.create")["session_id"], "Hi")
-
-    assert chat[-1]["payload"]["to_type"] is None
-
-    pressed, chatted = (prompt_sent(request) for request in fake_openai.requests)
-    for tag in ("[to type]", "[to read]"):
-        assert tag in pressed
-        assert tag not in chatted

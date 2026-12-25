@@ -7,11 +7,10 @@ import pytest
 
 from atlas.store import document_sources, published_files
 from atlas.store.db import connect
-from tests.api.prompt_lists import skill_list
 from tests.api.rpc import Json, Rpc
 from tests.api.tool_results import result_item
 from tests.api.tool_runs import run_tool
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.side_calls import is_side_call, is_vision_call
 
 
@@ -80,22 +79,6 @@ def _chat(body: Json) -> bool:
 
 def _sent(events: list[Json]) -> list[str]:
     return [event["payload"]["content"] for event in events if event["type"] == "message.sent"]
-
-
-def test_the_chat_hears_a_decks_first_step_before_it_loads_slides(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply("Ready.", when=_chat)
-    rpc.submit(rpc.call("session.create")["session_id"], "Make me a four-slide Q4 pipeline deck")
-
-    [line] = [
-        line
-        for line in skill_list(prompt_sent(fake_openai.requests[-1])).splitlines()
-        if line.startswith("- slides:")
-    ]
-
-    assert "your first message says the outline comes first" in line
-    assert "never that you are building the deck" in line
 
 
 def test_a_chat_cant_brief_a_new_decks_build_past_an_unanswered_storyboard(

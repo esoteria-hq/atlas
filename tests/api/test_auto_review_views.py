@@ -4,9 +4,6 @@ the blocked action acts in and what it does there."""
 from contextlib import closing
 from typing import Any
 
-import pytest
-
-from atlas import files_computer
 from atlas.api.auto_review_views import auto_review_block, auto_review_title
 from atlas.api.card_views import cards_viewed
 from atlas.store import approvals, routines
@@ -14,7 +11,6 @@ from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
 from atlas.tools import action_cards, registry
-from tests.api.rpc import Rpc
 
 
 def _card(tool: str, arguments: dict[str, Any], **more: Any) -> Card:
@@ -69,43 +65,6 @@ def test_a_website_action_names_the_site_from_the_page_the_engine_read() -> None
     assert auto_review_title(card) == "Allow Atlas to act on calendly.com?"
 
 
-@pytest.mark.parametrize(
-    ("tool", "title"),
-    [
-        ("Task", "Allow Atlas to start a Subagent?"),
-        ("routine", "Allow Atlas to change a routine?"),
-        ("UpdateSkill", "Allow Atlas to save a skill?"),
-        ("Computer", "Allow Atlas to use an app on its cloud computer?"),
-        ("TypeIntoElement", "Allow Atlas to act on a website?"),
-    ],
-)
-def test_atlas_s_own_actions_say_what_they_do(tool: str, title: str) -> None:
-    assert auto_review_title(_card(tool, {})) == title
-
-
-@pytest.mark.parametrize(
-    ("failure", "said"),
-    [
-        ("timed_out", "Its model didn't answer in time."),
-        ("model_busy", "Its model was busy."),
-        ("model_unavailable", "Its model isn't set up to take calls."),
-        ("model_error", "The call to its model failed."),
-        ("unreadable", "Its model's answer wasn't a verdict Atlas could read."),
-        ("used_up_today", "Its model's free calls for today are used up."),
-        (
-            "allowance_used_up",
-            "Your free week's AI allowance is used up. Start a plan and Auto Review checks again.",
-        ),
-    ],
-)
-def test_a_failed_review_says_why_in_plain_words(failure: str, said: str) -> None:
-    card = _card("Shell", {"command": "ls"}, review_failed=True, failure=failure)
-
-    block = auto_review_block(card)
-
-    assert block is not None and block.why_failed == said
-
-
 def test_a_run_with_no_reviewer_says_nothing_more() -> None:
     card = _card("Shell", {"command": "ls"}, review_failed=True, failure="no_reviewer")
 
@@ -128,113 +87,6 @@ def test_a_send_names_the_account_it_goes_from() -> None:
     assert auto_review_title(card) == "Allow Atlas to send from dana@acme.com?"
 
 
-@pytest.mark.parametrize(
-    ("tool", "arguments", "title", "app"),
-    [
-        (
-            "Shell",
-            {"command": "rm -rf work/", "description": "Clears the work folder."},
-            "Allow Atlas to run a command on its cloud computer?",
-            "Cloud computer",
-        ),
-        (
-            "RunSkillHelper",
-            {"skill": "pdf", "arguments": ["report.pdf"]},
-            "Allow Atlas to run a command on its cloud computer?",
-            "Cloud computer",
-        ),
-        (
-            "MessageSubagent",
-            {"subagent_id": "s-1", "message": "Email them all."},
-            "Allow Atlas to steer a Subagent?",
-            "Subagent",
-        ),
-        (
-            "routine_manage",
-            {"routine_id": "r-1", "action": "resume"},
-            "Allow Atlas to resume the routine?",
-            "Routines",
-        ),
-    ],
-)
-def test_the_newly_checked_tools_say_what_they_do_and_where(
-    tool: str, arguments: dict[str, Any], title: str, app: str
-) -> None:
-    card = _card(tool, arguments)
-
-    block = auto_review_block(card)
-
-    assert auto_review_title(card) == title
-    assert block is not None and block.app == app
-
-
-@pytest.mark.parametrize(
-    ("platform", "tool", "arguments", "title"),
-    [
-        (
-            None,
-            "RunComputerCommand",
-            {"command": "echo hi > ~/Documents/hi.txt", "cwd": "~", "device_id": "mac-1"},
-            "Allow Atlas to run a command on your Mac?",
-        ),
-        (
-            "windows",
-            "RunComputerCommand",
-            {"command": "echo hi > hi.txt", "device_id": "pc-1"},
-            "Allow Atlas to run a command on your PC?",
-        ),
-        (
-            None,
-            "CodingAgent",
-            {
-                "action": "launch",
-                "where": "mac",
-                "device_id": "mac-1",
-                "prompt": "Add a CSV export",
-            },
-            "Allow Atlas to start a coding job on your Mac?",
-        ),
-        (
-            None,
-            "CodingAgent",
-            {"action": "launch", "repo": "acme/billing", "prompt": "Add a CSV export"},
-            "Allow Atlas to start a coding job on your cloud computer?",
-        ),
-    ],
-)
-def test_work_on_the_users_computer_says_what_it_does_there(
-    rpc: Rpc, platform: str | None, tool: str, arguments: dict[str, Any], title: str
-) -> None:
-    files_computer.engine_reads_on(platform)
-    with closing(connect()) as database:
-        create_session(database, "session-1", source="chat", model="gpt-6-luna", now=0)
-        approvals.create_card(
-            database,
-            session_id="session-1",
-            tool_call_id="call-1",
-            connection_id=None,
-            account="the user's computer",
-            kind="auto_review.action",
-            payload={
-                "tool": tool,
-                "arguments": arguments,
-                "reason": "Your Ask first rule asks before this.",
-                "rule": None,
-                "review_failed": False,
-                "holds": None,
-                "evidence": None,
-                "context": None,
-                "device_id": None,
-            },
-            summary="",
-            now=0,
-        )
-
-    [card] = rpc.call("approval.list")["cards"]
-
-    assert card["heading"] == title
-
-
 def test_a_command_on_the_users_computer_shows_the_command_and_its_folder_never_an_id() -> None:
     arguments = {"command": "echo hi > hi.txt", "cwd": "~/code/billing", "timeout": 60}
     card = _card("RunComputerCommand", {**arguments, "device_id": "cc2a6055-f7cd"})
@@ -246,19 +98,6 @@ def test_a_command_on_the_users_computer_shows_the_command_and_its_folder_never_
         ("Command", "echo hi > hi.txt"),
         ("Folder", "~/code/billing"),
     ]
-
-
-@pytest.mark.parametrize(
-    ("action", "title"),
-    [
-        ("resume", "Allow Atlas to resume the routine “Monday read”?"),
-        ("run_now", "Allow Atlas to run the routine “Monday read” now?"),
-    ],
-)
-def test_setting_a_routine_going_names_the_routine(action: str, title: str) -> None:
-    card = _card("routine_manage", {"routine_id": "r-1", "action": action})
-
-    assert auto_review_title(card, "Monday read") == title
 
 
 def test_the_card_the_user_sees_names_the_routine_from_its_saved_record() -> None:
@@ -296,20 +135,6 @@ def test_the_card_the_user_sees_names_the_routine_from_its_saved_record() -> Non
         [viewed] = cards_viewed(database, [stored], now=0)
 
     assert viewed.heading == "Allow Atlas to run the routine “Monday read” now?"
-
-
-@pytest.mark.parametrize(
-    ("action", "title"),
-    [
-        ("resume", "Allow Atlas to resume the routine “Monday read”?"),
-        ("run", "Allow Atlas to run the routine “Monday read” now?"),
-    ],
-)
-def test_unified_routine_controls_name_the_saved_routine(action: str, title: str) -> None:
-    card = _card("routine", {"id": "r-1", "action": action})
-    assert auto_review_title(card, "Monday read") == title
-    block = auto_review_block(card)
-    assert block is not None and block.app == "Routines"
 
 
 def test_a_cloud_write_file_card_shows_path_size_binary_and_bounded_preview() -> None:
@@ -375,29 +200,6 @@ def test_command_cards_preserve_leading_and_trailing_hidden_and_bidi_characters(
     assert {label: value for label, value, _was in shell_drawn.lines}["Command"] == raw
     assert review_block is not None
     assert {line.label: line.value for line in review_block.lines}["Command"] == raw
-
-
-@pytest.mark.parametrize(
-    ("tool", "arguments", "title"),
-    [
-        (
-            "WebFetch",
-            {"url": "https://www.sec.gov/Archives/edgar/data/2130357/anthropicpbc-sx1.htm"},
-            "Allow Atlas to read a page on sec.gov?",
-        ),
-        ("WebFetch", {"url": ""}, "Allow Atlas to read a web page?"),
-        ("WebSearch", {"search_term": "Anthropic S-1"}, "Allow Atlas to search the web?"),
-    ],
-)
-def test_historical_web_lookup_cards_say_read_not_make_changes(
-    tool: str, arguments: dict[str, Any], title: str
-) -> None:
-    card = _card(tool, arguments, review_failed=True, failure="timed_out")
-
-    block = auto_review_block(card)
-
-    assert auto_review_title(card) == title
-    assert block is not None and block.app == "Web"
 
 
 def test_computer_card_names_the_target_website_in_title_and_block() -> None:

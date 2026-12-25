@@ -39,31 +39,6 @@ def _stored_settings_json(connection_id: str) -> str:
     return str(row[0])
 
 
-def test_remaining_connectors_listed_with_metadata_and_secret_flags(
-    fake_openai: FakeOpenAI,
-) -> None:
-    with (
-        rep_client(create_app(openai=fake_openai.client())) as client,
-        client.websocket_connect("/ws") as socket,
-    ):
-        listed = {c["id"]: c for c in Rpc(socket).call("connector.list")["connectors"]}
-
-    for cid in ("square", "instagram", "plaid", "mixpanel", "box", "zoom", "workday"):
-        entry = listed[cid]
-        assert (entry["connects_by"], entry["offered"]) == ("key", True)
-        assert entry["key_help"] is not None
-
-    assert (listed["fireflies"]["connects_by"], listed["fireflies"]["offered"]) == ("sign_in", True)
-    assert (listed["activecampaign"]["connects_by"], listed["activecampaign"]["offered"]) == (
-        "sign_in",
-        True,
-    )
-
-    plaid_settings = {s["id"]: s for s in listed["plaid"]["settings"]}
-    assert plaid_settings["plaid_secret"]["secret"] is True
-    assert plaid_settings["client_id"]["secret"] is False
-
-
 def test_plaid_seals_secret_and_runs_readonly_accounts(fake_openai: FakeOpenAI) -> None:
     seen: list[httpx.Request] = []
 

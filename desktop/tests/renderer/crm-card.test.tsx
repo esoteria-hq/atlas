@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, CrmChange } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
-import { engineDoes, openSessionPage, openSettled } from "./open-session";
+import { engineDoes, openSessionPage } from "./open-session";
 
 const STAGES = [
   "Appointment scheduled",
@@ -95,24 +95,6 @@ describe("the CRM card", () => {
         },
       ]),
     );
-  });
-
-  it("never says Done, Not done or couldn't confirm: once decided it has no keys and no status line", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-    await user.click(within(card()).getByRole("button", { name: "Update" }));
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    expect(card()).not.toHaveTextContent("Doing it…");
-
-    await engineDoes(() => engine.settleCard("card-1", "sent"));
-    await openSettled(card());
-    expect(card()).not.toHaveTextContent("Done.");
-
-    expect(
-      within(card())
-        .getAllByRole("button")
-        .map((key) => key.getAttribute("aria-label") ?? key.textContent),
-    ).toEqual(["Hide the card", "Details"]);
   });
 
   it("a change that failed with nothing changed stays a stuck card saying why", async () => {

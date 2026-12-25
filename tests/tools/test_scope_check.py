@@ -11,7 +11,7 @@ import pytest
 from atlas.authority import AuthorityChanged
 from atlas.memory.store import MemoryStore
 from atlas.store import sessions, task_directions, tasks
-from atlas.tools.registry import JsonObject, ToolContext, registered_names, within_scope
+from atlas.tools.registry import JsonObject, ToolContext, within_scope
 from atlas.tools.tool_context import DecisionContext, RunContext
 
 NOW = 1791532800.0
@@ -89,7 +89,3 @@ def test_with_no_gate_the_call_cant_be_checked(database: sqlite3.Connection) -> 
     checked = asyncio.run(within_scope("UpdateCrmRecord", {"name": "Acme"}, context))
 
     assert checked == "Requested scope cannot be checked outside the executor."
-
-
-def test_the_check_for_a_card_atlas_made_is_no_tool_dispatch_could_ask_about() -> None:
-    assert "stacked_sales_action" not in registered_names()

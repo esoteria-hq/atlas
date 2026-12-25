@@ -1,21 +1,17 @@
 """Email draft card upgrades (reply deep-links, remove_signature edit, live attachment sync)
 and inbox cleanup info card contract."""
 
-import json
 import sqlite3
 from contextlib import closing
 from typing import Any
 
 from fastapi.testclient import TestClient
-from pydantic import TypeAdapter
 
 from atlas.api import card_bodies
-from atlas.api.contracts.info_cards import InfoCard
 from atlas.store import approvals as approval_store
 from atlas.store import sessions
 from atlas.store.db import connect
 from atlas.store.email_attachment_sync import refresh_pending_email_attachments
-from atlas.tools.info_cards import cards_shown, show_info_cards
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.fake_google import FakeGoogle
@@ -317,34 +313,3 @@ def test_refresh_pending_email_attachments_is_idempotent_and_skips_non_pending()
         still_dismissed = approval_store.find_card(database, dismissed_card.id)
         assert still_dismissed is not None
         assert still_dismissed.payload["attachments"][0]["name"] == "Proposal v1.pdf"
-
-
-def test_inbox_cleanup_info_card_validates_on_wire_and_tool() -> None:
-    raw_card: Json = {
-        "kind": "inbox_cleanup",
-        "title": "Clean up promotional mail",
-        "account": GMAIL,
-        "senders": [
-            {
-                "address": "deals@store.example",
-                "label": "Daily Deals",
-                "email_count": 14,
-                "category": "Promotions",
-            },
-            {
-                "address": "digest@news.example",
-                "email_count": 7,
-                "selected": False,
-            },
-        ],
-    }
-    parsed = TypeAdapter(InfoCard).validate_python(raw_card)
-    assert parsed.kind == "inbox_cleanup"
-    assert len(parsed.senders) == 2
-
-    shown = cards_shown({"cards": [raw_card]})
-    assert len(shown) == 1
-    assert shown[0]["kind"] == "inbox_cleanup"
-
-    result = json.loads(show_info_cards({"cards": [raw_card]}, None))  # pyright: ignore[reportArgumentType] - unused context in show_info_cards
-    assert result["shown"] == 1

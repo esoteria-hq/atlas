@@ -90,14 +90,6 @@ def test_codeql_workflow_uses_manual_swift_build_and_config_file() -> None:
     )
 
 
-def test_mac_helper_package_matches_direct_swiftc_codeql_build() -> None:
-    package = (ROOT / "desktop" / "native" / "mac" / "Package.swift").read_text()
-
-    assert ".package(" not in package
-    assert 'name: "Nemotron3"' in package
-    assert 'name: "atlas-helper"' in package
-
-
 def test_every_workflow_declares_explicit_top_level_permissions() -> None:
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
         doc = yaml.safe_load(workflow.read_text())

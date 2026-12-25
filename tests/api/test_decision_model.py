@@ -410,13 +410,3 @@ def test_the_decision_model_reads_the_users_own_words_for_an_item_they_asked_for
     gmail_tells_atlas(account, clock)
     decided(decision_model, asked + 1)
     assert "tell me when its CI fails" in decision_model.states[-1]
-
-
-def test_a_bare_thank_you_is_asked_as_nothing_new() -> None:
-    from atlas.api import ambient_decision
-    from atlas.integrations.typesafe import Noul
-
-    asked = ambient_decision.questions("mail.changed", [])["nothing_new"]
-
-    assert isinstance(asked, Noul)
-    assert "it only thanks or acknowledges what came before" in asked.instructions

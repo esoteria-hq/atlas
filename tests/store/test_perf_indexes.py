@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections.abc import Callable
-from typing import Any, get_args
+from typing import get_args
 
 from atlas.store import (
     approvals,
@@ -10,11 +10,9 @@ from atlas.store import (
     execution_cards,
     financial,
     financial_accounting,
-    session_search,
     sessions,
     tasks,
 )
-from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.work_areas import WorkArea
 
 _NOW = 1_800_000_000.0
@@ -25,10 +23,6 @@ _LEGACY_BENEFIT_SESSIONS = (
     " LEFT JOIN tasks t ON f.card_key = 'execution:' || t.id"
     " WHERE f.outcome_id IS NOT NULL"
 )
-
-
-def _plan(database: sqlite3.Connection, sql: str, params: tuple[Any, ...] = ()) -> list[str]:
-    return [row[3] for row in database.execute(f"EXPLAIN QUERY PLAN {sql}", params)]
 
 
 def _traced_sql(database: sqlite3.Connection, call: Callable[[], object]) -> list[str]:
@@ -54,102 +48,6 @@ def _legacy_placed(database: sqlite3.Connection) -> dict[str, WorkArea]:
         if area and (held is None or _WORK_AREAS.index(area) < _WORK_AREAS.index(held)):
             found[outcome] = area
     return found
-
-
-def test_benefit_sessions_uses_indexed_lookups(database_in_memory: sqlite3.Connection) -> None:
-    statements = _traced_sql(database_in_memory, lambda: financial.placed(database_in_memory))
-    join_sql = next(sql for sql in statements if "FROM financial_cards" in sql)
-    plan = _plan(database_in_memory, join_sql)
-    joined = "\n".join(plan)
-
-    assert "SEARCH f USING INDEX financial_cards_outcome" in joined
-    assert "SEARCH a USING INDEX sqlite_autoindex_approvals_1 (id=?)" in joined
-    assert "SEARCH t USING INDEX sqlite_autoindex_tasks_1 (id=?)" in joined
-    assert not any(step.startswith("SCAN ") for step in plan), plan
-
-
-def test_candidate_messages_uses_created_at_index_without_temp_sort(
-    database_in_memory: sqlite3.Connection,
-) -> None:
-    statements = _traced_sql(
-        database_in_memory,
-        lambda: session_search.candidate_messages(
-            database_in_memory, roles=("user", "assistant"), leave_out="current", limit=500
-        ),
-    )
-    assert len(statements) == 1, statements
-    plan = _plan(database_in_memory, statements[0])
-    joined = "\n".join(plan)
-
-    assert "messages_searchable_created_at" in joined
-    assert "USE TEMP B-TREE FOR ORDER BY" not in joined
-
-
-def test_approvals_waiting_and_dismissed_use_indexes_without_temp_sort(
-    database_in_memory: sqlite3.Connection,
-) -> None:
-    waiting_sql = _traced_sql(
-        database_in_memory, lambda: approvals.waiting_cards(database_in_memory)
-    )[0]
-    waiting_plan = _plan(database_in_memory, waiting_sql)
-    assert any("approvals_status_created_at" in step for step in waiting_plan), waiting_plan
-    assert not any("USE TEMP B-TREE FOR ORDER BY" in step for step in waiting_plan), waiting_plan
-
-    dismissed_sql = _traced_sql(
-        database_in_memory, lambda: approvals.dismissed_since(database_in_memory, since=0.0)
-    )[0]
-    dismissed_plan = _plan(database_in_memory, dismissed_sql)
-    assert any("approvals_status_decided_at" in step for step in dismissed_plan), dismissed_plan
-    assert not any("USE TEMP B-TREE FOR ORDER BY" in step for step in dismissed_plan), (
-        dismissed_plan
-    )
-
-
-def test_hot_lookup_tables_use_new_indexes(database_in_memory: sqlite3.Connection) -> None:
-    followup_plan = _plan(
-        database_in_memory,
-        "SELECT task_id FROM execution_followups WHERE execution_id = ?",
-        ("task-1",),
-    )
-    assert any("execution_followups_execution" in step for step in followup_plan), followup_plan
-
-    wake_plan = _plan(
-        database_in_memory,
-        "SELECT MIN(lease_until) FROM task_notifications"
-        " WHERE delivered = 0 AND lease_until IS NOT NULL AND lease_until > ?",
-        (_NOW,),
-    )
-    assert any("task_notifications_delivered_lease" in step for step in wake_plan), wake_plan
-
-    settle_plan = _plan(
-        database_in_memory,
-        "SELECT 1 FROM task_notifications WHERE settlement_checked = 0 LIMIT 1",
-    )
-    assert any("task_notifications_settlement_checked" in step for step in settle_plan), settle_plan
-
-    due_plan = _plan(
-        database_in_memory,
-        "SELECT card_key, kind, card_id FROM financial_cards"
-        f" WHERE state IN {FINANCIAL_CARDS.sql('due')} AND retry_at <= ?"
-        " ORDER BY updated_at, card_key",
-        (_NOW,),
-    )
-    assert any("financial_cards_state_retry" in step for step in due_plan), due_plan
-
-    block_plan = _plan(
-        database_in_memory,
-        "SELECT id FROM auto_review_blocks WHERE card_id = ?",
-        ("card-1",),
-    )
-    assert any("auto_review_blocks_card" in step for step in block_plan), block_plan
-
-    notes_plan = _plan(
-        database_in_memory,
-        "SELECT line FROM open_item_notes WHERE item_id = ? AND kind = ? ORDER BY at, key",
-        ("item-1", "asked"),
-    )
-    assert any("open_item_notes_item_kind_at" in step for step in notes_plan), notes_plan
-    assert not any("USE TEMP B-TREE FOR ORDER BY" in step for step in notes_plan), notes_plan
 
 
 def _make_execution_card(

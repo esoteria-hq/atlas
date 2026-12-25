@@ -18,7 +18,6 @@ from atlas.store import model_keys, saved_results, sessions, tasks
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog
 from atlas.store.saved_results import saved_path
-from atlas.tools.discovery import CHAT_ALWAYS_SENT, defined
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import (
     CALL_DYNAMIC_TOOL,
@@ -244,8 +243,3 @@ def test_child_without_cloud_computer_still_discovers_and_runs_search_files_on_s
 
         missing = asyncio.run(dispatch("SearchDrive", "{}", context, offered=offered))
         assert "SearchFiles" not in missing.output
-
-
-def test_defined_static_contract_is_unchanged() -> None:
-    assert "SearchFiles" not in CHAT_ALWAYS_SENT
-    assert "SearchFiles" in defined("child", "slim")

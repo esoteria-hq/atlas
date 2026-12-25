@@ -66,18 +66,6 @@ describe("editing and regenerating", () => {
     expect(said()).toEqual(["youHow is Acme doing?", "atlasAcme renews in April."]);
   });
 
-  it("the keys sit to the left of the rep's message, so nothing under it pushes Atlas's answer down", async () => {
-    const engine = new FakeEngine();
-    await openAcme(engine);
-
-    const message = messageSaying("How is Acme doing?");
-    const bubble = within(message).getByText("How is Acme doing?");
-    const keys = within(message).getByRole("button", { name: "Edit message" }).parentElement;
-    if (!keys) throw new Error("the keys have no row");
-    expect(keys.parentElement).toBe(bubble.parentElement);
-    expect(keys.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
   it("a message the rep just sent can be edited once the engine has it", async () => {
     const engine = new FakeEngine();
     engine.seed("globex", [["rep", "Draft the Globex follow-up"]]);

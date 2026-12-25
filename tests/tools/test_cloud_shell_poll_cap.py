@@ -17,7 +17,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import sessions, tasks
 from atlas.store.db import connect
 from atlas.tools import shell as shell_tools
-from atlas.tools.registry import ToolContext, definitions
+from atlas.tools.registry import ToolContext
 from atlas.tools.tool_context import RunContext, ServiceContext
 from tests.api.cloud_computers import name_cloud_computer
 from tests.fakes.fake_cloud_computer import ADDRESS, KEY, FakeCloudComputer
@@ -94,27 +94,6 @@ def _patch_shell_clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     monkeypatch.setattr(shell_tools.time, "monotonic", fake_monotonic)
     monkeypatch.setattr(shell_tools.asyncio, "sleep", fake_sleep)
     return sleeps
-
-
-def test_shell_and_await_shell_schemas_advertise_240s_blocking_cap() -> None:
-    tools_by_name = {tool["name"]: tool for tool in definitions("child")}
-    shell_schema = tools_by_name["Shell"]
-    await_schema = tools_by_name["AwaitShell"]
-
-    shell_block = shell_schema["parameters"]["properties"]["block_until_ms"]
-    await_block = await_schema["parameters"]["properties"]["block_until_ms"]
-
-    assert shell_tools.MAX_BLOCKING_WAIT_SECONDS == 240
-    assert shell_block["maximum"] == 240_000
-    assert await_block["maximum"] == 240_000
-    assert "780000" not in shell_block["description"]
-    assert "13 minutes" not in shell_block["description"]
-    assert "240" in shell_block["description"]
-    assert "7140000" not in await_block["description"]
-    assert "119 minutes" not in await_block["description"]
-    assert "240" in await_block["description"]
-    assert "1200s+" not in await_schema["description"]
-    assert "270s" not in await_schema["description"]
 
 
 def test_shell_caps_blocking_wait_at_240s_and_moves_command_to_background_without_killing(

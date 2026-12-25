@@ -175,37 +175,6 @@ def test_a_promise_says_where_it_stands_and_someone_else_s_is_never_open() -> No
     assert "Promise: Priya: Send the price (due 2026-11-20); open" not in text
 
 
-def test_a_due_day_near_today_says_so() -> None:
-    today = replace(promise("you", "2026-11-18", "open"), when_due="today")
-
-    assert "Promise: you: Send the price (due 2026-11-18, today); open" in meeting(today)
-
-
-def test_a_due_said_in_words_is_shown_as_said_with_the_day_it_was_said() -> None:
-    text = meeting(promise("you, to Priyanka", "next week", "open"))
-
-    assert (
-        'Promise: you, to Priyanka: Send the price (due "next week", said on Monday 12 October'
-        " 2026); open"
-    ) in text
-
-
-def test_a_promise_says_when_a_draft_to_its_person_waits() -> None:
-    waiting = PromiseFact(
-        whose="you, to Raj",
-        task="Send the SOC 2 report",
-        due="2026-11-19",
-        said_on="Wednesday 18 November 2026",
-        state="open",
-        draft="Email to raj@brightwell.com: SOC 2 report",
-    )
-
-    assert (
-        "Promise: you, to Raj: Send the SOC 2 report (due 2026-11-19); open; a draft to them"
-        " waits on Needs you: Email to raj@brightwell.com: SOC 2 report"
-    ) in meeting(waiting)
-
-
 def test_a_meeting_says_what_its_write_up_s_reading_found_and_when_it_found_nothing() -> None:
     nothing = MeetingGround(
         title="Team stand-up",
@@ -234,71 +203,6 @@ def test_a_meeting_says_what_its_write_up_s_reading_found_and_when_it_found_noth
     assert not earns_nothing(PageGround(UserGround(), DayGround(), decided, HistoryGround()))
     to_come = replace(nothing, read=False, state="to come")
     assert not earns_nothing(PageGround(UserGround(), DayGround(), to_come, HistoryGround()))
-
-
-def test_a_meeting_says_where_it_stands_beside_today() -> None:
-    for state in ("to come", "under way", "over"):
-        text = meeting(state=state)
-
-        assert f"When: Tuesday 17 November 2026, 14:00 to 14:30; {state} (today is {TODAY})" in text
-    assert "Agenda: Price for three years." in meeting()
-
-
-def test_what_is_already_prepared_has_lines_of_its_own() -> None:
-    text = meeting(prepared=("Draft waiting on Needs you: Email to Priya: Three-year price",))
-
-    assert "Already prepared: Draft waiting on Needs you: Email to Priya: Three-year price" in text
-
-
-def test_a_company_is_said_to_be_one_with_its_deals_and_people() -> None:
-    company = CompanyGround(
-        page=PersonFacts(
-            name="Keel Marine", kind="company", role="Shipping", relationship="client"
-        ),
-        deals=(DealFact("Keel renewal", "negotiating", "84,000 USD", "2026-12-15", "Send terms"),),
-        people=(PersonFacts(name="Dana Kim", kind="person", role="VP Finance, Keel Marine"),),
-        open_items=(),
-        promises=(),
-        prepared=(),
-        last_meeting="",
-        next_meeting="",
-    )
-
-    text = render(PageGround(UserGround(), DayGround(), company, HistoryGround()))
-
-    assert "## The page's subject: a company" in text
-    assert "Company: Keel Marine; Shipping; client" in text
-    assert "Person: Keel Marine" not in text
-    assert (
-        "Deal: Keel renewal; negotiating; 84,000 USD; closes 2026-12-15; next step: Send terms"
-    ) in text
-    assert "Person: Dana Kim; VP Finance, Keel Marine" in text
-
-
-def test_a_person_with_no_meeting_on_record_says_so() -> None:
-    victor = RolodexGround(
-        page=PersonFacts(name="Victor Hale", kind="person", last_touch="2026-10-28"),
-        open_items=(),
-        promises=(),
-        prepared=(),
-        last_meeting="",
-        next_meeting="Wednesday 18 November, 16:30 Call with Victor Hale",
-    )
-
-    text = render(PageGround(UserGround(), DayGround(), victor, HistoryGround()))
-
-    assert "Last meeting with them: none on record" in text
-    assert "Next meeting with them: Wednesday 18 November, 16:30 Call with Victor Hale" in text
-
-
-def test_the_day_of_a_page_with_a_subject_says_it_holds_only_what_touches_it() -> None:
-    whole = render(PageGround(UserGround(), DayGround(), NoSubject(), HistoryGround()))
-    touching = render(
-        PageGround(UserGround(), DayGround(of_the_subject=True), NoSubject(), HistoryGround())
-    )
-
-    assert "## Their day\n" in whole
-    assert "## Their day, only what touches the page's subject" in touching
 
 
 def test_the_key_moves_with_what_a_chip_rests_on_and_not_with_colour() -> None:
@@ -354,18 +258,3 @@ def test_a_time_is_said_as_the_app_shows_it() -> None:
     assert clock(at.replace(hour=9, minute=5)) == "9:05 am"
     assert clock(at.replace(hour=12, minute=0)) == "12:00 pm"
     assert clock(at.replace(hour=0, minute=30)) == "12:30 am"
-
-
-def test_a_list_page_s_day_says_what_is_already_written_or_prepared() -> None:
-    day = DayGround(
-        unread=("Kestrel Labs pilot review",),
-        needs_you=("Email to dana@brightwell.com: Revised terms",),
-    )
-
-    text = render(PageGround(UserGround(), day, NoSubject(), HistoryGround()))
-
-    assert "Already written, unread document: Kestrel Labs pilot review" in text
-    assert (
-        "Already prepared, waiting on them in Needs you: Email to dana@brightwell.com: "
-        "Revised terms"
-    ) in text

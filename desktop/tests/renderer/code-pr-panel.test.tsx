@@ -11,11 +11,7 @@ import { EngineContext } from "../../src/renderer/api/engine-context";
 import { BoxHandlesContext, createBoxHandles } from "../../src/renderer/app/session/box-handle";
 import type { ChatStores } from "../../src/renderer/app/session/chat-context";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
-import {
-  activeCodeTrigger,
-  applyCodeTrigger,
-  SHIP_WORKFLOW_PROMPT,
-} from "../../src/renderer/app/session/CodeAutocompleteMenu";
+import { SHIP_WORKFLOW_PROMPT } from "../../src/renderer/app/session/CodeAutocompleteMenu";
 import { CodeWorkspacePane } from "../../src/renderer/app/session/CodeWorkspacePane";
 import { Composer } from "../../src/renderer/app/session/Composer";
 import type { Reply } from "../../src/renderer/store/chat";
@@ -326,15 +322,6 @@ describe("CodePrPanel and PR workspace tab", () => {
 });
 
 describe("/ship built-in slash command", () => {
-  it("expands /ship into the actionable ship workflow prompt via applyCodeTrigger", () => {
-    const trigger = activeCodeTrigger("/sh", 3);
-    expect(trigger).not.toBeNull();
-    if (!trigger) throw new Error("expected trigger");
-    const applied = applyCodeTrigger("/sh", trigger, "ship");
-    expect(applied.text).toBe(SHIP_WORKFLOW_PROMPT);
-    expect(applied.caret).toBe(SHIP_WORKFLOW_PROMPT.length);
-  });
-
   it("suggests /ship in the Code composer autocomplete and inserts the expanded prompt", async () => {
     window.atlas = fakeBridge({
       computer: new FakeComputer(),

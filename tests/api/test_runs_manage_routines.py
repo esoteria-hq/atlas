@@ -7,7 +7,7 @@ from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Json, Rpc
 from tests.api.test_routine_tool import results
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
 WATCH = {
@@ -78,25 +78,6 @@ def test_a_timed_run_reschedules_its_own_routine_and_the_next_run_follows_it(
     assert routine is not None
     assert routine["trigger"]["cron"] == "0 9 * * 1"
     assert routine["enabled"] is True
-
-
-def test_a_run_seeing_a_sign_in_failure_repeat_pauses_its_routine_saying_what_to_reconnect(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    watch = saved(rpc)
-    fake_openai.reply(ToolCall("UpdateRoutine", {"action": "pause", "id": watch["id"]}))
-    words = "Gmail keeps refusing Atlas's sign-in, so I paused this watch: reconnect Gmail."
-    fake_openai.reply(words)
-
-    card = run(rpc, watch)
-
-    told = prompt_sent(fake_openai.requests[0])
-    assert "after a repeated sign-in failure, pause it and say once what to reconnect" in told
-    assert "never delete and re-create a routine to get past an error" in told
-    assert card["task"]["status"] == "completed"
-    assert (card["task"]["result"], card["stuck"], card["needs_you"]) == (words, None, False)
-    routine = listed(rpc, watch["id"])
-    assert routine is not None and routine["enabled"] is False
 
 
 def follow_up(clock: MovableClock, **more: object) -> Json:

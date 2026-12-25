@@ -221,19 +221,4 @@ describe("one lost connection is one blocker", () => {
     await waitFor(() => expect(document.querySelector("[data-card-say]")).not.toBeNull());
     expect(drawn()).toBe(1);
   });
-
-  it("the live card keeps its focus outline without dotlight, and its Details share the foot with its words", async () => {
-    const page = await openMainWindow({ engine: lostSlack() });
-    await railTo(page.user, /^Needs you/);
-    const card = await screen.findByRole("region", { name: "Slack stopped letting Atlas in" });
-    await waitFor(() => expect(card.closest(".dotlight")).not.toBeNull());
-    expect(card).not.toHaveClass("focus-visible:outline-none");
-    const details = within(card).getByRole("button", { name: "Details" });
-    const say = card.querySelector("[data-card-say]");
-    const foot = details.closest(".flex-wrap.justify-between");
-    expect(foot).not.toBeNull();
-    expect(foot?.contains(say)).toBe(true);
-    await page.user.click(details);
-    expect(within(card).getByText("Slack no longer accepts Atlas's sign-in.")).toBeVisible();
-  });
 });

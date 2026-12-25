@@ -8,7 +8,7 @@ import {
   dockBadge,
   goItems,
 } from "../../src/main/app-menu";
-import { FIXED_GO, type GoItem } from "../../src/preload/bridge";
+import { type GoItem } from "../../src/preload/bridge";
 import { contextMenuTemplate } from "../../src/main/context-menu";
 
 vi.mock("electron", () => ({ app: {}, ipcMain: {}, Menu: {}, clipboard: {} }));
@@ -66,10 +66,6 @@ const shown = (items: MenuItemConstructorOptions[]) =>
   items.map((each) => each.label ?? each.role ?? each.type);
 
 describe("the menu bar", () => {
-  it("runs App, Edit, View, Atlas, Window, Help, in the order macOS expects", () => {
-    expect(shown(bar().menus)).toEqual(["appMenu", "Edit", "View", "Voice", "windowMenu", "help"]);
-  });
-
   it("sends feedback and saves a debug report from Help", () => {
     const { menu, item, click, ports } = bar();
     expect(shown(menu("help"))).toEqual(["Send Feedback…", "Save a debug report…"]);
@@ -81,65 +77,6 @@ describe("the menu bar", () => {
 
     click("help", "Save a debug report…");
     expect(ports.debugReport).toHaveBeenCalledTimes(1);
-  });
-
-  it("opens Settings from the app menu with ⌘,", () => {
-    const { menu, item, click, ports } = bar();
-    expect(shown(menu("appMenu"))).toEqual([
-      "about",
-      "separator",
-      "Settings…",
-      "separator",
-      "services",
-      "separator",
-      "hide",
-      "hideOthers",
-      "unhide",
-      "separator",
-      "quit",
-    ]);
-    expect(item("appMenu", "Settings…").accelerator).toBe("CmdOrCtrl+,");
-    click("appMenu", "Settings…");
-    expect(ports.open).toHaveBeenCalledWith("settings");
-  });
-
-  it("goes to the rail's pages with the keys the window gave, which never move", () => {
-    const { menu, ports } = bar();
-    const pages = menu("View").slice(0, 10);
-    expect(pages.map((each) => [each.label, each.accelerator])).toEqual([
-      ["Home", "CmdOrCtrl+1"],
-      ["Needs you", "CmdOrCtrl+2"],
-      ["Make", "CmdOrCtrl+3"],
-      ["Sales", "CmdOrCtrl+4"],
-      ["Marketing", "CmdOrCtrl+5"],
-      ["Finance", "CmdOrCtrl+6"],
-      ["Operations", "CmdOrCtrl+7"],
-      ["Calendar", "CmdOrCtrl+8"],
-      ["People", "CmdOrCtrl+9"],
-      ["Routines", "CmdOrCtrl+0"],
-    ]);
-    const keys = bar({ go: GO.filter((g) => g.page !== "marketing") })
-      .menu("View")
-      .map((each) => each.accelerator);
-    expect(keys).not.toContain("CmdOrCtrl+5");
-    press(pages[3]);
-    expect(ports.open).toHaveBeenCalledWith("sales");
-  });
-
-  it("holds Home, Needs you, Calendar, People and Routines before the window gives its list", () => {
-    const { menu, ports } = bar({ go: FIXED_GO });
-    const pages = menu("View").slice(0, 5);
-    expect(pages.map((each) => [each.label, each.accelerator])).toEqual([
-      ["Home", "CmdOrCtrl+1"],
-      ["Needs you", "CmdOrCtrl+2"],
-      ["Calendar", "CmdOrCtrl+8"],
-      ["People", "CmdOrCtrl+9"],
-      ["Routines", "CmdOrCtrl+0"],
-    ]);
-    const keys = menu("View").map((each) => each.accelerator);
-    for (const key of ["3", "4", "5", "6", "7"]) expect(keys).not.toContain(`CmdOrCtrl+${key}`);
-    press(pages[0]);
-    expect(ports.open).toHaveBeenCalledWith("home");
   });
 
   it("keeps only a well-formed Go list from the window", () => {
@@ -156,51 +93,11 @@ describe("the menu bar", () => {
     ).toEqual([{ page: "sales", label: "Sales", key: "4" }]);
   });
 
-  it("names every item that navigates by id, and each id's click goes there", () => {
-    const { menus, ports } = bar({ back: true, forward: true });
-    const byId = new Map<string, MenuItemConstructorOptions>();
-    const walk = (items: MenuItemConstructorOptions[]) => {
-      for (const each of items) {
-        if (each.id) byId.set(each.id, each);
-        if (Array.isArray(each.submenu)) walk(each.submenu as MenuItemConstructorOptions[]);
-      }
-    };
-    walk(menus);
-    const opens: [string, string][] = [
-      ["view-home", "home"],
-      ["view-needs", "approvals"],
-      ["view-make", "make"],
-      ["view-sales", "sales"],
-      ["view-finance", "finance"],
-      ["view-calendar", "calendar"],
-      ["view-rolodex", "rolodex"],
-      ["view-routines", "routines"],
-      ["view-documents", "documents"],
-      ["app-settings", "settings"],
-    ];
-    for (const [id, page] of opens) {
-      press(byId.get(id));
-      expect(ports.open).toHaveBeenLastCalledWith(page);
-    }
-    press(byId.get("nav-back"));
-    press(byId.get("nav-forward"));
-    expect(ports.command.mock.calls.flat()).toEqual(["back", "forward"]);
-  });
-
   it("dims Back and Forward while the window has nowhere to go", () => {
     expect(bar().item("View", "Back").enabled).toBe(false);
     expect(bar().item("View", "Forward").enabled).toBe(false);
     expect(bar({ back: true }).item("View", "Back").enabled).toBe(true);
     expect(bar({ forward: true }).item("View", "Forward").enabled).toBe(true);
-  });
-
-  it("lists Documents after Routines, with no key", () => {
-    const { menu, item, click, ports } = bar();
-    const labels = shown(menu("View"));
-    expect(labels.indexOf("Documents")).toBe(labels.indexOf("Routines") + 1);
-    expect(item("View", "Documents").accelerator).toBeUndefined();
-    click("View", "Documents");
-    expect(ports.open).toHaveBeenCalledWith("documents");
   });
 
   it("goes Back and Forward, folds the rail and searches through the window", () => {

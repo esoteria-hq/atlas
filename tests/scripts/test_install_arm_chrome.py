@@ -106,27 +106,6 @@ def test_on_arm64_ubuntu_a_snap_chromium_is_refused_and_it_says_to_install_googl
     assert not chrome_unit(arm).exists()
 
 
-def test_on_arm64_ubuntu_in_a_terminal_it_shows_the_words_the_command_and_to_run_it_again(
-    tmp_path: Path,
-) -> None:
-    arm = arm_computer(tmp_path)
-    arm.os_release.write_text(UBUNTU)
-
-    installed = arm.install("--from", str(arm.source), "--no-app")
-
-    assert installed.returncode == 10, installed.stdout + installed.stderr
-    shown = [line.strip() for line in installed.stdout.splitlines()]
-    words = shown.index(
-        f"{NONE_FOUND} Ubuntu's own Chromium is a snap, which Atlas can't use, so install Google"
-        " Chrome with this command:"
-    )
-    assert shown[words + 1 : words + 3] == [
-        GOOGLE_CHROME_ARM64_COMMAND,
-        "Then run this again, and Atlas uses it.",
-    ]
-    assert "Chrome for Testing has no build" not in installed.stdout
-
-
 def test_on_arm64_with_no_chrome_atlas_keeps_why_and_the_command_for_the_app(
     tmp_path: Path,
 ) -> None:

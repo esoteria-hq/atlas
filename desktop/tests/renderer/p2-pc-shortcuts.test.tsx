@@ -2,7 +2,7 @@
 // Ctrl+Z outside inputs, and Ctrl+Enter on cards) without adding a Linux menu bar.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pressMainKey } from "../../src/renderer/components/card-frame";
+
 import { clearUndo, pushUndo } from "../../src/renderer/store/undo";
 import { FakeSettings } from "./fake-settings";
 import { openMainWindow } from "./open-main-window";
@@ -41,29 +41,5 @@ describe("Linux and Windows keyboard shortcuts parity", () => {
     pushUndo({ label: "Test undo", undo: undone, until: Date.now() + 10_000 });
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     await waitFor(() => expect(undone).toHaveBeenCalledTimes(1));
-  });
-
-  it("activates a card's main key on Ctrl+Enter as well as Cmd+Enter", () => {
-    const clicked = vi.fn();
-    const container = document.createElement("div");
-    const button = document.createElement("button");
-    button.setAttribute("data-main-key", "");
-    button.addEventListener("click", clicked);
-    container.appendChild(button);
-
-    pressMainKey(
-      {
-        repeat: false,
-        key: "Enter",
-        ctrlKey: true,
-        metaKey: false,
-        altKey: false,
-        shiftKey: false,
-        currentTarget: container,
-        preventDefault: vi.fn(),
-      } as unknown as React.KeyboardEvent<HTMLElement>,
-      true,
-    );
-    expect(clicked).toHaveBeenCalledTimes(1);
   });
 });

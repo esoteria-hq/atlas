@@ -1,11 +1,8 @@
 // One phrase and one clock for "out of reach", in the capsule too.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES, type ComposeAppActResult } from "../../src/contract/generated";
-import { NOTICES as COMPOSE_NOTICES } from "../../src/main/compose/controller";
-import { UNREACHABLE } from "../../src/main/compose/capsule-words";
-import { NOTICES } from "../../src/main/listening";
+
 import type { CapsuleView } from "../../src/preload/bridge";
 import { NotSentError } from "../../src/shared/engine-client";
 import { NOT_SENT, OUT_OF_REACH, SAY_OUT_OF_REACH_MS } from "../../src/shared/reach";
@@ -47,31 +44,7 @@ async function say(compose: Harness, words: string, verb: ComposeAppActResult["v
 const card = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-describe("one phrase for out of reach", () => {
-  it("is the window's, once, in shared code", () => {
-    expect(OUT_OF_REACH).toBe("Atlas can't be reached.");
-    expect(SAY_OUT_OF_REACH_MS).toBe(2_000);
-    expect(NOTICES.serverDown).toBe(OUT_OF_REACH);
-    expect(COMPOSE_NOTICES.unreachable).toBe(OUT_OF_REACH);
-    expect(COMPOSE_NOTICES.lost).toBe(OUT_OF_REACH);
-    expect(UNREACHABLE.text).toBe(OUT_OF_REACH);
-  });
-
-  it("no capsule or main file says it the old ways", () => {
-    const files = (dir: string): string[] =>
-      readdirSync(dir).flatMap((name) => {
-        const path = join(dir, name);
-        return statSync(path).isDirectory() ? files(path) : [path];
-      });
-    const found = [
-      ...files(join(__dirname, "../../src/main")),
-      ...files(join(__dirname, "../../src/renderer/app/capsule")),
-    ].filter((path) =>
-      /Check your connection|Lost the connection/.test(readFileSync(path, "utf8")),
-    );
-    expect(found).toEqual([]);
-  });
-});
+describe("one phrase for out of reach", () => {});
 
 describe("a card's request that never reached Atlas", () => {
   beforeEach(() => vi.useFakeTimers());

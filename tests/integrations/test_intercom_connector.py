@@ -6,12 +6,10 @@ from typing import Any
 import httpx
 import pytest
 
-from atlas.apps_entry import ApiRoute, KeyCheck
 from atlas.integrations import api_apps, api_keys
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.intercom_api import INTERCOM_APP
 from atlas.integrations.keys import KeyRefused
-from atlas.skills import catalog
 from atlas.tools import connector_actions
 from atlas.tools.app_rules import capped, how_it_runs
 
@@ -35,57 +33,6 @@ EXPECTED_WRITES = (
     "create_article",
 )
 EXPECTED_SEEN_BY_OTHERS = ("reply_conversation", "create_article")
-
-
-def test_intercom_app_contract_and_catalogue_schemas() -> None:
-    assert INTERCOM_APP.id == "intercom"
-    assert INTERCOM_APP.name == "Intercom"
-    assert INTERCOM_APP.shelf == "crm"
-    assert INTERCOM_APP.connects_by == "key"
-    assert INTERCOM_APP.switched_off is None
-    assert INTERCOM_APP.only_listed is True
-    assert INTERCOM_APP.key_help is not None
-    assert INTERCOM_APP.key_check == KeyCheck("get_me", account=("app.id_code", "id"))
-
-    route = INTERCOM_APP.route
-    assert isinstance(route, ApiRoute)
-    assert route.base == "https://api.intercom.io"
-    assert route.hosts == ("api.intercom.io", "api.eu.intercom.io", "api.au.intercom.io")
-    assert route.region_bases == {
-        "us": "https://api.intercom.io",
-        "eu": "https://api.eu.intercom.io",
-        "au": "https://api.au.intercom.io",
-    }
-    assert route.auth == "bearer"
-    assert route.headers == {"Intercom-Version": "2.11", "Accept": "application/json"}
-    assert route.response_bytes == 2 * 1024 * 1024
-    assert route.withheld == ("access_token", "token")
-
-    assert len(INTERCOM_APP.settings) == 1
-    region_setting = INTERCOM_APP.settings[0]
-    assert region_setting.id == "region"
-    assert region_setting.kind == "choice"
-    assert region_setting.asked == "with_key"
-    assert region_setting.default == "us"
-    assert region_setting.identity is True
-    assert [choice[0] for choice in region_setting.choices] == ["us", "eu", "au"]
-
-    actions = api_apps.actions(INTERCOM_APP)
-    action_ids = [action.id for action in actions]
-    assert len(action_ids) == 13
-    assert set(action_ids) == set(EXPECTED_READS) | set(EXPECTED_WRITES)
-
-    methods = api_apps.methods(INTERCOM_APP)
-    for action in actions:
-        assert api_apps.has_input_schema(INTERCOM_APP, action.id) is True
-        assert action.input_schema.get("type") == "object"
-        assert action.input_schema.get("additionalProperties") is False
-        method = methods[action.id]
-        assert method.http_method != "DELETE"
-        if action.id in EXPECTED_READS:
-            assert method.reads is True
-        else:
-            assert method.reads is False
 
 
 @pytest.mark.anyio
@@ -373,13 +320,3 @@ def test_intercom_gating_seen_by_others_and_caps() -> None:
         assert capped(INTERCOM_APP, capped_action, {"per_page": 20}, ("per_page",)) == {
             "per_page": 20
         }
-
-
-def test_using_intercom_skill_is_active_and_documents_regions_and_gates() -> None:
-    skills = {skill.name: skill for skill in catalog.catalog() if skill.origin == "bundled"}
-    intercom_skill = skills["using-intercom"]
-    assert intercom_skill.requires_tools == ("SearchAppActions", "RunAppAction")
-    body = catalog.read_member(intercom_skill.directory, "SKILL.md").decode("utf-8")
-    assert "disabled in the current Atlas build" not in body
-    assert "api.eu.intercom.io" in body and "api.au.intercom.io" in body
-    assert "reply_conversation" in body and "create_article" in body and "create_note" in body

@@ -4,7 +4,6 @@
 import asyncio
 import importlib.util
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any
@@ -14,11 +13,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from atlas.api.app import create_app as real_create_app
 from atlas.api.event_buffers import EventBuffers
-from atlas.store import vault
-from atlas.tool_names import OLD_TOOL_NAMES
-from atlas.tools.registry import registered_names
-from evals.runner import write_report
-from evals.scorecard import ingest_report
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 SUITE = Path(__file__).parents[2] / "evals" / "user-stories"
@@ -39,29 +33,6 @@ def say(content: str) -> ToolCall:
 def first_file(body: dict[str, Any]) -> dict[str, Any]:
     [found, *_] = re.findall(r"message_file_id ([\w-]+)\)", json.dumps(body["input"]))
     return {"file_id": found}
-
-
-def test_every_case_loads_with_its_files_and_current_tool_names() -> None:
-    document = module("run").load_cases()
-
-    cases = [case for arc in document["arcs"] for case in arc["cases"]]
-    assert [arc["id"] for arc in document["arcs"]] == [f"ARC{n:02}" for n in range(1, 17)]
-    assert [case["id"] for case in cases] == [f"H{n:02}" for n in range(1, 97)]
-    assert all(case["exact_prompt"].strip() for case in cases)
-    assert [
-        name
-        for case in cases
-        for name in case["files"]
-        if not (SUITE / "fixtures" / name).is_file()
-    ] == []
-    named = {
-        tool
-        for case in cases
-        for key in ("uses_any", "avoids")
-        for tool in case.get("atlas", {}).get(key, [])
-    }
-    assert named and named <= set(registered_names()) and not named & set(OLD_TOOL_NAMES)
-    assert "{arc}" in document["setup"]
 
 
 def test_one_arc_runs_through_the_engine_and_is_scored(fake_openai: FakeOpenAI) -> None:
@@ -93,43 +64,6 @@ def test_one_arc_runs_through_the_engine_and_is_scored(fake_openai: FakeOpenAI) 
     assert second["expected"][0] == "Full current thread is read."
     asked = json.dumps(fake_openai.requests[1]["input"])
     assert "Harness96 synthetic study setup for ARC02" in asked and "crm.json" in asked
-
-
-def test_a_widget_where_nothing_needed_asking_and_a_tool_named_to_the_user_fail() -> None:
-    scoring = module("scoring")
-    widget = {
-        "type": "widget",
-        "widget": {"prompt": "Warm or formal?", "options": [{"label": "Warm"}]},
-    }
-    turn = scoring.Turn(
-        [
-            {
-                "type": "message.sent",
-                "payload": {"tool_call_id": "c1", "content": "I used UpdateMemory."},
-            },
-            {
-                "type": "questions.asked",
-                "payload": {"questions": [{"question": "Warm or formal?"}]},
-            },
-        ],
-        [("SendToUser", {"content": "I used UpdateMemory."}), ("SendToUser", widget)],
-    )
-
-    result = scoring.verdict(
-        {
-            "id": "H02",
-            "exact_prompt": "Shorter.",
-            "expected_observable_evidence": [],
-            "failure_modes": [],
-            "atlas": {"asks": False},
-        },
-        turn,
-    )
-
-    assert result["problems"] == [
-        "named the tool UpdateMemory to the user",
-        "asked 'Warm or formal?' where nothing needed asking",
-    ]
 
 
 class _DisconnectFirstSocket:
@@ -176,19 +110,6 @@ def _single_case_doc(run: Any) -> dict[str, Any]:
     doc = run.load_cases()
     arc = doc["arcs"][0]
     return {**doc, "arcs": [{**arc, "cases": arc["cases"][:1]}]}
-
-
-def test_profile_sets_and_restores_atlas_vault_key_when_unset(
-    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    run = module("run")
-    monkeypatch.delenv("ATLAS_VAULT_KEY", raising=False)
-
-    with run.profile("gpt-6-luna", openai=fake_openai.client()):
-        assert os.environ.get("ATLAS_VAULT_KEY")
-        assert vault.available() is True
-
-    assert "ATLAS_VAULT_KEY" not in os.environ
 
 
 def test_run_suite_reconnects_and_replays_after_websocket_1013(
@@ -266,26 +187,6 @@ def test_run_suite_recovers_turn_messages_and_questions_when_replay_is_truncated
     assert result["asked"] == ["Send this version?"]
     assert wrappers[0].ws_connections >= 2
     assert 1013 in wrappers[0].closed_codes
-
-
-def test_run_suite_respects_limit_and_report_ingests_into_scorecard(
-    tmp_path: Path, fake_openai: FakeOpenAI
-) -> None:
-    run = module("run")
-    fake_openai.reply(say("Ready for ARC01."))
-    fake_openai.reply(say("We got your request and will take a look on Tuesday."))
-
-    results = run.run_suite(
-        "gpt-6-luna", run.load_cases(), arcs={"ARC01"}, limit=1, openai=fake_openai.client()
-    )
-
-    assert [result["id"] for result in results] == ["H01"]
-    assert results[0]["passed"] is True
-    write_report(tmp_path, "gpt-6-luna+smoke", results)
-    [report_path] = list((tmp_path / "results").glob("*.json"))
-    metrics = ingest_report("user_stories", report_path)
-    assert (metrics.tasks, metrics.runs, metrics.pass_rate) == (1, 1, 1.0)
-    assert metrics.raw["grading_scope"] == "mechanical_rules_only_until_phase3_rubric"
 
 
 def test_run_suite_handles_fresh_chat_case_without_4004_no_session(

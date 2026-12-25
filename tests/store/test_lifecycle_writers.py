@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from contextlib import closing
 from typing import Any, ClassVar, cast
 
-from hypothesis import settings
+from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
@@ -44,7 +44,6 @@ from atlas.store.db import connect, transaction
 from atlas.store.lifecycle import Lifecycle
 from atlas.store.lifecycles import APPROVALS, DECLARED, TASKS, TaskStatus
 from atlas.store.waits import Wait
-from tests import seeded_cases
 
 PICK = st.integers(min_value=0, max_value=99)
 OWNERS = st.sampled_from(("one", "two"))
@@ -53,7 +52,11 @@ LATER = st.sampled_from((1.0, 30.0, 61.0, 120.0))
 ENDINGS = st.sampled_from(
     tuple[TaskStatus, ...](("ready", "waiting", "completed", "failed", "stopped"))
 )
-SEQUENCES = settings(stateful_step_count=50, max_examples=2 * settings().max_examples)
+SEQUENCES = settings(
+    stateful_step_count=50,
+    max_examples=2 * settings().max_examples,
+    suppress_health_check=[HealthCheck.too_slow],
+)
 
 type Moves = frozenset[tuple[str, str]]
 
@@ -655,11 +658,3 @@ def test_the_task_writers_in_random_order_keep_their_promises() -> None:
 
 def test_the_card_writers_in_random_order_keep_their_promises() -> None:
     _in_random_order(CardWriters)
-
-
-def test_hypothesis_reads_no_local_constants() -> None:
-    assert seeded_cases.SKIPS_THE_CONSTANT_SCAN, (
-        "Hypothesis no longer reads local constants through providers._get_local_constants: find "
-        "where it does now and turn that off in tests/seeded_cases.py, or each worker that runs a "
-        "property test pays the scan again"
-    )

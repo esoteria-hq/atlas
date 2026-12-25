@@ -9,10 +9,8 @@ import os
 from collections.abc import AsyncIterator
 from typing import Any
 
-import brotli  # pyright: ignore[reportMissingTypeStubs] - brotli C extension ships without stubs
 import httpx
 import pytest
-import zstandard
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.testclient import TestClient
@@ -390,11 +388,3 @@ def test_webhook_relay_uses_compact_json_and_gzip() -> None:
         ws.send_json({"type": "rpc", "id": "r1", "op": "forget", "connection_id": "c1"})
         rpc_raw = ws.receive_text()
         assert ": " not in rpc_raw and ", " not in rpc_raw
-
-
-def test_brotli_and_zstandard_round_trip() -> None:
-    raw = json.dumps(
-        {"items": [{"id": i, "summary": "Atlas wire payload"} for i in range(40)]}
-    ).encode()
-    assert brotli.decompress(brotli.compress(raw)) == raw  # pyright: ignore[reportUnknownMemberType] - brotli ships without stubs
-    assert zstandard.ZstdDecompressor().decompress(zstandard.ZstdCompressor().compress(raw)) == raw

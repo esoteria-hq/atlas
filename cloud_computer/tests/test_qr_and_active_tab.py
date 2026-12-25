@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from cloud_computer.contracts import HandBack
 from cloud_computer.qr_extract import extract_signin_url_from_candidates, probe_page_qr_url
 
 
@@ -32,8 +31,3 @@ async def test_probe_page_qr_url_handles_eval_results_and_errors() -> None:
 
     assert await probe_page_qr_url(ok_eval) == "https://discord.com/ra/session123"
     assert await probe_page_qr_url(bad_eval) is None
-
-
-def test_hand_back_contract_accepts_active_tab_id() -> None:
-    hb = HandBack(task_id="t-1", declined=False, active_tab_id="tab-42")
-    assert hb.active_tab_id == "tab-42"

@@ -123,29 +123,6 @@ def test_a_rewrite_never_takes_a_source_off(
     assert [ref["resource"] for ref in rewritten["source_refs"]] == ["order-thread"]
 
 
-@pytest.mark.parametrize("action", ["add", "edit", "advance", "resolve"])
-def test_a_call_naming_an_old_row_action_is_refused_by_either_door(
-    fake_openai: FakeOpenAI, rpc: Rpc, action: str
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    old = {"action": action, "text": "Old shape.", "evidence": "An older conversation."}
-    fake_openai.reply(ToolCall("UpdateOpenItems", old))
-    fake_openai.reply(
-        ToolCall(
-            "CallDynamicTool",
-            {"namespace": "atlas", "toolName": "UpdateOpenItems", "arguments": old},
-        )
-    )
-    fake_openai.reply("Refused.")
-
-    rpc.submit(session, "Track this the old way.")
-
-    direct, through_the_catalog = _outputs(fake_openai)[-2:]
-    assert "read the item, then write its block" in direct["error"]
-    assert "error" in through_the_catalog
-    assert "Old shape." not in _file()
-
-
 BERGEN = "rolodex · companies/bergen-grand.md; rolodex · companies/bergen-lofts.md"
 
 

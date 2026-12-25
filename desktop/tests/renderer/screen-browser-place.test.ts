@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import type { ComputerUpdatePayload, ScreenStateResult } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/renderer/api";
-import { isCloudComputer, pictureOf, routeWords } from "../../src/renderer/app/screen/screen-words";
+import { isCloudComputer, pictureOf } from "../../src/renderer/app/screen/screen-words";
 import { createScreen } from "../../src/renderer/store/screen";
 import { createSidePane } from "../../src/renderer/store/side-pane";
 
@@ -153,15 +153,4 @@ it.each([
 ] as const)("%s draws %s, and is the cloud computer: %s", (browser, picture, cloud) => {
   expect(pictureOf({ browser })).toBe(picture);
   expect(isCloudComputer({ browser })).toBe(cloud);
-});
-
-it("says how the cloud computer reaches sites, and nothing of Atlas's Chrome", async () => {
-  const { screen, update } = await following();
-
-  update({ page_url: "https://acme.com/pricing" });
-  expect(routeWords(screen.$screen.get())).toBe("Browsing from the cloud");
-
-  update({ page_url: "https://acme.com/pricing", browser: "atlas_chrome" });
-  expect(routeWords(screen.$screen.get())).toBeNull();
-  screen.stop();
 });

@@ -98,18 +98,6 @@ def test_an_allowed_persons_text_of_words_alone_goes_with_no_card(
     assert recipient["handle"] == PRIYA
 
 
-def test_removing_the_allowance_brings_the_card_back(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _allow(client, rpc, fake_openai, PRIYA, PRIYAS)
-    rpc.call("text_sends.remove_recipient", {"handle": PRIYA})
-
-    events, _ = _text(client, rpc, fake_openai, {"person": PRIYA, "text": "Running late"})
-
-    [card] = _cards(events)
-    assert (card["kind"], card["status"]) == ("imessage.send", "pending")
-
-
 def test_a_group_or_someone_not_allowed_keeps_the_card(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

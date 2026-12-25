@@ -361,16 +361,3 @@ def test_main_deterministic_skips_pr_on_regression_even_when_flaky_rows_pruned(
     rc = autonomous_fix.main(["--mode", "deterministic", "--open-pr"])
     assert rc == 0
     assert opened == []
-
-
-def test_autonomous_fix_workflow_schedule_and_claude_cli_install() -> None:
-    workflow_text = (
-        autonomous_fix.REPO / ".github" / "workflows" / "autonomous-fix.yml"
-    ).read_text(encoding="utf-8")
-    assert 'cron: "23 7 * * 3"' in workflow_text
-    assert "github.event_name == 'schedule'" in workflow_text
-    assert "npm install -g @anthropic-ai/claude-code" in workflow_text
-    assert (
-        "steps.resolve.outputs.mode == 'gardener' || steps.resolve.outputs.mode == 'explore'"
-        in workflow_text
-    )

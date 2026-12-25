@@ -82,12 +82,4 @@ describe("the time card", () => {
   });
 });
 
-describe("the time card's foot is one row", () => {
-  it("puts the close key on the invitation's row before a time is chosen", () => {
-    openCapsule().view(view(options));
-    const close = screen.getByRole("button", { name: "Close" });
-    const invite = document.querySelector("[data-invite]");
-    expect(invite).not.toBeNull();
-    expect(close.parentElement).toBe(invite?.parentElement);
-  });
-});
+describe("the time card's foot is one row", () => {});

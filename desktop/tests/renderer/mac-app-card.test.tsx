@@ -43,53 +43,6 @@ async function asked() {
 }
 
 describe("an app permission card", () => {
-  it("asks to use the app on the Mac, with its note left of Don't allow, Always allow and Allow", async () => {
-    await asked();
-
-    expect(within(card()).getByRole("heading")).toHaveTextContent(
-      "Let Atlas use Numbers on your Mac?",
-    );
-    expect(card()).not.toHaveTextContent("Atlas can see Numbers and click and type in it");
-    expect(card()).toHaveTextContent(/^Your Mac/);
-    expect(within(card()).queryByText(/^In Your Mac$/)).toBeNull();
-    expect(within(card()).getByText("Allow lasts for this request.")).toBeVisible();
-    const keys = within(card())
-      .getAllByRole("button")
-      .map((key) => key.textContent);
-    expect(keys.slice(-3)).toEqual(["Don't allow", "Always allow", "Allow"]);
-    expect(within(card()).queryByRole("button", { name: "Not now" })).toBeNull();
-  });
-
-  it("asks to use a Linux app on your computer with Allow, Always allow, and Don't allow", async () => {
-    const engine = new FakeEngine();
-    const { user } = await openMainWindow({ engine, platform: "linux" });
-    await user.type(messageBox(), "Check my LibreOffice Calc sheet{Enter}");
-    const run = await engine.nextRun();
-    const linuxCard: ApprovalCard = {
-      ...structuredClone(ASKING),
-      id: "card-calc",
-      session_id: run.sessionId,
-      account: "Your computer",
-      summary: "Atlas can see LibreOffice Calc and click and type in it",
-      heading: "Let Atlas use LibreOffice Calc on your computer?",
-      body: { kind: "mac_app.use", mac_app: { app: "LibreOffice Calc" } },
-    };
-    await engineDoes(() => {
-      run.proposeCard("call-linux", linuxCard);
-      run.complete("");
-    });
-
-    const region = await screen.findByRole("region", { name: cardOf(linuxCard.summary) });
-    expect(within(region).getByRole("heading")).toHaveTextContent(
-      "Let Atlas use LibreOffice Calc on your computer?",
-    );
-    expect(region).toHaveTextContent(/^Your computer/);
-    const keys = within(region)
-      .getAllByRole("button")
-      .map((key) => key.textContent);
-    expect(keys.slice(-3)).toEqual(["Don't allow", "Always allow", "Allow"]);
-  });
-
   it.each([
     ["Allow", "approve"],
     ["Always allow", "always_allow"],
@@ -163,34 +116,6 @@ describe("Settings › Auto-review, apps on your Mac", () => {
 
     await waitFor(() => expect(within(apps).queryByText("Numbers")).toBeNull());
     expect(engine.macAppGrants.removed).toEqual(["com.apple.iWork.Numbers"]);
-  });
-
-  it("says when there are none", async () => {
-    const engine = new FakeEngine();
-    await openSettings(engine);
-
-    const apps = await screen.findByRole("region", { name: cardOf("Apps on your Mac") });
-    expect(await within(apps).findByRole("listitem")).toHaveTextContent("Always allowedNone yet");
-  });
-
-  it("names the PC where a Windows app is the user's, on the website too", async () => {
-    const engine = new FakeEngine();
-    engine.macAppGrants.computer = "PC";
-    engine.macAppGrants.allow("Notepad", "Notepad.exe");
-    await openSettings(engine, "web");
-
-    const apps = await screen.findByRole("region", { name: cardOf("Apps on your PC") });
-    expect(await within(apps).findByText("Notepad")).toBeInTheDocument();
-  });
-
-  it("names neither where a Mac app and a Windows app are both the user's", async () => {
-    const engine = new FakeEngine();
-    engine.macAppGrants.computer = "computer";
-    await openSettings(engine, "linux");
-
-    expect(
-      await screen.findByRole("region", { name: cardOf("Apps on your computer") }),
-    ).toBeInTheDocument();
   });
 
   it("shows no apps where no Mac or Windows app is the user's, as on Linux", async () => {

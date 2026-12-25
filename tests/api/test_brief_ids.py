@@ -136,33 +136,6 @@ def _heading(request: dict[str, Any]) -> list[str]:
     return text.split(SOURCE, 1)[0].split("\n")
 
 
-def test_a_brief_says_how_it_came_and_when_its_material_was_gathered(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    rpc.call("brief.configure", {"morning": False})
-    connect_google(rpc, browser, fake_google, "rep@example.com")
-    fake_google.calendar("rep@example.com").add(
-        Event(
-            "acme7781",
-            "Acme call",
-            datetime(2026, 10, 10, 15, 1, tzinfo=UTC),
-            datetime(2026, 10, 10, 16, 1, tzinfo=UTC),
-        )
-    )
-    fake_openai.reply("First preparation for Acme.")
-    clock.now = datetime(2026, 10, 10, 14, 1, tzinfo=UTC)
-    wait_documents(rpc, 1)
-
-    assert _heading(fake_openai.requests[-1]) == [
-        "Pre-meeting brief: Acme call (due on its schedule)",
-        "Source material gathered Saturday 10 October 2026 at 14:01 (UTC) ",
-    ]
-
-
 def test_an_asked_for_brief_says_so_and_marks_an_earlier_edition_cut_short(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

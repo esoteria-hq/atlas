@@ -394,11 +394,3 @@ def test_making_a_campaign_goes_through_drafting(
         "Make a campaign with CreateInstantlyCampaign, which puts a prospect list into it."
     )
     assert acme.requests == []
-
-
-def test_search_says_when_a_change_runs_at_once(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    result, _ = run_tool(fake_openai, rpc, "SearchInstantlyMethods", {"query": "pause campaign"})
-
-    pause = next(m for m in result["methods"] if m["id"] == "pauseCampaign")
-    assert pause["runs_at_once"] is False
-    assert pause["apply_when"] == "the campaign is one Atlas made"

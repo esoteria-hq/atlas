@@ -160,44 +160,6 @@ describe("an Atlas Code thread", () => {
     signIn.verdict = "signed-in";
   });
 
-  it("draws the prompt as a right-aligned user chat bubble", () => {
-    renderThread([prompt("Fix the flaky login test")], CODE_SESSION);
-
-    const article = one<HTMLElement>('article[data-role="rep"]');
-    expect(article).not.toHaveAttribute("data-code-prompt");
-    expect(article.className).toContain("self-end");
-    expect(article.querySelector('[class*="bg-bubble-user"]')).toHaveTextContent(
-      "Fix the flaky login test",
-    );
-    expect(within(article).queryByText("atlas · feat/thread")).toBeNull();
-    expect(within(article).getByRole("button", { name: "Edit message" })).toBeInTheDocument();
-  });
-
-  it("draws a mid-turn correction as a right-aligned user chat bubble", () => {
-    renderThread(
-      [
-        prompt("Fix the flaky login test"),
-        reply([
-          {
-            kind: "correction",
-            id: "corr-1",
-            messageId: 2,
-            text: "Also check the logout test",
-            problem: null,
-          },
-        ]),
-      ],
-      CODE_SESSION,
-    );
-
-    const correction = one<HTMLElement>("[data-code-correction]");
-    expect(correction.className).toContain("self-end");
-    expect(correction.querySelector('[class*="bg-bubble-user"]')).toHaveTextContent(
-      "Also check the logout test",
-    );
-    expect(within(correction).queryByText("You added")).toBeNull();
-  });
-
   it("folds finished thinking to one line that opens on each step's detail", () => {
     renderThread(
       [

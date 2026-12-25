@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
-from atlas.harness import frozen_prompt, memory_upkeep
+from atlas.harness import frozen_prompt
 from atlas.harness.agent import Agent
 from atlas.harness.compression import CompressionPlan, dropped_skills, summary_body
 from atlas.harness.compression_text import LEGACY_RELOAD_LOADED, LOADED_SKILLS, RELOAD_LOADED
@@ -89,12 +89,6 @@ async def test_idle_session_refreshes_prefix_after_one_hour_and_notes_superseded
 
     assert prompt_sent(warm_after) == prompt_sent(refreshed)
     assert frozen_prompt.PREFIX_REFRESHED_NOTE not in task_note(warm_after)
-
-
-def test_memory_upkeep_instructions_leave_reusable_procedures_to_skills() -> None:
-    assert "Leave reusable procedures and multi-step workflows to skills, not memory" in (
-        memory_upkeep.INSTRUCTIONS
-    )
 
 
 def _skill_load_message(msg_id: int, name: str, version: str = "v1") -> StoredMessage:

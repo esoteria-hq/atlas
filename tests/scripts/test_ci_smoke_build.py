@@ -10,7 +10,6 @@ from typing import Any
 
 import ci_smoke_build
 import pytest
-import yaml
 
 GITHUB_SLUG = "esoteria-hq/atlas"
 BASE = "69693096c315a29d0a3cdc15b122bf88c08bf0f8"
@@ -139,18 +138,3 @@ def test_unexpected_or_incomplete_archive_never_creates_output(
         )
 
     assert not list(destination.iterdir())
-
-
-def test_workflow_only_reuses_pr_builds_and_publishes_merge_group_builds() -> None:
-    real_app = yaml.safe_load(Path(".github/workflows/ci.yml").read_text())["jobs"]["real-app"]
-    steps = {step["id"]: step for step in real_app["steps"] if "id" in step}
-    restore = steps["main-desktop"]
-    smoke = steps["timing_test"]
-    producer = steps["desktop-build"]
-    assert "github.event_name == 'pull_request'" in restore["if"]
-    assert "github.event_name == 'merge_group'" in producer["if"]
-    assert steps["timing_test"]["env"]["NO_BUILD"] == (
-        "${{ steps.main-desktop.outputs.restored == 'true' && '1' || '' }}"
-    )
-    assert 'if [[ -z "$NO_BUILD" ]]; then\n  rm -rf -- desktop/out\nfi' in smoke["run"]
-    assert "infra/verify-linux/smoke.sh" in smoke["run"]

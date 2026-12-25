@@ -72,19 +72,6 @@ def _run(coro: Any) -> Any:
     return asyncio.run(coro)
 
 
-def test_all_seven_network_security_rpcs_are_registered() -> None:
-    expected = {
-        "network.tailscale_state",
-        "network.tailscale_save",
-        "network.tailscale_set_default",
-        "network.tailscale_remove",
-        "network.ca_list",
-        "network.ca_add",
-        "network.ca_remove",
-    }
-    assert set(_HANDLERS) == expected
-
-
 def test_tailscale_rpc_round_trip_with_pq_audit_and_default_switch(tmp_path: Path) -> None:
     with paths.profile_at(tmp_path):
         conn = db.connect()

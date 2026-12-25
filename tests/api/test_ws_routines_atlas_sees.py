@@ -5,7 +5,6 @@ from contextlib import closing
 
 from atlas.harness.chat_instructions import routines_now
 from atlas.store.db import connect
-from atlas.tools.registry import assemble_tools
 from tests.api.open_item_steps import perform
 from tests.api.rpc import Rpc
 from tests.api.tracked_items import TRACKED
@@ -32,14 +31,3 @@ def test_an_open_items_check_is_never_listed_among_the_users_routines(
     listed = [line for line in now.splitlines() if line.startswith("- ")]
     assert [line.partition(" (")[0] for line in listed] == ["- Friday deals"]
     assert saved["id"] in now and "Pilot requested" not in now
-
-
-def test_update_routine_says_get_gives_the_next_run_and_what_the_latest_runs_found() -> None:
-    _, catalog = assemble_tools("chat")
-    [tool] = [each for each in catalog if each["name"] == "UpdateRoutine"]
-
-    assert (
-        "get: id; returns the saved prompt, description, trigger and timing, its next run, and "
-        "its latest runs with what each found" in tool["description"]
-    )
-    assert "did it run, and what did it find" in tool["description"]

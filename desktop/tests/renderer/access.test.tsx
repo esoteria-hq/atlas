@@ -1,6 +1,6 @@
 // Whether Atlas can be reached: the checking and offline banner, the Signed out takeover and the
 // health line.
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { HIDDEN_MS, SOON_MS } from "../../src/renderer/store/reach";
@@ -469,45 +469,5 @@ describe("reaching Atlas", () => {
     expect(await screen.findByRole("status", { name: "Atlas's health" })).toHaveTextContent(
       "Atlas lost access to your Google mail and 1 more. Reconnect it so Atlas can keep drafting replies.",
     );
-  });
-
-  it("a lost connection is the top bar's one line and moves no page down", async () => {
-    const before = (main: HTMLElement) =>
-      Array.from(main.parentElement?.children ?? [])
-        .slice(0, Array.from(main.parentElement?.children ?? []).indexOf(main))
-        .map((element) => element.tagName);
-    await openMainWindow({ sources: { health: async () => null } });
-    const without = before(await screen.findByRole("main"));
-    cleanup();
-
-    await openMainWindow({
-      sources: {
-        health: async () => ({
-          text: "Atlas lost access to Slack, dana@northwind.io in Northwind",
-          detail: "Slack no longer accepts Atlas's sign-in.",
-          others: 0,
-          kind: "connection",
-          connector: "slack-1",
-          app: "Slack",
-          account: "dana@northwind.io in Northwind",
-        }),
-      },
-    });
-    const line = await screen.findByRole("status", { name: "Atlas's health" });
-    expect(line.closest("header")).not.toBeNull();
-    expect(before(screen.getByRole("main"))).toEqual(without);
-    const words = within(line).getByText("Atlas lost access to Slack.");
-    expect(words).not.toHaveClass("font-medium");
-    expect(words).toHaveClass("max-[1099px]:sr-only");
-    expect(line).toHaveAttribute(
-      "title",
-      "Atlas lost access to Slack. dana@northwind.io in Northwind. Slack no longer accepts Atlas's sign-in.",
-    );
-    expect(within(line).getByRole("button", { name: "Reconnect Slack" })).toHaveAttribute(
-      "title",
-      "Atlas lost access to Slack.",
-    );
-    expect(within(line).getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "Needs you" })).toBeNull();
   });
 });

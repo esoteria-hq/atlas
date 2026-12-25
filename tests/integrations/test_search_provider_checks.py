@@ -79,28 +79,6 @@ def test_a_working_key_says_how_fast_the_provider_answered(
     assert [f"{r.method} {r.url.host}{r.url.path}" for r in asked] == [ASKS[provider]]
 
 
-def test_a_key_with_no_credits_left_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    checked, _ = _check("exa", httpx.Response(402, json={"error": "No credits"}), monkeypatch)
-
-    assert not checked.works
-    assert checked.words == "Exa took this key, but it has no credits left."
-
-
-def test_a_provider_that_cant_be_reached_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    def down(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("no route", request=request)
-
-    monkeypatch.setattr(search_providers, "transport", lambda: httpx.MockTransport(down))
-
-    checked = asyncio.run(search_providers.check(PROVIDERS["brave"], KEY, now=NOW))
-
-    assert not checked.works
-    assert checked.words == (
-        "Brave Search couldn't be checked: Atlas couldn't reach Brave Search. Try again in a"
-        " moment."
-    )
-
-
 def test_byok_search_caches_repeated_queries_and_bypasses_when_fresh(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

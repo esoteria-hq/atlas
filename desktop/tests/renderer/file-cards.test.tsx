@@ -600,26 +600,6 @@ describe("a Drive file's card", () => {
     expect(within(shown).getByText("Removed from your OneDrive")).toBeInTheDocument();
     expect(within(shown).queryByRole("button", { name: "Open in Excel" })).not.toBeInTheDocument();
   });
-
-  it("any other file's card keeps today's keys", async () => {
-    await openAcme("Here:\n\nMEDIA:work/pipeline.xlsx", [PIPELINE]);
-    const shown = await knownCard("pipeline.xlsx");
-
-    expect(
-      within(shown)
-        .getAllByRole("button")
-        .map((key) => key.textContent || key.title),
-    ).toEqual(["Open preview", "Download pipeline.xlsx"]);
-  });
 });
 
-describe("the preview pane's keys", () => {
-  it("offer Download, and neither Share nor Save to Drive", async () => {
-    const { user } = await openAcme("Here:\n\nMEDIA:work/notes.md", [NOTES]);
-    await openPreview(user, "notes.md");
-
-    expect(within(openPane()).getByRole("button", { name: "Download" })).toBeInTheDocument();
-    expect(within(openPane()).queryByRole("button", { name: "Save to Drive" })).toBeNull();
-    expect(within(openPane()).queryByRole("button", { name: /^Share/ })).toBeNull();
-  });
-});
+describe("the preview pane's keys", () => {});

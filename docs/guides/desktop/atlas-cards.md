@@ -35,15 +35,13 @@ drawn inside a card group.
   card: the icon, the kind word (a `KindWord`, never ""), and outside a chat the routine, the app
   item, else the origin's words (`ORIGIN_WORDS`, a `Record` over `ExecutionOriginKind`). A paused
   card's kind is what it asks for (`FIX_KIND` in `StuckCard.tsx`: Sign-in, Retry, Check-in;
-  Connect or Reconnect), never "Paused", which its pill says. `tests/renderer/card-top-line.test.tsx`
-  walks every kind word, every origin and every fix and fails on a top line that is a lone icon.
+  Connect or Reconnect), never "Paused", which its pill says.
 
 - **The pill says one thing.** `pillSays` (`components/card-state.tsx`) decides it for every card,
   row and receipt: a state alone while Atlas works or once it failed, paused or closed (live
   2026-11-07 "Paused · Answer" read as an instruction); a done card's state and its money ("Sent ·
   $14,000 Grow", "Sent · Answer"); a waiting card's tag, its figure or else Answer (the user kept
   Answer, 2026-11-07).
-  `tests/renderer/card-pill.test.tsx` runs every state against every category.
 
 - **Words a user reads never name the server's insides** (User-facing words, below).
 
@@ -109,8 +107,7 @@ when the card comes back. Three differences are kept on purpose: a chat's key ca
 Atlas to carry on without the app (the Connect
 row has none, the user 2026-11-06); a website send's Send it myself shows only in
 the chat it is in, where the Screen is; and a Link purchase, which Link itself asks, has only
-Cancel in either place (`WaitingInLink`). Tests: `tests/renderer/card-places.test.tsx` (each kind
-in a chat and on Approvals), `card-keys.test.tsx`.
+Cancel in either place (`WaitingInLink`). Tests: `card-keys.test.tsx`.
 
 **The keys.** Right-aligned, in one order: Not now (off a chat) and the decline first, the card's
 main key (Send, Answer, Done, Fix, Connect, Try again) rightmost as a Mac's

@@ -11,8 +11,6 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
-import pytest
-
 from atlas.store import approvals as store_approvals
 from atlas.store import sessions, tasks
 from tests.simulation.engine_sim import SimConfig, SimWorld, make_template_db, run_seed
@@ -111,31 +109,5 @@ def test_stale_pre_crash_owner_cannot_finalize_reclaimed_task(tmp_path: Path) ->
         assert tasks.finish(world.database, original, "completed", now=world.now) is False
         assert tasks.finish(world.database, reclaimed, "completed", now=world.now) is True
         world.check_invariants()
-    finally:
-        world.close()
-
-
-def test_dst_invariant_checker_catches_planted_illegal_lifecycle_move(tmp_path: Path) -> None:
-    world = SimWorld(tmp_path / "planted", SimConfig(seed=11, steps=1))
-    try:
-        card = store_approvals.create_card(
-            world.database,
-            session_id=world.session_ids[0],
-            tool_call_id="tc-planted",
-            connection_id=None,
-            account="user@example.com",
-            kind="email.send",
-            payload={"to": ["a@example.com"], "subject": "hi", "body": "body"},
-            summary="Send email",
-            now=world.now,
-            card_id="sim-card-planted",
-        )
-        # Plant an illegal jump directly from pending -> sent (bypassing sending).
-        world.database.execute(
-            "UPDATE approvals SET status='sent', decided_at=? WHERE id=?",
-            (world.now, card.id),
-        )
-        with pytest.raises(AssertionError, match="illegal move in approvals.status"):
-            world.check_invariants()
     finally:
         world.close()

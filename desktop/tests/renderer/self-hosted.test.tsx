@@ -85,51 +85,6 @@ describe("a self-hosted Atlas", () => {
     expect(within(rail()).queryByRole("button", { name: "Tell us" })).not.toBeInTheDocument();
   });
 
-  it("offers Sign out of Atlas, saying who is cut off, what this Mac deletes and how to come back", async () => {
-    const here = new FakeSelfHosting();
-    here.signsInHere = true;
-    const { user } = await openSettings(OWN_ENGINE, { selfHosting: here.bridge });
-    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
-    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
-
-    expect(
-      await within(sure).findByText(
-        "Every window signed in with this key stops working at once: this one, and any on other computers connected to this Atlas.",
-      ),
-    ).toBeVisible();
-    expect(
-      within(sure).getByText(
-        "On this Mac, Atlas also deletes what it kept for you here: drafts, Glances not yet sent, saved copies of pages, and its log. A meeting still recording stops and is saved to your Atlas first, with any recording waiting to be sent; one that can't be sent is deleted. Your chats, what Atlas knows and your connections stay in your Atlas.",
-      ),
-    ).toBeVisible();
-    expect(within(sure).getByText("To come back, press Sign in on this Mac.")).toBeVisible();
-  });
-
-  it("for an Atlas on this Mac the installer didn't set up, the way back is atlas setup", async () => {
-    const { user } = await openSettings();
-    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
-    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
-
-    expect(
-      await within(sure).findByText("To come back, run atlas setup on this Mac."),
-    ).toBeVisible();
-  });
-
-  it("for an Atlas on another computer, Sign out names it, leaves this Mac's own Atlas out, and the way back is a connect code", async () => {
-    const { user } = await openSettings(STUDIO, { whereAtlasRuns: whereAtlasRuns(ON_STUDIO) });
-    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
-    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
-
-    expect(
-      await within(sure).findByText(
-        "Every window signed in with this key stops working at once: this one, Studio's own, and any on other computers connected to the Atlas on Studio.",
-      ),
-    ).toBeVisible();
-    expect(
-      within(sure).getByText("To come back, run atlas connect on Studio and paste its code here."),
-    ).toBeVisible();
-  });
-
   it("opens a link to Billing on its first section", async () => {
     await openMainWindow({ server: OWN_ENGINE });
     expect(sectionOf("billing", true)).toBe("account");

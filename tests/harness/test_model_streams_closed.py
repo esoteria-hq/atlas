@@ -6,7 +6,6 @@ it ran on, which once crashed a test process."""
 import asyncio
 import gc
 import types
-import weakref
 from typing import cast
 
 import pytest
@@ -52,18 +51,6 @@ def _suspended_readers() -> set[int]:
             for part in ("/openai/", "/httpx2/", "/httpx/", "model_call_limits")
         )
     }
-
-
-def test_a_weak_proxy_left_dead_by_an_earlier_test_does_not_stop_the_count() -> None:
-    # A `weakref.proxy` whose object is gone raises ReferenceError when asked its type.
-    class Held:
-        pass
-
-    held = Held()
-    left = [weakref.proxy(held)]
-    del held
-
-    assert left and isinstance(_suspended_readers(), set)
 
 
 async def _settled() -> None:

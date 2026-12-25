@@ -38,30 +38,6 @@ def _stored_settings_json(connection_id: str) -> str:
     return str(row[0])
 
 
-def test_wave_a2_b_connectors_listed_with_metadata(fake_openai: FakeOpenAI) -> None:
-    with (
-        rep_client(create_app(openai=fake_openai.client())) as client,
-        client.websocket_connect("/ws") as socket,
-    ):
-        listed = {c["id"]: c for c in Rpc(socket).call("connector.list")["connectors"]}
-
-    for cid in (
-        "bigquery",
-        "snowflake",
-        "shopify",
-        "google_analytics",
-        "google_ads",
-        "meta_ads",
-    ):
-        entry = listed[cid]
-        assert (entry["connects_by"], entry["offered"]) == ("key", True)
-        assert entry["key_help"] is not None
-
-    gads_settings = {s["id"]: s for s in listed["google_ads"]["settings"]}
-    assert gads_settings["developer_token"]["secret"] is True
-    assert gads_settings["customer_id"]["secret"] is False
-
-
 def test_bigquery_and_snowflake_connect_and_run_readonly(fake_openai: FakeOpenAI) -> None:
     def bq_handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/datasets"):

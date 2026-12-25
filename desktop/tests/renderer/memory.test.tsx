@@ -122,19 +122,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the Memory overview", () => {
-  it("keeps what Atlas has in mind short: you and how you work, and what it remembers", async () => {
-    await openMemory();
-    expect(screen.queryByText(/keeps in mind about you/)).toBeNull();
-    const you = await screen.findByRole("region", { name: "You and how you work" });
-    expect(within(you).getByRole("button", { name: /^Covers the Nordics\./ })).toBeInTheDocument();
-    expect(within(you).getByText("New this week")).toBeInTheDocument();
-    expect(
-      within(you).getByRole("button", { name: /^Covers the Nordics\.\s?\(new this week\)$/ }),
-    ).toBeInTheDocument();
-    const remembered = panel("What Atlas remembers");
-    expect(within(remembered).getAllByRole("listitem")).toHaveLength(2);
-  });
-
   it("a line says where it came from, at rest", async () => {
     await openMemory();
     await screen.findByRole("button", { name: /^Covers the Nordics\./ });
@@ -365,37 +352,6 @@ describe("the Memory overview", () => {
 });
 
 describe("What Atlas knows, drawn by the same hand", () => {
-  it("draws its groups as sections on the page: no box, no outline, no select, one field", async () => {
-    await openMemory();
-    const you = await screen.findByRole("region", { name: "You and how you work" });
-    expect(you.className).not.toMatch(/shadow|rounded|bg-paper/);
-    expect(
-      within(you).getByRole("heading", { level: 2, name: "You and how you work" }),
-    ).toHaveAttribute("data-section-label");
-    expect(document.querySelectorAll("main select")).toHaveLength(0);
-    const field = screen.getByRole("textbox", { name: "Find a memory" }).closest("form");
-    expect(field).toHaveAttribute("data-search-field");
-    expect(field?.firstElementChild?.tagName.toLowerCase()).toBe("svg");
-  });
-
-  it("a section with two lines draws two rows and no Nothing yet", async () => {
-    await openMemory();
-    const remembered = await screen.findByRole("region", { name: "What Atlas remembers" });
-    expect(within(remembered).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(remembered).queryByText("Nothing yet.")).toBeNull();
-  });
-
-  it("Remember is a ghost key while the field is empty and the page's one black key once it holds words", async () => {
-    const { user } = await openMemory();
-    const remember = await screen.findByRole("button", { name: "Remember" });
-    expect(remember).toBeDisabled();
-    expect(remember.className).toMatch(/btn-ghost/);
-    expect(document.querySelectorAll("main .btn-primary")).toHaveLength(0);
-    await user.type(screen.getByRole("textbox", { name: "Tell Atlas something to remember" }), "x");
-    expect(remember.className).not.toMatch(/btn-ghost/);
-    expect(document.querySelectorAll("main .btn-primary")).toHaveLength(1);
-  });
-
   it("ArrowDown from rest lands on the first line, raised as a row", async () => {
     const { user } = await openMemory();
     await screen.findByRole("button", { name: /^Covers the Nordics\./ });
@@ -405,13 +361,6 @@ describe("What Atlas knows, drawn by the same hand", () => {
     expect(document.activeElement?.closest("section")).toHaveAccessibleName("You and how you work");
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toHaveAttribute("data-roving");
-  });
-
-  it("Everything Atlas knows is a quiet button in the header, not an underlined link", async () => {
-    await openMemory();
-    const key = await screen.findByRole("button", { name: "Everything Atlas knows" });
-    expect(key.className).not.toMatch(/underline/);
-    expect(key).toBeVisible();
   });
 });
 

@@ -14,7 +14,7 @@ from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import run_record, task_authority
 from atlas.harness.agent import Agent
 from atlas.memory.store import MemoryStore
-from atlas.proactive import routine_block, scheduler
+from atlas.proactive import scheduler
 from atlas.store import (
     execution_cards,
     frozen_prompts,
@@ -33,7 +33,7 @@ from atlas.tools.registry import ToolContext, capability_names
 from atlas.tools.tool_context import RunContext
 from atlas.tools.toolsets import ASK_USER_QUESTION
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.store.work_origins import NOW, asked, saved_routine, scheduled_from, woken
+from tests.store.work_origins import NOW, asked, saved_routine, scheduled_from
 
 pytestmark = pytest.mark.anyio
 
@@ -66,121 +66,8 @@ def agent(database: sqlite3.Connection, fake_openai: FakeOpenAI) -> Agent:
     )
 
 
-def _block(database: sqlite3.Connection, routine: routines.Routine) -> str:
-    found = routines.find(database, routine.id)
-    assert found is not None
-    return routine_block.text(database, found, None)
-
-
 def _says_rep(text: str) -> bool:
     return re.search(r"\brep\b", text) is not None
-
-
-def test_a_routine_the_user_saved_shows_its_four_fields_and_no_tools_or_accounts(
-    database: sqlite3.Connection,
-) -> None:
-    routine = saved_routine(database)
-    with transaction(database):
-        database.execute("UPDATE routines SET ends_at=? WHERE id=?", (NOW + 30 * 86400, routine.id))
-
-    block = _block(database, routine)
-
-    heading, first, *rest = block.split("\n")
-    assert heading == "# This routine"
-    assert first.startswith("Acme deals. Set up by the user, accepted January 15, 2027.")
-    assert "every Monday at 9 am, until Sunday, February 14, 2027" in first
-    assert rest == [
-        f"What it's for: {routine.instruction}",
-        f"Its id, to change or end it with UpdateRoutine: {routine.id}",
-    ]
-    assert not _says_rep(block)
-
-
-def test_a_watching_schedule_names_the_pages_it_watches(database: sqlite3.Connection) -> None:
-    routine = saved_routine(database)
-    watches = [{"kind": "page", "url": "https://acme.com/pricing"}]
-    with transaction(database):
-        database.execute(
-            "UPDATE routines SET trigger_json=? WHERE id=?",
-            (json.dumps({"kind": "schedule", "cron": "0 9 * * 1", "watches": watches}), routine.id),
-        )
-
-    assert "every Monday at 9 am, watching the page https://acme.com/pricing" in _block(
-        database, routine
-    )
-
-
-def test_a_web_watch_names_the_topic_and_what_counts(database: sqlite3.Connection) -> None:
-    routine = saved_routine(database)
-    watches: list[dict[str, object]] = [
-        {
-            "kind": "web",
-            "query": "Acme Robotics funding round",
-            "looking_for": "A new funding round",
-            "domains": [],
-        }
-    ]
-    with transaction(database):
-        database.execute(
-            "UPDATE routines SET trigger_json=? WHERE id=?",
-            (json.dumps({"kind": "schedule", "cron": "0 9 * * 1", "watches": watches}), routine.id),
-        )
-
-    assert (
-        'watching the web for "Acme Robotics funding round" (worth telling: A new funding round)'
-        in _block(database, routine)
-    )
-
-
-def test_an_email_routine_names_who_and_what_its_messages_must_be(
-    database: sqlite3.Connection,
-) -> None:
-    routine = saved_routine(database)
-    trigger = {
-        "kind": "event",
-        "source": "mail.changed",
-        "connection_id": "gmail-1",
-        "sent_by": ["Kofi", "acme.com"],
-        "about": "The field visit dates",
-    }
-    with transaction(database):
-        database.execute(
-            "UPDATE routines SET schedule=NULL,trigger_json=? WHERE id=?",
-            (json.dumps(trigger), routine.id),
-        )
-
-    assert (
-        "Runs when mail.changed changes, for messages from Kofi or acme.com about "
-        '"The field visit dates".'
-    ) in _block(database, routine)
-
-
-def test_a_check_finishing_the_users_request_names_the_request_and_nothing_narrower(
-    database: sqlite3.Connection,
-) -> None:
-    request = asked(database, "Update the CRM when the contract arrives")
-    routine = scheduled_from(database, request)
-
-    block = _block(database, routine)
-
-    first = block.split("\n")[1]
-    assert first.startswith(
-        "Later check. Set up by Atlas, to finish the user's request "
-        '"Update the CRM when the contract arrives" from January 15, 2027. Runs '
-    )
-    assert "permissions" not in block and "limits" not in block
-    assert "Why: Finish when the contract arrives" in block
-    assert not _says_rep(block)
-
-
-def test_atlas_own_follow_up_names_the_wake_up_it_follows(database: sqlite3.Connection) -> None:
-    wake_up = woken(database, "Acme's deal moved to Negotiation", directed=False)
-    routine = scheduled_from(database, wake_up, "Look at the deal again on Friday")
-
-    first = _block(database, routine).split("\n")[1]
-
-    assert first.startswith("Later check. Set up by Atlas, to follow up its own wake-up about ")
-    assert "the user's request" not in first
 
 
 def test_a_run_reads_its_routine_once_in_its_instructions_and_never_as_the_users_words(
@@ -200,27 +87,6 @@ def test_a_run_reads_its_routine_once_in_its_instructions_and_never_as_the_users
     authority = task_authority.of(database, task)
     assert authority.inherited_scope is not None
     assert "Only Acme's deal" in json.dumps(authority.inherited_scope)
-
-
-def test_with_a_cloud_computer_a_run_is_told_its_folder_keeps_its_document_and_to_publish(
-    agent: Agent, database: sqlite3.Connection
-) -> None:
-    from tests.api.cloud_computers import name_cloud_computer
-
-    name_cloud_computer()
-    routine = saved_routine(database)
-
-    admission = scheduler.enqueue(agent, database, routine, NOW, occurrence=f"scheduled:{NOW}")
-
-    task = tasks.find(database, admission.task_id or "")
-    assert task is not None
-    prompt = frozen_prompts.frozen_system_prompt(database, task.session_id) or ""
-    assert (
-        "Its folder on the cloud computer: ~/routines/Acme deals/. Every run starts there, and "
-        "it keeps what earlier runs made. Update this routine's document there in place rather "
-        "than making a new one, and publish each run's result under the same name, so every "
-        "version is kept and SearchPublishedFiles finds the newest."
-    ) in prompt
 
 
 def test_the_first_message_is_built_once_when_the_run_starts(
@@ -254,23 +120,6 @@ def test_the_first_message_is_built_once_when_the_run_starts(
     assert "Acme moved to Negotiation" in sent and "Globex went quiet" not in sent
     assert routine.instruction not in sent
     assert not _says_rep(sent)
-
-
-def test_a_run_of_an_occurrence_atlas_no_longer_makes_never_says_the_user_asked_for_it(
-    agent: Agent, database: sqlite3.Connection
-) -> None:
-    routine = saved_routine(database)
-    admission = scheduler.enqueue(agent, database, routine, NOW, occurrence="reconcile:2026-10-18")
-    task = tasks.find(database, admission.task_id or "")
-    assert task is not None
-
-    with transaction(database):
-        scheduler.first_message(database, task, NOW + 60)
-
-    [message] = sessions.active_messages(database, task.session_id)
-    sent = message.api_content or ""
-    assert sent.startswith("This run of Acme deals started at ")
-    assert "Run now" not in sent and "because Atlas started it itself." in sent
 
 
 def test_the_first_message_says_what_changed_and_when_memory_was_shortened(

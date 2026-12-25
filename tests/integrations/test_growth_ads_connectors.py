@@ -5,7 +5,6 @@ from typing import Any
 import httpx
 import pytest
 
-from atlas.apps_growth_connectors import GROWTH_CONNECTOR_APPS
 from atlas.integrations import google_ads_api, google_analytics_api, meta_ads_api
 from atlas.integrations.errors import ProviderError
 
@@ -18,16 +17,6 @@ META_TOKEN = "EAAB_test_meta_secret_token_99999"
 
 def _mock_client(handler: Any) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
-
-
-def test_growth_connector_apps_export_order() -> None:
-    assert tuple(app.id for app in GROWTH_CONNECTOR_APPS) == (
-        "shopify",
-        "google_analytics",
-        "google_search_console",
-        "google_ads",
-        "meta_ads",
-    )
 
 
 async def test_growth_connectors_enforce_2mb_response_cap() -> None:

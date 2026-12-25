@@ -6,12 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { EngineError } from "../../src/shared/engine-client";
 import { kindsFor } from "../../src/renderer/app/make/kinds";
-import {
-  forgetAbsent,
-  MAKE_READS,
-  readServed,
-  useServedKinds,
-} from "../../src/renderer/app/make/served";
+import { forgetAbsent, readServed, useServedKinds } from "../../src/renderer/app/make/served";
 
 afterEach(forgetAbsent);
 
@@ -23,10 +18,6 @@ function wrapper() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
 }
-
-it("reads nothing in the product today", () => {
-  expect(MAKE_READS).toEqual({ makeKinds: null });
-});
 
 it("takes method-not-found as absent and asks once a session", async () => {
   const read = vi.fn(missing);

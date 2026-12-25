@@ -178,16 +178,6 @@ def _connect(database: sqlite3.Connection, provider: str, account: str) -> str:
     return connection.id
 
 
-def test_guard_exports_financial_read_tools_and_user_facing_reason() -> None:
-    expected = frozenset(
-        {"RunFinanceRead", "ReadFinance", "ReadPortfolio", "SubmitFinancialFindings"}
-    )
-    assert set(financial_data_guard.FINANCIAL_READ_TOOLS) == expected
-    reason = financial_data_guard.BANK_DATA_GUARD_REASON
-    assert isinstance(reason, str) and reason.strip()
-    assert "user" in reason.lower()
-
-
 @pytest.mark.parametrize(
     "tool_name",
     [

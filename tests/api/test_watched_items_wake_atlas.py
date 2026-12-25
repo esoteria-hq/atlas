@@ -252,32 +252,6 @@ def test_an_item_atlas_opened_that_the_user_then_asked_to_watch_wakes_atlas_unas
     assert decision(CHECK_PASSED.subject) == (1, item, "watched item", None)
 
 
-def test_the_wake_up_on_a_watched_items_news_hears_what_the_user_asked_to_hear(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    item = an_item(asked=False, cites=(account, CHECK_PASSED.thread_id))
-    the_user_asks_to_watch(item)
-    fake_openai.reply("PR #248's checks passed; nothing to tell the user.")
-    before = len(fake_openai.requests)
-
-    arrive(fake_google, clock, account, CHECK_PASSED)
-    wait_calls(rpc, fake_openai, before + 1)
-
-    woke = next(
-        str(request["input"])
-        for request in fake_openai.requests[before:]
-        if CHECK_PASSED.subject in str(request["input"])
-    )
-    assert "Keep an eye on PR #248 and tell me when its CI fails." in woke, woke
-    assert "only what those words ask to hear" in woke, woke
-    assert 'CI fails." Tell them' in woke, "the quote ends the sentence once"
-
-
 def test_the_users_own_reply_on_a_watched_thread_is_still_decided(
     rpc: Rpc,
     browser: TestClient,

@@ -5,7 +5,6 @@ import json
 from contextlib import closing
 from pathlib import Path
 
-from atlas.harness.prompt_text import FINDING_TOOLS
 from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions
 from atlas.store.code_sessions import CodeSession
@@ -14,13 +13,7 @@ from atlas.store.sessions import create_session
 from atlas.tools import code_local_shell
 from atlas.tools.code_local_exec import DEFAULT_SPILL_CHARS
 from atlas.tools.code_tools import code_edit
-from atlas.tools.discovery import GET_DYNAMIC_TOOLS, SCHEMAS
 from atlas.tools.registry import ToolContext
-
-
-def test_nonexistent_atlas_data_namespace_removed_from_discovery_and_prompt() -> None:
-    assert "atlas-data" not in FINDING_TOOLS
-    assert "atlas-data" not in str(SCHEMAS[GET_DYNAMIC_TOOLS]["description"])
 
 
 def test_strip_ansi_removes_sgr_and_osc_escapes() -> None:

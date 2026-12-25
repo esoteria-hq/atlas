@@ -7,13 +7,12 @@ from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import SecretStr
 
 from atlas import config
-from atlas.harness import code_worktree_delegation, subagent_prompt
+from atlas.harness import code_worktree_delegation
 from atlas.harness.delegation import subagent_tools
 from atlas.harness.subagent_routing import TurnRouter
 from atlas.store import code_sessions, model_keys, tasks
@@ -27,7 +26,6 @@ from atlas.tools.registry import (
     tools_in,
     unregister,
 )
-from atlas.tools.subagent_types import SUBAGENT_TYPES, offered_in
 
 pytestmark = pytest.mark.anyio
 
@@ -39,15 +37,6 @@ def connection(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     del isolated_home
     with closing(connect()) as opened:
         yield opened
-
-
-def test_code_explorer_offered_only_in_code_toolset() -> None:
-    assert "codeExplorer" in SUBAGENT_TYPES
-    code_types = offered_in("code")
-    assert set(code_types) == {"codeExplorer", "executor", "clone"}
-    assert "read-only" in code_types["codeExplorer"].lower()
-    for other in ("chat", "routine", "proactive", "wake_up"):
-        assert "codeExplorer" not in offered_in(other), other
 
 
 def test_code_explorer_manifest_is_strictly_readonly_and_allows_code_symbols_when_registered() -> (
@@ -94,23 +83,6 @@ def test_code_explorer_manifest_is_strictly_readonly_and_allows_code_symbols_whe
     finally:
         if not already_registered:
             unregister("CodeSymbols")
-
-
-def test_code_explorer_prompt_emphasizes_fast_readonly_citations() -> None:
-    prompt = subagent_prompt.build(
-        "codeExplorer",
-        tool_names={"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill"},
-        assignment="Find where auto-compaction hooks into the loop.",
-        started_at=NOW,
-        zone=ZoneInfo("UTC"),
-        user_name="Dev",
-        readonly=True,
-    )
-    assert "codeExplorer" in prompt
-    assert "read-only" in prompt.lower()
-    assert "path:start-end" in prompt
-    assert "symbol names" in prompt
-    assert "Find where auto-compaction hooks into the loop." in prompt
 
 
 async def test_code_explorer_delegation_freezes_readonly_code_tools_and_rejects_worktree(

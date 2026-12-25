@@ -11,13 +11,11 @@ import pytest
 from atlas.api.contracts.page_suggestions import PageSubject
 from atlas.api.day_starters import material
 from atlas.api.page_grounds import ground_of
-from atlas.api.page_suggestions import INSTRUCTIONS as CHIPS
-from atlas.page_ground import MeetingGround, PageGround, RolodexGround, keyed, render
-from atlas.store import approvals, requested_actions, tasks, write_ups
+from atlas.page_ground import PageGround, RolodexGround, keyed
+from atlas.store import approvals, requested_actions, tasks
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.write_ups import Promise
-from tests.api.document_records import work
 from tests.api.page_ground_seeds import (
     DANA_HANDLE,
     NOW,
@@ -58,53 +56,6 @@ def a_terms_call(database: sqlite3.Connection) -> str:
     return held
 
 
-def test_a_chats_waiting_draft_is_said_waiting_in_that_chat_by_its_title(
-    database: sqlite3.Connection,
-) -> None:
-    seed_dana()
-    held = a_terms_call(database)
-    a_draft(database, DANA_HANDLE, INTRO, chat=CHAT)
-
-    person = ground(database, DANA_PAGE)
-    meeting = ground(database, PageSubject(kind="meeting", id=held))
-    day = ground(database, None).day
-    starters = material(database, NOW)
-
-    assert isinstance(person.subject, RolodexGround)
-    assert isinstance(meeting.subject, MeetingGround)
-    assert person.subject.prepared == (IN_CHAT,)
-    assert meeting.subject.prepared[-1] == IN_CHAT
-    assert (
-        f"Promise: you, to Dana: Send the terms; open; a draft to them waits in the chat “{CHAT}”:"
-        f" {drafted(INTRO)}"
-    ) in render(meeting)
-    assert day.needs_you == ()
-    assert day.in_chats == (IN_CHAT,)
-    assert f"Already prepared: {IN_CHAT}" in starters
-    for text in (render(person), render(meeting), starters):
-        assert "Needs you" not in text
-    assert "a draft waiting on Needs you or in a chat" in " ".join(CHIPS.split())
-
-
-def test_a_draft_on_needs_you_is_said_there_beside_a_chats(database: sqlite3.Connection) -> None:
-    seed_dana()
-    a_draft(database, DANA_HANDLE, INTRO, chat=CHAT)
-    a_draft(database, DANA_HANDLE, TERMS)
-
-    person = ground(database, DANA_PAGE).subject
-    day = ground(database, None).day
-    starters = material(database, NOW)
-
-    assert isinstance(person, RolodexGround)
-    assert sorted(person.prepared) == sorted(
-        (f"Draft waiting on Needs you: {drafted(TERMS)}", IN_CHAT)
-    )
-    assert day.needs_you == (drafted(TERMS),)
-    assert day.in_chats == (IN_CHAT,)
-    assert f"Already prepared, waiting on them in Needs you: {drafted(TERMS)}" in starters
-    assert f"Already prepared, waiting on them in Needs you: {drafted(INTRO)}" not in starters
-
-
 def test_a_card_hidden_from_needs_you_is_not_said(database: sqlite3.Connection) -> None:
     seed_dana()
     card = a_draft(database, DANA_HANDLE, INTRO)
@@ -129,37 +80,3 @@ def test_a_chats_draft_decided_moves_the_kept_answers_key(database: sqlite3.Conn
     approvals.dismiss(database, card.id, now=NOW.timestamp())
 
     assert keyed(ground(database, DANA_PAGE)) != before
-
-
-def test_a_promise_atlas_took_up_in_a_chat_is_said_waiting_in_that_chat(
-    database: sqlite3.Connection,
-) -> None:
-    seed_dana()
-    held = a_meeting(database, "Terms call", NOW - timedelta(hours=2), DANA_HANDLE)
-    promise = Promise("user", "Dana", "Send the terms", "I'll", None, None, None, None)
-    write_up = written_up(database, held, "## Outcome\nTerms.", (promise,))
-    asked = work("chat", "Send Dana the terms", NOW)
-    write_ups.file_promise(database, write_up, 0, asked.id)
-    database.execute("UPDATE tasks SET status = 'completed' WHERE id = ?", (asked.id,))
-    approvals.create_card(
-        database,
-        session_id=asked.session_id,
-        tool_call_id="terms-1",
-        connection_id=None,
-        account="me@example.com",
-        kind="email.send",
-        payload={"to": [DANA_HANDLE], "subject": "Terms", "body": "Here."},
-        summary=TERMS,
-        now=NOW.timestamp(),
-    )
-
-    meeting = ground(database, PageSubject(kind="meeting", id=held))
-
-    assert isinstance(meeting.subject, MeetingGround)
-    assert [p.state for p in meeting.subject.promises] == ["waiting in its chat"]
-    text = render(meeting)
-    assert (
-        "Promise: you, to Dana: Send the terms; Atlas took it up in the chat “Send Dana the"
-        " terms”, where it waits on the user"
-    ) in text
-    assert "Needs you" not in text

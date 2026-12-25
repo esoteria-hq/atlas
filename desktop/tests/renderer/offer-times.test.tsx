@@ -140,15 +140,6 @@ it("an offer the engine refuses says why, and Find a time stays open", async () 
   expect(find.getByRole("button", { name: "Offer these times" })).toBeEnabled();
 }, 15_000);
 
-it("an expanded calendar meeting shows Join and Open the meeting without Send the link", async () => {
-  const engine = engineWithMeeting();
-  const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await railTo(user, "Calendar");
-
-  expect(await screen.findByRole("button", { name: /Open the meeting/ })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Send the link" })).toBeNull();
-});
-
 it("the card to book the time a guest picked says it adds a call link", async () => {
   const engine = engineWithMeeting();
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });

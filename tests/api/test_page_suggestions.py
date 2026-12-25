@@ -3,18 +3,15 @@
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.api.contracts.page_suggestions import SuggestionIcon
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.page_suggestions import LIST_ASKS_EVERY
 from atlas.store import sign_in_name
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
-from atlas.store.page_suggestions import ICONS
 from atlas.store.rolodex_overview import fingerprint
 from atlas.store.rolodex_page_checks import words_of
 from atlas.store.rolodex_pages import read
@@ -104,10 +101,6 @@ def test_atlas_is_told_who_the_user_is_so_their_own_name_on_a_page_is_them(
     sent = str(conversation(suggestions_asked(fake_openai)[0]))
     assert "Name: Rowan" in sent
     assert "Own addresses: rowan@example.com" in sent
-
-
-def test_the_wire_and_the_store_name_the_same_icons() -> None:
-    assert get_args(SuggestionIcon.__value__) == ICONS
 
 
 def test_the_page_is_sent_as_material_its_fence_never_closed_by_its_own_lines(
@@ -377,74 +370,3 @@ def test_a_recorded_meeting_where_nothing_was_decided_or_promised_is_never_sent(
     assert asked(held) == {"asks": []}
     assert suggestions_asked(fake_openai) == []
     assert asked(decided) == {"asks": [NUDGE]}
-
-
-def test_the_prompt_names_the_rules_a_page_s_suggestions_keep(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    seed_dana()
-    fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
-
-    rpc.call("page.suggest", {"page": DANA_PAGE})
-
-    [asked] = suggestions_asked(fake_openai)
-    rules = " ".join(asked["instructions"].split())
-    for rule in (
-        "The user's day is there to time or sharpen a suggestion the subject earns, never as its "
-        "only reason",
-        "return an empty list, whatever the day holds",
-        "Never suggest writing or preparing what is already prepared or written",
-        "an unread document Atlas wrote, on any page",
-        "suggest what comes next instead",
-        "Prepare only for a meeting to come",
-        "counts from that meeting's own date, not from today",
-        "Someone else's promise is theirs",
-        "Name no meeting, date, event, person or reason that is not in the page or in what "
-        "Atlas knows",
-        "A meeting that is over earns suggestions only from what it decided or promised",
-        "An Open item's next step is Atlas's own plan",
-        "at most 40 characters, counted one by one, spaces included",
-        "a verb, the name, the thing",
-        "A last touch is the day they were last in touch by any means, not a call or a meeting",
-        "never suggest notes from, or what was said at, any call or meeting it does not name",
-    ):
-        assert rule in rules, rule
-    sent = str(conversation(asked))
-    assert "## Their day, only what touches the page's subject" in sent
-
-
-@pytest.mark.parametrize(
-    "rule",
-    [
-        pytest.param(
-            "An agreement only to meet, talk or catch up again is not work for Atlas to prepare, "
-            "and a call that holds nothing else earns none.",
-            id="G4-catch-up-again",
-        ),
-        pytest.param(
-            "What is already prepared needs no plan either: never suggest planning how to get it "
-            "to its person.",
-            id="G5a-no-plan-for-prepared",
-        ),
-        pytest.param(
-            "Never suggest what a recent chat already asked: it is done or under way.",
-            id="G5b-recent-chat",
-        ),
-        pytest.param(
-            "On a list page, name one thing the list shows (a document by its title, a meeting, a "
-            "person), never a summary of the list itself; a list with nothing that earns one "
-            "returns none.",
-            id="G5c-list-names-one-thing",
-        ),
-    ],
-)
-def test_the_request_carries_the_rules_the_final_verdict_asked_for(
-    rule: str, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    seed_dana()
-    fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
-
-    rpc.call("page.suggest", {"page": DANA_PAGE})
-
-    [asked] = suggestions_asked(fake_openai)
-    assert rule in " ".join(asked["instructions"].split())

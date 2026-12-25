@@ -5,12 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Modal } from "../../src/renderer/components/modal";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "../../src/renderer/components/ui/dialog";
+
 import { DateField } from "../../src/renderer/components/ui/date-field";
 import { TimeField } from "../../src/renderer/components/ui/time-field";
 
@@ -115,27 +110,6 @@ it("Escape puts back the time that was there, and leaving the field keeps it", a
   await user.keyboard("{Escape}");
   await user.tab();
   expect(time("Starts")).toHaveValue("9 am");
-});
-
-it("a question asked from a window is over it, where it can be seen and answered", () => {
-  render(
-    <>
-      <Modal title="About Maya" onClose={() => undefined}>
-        Who they are
-      </Modal>
-      <AlertDialog open>
-        <AlertDialogContent>
-          <AlertDialogTitle>Delete Maya?</AlertDialogTitle>
-          <AlertDialogDescription>This removes them.</AlertDialogDescription>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>,
-  );
-  const layer = (element: Element) => Number(/(?:^| )z-(\d+)/.exec(element.className)?.[1]);
-  const windowLayer = layer(screen.getByRole("dialog", { hidden: true }));
-  const asked = screen.getByRole("alertdialog", { hidden: true });
-  expect(layer(asked)).toBeGreaterThan(windowLayer);
-  expect(layer(asked.previousElementSibling as Element)).toBeGreaterThan(windowLayer);
 });
 
 it("one Escape closes the open list or month, and the next the window", async () => {

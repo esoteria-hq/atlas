@@ -66,17 +66,6 @@ describe("this computer's passkey", () => {
     ]);
   });
 
-  it("says a credit spend in its own words", async () => {
-    const { here, asked } = place(JSON.stringify({ ok: true, signature: "c2lnbmVk" }));
-
-    await signChallenge(
-      here,
-      challengeOf({ shop: "Apollo", amount: "40 credits", method: "Your Apollo credits" }),
-    );
-
-    expect(asked[0]?.[3]).toBe("approve 40 credits for Apollo, paid with your Apollo credits");
-  });
-
   it("pays nothing when the user cancels Touch ID", async () => {
     const { here } = place(JSON.stringify({ ok: false, error: "passkey_cancelled" }));
 

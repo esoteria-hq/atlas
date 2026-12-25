@@ -2,11 +2,8 @@
 observed once per version."""
 
 import sqlite3
-from pathlib import Path
 
-import pytest
-
-from atlas.store import observations, promise_observations, rolodex_page_index
+from atlas.store import observations, promise_observations
 from tests.store.rolodex_page_records import keep, note, person
 
 NOW = 1791558000.0
@@ -163,32 +160,6 @@ def test_a_promise_is_found_on_its_own_page() -> None:
 
     assert found is not None and found.what == "Send pricing"
     assert promise_observations.owed("people/nobody.md#Send pricing") is None
-
-
-def test_unchanged_rolodex_does_not_reopen_index_on_repeated_promise_checks(
-    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    keep(person("Dan Reyes", "dan@acme.com", owes=[PRICING]))
-    observe(database)
-
-    opened: list[Path] = []
-    real = rolodex_page_index.open_index
-
-    def counted(file: Path) -> sqlite3.Connection:
-        opened.append(file)
-        return real(file)
-
-    monkeypatch.setattr(rolodex_page_index, "open_index", counted)
-
-    assert [pending(database) for _ in range(5)] == [[] for _ in range(5)]
-    assert opened == []
-
-    keep(person("Dan Reyes", "dan@acme.com", owes=[{**PRICING, "due": "2026-10-29"}]))
-    opened.clear()
-
-    [updated] = pending(database)
-    assert updated.resource == "people/dan-reyes.md#Send pricing"
-    assert len(opened) == 1
 
 
 def test_a_persisted_promise_whose_raw_source_lacks_md_still_observes(

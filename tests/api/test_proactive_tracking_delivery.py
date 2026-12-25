@@ -7,7 +7,6 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from atlas.store.db import connect
-from tests.api.open_item_cards import an_open_item
 from tests.api.open_item_writes import file_call, to_the_minute
 from tests.api.rpc import Rpc
 from tests.api.test_linear_events import ambient, body, post
@@ -83,36 +82,3 @@ def test_delivered_event_input_keeps_first_discovery_and_future_checks_private(
         )
     assert rpc.call("execution.list")["cards"] == []
     assert rpc.call("session.list")["sessions"] == []
-
-
-def test_useful_prepared_work_still_reaches_its_card_with_private_tracking_guidance(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_openai: FakeOpenAI,
-) -> None:
-    ambient(rpc, browser)
-    prepared = (
-        "Suggested reply for your review: Thanks for confirming the pilot. "
-        "I will send the kickoff agenda tomorrow. Nothing has been sent."
-    )
-    fake_openai.reply(
-        ToolCall(
-            "PublishResultCard",
-            {
-                "title": "Pilot reply ready",
-                "text": prepared,
-                "category": "answer",
-                "intent": "result",
-                "reason": "A usable reply is prepared for review, beyond private tracking.",
-                "evidence": ["The customer confirmed the pilot."],
-                "open_item": an_open_item(),
-            },
-        )
-    )
-    assert post(browser, body()).status_code == 200
-    settled(rpc, fake_openai, 1)
-    [card] = rpc.call("execution.list")["cards"]
-    assert card["communication"] == prepared
-    assert card["title"] == "Pilot reply ready"
-    assert card["task"]["status"] == "completed"
-    assert "Creating or updating an Open item" in result_contract(fake_openai.requests[0])

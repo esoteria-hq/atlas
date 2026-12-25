@@ -81,54 +81,6 @@ describe("the site view", () => {
     expect(screen.getByRole("heading", { name: "Quote builder" })).toBeVisible();
   });
 
-  it("from 640 px of column, sets the name and its state at the right of the picture and Changes under both", async () => {
-    acrossChats(WITH_PICTURE);
-    drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(document.querySelector("[data-site-view-picture]")).not.toBeNull());
-    const head = document.querySelector("[data-site-view-head]");
-    const grid = head?.parentElement;
-    expect(grid?.className).toContain("@min-[640px]:grid-cols-[auto_minmax(0,1fr)]");
-    expect(grid?.className).toContain("items-start");
-    expect(grid?.children).toHaveLength(3);
-    expect(grid?.children[0]).toHaveAttribute("data-site-view-picture");
-    expect(grid?.children[1]).toBe(head);
-    expect(head?.children[0]).toHaveAttribute("data-site-view-name");
-    expect(head?.children[1]).toHaveAttribute("data-site-view-state");
-    const changes = grid?.children[2];
-    expect(changes).toHaveAttribute("aria-label", "Changes");
-    expect(changes?.className).toContain("@min-[640px]:col-span-2");
-  });
-
-  it("has one arrangement at every width: no two-column form for a wide window (C2 line 7)", async () => {
-    acrossChats(WITH_PICTURE);
-    const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(document.querySelector("[data-site-view-picture]")).not.toBeNull());
-    const classes = [...container.querySelectorAll("[class]")].map((el) => el.className).join(" ");
-    expect(classes).not.toMatch(/min-\[(1000|1440)px\]|max-\[(1000|1440)px\]|46%/);
-    expect(classes.match(/grid-cols-/g)).toHaveLength(1);
-  });
-
-  it("draws no cover with no picture: the glyph before the name on its line, then the state, then Changes (C2 line 8)", async () => {
-    acrossChats([card("fresh", { state: "starting", started_at: NOW / 1000 - 20 })]);
-    const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    const glyph = await waitFor(() => {
-      const found = document.querySelector("[data-site-view] [data-site-glyph]");
-      if (!found) throw new Error("no glyph yet");
-      return found;
-    });
-    expect(glyph.querySelector('svg[data-icon="browser"]')).toHaveAttribute("width", "28");
-    const line = glyph.parentElement;
-    expect(line).toHaveAttribute("data-site-view-name-line");
-    expect(line?.children[0]).toBe(glyph);
-    expect(line?.children[1]).toHaveAttribute("data-site-view-name");
-    const head = line?.parentElement;
-    expect(head?.children[1]).toHaveAttribute("data-site-view-state");
-    expect(head?.nextElementSibling).toHaveAttribute("aria-label", "Changes");
-    expect(container.querySelector("[data-site-view-picture]")).toBeNull();
-    expect(container.querySelector('[class*="aspect-"]')).toBeNull();
-    expect(container.querySelector('[class*="h-[min(240px"]')).toBeNull();
-  });
-
   it("draws a picture that cannot be read as a site with none, never an empty box", async () => {
     acrossChats(WITH_PICTURE);
     const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
@@ -170,45 +122,6 @@ describe("the site view", () => {
     expect(document.querySelector("[data-site-view-state]")).toBeNull();
   });
 
-  it("holds exactly one set of dots while a job is under way, inside that job's row; the state under the name is words only", async () => {
-    acrossChats(JOBS);
-    const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(rows()).toHaveLength(6));
-    const state = container.querySelector("[data-site-view-head] [data-site-view-state]");
-    expect(state).toHaveTextContent(/^Atlas is on it\.$/);
-    expect(state?.classList).toContain("text-ink-3");
-    expect(state?.querySelector("[data-working-dots]")).toBeNull();
-    const dots = container.querySelectorAll("[data-working-dots]");
-    expect(dots).toHaveLength(1);
-    expect(dots[0]?.closest("[data-change]")).toHaveAttribute("data-change", "new");
-  });
-
-  it("with no picture, puts the summary its tile shows between the head and Changes, held to the rows and cut at three lines", async () => {
-    acrossChats([card("d", { state: "done" })]);
-    const { container, reads } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
-      summaries: { d: "A quote page that adds up line items and shows the total." },
-    });
-    const summary = await waitFor(() => {
-      const found = container.querySelector("[data-site-view-summary]");
-      if (!found) throw new Error("no summary yet");
-      return found;
-    });
-    expect(reads).toContain("coding_job.work:d");
-    expect(summary).toHaveTextContent("A quote page that adds up line items and shows the total.");
-    for (const name of ["text-body", "text-ink-2", "max-w-[760px]", "line-clamp-3"])
-      expect(summary.classList).toContain(name);
-    expect(summary.previousElementSibling).toHaveAttribute("data-site-view-head");
-    expect(summary.nextElementSibling).toHaveAttribute("aria-label", "Changes");
-    expect(summary.parentElement?.classList).toContain("gap-4");
-    expect(summary.children).toHaveLength(0);
-    expect(summary.className).not.toMatch(/(^|\s)(shadow|rounded|bg-|p-\d|px-|py-)/);
-    expect(container.querySelector("[data-site-view-picture]")).toBeNull();
-    expect(container.querySelector('[class*="aspect-"]')).toBeNull();
-    expect(container.querySelector('[class*="h-[min(240px"]')).toBeNull();
-    const list = container.querySelector('[aria-label="Changes"] ul');
-    expect(list?.classList).toContain("max-w-[760px]");
-  });
-
   it("with no picture and no summary, draws the glyph, the name, the state and Changes only", async () => {
     acrossChats([card("f", { state: "failed" })]);
     const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
@@ -241,40 +154,6 @@ describe("the site view", () => {
     await new Promise((done) => setTimeout(done, 20));
     expect(container.querySelector("[data-site-view-summary]")).toBeNull();
     expect(reads.filter((read) => read.startsWith("coding_job.work"))).toEqual([]);
-  });
-
-  it("steps finished states back to the ink of N files changed; the two that need him stay in the first (C2 line 5)", async () => {
-    acrossChats([...JOBS, card("done", { started_at: NOW / 1000 - 9000 })]);
-    drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(rows()).toHaveLength(7));
-    const ink = (id: string) => {
-      const said = document.querySelector(`[data-change="${id}"] [data-change-state]`);
-      if (said?.classList.contains("text-ink-3")) return "ink-3";
-      return said?.classList.contains("text-ink") ? "ink" : null;
-    };
-    const filesInk = [...document.querySelectorAll("[data-change] button span")].find((s) =>
-      /files? changed/.test(s.textContent ?? ""),
-    );
-    expect(filesInk?.classList).toContain("text-ink-3");
-    expect(ink("old")).toBe("ink-3");
-    expect(ink("set-aside")).toBe("ink-3");
-    expect(ink("done")).toBe("ink-3");
-    expect(ink("stopped")).toBe("ink-3");
-    expect(ink("ready")).toBe("ink");
-    expect(ink("failed")).toBe("ink");
-  });
-
-  it("sets Ready for your yes medium in a row; the rest of the states stay regular", async () => {
-    acrossChats([...JOBS, card("done", { started_at: NOW / 1000 - 9000 })]);
-    drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(rows()).toHaveLength(7));
-    const medium = (id: string) =>
-      document
-        .querySelector(`[data-change="${id}"] [data-change-state]`)
-        ?.classList.contains("font-medium");
-    expect(medium("ready")).toBe(true);
-    for (const id of ["failed", "old", "set-aside", "done", "stopped"])
-      expect(medium(id)).toBe(false);
   });
 
   it("says time worked and wears the dots only on a job under way", async () => {

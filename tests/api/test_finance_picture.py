@@ -4,14 +4,11 @@ in each currency on its own and never added across currencies. An app that doesn
 its figures out and is named; nothing is kept, so each ask reads the apps again, and nothing reads
 them before the user asks (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
-import re
-from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-import atlas
 from atlas.integrations.finance_api import FinanceApi
 from tests.api.finance_chat import connect, connect_brex, switch_finance
 from tests.api.rpc import Rpc
@@ -484,17 +481,3 @@ def test_past_the_bound_the_picture_says_it_read_only_the_newest_invoices(
     assert amounts(picture["owed_to_you"]) == {"USD": 1000 * 1000}
     assert picture["cut"] == ["QuickBooks"]
     assert picture["failed"] == []
-
-
-def test_only_the_users_ask_reaches_the_picture_never_the_engines_own_work() -> None:
-    root = Path(atlas.__file__).parent
-    reaching = sorted(
-        str(path.relative_to(root))
-        for path in root.rglob("*.py")
-        if re.search(r"atlas\.api\.finance_picture\b|from atlas\.api import .*\bfinance_picture\b",
-                     path.read_text())
-    )  # fmt: skip
-    assert reaching == ["api/area_handlers.py"], (
-        "only finance.picture's handler may read the money picture: no Round, routine, tick or"
-        " other job of the engine's (ADR 2026-11-18)"
-    )

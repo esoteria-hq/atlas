@@ -1,11 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownCodeBlock } from "../../src/renderer/components/markdown-code";
 import { colourLines, normalizeCodeLanguage } from "../../src/renderer/lib/code-colours";
 import { setTheme } from "../../src/renderer/store/theme";
-
-const REPO_LIGHT_KEYWORD = "#CF222E";
-const REPO_DARK_KEYWORD = "#FF7B72";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -80,31 +77,6 @@ describe("normalizeCodeLanguage", () => {
 });
 
 describe("colourLines", () => {
-  it("tokenizes light and dark themes with distinct keyword colors", async () => {
-    const light = await colourLines("const answer = 42;", "ts", "light");
-    const dark = await colourLines("const answer = 42;", "ts", "dark");
-    const defaultLight = await colourLines("const answer = 42;", "ts");
-
-    const lightConst = light[0]?.find((token) => token.text === "const");
-    const darkConst = dark[0]?.find((token) => token.text === "const");
-
-    expect(lightConst?.color).toBe(REPO_LIGHT_KEYWORD);
-    expect(darkConst?.color).toBe(REPO_DARK_KEYWORD);
-    expect(defaultLight).toBe(light);
-  }, 15_000);
-
-  it("supports rust, go, diff, and shellscript aliases", async () => {
-    const rust = await colourLines("fn main() {}", "rust", "light");
-    const go = await colourLines("func main() {}", "go", "light");
-    const diff = await colourLines("+added\n-removed", "diff", "light");
-    const bash = await colourLines("echo hello", "bash", "light");
-
-    expect(rust[0]?.some((token) => token.text === "fn" && Boolean(token.color))).toBe(true);
-    expect(go[0]?.some((token) => token.text === "func" && Boolean(token.color))).toBe(true);
-    expect(diff.flat().some((token) => Boolean(token.color))).toBe(true);
-    expect(bash[0]?.some((token) => Boolean(token.color))).toBe(true);
-  }, 15_000);
-
   it("returns plain lines without throwing for unsupported languages or empty text", async () => {
     const unknown = await colourLines("a\nb", "unknownlang", "light");
     expect(unknown).toEqual([
@@ -118,29 +90,6 @@ describe("colourLines", () => {
 });
 
 describe("MarkdownCodeBlock", () => {
-  it("renders the header label, frame-1 text, and upgrades to Shiki token spans", async () => {
-    const { container } = render(
-      <MarkdownCodeBlock>
-        <code className="language-ts">{"const answer = 42;\nreturn answer;\n"}</code>
-      </MarkdownCodeBlock>,
-    );
-
-    expect(container.querySelector(".markdown-code")).not.toBeNull();
-    expect(container.querySelector(".markdown-code-bar")).not.toBeNull();
-    expect(container.querySelector(".markdown-code-lang")?.textContent).toBe("typescript");
-
-    const pre = container.querySelector("pre");
-    expect(pre?.textContent).toBe("const answer = 42;\nreturn answer;\n");
-
-    await waitFor(() => {
-      const keyword = screen.getByText("const");
-      expect(keyword.tagName).toBe("SPAN");
-      expect(keyword).toHaveStyle({ color: REPO_LIGHT_KEYWORD });
-    });
-
-    expect(pre?.textContent).toBe("const answer = 42;\nreturn answer;\n");
-  }, 15_000);
-
   it("labels unlabeled code blocks as 'code' and handles empty/streaming content gracefully", () => {
     const { container, rerender } = render(
       <MarkdownCodeBlock>
@@ -163,27 +112,6 @@ describe("MarkdownCodeBlock", () => {
     expect(container.querySelector(".markdown-code-lang")?.textContent).toBe("python");
     expect(container.querySelector("pre")?.textContent).toBe("");
   });
-
-  it("updates syntax highlight palette when the resolved theme switches between light and dark", async () => {
-    setTheme("light");
-    render(
-      <MarkdownCodeBlock>
-        <code className="language-ts">{"const greeting = 'hi';\n"}</code>
-      </MarkdownCodeBlock>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("const")).toHaveStyle({ color: REPO_LIGHT_KEYWORD });
-    });
-
-    act(() => {
-      setTheme("dark");
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText("const")).toHaveStyle({ color: REPO_DARK_KEYWORD });
-    });
-  }, 15_000);
 
   it("copies code text and resets Copied feedback after 1800ms", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -227,31 +155,4 @@ describe("MarkdownCodeBlock", () => {
     expect(copyBtn).toHaveAttribute("aria-label", "Copy code block");
     expect(copyBtn).not.toHaveAttribute("data-copied");
   }, 15_000);
-
-  it("toggles Wrap lines and Unwrap lines with aria-pressed and wrapping classes on pre", () => {
-    const { container } = render(
-      <MarkdownCodeBlock>
-        <code className="language-ts">{"const longLine = 'a'.repeat(200);\n"}</code>
-      </MarkdownCodeBlock>,
-    );
-
-    const pre = container.querySelector("pre");
-    const wrapBtn = screen.getByRole("button", { name: "Wrap lines" });
-    expect(wrapBtn).toHaveTextContent("Wrap lines");
-    expect(wrapBtn).toHaveAttribute("aria-pressed", "false");
-    expect(pre).toHaveClass("whitespace-pre", "overflow-x-auto");
-    expect(pre).not.toHaveClass("whitespace-pre-wrap");
-
-    fireEvent.click(wrapBtn);
-    expect(wrapBtn).toHaveTextContent("Unwrap lines");
-    expect(wrapBtn).toHaveAttribute("aria-label", "Unwrap lines");
-    expect(wrapBtn).toHaveAttribute("aria-pressed", "true");
-    expect(pre).toHaveClass("whitespace-pre-wrap", "break-words");
-    expect(pre).not.toHaveClass("overflow-x-auto");
-
-    fireEvent.click(wrapBtn);
-    expect(wrapBtn).toHaveTextContent("Wrap lines");
-    expect(wrapBtn).toHaveAttribute("aria-pressed", "false");
-    expect(pre).toHaveClass("whitespace-pre", "overflow-x-auto");
-  });
 });

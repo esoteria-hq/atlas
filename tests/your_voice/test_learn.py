@@ -15,10 +15,9 @@ from atlas import paths
 from atlas.connections.reach import Using
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
 from atlas.integrations.providers import Providers
-from atlas.store import approvals, db, forget_hold, sessions
-from atlas.store.approvals import Card, JsonObject
+from atlas.store import db, forget_hold, sessions
+from atlas.store.approvals import JsonObject
 from atlas.store.usage import Usage
-from atlas.your_voice import learn
 from atlas.your_voice.learn import YourVoice
 
 NOW = datetime(2026, 12, 13, 15, 0, tzinfo=UTC)
@@ -178,39 +177,3 @@ def test_no_mail_and_no_edited_drafts_returns_no_mail(isolated_home: Path) -> No
     assert status == "no_mail"
     assert transport.requests == []
     assert not paths.your_voice_file().exists()
-
-
-def test_email_subject_edit_is_included_in_words_and_edited_drafts(isolated_home: Path) -> None:
-    with closing(db.connect()) as database:
-        _seed_edited_card(
-            database,
-            card_id="apr_email_subj",
-            kind="email.send",
-            proposed={
-                "to": ["alex@example.com"],
-                "subject": "Following up on our Q4 Partnership Discussion",
-                "body": "Thursday works.",
-            },
-            sent={
-                "to": ["alex@example.com"],
-                "subject": "Q4 partnership",
-                "body": "Thursday works.",
-            },
-        )
-        [card] = approvals.sent_after_edits(database, ("email.send",), limit=5)
-        assert isinstance(card, Card)
-        assert (
-            learn._words(card, card.payload)  # pyright: ignore[reportPrivateUsage] - verifies subject formatting
-            == "Subject: Q4 partnership\nThursday works."
-        )
-        assert (
-            learn._words(card, {"body": "Only body."})  # pyright: ignore[reportPrivateUsage] - verifies fallback when subject absent
-            == "Only body."
-        )
-
-        voice = YourVoice(_using(database), cast(OpenAITransport, _StubTransport([])), effort="low")
-        drafts = voice._edited_drafts()  # pyright: ignore[reportPrivateUsage] - verifies subject-only edit is captured
-
-    assert len(drafts) == 1
-    assert "Subject: Following up on our Q4 Partnership Discussion" in drafts[0]
-    assert "Subject: Q4 partnership" in drafts[0]

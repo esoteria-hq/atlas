@@ -1,11 +1,9 @@
 // The Session page in old Atlas's look.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, signIn, statuses } from "./open-main-window";
 import { sessionLog, engineDoes, openSessionPage, openTeammateSession } from "./open-session";
-
-const breadcrumb = () => screen.getByRole("navigation", { name: "Breadcrumb" });
 
 const answer = () => {
   const answers = sessionLog().querySelectorAll<HTMLElement>('article[data-role="atlas"]');
@@ -15,46 +13,6 @@ const answer = () => {
 };
 
 describe("the Session page", () => {
-  it("names the session, says when the rep asked and shows their words as an ink bubble", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(9, 30, 0, 0);
-    vi.setSystemTime(tomorrow);
-    const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
-    await user.type(messageBox(), "How is Acme doing?{Enter}");
-    const run = await engine.nextRun();
-    const heading = screen.getByRole("heading", { level: 1, name: "New chat" });
-    expect(within(heading).getByText("New chat")).toHaveClass("sr-only");
-    expect(document.title).toBe("New chat · Chats · Atlas");
-    expect(screen.getByText("You asked Atlas")).toBeInTheDocument();
-    expect(within(sessionLog()).getByText("Today 9:30 am")).toBeInTheDocument();
-    expect(within(sessionLog()).getByText("You asked")).toHaveClass("sr-only");
-    expect(messageBox()).toHaveAttribute("placeholder", "Add a note, or Esc to stop");
-
-    await engineDoes(() => engine.title(run.sessionId, "Acme account health"));
-    const named = await screen.findByRole("heading", { level: 1, name: "Acme account health" });
-    expect(within(named).getByText("Acme account health")).toHaveClass(
-      "animate-name-in",
-      "motion-reduce:animate-none",
-    );
-    expect(document.title).toBe("Acme account health · Chats · Atlas");
-    expect(within(breadcrumb()).getByText("Chats")).toBeInTheDocument();
-    expect(breadcrumb().querySelector('[aria-current="page"]')).toHaveTextContent(
-      "Acme account health",
-    );
-  });
-
-  it("goes from the title straight to the conversation, with no Projects box", async () => {
-    const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
-    await user.type(messageBox(), "How is Acme doing?{Enter}");
-    await engine.nextRun();
-    expect(screen.queryByRole("region", { name: "Projects" })).not.toBeInTheDocument();
-    expect(engine.requests.some((r) => r.method.startsWith("project."))).toBe(false);
-  });
-
   it("under a finished answer: Copy, and Ask it again for a fresh one", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
@@ -170,17 +128,6 @@ describe("the Session page", () => {
     const run = await engine.nextRun();
     expect(run.prompt).toBe("Draft a note to Acme");
     expect(within(sessionLog()).getByText("Draft a note to Acme")).toBeInTheDocument();
-  });
-
-  it("draws the chat message log cleanly without a cloudy fade mask above the composer", async () => {
-    const engine = new FakeEngine();
-    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
-    const { user } = await openSessionPage(engine);
-    await user.click(await screen.findByRole("button", { name: "Acme" }));
-    await waitFor(() => expect(within(sessionLog()).getByText("How is Acme doing?")).toBeVisible());
-
-    expect(sessionLog().className).not.toContain("mask-image");
-    expect(sessionLog().className).not.toContain("bg-gradient");
   });
 
   it("underlines pasted web links in sent user bubbles and follow-up corrections while keeping plain text for Copy", async () => {

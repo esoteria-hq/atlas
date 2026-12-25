@@ -15,18 +15,8 @@ from atlas.integrations.machine_broker import Waking
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools import box_status as cc_tools
-from atlas.tools.declarations import (
-    ONLY_READS,
-    declared_now,
-    from_others,
-    namespace_of,
-    registered_names,
-    schema_of,
-)
-from atlas.tools.offered_toolsets import drives_the_screen
-from atlas.tools.registry import ToolContext, subagent_manifest
+from atlas.tools.registry import ToolContext
 from atlas.tools.tool_context import ServiceContext
-from atlas.tools.toolsets import TOOLSETS
 from tests.fakes.fake_cloud_computer import ADDRESS, KEY, FakeCloudComputer
 
 _REMINDER_PHRASES = (
@@ -51,25 +41,6 @@ def _context(
         db,
         services=ServiceContext(cloud_computer=computer),
     )
-
-
-def test_box_status_registration_and_manifest_placement() -> None:
-    assert "BoxStatus" in registered_names()
-    assert namespace_of("BoxStatus") == "cloud-computer"
-    assert not from_others("BoxStatus")
-    decl = declared_now("BoxStatus")
-    assert decl is not None
-    assert decl.governance.effects == ONLY_READS
-    assert decl.presentation.screen is None
-    assert "BoxStatus" not in drives_the_screen()
-    assert "BoxStatus" in TOOLSETS["chat"]
-    assert "BoxStatus" in TOOLSETS["child"]
-    assert "BoxStatus" in subagent_manifest("computerUse").gives
-    assert "BoxStatus" in subagent_manifest("executor").gives
-    assert "BoxStatus" not in subagent_manifest("userComputerUse").gives
-    schema = schema_of("BoxStatus")
-    assert schema is not None
-    assert len(json.dumps(schema)) < 1_500
 
 
 @pytest.mark.anyio

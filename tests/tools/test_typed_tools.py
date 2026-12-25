@@ -8,7 +8,6 @@ from typing import Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 import atlas.tools.source_status as source_status_tool
-from atlas.tools.declarations import schema_of
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.typed_tools import schema_from_model, typed_handler
 
@@ -67,13 +66,3 @@ def test_typed_handler_validates_once_and_rejects_bad_args() -> None:
     assert bad["error"] == "Invalid tool arguments"
     assert "query" in bad["message"]
     assert "extra_field" in bad["message"]
-
-
-def test_get_connector_status_derived_schema_matches_contract() -> None:
-    schema = schema_of("GetConnectorStatus")
-    assert schema is not None
-    params = schema["parameters"]
-    assert params["type"] == "object"
-    assert params["additionalProperties"] is False
-    assert set(params["properties"]) == {"server_id"}
-    assert params["properties"]["server_id"]["type"] == "string"

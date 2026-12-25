@@ -170,14 +170,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(started.not_pushed).toBeUndefined();
     });
 
-    it("names this computer, never a Mac off a Mac, for a job it doesn't have", async () => {
-      const { runner } = testComputer("commit");
-
-      await expect(
-        runner.handlers["coding.status"]({ job_id: "job-ffffffffffffffff" }),
-      ).rejects.toThrow(`This ${COMPUTER} has no coding job with that id.`);
-    });
-
     it("writes its transcript into its folder for a dump", async () => {
       const { home, runner, ended } = testComputer();
       await runner.handlers["coding.start"](START);

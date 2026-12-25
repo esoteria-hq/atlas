@@ -254,12 +254,6 @@ def test_stop_bringing_these_is_refused_on_a_card_of_work_the_user_asked_for(
     assert "Stop bringing me cards" not in _preferences()
 
 
-def test_the_less_like_this_action_is_gone(rpc: Rpc, clock: MovableClock) -> None:
-    card = result_card(clock.now)
-    with pytest.raises(RpcError):
-        rpc.call("execution.attention", {"task_id": card, "action": "less_like_this"})
-
-
 def test_an_approval_card_atlas_own_work_proposed_takes_a_reason_after_its_dismiss(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:

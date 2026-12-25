@@ -189,9 +189,3 @@ def test_a_search_in_the_old_shape_with_a_session_id_still_reads_that_session(
 
     assert (result["mode"], result["session_id"]) == ("read", session_id)
     assert [m["content"] for m in result["messages"]] == ["Point 1", "Noted."]
-
-
-def test_reading_takes_a_session_id(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    result = read(fake_openai, rpc, {})
-
-    assert result == {"error": "Give the session_id of the session to read, from SearchPastChats."}

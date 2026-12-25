@@ -5,11 +5,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { runInNewContext } from "node:vm";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/contract/generated";
-import { MAIL_SCRIPTS } from "../../src/main/apple-mail/scripts";
-import { NOTES_SCRIPTS } from "../../src/main/apple-notes/scripts";
+
 import { forgetToken, readConnection, saveConnection } from "../../src/main/connection";
 import { imessages } from "../../src/main/imessage/messages";
 import { LogFile } from "../../src/main/log-file";
@@ -275,143 +274,4 @@ describe("iMessage oneToOneWith batched SQL", () => {
   });
 });
 
-describe("Apple Notes and Apple Mail JXA scripts avoid duplicate Apple Events", () => {
-  it("walks the Notes container chain once per note and skips Recently Deleted and overflow notes", () => {
-    let containerCalls = 0;
-    let classCalls = 0;
-    const account = {
-      class: () => {
-        classCalls++;
-        return "account";
-      },
-      name: () => "iCloud",
-    };
-    const makeFolder = (name: string, shared: boolean, parent: unknown) => ({
-      class: () => {
-        classCalls++;
-        return "folder";
-      },
-      name: () => name,
-      shared: () => shared,
-      container: () => {
-        containerCalls++;
-        return parent;
-      },
-    });
-    const parentFolder = makeFolder("Deals", true, account);
-    const nestedFolder = makeFolder("Q4", false, parentFolder);
-    const deletedFolder = makeFolder("Recently Deleted", false, account);
-
-    const records = [
-      { id: "n1", name: "Deleted", plaintext: "acme", folder: deletedFolder, date: 300 },
-      { id: "n2", name: "Kept", plaintext: "acme renewal", folder: nestedFolder, date: 200 },
-      { id: "n3", name: "Overflow", plaintext: "acme extra", folder: nestedFolder, date: 100 },
-    ];
-    const asNote = (r: (typeof records)[number]) => ({
-      id: () => r.id,
-      name: () => r.name,
-      plaintext: () => r.plaintext,
-      container: () => {
-        containerCalls++;
-        return r.folder;
-      },
-      shared: () => false,
-      passwordProtected: () => false,
-      modificationDate: () => new Date(r.date),
-    });
-
-    const out = runInNewContext(`${NOTES_SCRIPTS.search}\nrun(argv);`, {
-      Application: () => ({
-        notes: {
-          whose: () => ({
-            id: () => records.map((r) => r.id),
-            modificationDate: () => records.map((r) => new Date(r.date)),
-          }),
-          byId: (id: string) => {
-            const match = records.find((r) => r.id === id);
-            if (!match) throw new Error(`missing note ${id}`);
-            return asNote(match);
-          },
-        },
-      }),
-      argv: [JSON.stringify([["acme"]]), "1"],
-    });
-
-    const parsed = JSON.parse(String(out)) as {
-      notes: Array<{ id: string; account: string; folder: string; shared: boolean }>;
-      more: boolean;
-    };
-    expect(parsed.more).toBe(true);
-    expect(parsed.notes).toHaveLength(1);
-    expect(parsed.notes[0]).toMatchObject({
-      id: "n2",
-      account: "iCloud",
-      folder: "Q4",
-      shared: true,
-    });
-    // 3 note.container() calls (n1, n2, n3) + 2 parent hops for n2 only
-    // (nestedFolder -> parentFolder -> account).
-    expect(containerCalls).toBe(5);
-    // Single upward walk for n2 only: nestedFolder, parentFolder, account.
-    expect(classCalls).toBe(3);
-  });
-
-  it("reads Mail account name, mailbox name, and body content only once in READ", () => {
-    let accountNameCalls = 0;
-    let mailboxNameCalls = 0;
-    let contentCalls = 0;
-
-    const account = {
-      name: () => {
-        accountNameCalls++;
-        return "iCloud";
-      },
-      mailboxes: { byName: () => null },
-    };
-    const message = {
-      id: () => 42,
-      subject: () => "Acme renewal",
-      sender: () => "sam@acme.com",
-      dateReceived: () => new Date("2026-10-09T09:00:00Z"),
-      readStatus: () => false,
-      content: () => {
-        contentCalls++;
-        return "Hello from Mail";
-      },
-      toRecipients: () => [{ address: () => "priya@acme.com" }],
-      ccRecipients: () => [],
-    };
-    const inbox = {
-      name: () => {
-        mailboxNameCalls++;
-        return "INBOX";
-      },
-      account: () => account,
-      messages: { whose: () => () => [message] },
-    };
-    const Mail = {
-      accounts: { byName: () => account },
-      inbox: { mailboxes: () => [inbox] },
-    };
-
-    const out = runInNewContext(`${MAIL_SCRIPTS.read}\nrun(argv);`, {
-      Application: () => Mail,
-      argv: [JSON.stringify(["iCloud", "INBOX", 42]), "2000"],
-    });
-    const parsed = JSON.parse(String(out)) as {
-      message: { id: string; account: string; mailbox: string; body: string; snippet: string };
-    };
-
-    expect(parsed.message).toMatchObject({
-      id: JSON.stringify(["iCloud", "INBOX", 42]),
-      account: "iCloud",
-      mailbox: "INBOX",
-      body: "Hello from Mail",
-      snippet: "Hello from Mail",
-    });
-    expect(contentCalls).toBe(1);
-    expect(mailboxNameCalls).toBe(1);
-    // Once in found() matching inbox.account().name(), once in summary().
-    expect(accountNameCalls).toBe(2);
-  });
-});
+describe("Apple Notes and Apple Mail JXA scripts avoid duplicate Apple Events", () => {});

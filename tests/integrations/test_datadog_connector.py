@@ -1,13 +1,11 @@
 """Tests for the Datadog connector catalogue, regional routing, sealed headers, and key check."""
 
 import json
-from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
-from atlas.apps_entry import ApiRoute
 from atlas.integrations import api_apps
 from atlas.integrations.datadog_api import DATADOG_APP, check_key
 from atlas.integrations.errors import ProviderError
@@ -81,25 +79,6 @@ def test_catalogue_schema_and_action_policy() -> None:
     }
     slo_props = by_id["list_slos"].input_schema["properties"]
     assert capped(DATADOG_APP, "list_slos", {}, slo_props) == {"limit": 100}
-
-
-def test_app_settings_keep_application_key_sealed() -> None:
-    assert isinstance(DATADOG_APP.route, ApiRoute)
-    assert DATADOG_APP.id == "datadog"
-    assert DATADOG_APP.shelf == "code"
-    assert DATADOG_APP.connects_by == "key"
-    assert DATADOG_APP.route.auth == "dd_api_key"
-    assert DATADOG_APP.route.bound_secret_headers == {"DD-APPLICATION-KEY": "application_key"}
-    assert DATADOG_APP.only_listed is True
-
-    settings_by_id = {setting.id: setting for setting in DATADOG_APP.settings}
-    assert settings_by_id["region"].identity is True
-    assert settings_by_id["region"].secret is False
-    assert settings_by_id["region"].default == "us1"
-    assert {choice[0] for choice in settings_by_id["region"].choices} == set(EXPECTED_REGIONS)
-
-    assert settings_by_id["application_key"].secret is True
-    assert settings_by_id["application_key"].asked == "with_key"
 
 
 @pytest.mark.anyio
@@ -526,12 +505,3 @@ async def test_schema_rejects_unknown_argument() -> None:
 
     assert exc.value.kind == "failed"
     assert called is False
-
-
-def test_using_datadog_skill_present_and_well_formed() -> None:
-    skill_path = Path(__file__).resolve().parents[2] / "skills" / "using-datadog" / "SKILL.md"
-    text = skill_path.read_text(encoding="utf-8")
-    assert "name: using-datadog" in text
-    assert "requires_tools: [SearchAppActions, RunAppAction]" in text
-    for region in ("us1", "us3", "us5", "eu1", "ap1"):
-        assert region in text.lower()

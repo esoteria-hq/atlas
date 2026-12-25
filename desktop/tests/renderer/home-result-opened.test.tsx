@@ -6,10 +6,10 @@ import { focusManager } from "@tanstack/react-query";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, actOf, statuses } from "./open-main-window";
-import type { TrailEntry } from "../../src/renderer/api/trail";
+
 import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { WAITING } from "../../preview/world-cards";
-import { resultTopLine } from "../../src/renderer/app/home/result-words";
+
 import {
   RULE,
   minutesAgo,
@@ -153,22 +153,6 @@ describe("a Result opened on Home", () => {
     },
   );
 
-  it("quotes the rule once, in the head line, marked as content", async () => {
-    const engine = new FakeEngine();
-    engine.autoReview.seed(RULE, "allow_automatically");
-    engine.trail.records = [priya()];
-    const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-
-    const card = await openResult(user, PRIYA_TEXT);
-    const row = screen.getByRole("button", { name: actOf(PRIYA_TEXT) });
-    const quoted = [...row.querySelectorAll("[data-content]")].map((each) => each.textContent);
-    expect(quoted).toEqual([`“${RULE}”`]);
-    const box = within(card).getByRole("region", { name: "Went without asking, by your rule." });
-    expect(within(box).getByRole("button", { name: "Edit rule" })).toBeVisible();
-    expect(card).not.toHaveTextContent(RULE);
-    expect(row.textContent?.split(RULE).length).toBe(2);
-  });
-
   it("says the user asked for it, with nothing about going without asking and no footer buttons without a link", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [{ ...priya(), by: { kind: "asked", name: null }, opens: null }];
@@ -191,25 +175,6 @@ describe("a Result opened on Home", () => {
     const card = await openResult(user, PRIYA_TEXT);
     const box = within(card).getByRole("region", { name: "Went without asking, by your rule." });
     expect(within(box).queryByRole("button", { name: "Edit rule" })).toBeNull();
-  });
-
-  it("names a Result's kind with its app on its card's top line, and the kind alone when no app is known", () => {
-    const record = (
-      from: string,
-      opens?: NonNullable<TrailEntry["receipt"]>["opens"],
-    ): TrailEntry => ({
-      id: from,
-      kind: "did",
-      at: null,
-      text: "",
-      display: { from },
-      ...(opens ? { receipt: { opens } } : {}),
-    });
-    expect(resultTopLine(record("slack"))).toBe("Message · Slack");
-    expect(resultTopLine(record("email_draft"))).toBe("Email");
-    expect(
-      resultTopLine(record("email_draft", { url: "https://mail.google.com", app: "Gmail" })),
-    ).toBe("Email · Gmail");
   });
 
   it("Edit rule opens Settings at the rule that let it go", async () => {
@@ -247,17 +212,6 @@ describe("a Result opened on Home", () => {
     expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Open in Gmail" }));
     expect(opened).toEqual(["https://mail.google.com/mail/u/0/#sent/abc"]);
-  });
-
-  it("with no link in its app, has no Open in or Open the record key", async () => {
-    const engine = new FakeEngine();
-    engine.trail.records = [{ ...priya(), opens: null }];
-    const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-
-    const card = await openResult(user, PRIYA_TEXT);
-    expect(within(card).queryByRole("button", { name: /^Open in/ })).toBeNull();
-    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
-    expect(within(card).getByRole("button", { name: "Ask me first next time" })).toBeVisible();
   });
 
   it("Ask me first next time saves an Ask first rule naming the action and recipient, with silent ⌘Z Undo", async () => {

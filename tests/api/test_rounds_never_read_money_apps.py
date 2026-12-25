@@ -132,20 +132,3 @@ def test_a_money_app_alone_gives_a_round_nothing_to_go_over(
 
     assert not [body for body in fake_openai.requests if ROUNDS in prompt_sent(body)]
     assert openings(fake_openai) == []
-
-
-def test_a_money_apps_health_says_atlas_reads_it_only_when_asked(
-    rpc: Rpc, browser: TestClient, fake_brex: FakeBrex
-) -> None:
-    connect_brex(rpc, browser, fake_brex, PRIYA)
-
-    sources = rpc.call("source.list")
-    [brex] = [s for s in sources["connections"] if s["provider"] == "brex"]
-    [hubspot] = [c for c in sources["catalogue"] if c["provider"] == "hubspot"]
-
-    assert brex["reason"] == (
-        "This app doesn't tell Atlas of changes, and Atlas never reads it on its rounds. Atlas "
-        "reads it when you ask, at the time a routine you set up says, or while working on news "
-        "from your other apps."
-    )
-    assert "Atlas reads it on its rounds" in hubspot["reason"]

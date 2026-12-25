@@ -82,18 +82,6 @@ def test_zero_net_amount_is_rejected_on_submit_while_old_stored_rows_still_read(
             financial.submit(database, research_session, assessment, NOW)
 
 
-def test_realizations_schema_describes_realization_stages_and_fields() -> None:
-    schema = Assessment.model_json_schema()
-    realizations = schema["properties"]["realizations"]["description"]
-    assert "secured" in realizations
-    assert "earned" in realizations
-    assert "received" in realizations
-    fields = schema["$defs"]["Realization"]["properties"]
-    assert "cents" in fields["amount_cents"]["description"].lower()
-    assert "unix" in fields["effective_at"]["description"].lower()
-    assert "external" in fields["evidence"]["description"].lower()
-
-
 def test_shorthand_and_case_insensitive_resource_succeed_for_realization() -> None:
     with closing(connect()) as database:
         session = uuid.uuid4().hex

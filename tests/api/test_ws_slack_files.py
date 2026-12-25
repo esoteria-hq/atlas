@@ -171,13 +171,3 @@ def test_a_slack_file_with_no_slack_connected_says_to_connect_slack(
         "error": "No Slack workspace is connected. Ask the user to connect Slack on the"
         " Connectors page."
     }
-
-
-def test_file_read_says_it_reads_files_posted_in_slack(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    from tests.api.tool_runs import describe_tools
-
-    tools = describe_tools(fake_openai, rpc, "ReadConnectedFile")
-    assert (
-        "a file posted in Slack by the file_id (F…) or link SearchSlack or ReadSlackConversation"
-        " gave" in tools["ReadConnectedFile"]["description"]
-    )

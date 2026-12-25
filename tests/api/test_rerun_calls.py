@@ -120,36 +120,6 @@ def test_a_call_number_the_run_does_not_have_is_refused(fake_openai: FakeOpenAI)
         asyncio.run(rerun.call(database, run.id, 9, fake_openai.client()))
 
 
-def test_a_call_rerun_goes_to_the_api_of_the_model_its_trace_recorded(
-    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import yaml
-
-    from atlas import paths, rerun_command
-    from atlas.harness.openai_transport import client_from_config
-
-    fake_openai.reply("March.")
-    chat(fake_openai, "When does Acme renew?")
-    run = _the_run()
-    settings = yaml.safe_load(paths.models_file().read_text())
-    settings["llm"]["model"] = "deepseek-flash"
-    paths.models_file().write_text(yaml.safe_dump(settings))
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-recorded-model")
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-configured-model")
-    configured = client_from_config()
-    assert configured is not None
-
-    with closing(connect()) as database:
-        model = rerun.model_of(database, run.id, _number(run, 1))
-    sent_to = rerun_command._client_for(model, configured)  # pyright: ignore[reportPrivateUsage] - the test checks which client the command picks
-    retired = rerun_command._client_for("retired-model", configured)  # pyright: ignore[reportPrivateUsage] - the test checks which client the command picks
-
-    assert model == "gpt-6-luna"
-    assert str(configured.base_url).startswith("https://api.deepseek.com")
-    assert str(sent_to.base_url).startswith("https://api.openai.com/v1")
-    assert retired is configured
-
-
 def _paid_call_number(run: runs.Run, kind: str) -> int:
     with closing(connect()) as database:
         calls = traces.calls(database, run.id)

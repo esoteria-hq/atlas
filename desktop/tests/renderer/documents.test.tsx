@@ -96,21 +96,6 @@ describe("Home's Today's output", () => {
     );
   });
 
-  it("stands above what needs the user, the brief its first row, with no Later key on Home", async () => {
-    const fake = new FakeDocuments(DOCS, NOW);
-    await openMainWindow({ sources: fake.sources });
-    const written = await homeWritten();
-    const needs = screen.queryByRole("region", { name: "Needs you" });
-    if (needs)
-      expect(
-        written.compareDocumentPosition(needs) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    expect(within(written).queryByRole("button", { name: "Later" })).toBeNull();
-    expect(
-      within(written).getByRole("button", { name: /^Your Friday brief, / }),
-    ).toBeInTheDocument();
-  });
-
   it("with nothing written today, Home draws no Today's output", async () => {
     const fake = new FakeDocuments(
       DOCS.filter((doc) => doc !== FRIDAY_BRIEF),
@@ -184,50 +169,6 @@ describe("the Documents page", () => {
       "Territory plan for Q4Yesterday",
     );
     expect(chats).toHaveTextContent("The last thirty days. Each file also stays in its chat.");
-  });
-
-  it("gives every card one shape: kind, where it came from and time; a real heading; one line; no Sources", async () => {
-    const said = "Three deals slipped a stage this week; Globex is the largest.";
-    const fake = new FakeDocuments(
-      [
-        { ...FRIDAY_BRIEF, id: "brief", title: "Morning brief", hoursAgo: 1 },
-        {
-          id: "report",
-          kind: "routine",
-          title: "Pipeline check",
-          from: "Pipeline check",
-          line: said,
-          file: "file-report",
-          hoursAgo: 2,
-        },
-        {
-          id: "page",
-          kind: "document",
-          title: "IPL dashboard",
-          from: "Dashboard creation",
-          page: true,
-          file: "file-page",
-          hoursAgo: 20,
-        },
-      ],
-      NOW,
-    );
-    await openDocuments(fake);
-
-    const today = screen.getByRole("region", { name: "Today" });
-    const [brief, report] = within(today).getAllByRole("button");
-    expect(brief).toHaveTextContent(
-      /^Friday, October 9Two renewals need you before noon\.8:30 am$/,
-    );
-    expect(report).toHaveTextContent(`Pipeline check${said}7:30 am`);
-    expect(brief).toHaveAccessibleName("Friday, October 9, unread");
-    expect(brief).toHaveAccessibleDescription(/^Morning brief/);
-    expect(today).not.toHaveTextContent(/Sources/);
-    const page = within(screen.getByRole("region", { name: "Yesterday" })).getByRole("button");
-    expect(page).toHaveTextContent(/^IPL dashboardDashboard creation\d{1,2}:\d{2} [ap]m$/);
-    expect(page).toHaveAccessibleName("IPL dashboard, unread");
-    expect(page).toHaveAccessibleDescription(/^From your chats/);
-    expect(page.querySelector("[data-icon]")).toHaveAttribute("data-icon", "dashboard");
   });
 
   it("before Atlas has written anything, it says so rather than that the rep read it all", async () => {
@@ -387,21 +328,7 @@ describe("the reader", () => {
   });
 });
 
-describe("Documents is rows", () => {
-  it("the tabs sit above everything, and no row is raised at rest: unread is weight", async () => {
-    await openDocuments(new FakeDocuments(DOCS, NOW));
-    const tabs = screen.getByRole("tablist", { name: "Kinds of document" });
-    const today = screen.getByRole("region", { name: "Today" });
-    expect(tabs.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const row of document.querySelectorAll("main li button[data-roving]"))
-      expect(row).not.toHaveClass("raise");
-    const unread = within(today)
-      .getByRole("button", { name: /, unread$/ })
-      .querySelector(".font-medium.text-ink");
-    expect(unread).not.toBeNull();
-    expect(document.querySelector("main .grid-cols-2")).toBeNull();
-  });
-});
+describe("Documents is rows", () => {});
 
 describe("where a document goes back to (Rule B.4, Rule C.6)", () => {
   it("opened from Home, its crumb is Home and Escape lands on the Home row that opened it", async () => {

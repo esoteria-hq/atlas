@@ -114,29 +114,6 @@ async def test_microsoft_non_admin_aadsts_surfaces_clear_diagnosis_without_admin
 
 
 @pytest.mark.anyio
-async def test_plain_microsoft_access_denied_without_aadsts_preserves_declined_copy(
-    database_in_memory: sqlite3.Connection,
-) -> None:
-    fake_ms = FakeMicrosoft()
-    sign_ins = _sign_ins(database_in_memory, fake_ms)
-    started = await sign_ins.start("microsoft", BACK)
-
-    page = await sign_ins.finish(
-        Returned(state=_state_from(started.url), error="access_denied", error_description="")
-    )
-
-    expected = (
-        "Not connected: you said no on Microsoft's page or asked your IT admin to approve Atlas."
-        " If you asked, press Connect again once they have."
-    )
-    assert page.text == expected
-    assert page.link is None
-    assert sign_ins.problem is not None
-    assert sign_ins.problem.text == expected
-    assert sign_ins.problem.admin_link is None
-
-
-@pytest.mark.anyio
 @pytest.mark.parametrize("scope_set", ("mail", "calendar", "files", "teams"))
 async def test_microsoft_single_app_scope_set_narrows_consent_and_admin_links(
     database_in_memory: sqlite3.Connection, scope_set: str

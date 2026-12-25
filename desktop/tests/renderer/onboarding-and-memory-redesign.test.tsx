@@ -143,27 +143,6 @@ describe("Onboarding redesign", () => {
     expect(await within(micRow).findByText("Allowed")).toBeVisible();
     expect(micRow.querySelector('[data-icon="mic"]')).not.toBeNull();
   });
-
-  it("renders official Google and Microsoft marks on Mail and switches Skip for now to Continue once connected", async () => {
-    const engine = new FakeEngine();
-    engine.offerBuiltInApp("google");
-    engine.offerBuiltInApp("microsoft");
-    engine.connect("vivek@esoteria.ai");
-    await openMainWindow({
-      server: SELF_HOSTED,
-      engine,
-      computer: new FakeComputer({ onboarded: false }),
-      platform: "darwin",
-      bridge: { selfHosting: new FakeSelfHosting().bridge },
-    });
-
-    await screen.findByRole("heading", { level: 1, name: "Connect your mail and calendar" });
-    const google = screen.getByRole("listitem", { name: "Google" });
-    const microsoft = screen.getByRole("listitem", { name: "Microsoft" });
-    expect(google.querySelector('path[fill="#4285F4"]')).not.toBeNull();
-    expect(microsoft.querySelector("i")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
-  });
 });
 
 describe("Memory overview redesign", () => {

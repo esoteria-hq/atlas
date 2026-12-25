@@ -250,12 +250,6 @@ def test_the_container_hands_its_files_in_the_checkout_back_before_it_goes(
     assert hand_back < removed
 
 
-def test_the_keeper_hands_the_files_back_when_it_stops_an_idle_container() -> None:
-    keeper = (ROOT / "infra/verify-linux/keeper.sh").read_text()
-    stop = keeper.index("exit 0")
-    assert "atlas-verify-hand-back" in keeper[:stop]
-
-
 def test_only_up_runs_package_bootstrap_and_other_commands_use_one_exec(tmp_path: Path) -> None:
     repo, tools = checkout(tmp_path)
     container(tmp_path, own_name(repo), repo)

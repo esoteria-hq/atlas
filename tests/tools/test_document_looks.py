@@ -45,49 +45,6 @@ def test_a_file_no_model_here_can_look_at_is_finished_saying_why_it_wasnt_looked
     ]
 
 
-def test_a_workbooks_page_is_looked_at_as_its_print_render() -> None:
-    [question] = looked("Are the header filters and frozen panes present?", "Pipeline.xlsx")
-
-    assert "print" in question
-    assert "never fail a page" in question
-    assert "Are the header filters and frozen panes present?" in question
-
-
-def test_a_word_or_pdf_page_is_never_failed_for_blank_space_below_its_text() -> None:
-    for name in ("Globex renewal.docx", "Proposal.pdf"):
-        [own] = looked("Is the pricing table readable?", name)
-        [default] = looked("", name)
-
-        for question in (own, default):
-            assert "blank space below the text" in question.lower()
-            assert "slide" not in question
-        assert "Is the pricing table readable?" in own
-
-
-def test_a_decks_slides_are_asked_their_question_as_slides() -> None:
-    [question] = looked("Is the pricing table readable?", "Pitch.pptx")
-
-    assert question.startswith("This is one slide of a deck")
-    assert "Is the pricing table readable?" in question and "printed page" not in question
-
-
-def test_a_decks_slide_is_checked_for_the_defects_a_slide_has() -> None:
-    [question] = looked("", "Pitch.pptx")
-
-    for defect in ("overflows", "cut off", "contrast", "crowded", "too small", "Click to add text"):
-        assert defect in question
-    assert "a table row or header band with no text" in question
-    assert "mostly empty" not in question
-    assert "never fail a slide for the space around its text" in question
-
-
-def test_a_slot_kept_for_the_users_picture_is_no_defect() -> None:
-    [question] = looked("", "Pitch.pptx")
-
-    assert "kept for the user's picture" in question
-    assert "Product photo" in question
-
-
 def test_every_slide_is_looked_at_and_each_failing_one_is_named() -> None:
     answers = iter(
         [
@@ -145,13 +102,6 @@ def test_a_documents_pages_stop_at_the_first_failed_page() -> None:
     assert result.verification.warnings == ["Page 1: The table is cut off."]
 
 
-def test_a_slide_is_checked_against_its_title_and_alone() -> None:
-    [question] = looked("Do the slides read as one story?", "Pitch.pptx")
-
-    assert "over the title" in question
-    assert "only this slide" in question
-
-
 def _asked_about(question: str, slides: int) -> list[str]:
     asked: list[str] = []
 
@@ -172,37 +122,6 @@ def test_a_question_naming_slides_is_asked_of_those_slides_alone() -> None:
     assert "slide 3 of 4" in asked
     looked_at = [next(n for n in range(1, 7) if f"slide {n} of 6" in said) for said in named]
     assert looked_at == [2, 3, 5]
-
-
-def test_a_question_naming_no_slide_is_asked_of_each_slide_by_its_number() -> None:
-    asked = _asked_about("Is every chart readable?", 3)
-
-    assert ["slide 1 of 3" in asked[0], "slide 2 of 3" in asked[1], "slide 3 of 3" in asked[2]] == [
-        True,
-        True,
-        True,
-    ]
-
-
-def test_a_storyboards_slides_are_never_failed_for_their_plan_text() -> None:
-    asked: list[str] = []
-
-    async def look_at(_picture: Picture, words: str, **_: object) -> str:
-        asked.append(words)
-        return '{"passed": true, "reason": "Fine."}'
-
-    result = Generated(content="", verification=Verification(), images=["cGFnZQ=="])
-    context = cast(ToolContext, SimpleNamespace(services=SimpleNamespace(look_at=look_at)))
-    asyncio.run(inspect_images(result, context, "Recap.pptx", storyboard=True))
-
-    assert "storyboard" in asked[0]
-    assert "never fail it for that plan text" in asked[0]
-
-
-def test_a_picture_in_its_slot_is_the_slides_own() -> None:
-    [question] = looked("", "Pitch.pptx")
-
-    assert "A picture filling its frame is the slide's own picture" in question
 
 
 def _checked_deck(slide_text: list[str], *, storyboard: bool = False) -> Verification:

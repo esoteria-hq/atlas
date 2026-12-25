@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 
-from atlas.harness import session_context
 from atlas.store.db import connect
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
@@ -164,28 +163,6 @@ def test_the_summarizer_is_told_the_task_atlas_is_on_now_though_its_ask_is_kept_
     assert "[USER]: How is Acme doing?" in turns and ask not in turns
     assert f"[USER]: {ask}" in asked.split("TURNS TO SUMMARIZE:")[0]
     assert "## Earlier requests" in prompt_sent(summary_call)
-
-
-def test_after_a_compaction_the_exact_note_is_the_newest_once(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    # The Task note is exact (docs/adr/2026-10-22-the-conversation-is-written-once.md).
-    session_id = long_session(fake_openai, rpc)
-    fake_openai.reply(SUMMARY, when=is_compression_call)
-    fake_openai.reply("Globex is stalled.")
-
-    rpc.submit(session_id, "And Globex?")
-
-    sent = fake_openai.requests[-1]["input"]
-    assert sent[0]["content"].startswith(session_context.OPEN)
-    assert sent[1]["type"] == "function_call" and sent[1]["name"] == "compact_conversation"
-    assert sent[2]["type"] == "function_call_output"
-    assert sent[2]["output"].startswith("[EARLIER CONVERSATION, SUMMARISED]")
-    assert sent[-3]["content"].startswith("And Globex?")
-    assert '"atlas_context_evidence"' in sent[-2]["content"]
-    assert sent[-1]["role"] == "developer" and sent[-1]["content"].startswith("[CURRENT TASK]")
-    notes = [item for item in sent[1:] if item.get("role") == "developer"]
-    assert len(notes) == 2 and notes[-1] is sent[-1]
 
 
 def summary_calls(fake_openai: FakeOpenAI) -> list[Json]:

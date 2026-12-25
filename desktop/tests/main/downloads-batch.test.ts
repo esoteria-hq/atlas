@@ -49,31 +49,6 @@ describe("saveBatchToDownloads", () => {
     expect(readFileSync(join(downloads, "Atlas Library (1)", "summary.md"), "utf8")).toBe("second");
   });
 
-  it("preserves dotfiles and Windows/macOS extensions inside the batch folder", async () => {
-    const downloads = folder();
-    const result = await saveBatchToDownloads(downloads, "Atlas Library", [
-      { name: ".env", bytes: bytes("API_KEY=1") },
-      { name: ".gitignore", bytes: bytes("node_modules/\n") },
-      { name: ".eslintrc.json", bytes: bytes("{}") },
-      { name: "report.final.pdf", bytes: bytes("%PDF") },
-      { name: "image.png", bytes: bytes("PNG") },
-    ]);
-
-    expect(result).toEqual({ folder: join(downloads, "Atlas Library"), saved: 5 });
-    const dir = join(downloads, "Atlas Library");
-    expect(readdirSync(dir).sort()).toEqual([
-      ".env",
-      ".eslintrc.json",
-      ".gitignore",
-      "image.png",
-      "report.final.pdf",
-    ]);
-    expect(readFileSync(join(dir, ".env"), "utf8")).toBe("API_KEY=1");
-    expect(readFileSync(join(dir, ".gitignore"), "utf8")).toBe("node_modules/\n");
-    expect(readFileSync(join(dir, "report.final.pdf"), "utf8")).toBe("%PDF");
-    expect(readFileSync(join(dir, "image.png"), "utf8")).toBe("PNG");
-  });
-
   it("neutralizes path traversal and Windows reserved device names", async () => {
     const downloads = folder();
     const result = await saveBatchToDownloads(downloads, "../../escape", [

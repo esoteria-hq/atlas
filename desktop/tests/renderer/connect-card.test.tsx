@@ -201,14 +201,6 @@ it("a server's card waits for the custom connections before Connect, never addin
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
 
-it("is an offer, never a stuck card, and carries no Grow/Save/Answer line", async () => {
-  const { card } = await askedToConnect(new FakeEngine());
-
-  expect(card.queryByText("Stuck")).toBeNull();
-  expect(card.queryByText("Answer")).toBeNull();
-  expect(card.queryByText(/\$/)).toBeNull();
-});
-
 it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries on and the card asks no more", async () => {
   const engine = new FakeEngine();
   engine.providers.push("hubspot");

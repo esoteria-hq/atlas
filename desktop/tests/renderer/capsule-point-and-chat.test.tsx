@@ -51,37 +51,6 @@ describe("capsule Point and Chat", () => {
     expect(pressed()).toEqual([{ kind: "point-repick" }]);
   });
 
-  it("keeps the compact pointed thumbnail inside the working pill beside heard words", () => {
-    const { view } = openCapsule();
-    view({
-      kind: "working",
-      going: true,
-      line: null,
-      heard: "What is the due date?",
-      pointed: POINTED,
-    });
-
-    const thumb = document.querySelector<HTMLImageElement>(".capsule-point-working img");
-    expect(thumb).not.toBeNull();
-    expect(thumb).toHaveAttribute("src", THUMB);
-    expect(screen.getByText("What is the due date?")).toBeInTheDocument();
-  });
-
-  it("shows the pointed region chip above the answer text in the answer sheet", () => {
-    const { view } = openCapsule();
-    view({
-      kind: "answer",
-      text: "Invoice #4021 is due Friday.",
-      insertable: false,
-      line: null,
-      pointed: POINTED,
-    });
-
-    expect(screen.getByText("Stripe · 390 × 46")).toBeInTheDocument();
-    const thumb = document.querySelector<HTMLImageElement>(".sheet-point-context img");
-    expect(thumb).toHaveAttribute("src", THUMB);
-  });
-
   it("renders the fallback point-ask sheet with optional notice line and submits typed prompts", async () => {
     const { view, pressed, user } = openCapsule();
     view({

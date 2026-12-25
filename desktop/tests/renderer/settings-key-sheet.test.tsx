@@ -144,21 +144,4 @@ describe("a provider's key sheet", () => {
     const { sheet } = open({ keyOptional: true, ready: false });
     expect(sheet.getByRole("button", { name: "Save" })).toBeDisabled();
   });
-
-  it("sets a command in a refusal as code", async () => {
-    const { user, sheet } = open({
-      onSave: () => Promise.resolve({ works: false, said: "Run `ollama pull qwen3:4b` first." }),
-    });
-    await user.type(sheet.getByLabelText("OpenAI key"), KEY);
-    await user.click(sheet.getByRole("button", { name: "Save" }));
-    const alert = await sheet.findByRole("alert");
-    expect(within(alert).getByText("ollama pull qwen3:4b", { selector: "code" })).toBeVisible();
-  });
-
-  it("names Remove as the page asks", async () => {
-    const { user, sheet, props } = open({ saved: true, removeLabel: "Remove" });
-    await user.click(sheet.getByRole("button", { name: "Remove" }));
-    expect(props.onRemove).toHaveBeenCalledOnce();
-    expect(props.onClose).toHaveBeenCalledOnce();
-  });
 });

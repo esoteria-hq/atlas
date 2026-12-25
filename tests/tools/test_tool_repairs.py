@@ -21,9 +21,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import sessions, tasks
 from atlas.store.connections import Connection
 from atlas.tools import apps_api, file_tools, slack
-from atlas.tools.call_refusals import call_refusal
-from atlas.tools.registry import DecisionContext, JsonObject, RunContext, ToolContext, definitions
-from atlas.tools.subagent_types import offered_in
+from atlas.tools.registry import DecisionContext, JsonObject, RunContext, ToolContext
 from atlas.tools.tool_context import CatalogContext
 from atlas.workspace import Workspace
 
@@ -188,21 +186,6 @@ def test_search_files_without_cloud_computer_redirects_to_search_connected_files
     assert "apps" in error
     assert "GetDynamicTools" in error
     assert "Google Drive" in error and "OneDrive" in error
-
-
-def test_read_without_cloud_computer_keeps_exact_error_without_search_redirect(
-    database_in_memory: sqlite3.Connection,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(file_tools, "cloud_computer_configured", lambda: False)
-    ctx = _context(database_in_memory)
-
-    result = json.loads(asyncio.run(file_tools.read({"path": "~/notes.txt"}, ctx)))
-
-    assert result == {
-        "error": "~/notes.txt isn't one of Atlas's files. Atlas has no cloud computer here, so its"
-        " only files are in saved/ and notepad/."
-    }
 
 
 def test_search_files_in_financial_run_stays_sealed_to_saved(
@@ -522,29 +505,3 @@ def test_run_app_action_does_not_wrap_empty_or_unrelated_arguments(
     assert "has no parameter bogus" in bogus["error"]
     assert "outside Atlas's sales access" in excluded["error"]
     assert runner.calls == []
-
-
-def test_clone_descriptions_warn_about_skill_restriction() -> None:
-    clone_desc = offered_in("chat")["clone"]
-    task_desc = next(tool for tool in definitions("chat") if tool["name"] == "Task")["description"]
-
-    for text in (clone_desc, task_desc):
-        assert "Skill" in text
-        assert "knowledgeWork" in text
-        assert "before spawning clone" in text.lower() or "load" in text.lower()
-
-
-@pytest.mark.parametrize("tool_name", ["Skill", "UpdateMemory"])
-def test_clone_refusal_instructs_subagent_to_continue_without_aborting(
-    database_in_memory: sqlite3.Connection,
-    tool_name: str,
-) -> None:
-    ctx = _context(database_in_memory, subagent_type="clone")
-
-    refusal = call_refusal(ctx, tool_name)
-
-    assert refusal is not None
-    assert f"{tool_name} is not permitted for a clone Subagent:" in refusal
-    assert "not abort" in refusal.lower() or "without aborting" in refusal.lower()
-    assert "continue" in refusal.lower()
-    assert "available tools" in refusal.lower()

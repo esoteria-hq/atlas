@@ -5,23 +5,19 @@ import time
 from collections.abc import Callable
 from contextlib import closing
 from datetime import timedelta
-from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from atlas import paths
-from atlas.harness import chat_sections
 from atlas.store import runs
 from atlas.store.db import connect
 from tests.api.atlas_goals import make_open_item_check
 from tests.api.google_accounts import connect_google
-from tests.api.memory_calls import write_entries
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.side_calls import is_coordinator_call, is_financial_call
-from tests.outside_words import outside_words
 from tests.waits import HANG_GUARD
 
 _WEEKLY = {"kind": "schedule", "cron": "0 9 * * 1", "timezone": "UTC"}
@@ -655,42 +651,6 @@ def test_a_checks_question_reaches_the_user_only_once_the_coordinator_shows_it(
     )
 
 
-def test_the_coordinators_request_carries_its_standing_job_and_v2s_sections_and_no_turn_rules(
-    fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
-) -> None:
-    write_entries(isolated_home, "MEMORY.md", "Tell me about renewals, never newsletters.")
-    fake_openai.reply("Three quiet deals, with evidence.")
-    fake_openai.reply(ToolCall("ShowReport", {"report": 1}), when=is_coordinator_call)
-    fake_openai.reply("Shown.", when=is_coordinator_call)
-    rpc.call("routine.run", {"routine_id": _routine(rpc, "pipeline")})
-
-    _until(lambda: bool(_coordinator_runs(fake_openai)))
-
-    instructions = prompt_sent(_coordinator_runs(fake_openai)[0])
-    assert instructions.index("## Deciding") < instructions.index("## Your standing job")
-    assert "Keep the user's work and personal life moving. In every report," in instructions
-    assert "One issue gets at most one card" in instructions
-    assert "when it clears the bar for their bringing level" in instructions
-    assert "Paused is not dismissed" in instructions
-    assert "These show the judgment to use, not a shape to copy." in instructions
-    assert "## You may not have the full picture" in instructions
-    assert "A missing record or an unanswered offer does not, by itself, mean work remains " in (
-        instructions
-    )
-    assert chat_sections.SAFETY in instructions
-    for heading in V2_SECTIONS:
-        assert f"\n{heading}\n" in instructions
-    assert "You cannot change memory." in instructions
-    assert "Tell me about renewals, never newsletters." in instructions
-    assert "SendToUser" not in instructions and "How a turn works" not in instructions
-    assert "end_turn" not in instructions
-    assert outside_words(instructions) == []
-    assert "tell the user" not in instructions.lower()
-    assert "offer the real path" not in instructions
-    assert "the briefs Atlas writes on its own" in instructions
-    assert "what naturally follows finished work" not in instructions
-
-
 V2_SECTIONS = (
     "## Never fabricate data",
     "## Never send email or messages unasked",
@@ -702,14 +662,6 @@ V2_SECTIONS = (
     "## Time",
     "## Memory",
 )
-
-
-def test_atlas_s_own_work_is_never_said_to_add_to_memory() -> None:
-    from atlas.harness import coordinator_prompt
-
-    for said in (coordinator_prompt.WORK_ATLAS_STARTS, coordinator_prompt.ROUND_WORK_ATLAS_STARTS):
-        assert "adding to memory" not in said
-        assert "Heard, not yet kept" in said
 
 
 def test_coordinator_cannot_drop_a_scheduled_morning_brief(

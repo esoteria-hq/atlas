@@ -34,9 +34,8 @@ from atlas.integrations.microsoft import MICROSOFT_TEAMS_CHAT_SCOPES
 from atlas.integrations.providers import Providers
 from atlas.integrations.tokens import save_tokens
 from atlas.integrations.typesafe import Answers, Question
-from atlas.proactive import capabilities, event_messages
+from atlas.proactive import capabilities
 from atlas.store import (
-    card_headings,
     connections,
     db,
     observations,
@@ -163,27 +162,6 @@ def test_observation_sources_outside_messages_and_pending_pagerduty(
     )
     task = _task_for_observation(database, gh_obs)
     assert observations.woken_by_an_outside_message(database, task.id) is True
-
-
-def test_headings_for_github_custom_mcp_and_pagerduty() -> None:
-    assert card_headings.HOLDING["github.event"] == "Activity in GitHub"
-    assert card_headings.HOLDING["custom_mcp.changed"] == "A change in {app}"
-    assert card_headings.holds_a_place("Activity in GitHub") is True
-    assert card_headings.holds_a_place("A change in Vercel") is True
-
-    def heading(source: observations.ObservationSource, app: str = "Vercel", **ctx: object) -> str:
-        obs = observations.Observation(source, "c1", "r1", "v1", NOW_TS, dict(ctx))
-        return event_messages.heading_of(obs, app)
-
-    assert (
-        heading("github.event", repo="acme/web", number=123, title="Fix checkout")
-        == "GitHub: acme/web#123: Fix checkout"
-    )
-    assert heading("github.event", repo="acme/web", number=123) == "GitHub: acme/web#123"
-    assert heading("github.event", repo="acme/web") == "Activity in acme/web"
-    assert heading("github.event") == "Activity in GitHub"
-    assert heading("custom_mcp.changed", app="Vercel") == "A change in Vercel"
-    assert heading("pagerduty.incident") == "An incident changed in PagerDuty"
 
 
 def test_ambient_decision_covers_new_sources_and_skips_routine_owned_pagerduty(

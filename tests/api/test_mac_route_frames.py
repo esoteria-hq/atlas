@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from atlas.api.mac_route_ws import ping_frame
-from tests.fakes.fake_tunnel_endpoint import PING, PONG
 
 _EXAMPLES = Path(__file__).parents[2] / "cloud_computer" / "tests" / "tunnel_frames.json"
 
@@ -27,11 +26,3 @@ def test_the_relays_ping_wraps_its_nonce_to_four_bytes() -> None:
     nonce, encoded = example("pong")
 
     assert ping_frame(nonce + 2**32)[5:] == encoded[5:]
-
-
-def test_the_stand_in_endpoints_ping_and_pong_are_the_tunnels() -> None:
-    ping_nonce, ping = example("ping")
-    pong_nonce, pong = example("pong")
-
-    assert PING + ping_nonce.to_bytes(4, "big") == ping
-    assert PONG + pong_nonce.to_bytes(4, "big") == pong

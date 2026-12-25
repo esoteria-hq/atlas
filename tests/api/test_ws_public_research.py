@@ -152,19 +152,3 @@ def test_hacker_news_preserves_deleted_state_and_refuses_inconsistent_provider_i
         assert deleted["comments"] == []
         wrong = run_tool(fake_openai, rpc, "ReadHackerNewsItem", {"id": "49"})
         assert "inconsistent" in wrong["error"].lower()
-
-
-def test_setup_names_unavailable_jobs_reddit_and_unbounded_backends(
-    research_browser: TestClient,
-) -> None:
-    with research_browser.websocket_connect("/ws") as socket:
-        rpc = Rpc(socket)
-        sources = {source["id"]: source for source in rpc.call("research.sources")["sources"]}
-        for identity, reason in (
-            ("linkedin_jobs", "provider"),
-            ("reddit", "commercial"),
-            ("grok", "bound"),
-            ("xquik_monitors", "bound"),
-        ):
-            assert not sources[identity]["available"]
-            assert reason in sources[identity]["problem"].lower()

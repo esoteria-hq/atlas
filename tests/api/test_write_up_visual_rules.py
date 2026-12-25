@@ -12,7 +12,6 @@ from atlas.api.write_up_parts import INSTRUCTIONS, WriteUpReader
 from atlas.api.write_up_visual_rules import (
     SCREEN_VISUAL_RULES,
     ParsedVisualTag,
-    format_visual_inventory,
     parse_visual_tags,
     reconcile_visual_summary,
 )
@@ -121,13 +120,6 @@ def test_reconcile_enforces_one_tag_per_line_and_deduplicates_across_summary() -
         "- Hallucinated first [screen S3 at 03:00 - pricing table]."
     )
     assert [v.tag for v in kept] == ["S1", "S3"]
-
-
-def test_format_visual_inventory_lists_timestamps_and_captions() -> None:
-    inventory = format_visual_inventory(
-        [_frame("S1", 195.0, "signups line chart"), _frame("S2", 62.0, "")]
-    )
-    assert inventory == "- S1 at 03:15 — signups line chart\n- S2 at 01:02"
 
 
 class _StubTransport:

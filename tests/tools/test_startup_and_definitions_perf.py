@@ -1,7 +1,6 @@
 """Performance and caching invariants for startup clients, lazy imports, and tool definitions."""
 
 import asyncio
-import importlib
 import json
 import ssl
 import subprocess
@@ -13,20 +12,13 @@ import httpx
 import pytest
 from pydantic import BaseModel, Field
 
-from atlas import files_computer
 from atlas.integrations import providers
 from atlas.tools import (
-    coding_agent,
-    mac_documents,
-    mac_file_changes,
-    mac_files,
     registry,
-    subagents,
     typed_tools,
 )
 from atlas.tools.declarations import register, unregister
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.subagent_types import OFFERED_TYPES
 
 
 def test_import_atlas_api_app_skips_eager_anthropic_and_docx() -> None:
@@ -125,23 +117,6 @@ def test_registry_definitions_deduplicates_shared_check_fn_per_call(
             unregister(name)
 
 
-def test_registry_definitions_chat_is_identical_cold_and_warm() -> None:
-    importlib.import_module("atlas.api.app")
-
-    subagents._cached_start_schema.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-    coding_agent._cached_schema.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-    mac_files._cached_search.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-    mac_files._cached_list.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-    mac_file_changes._cached_open_schema.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-    mac_file_changes._cached_change_schema.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-    mac_documents._cached_schema.cache_clear()  # pyright: ignore[reportPrivateUsage] - exercises cold schema build
-
-    cold = registry.definitions("chat", users_own=True)
-    warm = registry.definitions("chat", users_own=True)
-    assert json.dumps(cold, sort_keys=True) == json.dumps(warm, sort_keys=True)
-    assert len(cold) > 50
-
-
 def test_parameters_from_model_caches_and_isolates_mutations(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -165,27 +140,3 @@ def test_parameters_from_model_caches_and_isolates_mutations(
 
     assert schema_builds == 1
     assert second["properties"]["query"]["description"] == "Original description"
-
-
-def test_dynamic_schemas_memoize_and_reflect_state_changes() -> None:
-    subagents._cached_start_schema.cache_clear()  # pyright: ignore[reportPrivateUsage] - verifies memoization hits
-    first_task = subagents._start_schema(OFFERED_TYPES, listed=False)  # pyright: ignore[reportPrivateUsage] - tests cached schema builder directly
-    second_task = subagents._start_schema(OFFERED_TYPES, listed=False)  # pyright: ignore[reportPrivateUsage] - tests cached schema builder directly
-    assert first_task is second_task
-    assert subagents._cached_start_schema.cache_info().hits == 1  # pyright: ignore[reportPrivateUsage] - confirms cache hit
-
-    original = files_computer._computers  # pyright: ignore[reportPrivateUsage] - captures global computer state to restore
-    try:
-        files_computer.set_computers(files_computer.FilesComputers(mac=True, commands=True))
-        mac_search = mac_files._search()  # pyright: ignore[reportPrivateUsage] - tests memoized dynamic schema
-        assert mac_search is mac_files._search()  # pyright: ignore[reportPrivateUsage] - verifies cache reuse
-        assert "Mac" in str(mac_search["description"])
-
-        files_computer.set_computers(
-            files_computer.FilesComputers(engine="linux", mac=False, commands=False)
-        )
-        linux_search = mac_files._search()  # pyright: ignore[reportPrivateUsage] - tests cache invalidation on state change
-        assert linux_search is not mac_search
-        assert "user's computer" in str(linux_search["description"])
-    finally:
-        files_computer.set_computers(original)

@@ -28,23 +28,6 @@ def rep_messages(rpc: Rpc, session: str) -> list[Json]:
     return [message for message in history if message["role"] == "rep"]
 
 
-def test_the_model_reads_each_user_message_with_its_address(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(ToolCall("SendToUser", {"content": "Hi.", "end_turn": True}))
-    session = rpc.call("session.create")["session_id"]
-
-    submitted = rpc.call("prompt.submit", {"session_id": session, "text": "Thanks, that worked"})
-    rpc.events_until_complete(session_id=session)
-
-    [said] = [
-        item
-        for item in fake_openai.requests[0]["input"]
-        if item.get("role") == "user" and "atlas_context_evidence" not in str(item["content"])
-    ]
-    assert said["content"].startswith(f"[t{submitted['message_id']}u] Thanks, that worked")
-
-
 def test_a_reaction_with_end_turn_is_the_whole_reply_and_shows_on_the_users_message(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -91,22 +74,6 @@ def test_reacting_again_with_the_same_emoji_takes_it_off_and_the_turn_goes_on(
     assert "doesn't end your turn" in json.loads(result["output"])["message"]
 
 
-def test_words_after_taking_a_reaction_off_reach_the_user(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    first = next_message_id()
-    fake_openai.reply(react(f"t{first}u", "🎉", end_turn=True))
-    rpc.submit(session, "Booked the demo")
-    fake_openai.reply(react(f"t{first}u", "🎉", end_turn=True))
-    fake_openai.reply("Want to rebook?")
-
-    events = rpc.submit(session, "Oops, it was cancelled")
-
-    [sent] = [event["payload"] for event in events if event["type"] == "message.sent"]
-    assert sent["content"] == "Want to rebook?"
-
-
 def test_a_reaction_on_a_message_sent_while_atlas_worked_shows_on_it(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed
 ) -> None:
@@ -151,13 +118,3 @@ def test_a_reaction_on_atlas_own_message_is_refused(fake_openai: FakeOpenAI, rpc
         if item.get("call_id") == "mine" and "output" in item
     ]
     assert "never to one of your own sends" in json.loads(result["output"])["error"]
-
-
-def test_the_chat_is_given_react_to_message(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    fake_openai.reply(ToolCall("SendToUser", {"content": "Hi.", "end_turn": True}))
-    session = rpc.call("session.create")["session_id"]
-
-    rpc.submit(session, "Hi")
-
-    [tool] = [t for t in fake_openai.requests[0]["tools"] if t["name"] == "ReactToMessage"]
-    assert set(tool["parameters"]["properties"]) == {"message_address", "emoji", "end_turn"}

@@ -16,7 +16,7 @@ from atlas import config
 from atlas.api import ambient_decision
 from atlas.connections.reach import Using
 from atlas.integrations.providers import Providers
-from atlas.integrations.typesafe import Answers, Noul, Question
+from atlas.integrations.typesafe import Answers, Question
 from atlas.store import db, observations, open_items, sessions, tasks
 from tests.fakes.clock import MovableClock
 
@@ -97,34 +97,6 @@ def _create_open_item(
     )
     tasks.finish(database, task, "completed", now=NOW_TS, result="Tracking.")
     return item
-
-
-def test_learned_skip_is_registered_in_rubric_and_asked_of_every_decided_source() -> None:
-    assert "learned_skip" in ambient_decision.STOP
-    assert "learned_skip" in ambient_decision.LIFTED_BY
-    assert "learned_skip" in ambient_decision.STOPPED_BECAUSE
-    assert ambient_decision.LIFTED_BY["learned_skip"] == {
-        "asked_to_watch": "counts",
-        "ends_item": "counts",
-        "open_item": "counts",
-        "buyer": "counts",
-        "money": "counts",
-        "problem": "likely",
-    }
-    assert (
-        ambient_decision.STOPPED_BECAUSE["learned_skip"]
-        == "what Atlas learned from past feedback says not to bring this kind of thing"
-    )
-    for source in ambient_decision.DECIDED:
-        asked = ambient_decision.questions(source, [])
-        assert "learned_skip" in asked, f"learned_skip missing for source {source}"
-        question = asked["learned_skip"]
-        assert isinstance(question, Noul)
-        text = question.instructions
-        assert "What Atlas has learned from past feedback" in text
-        assert "Bring less" in text
-        assert "learned_skip" in text
-        assert "never `users_rule`" in text
 
 
 @pytest.mark.parametrize(

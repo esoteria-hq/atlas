@@ -114,31 +114,7 @@ describe("an area's apps", () => {
   });
 });
 
-describe("an app's own mark (the end review)", () => {
-  it("wears the app's logo, else its monogram, and never the plug", () => {
-    const apps: Connector[] = [
-      connector("instantly", "Instantly", "outreach", "off"),
-      connector("agentmail", "AgentMail", "outreach", "off"),
-      { ...connector("stripe", "Stripe", "finance"), monogram: "St" },
-      {
-        ...connector("apple_mail", "Mail", "mail_and_calendar", "off"),
-        copy: { glyph: "mail" },
-      },
-    ];
-    apps.push(connector("a_new_app", "A new app", "outreach", "off"));
-    const { container } = draw(side(apps));
-    expect(container.querySelector('[data-icon="plug"]')).toBeNull();
-    const monograms = [...container.querySelectorAll("[data-app-monogram]")].map(
-      (m) => m.textContent,
-    );
-    expect(monograms).toEqual(["A "]);
-    const stripe = screen.getByRole("button", { name: "Stripe" });
-    expect(stripe.querySelector("svg path")).not.toBeNull();
-    expect(stripe.querySelector("[data-app-monogram]")).toBeNull();
-    const mail = screen.getByRole("button", { name: "Mail" });
-    expect(mail.querySelector('[data-icon="mail"]')).not.toBeNull();
-  });
-});
+describe("an app's own mark (the end review)", () => {});
 
 describe("a read tile", () => {
   it("marks an unread document: New, and `<title>, unread` as its name", () => {

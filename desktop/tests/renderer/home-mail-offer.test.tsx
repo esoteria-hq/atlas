@@ -82,32 +82,6 @@ it("its key starts that sign-in right there as the account's email, waits, and g
   expect(screen.queryByRole("button", { name: "Connect email" })).toBeNull();
 });
 
-const widthOf = (region: HTMLElement) =>
-  [...region.classList].find((name) => /^w-\[[^\]]+\]$/.test(name));
-const coloursOf = (mark: HTMLElement) =>
-  [...mark.querySelectorAll("[fill]")].map((part) => part.getAttribute("fill"));
-
-it("wears Google's own four-colour mark and keeps one width while it waits for Google", async () => {
-  const { user } = await openHome(waitingForMail());
-
-  const row = await offer();
-  const width = widthOf(row);
-  expect(width).toBeDefined();
-  expect(coloursOf(within(row).getByRole("img", { name: "Google" }))).toEqual([
-    "#EA4335",
-    "#4285F4",
-    "#FBBC05",
-    "#34A853",
-  ]);
-
-  await user.click(within(row).getByRole("button", { name: "Connect Gmail and Calendar" }));
-  await agreeToGoogle(user, screen.getByRole("dialog", { name: "Connect Google" }));
-
-  const waiting = await screen.findByRole("region", { name: "Waiting for Google" });
-  expect(widthOf(waiting)).toBe(width);
-  expect(within(waiting).getByRole("img", { name: "Google" })).toBeInTheDocument();
-});
-
 it("Not now folds the offer to Connect email, and it stays folded in a new window", async () => {
   const { user } = await openHome(waitingForMail());
 

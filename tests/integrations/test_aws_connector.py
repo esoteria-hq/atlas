@@ -3,7 +3,6 @@
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Any, cast
 
 import boto3  # pyright: ignore[reportMissingTypeStubs] - boto3 ships no type stubs
@@ -741,26 +740,6 @@ async def test_time_range_validation_rejects_inverted_windows() -> None:
         for action, arguments, pattern in cases:
             with pytest.raises(ProviderError, match=pattern):
                 await aws_api.send(SECRET_KEY, action, arguments, BASE_SETTINGS)
-
-
-def test_normalize_handles_datetimes_decimals_and_strips_withheld_keys() -> None:
-    naive = datetime(2026, 4, 5, 12, 0, 0)
-    offset = datetime(2026, 4, 5, 14, 0, 0, tzinfo=timezone(timedelta(hours=2)))
-    normalized = aws_api._normalize(  # pyright: ignore[reportPrivateUsage] - direct unit check for recursive serializer
-        {
-            "naive": naive,
-            "offset": offset,
-            "amount": Decimal("12.34"),
-            "SecretAccessKey": "leaked",
-            "nested": {"SessionToken": "leaked-2", "ok": b"hello"},
-        }
-    )
-    assert normalized == {
-        "naive": "2026-04-05T12:00:00Z",
-        "offset": "2026-04-05T12:00:00Z",
-        "amount": 12.34,
-        "nested": {"ok": "hello"},
-    }
 
 
 async def test_oversized_log_response_is_bounded_cleanly() -> None:

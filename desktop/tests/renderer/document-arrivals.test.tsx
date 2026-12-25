@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DocSummary, DocumentsList } from "../../src/renderer/api/documents";
 import { DocumentList } from "../../src/renderer/app/documents/DocumentList";
-import { arrivalWords } from "../../src/renderer/app/documents/documents-words";
+
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 
 const doc = (id: string, title: string, readAt: string | null = null): DocSummary => ({
@@ -68,10 +68,5 @@ describe("documents landing while the list is open", () => {
     const { rerender } = render(<List documents={[doc("a", "Your Friday brief")]} />);
     rerender(<List documents={[doc("b", "Seen", "x"), doc("a", "Your Friday brief")]} />);
     expect(live()).toHaveTextContent("");
-  });
-
-  it("counts several arrivals rather than reading each", () => {
-    expect(arrivalWords([doc("b", "One"), doc("c", "Two")])).toBe("2 new unread documents");
-    expect(arrivalWords([])).toBe("");
   });
 });

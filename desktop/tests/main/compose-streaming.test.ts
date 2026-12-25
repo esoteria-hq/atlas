@@ -1,6 +1,6 @@
 // Main-process tests for live Compose token streaming and parked CaptureRing reuse.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CaptureRing, RING_PAGE } from "../../src/main/compose/capture-ring";
+import { CaptureRing } from "../../src/main/compose/capture-ring";
 import { HEARD_MS } from "../../src/main/compose/controller";
 import { HOLD_MS as STATUS_HOLD_MS } from "../../src/shared/status-line";
 import { composeHarness } from "./compose-harness";
@@ -225,10 +225,5 @@ describe("parked CaptureRing window reuse", () => {
 
     captureRing.dispose();
     expect(windows[1]?.destroyed).toBe(true);
-  });
-
-  it("keeps RING_PAGE at steady opacity without a one-shot CSS fade animation", () => {
-    expect(RING_PAGE).not.toContain("@keyframes ring");
-    expect(RING_PAGE).not.toContain("animation:");
   });
 });

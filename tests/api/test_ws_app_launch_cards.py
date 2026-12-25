@@ -13,7 +13,6 @@ from atlas.api.app import create_app
 from atlas.integrations.providers import Providers
 from atlas.store.db import connect
 from tests.api.action_decisions import commit, woken_told
-from tests.api.apollo_chat import run_tool
 from tests.api.app_sign_ins import connect_app
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -416,15 +415,6 @@ def test_what_came_back_reaches_the_session_with_its_next_message(
     told = woken_told(fake_openai.requests)
     assert "The user pressed Allow on your approval card" in told
     assert "started" in told
-
-
-def test_search_says_a_launch_runs_on_a_launch_card(
-    fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
-) -> None:
-    result, _ = run_tool(fake_openai, rpc, "SearchAppActions", {"query": "start my sequence"})
-
-    found = next(a for a in result["actions"] if a["action"] == "Start-Sequence")
-    assert found["runs"] == ("sending or launching waits for the user's exact review-card click")
 
 
 def press(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> Json:

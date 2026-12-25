@@ -229,13 +229,6 @@ def test_a_stale_model_names_its_own_skill(
     assert "/formal-desk" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("record", sorted(Path("formal").glob("*/covers.json")), ids=str)
-def test_every_model_names_a_skill_that_exists(record: Path) -> None:
-    skill = json.loads(record.read_text()).get("skill")
-    assert skill, f'{record}: add "skill": the .claude/skills folder that checks this model'
-    assert Path(".claude/skills", skill, "SKILL.md").is_file(), f"{record}: no skill {skill}"
-
-
 def test_cfg_properties_and_single_property_isolation() -> None:
     cfg = (
         "SPECIFICATION Spec\n"

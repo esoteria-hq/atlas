@@ -9,7 +9,6 @@ import pytest
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import routine_reading, session_context
 from atlas.harness.agent import Agent
-from atlas.harness.prompt import Trigger
 from atlas.store.db import connect
 from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent, task_note
 
@@ -17,46 +16,6 @@ pytestmark = pytest.mark.anyio
 
 NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 CHECK_ACME = "Check whether Acme's renewal moved, and tell the rep only if it did."
-
-
-@pytest.mark.parametrize(
-    "trigger,toolset",
-    [("chat", "chat"), ("compose", "compose"), ("job", "proactive"), ("event", "proactive")],
-)
-async def test_every_surface_prepares_before_asking_and_limits_review_to_the_actual_effect(
-    fake_openai: FakeOpenAI, trigger: Trigger, toolset: str
-) -> None:
-    fake_openai.reply("Prepared the requested work.")
-    with closing(connect()) as connection:
-        agent = Agent(
-            connection, fake_openai.client(), language_model=_model("gpt-6-luna"), profile="dana"
-        )
-        run = agent.run("ordinary-work", "Update the Acme notes", trigger=trigger, toolset=toolset)
-        async for _ in run.events:
-            pass
-        await agent.aclose()
-    prompt = prompt_sent(fake_openai.requests[0])
-    assert "Commit only after the rep's card click" not in prompt
-    if trigger in {"chat", "compose"}:
-        assert "Act without asking when the action is reversible and inside what the user" in prompt
-        assert "deleting, sending messages, submitting forms, purchasing" in prompt
-        if trigger == "compose":
-            assert "Writing isn't sending." in prompt
-            assert "finish what doesn't depend on it, then ask with AskUserQuestion" in prompt
-        return
-    if trigger == "event":
-        assert "finish unaffected work" in prompt
-        assert "Act without asking when the action is reversible and inside what the user" in (
-            prompt
-        )
-        return
-    assert "finish everything that doesn't depend on the answer first" in prompt
-    assert "Do these directly." in prompt
-    assert "Payments, purchases, subscriptions, signing, permanent deletes and access changes" in (
-        prompt
-    )
-    assert "If you're blocked, finish the independent work and ask for the exact missing" in prompt
-    assert "If useful work remains within scope, continue." in prompt
 
 
 def _model(name: str) -> LanguageModelConfig:

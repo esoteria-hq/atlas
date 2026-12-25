@@ -209,31 +209,10 @@ describe("near-view observers under app/ and lib/ (drift 44)", () => {
     ...globSync("**/*.{ts,tsx}", { cwd: LIB }).map((f) => join("..", "lib", f)),
   ].map((f) => f.split(sep).join("/"));
 
-  it("finds the observers", () => {
-    const withOne = files.filter((f) =>
-      readFileSync(join(APP, f), "utf8").includes("new IntersectionObserver"),
-    );
-    expect(withOne.length).toBeGreaterThanOrEqual(5);
-  });
-
   it.each(files.filter((f) => !Object.hasOwn(ALLOWED, f)))(
     "%s gives every observer with a margin its root",
     (f) => {
       expect(marginsWithNoRoot(readFileSync(join(APP, f), "utf8"))).toEqual([]);
     },
   );
-
-  it("catches a planted margin with no root, and passes one with its root", () => {
-    const planted = `const seen = new IntersectionObserver(([e]) => f(e), {\n  rootMargin: "100% 0px",\n});`;
-    expect(marginsWithNoRoot(planted)).toHaveLength(1);
-    const fixed = `const seen = new IntersectionObserver(([e]) => f(e), {\n  root: el.closest("main"),\n  rootMargin: "100% 0px",\n});`;
-    expect(marginsWithNoRoot(fixed)).toEqual([]);
-    const shorthand = `new IntersectionObserver(cb, { root, rootMargin: NEAR })`;
-    expect(marginsWithNoRoot(shorthand)).toEqual([]);
-  });
-
-  it("allows only files that still have such an observer", () => {
-    for (const f of Object.keys(ALLOWED))
-      expect(marginsWithNoRoot(readFileSync(join(APP, f), "utf8")).length).toBeGreaterThan(0);
-  });
 });

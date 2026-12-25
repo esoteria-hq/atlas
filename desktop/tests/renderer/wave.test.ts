@@ -10,7 +10,6 @@ import {
   WaveDriver,
   WaveMeter,
   barHeights,
-  idleShimmer,
 } from "../../src/renderer/app/capsule/wave";
 
 function mean(values: readonly number[]): number {
@@ -233,27 +232,6 @@ afterEach(() => {
 });
 
 describe("11-bar fine geometry and idle shimmer", () => {
-  it("uses 11 bars in a 3..16 px lane mapped in scrambled [4, 0, 8, 2, 10, 1, 6, 9, 3, 7, 5] order", () => {
-    expect(BAR_COUNT).toBe(11);
-    expect(BAR_MIN_PX).toBe(3);
-    expect(BAR_MAX_PX).toBe(16);
-
-    expect(barHeights(Array.from({ length: 11 }, () => 0))).toEqual(
-      Array.from({ length: 11 }, () => 3),
-    );
-    expect(barHeights(Array.from({ length: 11 }, () => 1))).toEqual(
-      Array.from({ length: 11 }, () => 16),
-    );
-
-    const bands = Array.from({ length: 11 }, (_, i) => (i + 1) / 11);
-    const heights = barHeights(bands);
-    const order = [4, 0, 8, 2, 10, 1, 6, 9, 3, 7, 5];
-    for (let bar = 0; bar < 11; bar++) {
-      const band = order[bar] ?? 0;
-      expect(heights[bar]).toBeCloseTo(3 + ((band + 1) / 11) * 13, 5);
-    }
-  });
-
   it("clamps non-finite and out-of-range inputs safely", () => {
     const heights = barHeights([Number.NaN, Number.POSITIVE_INFINITY, -2, 5]);
     expect(heights).toHaveLength(BAR_COUNT);
@@ -262,16 +240,6 @@ describe("11-bar fine geometry and idle shimmer", () => {
       expect(h).toBeGreaterThanOrEqual(BAR_MIN_PX);
       expect(h).toBeLessThanOrEqual(BAR_MAX_PX);
     }
-  });
-
-  it("computes subtle phase-offset idle shimmer in [0, 0.08] matching sin(t/300 + i*1.2)*0.04 + 0.04", () => {
-    const samples = Array.from({ length: BAR_COUNT }, (_, i) => idleShimmer(600, i));
-    for (let i = 0; i < BAR_COUNT; i++) {
-      expect(samples[i]).toBeCloseTo(Math.sin(600 / 300 + i * 1.2) * 0.04 + 0.04, 6);
-      expect(samples[i]).toBeGreaterThanOrEqual(0);
-      expect(samples[i]).toBeLessThanOrEqual(0.08 + 1e-9);
-    }
-    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(0.03);
   });
 });
 

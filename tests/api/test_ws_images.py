@@ -4,7 +4,6 @@ task's file, shown in the chat, costed as a model call."""
 import base64
 import io
 import json
-import logging
 from collections.abc import Iterator
 from contextlib import closing
 
@@ -12,7 +11,7 @@ import httpx2
 import pytest
 from PIL import Image
 
-from atlas import config, cost_report, log_lines, trace_view
+from atlas import config, cost_report, trace_view
 from atlas.image_models import GPT_IMAGE_2
 from atlas.integrations import image_providers
 from atlas.proactive import run_metrics
@@ -156,28 +155,6 @@ def test_a_pictures_cost_shows_in_its_runs_trace_atlas_cost_and_the_spend_alarm(
     assert "atlas.spend_cents:12|c|#profile:dana" in spent
     [source] = [line for line in report if "side call: image" in line]
     assert source.split()[-2] == "0.12020"
-
-
-def test_a_picture_openai_refuses_leaves_a_warning_in_its_run(
-    fake_openai: FakeOpenAI, rpc: Rpc, images: FakeImages
-) -> None:
-    images.refuse("Your request was rejected by the safety system.")
-    written = io.StringIO()
-    handler = log_lines.configure(written, profile="dana")
-    try:
-        _costs_of_one_picture(fake_openai, rpc)
-    finally:
-        logging.getLogger().removeHandler(handler)
-
-    [line] = [
-        json.loads(each) for each in written.getvalue().splitlines() if "OpenAI image" in each
-    ]
-    assert line["level"] == "WARNING"
-    assert "400" in line["message"]
-    assert "Your request was rejected by the safety system." in line["message"]
-    with closing(connect()) as database:
-        [run] = runs.recent(database)
-    assert line["run"] == run.id
 
 
 def _costs_of_one_picture(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:

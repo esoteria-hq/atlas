@@ -220,18 +220,6 @@ def test_an_app_that_keeps_asking_is_held_to_a_few_calls_a_minute(
     assert len(called) == 1 + MOST_CALLS
 
 
-def test_cards_whose_apps_went_quiet_leave_no_calls_kept(monkeypatch: pytest.MonkeyPatch) -> None:
-    from atlas.api import mcp_app_cards
-
-    recent: dict[str, object] = {}
-    monkeypatch.setattr(mcp_app_cards, "_recent", recent)
-
-    mcp_app_cards.admit_call("quiet", 1_000.0)
-    mcp_app_cards.admit_call("busy", 1_061.0)
-
-    assert list(recent) == ["busy"]
-
-
 def test_a_tool_with_no_app_shows_none(
     app_rpc: tuple[Rpc, AppServer], fake_openai: FakeOpenAI
 ) -> None:

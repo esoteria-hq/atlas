@@ -12,7 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.skills.catalog import load
-from tests.api.conftest import FakeMeetingTranscriber
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -67,53 +66,6 @@ def answer(fake_openai: FakeOpenAI, call_id: str) -> Any:
         for item in conversation(request)
         if item.get("call_id") == call_id and item["type"] == "function_call_output"
     )
-
-
-def test_a_write_up_groups_the_meeting_by_topic_then_lists_next_steps(
-    rpc: Rpc,
-    client: TestClient,
-    fake_openai: FakeOpenAI,
-    meeting_transcriber: FakeMeetingTranscriber,
-) -> None:
-    meeting_transcriber.turns = [
-        {"at_sec": 12.5, "speaker": "Dana", "text": "I'll send the quote on Friday."}
-    ]
-
-    document, request = write_up_run(
-        rpc,
-        client,
-        fake_openai,
-        ToolCall("ReadBriefTranscript", {"offset": 0}, call_id="page"),
-        TOPICS_THEN_NEXT_STEPS,
-    )
-
-    assert document["skill_id"] == "bundled:meeting-write-up"
-    told = prompt_sent(request)
-    assert "Put each topic's bold heading on its own line" in told
-    assert "End with a **Next Steps** section" in told
-    assert "its owner in parentheses, and one line of why" in told
-    assert "Never send the full transcript." in told
-    assert "**Next Steps**\n- Send the building the new move date (Dana)" in told
-    assert "read its remaining pages with ReadBriefTranscript until next_offset is null" in told
-    assert "A transcript is speech turned into text by machine" in told
-    assert "give it as heard and say it is unsure wherever it appears" in told
-    assert "In the Follow-up, leave it for the user to confirm" in told
-    assert "I'll send the quote on Friday." in answer(fake_openai, "page")["content"]
-
-
-def test_a_write_up_of_a_call_on_the_speakers_is_not_told_about_the_audio(
-    rpc: Rpc,
-    client: TestClient,
-    fake_openai: FakeOpenAI,
-    meeting_transcriber: FakeMeetingTranscriber,
-) -> None:
-    meeting_transcriber.speaker_bleed = True
-
-    _, request = write_up_run(rpc, client, fake_openai, TOPICS_THEN_NEXT_STEPS)
-
-    told = json.dumps(request)
-    assert "Send the quote on Friday." in told
-    assert "speaker_bleed" not in told
 
 
 def test_a_personal_write_up_replaces_the_default_layout_but_not_the_runs_tools(

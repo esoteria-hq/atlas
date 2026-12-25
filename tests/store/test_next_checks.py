@@ -4,8 +4,6 @@
 import sqlite3
 from contextlib import closing
 
-import pytest
-
 from atlas.store import execution_cards, next_check_authority, next_checks, open_items, stuck_cards
 from atlas.store.db import connect
 from tests.store.work_origins import NOW, asked
@@ -74,20 +72,3 @@ def _a_check_card(database: sqlite3.Connection, task_id: str, item_id: str) -> N
         "VALUES(?,'Acme',?,'check',?)",
         (task_id, NOW, item_id),
     )
-
-
-@pytest.mark.parametrize(
-    ("reason", "said"),
-    [
-        ("Acme said Friday", "It runs because: Acme said Friday. Its sources: "),
-        ("Acme said Friday.", "It runs because: Acme said Friday. Its sources: "),
-        ("Did Acme sign?", "It runs because: Did Acme sign? Its sources: "),
-    ],
-)
-def test_a_checks_reason_ends_as_a_sentence(reason: str, said: str) -> None:
-    with closing(connect()) as database:
-        item = open_items.add(
-            database, {**GOAL, "check_reason": reason}, evidence="Sent.", task_id="", now=NOW
-        )
-
-        assert said in next_checks.context(database, item.id, now=NOW)

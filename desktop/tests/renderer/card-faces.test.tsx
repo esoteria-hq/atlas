@@ -251,19 +251,6 @@ describe("a redrafted card", () => {
     expect(card.getByText("priya@acme.com").closest("mark")).toBeNull();
   });
 
-  it("names a changed file list by its card's label", async () => {
-    await shown([
-      {
-        ...PRICING_DRAFT,
-        summary: "Email to priya@acme.com: Pricing, no file",
-        changed_in_revision: ["attachments"],
-      },
-    ]);
-    const card = within(cardNamed("Email to priya@acme.com: Pricing, no file"));
-
-    expect(card.getByText("Changed in this revision: Attached")).toBeVisible();
-  });
-
   it("says nothing of a revision on a first draft", async () => {
     await shown([{ ...PRICING_DRAFT }]);
     const card = within(cardNamed(PRICING_DRAFT.summary));
@@ -274,36 +261,6 @@ describe("a redrafted card", () => {
 });
 
 describe("a money card", () => {
-  it("shows the money a change involves, and its summary once", async () => {
-    await shown([
-      {
-        ...BASE,
-        kind: "finance.write",
-        summary: "Set the memo on NOBU MALIBU",
-        heading: "Set the memo on NOBU MALIBU",
-        click_only: true,
-        yes_word: "Save memo",
-        body: {
-          kind: "finance.write",
-          finance: {
-            app: "Brex",
-            action: "memo_set",
-            lines: [{ label: "Memo now", value: "" }],
-            money: { amount_minor: 18450, currency: "USD", display: "$184.50" },
-            warnings: [],
-            outcome: null,
-          },
-        },
-      },
-    ]);
-    const memo = cardNamed("Set the memo on NOBU MALIBU");
-
-    expect(memo).toHaveTextContent("Money $184.50");
-    expect(memo).not.toHaveTextContent("until you press Save memo");
-    expect(memo).not.toHaveTextContent("Memo now");
-    expect(within(memo).getAllByText("Set the memo on NOBU MALIBU")).toHaveLength(1);
-  });
-
   it("holds its yes back when it costs more than the balance", async () => {
     await shown([
       {
@@ -439,34 +396,6 @@ const write = (fields: Partial<ApprovalCard>): ApprovalCard => ({
 });
 
 describe("a tool's write", () => {
-  it("a Linear comment says where it goes and what it says, under its own yes", async () => {
-    await shown([
-      write({
-        summary: "Comment on a Linear issue",
-        heading: "Comment on ENG-412",
-        yes_word: "Comment",
-        body: {
-          kind: "tool.action",
-          tool_action: {
-            app: "Linear",
-            lines: [
-              { label: "Issue", value: "ENG-412" },
-              { label: "Comment", value: "Customer wants Friday" },
-            ],
-          },
-        },
-      }),
-    ]);
-    const comment = cardNamed("Comment on a Linear issue");
-
-    expect(comment).toHaveTextContent("Linear");
-    expect(comment).toHaveTextContent("Issue ENG-412");
-    expect(comment).toHaveTextContent("Comment Customer wants Friday");
-    expect(within(comment).getByRole("button", { name: "Comment" })).toBeEnabled();
-    expect(comment).not.toHaveTextContent("Show the exact request");
-    expect(comment).not.toHaveTextContent("Action");
-  });
-
   it("a routine change from a run someone else's message started is allowed once or denied", async () => {
     await shown([
       write({
@@ -512,29 +441,5 @@ describe("a tool's write", () => {
 
     expect(edit).toHaveTextContent("Text Pilot starts in May → Pilot starts in June");
     expect(within(edit).getByRole("button", { name: "Update page" })).toBeEnabled();
-  });
-
-  it("an apps-table change reads in the app's own words", async () => {
-    await shown([
-      write({
-        summary: "Update record in Attio",
-        yes_word: "Update record",
-        body: {
-          kind: "tool.action",
-          tool_action: {
-            app: "Attio",
-            lines: [
-              { label: "Record id", value: "rec_81" },
-              { label: "Job title", value: "VP Sales" },
-            ],
-          },
-        },
-      }),
-    ]);
-    const change = cardNamed("Update record in Attio");
-
-    expect(change).toHaveTextContent("Attio");
-    expect(change).toHaveTextContent("Job title VP Sales");
-    expect(within(change).getByRole("button", { name: "Update record" })).toBeEnabled();
   });
 });

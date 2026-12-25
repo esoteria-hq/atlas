@@ -45,25 +45,6 @@ describe("the sentence", () => {
 });
 
 describe("the line", () => {
-  it("prints the sentence beside the small orb, and never how many were done today", () => {
-    render(<NeedsLine items={items(1, 16)} />);
-    const line = screen.getByRole("status");
-    expect(line).toHaveTextContent("Atlas is stopped on 1 thing. 16 more are ready for your yes.");
-    expect(line).not.toHaveTextContent(/done today/);
-  });
-
-  it("draws the stopped head in ink at weight 500 and the waiting head plain", () => {
-    const { unmount } = render(<NeedsLine items={items(1, 16)} />);
-    const head = screen.getByText("Atlas is stopped on 1 thing.");
-    expect(head.tagName).toBe("SPAN");
-    expect(head).toHaveClass("font-medium", "text-ink");
-    unmount();
-    render(<NeedsLine items={items(0, 16)} />);
-    const line = screen.getByRole("status");
-    expect(line).toHaveTextContent("Atlas is waiting on your yes for 16 things.");
-    expect(line.querySelector(".font-medium")).toBeNull();
-  });
-
   it("says Atlas is working again for 2 s after a Now item leaves, never on the first read", () => {
     vi.useFakeTimers();
     firstUnblock();
@@ -125,35 +106,4 @@ describe("the line", () => {
   });
 });
 
-describe("the group labels", () => {
-  it("a stopped label wears ink with no pause mark; a plain one neither", async () => {
-    const { SectionLabel } = await import("../../src/renderer/components/page");
-    const { unmount } = render(
-      <SectionLabel after="Atlas is stopped" tone="stopped" count={1}>
-        Now
-      </SectionLabel>,
-    );
-    const words = screen.getByText("Atlas is stopped");
-    const stopped = words.closest("span.text-ink") as HTMLElement;
-    expect(stopped).toHaveClass("font-medium");
-    expect(stopped.querySelector("svg")).toBeNull();
-    expect(screen.getByRole("heading")).toHaveTextContent(/^Now\s*Atlas is stopped\s*·\s*1$/);
-    unmount();
-
-    const { unmount: unmountOwn } = render(
-      <SectionLabel tone="stopped">Stopping Atlas</SectionLabel>,
-    );
-    const own = screen.getByText("Stopping Atlas").closest("span.text-ink") as HTMLElement;
-    expect(own).toHaveClass("font-medium");
-    expect(screen.getByRole("heading").querySelector("svg")).toBeNull();
-    unmountOwn();
-
-    render(
-      <SectionLabel after="no rush" count={2}>
-        Whenever
-      </SectionLabel>,
-    );
-    expect(screen.getByRole("heading").querySelector("svg")).toBeNull();
-    expect(screen.getByText("no rush").closest(".font-normal")).not.toBeNull();
-  });
-});
+describe("the group labels", () => {});

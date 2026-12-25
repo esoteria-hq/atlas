@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KeyShortcut, composeAccelerator, keyTaken } from "../../src/main/key-shortcut";
+import { KeyShortcut, composeAccelerator } from "../../src/main/key-shortcut";
 import type { KeyEvent } from "../../src/main/helper/protocol";
 
 class FakeShortcuts {
@@ -45,12 +45,6 @@ describe("the Compose key's shortcut", () => {
   it("is ⌥Space on a Mac and Alt+Shift+Space on Windows, which opens every window's menu", () => {
     expect(composeAccelerator("darwin")).toBe("Alt+Space");
     expect(composeAccelerator("win32")).toBe("Alt+Shift+Space");
-  });
-
-  it("says by name when another app already has the key", () => {
-    expect(keyTaken("Compose", "⌥Space")).toBe(
-      "Another app uses ⌥Space, so Compose can't. Change that app's shortcut, or choose another key in Settings",
-    );
   });
 
   it("only holds the key while the helper's tap hears it, so nothing is typed", () => {

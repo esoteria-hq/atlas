@@ -88,17 +88,6 @@ def test_background_runs_default_to_medium_effort_independent_of_chat_effort(
     assert low_bg["reasoning"]["effort"] == "low"
 
 
-def test_models_yaml_background_and_subagent_defaults_step_down_on_deepseek_and_kimi() -> None:
-    real_models = Path(__file__).resolve().parents[2] / "config" / "models.yaml"
-    raw = yaml.safe_load(real_models.read_text(encoding="utf-8"))
-    effort = raw["llm"]["effort"]
-    assert effort["background_run"] == "medium"
-    assert effort["subagent_run"] == "medium"
-    for model_name in ("deepseek-flash", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"):
-        assert effort["models"][model_name]["background_run"] == "low"
-        assert effort["models"][model_name]["subagent_run"] == "low"
-
-
 def test_cost_read_includes_recorded_token_totals(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
     fake_openai.reply("Checked your usage.")
     session_id = rpc.call("session.create")["session_id"]

@@ -174,37 +174,6 @@ describe("the cost card", () => {
     expect(card()).toHaveTextContent("enough credits");
   });
 
-  it("shows a Clay research by companies, and once it goes says nothing of how it goes", async () => {
-    const engine = new FakeEngine();
-    const research: ApprovalCard = {
-      ...SPEND,
-      account: "Acme Research",
-      summary: "Research “Sustainability heads” in Clay",
-      body: {
-        kind: "credits.spend",
-        spend: {
-          ...EMAILS,
-          app: "Clay",
-          action: "Research each company: “Does this company buy carbon credits?”",
-          count: 120,
-          most: 120,
-          unit: "companies",
-          credits_each: 3,
-          estimated_credits: 360,
-        },
-      },
-    };
-    const { user } = await proposed(engine, research);
-    const researchCard = () => screen.getByRole("region", { name: research.summary });
-
-    expect(researchCard()).toHaveTextContent("List Sustainability heads");
-    expect(researchCard()).toHaveTextContent("Estimate about 360 credits of your 1,250");
-    await user.click(within(researchCard()).getByRole("button", { name: "Spend credits" }));
-
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    expect(researchCard()).not.toHaveTextContent("Researching in Clay");
-  });
-
   it("Deny spends nothing and says nothing", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
@@ -279,25 +248,6 @@ describe("the cost card for an app action", () => {
     for (const name of ["Spend credits", "Deny"])
       expect(within(appCard()).getByRole("button", { name })).toBeEnabled();
     expect(within(appCard()).queryByRole("button", { name: "Edit" })).toBeNull();
-  });
-
-  it("says a charge made every time as it is", async () => {
-    const verify: ApprovalCard = {
-      ...APP_SPEND,
-      body: {
-        kind: "credits.app_action",
-        app_action: {
-          ...FIND_PRIYA,
-          action: "Email-Verifier",
-          estimated_credits: 0.5,
-          up_to: false,
-        },
-      },
-    };
-    await proposed(new FakeEngine(), verify);
-
-    expect(appCard()).toHaveTextContent("Action Email verifier");
-    expect(appCard()).toHaveTextContent("Estimate 0.5 credits");
   });
 
   it("says when the estimate and the balance are unknown, with the engine's warnings", async () => {

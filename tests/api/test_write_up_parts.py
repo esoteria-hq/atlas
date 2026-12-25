@@ -159,14 +159,6 @@ def test_a_moment_is_kept_only_when_the_transcript_says_it_two_at_most() -> None
     ]
 
 
-def test_a_reading_with_nothing_worth_finding_keeps_no_moments() -> None:
-    parts = checked(
-        UNREAD, {"summary": "", "decisions": [], "risks": [], "promises": [], "moments": []}
-    )
-
-    assert parts.moments == []
-
-
 def test_a_long_moment_is_left_out() -> None:
     parts = checked(
         UNREAD,

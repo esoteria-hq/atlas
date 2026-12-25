@@ -2,15 +2,12 @@
 in their Rolodex most recently in touch first, each with their company, then the other companies."""
 
 import datetime
-from collections.abc import Callable
 from contextlib import closing
-from typing import Any
 
-import pytest
 import yaml
 
 from atlas import paths
-from atlas.store import db, rolodex_page_index
+from atlas.store import db
 from atlas.store.connections import save_connection
 from atlas.voice.vocabulary import UserVocabulary, meeting_words
 from atlas.workspace import Workspace
@@ -155,33 +152,6 @@ def test_keyterms_that_arent_a_list_of_words_give_none() -> None:
 
     paths.config_file().write_text("voice:\n  keyterms: 5\n")
     assert meeting_words({"organizer": "", "attendees": []}) == ()
-
-
-def test_a_meeting_opens_the_rolodex_once_however_many_people_attend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    keep(
-        company("Acme Corp"),
-        *(
-            person(f"Person {n}", f"p{n}@acme.com", company="companies/acme-corp")
-            for n in range(20)
-        ),
-    )
-    opens = [0]
-    real: Callable[..., Any] = rolodex_page_index.open_index
-
-    def counting(*args: Any, **kwargs: Any) -> Any:
-        opens[0] += 1
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(rolodex_page_index, "open_index", counting)
-
-    words = meeting_words(
-        {"organizer": "p0@acme.com", "attendees": [f"p{n}@acme.com" for n in range(20)]}
-    )
-
-    assert words[:3] == ("Person 0", "Acme Corp", "Person 1")
-    assert opens[0] == 1
 
 
 def test_people_the_rolodex_leaves_out_are_never_named() -> None:

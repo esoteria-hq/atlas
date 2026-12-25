@@ -2,6 +2,8 @@
 command run as its own process, and seeded runs."""
 
 import asyncio
+import contextlib
+import io
 import os
 import sqlite3
 import subprocess
@@ -46,8 +48,8 @@ def chat(fake_openai: FakeOpenAI, *messages: str) -> str:
     return session_id
 
 
-def atlas(home: Path, *arguments: str) -> str:
-    """Run `atlas <arguments>` as its own process on `home`; returns what it printed."""
+def atlas_subprocess(home: Path, *arguments: str) -> str:
+    """Run `atlas <arguments>` as its own subprocess on `home`; returns what it printed."""
     done = subprocess.run(
         [sys.executable, "-c", "from atlas.cli import main; main()", *arguments],
         capture_output=True,
@@ -56,6 +58,42 @@ def atlas(home: Path, *arguments: str) -> str:
         env={**os.environ, "ATLAS_HOME": str(home)},
     )
     return done.stdout
+
+
+def _run_cli_in_process(home: Path, arguments: tuple[str, ...]) -> tuple[int, str, str]:
+    from atlas.cli import main as cli_main
+
+    stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
+    old_home = os.environ.get("ATLAS_HOME")
+    os.environ["ATLAS_HOME"] = str(home)
+    code = 0
+    try:
+        with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+            try:
+                cli_main(list(arguments))
+            except SystemExit as exc:
+                raw = exc.code
+                if raw is None:
+                    code = 0
+                elif isinstance(raw, int):
+                    code = raw
+                else:
+                    stderr_buf.write(f"{raw}\n")
+                    code = 1
+    finally:
+        if old_home is None:
+            os.environ.pop("ATLAS_HOME", None)
+        else:
+            os.environ["ATLAS_HOME"] = old_home
+    return code, stdout_buf.getvalue(), stderr_buf.getvalue()
+
+
+def atlas(home: Path, *arguments: str) -> str:
+    """Run `atlas <arguments>` on `home`; returns what it printed."""
+    code, out, err = _run_cli_in_process(home, arguments)
+    if code != 0:
+        raise subprocess.CalledProcessError(code, ["atlas", *arguments], output=out, stderr=err)
+    return out
 
 
 def woke(session_id: str, outcome: str, reason: str) -> str:
@@ -158,13 +196,8 @@ def sessions_listed(printed: str) -> list[str]:
 
 def refused(home: Path, *arguments: str) -> tuple[int, str]:
     """Run `atlas <arguments>` expecting a refusal; returns its exit status and what it said."""
-    done = subprocess.run(
-        [sys.executable, "-c", "from atlas.cli import main; main()", *arguments],
-        capture_output=True,
-        text=True,
-        env={**os.environ, "ATLAS_HOME": str(home)},
-    )
-    return done.returncode, done.stderr
+    code, _out, err = _run_cli_in_process(home, arguments)
+    return code, err
 
 
 def of_dana(root: Path) -> tuple[str, ...]:

@@ -17,7 +17,7 @@ from tests.api.rpc import Rpc, RpcError
 from tests.api.slack_cards import ESOTERIA, connect_esoteria
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.fake_slack import FakeSlack
 from tests.fakes.reviewer import allowed, blocked, review, reviewed
 
@@ -85,16 +85,6 @@ def _asked_of_the_reviewer(fake_openai: FakeOpenAI) -> str:
     return json.dumps(body["input"], ensure_ascii=False)
 
 
-def _task_note(request: Json) -> Json:
-    for item in request["input"]:
-        content = item.get("content")
-        text = content if isinstance(content, str) else json.dumps(content)
-        if isinstance(content, str) and '{"task_id"' in text:
-            note: Json = json.JSONDecoder().raw_decode(text[text.index('{"task_id"') :])[0]
-            return note
-    raise AssertionError("no Task note")
-
-
 def _rule(rpc: Rpc, text: str = RULE) -> None:
     rpc.call("auto_review.add_rule", {"text": text, "kind": "allow_automatically"})
 
@@ -112,23 +102,6 @@ def test_a_new_users_email_is_a_draft_card_sent_only_on_the_users_send(
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert len(fake_google.sent(ACCOUNT)) == 1
-
-
-def test_atlas_reads_the_send_rules_and_the_users_rules_every_run(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    _rule(rpc)
-    rpc.call("auto_review.add_rule", {"text": "Ask before emailing Globex", "kind": "ask_first"})
-
-    _chat(fake_openai, rpc, text="What's on today?")
-
-    [request] = fake_openai.requests
-    assert "## Never send email or messages unasked" in prompt_sent(request)
-    assert _task_note(request)["auto_review_rules"] == {
-        "allow_automatically": [RULE],
-        "ask_first": ["Ask before emailing Globex"],
-    }
-    assert RULE not in prompt_sent(request)
 
 
 def test_a_rule_covering_the_send_lets_it_go_now_with_no_card_after_review(

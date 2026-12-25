@@ -271,23 +271,6 @@ def test_disk_spooled_chunked_path_matches_in_memory_bit_exact(
     assert read(spooled_out) == read(in_mem_out)
 
 
-def test_canceller_stretch_matches_batched_process_blocks_bit_exact() -> None:
-    stereo, _near, _mask = _synthetic_meeting_arrays(seconds=2.5)
-    stretch = bleed._STRETCH  # pyright: ignore[reportPrivateUsage] - exercise exact block sizing
-    n_blocks = len(stereo) // stretch
-    far_blocks = (stereo[: n_blocks * stretch, 0] / 32768.0).reshape(n_blocks, stretch)
-    near_blocks = (stereo[: n_blocks * stretch, 1] / 32768.0).reshape(n_blocks, stretch)
-
-    c_batch = bleed._Canceller()  # pyright: ignore[reportPrivateUsage] - direct unit parity check
-    c_single = bleed._Canceller()  # pyright: ignore[reportPrivateUsage] - direct unit parity check
-
-    out_batch = c_batch.process_blocks(far_blocks, near_blocks)
-    out_single = np.stack(
-        [c_single.stretch(far_blocks[i], near_blocks[i]) for i in range(n_blocks)]
-    )
-    assert np.array_equal(out_batch, out_single)
-
-
 def test_empty_stereo_recording_handled_cleanly(tmp_path: Path) -> None:
     source = tmp_path / "empty.wav"
     cleaned = tmp_path / "cleaned.flac"

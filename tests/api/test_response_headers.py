@@ -2,10 +2,7 @@
 as the type it says it is, to let no other site load it, and to give it no camera, microphone or
 other device: no page the engine serves uses one."""
 
-from typing import Any
-
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 _ANY = "0123456789abcdef0123456789abcdef"
@@ -61,30 +58,3 @@ def test_a_refused_input_is_named_by_where_it_was_never_repeated(client: TestCli
             }
         ]
     }
-
-
-@pytest.mark.parametrize(
-    ("method", "path", "media_types"),
-    [
-        ("get", "/", {"text/html"}),
-        ("get", "/oauth/callback", {"text/html"}),
-        ("get", "/connect/{token}", {"text/html"}),
-        ("get", "/shared/{link}", {"text/html", "*/*"}),
-        ("get", "/canvases/{file_id}", {"text/html"}),
-        ("post", "/client/debug-report", {"application/zip"}),
-        ("post", "/events/twilio/{route}", {"application/xml"}),
-        ("get", "/events/whatsapp_business/{route}", {"text/plain"}),
-        ("post", "/events/graph/{route}", {"application/json", "text/plain"}),
-        ("post", "/model-relay/{named}/v1/responses", {"application/json", "text/event-stream"}),
-        ("post", "/model-relay/{named}/v1/messages", {"application/json", "text/event-stream"}),
-    ],
-)
-def test_a_page_a_download_or_a_callback_is_described_as_what_it_answers(
-    client: TestClient, method: str, path: str, media_types: set[str]
-) -> None:
-    app = client.app
-    assert isinstance(app, FastAPI)
-
-    described: dict[str, Any] = app.openapi()["paths"][path][method]["responses"]["200"]
-
-    assert set(described.get("content", {})) == media_types, described

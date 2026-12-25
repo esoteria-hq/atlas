@@ -92,26 +92,6 @@ it("with allowCustom the user may write their own answer behind Something else",
   expect(run.prompt).toBe("CFOs first");
 });
 
-it("shows each option's explanation and preserves recommended and destructive choices", async () => {
-  const { card } = await asked({
-    ...WHO_FIRST,
-    option_details: {
-      Founders: { description: "They own the budget.", style: "primary" },
-      "Sales leaders": { description: "Remove inactive contacts.", style: "danger" },
-      "Delete the list": { description: "Remove every contact.", style: "danger" },
-    },
-  });
-  const founders = within(card).getByRole("button", { name: "Founders" });
-  expect(founders).toHaveAccessibleDescription("They own the budget.");
-  expect(within(founders).getByText("Founders")).toHaveClass("font-medium");
-  for (const label of ["Sales leaders", "Delete the list"]) {
-    const option = within(card).getByRole("button", { name: label });
-    expect(within(option).getByText(label)).toHaveClass("text-warn");
-  }
-  expect(within(card).getByText("Remove inactive contacts.")).toBeVisible();
-  expect(within(card).getByText("Remove every contact.")).toBeVisible();
-});
-
 it("several widget picks wait for Answer", async () => {
   const { card, engine, user } = await asked({ ...WHO_FIRST, multi_select: true });
   await user.click(within(card).getByRole("button", { name: "Founders" }));

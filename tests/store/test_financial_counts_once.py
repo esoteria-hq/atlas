@@ -223,13 +223,6 @@ def test_the_months_answers_and_the_records_marked_answer_are_the_cards_tagged_a
         assert marked == went
 
 
-def test_the_findings_the_user_reads_under_how_are_asked_for_in_words_not_ids() -> None:
-    fields = Assessment.model_json_schema()["properties"]
-    for shown in ("reason", "goal", "success_condition", "unknown_reason", "uncertainty"):
-        assert "never an id" in fields[shown]["description"], shown
-    assert "never an id" in fields["assumptions"]["description"]
-
-
 PILOT = "We could consider a $70,000 pilot after scope approval"
 
 

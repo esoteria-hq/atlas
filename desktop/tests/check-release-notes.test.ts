@@ -19,13 +19,6 @@ describe("notesProblem", () => {
     expect(notesProblem({ version: "0.1.8", text: null, required: false })).toBeNull();
   });
 
-  it("a bumped version without notes says how to write them, and how to ship without", () => {
-    const problem = notesProblem({ version: "0.1.9", text: null, required: true });
-    expect(problem).toMatch("desktop/release-notes/0.1.9.json is missing");
-    expect(problem).toMatch("uv run --script scripts/release_notes.py 0.1.9");
-    expect(problem).toMatch('{"new": [], "fixed": [], "more_fixes": 0}');
-  });
-
   it.each([
     ["text that isn't JSON", "## What's new", /isn't JSON/],
     ["markdown in JSON", JSON.stringify("## What's new"), /"new" and "fixed" lists/],

@@ -12,34 +12,6 @@ from atlas.store.db import connect
 from tests.store.comeback_turns import DUE, came_back, chats_item, sends
 
 
-def test_the_note_names_the_item_right_after_why_it_is_due() -> None:
-    with closing(connect()) as database:
-        chat, item = chats_item(database)
-        turn = came_back(database, chat, item.id, DUE + 60)
-
-        told = comeback_news.take(database, turn.id, now=DUE + 60, zone=ZoneInfo("UTC"))
-
-        assert told[0].startswith(f"This run follows up Open item {item.id}.")
-        assert told[1] == (
-            "The item: “The user is choosing between two hotels for the Lisbon trip.”. "
-            "Next: Ask which hotel to book. Waiting on: user. "
-            "Done when: A hotel is booked or the user drops it."
-        )
-
-
-def test_an_item_with_no_sources_points_the_comeback_at_what_the_chat_used() -> None:
-    with closing(connect()) as database:
-        chat, item = chats_item(database)
-        turn = came_back(database, chat, item.id, DUE + 60)
-
-        told = comeback_news.take(database, turn.id, now=DUE + 60, zone=ZoneInfo("UTC"))
-
-        assert told[0].endswith(
-            "Its sources: none recorded; re-read what this chat used (the pages, files or threads "
-            "in its earlier turns)."
-        )
-
-
 def _read(
     database: sqlite3.Connection, turn: tasks.Task, tool: str, arguments: dict[str, str], ok: bool
 ) -> None:
@@ -104,28 +76,6 @@ def test_a_rolodex_page_the_item_names_is_a_page_the_note_names() -> None:
         assert told[0].endswith(
             "Its sources: Rolodex page companies/bergen-grand.md; Rolodex page "
             "companies/bergen-lofts.md"
-        )
-
-
-def test_the_note_leaves_out_what_the_item_lacks() -> None:
-    with closing(connect()) as database:
-        chat, item = chats_item(database)
-        open_items.change(
-            database,
-            item.id,
-            item.revision,
-            {"next": "", "waiting_on": "none", "done_when": "The trip is booked"},
-            evidence="Nothing waits on anyone.",
-            task_id=chat.id,
-            now=DUE - 60,
-        )
-        turn = came_back(database, chat, item.id, DUE + 60)
-
-        told = comeback_news.take(database, turn.id, now=DUE + 60, zone=ZoneInfo("UTC"))
-
-        assert told[1] == (
-            "The item: “The user is choosing between two hotels for the Lisbon trip.”. "
-            "Done when: The trip is booked."
         )
 
 

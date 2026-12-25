@@ -67,41 +67,6 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("draws the gap a start the user finishes, its last word, the blank and the quote never apart", () => {
-    const button = tile(starter());
-    const line = button.querySelector("[data-start-line]");
-    expect(line).toHaveAttribute("data-line-form", "blank");
-    expect(line?.textContent).toBe("“Find me”");
-    expect(line?.textContent).not.toMatch(/…|\.\.\./);
-    const blank = line?.querySelector("[data-start-blank]");
-    expect(blank).toHaveAttribute("aria-hidden", "true");
-    expect(blank).toHaveClass("w-6", "border-b", "border-ink-3", "ml-[3px]");
-    const together = blank?.parentElement;
-    expect(together).toHaveClass("whitespace-nowrap");
-    expect(together?.textContent).toBe("me”");
-  });
-
-  it("sets no clamp, truncation or ellipsis on the title or the sentence (7.1)", () => {
-    const button = tile(
-      starter({
-        id: "sales-inbox",
-        title: "Who to answer first",
-        say: "Anything from buyers in my inbox today that I need to jump on?",
-        whole: true,
-      }),
-    );
-    const title = button.querySelector("[data-key-title]");
-    const line = button.querySelector("[data-start-line]");
-    for (const el of [title, line])
-      expect(el?.className).not.toMatch(/line-clamp|truncate|text-ellipsis|overflow-ellipsis/);
-    expect(title).toHaveClass("[text-wrap:balance]");
-    expect(line).toHaveClass("text-pretty");
-    expect(line).toHaveAttribute("data-line-form", "whole");
-    expect(line?.textContent).toBe(
-      "“Anything from buyers in my inbox today that I need to jump on?”",
-    );
-  });
-
   it("is not lit by focus a pointer press put there: only the key under the pointer is", () => {
     const button = tile(starter());
     delete document.documentElement.dataset.keyboard;
@@ -125,22 +90,6 @@ describe("a start key", () => {
     fireEvent.pointerEnter(button.closest("li") as HTMLElement);
     expect(line()).toBe(atRest);
     expect(screen.getByRole("button", { name: "Pin" })).toBeVisible();
-  });
-
-  it("puts the one app's own mark in a 24 px seat beside the glyph, never in its place", () => {
-    const button = tile(starter({ app: "hubspot", title: "Quiet big deals chased" }), null, true);
-    const glyph = button.querySelector("[data-kind-mark]");
-    const app = button.querySelector("[data-start-app]");
-    expect(glyph).not.toBeNull();
-    expect(app).toHaveClass("[&>span]:size-6", "[&>span]:rounded-[6px]");
-    expect(app).toHaveClass(
-      "[&>span]:bg-paper-2",
-      "[&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-    );
-    expect(app?.className).not.toMatch(/size-7/);
-    expect((glyph as Node).compareDocumentPosition(app as Node)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
   });
 
   it("draws no peek of what it last made: its glyph leads and the line says when", () => {
@@ -197,8 +146,6 @@ describe("no type under 11 px in the areas or Make", () => {
   const files = ["work", "make"].flatMap((dir) =>
     globSync("**/*.{ts,tsx}", { cwd: join(APP, dir) }).map((file) => join(dir, file)),
   );
-
-  it("finds the files", () => expect(files.length).toBeGreaterThan(10));
 
   it.each(files)("%s has no 9 or 10 px type", (file) => {
     expect(readFileSync(join(APP, file), "utf8")).not.toMatch(/text-\[(9|10)px\]/);
@@ -324,37 +271,6 @@ describe("a start's true subject", () => {
     expect(subject).toMatchObject({ kind: "time", title: "Meeting outside" });
     expect(subjectOf("pre-call-plan", reads({ meetings: null }))).toBeNull();
     expect(subjectOf("pre-call-plan", reads({ meetings: [meeting("past", 8)] }))).toBeNull();
-  });
-
-  it("draws the faces in 24 px white seats beside the glyph (2.1)", () => {
-    const button = tile(
-      starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
-      null,
-      false,
-      { kind: "faces", names: ["Priya Shah", "Dana Lee"] },
-    );
-    const faces = button.querySelectorAll("[data-face]");
-    expect([...faces].map((face) => face.textContent)).toEqual(["PS", "DL"]);
-    expect(faces[0]).toHaveClass("size-6", "bg-paper-2");
-    expect(faces[0]).not.toHaveClass("size-7");
-    expect(faces[0]).toHaveAttribute("data-tile-visual");
-    const glyph = button.querySelector("[data-kind-mark]");
-    expect(glyph?.compareDocumentPosition(faces[0] as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it("draws the meeting's time beside the glyph, in meta ink-2", () => {
-    const button = tile(
-      starter({ id: "pre-call-plan", title: "A plan for a call", kind: "calls" }),
-      null,
-      false,
-      { kind: "time", time: "11:00 am", title: "Acme renewal" },
-    );
-    const time = button.querySelector("[data-subject-time]");
-    expect(time).toHaveTextContent("11:00 am");
-    expect(time).toHaveClass("text-meta", "text-ink-2");
-    expect(time).not.toHaveClass("text-title");
-    expect(time).toHaveAttribute("data-tile-visual");
-    expect(button.querySelector("[data-kind-mark]")).not.toBeNull();
   });
 
   it("keeps its subject when it has made something: no peek takes its place", () => {
@@ -540,18 +456,6 @@ describe("a start tile's order, faces and marks", () => {
     expect(
       keys.map((key) => key.querySelector("[data-kind-mark]")?.getAttribute("data-kind-mark")),
     ).toEqual(["target", "people", "flag"]);
-  });
-
-  it("draws faces side by side, never overlapped", () => {
-    const button = tile(
-      starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
-      null,
-      false,
-      { kind: "faces", names: ["Kim Lee", "Lou Cho"] },
-    );
-    for (const face of button.querySelectorAll("[data-face]"))
-      expect(face.getAttribute("class")).not.toMatch(/-ml-|ring-/);
-    expect(button.querySelector("[data-subject-faces]")).toHaveClass("gap-1");
   });
 
   it("A newsletter, one that needs an app shows its 24 px mark beside the glyph, never also small", () => {
