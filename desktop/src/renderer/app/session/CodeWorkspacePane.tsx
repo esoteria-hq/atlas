@@ -29,13 +29,7 @@ import type { CodeWorkspaceTab } from "../../store/side-pane";
 import { useChatStores } from "./chat-context";
 import { CodeBrowserTab, extractLocalhostUrl } from "./CodeBrowserTab";
 import { CommandCard, type ManualRun, manualEntry, stepEntry } from "./CodeCommandCard";
-import {
-  CodeDiffViewer,
-  type DiffHunk,
-  DiffReviewBar,
-  type DiffReviewComment,
-  formatDiffReviewComments,
-} from "./CodeDiffViewer";
+import { CodeDiffViewer, DiffReviewBar } from "./CodeDiffViewer";
 import { CodePtyTerminal } from "./CodePtyTerminal";
 import { CodePrPanel } from "./CodePrPanel";
 import {
@@ -46,6 +40,7 @@ import {
   PushAndPrBar,
   UndoTurnControl,
 } from "./CodeWorkspaceActions";
+import { type DiffHunk, type DiffReviewComment, formatDiffReviewComments } from "./unified-diff";
 import { FIELD_LOOK } from "../../components/ui/field";
 
 function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {

@@ -11,7 +11,7 @@ import {
   buildHunkPatch,
   formatDiffReviewComments,
   parseUnifiedDiff,
-} from "../../src/renderer/app/session/CodeDiffViewer";
+} from "../../src/renderer/app/session/unified-diff";
 import { CodeWorkspacePane } from "../../src/renderer/app/session/CodeWorkspacePane";
 import { CodeWorktreeBar } from "../../src/renderer/app/session/CodeWorktreeBar";
 import { ApprovalsContext, createApprovals } from "../../src/renderer/store/approvals";
