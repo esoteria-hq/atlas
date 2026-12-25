@@ -23,7 +23,7 @@ from atlas.tools.code_local_exec import (
     rg_matches,
 )
 from atlas.tools.code_symbols import find_references
-from tests.waits import until
+from tests.waits import HANG_GUARD, until
 
 type Search = Callable[[Path], Coroutine[Any, Any, dict[str, Any]]]
 
@@ -162,7 +162,7 @@ def test_atlas_keeps_answering_while_a_search_reads_its_results(
 
     async def main() -> dict[str, Any]:
         running = asyncio.ensure_future(search(workspace))
-        await asyncio.to_thread(reading.wait, 5)
+        await asyncio.to_thread(reading.wait, HANG_GUARD)
         answered.set()
         return await running
 
@@ -178,7 +178,7 @@ def test_stopping_a_search_while_it_reads_its_results(
 
     async def main() -> None:
         running = asyncio.ensure_future(search(workspace))
-        await asyncio.to_thread(reading.wait, 5)
+        await asyncio.to_thread(reading.wait, HANG_GUARD)
         running.cancel()
         with pytest.raises(asyncio.CancelledError):
             await running
@@ -196,7 +196,7 @@ def _hold_reading(monkeypatch: pytest.MonkeyPatch) -> tuple[threading.Event, thr
     def held(path: Any, **kwargs: Any) -> Any:
         if str(path).endswith(("src", "a.py")):
             reading.set()
-            assert answered.wait(5), "nothing else ran while the search read its results"
+            assert answered.wait(HANG_GUARD), "nothing else ran while the search read its results"
         return real(path, **kwargs)
 
     monkeypatch.setattr(os.path, "realpath", held)
