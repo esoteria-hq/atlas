@@ -27,6 +27,25 @@ for name in [kAXValueAttribute, kAXSelectedTextAttribute, kAXSelectedTextRangeAt
     AXUIElementIsAttributeSettable(field, name as CFString, &settable)
     print("\(name) can be set: \(settable.boolValue)")
 }
+// Read together, as the helper does: one failed read there stops the whole.
+let together = [
+    kAXIdentifierAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute, "AXDOMIdentifier",
+    kAXValueAttribute, kAXSelectedTextRangeAttribute, "AXNumberOfCharacters", "AXSelectedTextRanges",
+]
+var values: CFArray?
+let read = AXUIElementCopyMultipleAttributeValues(field, together as CFArray, [], &values)
+print("read together: \(read.rawValue)")
+for (name, value) in zip(together, values as? [Any] ?? []) {
+    print("  \(name): \(String(describing: value).prefix(200))")
+}
+var element = field
+while let parent = value(element, kAXParentAttribute) {
+    element = parent as! AXUIElement
+    print("inside: \(value(element, kAXRoleAttribute) ?? "none" as AnyObject)")
+}
+if let owner = value(field, kAXWindowAttribute), let front = value(app, kAXFocusedWindowAttribute) {
+    print("in the front window: \(CFEqual(owner, front))")
+}
 print("selected ranges: \((value(field, "AXSelectedTextRanges") as? [Any])?.count ?? -1)")
 var range = CFRange(location: 0, length: min(20, (value(field, "AXNumberOfCharacters") as? Int) ?? 0))
 var styled: CFTypeRef?

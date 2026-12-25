@@ -107,13 +107,15 @@ enum WritingTests {
         precondition(emoji.text == "one two one", "Undo takes out Atlas's own words in any font")
 
         let font = ["AXFontName": "Helvetica", "AXFontSize": 12] as [String: Any]
-        let plain: [String: Any] = ["AXFont": font, "AXForegroundColor": "black"]
+        // As a Mac reports plain text in a field and in a text view.
+        let plain: [String: Any] = ["AXFont": font, "AXForegroundColor": "black", "AXATextAlignmentValue": 0]
         precondition(oneOrdinaryStyle([]) && oneOrdinaryStyle([[:]]) && oneOrdinaryStyle([plain]))
         // A misspelled word splits a run without styling it.
         precondition(oneOrdinaryStyle([plain, plain.merging(["AXMisspelled": true]) { a, _ in a }, plain]))
         let bold: [String: Any] = ["AXFont": ["AXFontName": "Helvetica-Bold", "AXFontSize": 12] as [String: Any],
-            "AXForegroundColor": "black"]
-        for runs in [[plain, bold], [plain, [:]], [plain.merging(["AXLink": "x"]) { a, _ in a }],
+            "AXForegroundColor": "black", "AXATextAlignmentValue": 0]
+        let centred = plain.merging(["AXATextAlignmentValue": 2]) { _, b in b }
+        for runs in [[plain, bold], [plain, centred], [plain, [:]], [plain.merging(["AXLink": "x"]) { a, _ in a }],
                      [["AXAttachment": "x"]], [["AXUnderline": 1]], [["AXListItemPrefix": "1."]]] {
             precondition(!oneOrdinaryStyle(runs), "\(runs)")
         }

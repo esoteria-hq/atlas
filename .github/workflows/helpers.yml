@@ -35,11 +35,11 @@ jobs:
         id: source
       - run: desktop/native/mac/build-universal.sh
       - run: python3 desktop/native/conformance/run.py desktop/native/mac/.build/universal/atlas-helper
-      - run: python3 desktop/native/conformance/mac_front_app.py desktop/native/mac/.build/universal/atlas-helper
       - run: python3 desktop/native/conformance/mac_shortcut_events.py
       - run: python3 desktop/native/conformance/mac_capture_context.py
       - run: python3 desktop/native/conformance/mac_screen_input.py
       - run: python3 desktop/native/conformance/mac_browser_controls.py
+      - run: python3 desktop/native/conformance/mac_front_app.py desktop/native/mac/.build/universal/atlas-helper
       - run: python3 desktop/native/conformance/mac_selection_copy.py
         id: tested
 

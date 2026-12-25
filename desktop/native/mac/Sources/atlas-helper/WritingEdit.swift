@@ -35,10 +35,13 @@ func oneOrdinaryStyle(_ runs: [[String: Any]]) -> Bool {
     let marks: Set<String> = ["AXMisspelled", "AXMarkedMisspelled", "AXAutocorrected"]
     let styles: Set<String> = [
         "AXFont", "AXForegroundColor", "AXBackgroundColor", "AXNaturalLanguageText",
+        // The paragraph's own, which macOS reports for plain text too and a replacement keeps.
+        "AXATextAlignmentValue",
     ]
     let kept = runs.map { run in run.filter { !marks.contains($0.key) } }
     guard kept.allSatisfy({ $0.keys.allSatisfy(styles.contains) }) else { return false }
-    return kept.allSatisfy { NSDictionary(dictionary: $0).isEqual(to: kept[0]) }
+    let looks = kept.map { NSDictionary(dictionary: $0) }
+    return looks.allSatisfy { $0.isEqual(looks[0]) }
 }
 
 /// A title without what comes and goes while its document stays: an edited mark at either end and, on
