@@ -11,6 +11,7 @@ from cdp_use.cdp.target.types import TargetInfo
 
 from cloud_computer.browser_errors import BrowserRefusal, PageStuck
 from cloud_computer.browser_startup import ReadySession as BrowserSession
+from cloud_computer.browser_startup import TabPage
 from cloud_computer.contracts import Tab
 from cloud_computer.credentials import within
 
@@ -49,7 +50,7 @@ async def set_pages_state(
         async with asyncio.timeout(ANSWER_SECONDS * 3):
             for target_id, _ in await open_tabs():
                 with contextlib.suppress(Exception):
-                    page_session = await TargetPage(session, target_id).session_id
+                    page_session = await TabPage(session, target_id).session_id
                     await session.cdp_client.send.Page.setWebLifecycleState(
                         params={"state": state}, session_id=page_session
                     )

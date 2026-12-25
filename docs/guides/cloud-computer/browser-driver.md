@@ -99,3 +99,11 @@ ReadySession reconnect preserves0.13.11's success path and backports upstream cc
 cleanup: discard replacement client/manager/focus before shielded teardown, finish teardown
 through repeated cancellation, then propagate the original error/cancellation. Recovery does
 not replay page actions. Five real-Chrome transport-fault cases verify cleanup and later reads.
+
+Page calls (the privacy checks among them) share one Chrome session per tab (`TabPage` in
+`browser_startup.py`): browser-use's own page object attaches a new one each time and never
+detaches it, and Chrome sends every page event to every one. The session is kept, never detached
+after use: browser-use picks any of a tab's sessions for its own calls, and saved sign-ins and
+dialogs stay on the one they were set up on. browser-use learns a tab's title and address only as
+a session attaches, so each use of the kept one asks Chrome for them. The dialog audit and a parked page's send each keep a
+session of their own.
