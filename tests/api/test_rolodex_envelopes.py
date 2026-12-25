@@ -179,11 +179,11 @@ def test_the_mail_read_back_waits_out_gmails_quota_on_the_engines_clock(
     wait_until(lambda: emails() == 100)
     read = clock.now
 
-    clock.now = read + timedelta(seconds=9)
+    clock.now = read + timedelta(seconds=29)
     passes.wait()
     assert emails() == 100
 
-    clock.now = read + timedelta(seconds=10)
+    clock.now = read + timedelta(seconds=30)
     passes.wait()
     assert emails() == 150
 
