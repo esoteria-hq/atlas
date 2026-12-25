@@ -1,14 +1,19 @@
 // Collapsed-row preview text and hover quick actions for Needs you.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { ExecutionListResult } from "../../../contract/generated";
+import type { ApprovalStatus, ExecutionListResult } from "../../../contract/generated";
+import { setAside } from "../../../shared/card-outcome";
 import { useEngine } from "../../api/engine-context";
 import { EXECUTIONS, isUrgentAlert } from "../../api/executions";
 import type { Need } from "../../api/needs";
 import { aboutWords } from "../../components/card-frame";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useApprovals } from "../../store/approvals";
+import { hasOwnEdits } from "../../store/group-press";
+import { $heard, finishOffScreen, press } from "../../store/voice";
 import { useCardAttention } from "../cards/use-card-attention";
+import type { AskedRow } from "./asked-row";
 
 /** Short one-line context shown under a collapsed Needs you row when no other detail is printed. */
 export function rowPreview(need: Need): string | undefined {
@@ -25,8 +30,19 @@ export function rowPreview(need: Need): string | undefined {
   return undefined;
 }
 
-/** Hover quick actions for collapsed Needs you rows (safe drafts, stuck retries, alerts). */
-export function RowQuickActions({ need }: { need: Need }) {
+const CHANGED = "It changed while this waited, so it wasn't sent. Check it again.";
+const OUT_OF_REACH = "Atlas was out of reach, so it wasn't sent. Press Send again.";
+
+/** Why the Send didn't go, never that nothing was sent when it went from somewhere else. */
+function whyNot(status: ApprovalStatus | undefined): string {
+  if (status === "sending" || status === "sent") return "It was already sent.";
+  if (status === "unknown") return "It may have been sent: check before you send it again.";
+  return CHANGED;
+}
+
+/** Hover quick actions for collapsed Needs you rows (safe drafts, suggested answers, stuck retries,
+ * alerts). */
+export function RowQuickActions({ need, asked }: { need: Need; asked: AskedRow }) {
   const approvals = useApprovals();
   const engine = useEngine();
   const queries = useQueryClient();
@@ -44,11 +60,25 @@ export function RowQuickActions({ need }: { need: Need }) {
       !need.part.deciding &&
       !card.click_only &&
       !card.review_problem &&
-      !card.paused_by_rule;
+      !card.paused_by_rule &&
+      !hasOwnEdits(card);
     if (!safe) return null;
-    const act = (decision: "approve" | "not_now") => {
-      if (need.part.deciding) return;
-      approvals.decide(card.id, decision, "pressed");
+    const revision = card.content_revision ?? 1;
+    // Sent as the card's own key sends it: this version, after the same Undo, which the row shows.
+    const approve = () => {
+      press(card.id, "approve", card.yes_word, undefined, card);
+      const heard = $heard.get()[card.id];
+      if (heard)
+        finishOffScreen(heard, () => {
+          const now = approvals.$approvals.get().parts.find((part) => part.card.id === card.id);
+          const asRead =
+            now?.card.status === "pending" &&
+            !setAside(now.card) &&
+            (now.card.content_revision ?? 1) === revision;
+          if (engine.state !== "open") toast(OUT_OF_REACH);
+          else if (!asRead) toast(whyNot(now?.card.status));
+          else approvals.decide(card.id, "approve", "pressed", undefined, revision);
+        });
     };
     return (
       <>
@@ -57,7 +87,7 @@ export function RowQuickActions({ need }: { need: Need }) {
           variant="ghost"
           tabIndex={-1}
           disabled={need.part.deciding}
-          onClick={() => act("not_now")}
+          onClick={() => approvals.decide(card.id, "not_now", "pressed", undefined, revision)}
         >
           Not now
         </Button>
@@ -66,9 +96,36 @@ export function RowQuickActions({ need }: { need: Need }) {
           variant="primary"
           tabIndex={-1}
           disabled={need.part.deciding}
-          onClick={() => act("approve")}
+          onClick={approve}
         >
           {card.yes_word || "Approve"}
+        </Button>
+      </>
+    );
+  }
+
+  const { suggestion } = asked;
+  if (work && suggestion) {
+    return (
+      <>
+        <Button
+          size="sm"
+          variant="ghost"
+          tabIndex={-1}
+          disabled={attention.busy}
+          onClick={() => attention.questionNotNow(asked.questionId, asked.taskId)}
+        >
+          Not now
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          tabIndex={-1}
+          disabled={attention.busy}
+          className="max-w-60"
+          onClick={() => asked.held.hold({ text: suggestion.option, by: "pressed" })}
+        >
+          <span className="truncate">{suggestion.option}</span>
         </Button>
       </>
     );

@@ -87,6 +87,98 @@ describe("the one list", () => {
     ]);
   });
 
+  const ending = (hours: number) =>
+    ({
+      ends: { at: NOW.getTime() / 1000 + hours * 3600, why: "the meeting starts", by: "deadline" },
+    }) as const;
+  const worth = (cents: number): Partial<ApprovalCard> => ({
+    value: {
+      deal_id: "deal-1",
+      amount_cents: cents,
+      currency: "USD",
+      book: "grow",
+      basis: "Renewal",
+      how: "Renewal deal",
+      source: "HubSpot",
+      by: "atlas",
+    },
+  });
+  const orderOf = (waiting: CardPart[], now = NOW) =>
+    needsOf({ waiting, stuck: [], works: [], now }).map((need) => need.key.slice("card:".length));
+
+  it("puts what ends by noon tomorrow before what can wait, however much money that is", () => {
+    expect(
+      orderOf([
+        draft("rich", 1, worth(5_000_000)),
+        draft("ends-tomorrow-morning", 3, ending(19)),
+        draft("ends-tomorrow-afternoon", 2, ending(25)),
+        draft("ends-today", 4, { ...ending(3), ...worth(10_000) }),
+      ]),
+    ).toEqual(["ends-today", "ends-tomorrow-morning", "rich", "ends-tomorrow-afternoon"]);
+  });
+
+  it("puts the most money first across currencies, by about what each is worth", () => {
+    const inYen = worth(1_000_000);
+    const inEuros = worth(5_000_000);
+    const unknown = worth(900_000_000);
+    if (unknown.value) unknown.value.currency = "XTS";
+    if (inYen.value) inYen.value.currency = "JPY";
+    if (inEuros.value) inEuros.value.currency = "EUR";
+    expect(
+      orderOf([
+        draft("10,000 yen", 1, inYen),
+        draft("$900", 2, worth(90_000)),
+        draft("50,000 euros", 3, inEuros),
+        draft("$51,000", 4, worth(5_100_000)),
+        draft("a currency Atlas can't place", 5, unknown),
+      ]),
+    ).toEqual(["50,000 euros", "$51,000", "$900", "10,000 yen", "a currency Atlas can't place"]);
+  });
+
+  it("with no money between them, the soonest end goes first, then the newest", () => {
+    expect(
+      orderOf([
+        draft("newest", 1),
+        draft("later", 2, ending(18)),
+        draft("sooner", 3, ending(2)),
+        draft("older", 4),
+      ]),
+    ).toEqual(["sooner", "later", "newest", "older"]);
+  });
+
+  it("counts no end on a question of Atlas's own work, which leaves at the day's end unsaid", () => {
+    const waits = { status: "waiting", wait_reason: "answer" } as const;
+    const engine = new FakeEngine();
+    const older = { title: "Older", needs_you: true, scheduled_at: at(3), ...ending(19) };
+    const works = [
+      atlasWork(engine, "ends-tomorrow", older, waits),
+      atlasWork(engine, "newer", { title: "Newer", needs_you: true, scheduled_at: at(1) }, waits),
+    ];
+    const listed = needsOf({ waiting: [], stuck: [], works, now: NOW });
+    expect(listed.map((need) => need.key)).toEqual(["work:newer", "work:ends-tomorrow"]);
+  });
+
+  it("keeps the same order all day, so nothing moves under the user's hand", () => {
+    const cards = [
+      draft("rich", 1, worth(5_000_000)),
+      draft("ends", 3, ending(19)),
+      draft("plain", 2),
+    ];
+    const midnight = new Date(2026, 9, 17);
+    expect(orderOf(cards, midnight)).toEqual(orderOf(cards, new Date(2026, 9, 17, 23, 59)));
+  });
+
+  it("a card group goes by the soonest end of its cards", () => {
+    const group = { group: "mail|gmail" };
+    expect(
+      orderOf([
+        draft("rich", 1, worth(5_000_000)),
+        draft("one", 2, group),
+        draft("two", 3, { ...group, ...ending(4) }),
+      ]),
+    ).toEqual(["one", "rich"]);
+  });
+
   it("a chat's question is an answer, a sign-in an unblock, and Atlas at work is nothing", () => {
     expect(chatWaitKind(chatTask("a", "answer"))).toBe("answer");
     expect(chatWaitKind(chatTask("b", "sign-in"))).toBe("unblock");

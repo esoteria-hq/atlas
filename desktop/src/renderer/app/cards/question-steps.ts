@@ -15,6 +15,18 @@ export const writesOwn = (question: AskedQuestion, opened: boolean) =>
   question.answer_kind === "file" ||
   (question.allow_custom !== false && opened);
 
+/** The answer Atlas suggests to a question of its own work, and why, as the engine marks it; null
+ * for a question that suggests none, or whose suggestion the user should read the card for. */
+export function suggestionOf(question: AskedQuestion): { option: string; why: string } | null {
+  if (question.presentation === "widget" || question.multi_select) return null;
+  for (const option of question.options) {
+    const details = question.option_details?.[option];
+    if (details?.style === "primary" && details.description && option !== question.danger)
+      return { option, why: details.description };
+  }
+  return null;
+}
+
 interface QuestionPick {
   index: number;
   option: string;

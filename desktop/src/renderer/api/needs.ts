@@ -11,6 +11,7 @@ import type {
 import { WAIT_MEANINGS } from "../../contract/generated";
 import type { CardPart } from "../store/chat";
 import { stuckParts, useApprovals, waitingParts } from "../store/approvals";
+import { roughDollars } from "../../shared/money";
 import { useToday } from "../lib/use-now";
 import { useOutOfReachSince, useReachNow } from "../store/reach";
 import { $whyDismissed, leavingNeed } from "../store/dismiss-reasons";
@@ -165,7 +166,8 @@ export function blockedConnections(items: readonly Need[]): Set<string> {
 }
 
 /** Everything that needs the user, from what the window reads: the groups' order, then what holds
- * Atlas up first, then the newest; a held card straight after its blocker. */
+ * Atlas up first, then the cards that end by noon tomorrow, then the most money, the soonest end
+ * and the newest; a held card straight after its blocker. */
 export function needsOf({
   waiting,
   stuck,
@@ -278,11 +280,16 @@ export function needsOf({
     if (!refused)
       items.splice(at < 0 ? items.length : at, at < 0 ? 0 : 1, { ...leaving, leaving: true });
   }
-  const order = (need: Need) => WHENS.indexOf(need.when) * 10 + (need.kind === "yes" ? 1 : 0);
+  const soon = endOfNextMorning(now);
+  const order = (need: Need) =>
+    WHENS.indexOf(need.when) * 10 +
+    (need.kind === "yes" ? 2 : 0) +
+    (needEnds(need) <= soon ? 0 : 1);
   const sorted = items.sort(
     (a, b) =>
       order(a) - order(b) ||
       needDollars(b) - needDollars(a) ||
+      sooner(needEnds(a), needEnds(b)) ||
       b.at - a.at ||
       a.key.localeCompare(b.key),
   );
@@ -300,13 +307,28 @@ export function needWorth(need: Need): CardWorth | undefined {
   return need.group ? groupWorth(need.group.map((part) => part.card)) : worthOf(need.part.card);
 }
 
-/** Numeric dollar magnitude used to sort Needs you items highest-value first within each bucket. */
+/** About how many dollars a need is worth, only to put the most money first. */
 function needDollars(need: Need): number {
   const worth = needWorth(need);
   if (!worth) return 0;
-  if (worth.other) return worth.other.amount;
+  if (worth.other) return roughDollars(worth.other.amount, worth.other.currency);
   return worth.inPlay === undefined ? worth.usd : (worth.inPlay ?? worth.usd);
 }
+
+/** When a card waiting on a yes leaves the list if the user does nothing, in seconds: a card
+ * group's soonest, and Infinity for one with no end of its own (`CardEnd`). Atlas's own work has
+ * none here: its questions leave at the end of the working day, which `ends` doesn't say. */
+function needEnds(need: Need): number {
+  if (need.from === "work") return Infinity;
+  return Math.min(...(need.group ?? [need.part]).map((part) => part.card.ends?.at ?? Infinity));
+}
+
+const sooner = (a: number, b: number) => (a === b ? 0 : a - b);
+
+/** Noon tomorrow, in seconds. What ends by then goes before what can wait: the user may not be
+ * back before it lapses (evals/needs-you). A time of day, so the order holds still all day. */
+const endOfNextMorning = (now: Date) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12).getTime() / 1000;
 
 /** The figures a need puts in play, for the page's line: each card of a group, else its own. */
 export function needWorths(need: Need): (CardWorth | undefined)[] {

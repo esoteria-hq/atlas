@@ -19,28 +19,26 @@ import {
 } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/icon";
-import { useUndoWait } from "../../store/use-undo-wait";
 import { ApprovalsContext } from "../../store/approvals";
-import { draftSubmission } from "../../store/card-drafts";
 import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "../cards/DismissReasons";
 import type { CardPart } from "../../store/chat";
 import { aim, lightGroup, pressUndoMs, UNDO_SEND_KINDS } from "../../store/voice";
 import { UndoBar } from "../../components/say";
+import { setAside } from "../../../shared/card-outcome";
 import { ApprovalCardView } from "./ApprovalCardView";
 import { BatchDraftStepper, partDetail, partHeading } from "./BatchDraftStepper";
 import { useCardState } from "./CardActionState";
 import { CategoryTag, type CategoryOf, pillWorth, sameChip } from "./CategoryTag";
 import { ICON, sourceOf } from "./card-view-parts";
 import { FoldLayer } from "../../components/open-layer";
+import { hasOwnEdits, useGroupPress } from "../../store/group-press";
 
 type GroupView =
   { mode: "list"; open: string | null } | { mode: "stepper"; initialId: string | null };
 
 function editedLine(parts: readonly CardPart[]): string | null {
-  const edited = parts.find(
-    ({ card }) => draftSubmission({ id: card.id, revision: card.content_revision ?? 1 }).snapshot,
-  );
+  const edited = parts.find(({ card }) => hasOwnEdits(card));
   return edited ? `Finish your edits to “${partHeading(edited)}” first, then press its key.` : null;
 }
 
@@ -76,8 +74,7 @@ export function CardGroupView({
     saveViewFor(engine, groupKey, next);
     setViewState(next);
   };
-  const [pressing, setPressing] = useState(false);
-  const undoWait = useUndoWait();
+  const { press, going: pressing, held, undo } = useGroupPress(parts[0]?.card.group ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const letterShown = view.mode === "stepper" || view.open !== null;
   const shines = lit && !letterShown && parts.length > 0;
@@ -85,7 +82,9 @@ export function CardGroupView({
   const [first] = parts;
   if (!first) return null;
   const lead = first.card;
-  const waiting = parts.filter((part) => part.card.status === "pending" && !part.deciding);
+  const waiting = parts.filter(
+    (part) => part.card.status === "pending" && !part.deciding && !setAside(part.card),
+  );
   const pressed = waiting.slice(0, MOST_IN_A_PRESS);
   const title = groupTitle(parts);
   const keys = groupKeys(lead, pressed.length);
@@ -99,45 +98,22 @@ export function CardGroupView({
     worth: groupWorth(parts.map((part) => part.card)),
     category: lead.category,
   };
-  const commitDecideAll = (decision: "approve" | "dismiss", target: readonly CardPart[]) => {
-    setPressing(true);
-    engine
-      .request("approval.decide_all", {
-        cards: target.map((part) => ({
-          approval_id: part.card.id,
-          ...(part.card.content_revision !== undefined
-            ? { expected_revision: part.card.content_revision }
-            : {}),
-        })),
-        decision,
-        decision_id: crypto.randomUUID(),
-      })
-      .then(
-        ({ cards, left }) => {
-          approvals?.apply(cards);
-          const own = cards.filter((card) => card.status === "dismissed" && card.own_work);
-          if (decision === "dismiss" && place && own.length)
-            askWhy({ card: "approval", ids: own.map((card) => card.id), heading: title, place });
-          if (left.length)
-            setProblem(
-              `${left.length} of them ${left.length === 1 ? "is" : "are"} still waiting: ${left[0]?.problem ?? ""}`,
-            );
-        },
-        (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)),
-      )
-      .finally(() => setPressing(false));
-  };
   const decideAll = (decision: "approve" | "dismiss") => {
-    const held = decision === "approve" ? editedLine(pressed) : null;
-    setProblem(held);
-    if (held) return;
+    const unfinished = decision === "approve" ? editedLine(pressed) : null;
+    setProblem(unfinished);
+    if (unfinished) return;
     const waitMs = decision === "approve" && UNDO_SEND_KINDS.has(lead.kind) ? pressUndoMs() : 0;
-    const snapshot = [...pressed];
-    undoWait.start({
-      count: snapshot.length,
+    press({
+      decision,
+      cards: pressed.map((part) => part.card),
       label: keys.yes,
       waitMs,
-      commit: () => commitDecideAll(decision, snapshot),
+      onDecided: (cards) => {
+        approvals?.apply(cards);
+        const own = cards.filter((card) => card.status === "dismissed" && card.own_work);
+        if (decision === "dismiss" && place && own.length)
+          askWhy({ card: "approval", ids: own.map((card) => card.id), heading: title, place });
+      },
     });
   };
   const openLine = (id: string) => {
@@ -208,13 +184,13 @@ export function CardGroupView({
           </ul>
         )}
         {problem && <CardProblem>{problem}</CardProblem>}
-        {undoWait.pending !== null ? (
+        {held ? (
           <UndoBar
             said={null}
-            doing={`Sending ${undoWait.pending.count}`}
-            at={undoWait.pending.at}
-            wait={undoWait.pending.waitMs}
-            onUndo={undoWait.cancel}
+            doing={`Sending ${held.count}`}
+            at={held.at}
+            wait={held.waitMs}
+            onUndo={undo}
           />
         ) : (
           pressed.length > 1 && (
