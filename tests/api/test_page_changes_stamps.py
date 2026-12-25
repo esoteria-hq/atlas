@@ -3,7 +3,7 @@ immediately invalidating each page when its own backing tables change."""
 
 from collections.abc import Callable
 from contextlib import closing
-from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -300,34 +300,45 @@ def test_idle_looks_run_zero_table_stamp_queries(
     )
 
 
-def test_a_change_the_counts_missed_is_told_within_the_minute(
-    clock: MovableClock, request: pytest.FixtureRequest, fast_looks: Callable[[int], None]
+def test_stamps_slow_to_read_rest_and_then_tell_what_changed_meanwhile(
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    fast_looks: Callable[[int], None],
 ) -> None:
-    now = clock().timestamp()
-    routine_id = routine("Renewals", clock.now)
-    carded, run = run_of(routine_id, clock.now), run_of(routine_id, clock.now)
-    card_of_run(carded, routine_id, clock.now)
-    with closing(connect()) as database:
-        database.execute("UPDATE execution_cards SET visible=1 WHERE task_id=?", (carded.id,))
-        for name, table in database.execute(
-            "SELECT name,tbl_name FROM sqlite_master WHERE type='trigger' AND name GLOB 'page_*'"
-        ).fetchall():
-            database.execute(f"DROP TRIGGER {name}")
-            database.execute(f"CREATE TRIGGER {name} AFTER DELETE ON {table} BEGIN SELECT 1; END")
+    refresh = page_changes.PageStampCache.refresh
+    real = page_changes.time
+    slow_reads, spent, slept = 0, 0.0, 0.0
+
+    def slow(self: Any, database: Any, version: Any, pages: Any) -> None:
+        nonlocal slow_reads, spent
+        refresh(self, database, version, pages)
+        if "cards" in pages:
+            slow_reads += 1
+            spent += 1000.0
+
+    timer = SimpleNamespace(
+        monotonic=lambda: real.monotonic() + slept, thread_time=lambda: real.thread_time() + spent
+    )
+    monkeypatch.setattr(page_changes, "time", timer)
+    monkeypatch.setattr(page_changes.PageStampCache, "refresh", slow)
     rpc: Rpc = request.getfixturevalue("rpc")
     rpc.event()
     fast_looks(2)
     rpc.received()
+    read = slow_reads
 
+    now = clock().timestamp()
+    routine("Renewals", clock.now)
     with closing(connect()) as database, transaction(database):
-        database.execute("UPDATE execution_cards SET title='Missed' WHERE task_id=?", (carded.id,))
-        database.execute(
-            "UPDATE tasks SET status='failed',result='Missed',updated_at=? WHERE id=?",
-            (now + 1, run.id),
-        )
+        sessions.create_session(database, "written", source="chat", model="gpt-5.4", now=now)
+        sessions.add_message(database, "written", sessions.Message("user", "Hello"), now=now)
+    heard = pages_told(rpc)
+    told: set[str] = set()
+    assert until(lambda: "chats" in told or told.update(heard()))
     fast_looks(3)
-    assert not pages_told(rpc)() & {"cards", "routines"}, "the counts didn't miss this change"
+    assert slow_reads == read
+    assert "routines" not in told | heard()
 
-    clock.now += timedelta(seconds=page_changes.STILL_EVERY)
-    fast_looks(5)
-    assert pages_told(rpc)() >= {"cards", "routines"}
+    slept = 1001.0 * page_changes.RESTING
+    assert until(named_since(rpc, "routines"))

@@ -6,6 +6,7 @@ import asyncio
 import logging
 import math
 import sqlite3
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
@@ -93,8 +94,15 @@ PROVIDER_WITHIN = 10.0
 # neither the database nor the Rolodex's folder changed: what the time of day alone changes (a
 # card fading at its day's end, a new month's money) is told within it.
 STILL_EVERY = 60.0
-# A page whose read took a while rests this many times as long before its next read.
+# A page whose read took a while rests this many times as long before its next read, and so do
+# the stamps of a look's pages, by the processor time they took.
 RESTING = 9.0
+
+
+@dataclass(frozen=True)
+class _Stamped:
+    stamps: PageStampCache
+    rests_until: float
 
 
 @dataclass(frozen=True)
@@ -320,7 +328,7 @@ class PageChanges:
         self._last_data_version: _DbVersion | None = None
         self._last_connections_state: object = None
         self._last_settle_change: tuple[int, int] | None = None
-        self._stamps = PageStampCache()
+        self._stamped: dict[tuple[ChangedPage, ...], _Stamped] = {}
         self._read_at: dict[ChangedPage, _LastRead] = {}
         self._served_at: dict[ChangedPage, _LastRead] = {}
         sessions.first_tell(self._first_word)
@@ -526,7 +534,7 @@ class PageChanges:
         self._last_data_version = None
         self._last_connections_state = None
         self._last_settle_change = None
-        self._stamps.clear()
+        self._stamped.clear()
 
     def _tried_read[T](self, doing: str, attempt: Callable[[], T]) -> T | _Unread:
         try:
@@ -548,12 +556,13 @@ class PageChanges:
         need: list[ChangedPage] = [page for page in pages if page != "browser"]
         if include_connections:
             need.append("connections")
-        if not self._refresh_db_stamps(need):
+        stamps = self._db_stamps(tuple(need))
+        if stamps is None:
             return None
         context = self._extra_context(pages, include_connections=include_connections)
         if include_connections:
             self._last_connections_state = (
-                self._stamps.page_stamp("connections"),
+                stamps.page_stamp("connections"),
                 context.config_state,
             )
         result: dict[ChangedPage, object] = {}
@@ -562,31 +571,40 @@ class PageChanges:
                 result[page] = None
                 continue
             ok, extra = extra_stamp(page, context)
-            result[page] = (self._stamps.page_stamp(page), extra) if ok else None
+            result[page] = (stamps.page_stamp(page), extra) if ok else None
         return result
 
-    def _refresh_db_stamps(self, need: Sequence[ChangedPage]) -> bool:
+    def _db_stamps(self, need: tuple[ChangedPage, ...]) -> PageStampCache | None:
+        kept = self._stamped.get(need)
+        # real clock: the rest is paid for in processor time, which a moved or slept clock isn't
+        if kept is not None and time.monotonic() < kept.rests_until:
+            return kept.stamps
+        began = time.thread_time()
+        stamps = PageStampCache() if kept is None else kept.stamps
         try:
             database = self._reader_database()
             (version,) = database.execute("PRAGMA data_version").fetchone()
             data_version = (self._reader_epoch, int(version))
             self._last_data_version = data_version
-            if self._stamps.needs_refresh(data_version, need):
+            if stamps.needs_refresh(data_version, need):
                 database.execute("BEGIN")
                 try:
                     (version,) = database.execute("PRAGMA data_version").fetchone()
                     data_version = (self._reader_epoch, int(version))
                     self._last_data_version = data_version
-                    self._stamps.refresh(database, data_version, need)
+                    stamps.refresh(database, data_version, need)
                 finally:
                     if database.in_transaction:
                         with suppress(sqlite3.Error):
                             database.execute("ROLLBACK")
+                rest = (time.thread_time() - began) * RESTING
+                # real clock: the same rest
+                self._stamped[need] = _Stamped(stamps, time.monotonic() + rest)
         except Exception:
             logger.exception("Couldn't tell whether the database changed; every page is read")
             self._drop_reader_database()
-            return False
-        return True
+            return None
+        return stamps
 
     def _extra_context(
         self, pages: Sequence[ChangedPage], *, include_connections: bool

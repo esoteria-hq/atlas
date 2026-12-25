@@ -353,23 +353,6 @@ _QUERIES: dict[str, str] = {
     "chat_brief_tasks": "SELECT task_id FROM briefs",
 }
 
-# The stamps that read the most rows, and every table each rests on. Their tables count their own
-# changes (`page_table_changes`, in store/migrations), so these are read again only once one moved;
-# the other stamps are read after every commit.
-_COUNTED: dict[str, tuple[str, ...]] = {
-    "execution_cards": ("execution_cards",),
-    "routine_runs": ("routine_runs",),
-    "approvals": ("approvals",),
-    "financial_cards": ("financial_cards",),
-    "card_tasks": ("execution_cards", "execution_followups", "tasks"),
-    "card_task_steps": ("execution_cards", "execution_followups", "task_steps"),
-    "card_task_todos": ("execution_cards", "execution_followups", "task_todos"),
-    "card_sessions": ("execution_cards", "execution_followups", "tasks", "sessions"),
-    "routine_tasks": ("routine_runs", "tasks"),
-    "routine_task_steps": ("routine_runs", "task_steps"),
-    "routine_task_todos": ("routine_runs", "task_todos"),
-}
-
 _EXISTS_QUERIES: dict[str, str] = {
     "glances_has_any": "SELECT 1 FROM glances LIMIT 1",
     "rolodex_first_fill_began": "SELECT 1 FROM rolodex_readings WHERE kind = 'first_fill' LIMIT 1",
@@ -581,37 +564,18 @@ _PAGE_KEYS: dict[ChangedPage, tuple[str, ...]] = {
 }
 
 
-def _table_changes(database: sqlite3.Connection) -> dict[str, int]:
-    """How many times each counting table's rows changed. A table missing one of its triggers, as
-    a migration that rebuilt it leaves it, isn't counting and is left out."""
-    triggers = {
-        name
-        for (name,) in database.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")
-    }
-    return {
-        table: changes
-        for table, changes in database.execute("SELECT name, changes FROM page_table_changes")
-        if triggers.issuperset(f"page_{table}_{event}" for event in ("insert", "update", "delete"))
-    }
-
-
 class PageStampCache:
-    """Caches per-query and per-page DB stamps for one SQLite `data_version`, and the stamps in
-    `_COUNTED` for as long as their tables' counts and the schema stay the same."""
+    """Caches per-query and per-page DB stamps for one SQLite `data_version`."""
 
     def __init__(self) -> None:
         self._version: _DbVersion | None = None
         self._parts: dict[str, object] = {}
         self._pages: dict[ChangedPage, object] = {}
-        self._changes: dict[str, int] = {}
-        self._schema: int | None = None
-        self._counted: dict[str, tuple[tuple[int, ...], _Digest]] = {}
 
     def clear(self) -> None:
         self._version = None
         self._parts.clear()
         self._pages.clear()
-        self._counted.clear()
 
     def needs_refresh(self, version: _DbVersion, pages: Sequence[ChangedPage]) -> bool:
         if self._version != version:
@@ -628,12 +592,6 @@ class PageStampCache:
             self._version = version
             self._parts.clear()
             self._pages.clear()
-            self._changes = _table_changes(database)
-            (schema,) = database.execute("PRAGMA schema_version").fetchone()
-            if schema != self._schema:
-                # A table rebuilt by another process's migration changed without counting.
-                self._counted.clear()
-                self._schema = schema
         for page in pages:
             if page in self._pages or page not in _PAGE_KEYS:
                 continue
@@ -646,21 +604,9 @@ class PageStampCache:
         if key not in self._parts:
             if key in _EXISTS_QUERIES:
                 self._parts[key] = _exists(database, _EXISTS_QUERIES[key])
-            elif key in _COUNTED:
-                self._parts[key] = self._counted_digest(database, key)
             else:
                 self._parts[key] = _digest(database, _QUERIES[key])
         return self._parts[key]
-
-    def _counted_digest(self, database: sqlite3.Connection, key: str) -> _Digest:
-        tables = _COUNTED[key]
-        if any(table not in self._changes for table in tables):
-            return _digest(database, _QUERIES[key])
-        changes = tuple(self._changes[table] for table in tables)
-        kept = self._counted.get(key)
-        if kept is None or kept[0] != changes:
-            kept = self._counted[key] = (changes, _digest(database, _QUERIES[key]))
-        return kept[1]
 
 
 @dataclass(frozen=True)

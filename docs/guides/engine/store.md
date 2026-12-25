@@ -31,12 +31,6 @@ The profile database: `connect()`, auto-vacuum and compaction, what of Atlas's f
   that has been merged. Migrations expand, then contract: the release before
   must still run on the migrated database.
 
-- Nine tables (cards, approvals, routine runs, tasks and their steps; the list is in
-  `202612251500_page_table_changes.sql`) count their own changes by their `page_*` triggers, so an
-  open page needn't read them again after every commit. A migration that rebuilds one makes its
-  three triggers again; one that rebuilds `execution_cards`, `execution_followups` or `routine_runs`
-  first drops the `page_*` triggers on `tasks`, `task_steps` and `task_todos`, which read them, and
-  makes those again too (`tests/api/test_page_stamps.py` fails without them).
 - A state column's lifecycle (its states, the moves between them, the named groups readers use)
   is declared once in `store/lifecycles.py` and written through its `move`, which refuses an
   undeclared move and fences on the row's current state; `tests/store/test_lifecycles.py` holds

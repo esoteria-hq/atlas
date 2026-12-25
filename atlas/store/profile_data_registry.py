@@ -269,7 +269,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         memory_upkeep_glances messaging_events model_effort model_plan model_problem
         subscription_cooldown subscription_paid_fallback
         notices_taken open_items_cleanup opportunity_declines owed_mac_coding_stops
-        own_model_key page_table_changes passkeys permission_levels playbook_adoptions projects
+        own_model_key passkeys permission_levels playbook_adoptions projects
         prospect_lists prospect_rows published_files reconnect_alert_deliveries
         recordings rejected_notices rep_aliases research_charges rolodex_glances_read
         round_slots rounds routine_automation routine_controls routine_fixed
