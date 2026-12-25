@@ -492,6 +492,7 @@ TABLES: dict[str, Fate] = {
         "notices_taken",
         "open_items_cleanup",
         "opportunity_declines",
+        "page_table_changes",
         "reconnect_alert_deliveries",
         "round_slots",
         "routine_fixed",

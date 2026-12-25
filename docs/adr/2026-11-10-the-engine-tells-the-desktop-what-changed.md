@@ -105,3 +105,15 @@ Rolodex's folder changed, or a minute passed on the engine's clock for what the 
 changes. It saves every read while nothing happens, as overnight; while runs write, the rest is
 what holds. The cloud computer's cost checkpoint, which rewrote itself on every pass though its
 seconds hadn't moved, writes only when they do.
+
+On 25 Dec 2026 the gate itself stopped growing with finished work. Telling whether a commit touched
+a page meant reading every card, approval and routine run, and every step of their tasks, again
+after each commit: about 0.6 s of a core each second on a profile of 10,000 finished runs, for a chat
+turn no page shows. The nine tables behind those reads now count their own changes, by triggers in
+the write's own transaction (`page_table_changes`), and a stamp reads them again only once a count
+moved. A task or step counts only when it belongs to a card, an answer to one, a routine's run or
+another task, so a chat's own turn moves nothing. Considered: counting in the engine as its
+connections commit. It costs a write nothing, but it can't tell a commit by another process
+(`atlas worker`, the CLI) made in the same second as one of its own, which would leave a page
+stale. A table rebuilt without its triggers is read after every commit, as before, and
+`tests/api/test_page_stamps.py` fails.
