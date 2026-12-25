@@ -6,11 +6,15 @@ import asyncio
 import sqlite3
 import time
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from typing import Any
+
+import numpy as np
 
 from atlas import config_embeddings, host_load
 from atlas.api.engine_work import Concern, Every
 from atlas.embedding_models import EmbeddingModel, LocalEmbeddingModel
 from atlas.store import rolodex_pages, search_embeddings
+from atlas.store.rolodex_lock import ChangeGoing
 from atlas.tools import hybrid_search
 
 # Seconds between looks for pages to embed, while there are none.
@@ -22,6 +26,8 @@ LONGEST_RETRY_WAIT = 300.0
 # Texts embedded, then saved, at once: what a restart loses.
 LOCAL_BATCH = 16
 CLOUD_BATCH = 128
+# Seconds between looks for the end of a change to the Rolodex, before a batch is saved.
+CHANGE_LOOKS_EVERY = 0.1
 # How long the fill rests after each batch, as a share of the time that batch took, so the
 # computer's cores are free in between.
 _RESTS: Mapping[host_load.Pressure, float] = {"normal": 0.5, "elevated": 1.0, "high": 2.0}
@@ -76,13 +82,25 @@ class PageVectors:
             embedded = await hybrid_search.embed_batched(model, texts)
             if embedded.shape != (len(texts), model.dimensions):
                 raise ValueError(f"{model.id} answered with vectors of another size")
+            await self._save(model, batch, embedded)
         except Exception:
             self._failures += 1
             raise
         self._failures = 0
-        hybrid_search.save_page_vectors(self._database, model, batch, embedded)
         took = time.monotonic() - began  # real clock: how long the batch took
         await asyncio.sleep(took * _RESTS[host_load.current_pressure()])  # noqa: TID251 - a rest between batches, so the user's work goes first
+
+    async def _save(
+        self, model: EmbeddingModel, batch: Sequence[_Page], embedded: np.ndarray[Any, Any]
+    ) -> None:
+        """Save the batch between changes to the Rolodex: a long one never holds up the engine."""
+        saved = False
+        while not saved:
+            try:
+                hybrid_search.save_page_vectors(self._database, model, batch, embedded, wait=False)
+                saved = True
+            except ChangeGoing:
+                await asyncio.sleep(CHANGE_LOOKS_EVERY)  # noqa: TID251 - a look for the end of a change, which says nothing as it ends
 
     def _count(self, model: EmbeddingModel) -> int:
         return search_embeddings.rolodex_count(self._database, model.id)

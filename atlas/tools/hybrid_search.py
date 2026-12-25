@@ -380,10 +380,13 @@ def save_page_vectors(
     model: EmbeddingModel,
     made: Sequence[tuple[str, str, list[str]]],
     embedded: np.ndarray[Any, Any],
+    *,
+    wait: bool = True,
 ) -> _RolodexVecMap:
     """Save the vectors `embedded` holds for the pages in `made` (path, digest, chunks) that still
     say what was embedded, and return them. No page changes meanwhile, so one edited, renamed or
-    forgotten since it was read is never saved again."""
+    forgotten since it was read is never saved again; without `wait` it raises `ChangeGoing` while
+    one is changing."""
     vectors: _RolodexVecMap = {}
     offset = 0
     for path, digest, pieces in made:
@@ -391,7 +394,7 @@ def save_page_vectors(
         offset += len(pieces)
         if mat.shape == (len(pieces), model.dimensions):
             vectors[path] = (digest, mat)
-    with one_change_at_a_time():
+    with one_change_at_a_time(wait=wait):
         now = {doc.page.path: page_chunks(doc)[0] for doc in pages.documents_at(vectors)}
         vectors = {path: hit for path, hit in vectors.items() if now.get(path) == hit[0]}
         search_embeddings.save_rolodex_vectors(
@@ -469,7 +472,9 @@ async def _rolodex_matrix(
         or hit[0] != digest
         or hit[1].shape[0] != len(pieces)
     ]
-    if 0 < sum(len(pieces) for _, _, pieces in missing) <= INLINE_TEXTS:
+    if sum(len(pieces) for _, _, pieces in missing) > INLINE_TEXTS:
+        return *_stack_rolodex_matrix(items, cached_map, model.dimensions), doc_chunks
+    if missing:
         data_version, total_changes = await _embed_missing_rolodex(
             connection, model, missing, cached_map, (db_key, model.id, model.dimensions)
         )

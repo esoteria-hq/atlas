@@ -3,6 +3,7 @@ search answers while it runs."""
 
 import asyncio
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from dataclasses import replace
@@ -16,6 +17,7 @@ from atlas.api import page_vectors
 from atlas.api.page_vectors import PageVectors
 from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
 from atlas.store import db, rolodex_pages, search_embeddings
+from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_page_index import PageDocument
 from atlas.store.rolodex_pages import Change
 from atlas.tools import hybrid_search, rolodex_forgets
@@ -403,3 +405,71 @@ async def test_a_model_answering_in_another_size_is_a_failure_not_tried_at_once_
         assert fill.wait() == wait
 
     assert _saved(database) == {}
+
+
+@pytest.mark.anyio
+async def test_the_engine_goes_on_while_a_batch_waits_for_a_change_to_the_rolodex(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(3)
+    changing, changed = threading.Event(), threading.Event()
+
+    def change() -> None:
+        with one_change_at_a_time():
+            changing.set()
+            changed.wait(timeout=10)
+
+    other = threading.Thread(target=change)
+
+    def begin() -> None:
+        embedder.before_answer = None
+        other.start()
+        changing.wait(timeout=10)
+
+    embedder.before_answer = begin
+    filling = asyncio.create_task(PageVectors(database).look())
+    assert await asyncio.to_thread(changing.wait, 10)
+    await asyncio.wait([filling], timeout=0.3)
+    assert not filling.done()
+    assert _saved(database) == {}
+
+    changed.set()
+    await filling
+    other.join()
+
+    assert len(_saved(database)) == 3
+
+
+@pytest.mark.anyio
+async def test_vectors_that_cant_be_saved_wait_longer_each_time(
+    embedder: Embedder, database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _add(3)
+    fill = PageVectors(database)
+
+    def full_disk(*_: object) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(search_embeddings, "save_rolodex_vectors", full_disk)
+    waits: list[float] = []
+    for _ in range(3):
+        with pytest.raises(sqlite3.OperationalError):
+            await fill.look()
+        waits.append(fill.wait())
+
+    assert waits == [5.0, 10.0, 20.0]
+
+
+@pytest.mark.anyio
+async def test_a_search_on_another_connection_finds_what_the_fill_made(
+    embedder: Embedder, database: sqlite3.Connection
+) -> None:
+    _add(20)
+    _change("p-07", _page("p-07", "Sent the annual pricing."))
+    with closing(db.connect()) as early:
+        assert await _paths(early, "quote") == []
+
+    await PageVectors(database).look()
+
+    with closing(db.connect()) as late:
+        assert await _paths(late, "quote") == ["people/p-07.md"]
