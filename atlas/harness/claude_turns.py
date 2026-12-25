@@ -50,6 +50,7 @@ from atlas.harness.claude_history import (
 )
 from atlas.harness.claude_history import claude_effort as claude_effort
 from atlas.harness.claude_history import usage_of as usage_of
+from atlas.harness.claude_sends import SendStreams, Words
 from atlas.harness.claude_turn_helpers import (
     AT_ITS_LIMIT as AT_ITS_LIMIT,
 )
@@ -67,6 +68,7 @@ from atlas.harness.claude_turn_helpers import (
     FinishContext,
     build_agent_options,
     classify_finished,
+    note_signed_out,
 )
 from atlas.harness.claude_turn_helpers import (
     failure as failure,
@@ -91,6 +93,7 @@ from atlas.store import sessions as stored
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
+from atlas.tools.registry import SEND_TO_USER
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -102,6 +105,7 @@ _NOT_ANSWERED = "Not run: the turn ended."
 _DRAIN_SECONDS = 2.0
 
 
+type _Item = Message | _Asked | Words | _Over
 type Connect = Callable[[ClaudeAgentOptions], ClaudeClient]
 
 
@@ -200,7 +204,7 @@ class _Turn:
         self.total = spec.total
         self.spent = False
         self._names = {str(tool["name"]) for tool in function_tools(run.tools)}
-        self._queue: asyncio.Queue[Message | _Asked | _Over] = asyncio.Queue()
+        self._queue: asyncio.Queue[_Item] = asyncio.Queue()
         self._wave: ParallelWave[_Asked] = ParallelWave()
         self._ids: defaultdict[tuple[str, str], deque[str]] = defaultdict(deque)
         self._seen: set[str] = set()
@@ -231,21 +235,13 @@ class _Turn:
         self._broke = False
         self._handed_over = False
         self._settle_asked: _Asked | None = None
+        self._sends = SendStreams(ATLAS_TOOLS + SEND_TO_USER)
 
     async def events(self, request: Callable[[], ModelRequest]) -> AsyncGenerator[RunEvent]:
         """The session's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh session (for example after compaction or an interrupt timeout)."""
         if subscription_choice.atlas_folder_gone("claude", self._sign_in):
-            words = claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
-            model_holds.noted(
-                self._run.connection,
-                words,
-                cause="claude sign-in",
-                now=self._run.now(),
-                raises=True,
-                kind="subscription_auth",
-            )
-            yield self._failed(words, "your_key")
+            yield self._signed_out(claude_subscription.SIGN_IN_WORDS["atlas-signed-out"])
             return
         body = self._run.transport.responses_body(request())
         items = cast(list[JsonObject], body["input"])
@@ -262,7 +258,7 @@ class _Turn:
             while True:
                 reader = asyncio.ensure_future(self._read(handle.client))
                 try:
-                    async for event in self._steps():
+                    async for event in self._sends.settled(self._steps()):
                         if isinstance(event, MessageComplete):
                             ending = event
                         else:
@@ -299,16 +295,7 @@ class _Turn:
                 self._reset_for_follow_up()
                 await handle.client.query(claude_history.claude_prompt(redirect.follow_up))
         except CLINotFoundError:
-            said = claude_subscription.not_installed(self._sign_in)
-            model_holds.noted(
-                self._run.connection,
-                said,
-                cause="claude sign-in",
-                now=self._run.now(),
-                raises=True,
-                kind="subscription_auth",
-            )
-            ending = self._failed(said, "your_key")
+            ending = self._signed_out(claude_subscription.not_installed(self._sign_in))
         except TimeoutError:
             logger.warning("the Claude session timed out waiting for output")
             ending = self._failed(NOT_FINISHED, "other")
@@ -498,8 +485,8 @@ class _Turn:
                 self._over = isinstance(item, _Over)
             wait = longest_wait
 
-    async def _next_idle_item(self, control: Any, wait: float) -> Message | _Asked | _Over | None:
-        item: Message | _Asked | _Over | None = None
+    async def _next_idle_item(self, control: Any, wait: float) -> _Item | None:
+        item: _Item | None = None
         async with aclosing(control.model_call(self._one_item(wait), cut_when_stuck=True)) as items:
             async for got in items:
                 item = got
@@ -516,22 +503,24 @@ class _Turn:
             if isinstance(queue_item, _Over):
                 self._over = True
 
-    async def _one_item(self, wait: float) -> AsyncGenerator[Message | _Asked | _Over]:
+    async def _one_item(self, wait: float) -> AsyncGenerator[_Item]:
         async with asyncio.timeout(wait):
             item = await self._queue.get()
         yield item
 
     async def _read(self, client: ClaudeClient) -> None:
         try:
-            async for message in client.receive_response():
+            async for message in self._sends.heard(client.receive_response()):
                 self._queue.put_nowait(message)
         except ClaudeSDKError as error:
             self._queue.put_nowait(_Over(error))
         else:
             self._queue.put_nowait(_Over())
 
-    async def _took(self, item: Message | _Asked | _Over) -> AsyncGenerator[RunEvent]:
+    async def _took(self, item: _Item) -> AsyncGenerator[RunEvent]:
         match item:
+            case Words(event=words) if self._sends.still(words):
+                yield words
             case AssistantMessage():
                 self._said(item)
                 for block in item.content:
@@ -543,6 +532,10 @@ class _Turn:
                         async for event in self._dispatch_asked(early):
                             yield event
             case _Asked(call=call) if call.call_id in self._seen or not item.hooked:
+                if not item.hooked:
+                    # With no id of Claude's, which words on screen are its own isn't known.
+                    for taken in self._sends.take_back():
+                        yield taken
                 async for event in self._dispatch_asked(item):
                     yield event
             case _Asked(call=call):
@@ -765,6 +758,10 @@ class _Turn:
     def _end(self, ending: MessageComplete) -> MessageComplete:
         self._ended = True
         return ending
+
+    def _signed_out(self, said: str) -> MessageComplete:
+        note_signed_out(self._run, said)
+        return self._failed(said, "your_key")
 
     def _failed(self, said: str, why: RunFailure) -> MessageComplete:
         return self._end(MessageComplete("error", "", said, usage=self.total, reason=why))

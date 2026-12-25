@@ -112,7 +112,11 @@ One history format and three transports (the Responses API's, the Messages API's
   input as text (`claude_history`). Atlas's tools are one in-process MCP server; Claude Code's own
   tools, the user's settings and MCP servers stay off, and any other tool is refused. Each call's
   id comes from the PreToolUse hook; its step is saved with the call before `run_tool` runs it,
-  and Claude reads the result as the model would (`source_evidence.tool_result`). Usage is
+  and Claude reads the result as the model would (`source_evidence.tool_result`). A run that speaks
+  asks for the session's raw stream events (`include_partial_messages`) and for tool input as Claude
+  writes it (`CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING`), from which `claude_sends.SendStreams`
+  shows a SendToUser's words as Claude writes them; words whose call never comes (a message Claude
+  Code began again, a Stop, a correction, a limit) are taken back. Usage is
   recorded per Claude call at no cost. A call beside a run goes to Claude at the top of
   `OpenAITransport.stream` (`claude_subscription.serves`, `claude_once`): one session with no tools,
   JSON through Claude Code's structured output (`output_format`), a single answer tool (Auto
