@@ -13,8 +13,15 @@ import type {
   RoutineTrigger,
   RoutineView,
 } from "../../contract/generated";
+import { AGAIN_IF_UNANSWERED } from "./read-again";
 import type { CardWorth } from "./worth";
-import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
+import {
+  type Query,
+  queryOptions,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { IconName } from "../components/icon";
 import { dateIn, clockIn } from "../lib/time";
 import { cap, lower } from "../lib/words";
@@ -400,8 +407,36 @@ export const routinesQuery = (sources: Pick<RoutinesApi, "routines">) =>
     ),
   });
 
-/** Whether a routine's runs, kept since it was last open, are older than its list, which names its
- * newest run and every one still going. */
+const HISTORIES_KEY = ["routine-runs"] as const;
+
+/** One routine's whole answer, asked for after the list `listedAt` landed, so it is never older
+ * than the list beside it: a list read again asks for it again. */
+const runsQuery = (read: RoutinesApi["routineRuns"], routineId = "", listedAt = 0) =>
+  queryOptions({
+    queryKey: [...HISTORIES_KEY, routineId, listedAt],
+    queryFn: read ? () => read(routineId) : skipToken,
+    staleTime: Infinity,
+    gcTime: RECHECK_MS,
+    ...AGAIN_IF_UNANSWERED,
+  });
+
+const MOST_AHEAD = 3;
+
+/** Reads the runs a routine's list left out as the pointer or the keyboard reaches it, so they are
+ * there once it opens; a sweep over many routines reads only a few at once. */
+export function useRoutineRunsAhead(): (r: Routine) => void {
+  const { routineRuns } = useRoutinesApi();
+  const queries = useQueryClient();
+  return (r) => {
+    if (!r.runsLeftOut || !routineRuns) return;
+    if (queries.isFetching({ queryKey: HISTORIES_KEY }) >= MOST_AHEAD) return;
+    const listedAt = queries.getQueryState(ROUTINES_KEY)?.dataUpdatedAt;
+    void queries.prefetchQuery(runsQuery(routineRuns, r.id, listedAt));
+  };
+}
+
+/** Whether runs read before the list are older than it: it names the newest run and every one
+ * still going. */
 function behind(kept: readonly Run[], listed: readonly Run[]): boolean {
   const lacks = (runs: readonly Run[], run: Run) =>
     !runs.some((other) => other.refs?.taskId === run.refs?.taskId);
@@ -411,32 +446,34 @@ function behind(kept: readonly Run[], listed: readonly Run[]): boolean {
   );
 }
 
-/** An open routine's runs, the ones its list left out read once it opens and again whenever the
- * routines are; until they come, the runs it was listed with, which stay as listed. */
+/** An open routine's runs: the list's own when it left none out, else the routine's whole answer.
+ * Until that comes, the runs it was listed with, and those of its last answer. */
 export function useRoutineRuns(r: Routine | undefined) {
   const { routineRuns } = useRoutinesApi();
-  const queryFn = r?.runsLeftOut && routineRuns ? () => routineRuns(r.id) : skipToken;
-  const asks = queryFn !== skipToken;
-  const read = useQuery({
-    queryKey: [...ROUTINES_KEY, "runs", r?.id],
-    queryFn,
-    ...followed("routines", ({ state }: Query<Run[]>) => recheck(state.data)),
-  });
+  const queries = useQueryClient();
+  const { dataUpdatedAt } = useRoutines();
+  const asks = !!r?.runsLeftOut && !!routineRuns;
+  const read = useQuery(runsQuery(asks ? routineRuns : undefined, r?.id, dataUpdatedAt));
   const listed = r?.runs ?? [];
+  const retry = () => void read.refetch();
+  if (!asks || read.data)
+    return { runs: read.data ?? listed, reading: false, failed: false, retry };
+  const last = queries
+    .getQueriesData<Run[]>({ queryKey: [...HISTORIES_KEY, r.id] })
+    .flatMap(([, runs]) => (runs ? [runs] : []))
+    .at(-1);
   const ids = new Set(listed.map((run) => run.refs?.taskId));
-  const older = asks ? (read.data ?? []).filter((run) => !ids.has(run.refs?.taskId)) : [];
   const newest = listed.findIndex((run) => run.status !== "skipped");
-  const reading =
-    asks && (!read.data ? read.isPending : read.isFetching && behind(read.data, listed));
   return {
     // A time it was skipped shows in its place among the runs, so an older one waits for them.
-    runs:
-      asks && !read.data
-        ? listed.filter((run, at) => run.status !== "skipped" || at < newest)
-        : [...listed, ...older].sort((a, b) => b.at.localeCompare(a.at)),
-    reading,
-    failed: asks && read.isError && !reading,
-    retry: () => void read.refetch(),
+    runs: last
+      ? [...listed, ...last.filter((run) => !ids.has(run.refs?.taskId))].sort((a, b) =>
+          b.at.localeCompare(a.at),
+        )
+      : listed.filter((run, at) => run.status !== "skipped" || at < newest),
+    reading: !read.isError && (!last || behind(last, listed)),
+    failed: read.isError,
+    retry,
   };
 }
 

@@ -1,6 +1,7 @@
 """A desktop may ask the two heaviest first reads for less, as T3 Code caps its first loads and
 reads the rest on open."""
 
+import random
 from contextlib import closing
 from typing import Any
 
@@ -239,3 +240,59 @@ def test_reading_one_routine_answers_that_one_alone(rpc: Rpc, clock: MovableCloc
         answer = rpc.call("routine.list", {"routine_id": routine_id})
         assert [routine["id"] for routine in answer["routines"]] == [routine_id]
     assert rpc.call("routine.list", {"routine_id": "gone"})["routines"] == []
+
+
+# The engine takes up a ready or a running run itself, so of the unfinished only waiting stands.
+STATUSES = ("waiting", "completed", "completed", "failed", "stopped")
+
+
+@pytest.mark.parametrize("seed_number", range(6))
+def test_the_light_list_and_one_routines_answer_say_what_the_whole_list_does(
+    rpc: Rpc, clock: MovableClock, seed_number: int
+) -> None:
+    pick = random.Random(seed_number)
+    now = clock().timestamp()
+    with closing(connect()) as database:
+        seed.routines_year(database, now=now, count=5)
+        with transaction(database):
+            for (task_id,) in database.execute("SELECT task_id FROM routine_runs").fetchall():
+                begun = now - pick.randrange(20) * 3600
+                database.execute(
+                    "UPDATE tasks SET status=?,created_at=? WHERE id=?",
+                    (pick.choice(STATUSES), begun, task_id),
+                )
+                database.execute(
+                    "UPDATE routine_runs SET scheduled_at=? WHERE task_id=?",
+                    (now - pick.randrange(30) * 3600, task_id),
+                )
+            for (routine_id,) in database.execute("SELECT id FROM routines").fetchall():
+                database.execute(
+                    "DELETE FROM routine_runs WHERE routine_id=? AND rowid % 52 >= ?",
+                    (routine_id, pick.choice((0, 1, 2, 20, 52))),
+                )
+                if pick.random() < 0.5:
+                    database.execute(
+                        "INSERT INTO routine_runs(routine_id,scheduled_at,occurrence,skip_reason)"
+                        " VALUES(?,?,'skipped','It was already running.')",
+                        (routine_id, now - pick.randrange(30) * 3600),
+                    )
+    asked = {"run_results": False, "run_words": "start"}
+    whole = rpc.call("routine.list", asked)
+    light = rpc.call("routine.list", NEWEST)
+
+    assert light["worth"] == whole["worth"]
+    assert len(light["routines"]) == len(whole["routines"]) == 5
+    for full, listed in zip(whole["routines"], light["routines"], strict=True):
+        opened = rpc.call("routine.list", asked | {"routine_id": full["id"]})
+        assert opened["routines"] == [full]
+        newest = max(full["runs"], key=lambda run: run["created_at"], default=None)
+        kept = [run for run in full["runs"] if run == newest or run["status"] == "waiting"]
+        ids = {run["id"] for run in kept}
+        assert listed == {
+            **full,
+            "runs": kept,
+            "run_words": {key: said for key, said in full["run_words"].items() if key in ids},
+            "checks": [check for check in full["checks"] if check["task_id"] in ids],
+            "documents": {key: name for key, name in full["documents"].items() if key in ids},
+            "runs_left_out": len(kept) < len(full["runs"]),
+        }

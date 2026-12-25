@@ -467,6 +467,60 @@ it("says so when a routine's earlier runs couldn't be read, and reads them on Tr
   expect(sheet.queryByRole("alert")).toBeNull();
 });
 
+it("a routine pointed at has its earlier runs by the time it opens", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  const row = await screen.findByRole("button", { name: /^Partner portal watch/ });
+  const histories = () =>
+    paramsOf(engine, "routine.list").filter((params) => "routine_id" in params);
+  expect(histories()).toEqual([]);
+
+  await user.hover(row);
+  await waitFor(() => expect(histories()).toEqual([WATCHS_RUNS]));
+  await user.click(row);
+  const sheet = within(await screen.findByRole("dialog", { name: "Partner portal watch" }));
+
+  expect(sheet.getByRole("list", { name: "Recent runs" })).toHaveTextContent("Initech registered.");
+  expect(sheet.queryByRole("status")).toBeNull();
+  expect(histories()).toEqual([WATCHS_RUNS]);
+});
+
+it("a change while a routine is read ahead reads it again once it opens", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["routines"];
+  watchWith(engine, THREE_RUNS);
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  const row = await screen.findByRole("button", { name: /^Partner portal watch/ });
+  const list = engine.handlers["routine.list"];
+  let answerOld: (() => void) | undefined;
+  engine.handlers["routine.list"] = (params, exchange) => {
+    if (!params.routine_id) return list(params, exchange);
+    const asked = engine.routines.get("watch");
+    engine.handlers["routine.list"] = list;
+    answerOld = () => {
+      const now = engine.routines.get("watch");
+      if (asked) engine.routines.set("watch", asked);
+      list(params, exchange);
+      if (now) engine.routines.set("watch", now);
+    };
+  };
+  await user.hover(row);
+  await waitFor(() => expect(answerOld).toBeDefined());
+  watchWith(engine, { ...THREE_RUNS, first: "Initech withdrew." });
+  const listsBefore = paramsOf(engine, "routine.list").length;
+  engine.pages.changed(["routines"]);
+  await waitFor(() => expect(paramsOf(engine, "routine.list").length).toBeGreaterThan(listsBefore));
+  answerOld?.();
+
+  const { runs } = await openWatch(user);
+  expect(await within(runs).findByText("Initech withdrew.")).toBeVisible();
+  expect(within(runs).queryByText("Initech registered.")).toBeNull();
+});
+
 it("a routine opened again says when the runs it kept are behind, and when they can't be read", async () => {
   const engine = new FakeEngine();
   engine.pages.follows = ["routines"];
