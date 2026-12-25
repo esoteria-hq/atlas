@@ -172,6 +172,18 @@ def test_parallel_check_reports_a_failure_after_running_every_model(
     assert sorted(seen) == ["broken", "healthy"]
 
 
+def test_formal_shards_cover_every_model_once_and_isolate_lean_and_heavy_tla() -> None:
+    shards = [formal.shard_models(FOLDERS, f"{i}/4") for i in range(1, 5)]
+    assigned = [folder for part in shards for folder in part]
+
+    assert sorted(assigned) == FOLDERS
+    assert len(assigned) == len(set(assigned))
+    assert all(model_file(folder).suffix == ".tla" for part in shards[:3] for folder in part)
+    assert all(model_file(folder).suffix == ".lean" for folder in shards[3])
+    assert [folder.name for folder in shards[0]] == ["card_group_press"]
+    assert [folder.name for folder in shards[1]] == ["wake_ups"]
+
+
 def test_default_jobs_uses_all_available_cores_and_gives_models_all_processors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
