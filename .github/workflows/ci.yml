@@ -639,7 +639,10 @@ jobs:
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows,
               "native-helpers / linux-x64": $native["linux-x64"],
-              "windows-desktop / tests": $windows_desktop.tests,
+              "windows-desktop / tests (1/4)": $windows_desktop["tests-1"],
+              "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
+              "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
+              "windows-desktop / tests (4/4)": $windows_desktop["tests-4"],
               "mac-desktop / tests": $mac_desktop.tests
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
