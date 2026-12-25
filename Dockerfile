@@ -74,6 +74,10 @@ RUN apt-get update \
 COPY --from=build /opt/atlas /opt/atlas
 COPY --from=web-build /opt/atlas/desktop/web/dist /opt/atlas/desktop/web/dist
 COPY --from=web-build /opt/atlas/desktop/out/canvas/runtime.js /opt/atlas/desktop/out/canvas/runtime.js
+# Atlas's user can't save bytecode here, so each process would compile what the image lacks again.
+# Checked by the source's hash, never its date, so changed code is never run from old bytecode.
+RUN python3.12 -m compileall -q -j 0 --invalidation-mode checked-hash \
+    /usr/local/lib/python3.12 /opt/atlas/atlas /opt/atlas/cloud_computer/cloud_computer
 RUN ln -s /opt/atlas/cloud_computer/.venv/bin/cloud-computer /usr/local/bin/cloud-computer \
     && ln -s /opt/atlas/scripts/docker/start.sh /usr/local/bin/atlas-start
 # HOME is the volume too, so a Claude Code or Codex the user installs (~/.local/bin) and its sign-in
