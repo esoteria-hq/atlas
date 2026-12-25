@@ -27,6 +27,7 @@ COPIED = (
     "scripts/boundary_moves.py",
     "scripts/comment_width.py",
     "scripts/formal.py",
+    "scripts/formal_covers.py",
     "scripts/glossary_words.py",
     "scripts/hand_rolled_waits.py",
     "scripts/scratch_links.py",
@@ -314,6 +315,13 @@ def test_formal_check_scopes_to_changed_models_and_runs_all_when_script_changes(
 
     whole = Change(tmp_path, "main", ["formal/money/Money.tla", "scripts/formal.py"])
     assert formal_models(whole) == []
+
+
+def test_a_change_to_the_covers_check_runs_it_and_no_model() -> None:
+    changed = ["scripts/formal_covers.py"]
+    checks = plan(changed, TYPED)
+    assert checks[Check.FORMAL_COVERS] == changed
+    assert Check.FORMAL not in checks
 
 
 def test_a_change_to_the_desktops_client_checks_the_models_that_describe_it() -> None:
