@@ -452,6 +452,9 @@ def test_claude_code_gets_no_key_of_the_engines(
     assert sees["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == sees["CLAUDE_CONFIG_DIR"], (
         "the Keychain entry Claude Code reads is the one its own sign-in names"
     )
+    assert sees["CLAUDE_CODE_DISABLE_TERMINAL_TITLE"] == "1", (
+        "Claude Code spends no model call of the user's plan on naming a session"
+    )
 
 
 def test_with_no_claude_code_installed_the_turn_never_starts(
