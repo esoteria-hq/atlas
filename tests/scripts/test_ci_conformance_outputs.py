@@ -25,7 +25,12 @@ PROOFS = {
         "windows": "native-helpers / windows",
         "linux-x64": "native-helpers / linux-x64",
     },
-    "windows-desktop": {"tests": "windows-desktop / tests"},
+    "windows-desktop": {
+        "tests-1": "windows-desktop / tests (1/4)",
+        "tests-2": "windows-desktop / tests (2/4)",
+        "tests-3": "windows-desktop / tests (3/4)",
+        "tests-4": "windows-desktop / tests (4/4)",
+    },
     "mac-desktop": {"tests": "mac-desktop / tests"},
 }
 
@@ -129,7 +134,7 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             "xvfb-run -a python3 desktop/native/conformance/run.py "
             "desktop/native/linux/atlas-helper",
         ),
-        (windows_desktop, "tests", "bun run test"),
+        (windows_desktop, "tests", "bun run test --shard=${{ matrix.shard }}/4"),
         (mac_desktop, "tests", "bun run test"),
     )
     for spec, job, command in cases:
@@ -145,12 +150,18 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             assert not any(step.get("continue-on-error") for step in steps)
         call = spec["on"]["workflow_call"]["outputs"]
         outputs = cast(dict[str, str], spec["jobs"][job]["outputs"])
-        names = [f"service-{i}" for i in range(1, 4)] if job == "service" else [job]
+        if job == "service":
+            names = [f"service-{i}" for i in range(1, 4)]
+        elif spec is windows_desktop:
+            names = [f"tests-{i}" for i in range(1, 5)]
+        else:
+            names = [job]
+        sharded = len(names) > 1
         for index, name in enumerate(names, 1):
             value = outputs[name]
             assert "steps.tested.outcome == 'success'" in value
             assert "steps.source.outputs.commit" in value
-            if job == "service":
+            if sharded:
                 assert f"matrix.shard == {index} &&" in value
             assert call[name]["value"] == "${{ jobs." + job + ".outputs." + name + " }}"
 
