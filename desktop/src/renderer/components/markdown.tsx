@@ -1,12 +1,13 @@
 // Markdown Atlas wrote, as GitHub-flavoured markdown with syntax-highlighted code blocks,
 // supercharged tables, and KaTeX math: no raw HTML, no images, links open outside the app.
 import "katex/dist/katex.min.css";
-import { memo, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { parseSkillHref } from "../lib/skill-links";
 import { mathRehypePlugin, mathRemarkPlugin, prepareMathMarkdown } from "../lib/markdown-math";
 import { Icon } from "./icon";
+import { blockCutter } from "./markdown-blocks";
 import { MarkdownCodeBlock, MarkdownStreamingContext } from "./markdown-code";
 import { MarkdownTable } from "./markdown-table";
 
@@ -130,6 +131,27 @@ const STEPPED: Components = {
   h5: ({ children }) => <h6 data-level="5">{children}</h6>,
 };
 
+/** Memoized: a block already written is not parsed again while the ones after it stream. */
+const MarkdownBlock = memo(function MarkdownBlock({
+  text,
+  components,
+}: {
+  text: string;
+  components: Components;
+}) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
+      urlTransform={transformMarkdownUrl}
+      components={components}
+      skipHtml
+    >
+      {text}
+    </ReactMarkdown>
+  );
+});
+
 /** Memoized: an earlier answer is not re-parsed while a later one streams. */
 export const Markdown = memo(function Markdown({
   text,
@@ -158,6 +180,7 @@ export const Markdown = memo(function Markdown({
   /** True while this markdown is actively receiving streamed deltas. */
   streaming?: boolean | undefined;
 }) {
+  const [blocksOf] = useState(blockCutter);
   const base = inner ? { ...COMPONENTS, ...STEPPED } : COMPONENTS;
   const components: Components =
     follow || linkTitle || onOpenSkill
@@ -196,15 +219,12 @@ export const Markdown = memo(function Markdown({
   return (
     <div className={variant === "document" ? "markdown markdown-document" : "markdown"}>
       <MarkdownStreamingContext value={streaming}>
-        <ReactMarkdown
-          remarkPlugins={REMARK_PLUGINS}
-          rehypePlugins={REHYPE_PLUGINS}
-          urlTransform={transformMarkdownUrl}
-          components={components}
-          skipHtml
-        >
-          {prepareMathMarkdown(text)}
-        </ReactMarkdown>
+        {blocksOf(prepareMathMarkdown(text), streaming).map((block, index) => (
+          <Fragment key={index}>
+            {index > 0 && "\n"}
+            <MarkdownBlock text={block} components={components} />
+          </Fragment>
+        ))}
       </MarkdownStreamingContext>
     </div>
   );
