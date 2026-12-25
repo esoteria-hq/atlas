@@ -42,6 +42,8 @@ SKILLS_CHANGED = (
 RELOAD = "Changed since you loaded it in this chat (reload it with Skill before relying on it): "
 HARNESS_NOTES_HEADING = "[Learned harness notes"
 _HARNESS_NOTES_CLOSE = "</learned_harness_notes>"
+_RELEVANT_SKILLS_OPEN = "<relevant_skills>"
+_RELEVANT_SKILLS_CLOSE = "</relevant_skills>"
 
 
 def _lazy_forgotten_named(database: sqlite3.Connection) -> Callable[[str], tuple[int, ...]]:
@@ -88,6 +90,7 @@ def task_note(
             context=context,
             evidence=evidence,
             terms_in_prompt=TASK_NOTE_TERMS in frozen_prompt,
+            history=history[:-1],
         ),
     ]
     told = _told_memory(history)
@@ -105,8 +108,8 @@ def task_note(
         reading = chat_report_bar(database, task, context.run)
     if reading:
         parts.append(reading)
-    if relevant_skills:
-        parts.append(relevant_skills)
+    if fresh_skills := _dedupe_relevant_skills(relevant_skills, history[:-1]):
+        parts.append(fresh_skills)
     with rolodex_pages.one_read():
         forgotten_named = _lazy_forgotten_named(database)
         mem_ctx = (
@@ -155,6 +158,50 @@ def task_note(
     elif reminding:
         parts.append(TODO_REMINDER)
     return ContextNote("\n\n".join(p.strip() for p in parts if p.strip()), evidence, reference)
+
+
+def _skill_line_name(line: str) -> str | None:
+    if not line.startswith("- "):
+        return None
+    name, sep, _ = line[2:].partition(":")
+    return name.strip() if sep and name.strip() else None
+
+
+def _shown_relevant_skills(history: Sequence[Message]) -> set[str]:
+    shown: set[str] = set()
+    for message in history:
+        for note in message.notes:
+            text = note.trusted
+            cursor = 0
+            while (start := text.find(_RELEVANT_SKILLS_OPEN, cursor)) != -1:
+                body_start = start + len(_RELEVANT_SKILLS_OPEN)
+                end = text.find(_RELEVANT_SKILLS_CLOSE, body_start)
+                block = text[body_start:end] if end != -1 else text[body_start:]
+                for line in block.splitlines():
+                    if (name := _skill_line_name(line)) is not None:
+                        shown.add(name)
+                if end == -1:
+                    break
+                cursor = end + len(_RELEVANT_SKILLS_CLOSE)
+    return shown
+
+
+def _dedupe_relevant_skills(relevant_skills: str, history: Sequence[Message]) -> str:
+    if not relevant_skills or _RELEVANT_SKILLS_OPEN not in relevant_skills:
+        return relevant_skills
+    shown = _shown_relevant_skills(history)
+    if not shown:
+        return relevant_skills
+    kept_skill_lines = 0
+    filtered: list[str] = []
+    for line in relevant_skills.splitlines():
+        name = _skill_line_name(line)
+        if name is not None:
+            if name in shown:
+                continue
+            kept_skill_lines += 1
+        filtered.append(line)
+    return "\n".join(filtered) if kept_skill_lines else ""
 
 
 def _teammate_ctx(

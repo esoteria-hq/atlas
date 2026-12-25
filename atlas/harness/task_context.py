@@ -4,7 +4,8 @@
 import json
 import logging
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 from zoneinfo import ZoneInfo
@@ -48,6 +49,7 @@ from atlas.store import (
 from atlas.store.auto_review_rules import auto_review_rules
 from atlas.store.connections import find_connection
 from atlas.store.lifecycles import APPROVALS
+from atlas.store.sessions import Message
 from atlas.text_security import redact
 from atlas.tool_names import current_name
 from atlas.tools.registry import BROWSER_ASK_USER, ToolContext, capability_line, drafts_of
@@ -55,6 +57,7 @@ from atlas.tools.registry import BROWSER_ASK_USER, ToolContext, capability_line,
 logger = logging.getLogger(__name__)
 
 TASK_CONTEXT_MARKER = "\n\n[CURRENT TASK]\n"
+_TASK_MARKER_LINE = "[CURRENT TASK]\n"
 NOTE_CHARS = 12_000
 DIRECTIONS_CHARS = 4_000
 FIELD_CHARS = 2_000
@@ -63,10 +66,119 @@ DISMISSED_DAYS = 30
 DISMISSED_MOST = 10
 ACTIONS_CHARS = 6_000
 
+_DELTA_KEYS: frozenset[str] = frozenset(
+    {
+        "connected_now",
+        "earlier_user_requests",
+        "work_area",
+        "auto_review_rules",
+        "drafts_off",
+        "dismissed_cards",
+        "standing_purpose",
+        "routine_mandate",
+        "inherited_scope",
+        "saved_campaigns_data",
+    }
+)
+
 KEEP_WORKING = (
     "Keep working on this task until it is done, or until it is waiting on something only "
     "someone else can supply: a reply, the user's decision on a card, a subagent, a sign-in."
 )
+
+
+@dataclass(frozen=True)
+class _PriorTaskState:
+    policies: frozenset[str]
+    capability_line: str | None
+    values: dict[str, object]
+
+
+def _same_json(left: object, right: object) -> bool:
+    return json.dumps(left, sort_keys=True, ensure_ascii=False) == json.dumps(
+        right, sort_keys=True, ensure_ascii=False
+    )
+
+
+def _record_delta_fields(source: object, target: dict[str, object]) -> None:
+    if not isinstance(source, dict):
+        return
+    mapping = cast(dict[str, object], source)
+    for key in _DELTA_KEYS:
+        if key in mapping:
+            target[key] = mapping[key]
+
+
+def _scan_trusted_note(trusted: str, policies: set[str], values: dict[str, object]) -> str | None:
+    if _TASK_MARKER_LINE not in trusted:
+        return None
+    _, _, remainder = trusted.partition(_TASK_MARKER_LINE)
+    capability: str | None = None
+    json_text = ""
+    lines = remainder.splitlines()
+    for index, raw_line in enumerate(lines):
+        stripped = raw_line.strip()
+        if stripped.startswith("{"):
+            json_text = "\n".join(lines[index:])
+            break
+        if stripped:
+            if stripped.startswith(KEEP_WORKING):
+                policies.add(stripped)
+            else:
+                capability = stripped
+    if json_text:
+        try:
+            parsed, _ = json.JSONDecoder().raw_decode(json_text)
+        except ValueError:
+            parsed = None
+        _record_delta_fields(parsed, values)
+    return capability
+
+
+def _scan_evidence_note(evidence: str, values: dict[str, object]) -> None:
+    if not evidence:
+        return
+    try:
+        ev_data: object = json.loads(evidence)
+    except ValueError:
+        return
+    if not isinstance(ev_data, dict):
+        return
+    inner = cast(dict[str, object], ev_data).get("atlas_context_evidence")
+    if isinstance(inner, dict):
+        _record_delta_fields(cast(dict[str, object], inner).get("task_state"), values)
+
+
+def _prior_task_state(history: Sequence[Message]) -> _PriorTaskState:
+    policies: set[str] = set()
+    last_capability: str | None = None
+    values: dict[str, object] = {}
+    for message in history:
+        for note in message.notes:
+            if (found := _scan_trusted_note(note.trusted, policies, values)) is not None:
+                last_capability = found
+            _scan_evidence_note(note.evidence, values)
+    return _PriorTaskState(frozenset(policies), last_capability, values)
+
+
+def _apply_delta(
+    state: dict[str, object],
+    *,
+    policy: str,
+    line: str,
+    history: Sequence[Message],
+) -> str:
+    prior = _prior_task_state(history) if history else _PriorTaskState(frozenset(), None, {})
+    header_lines: list[str] = []
+    if policy not in prior.policies:
+        header_lines.append(policy)
+    capability = line.strip()
+    if capability and capability != prior.capability_line:
+        header_lines.append(capability)
+    for key in _DELTA_KEYS:
+        if key in state and key in prior.values and _same_json(state[key], prior.values[key]):
+            del state[key]
+    return TASK_CONTEXT_MARKER + "".join(f"{each}\n" for each in header_lines)
 
 
 def _work_area_state(database: sqlite3.Connection, session_id: str) -> dict[str, object]:
@@ -95,6 +207,7 @@ def instructions(
     context: ToolContext | None = None,
     evidence: dict[str, object] | None = None,
     terms_in_prompt: bool = False,
+    history: Sequence[Message] = (),
 ) -> str:
     """The task's state for the Task note, as of `now`."""
     if task is None:
@@ -157,7 +270,7 @@ def instructions(
         if terms_in_prompt or current.toolset == "code"
         else f"{KEEP_WORKING} {TASK_NOTE_TERMS}"
     )
-    head = TASK_CONTEXT_MARKER + policy + "\n" + (line.strip() + "\n" if line.strip() else "")
+    head = _apply_delta(state, policy=policy, line=line, history=history)
     fitted = _fitted(saving, state, len(head))
     if evidence is None:
         return head + fitted
