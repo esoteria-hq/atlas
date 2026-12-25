@@ -392,13 +392,18 @@ jobs:
         name: install the app's Linux libraries and a virtual screen
         run: |
           mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          sudo rm -f /var/lib/man-db/auto-update /etc/apt/apt.conf.d/99needrestart
+          echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/ci-unsafe-io > /dev/null
           kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
           mapfile -t packages < <(grep -Ev '^[[:space:]]*(#|$)' infra/verify-linux/apt-packages.txt)
-          if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
-            sudo apt-get update "${kept[@]}"
-            sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}"
-          fi
-          sudo chown -R "$USER" ~/apt-archives
+          install() {
+            if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
+              sudo apt-get update "${kept[@]}" || return
+              sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}" || return
+            fi
+            sudo chown -R "$USER" ~/apt-archives
+          }
+          (set +e; install > "$RUNNER_TEMP/apt.log" 2>&1; echo $? > "$RUNNER_TEMP/apt.status") &
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -417,11 +422,17 @@ jobs:
       - run: uv sync --locked
       - id: main-desktop
         name: restore the verified build from the PR's main base
-        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.machine }}
+        if: ${{ github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci_smoke_build.py restore
+      - if: ${{ !needs.changes.outputs.machine }}
+        name: wait for the app's Linux libraries and a virtual screen
+        run: |
+          until [ -f "$RUNNER_TEMP/apt.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/apt.log"
+          exit "$(cat "$RUNNER_TEMP/apt.status")"
       - *timing-before
       - name: Run infra/verify-linux/smoke.sh
         id: timing_test
@@ -448,7 +459,7 @@ jobs:
             .verify/*/logs/*.log
           if-no-files-found: ${{ steps.timing_test.outcome == 'success' && 'error' || 'ignore' }}
       - id: desktop-build
-        if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine }}
+        if: ${{ github.event_name == 'merge_group' }}
         run: python3 scripts/ci_smoke_build.py key
       - if: ${{ steps.desktop-build.outputs.key }}
         # This archive only saves time on future PRs. The smoke and its evidence above are required.
