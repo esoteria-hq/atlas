@@ -213,15 +213,18 @@ def _worded(
     database: sqlite3.Connection, some: Sequence[Entry | Placed], merged: _Merged
 ) -> list[Entry]:
     """`some`, in order, each in its words; one gone since it was placed is left out."""
-    placed = [each.id for each in some if isinstance(each, Placed)]
-    found = {entry.id: entry for entry in trail_kept.worded(database, placed)}
-    for each in placed:
-        if (change := merged.memory.get(each)) is not None:
-            found[each] = _learned(change, merged.origins)
+    placed = {each.id for each in some if isinstance(each, Placed)}
+    # Two routines can each hold a row for one old run, so an id can have more than one record.
+    found: dict[str, list[Entry]] = {
+        each: [_learned(merged.memory[each], merged.origins)]
+        for each in placed & merged.memory.keys()
+    }
+    for entry in trail_kept.worded(database, placed):
+        found.setdefault(entry.id, []).append(entry)
     return [
-        entry
+        each if isinstance(each, Entry) else found[each.id].pop(0)
         for each in some
-        if (entry := each if isinstance(each, Entry) else found.get(each.id)) is not None
+        if isinstance(each, Entry) or found.get(each.id)
     ]
 
 
