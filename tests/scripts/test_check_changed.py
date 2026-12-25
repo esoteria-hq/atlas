@@ -28,6 +28,7 @@ COPIED = (
     "scripts/boundary_moves.py",
     "scripts/comment_width.py",
     "scripts/formal.py",
+    "scripts/formal_covers.py",
     "scripts/glossary_words.py",
     "scripts/hand_rolled_waits.py",
     "scripts/scratch_links.py",
@@ -340,6 +341,13 @@ def test_a_change_to_covers_json_alone_checks_no_model(
         ["check", "routines"]
     ]
     assert formal("formal/money/covers.json", "scripts/formal.py") == [["check"]]
+
+
+def test_a_change_to_the_covers_check_runs_it_and_no_model() -> None:
+    changed = ["scripts/formal_covers.py"]
+    checks = plan(changed, TYPED)
+    assert checks[Check.FORMAL_COVERS] == changed
+    assert Check.FORMAL not in checks
 
 
 def test_a_change_to_the_desktops_client_checks_the_models_that_describe_it() -> None:

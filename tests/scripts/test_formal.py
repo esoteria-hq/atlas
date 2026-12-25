@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from formal_covers import check_covers, covered_source, digest, stale
 
 import formal
 from formal import (
@@ -23,11 +24,7 @@ from formal import (
     breaks,
     broken,
     cfg_properties,
-    check_covers,
-    covered_source,
-    digest,
     model_file,
-    stale,
     theorem_at,
     with_only_property,
     without_properties,
