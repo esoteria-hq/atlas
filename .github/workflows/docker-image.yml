@@ -58,5 +58,6 @@ jobs:
           platforms: ${{ matrix.platform }}
           load: true
           tags: atlas:check
+          cache-from: type=gha,scope=docker-${{ matrix.platform }}
       - name: start it once
         run: bash scripts/docker/smoke.sh atlas:check

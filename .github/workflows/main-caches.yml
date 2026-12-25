@@ -14,7 +14,8 @@ on:
         "desktop/bun.lock", "scripts/install-bun.mjs", "skills/**", "atlas/memory/threats.py",
         "atlas/instruction_security.py", "atlas/skills/security.py", "uv.lock", "scripts/formal.py",
         "infra/verify-linux/apt-packages.txt", ".github/workflows/main-caches.yml",
-        ".github/actions/desktop-packages/action.yml",
+        ".github/actions/desktop-packages/action.yml", "Dockerfile", ".dockerignore",
+        "cloud_computer/pyproject.toml", "cloud_computer/uv.lock",
       ]
   schedule:
     - cron: "17 5 * * *"
@@ -116,3 +117,18 @@ jobs:
             !~/.cache/atlas-formal/7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
           key: atlas-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/formal.py') }}
       - run: python3 -c "import sys; sys.path.insert(0, 'scripts'); import formal; formal.install()"
+
+  # Warm BuildKit's GitHub Actions layer cache on main so docker-image.yml PR builds reuse base layers.
+  docker:
+    if: ${{ vars.OWN_RUNNERS != 'on' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          cache-from: type=gha,scope=docker-linux/amd64
+          cache-to: type=gha,mode=max,scope=docker-linux/amd64
