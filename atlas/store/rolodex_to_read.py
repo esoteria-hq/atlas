@@ -61,30 +61,33 @@ class Person:
     meetings: tuple[Meeting, ...]
 
 
-def waiting(database: sqlite3.Connection, connection_id: str | None = None) -> int:
-    """How many people are waiting to be read; with `connection_id`, those on its items."""
-    if connection_id is None:
-        query, args = f"SELECT count(*) FROM ({_WAITING})", _waiting_args(database)
-    else:
-        query = (
-            f"SELECT count(*) FROM ({_WAITING}) w WHERE EXISTS (SELECT 1 FROM rolodex_item_people"
-            " p WHERE p.address = w.address AND p.connection_id = ?)"
-        )
-        args = (*_waiting_args(database), connection_id)
-    return int(database.execute(query, args).fetchone()[0])
+def waiting(database: sqlite3.Connection) -> int:
+    """How many people are waiting to be read."""
+    query = f"SELECT count(*) FROM ({_WAITING})"
+    return int(database.execute(query, _waiting_args(database)).fetchone()[0])
 
 
-def being_read(database: sqlite3.Connection, connection_id: str | None = None) -> int:
-    """How many people a reading was given and hasn't settled yet; with `connection_id`, those on
-    its items."""
+def being_read(database: sqlite3.Connection) -> int:
+    """How many people a reading was given and hasn't settled yet."""
     query = "SELECT count(*) FROM rolodex_to_read t WHERE given_to IS NOT NULL"
-    if connection_id is None:
-        return int(database.execute(query).fetchone()[0])
+    return int(database.execute(query).fetchone()[0])
+
+
+def anyone_unread(database: sqlite3.Connection, connection_id: str) -> bool:
+    """Whether anyone on this connection's items is waiting to be read, or is with a reading that
+    hasn't settled them yet."""
+    # The `+` makes SQLite look the person up by address: by connection it walks every item.
     on_it = (
-        " AND EXISTS (SELECT 1 FROM rolodex_item_people p WHERE p.address = t.address"
-        " AND p.connection_id = ?)"
+        " WHERE EXISTS (SELECT 1 FROM rolodex_item_people p WHERE p.address = w.address"
+        " AND +p.connection_id = ?)"
     )
-    return int(database.execute(query + on_it, (connection_id,)).fetchone()[0])
+    given = "SELECT address FROM rolodex_to_read WHERE given_to IS NOT NULL"
+    query = (
+        f"SELECT EXISTS (SELECT 1 FROM ({given}) w{on_it})"
+        f" OR EXISTS (SELECT 1 FROM ({_WAITING}) w{on_it})"
+    )
+    args = (connection_id, *_waiting_args(database), connection_id)
+    return bool(database.execute(query, args).fetchone()[0])
 
 
 def next_batch(database: sqlite3.Connection, *, people: int, threads: int) -> list[Person]:
