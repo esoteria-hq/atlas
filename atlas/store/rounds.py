@@ -149,7 +149,7 @@ def last_ended(database: sqlite3.Connection) -> str | None:
     """The occurrence of the latest round, by its slot, whose task has finished; None while none
     has."""
     row = database.execute(
-        "SELECT r.occurrence FROM rounds r JOIN tasks t ON t.id = r.task_id"
+        "SELECT r.occurrence FROM rounds r CROSS JOIN tasks t ON t.id = r.task_id"
         f" WHERE t.status IN {TASKS.sql('finished')} ORDER BY r.slot_at DESC LIMIT 1"
     ).fetchone()
     return str(row[0]) if row else None

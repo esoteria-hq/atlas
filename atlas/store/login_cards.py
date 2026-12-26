@@ -119,8 +119,8 @@ def signed_in(database: sqlite3.Connection) -> list[str]:
     """Each login card whose sign-in work finished after reporting the site signed in, or after
     the user dismissed its Secure Form, leaves Approvals; returns the ids of those that left."""
     query = (
-        "SELECT l.task_id FROM login_cards l JOIN tasks t ON t.id=l.task_id "
-        "JOIN execution_cards c ON c.task_id=l.task_id "
+        "SELECT l.task_id FROM login_cards l CROSS JOIN tasks t ON t.id=l.task_id "
+        "CROSS JOIN execution_cards c ON c.task_id=l.task_id "
         "WHERE t.status='completed' AND c.visible=1 AND (l.signed_in_at IS NOT NULL "
         f"OR EXISTS ({_FORM_DECLINED}))"
     )

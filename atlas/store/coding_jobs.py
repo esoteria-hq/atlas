@@ -476,8 +476,8 @@ def ends_unheard(database: sqlite3.Connection) -> list[Job]:
     or was cut short without the user's Stop; oldest first."""
     return _jobs(
         database,
-        f"WHERE {_untold()} AND task_id IN (SELECT id FROM tasks WHERE status IN "
-        "('completed','failed','stopped')) ORDER BY started_at",
+        f"WHERE {_untold()} AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=coding_jobs.task_id "
+        "AND t.status IN ('completed','failed','stopped')) ORDER BY started_at",
         (),
     )
 
