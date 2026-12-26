@@ -1,5 +1,5 @@
-// Interactive unified diff viewer for Atlas Code: parses git diffs into files, hunks, and
-// numbered lines with inline line/hunk review comments and 1-click hunk revert confirmation.
+// Interactive unified diff viewer for Atlas Code: files, hunks and numbered lines with inline
+// line/hunk review comments and 1-click hunk revert confirmation.
 import { useState } from "react";
 import type { useCodeGitDiff } from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
@@ -9,49 +9,14 @@ import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import { useBoxHandles } from "./box-handle";
-
-type DiffLineKind = "add" | "del" | "context" | "meta";
-
-interface DiffLine {
-  id: string;
-  raw: string;
-  kind: DiffLineKind;
-  oldLine: number | null;
-  newLine: number | null;
-}
-
-export interface DiffHunk {
-  id: string;
-  filePath: string;
-  oldHeaderPath: string;
-  newHeaderPath: string;
-  header: string;
-  oldStart: number;
-  oldCount: number;
-  newStart: number;
-  newCount: number;
-  revertable: boolean;
-  lines: DiffLine[];
-}
-
-interface DiffFile {
-  id: string;
-  path: string;
-  oldHeaderPath: string;
-  newHeaderPath: string;
-  hunks: DiffHunk[];
-}
-
-export interface DiffReviewComment {
-  id: string;
-  targetKey: string;
-  filePath: string;
-  hunkHeader: string;
-  lineNumber: number | null;
-  lineKind: DiffLineKind | "hunk";
-  snippet: string;
-  body: string;
-}
+import {
+  buildHunkPatch,
+  type DiffHunk,
+  type DiffLine,
+  type DiffLineKind,
+  type DiffReviewComment,
+  parseUnifiedDiff,
+} from "./unified-diff";
 
 interface ComposerTarget {
   targetKey: string;
@@ -60,209 +25,6 @@ interface ComposerTarget {
   lineNumber: number | null;
   lineKind: DiffLineKind | "hunk";
   snippet: string;
-}
-
-const DIFF_GIT_RE = /^diff --git a\/(.+?) b\/(.+)$/;
-const HUNK_HEADER_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
-
-function stripDiffPrefix(rawPath: string, prefix: "a/" | "b/"): string {
-  const clean = (rawPath.split("\t", 1)[0] ?? "").trim();
-  if (clean === "/dev/null") return clean;
-  return clean.startsWith(prefix) ? clean.slice(prefix.length) : clean;
-}
-
-function makeFile(path: string, index: number): DiffFile {
-  return {
-    id: `file-${index}:${path}`,
-    path,
-    oldHeaderPath: `a/${path}`,
-    newHeaderPath: `b/${path}`,
-    hunks: [],
-  };
-}
-
-/** Parse a unified git diff into files, hunks, and numbered lines. */
-export function parseUnifiedDiff(diff: string, fallbackPath?: string | null): DiffFile[] {
-  if (!diff.trim()) return [];
-  const rawLines = diff.split("\n");
-  if (rawLines.length > 0 && rawLines[rawLines.length - 1] === "") rawLines.pop();
-
-  const files: DiffFile[] = [];
-  let currentFile: DiffFile | null = null;
-  let currentHunk: DiffHunk | null = null;
-  let oldCursor = 0;
-  let newCursor = 0;
-  let lineIndex = 0;
-
-  const ensureFile = (hint?: string): DiffFile => {
-    if (!currentFile) {
-      currentFile = makeFile(hint || fallbackPath || "changes", files.length);
-      files.push(currentFile);
-    }
-    return currentFile;
-  };
-
-  for (const raw of rawLines) {
-    const gitMatch = DIFF_GIT_RE.exec(raw);
-    if (gitMatch) {
-      const oldRel = gitMatch[1] ?? "";
-      const newRel = gitMatch[2] ?? oldRel;
-      currentFile = {
-        id: `file-${files.length}:${newRel}`,
-        path: newRel,
-        oldHeaderPath: `a/${oldRel}`,
-        newHeaderPath: `b/${newRel}`,
-        hunks: [],
-      };
-      files.push(currentFile);
-      currentHunk = null;
-      continue;
-    }
-
-    if (raw.startsWith("--- ") && !currentHunk) {
-      const headerVal = (raw.slice(4).split("\t", 1)[0] ?? "").trim();
-      const stripped = stripDiffPrefix(raw.slice(4), "a/");
-      const file = ensureFile(stripped !== "/dev/null" ? stripped : undefined);
-      file.oldHeaderPath = headerVal;
-      if (stripped !== "/dev/null" && file.path === "changes") file.path = stripped;
-      continue;
-    }
-
-    if (raw.startsWith("+++ ") && !currentHunk) {
-      const headerVal = (raw.slice(4).split("\t", 1)[0] ?? "").trim();
-      const stripped = stripDiffPrefix(raw.slice(4), "b/");
-      const file = ensureFile(stripped !== "/dev/null" ? stripped : undefined);
-      file.newHeaderPath = headerVal;
-      if (stripped !== "/dev/null") file.path = stripped;
-      continue;
-    }
-
-    const hunkMatch = HUNK_HEADER_RE.exec(raw);
-    if (hunkMatch) {
-      const file = ensureFile();
-      const oldStart = Number.parseInt(hunkMatch[1] ?? "0", 10);
-      const oldCount = hunkMatch[2] !== undefined ? Number.parseInt(hunkMatch[2], 10) : 1;
-      const newStart = Number.parseInt(hunkMatch[3] ?? "0", 10);
-      const newCount = hunkMatch[4] !== undefined ? Number.parseInt(hunkMatch[4], 10) : 1;
-      oldCursor = oldStart;
-      newCursor = newStart;
-      currentHunk = {
-        id: `${file.id}::hunk-${file.hunks.length}:${raw}`,
-        filePath: file.path,
-        oldHeaderPath: file.oldHeaderPath,
-        newHeaderPath: file.newHeaderPath,
-        header: raw,
-        oldStart,
-        oldCount,
-        newStart,
-        newCount,
-        revertable: true,
-        lines: [],
-      };
-      file.hunks.push(currentHunk);
-      continue;
-    }
-
-    if (
-      !currentHunk &&
-      (raw.startsWith("index ") ||
-        raw.startsWith("new file mode ") ||
-        raw.startsWith("deleted file mode ") ||
-        raw.startsWith("old mode ") ||
-        raw.startsWith("new mode ") ||
-        raw.startsWith("similarity index ") ||
-        raw.startsWith("rename "))
-    ) {
-      continue;
-    }
-
-    if (!currentHunk) {
-      const file = ensureFile();
-      oldCursor = 1;
-      newCursor = 1;
-      currentHunk = {
-        id: `${file.id}::hunk-${file.hunks.length}:plain`,
-        filePath: file.path,
-        oldHeaderPath: file.oldHeaderPath,
-        newHeaderPath: file.newHeaderPath,
-        header: "",
-        oldStart: 1,
-        oldCount: 0,
-        newStart: 1,
-        newCount: 0,
-        revertable: false,
-        lines: [],
-      };
-      file.hunks.push(currentHunk);
-    }
-
-    const id = `${currentHunk.id}::line-${lineIndex}`;
-    lineIndex += 1;
-    if (raw.startsWith("+") && !raw.startsWith("+++")) {
-      currentHunk.lines.push({
-        id,
-        raw,
-        kind: "add",
-        oldLine: null,
-        newLine: newCursor,
-      });
-      newCursor += 1;
-    } else if (raw.startsWith("-") && !raw.startsWith("---")) {
-      currentHunk.lines.push({
-        id,
-        raw,
-        kind: "del",
-        oldLine: oldCursor,
-        newLine: null,
-      });
-      oldCursor += 1;
-    } else if (raw.startsWith("\\")) {
-      currentHunk.lines.push({
-        id,
-        raw,
-        kind: "meta",
-        oldLine: null,
-        newLine: null,
-      });
-    } else {
-      currentHunk.lines.push({
-        id,
-        raw,
-        kind: "context",
-        oldLine: oldCursor,
-        newLine: newCursor,
-      });
-      oldCursor += 1;
-      newCursor += 1;
-    }
-  }
-
-  return files;
-}
-
-/** Build a valid single-hunk unified patch suitable for `git apply --reverse --unidiff-zero -`. */
-export function buildHunkPatch(hunk: DiffHunk): string {
-  const body = hunk.lines.map((line) => line.raw).join("\n");
-  return `--- ${hunk.oldHeaderPath}\n+++ ${hunk.newHeaderPath}\n${hunk.header}\n${body}\n`;
-}
-
-/** Format all draft diff review comments into one structured turn for Atlas. */
-export function formatDiffReviewComments(comments: readonly DiffReviewComment[]): string {
-  const lines = ["Please address these diff review comments:"];
-  comments.forEach((comment, index) => {
-    const location =
-      comment.lineNumber !== null
-        ? `line ${comment.lineNumber}${comment.hunkHeader ? `, \`${comment.hunkHeader}\`` : ""}`
-        : comment.hunkHeader
-          ? `\`${comment.hunkHeader}\``
-          : "hunk";
-    lines.push("", `${index + 1}. \`${comment.filePath}\` (${location})`);
-    if (comment.snippet.trim()) {
-      lines.push(`   > ${comment.snippet.trim()}`);
-    }
-    lines.push(`   ${comment.body.trim()}`);
-  });
-  return lines.join("\n");
 }
 
 function lineTone(kind: DiffLineKind): string {
@@ -395,6 +157,18 @@ function DraftCommentCard({
   );
 }
 
+const BLOCK_LINES = 100;
+
+const linesHeight = (count: number) => `calc(var(--text-faint) * 1.625 * ${count})`;
+
+/** A hunk's lines in blocks, so a long hunk is skipped piece by piece. */
+function blocksOf(lines: readonly DiffLine[]): DiffLine[][] {
+  const blocks: DiffLine[][] = [];
+  for (let at = 0; at < lines.length; at += BLOCK_LINES)
+    blocks.push(lines.slice(at, at + BLOCK_LINES));
+  return blocks;
+}
+
 function DiffHunkBlock({
   hunk,
   staged,
@@ -442,8 +216,14 @@ function DiffHunkBlock({
     snippet: hunkSnippet(hunk),
   };
 
+  // content-visibility keeps every line in the page (Tab, screen readers), but lays out and paints
+  // only what is near view. It clips to its own box, so the box is as wide as the widest line.
   return (
-    <div data-diff-hunk={hunk.id} className="flex flex-col">
+    <div
+      data-diff-hunk={hunk.id}
+      className="flex flex-col [content-visibility:auto] [overflow-clip-margin:8px] *:w-[100cqw]"
+      style={{ containIntrinsicHeight: `auto calc(40px + ${linesHeight(hunk.lines.length)})` }}
+    >
       {hunk.header && (
         <div className="flex items-center gap-2 border-y border-hair bg-paper-2 px-2.5 py-1">
           <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink-3">
@@ -520,86 +300,96 @@ function DiffHunkBlock({
           onSave={(body) => onSaveNewComment(hunkTarget, body)}
         />
       )}
-      {hunk.lines.map((line) => {
-        const lineNum = line.newLine ?? line.oldLine;
-        const lineTarget: ComposerTarget = {
-          targetKey: line.id,
-          filePath: hunk.filePath,
-          hunkHeader: hunk.header,
-          lineNumber: lineNum,
-          lineKind: line.kind,
-          snippet: line.raw,
-        };
-        const lineDrafts = draftsByTarget.get(line.id) ?? [];
-        const interactive = line.kind !== "meta";
-        return (
-          <div key={line.id} data-diff-line={line.id} className="flex flex-col">
-            <div
-              className={cn(
-                "group/line flex items-stretch font-mono text-faint leading-relaxed hover:bg-paper-2",
-                line.kind === "add" && "bg-done/[0.06]",
-                line.kind === "del" && "bg-paper-3/60",
-              )}
-            >
-              <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
-                {line.oldLine ?? ""}
-              </span>
-              <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
-                {line.newLine ?? ""}
-              </span>
-              {interactive ? (
-                <button
-                  type="button"
-                  data-raw="chip"
-                  aria-label={`Comment on line ${lineNum ?? ""}`}
-                  title="Add inline review comment"
-                  onClick={() => onOpenComposer(lineTarget)}
-                  className="flex w-5 flex-none items-center justify-center text-ink-3 opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-ink focus-visible:opacity-100"
+      {blocksOf(hunk.lines).map((lines) => (
+        <div
+          key={lines[0]?.id}
+          className="flex w-full! flex-col [content-visibility:auto] [overflow-clip-margin:8px] *:w-[100cqw]"
+          style={{ containIntrinsicHeight: `auto ${linesHeight(lines.length)}` }}
+        >
+          {lines.map((line) => {
+            const lineNum = line.newLine ?? line.oldLine;
+            const lineTarget: ComposerTarget = {
+              targetKey: line.id,
+              filePath: hunk.filePath,
+              hunkHeader: hunk.header,
+              lineNumber: lineNum,
+              lineKind: line.kind,
+              snippet: line.raw,
+            };
+            const lineDrafts = draftsByTarget.get(line.id) ?? [];
+            const interactive = line.kind !== "meta";
+            return (
+              <div key={line.id} data-diff-line={line.id} className="flex flex-col">
+                <div
+                  className={cn(
+                    "group/line flex items-stretch font-mono text-faint leading-relaxed hover:bg-paper-2",
+                    line.kind === "add" && "bg-done/[0.06]",
+                    line.kind === "del" && "bg-paper-3/60",
+                  )}
                 >
-                  +
-                </button>
-              ) : (
-                <span className="w-5 flex-none" aria-hidden="true" />
-              )}
-              {interactive ? (
-                <button
-                  type="button"
-                  data-raw="row"
-                  onClick={() => onOpenComposer(lineTarget)}
-                  className="min-w-0 flex-1 whitespace-pre px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ink"
-                >
-                  <span className={lineTone(line.kind)}>{line.raw || " "}</span>
-                </button>
-              ) : (
-                <span className={cn("min-w-0 flex-1 whitespace-pre px-1.5", lineTone(line.kind))}>
-                  {line.raw || " "}
-                </span>
-              )}
-            </div>
-            {lineDrafts.map((draft) => (
-              <DraftCommentCard
-                key={draft.id}
-                draft={draft}
-                editing={editingId === draft.id}
-                onStartEdit={() => onStartEdit(draft.id)}
-                onCancelEdit={onCancelEdit}
-                onSaveEdit={(body) => {
-                  onUpdateDraft(draft.id, body);
-                  onCancelEdit();
-                }}
-                onDelete={() => onDeleteDraft(draft.id)}
-              />
-            ))}
-            {composer?.targetKey === line.id && (
-              <InlineCommentComposer
-                label={`Comment on ${hunk.filePath}${lineNum !== null ? `:${lineNum}` : ""}`}
-                onCancel={onCloseComposer}
-                onSave={(body) => onSaveNewComment(lineTarget, body)}
-              />
-            )}
-          </div>
-        );
-      })}
+                  <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
+                    {line.oldLine ?? ""}
+                  </span>
+                  <span className="w-8 flex-none select-none pr-1.5 text-right text-ink-3 tabular-nums">
+                    {line.newLine ?? ""}
+                  </span>
+                  {interactive ? (
+                    <button
+                      type="button"
+                      data-raw="chip"
+                      aria-label={`Comment on line ${lineNum ?? ""}`}
+                      title="Add inline review comment"
+                      onClick={() => onOpenComposer(lineTarget)}
+                      className="flex w-5 flex-none items-center justify-center text-ink-3 opacity-0 transition-opacity group-hover/line:opacity-100 hover:text-ink focus-visible:opacity-100"
+                    >
+                      +
+                    </button>
+                  ) : (
+                    <span className="w-5 flex-none" aria-hidden="true" />
+                  )}
+                  {interactive ? (
+                    <button
+                      type="button"
+                      data-raw="row"
+                      onClick={() => onOpenComposer(lineTarget)}
+                      className="min-w-0 flex-1 whitespace-pre px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ink"
+                    >
+                      <span className={lineTone(line.kind)}>{line.raw || " "}</span>
+                    </button>
+                  ) : (
+                    <span
+                      className={cn("min-w-0 flex-1 whitespace-pre px-1.5", lineTone(line.kind))}
+                    >
+                      {line.raw || " "}
+                    </span>
+                  )}
+                </div>
+                {lineDrafts.map((draft) => (
+                  <DraftCommentCard
+                    key={draft.id}
+                    draft={draft}
+                    editing={editingId === draft.id}
+                    onStartEdit={() => onStartEdit(draft.id)}
+                    onCancelEdit={onCancelEdit}
+                    onSaveEdit={(body) => {
+                      onUpdateDraft(draft.id, body);
+                      onCancelEdit();
+                    }}
+                    onDelete={() => onDeleteDraft(draft.id)}
+                  />
+                ))}
+                {composer?.targetKey === line.id && (
+                  <InlineCommentComposer
+                    label={`Comment on ${hunk.filePath}${lineNum !== null ? `:${lineNum}` : ""}`}
+                    onCancel={onCloseComposer}
+                    onSave={(body) => onSaveNewComment(lineTarget, body)}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -720,48 +510,60 @@ export function CodeDiffViewer({
         <div
           role="region"
           aria-label="Unified diff"
-          className="flex flex-col overflow-x-auto rounded-md border border-hair bg-paper"
+          className="@container flex flex-col overflow-x-auto rounded-md border border-hair bg-paper"
         >
-          {files.map((file) => (
-            <div key={file.id} data-diff-file={file.path} className="flex flex-col">
-              {(files.length > 1 || path === null) && (
-                <div className="border-b border-hair bg-paper-2 px-2.5 py-1 font-mono text-faint font-medium text-ink">
-                  {file.path}
-                </div>
-              )}
-              {file.hunks.map((hunk) => (
-                <DiffHunkBlock
-                  key={hunk.id}
-                  hunk={hunk}
-                  staged={staged}
-                  reverting={reverting}
-                  arming={armingHunkId === hunk.id}
-                  onArm={() => setArmingHunkId(hunk.id)}
-                  onCancelArm={() => setArmingHunkId(null)}
-                  onConfirmRevert={() => {
-                    setArmingHunkId(null);
-                    if (onRevertHunk) void onRevertHunk(hunk, buildHunkPatch(hunk));
-                  }}
-                  draftsByTarget={draftsByTarget}
-                  composer={composer}
-                  editingId={editingId}
-                  onOpenComposer={(target) => {
-                    setEditingId(null);
-                    setComposer(target);
-                  }}
-                  onCloseComposer={() => setComposer(null)}
-                  onSaveNewComment={saveNewComment}
-                  onStartEdit={(id) => {
-                    setComposer(null);
-                    setEditingId(id);
-                  }}
-                  onCancelEdit={() => setEditingId(null)}
-                  onUpdateDraft={onUpdateDraft}
-                  onDeleteDraft={onDeleteDraft}
-                />
-              ))}
+          <div className="flex w-max min-w-full flex-col">
+            {/* Every line's words, unseen, so the box keeps the widest line's width. */}
+            <div
+              data-diff-width=""
+              aria-hidden="true"
+              className="invisible h-0 overflow-hidden pl-[90px] font-mono text-faint whitespace-pre select-none"
+            >
+              {files
+                .flatMap((file) => file.hunks.flatMap((hunk) => hunk.lines.map((line) => line.raw)))
+                .join("\n")}
             </div>
-          ))}
+            {files.map((file) => (
+              <div key={file.id} data-diff-file={file.path} className="flex flex-col">
+                {(files.length > 1 || path === null) && (
+                  <div className="w-[100cqw] border-b border-hair bg-paper-2 px-2.5 py-1 font-mono text-faint font-medium text-ink">
+                    {file.path}
+                  </div>
+                )}
+                {file.hunks.map((hunk) => (
+                  <DiffHunkBlock
+                    key={hunk.id}
+                    hunk={hunk}
+                    staged={staged}
+                    reverting={reverting}
+                    arming={armingHunkId === hunk.id}
+                    onArm={() => setArmingHunkId(hunk.id)}
+                    onCancelArm={() => setArmingHunkId(null)}
+                    onConfirmRevert={() => {
+                      setArmingHunkId(null);
+                      if (onRevertHunk) void onRevertHunk(hunk, buildHunkPatch(hunk));
+                    }}
+                    draftsByTarget={draftsByTarget}
+                    composer={composer}
+                    editingId={editingId}
+                    onOpenComposer={(target) => {
+                      setEditingId(null);
+                      setComposer(target);
+                    }}
+                    onCloseComposer={() => setComposer(null)}
+                    onSaveNewComment={saveNewComment}
+                    onStartEdit={(id) => {
+                      setComposer(null);
+                      setEditingId(id);
+                    }}
+                    onCancelEdit={() => setEditingId(null)}
+                    onUpdateDraft={onUpdateDraft}
+                    onDeleteDraft={onDeleteDraft}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
