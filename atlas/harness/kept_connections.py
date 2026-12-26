@@ -1,9 +1,11 @@
-"""Letting go of kept connections that may be dead. The pool asks a kept connection only whether
-the server closed it; one the computer slept through, or whose network it has left, says nothing,
-and a call sent on it would wait out the model's whole time to begin answering
-(`ExecutionPolicy.model_first_token_seconds`)."""
+"""Letting go of kept connections that may be dead, and ending soon a call sent on one that is.
+The pool asks a kept connection only whether the server closed it; one the computer slept through,
+or whose network it has left, says nothing, and a call sent on it would wait out the model's whole
+time to begin answering (`ExecutionPolicy.model_first_token_seconds`)."""
 
+import contextlib
 import socket
+import sys
 import time
 from collections.abc import Iterator
 from ipaddress import ip_address
@@ -15,6 +17,17 @@ import httpx2
 # A monotonic clock stops while the computer sleeps (macOS, Linux) and the wall clock doesn't. A
 # wall clock set by hand looks the same, and costs one new connection.
 _SLEPT_SECONDS = 1.0
+
+# How long a kept connection may go without its server's computer acknowledging what was sent. The
+# system acknowledges, so a model that thinks for minutes doesn't run it out. Python names only
+# Linux's: TCP_USER_TIMEOUT in milliseconds (tcp(7)), TCP_RXT_CONNDROPTIME in seconds (Apple's
+# netinet/tcp.h) and TCP_MAXRT in seconds (Windows' ws2ipdef.h).
+_UNHEARD_SECONDS = 15
+_UNHEARD = {
+    "linux": (18, _UNHEARD_SECONDS * 1000),
+    "darwin": (0x80, _UNHEARD_SECONDS),
+    "win32": (5, _UNHEARD_SECONDS),
+}
 
 
 def _wall() -> float:
@@ -60,6 +73,18 @@ def _pools(
             yield cast(httpcore2.AsyncConnectionPool, pool)
 
 
+def _on_this_computer(peer: str) -> bool:
+    return ip_address(peer).is_loopback
+
+
+def _end_when_unheard(connection: socket.socket | None) -> None:
+    option = _UNHEARD.get(sys.platform)
+    if connection is None or option is None:
+        return
+    with contextlib.suppress(OSError):
+        connection.setsockopt(socket.IPPROTO_TCP, *option)
+
+
 class _LastHeard:
     def __init__(self, pools: list[httpcore2.AsyncConnectionPool]) -> None:
         self._pools = pools
@@ -85,3 +110,6 @@ class _LastHeard:
             return
         ours, theirs = (stream.get_extra_info(which) for which in ("client_addr", "server_addr"))
         self._addresses = (ours[0], theirs[0]) if ours and theirs else None
+        # Nothing is lost on this computer, and a busy model server on it may not read for a while.
+        if theirs and not _on_this_computer(theirs[0]):
+            _end_when_unheard(stream.get_extra_info("socket"))

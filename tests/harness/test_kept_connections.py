@@ -2,6 +2,8 @@
 on a dead one would wait out the model's whole time to begin answering."""
 
 import asyncio
+import socket
+import sys
 import time
 from contextlib import aclosing
 
@@ -194,6 +196,45 @@ async def test_a_connection_from_another_network_is_not_used_again(
         await _answers(transport)
 
         assert line.calls == [1, 2]
+
+
+@pytest.mark.parametrize("here", [True, False])
+async def test_a_kept_connection_nobody_acknowledges_ends_soon_unless_on_this_computer(
+    here: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name, limit = kept_connections._UNHEARD[sys.platform]  # pyright: ignore[reportPrivateUsage] - the system's own
+    limits: list[int] = []
+
+    async def read_limit(response: httpx2.Response) -> None:
+        kept = response.extensions["network_stream"].get_extra_info("socket")
+        limits.append(kept.getsockopt(socket.IPPROTO_TCP, name))
+
+    def on_this_computer(peer: str) -> bool:
+        return here
+
+    monkeypatch.setattr(kept_connections, "_on_this_computer", on_this_computer)
+    async with model_line() as line:
+        timeout = httpx2.Timeout(HANG_GUARD)
+        client = llm_http_client(base_url=line.url, wire="responses", timeout=timeout)
+        client.event_hooks["response"].append(read_limit)
+        async with client:
+            await client.post(f"{line.url}/responses", json={})
+
+    assert (limits == [limit]) is not here
+
+
+async def test_a_system_that_refuses_the_limit_still_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def elsewhere(peer: str) -> bool:
+        return False
+
+    monkeypatch.setattr(kept_connections, "_on_this_computer", elsewhere)
+    monkeypatch.setitem(kept_connections._UNHEARD, sys.platform, (9999, 1))  # pyright: ignore[reportPrivateUsage] - the system's own
+    async with model_line() as line:
+        await _answers(_transport(line), 2)
+
+        assert line.calls == [1, 1]
 
 
 async def test_letting_go_leaves_a_call_in_progress_alone(monkeypatch: pytest.MonkeyPatch) -> None:
