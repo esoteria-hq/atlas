@@ -110,7 +110,7 @@ it("batch-sends only safe everyday drafts and never click-only cards even withou
   });
 });
 
-it("surfaces urgent completed findings in Needs you under Stopping Atlas", async () => {
+it("surfaces urgent completed findings in Needs you under Now", async () => {
   const engine = new FakeEngine();
   atlasWork(engine, "work-claude", {
     title: "Claude paused paid access after a failed $200 renewal",

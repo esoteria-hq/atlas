@@ -162,7 +162,7 @@ const actedOn = (work: ExecutionCard) =>
   !!work.reviews?.length && work.reviews.every((review) => ACTED.has(review.status));
 
 /** An urgent completed finding (for example a failed renewal or imminent deadline) that should
- * surface in Needs you under Stopping Atlas instead of sitting passively on Home. */
+ * surface in Needs you under Now instead of sitting passively on Home; it stops nothing. */
 export function isUrgentAlert(work: ExecutionCard): boolean {
   return (
     work.urgency === "now" &&

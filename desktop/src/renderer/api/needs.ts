@@ -44,8 +44,8 @@ export type Need =
       key: string;
       kind: NeedKind;
       when: NeedWhen;
-      /** Atlas's work waits on this and carries on once the user acts. Every such need is under Now;
-       * not all of Now is: a draft due soon and urgent news of finished work stop nothing. */
+      /** Atlas's work waits on this and carries on once the user acts. Every such need is under
+       * Now, beside what is only urgent: a draft due soon, or news of finished work. */
       stops: boolean;
       at: number;
       from: "approval";
@@ -91,7 +91,7 @@ export function whenWords(
   when: NeedWhen,
   group: readonly Need[],
 ): { label: string; why: string; allStop: boolean } {
-  const own = group.filter((need) => !need.heldBy);
+  const own = group.filter((need) => !need.heldBy && !need.leaving);
   const allStop = own.length > 0 && own.every((need) => need.stops);
   return { ...WHEN_WORDS[when], ...(allStop && { why: "Atlas is stopped" }), allStop };
 }
@@ -103,7 +103,7 @@ const KIND_WORDS: Record<NeedKind, string> = {
   unblock: "Needs you to unblock",
 };
 
-/** Urgent news: finished work of Atlas's own that can't wait. It stops nothing and asks for no yes. */
+/** Urgent news: words Atlas's own work wrote that can't wait. It stops nothing, asks for no yes. */
 export const isNews = (need: Need): boolean => need.from === "work" && !need.stops;
 
 /** What a need asks for, in words. */
@@ -147,6 +147,19 @@ export const isBlocker = (need: Need): need is Extract<Need, { from: "work" }> =
   need.from === "work" &&
   need.work.origin.kind === "connection" &&
   need.work.stuck?.fix === "connect";
+
+/** Whether the work waits on a yes for a card it made. A task with a card of its own waiting waits
+ * on `approval`; one whose helper made the card waits on `children`, as the engine doesn't count a
+ * helper that waits on a yes as finished. */
+const waitsOnItsCard = (work: ExecutionCard): boolean =>
+  liveTasks(work).some(
+    (task) =>
+      task.status === "waiting" &&
+      (task.wait_reason === "approval" || task.wait_reason === "children"),
+  );
+
+/** The groups' order, and in Now what stops Atlas before what is only urgent. */
+const placeOf = (need: Need): number => WHENS.indexOf(need.when) * 2 + (need.stops ? 0 : 1);
 
 function holderOf(
   part: CardPart,
@@ -248,11 +261,7 @@ export function needsOf({
       ...(heldBy && { heldBy }),
     });
   }
-  const parked = new Set(
-    works
-      .filter((work) => liveTasks(work).some((task) => task.wait_reason === "approval"))
-      .map((work) => work.id),
-  );
+  const parked = new Set(works.filter(waitsOnItsCard).map((work) => work.id));
   const workUrgency = new Map(
     works
       .filter((work): work is ExecutionCard & { urgency: NeedWhen } => !!work.urgency)
@@ -306,6 +315,7 @@ export function needsOf({
   const order = (need: Need) => WHENS.indexOf(need.when) * 10 + (need.kind === "yes" ? 1 : 0);
   const sorted = items.sort(
     (a, b) =>
+      placeOf(a) - placeOf(b) ||
       order(a) - order(b) ||
       needDollars(b) - needDollars(a) ||
       b.at - a.at ||

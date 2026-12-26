@@ -3,7 +3,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import { type Need, needCounts, needsOf } from "../../src/renderer/api/needs";
+import { type Need, needCounts, needsOf, whenWords } from "../../src/renderer/api/needs";
 import { summaryOf } from "../../src/renderer/app/needs/NeedsOutside";
 import { NeedsLine, needsSentence } from "../../src/renderer/app/needs/NeedsLine";
 import { areaView } from "../../src/renderer/app/work/use-area";
@@ -46,6 +46,15 @@ const parked = (engine: FakeEngine) =>
     { status: "waiting", wait_reason: "approval" },
   );
 
+/** Work whose helper made a card: the helper waits on the yes, the work on its helper. */
+const helped = (engine: FakeEngine) =>
+  atlasWork(
+    engine,
+    "helped",
+    { title: "Reply to Sam", needs_you: true, reviews: [card("a")] },
+    { status: "waiting", wait_reason: "children" },
+  );
+
 const listOf = (
   works: readonly ReturnType<typeof atlasWork>[],
   waiting: readonly ApprovalCard[] = [],
@@ -74,6 +83,11 @@ describe("what stops Atlas", () => {
       () => listOf([parked(new FakeEngine())], [card("a", { execution_id: "parked" })]),
       true,
     ],
+    [
+      "a draft its work's helper waits on",
+      () => listOf([helped(new FakeEngine())], [card("a", { execution_id: "helped" })]),
+      true,
+    ],
     ["a yes that didn't go", () => listOf([], [], [card("a", { status: "failed" })]), true],
     ["urgent news of finished work", () => listOf([news(new FakeEngine())]), false],
     ["a draft due soon", () => listOf([], [card("a", { urgency: "now" })]), false],
@@ -95,6 +109,27 @@ describe("what stops Atlas", () => {
     );
     expect(group).toMatchObject({ when: "now", stops: true });
   });
+});
+
+it("what stops Atlas comes first under Now", () => {
+  const items = listOf(
+    [news(new FakeEngine()), question(new FakeEngine()), parked(new FakeEngine())],
+    [card("soon", { urgency: "now" }), card("a", { execution_id: "parked" }), card("later")],
+  );
+  expect(items.map((need) => need.key)).toEqual([
+    "work:asks",
+    "card:a",
+    "work:renewed",
+    "card:soon",
+    "card:later",
+  ]);
+});
+
+it("a card just dismissed no longer makes its group say Atlas is stopped", () => {
+  const [asks] = listOf([question(new FakeEngine())]);
+  if (!asks) throw new Error("the question is listed");
+  expect(whenWords("now", [asks]).why).toBe("Atlas is stopped");
+  expect(whenWords("now", [{ ...asks, leaving: true }]).why).toBe("can't wait");
 });
 
 describe("the sentence", () => {
@@ -169,6 +204,56 @@ describe("on screen", () => {
     await railTo(user, "Needs you, 2 need you now, 1 stopping Atlas, 2 in all");
     expect(status()).toHaveTextContent(/^Atlas is stopped on 1 thing\. 1 more is urgent news\.$/);
     expect(await screen.findByRole("heading", { name: /^Now\s*can't wait/ })).toBeVisible();
+  });
+
+  it("Home shows urgent news as a card, and what stops Atlas before it", async () => {
+    const engine = new FakeEngine();
+    for (const id of ["one", "two", "three"]) news(engine, id);
+    question(engine);
+    await openMainWindow({ engine });
+    const needs = await screen.findByRole("region", { name: "Needs you" });
+    // Three show: the question's card, open, then two of the three pieces of news.
+    expect(within(needs).getAllByText("Globex renewed for another year")).toHaveLength(2);
+  });
+
+  it("Home with only an urgent draft invites the user to its card, not to an empty start", async () => {
+    const engine = new FakeEngine();
+    engine.cards.set("soon", card("soon", { urgency: "now" }));
+    await openMainWindow({ engine });
+    await screen.findByRole("region", { name: "Needs you" });
+    expect(document.querySelector("[data-home-invitation]")).toHaveAttribute(
+      "data-home-invitation",
+      expect.stringMatching(/^(card|show-me)$/),
+    );
+  });
+
+  it("a work area's urgent draft is counted in ink and never called stopped", async () => {
+    const engine = new FakeEngine();
+    engine.cards.set("soon", card("soon", { urgency: "now", area: "sales" }));
+    const { user } = await openMainWindow({ engine });
+    await within(rail()).findByRole("button", { name: "Needs you, 1 needs you now, 1 in all" });
+    const work = within(rail()).getByRole("button", { name: "Work" });
+    expect(work).not.toHaveAccessibleDescription(/stopped/);
+    await user.click(work);
+    const menu = await screen.findByRole("menu", { name: "Work" });
+    const sales = within(menu).getByRole("menuitem", { name: "Sales, 1 needs you" });
+    expect(sales).not.toHaveAccessibleDescription(/stopped/);
+    expect(sales.querySelector("[data-rail-badge]")).toHaveAttribute("data-rail-badge", "ink");
+    await user.click(within(menu).getByRole("menuitem", { name: "All work" }));
+    const needs = await screen.findByRole("region", { name: "Needs you" });
+    for (const row of within(needs).getAllByRole("button"))
+      expect(row).not.toHaveAccessibleDescription(/stopped/);
+  });
+
+  it("a new chat offers help only with what stops Atlas", async () => {
+    const engine = new FakeEngine();
+    news(engine);
+    const { user } = await openMainWindow({ engine });
+    await screen.findByText("Atlas has 1 urgent thing to show you.");
+    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await screen.findByRole("heading", { name: "What should we work on?" });
+    expect(document.body).not.toHaveTextContent("Atlas is stopped on it");
+    expect(document.body).not.toHaveTextContent("Help me with “Globex renewed");
   });
 
   it("when urgent news leaves, never says Atlas is working again", () => {
