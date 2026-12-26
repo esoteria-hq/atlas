@@ -136,11 +136,13 @@ async def follow(writer: Writer) -> None:
         head = await asyncio.to_thread(pages.head)
         if head != handled:
             path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
-            if path is not None:
+            while path is not None:
+                passed()
                 await write(writer, path)
-                next_path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
-                if next_path is not None and next_path != path:
-                    continue
+                last = path
+                path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
+                if path == last:
+                    break
             handled = head
         await asyncio.sleep(LOOK_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
@@ -217,20 +219,20 @@ def _saved(path: str, overview: Overview) -> bool:
 
 
 def _next_waiting(now: float) -> str | None:
+    folder = paths.rolodex_dir()
     with pages.one_read():
-        listed = sorted(pages.listed(), key=lambda entry: entry.updated, reverse=True)
-        for entry in listed:
+        for entry in pages.latest_first():
             if entry.kind not in SHOWN_KINDS:
                 continue
-            page = pages.read(entry.path)
-            if page is None:
+            text = pages.text_in(folder, entry.path)
+            if text is None:
                 continue
-            key = _key(entry.path, page.text)
+            key = _key(entry.path, text)
             if key in _asked or (key in _failed_at and now - _failed_at[key] < _RETRY_AFTER_S):
                 continue
-            if not split_page(page.text)[1].strip():
+            if not split_page(text)[1].strip():
                 continue
-            if fresh(page.text, entry.top) is None:
+            if fresh(text, entry.top) is None:
                 return entry.path
     return None
 
