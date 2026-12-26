@@ -79,25 +79,24 @@ esoteria.ai.
 1. **Verify esoteria.ai in Google Search Console** (developer). Add esoteria.ai as a Domain
    property at https://search.google.com/search-console and add the TXT record it gives to the
    esoteria.ai DNS. Use a Google account that is also an Owner or Editor of the new project.
-2. **Publish the privacy policy** (developer). Put [privacy-policy.md](privacy-policy.md) at
-   https://esoteria.ai/privacy with every `TODO` and `CHECK:` resolved. Keep the anchors
-   `google-user-data` and `delete-your-data`: the app's Delete your data links open
+2. **Publish the privacy policy** (developer). Sync [privacy-policy.md](privacy-policy.md) to
+   https://esoteria.ai/privacy (currently live from 2026-12-09; update it so the Phase 1 AI-training
+   policy and complete recipient list are live). Keep the anchors `google-user-data` and
+   `delete-your-data`: the app's Delete your data links open
    https://esoteria.ai/privacy#delete-your-data. Google's Workspace data policy says the Limited Use
-   statement can't sit only in a privacy policy, so also link it from the esoteria.ai homepage, for
-   example a "Google user data" link to `/privacy#google-user-data`.
+   statement can't sit only in a privacy policy, so keep the homepage "Google user data" link to
+   `/privacy#google-user-data` (already live on esoteria.ai).
 3. **Check the homepage** (developer). https://esoteria.ai must be public, say what Atlas does, name
    the app exactly as the consent screen does ("Atlas"), and link the privacy policy. It can't be
    only a sign-in page.
 4. **Fill the Branding page** (developer). In Google Auth Platform › Branding:
    - App name: Atlas. It must match the homepage, the video and the app window.
-   - User support email: a monitored address on esoteria.ai. `CHECK:` pick it (support@ or
-     privacy@).
+   - User support email: support@esoteria.ai (monitored address on esoteria.ai).
    - App logo: the Atlas tile, a square PNG or JPG of exactly 120 by 120 pixels, under 1 MB. Google
      reviews the logo, and a logo also adds days to a review, so upload it now rather than later.
    - Application home page: https://esoteria.ai
    - Application privacy policy link: https://esoteria.ai/privacy
-   - Application terms of service link: https://esoteria.ai/terms. `CHECK:` that page exists; write
-     one if not.
+   - Application terms of service link: https://esoteria.ai/terms (live).
    - Authorized domains: esoteria.ai, and no others.
    - Developer contact information: the addresses Google writes to during review. Someone must
      answer within a few days.
