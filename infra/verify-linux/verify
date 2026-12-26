@@ -14,7 +14,7 @@
 #                                                             (the older name; `down` ends a run)
 #
 # Each checkout gets its own container, so verifiers in separate worktrees run side by side.
-# Packages install once per lockfile into shared volumes. The container's .verify, each run's
+# Packages install once per lockfile into shared volumes, and checkouts share desktop builds. The container's .verify, each run's
 # profile in it, is on its own disk (SQLite loses writes on the folder Docker shares with the Mac);
 # a run's evidence and logs land in the Mac's .verify/linux/<run>/. Paths are translated both ways,
 # so the paths printed here work on the Mac. No model key goes in: only the scripted fixtures run.
@@ -110,6 +110,8 @@ if [ "$1" = up ] && { ! running "$name" ||
     -v "$root/.verify/linux:/verify-shared" \
     -v "atlas-verify-node-$arch-$(hash desktop/bun.lock scripts/install-bun.mjs):/repo/desktop/node_modules" \
     -v "atlas-verify-python-$arch-$(hash uv.lock):/opt/python-env" \
+    -v "atlas-verify-builds-$arch:/verify-builds" \
+    -e ATLAS_VERIFY_BUILDS=/verify-builds \
     -e UV_PROJECT_ENVIRONMENT=/opt/python-env/venv \
     -e UV_NO_SYNC=1 \
     -e ATLAS_VERIFY_IDLE_MINUTES="$idle" \
