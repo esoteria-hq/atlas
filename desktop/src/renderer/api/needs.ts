@@ -44,6 +44,9 @@ export type Need =
       key: string;
       kind: NeedKind;
       when: NeedWhen;
+      /** Atlas's work waits on this and carries on once the user acts. Every such need is under Now;
+       * not all of Now is: a draft due soon and urgent news of finished work stop nothing. */
+      stops: boolean;
       at: number;
       from: "approval";
       part: CardPart;
@@ -64,6 +67,7 @@ export type Need =
       key: string;
       kind: NeedKind;
       when: NeedWhen;
+      stops: boolean;
       at: number;
       from: "work";
       work: ExecutionCard;
@@ -75,19 +79,35 @@ export type Need =
 
 export const WHENS: readonly NeedWhen[] = ["now", "today", "whenever"];
 
-/** Each group's words on the page: its name and what puts a thing in it. */
-export const WHEN_WORDS: Record<NeedWhen, { label: string; why: string }> = {
-  now: { label: "Now", why: "Atlas is stopped" },
+/** Each group's words on the page: its name and what puts a thing in it (`whenWords`). */
+const WHEN_WORDS: Record<NeedWhen, { label: string; why: string }> = {
+  now: { label: "Now", why: "can't wait" },
   today: { label: "Today", why: "ready for your yes" },
   whenever: { label: "Whenever", why: "no rush" },
 };
 
+/** A group's words: Now says Atlas is stopped only when everything in it stops Atlas. */
+export function whenWords(
+  when: NeedWhen,
+  group: readonly Need[],
+): { label: string; why: string; allStop: boolean } {
+  const own = group.filter((need) => !need.heldBy);
+  const allStop = own.length > 0 && own.every((need) => need.stops);
+  return { ...WHEN_WORDS[when], ...(allStop && { why: "Atlas is stopped" }), allStop };
+}
+
 /** What each kind needs, as a notice or a card's eyebrow says it. */
-export const KIND_WORDS: Record<NeedKind, string> = {
+const KIND_WORDS: Record<NeedKind, string> = {
   yes: "Needs your yes",
   answer: "Needs your answer",
   unblock: "Needs you to unblock",
 };
+
+/** Urgent news: finished work of Atlas's own that can't wait. It stops nothing and asks for no yes. */
+export const isNews = (need: Need): boolean => need.from === "work" && !need.stops;
+
+/** What a need asks for, in words. */
+export const kindWords = (need: Need): string => (isNews(need) ? "Urgent" : KIND_WORDS[need.kind]);
 
 function moreUrgent(a: NeedWhen, b: NeedWhen): NeedWhen {
   return WHENS.indexOf(a) <= WHENS.indexOf(b) ? a : b;
@@ -146,17 +166,20 @@ function holderOf(
   return holders.length === 1 ? holders[0]?.key : undefined;
 }
 
-/** The two counts every place says, made here alone: `stops`, what stops Atlas (Now, not held), and
- * `all`, every thing that needs the user once (a held card is part of its blocker). */
-export function needCounts(items: readonly Need[]): { stops: number; all: number } {
+/** The counts every place says, made here alone: `stops`, what stops Atlas; `now`, everything under
+ * Now, which is those and what is only urgent; and `all`, every thing that needs the user once (a
+ * held card is part of its blocker). */
+export function needCounts(items: readonly Need[]): { stops: number; now: number; all: number } {
   let stops = 0;
+  let now = 0;
   let all = 0;
   for (const need of items) {
     if (need.heldBy || need.leaving) continue;
     all += 1;
-    if (need.when === "now") stops += 1;
+    if (need.when === "now") now += 1;
+    if (need.stops) stops += 1;
   }
-  return { stops, all };
+  return { stops, now, all };
 }
 
 /** The connections whose loss has its own card in the list, which no other place says again. */
@@ -205,6 +228,7 @@ export function needsOf({
       ...(cards.length
         ? workKind(cards, work.urgency)
         : { kind: "unblock" as const, when: "now" as const }),
+      stops: cards.length > 0,
       at: work.scheduled_at,
       from: "work",
       work,
@@ -217,6 +241,7 @@ export function needsOf({
       key: `card:${part.card.id}`,
       kind: "unblock",
       when: "now",
+      stops: true,
       at: part.card.proposed_at,
       from: "approval",
       part,
@@ -252,14 +277,14 @@ export function needsOf({
         : undefined;
       return moreUrgent(best, ownerWhen ? moreUrgent(cardWhen, ownerWhen) : cardWhen);
     }, "whenever");
+    const stops = members.some(
+      (each) => !!each.card.execution_id && parked.has(each.card.execution_id),
+    );
     items.push({
       key: `card:${part.card.id}`,
       kind: "yes",
-      when:
-        blockerWhen ||
-        (members.some((each) => each.card.execution_id && parked.has(each.card.execution_id))
-          ? "now"
-          : memberWhen),
+      when: blockerWhen || (stops ? "now" : memberWhen),
+      stops,
       at: part.card.proposed_at,
       from: "approval",
       part,

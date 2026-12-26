@@ -49,6 +49,7 @@ export const cardNeed = (
   key: `card:${c.id}`,
   kind: "yes",
   when,
+  stops: when === "now",
   at: c.proposed_at,
   from: "approval",
   part: waitingPart(c),
@@ -72,7 +73,15 @@ export function workNeed(
     task: { id: `task-${id}`, session_id: `work-${id}` },
     ...extra,
   } as unknown as ExecutionCard;
-  return { key: `work:${id}`, kind: "unblock", when: "now", at: 0, from: "work", work };
+  return {
+    key: `work:${id}`,
+    kind: "unblock",
+    when: "now",
+    stops: true,
+    at: 0,
+    from: "work",
+    work,
+  };
 }
 
 export const act = (id: string, extra: Partial<TrailEntry> = {}): TrailEntry => ({

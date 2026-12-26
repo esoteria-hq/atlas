@@ -92,7 +92,7 @@ export function HomeOutput() {
   const unseen = useHomeResults();
   const todays = useTodayRecords();
   const needs = useNeeds();
-  const holding = !needs.bothListsRead || needCounts(needs.items).stops > 0;
+  const holding = !needs.bothListsRead || needCounts(needs.items).now > 0;
   const low = useShorterThan(760);
   const lowest = useShorterThan(640);
   const leaving = leavingFinding(useStore($whyDismissed));

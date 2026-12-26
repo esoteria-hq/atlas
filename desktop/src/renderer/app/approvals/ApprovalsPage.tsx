@@ -99,7 +99,7 @@ export function ApprovalsPage() {
       }
       about={
         t1 === "b" || !bothListsRead ? undefined : (
-          <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
+          <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).now > 0} />
         )
       }
     >

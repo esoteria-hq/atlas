@@ -279,7 +279,7 @@ function ChatInvite() {
   const dayId = useId();
   const tryId = useId();
   const stops = items
-    .filter((need) => need.when === "now" && !need.heldBy)
+    .filter((need) => need.stops && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
   // With the model off, what it wrote gives way to the lines by rule, as Home's door line does.
   const { starters, outOfDate } = useStarters();
@@ -393,7 +393,7 @@ export function DirectNewChatFrame({
   const modelOff = useModelOff();
   const shown = !centered || modelOff ? NO_STARTERS : starters;
   const stops = items
-    .filter((need) => need.when === "now" && !need.heldBy)
+    .filter((need) => need.stops && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
   const { fromDay } = chatStarters(shown, { next: nextToCome(today.left, now), stops });
   const dayCards: DirectRecommendation[] =

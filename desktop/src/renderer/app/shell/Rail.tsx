@@ -21,7 +21,7 @@ import { cn } from "../../lib/utils";
 import { blockedConnections, needCounts, useNeeds } from "../../api/needs";
 import { useNavigator } from "../../store/nav";
 import { $unreadConversationCount } from "../../store/sync-state";
-import { lostIds } from "../connectors/connector-words";
+import { lostIds, needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
 import { useRailSeen } from "../session/use-rail-seen";
@@ -42,6 +42,16 @@ export const SHORT_OPEN_ROWS = "[@media(max-height:760px)]:gap-0";
 
 const LIT_ROW = '[aria-current="page"], [data-rail-here]';
 export type RailMode = "chat" | "code";
+
+/** The rail's count of what is under Now, saying how much of it stops Atlas. */
+const nowSaid = ({ stops, now, waiting }: { stops: number; now: number; waiting: number }) =>
+  [
+    now > stops ? `${needYou(now)} now` : null,
+    stops ? `${stops} stopping Atlas` : null,
+    `${waiting} in all`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
 export function Rail({
   navRef,
@@ -72,7 +82,11 @@ export function Rail({
   const lost = lostIds(useLostConnectors(), useCustomMcp().data?.connections ?? []);
   const blocked = blockedConnections(items);
   const lostOnNeeds = lost.filter((id) => blocked.has(id)).length;
-  const { stops: now, all: waiting } = bothListsRead ? needCounts(items) : { stops: 0, all: 0 };
+  const {
+    stops,
+    now,
+    all: waiting,
+  } = bothListsRead ? needCounts(items) : { stops: 0, now: 0, all: 0 };
   const unreadConversations = useStore($unreadConversationCount);
   const dockCount = now + unreadConversations;
   useEffect(() => {
@@ -85,7 +99,7 @@ export function Rail({
   };
   const badges: Partial<Record<Destination["section"], Badge>> = {
     approvals: now
-      ? { tone: "ink", said: `${now} stopping Atlas, ${waiting} in all` }
+      ? { tone: "ink", said: nowSaid({ stops, now, waiting }) }
       : { tone: "grey", said: `${waiting}` },
   };
   const readAhead = useReadPageAhead();
