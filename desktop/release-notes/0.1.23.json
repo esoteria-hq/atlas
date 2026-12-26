@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Voice control on Mac",
+      "sentence": "Ask aloud to act on open Mac apps once enabled in Connectors, with approvals and live target checks."
+    },
+    {
+      "name": "Checked Mac dictation",
+      "sentence": "Dictate stays in the field you started in, offers Undo for inserted text, and asks before replacing selections."
+    },
+    {
+      "name": "Skill folders and history",
+      "sentence": "Edit files inside personal skills in Plugins, review saved change diffs in History, and roll back in one click."
+    },
+    {
+      "name": "Meeting write-up visuals",
+      "sentence": "Meeting write-ups capture shared charts, diagrams, and screens as inline or compact cards with a full-screen viewer."
+    },
+    {
+      "name": "Richer chats and catalog",
+      "sentence": "Use Read aloud on replies, wrap code blocks, preview GitHub links, and connect Google Search Console."
+    }
+  ],
+  "fixed": [
+    "Home updates now open directly in your main chat, and long multi-turn chats compact reliably without hitting size limits.",
+    "Auto Review now retries safely without false approval cards, and interrupted checkouts guard against charging you twice.",
+    "Code blocks in chats and file previews now keep accurate syntax colours even when your computer is busy.",
+    "Chats no longer leave connections open that blocked Forget everything with an engine-running error.",
+    "Dismissing initial discovery cards clears the Home notice right away, and the sidebar shortcut displays accurately."
+  ],
+  "more_fixes": 0
+}
