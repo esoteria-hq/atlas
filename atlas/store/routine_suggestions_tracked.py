@@ -9,8 +9,9 @@ import sqlite3
 from typing import cast
 from urllib.parse import urlparse
 
-from atlas.store import open_items, rolodex_pages
+from atlas.store import open_items
 from atlas.store.rolodex_page_index import IndexedPage
+from atlas.store.rolodex_people import Listing
 from atlas.store.routine_suggestion_found import Found, counted, listed, subjects_of, user_day
 
 # A competitor is a company whose Rolodex page carries one of these labels: the user's own word,
@@ -28,11 +29,11 @@ def _strings(value: object) -> list[str]:
     return [str(each) for each in cast(list[object], value)] if isinstance(value, list) else []
 
 
-def _competitor_sites() -> dict[str, IndexedPage]:
+def _competitor_sites(listing: Listing) -> dict[str, IndexedPage]:
     """The company page of each competitor, by each host of its site: the domains and website on
     its Rolodex page. A competitor with neither has no site to read."""
     sites: dict[str, IndexedPage] = {}
-    for page in rolodex_pages.listed("company"):
+    for page in listing.companies:
         if not {label.casefold() for label in _strings(page.top.get("labels"))} & (
             _COMPETITOR_LABELS
         ):
@@ -70,10 +71,12 @@ def _watched_now(database: sqlite3.Connection) -> list[str]:
     ]
 
 
-def weekly_competitor_brief(database: sqlite3.Connection, now: float) -> Found | None:
+def weekly_competitor_brief(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
     """The competitors (companies the user labelled so in the Rolodex) with a site that no page a
     routine of the user's watches is on, by name: a weekly brief would read them."""
-    sites = _competitor_sites()
+    sites = _competitor_sites(listing)
     watched = {
         company.path
         for url in _watched_now(database)
@@ -99,7 +102,7 @@ def _late(deadline: float, today: datetime.date) -> str:
     return "due today" if days <= 0 else "a day late" if days == 1 else f"{days} days late"
 
 
-def overdue_tasks(database: sqlite3.Connection, now: float) -> Found | None:
+def overdue_tasks(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
     """The Open items past their deadline whose tracking the user hasn't stopped, once there are
     `_OVERDUE_AT_LEAST`, the most overdue first."""
     overdue = sorted(

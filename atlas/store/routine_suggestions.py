@@ -14,7 +14,6 @@ from typing import Any, cast
 from atlas.apps_crm import CRM_APPS
 from atlas.config import FINANCE_SWITCHES, finance_switched_on
 from atlas.store import (
-    rolodex_pages,
     routine_suggestions_calendar,
     routine_suggestions_tracked,
     routines,
@@ -25,7 +24,7 @@ from atlas.store.db import transaction
 from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.rolodex_people import (
     Deal,
-    deals,
+    Listing,
     last_in_touch,
     people_on,
 )
@@ -34,7 +33,6 @@ from atlas.store.routine_suggestion_found import (
     Found,
     Subject,
     counted,
-    largest,
     listed,
     named_at_work,
     people_worth,
@@ -107,11 +105,10 @@ def _working_with(page: IndexedPage, relationships: frozenset[str | None] = _AT_
     )
 
 
-def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
-    people = rolodex_pages.listed("person")
+def _deals_gone_cold(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
     quiet: list[tuple[Deal, IndexedPage, int]] = []
-    for deal in deals():
-        touched = last_in_touch(deal, people) if deal.open else None
+    for deal in listing.deals:
+        touched = last_in_touch(deal, listing) if deal.open else None
         if touched is None:
             continue
         last, day = touched
@@ -122,7 +119,7 @@ def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
         return None
     ranked = sorted(quiet, key=lambda q: -q[2])
     subjects = subjects_of(who for _, who, _ in ranked)
-    figure = largest(worth.worth_of_deal(deal.key) for deal, _, _ in ranked)
+    figure = worth.largest_worth((deal for deal, _, _ in ranked), listing.deals)
     if len(ranked) == 1:
         deal, who, days = ranked[0]
         return Found(
@@ -141,8 +138,8 @@ def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
     )
 
 
-def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
-    people = [p for p in rolodex_pages.listed("person") if not p.top.get("left_out")]
+def _replies_i_owe(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
+    people = [p for p in listing.people if not p.top.get("left_out")]
     waiting = sorted(
         (
             (days, p)
@@ -186,17 +183,19 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     sentence = ", and ".join(parts)
     owed_to = [*(p for _, p in waiting), *(p for p, _ in promisers)]
     return Found(
-        sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), people_worth(owed_to)
+        sentence[0].upper() + sentence[1:] + ".",
+        subjects_of(owed_to),
+        people_worth(owed_to, listing),
     )
 
 
-def _customer_check_ins(database: sqlite3.Connection, now: float) -> Found | None:
+def _customer_check_ins(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
     """The user's clients last in touch `_CHECK_IN_DAYS` or more ago, longest quiet first, and
     the largest open deal any of them is on."""
     quiet = sorted(
         (
             (days, p)
-            for p in rolodex_pages.listed("person")
+            for p in listing.people
             if _working_with(p, frozenset({"client"}))
             and (days := _days_since(p, now)) is not None
             and days >= _CHECK_IN_DAYS
@@ -212,7 +211,7 @@ def _customer_check_ins(database: sqlite3.Connection, now: float) -> Found | Non
             f"You haven't been in touch with {named_at_work(first)}, a client, for"
             f" {counted(days, 'day', 'days')}.",
             subjects_of(clients),
-            people_worth(clients),
+            people_worth(clients, listing),
         )
     named = [f"{named_at_work(p)} ({days} days)" for days, p in quiet[:2]]
     more = len(quiet) - len(named)
@@ -221,7 +220,7 @@ def _customer_check_ins(database: sqlite3.Connection, now: float) -> Found | Non
         + listed([*named, *([counted(more, "more", "more")] if more else [])])
         + ".",
         subjects_of(clients),
-        people_worth(clients),
+        people_worth(clients, listing),
     )
 
 
@@ -237,11 +236,13 @@ def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str |
     return PROVIDER_NAMES.get(found.provider, found.provider) if found else None
 
 
-def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | None:
+def _weekly_pipeline_read(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
     crm = _connected(database, CRMS)
     if crm is None:
         return None
-    open_deals = sum(1 for deal in deals() if deal.open)
+    open_deals = sum(1 for deal in listing.deals if deal.open)
     if not open_deals:
         return None
     held = counted(open_deals, "open deal", "open deals")
@@ -254,18 +255,20 @@ def _named_some(companies: list[IndexedPage]) -> str:
     return listed([*names, *([counted(more, "more", "more")] if more > 0 else [])])
 
 
-def _companies_with(relationships: frozenset[str]) -> list[IndexedPage]:
-    with_deals = {deal.company for deal in deals() if deal.open}
+def _companies_with(relationships: frozenset[str], listing: Listing) -> list[IndexedPage]:
+    with_deals = {deal.company for deal in listing.deals if deal.open}
     return [
         c
-        for c in rolodex_pages.listed("company")
+        for c in listing.companies
         if c.path in with_deals or c.top.get("relationship") in relationships
     ]
 
 
-def _overnight_prospecting(database: sqlite3.Connection, now: float) -> Found | None:
+def _overnight_prospecting(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
     mail = _connected(database, _MAIL)
-    customers = _companies_with(frozenset({"client"}))
+    customers = _companies_with(frozenset({"client"}), listing)
     if mail is None or not customers:
         return None
     return Found(
@@ -275,8 +278,8 @@ def _overnight_prospecting(database: sqlite3.Connection, now: float) -> Found | 
     )
 
 
-def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
-    accounts = _companies_with(frozenset({"client"}))
+def _account_news(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
+    accounts = _companies_with(frozenset({"client"}), listing)
     if not accounts:
         return None
     return Found(
@@ -284,8 +287,10 @@ def _account_news(database: sqlite3.Connection, now: float) -> Found | None:
     )
 
 
-def _companies_to_contact(database: sqlite3.Connection, now: float) -> Found | None:
-    companies = _companies_with(frozenset({"client", "prospect"}))
+def _companies_to_contact(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
+    companies = _companies_with(frozenset({"client", "prospect"}), listing)
     if not companies:
         return None
     return Found(
@@ -302,19 +307,19 @@ def _day_words(day: datetime.date) -> str:
     return f"{day.day} {day:%B}"
 
 
-def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | None:
+def _renewals_closing_soon(
+    database: sqlite3.Connection, now: float, listing: Listing
+) -> Found | None:
     """Open Save deals (a renewal, retention, or a deal with a customer won before) whose close
     date is today or up to `CLOSING_DAYS` ahead, soonest first, with their people and the largest
     one's worth."""
     today = user_day(now)
-    every = deals()
-    people = rolodex_pages.listed("person")
     closing = sorted(
         (
             (days, deal)
-            for deal in every
+            for deal in listing.deals
             if deal.open
-            and worth.book_of_deal(deal, every) == "save"
+            and worth.book_of_deal(deal, listing.deals) == "save"
             and (days := _closes_in(deal, today)) is not None
             and 0 <= days <= CLOSING_DAYS
         ),
@@ -322,8 +327,8 @@ def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | 
     )
     if not closing:
         return None
-    subjects = subjects_of(p for _, deal in closing for p in people_on(deal, people))
-    figure = largest(worth.worth_of_deal(deal.key) for _, deal in closing)
+    subjects = subjects_of(p for _, deal in closing for p in people_on(deal, listing))
+    figure = worth.largest_worth((deal for _, deal in closing), listing.deals)
     if len(closing) == 1:
         days, deal = closing[0]
         close = today + datetime.timedelta(days=days)
@@ -349,7 +354,7 @@ def _routines_text(database: sqlite3.Connection) -> list[str]:
     return [f"{name}\n{instruction}" for name, instruction in rows]
 
 
-def _weekly_money_read(database: sqlite3.Connection, now: float) -> Found | None:
+def _weekly_money_read(database: sqlite3.Connection, now: float, listing: Listing) -> Found | None:
     texts = _routines_text(database)
     unread = [
         name
@@ -680,12 +685,13 @@ def suggestions(
         )
     }
     found: list[Suggestion] = []
+    listing = Listing()
     for each in CATALOGUE:
         if area is not None and each.area != area:
             continue
         if each.id in dismissed or held(database, each):
             continue
-        if what := each.check(database, now):
+        if what := each.check(database, now, listing):
             found.append(Suggestion(each, what.evidence, what.subjects, what.figure))
     return found
 

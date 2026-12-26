@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from atlas.config import rep_timezone
 from atlas.store import rolodex_pages, worth
 from atlas.store.rolodex_page_index import IndexedPage
+from atlas.store.rolodex_people import Listing
 from atlas.store.worth import Worth
 
 # The most Rolodex pages a suggestion names: the tile draws two faces, the card three names.
@@ -35,7 +36,7 @@ class Found:
     figure: Worth | None = None
 
 
-type Check = Callable[[sqlite3.Connection, float], Found | None]
+type Check = Callable[[sqlite3.Connection, float, Listing], Found | None]
 
 
 def subjects_of(pages: Iterable[IndexedPage]) -> tuple[Subject, ...]:
@@ -49,19 +50,9 @@ def subjects_of(pages: Iterable[IndexedPage]) -> tuple[Subject, ...]:
     return tuple(found)
 
 
-def largest(worths: Iterable[Worth | None]) -> Worth | None:
-    """The largest of `worths`, compared within one currency only: the user's main one (USD) when
-    any is in it, else the first's."""
-    priced = [each for each in worths if each is not None]
-    if not priced:
-        return None
-    currency = "USD" if any(each.currency == "USD" for each in priced) else priced[0].currency
-    return max((each for each in priced if each.currency == currency), key=lambda w: w.amount_cents)
-
-
-def people_worth(pages: Iterable[IndexedPage]) -> Worth | None:
+def people_worth(pages: Iterable[IndexedPage], listing: Listing) -> Worth | None:
     """The largest open deal any of `pages`' people is on, with an amount; None when none is."""
-    return worth.worth_of_people([page.path for page in pages])
+    return worth.worth_of_people([page.path for page in pages], listing=listing)
 
 
 def named_at_work(page: IndexedPage) -> str:

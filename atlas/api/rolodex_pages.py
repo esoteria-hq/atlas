@@ -73,7 +73,7 @@ from atlas.store.rolodex_deal_pages import entry_named
 from atlas.store.rolodex_overview import Overview
 from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.rolodex_pages import Commit, Refused
-from atlas.store.rolodex_people import Deal
+from atlas.store.rolodex_people import Deal, Listing
 from atlas.store.rolodex_sections import sections
 from atlas.store.rolodex_top_block import (
     SHOWN_KINDS,
@@ -240,7 +240,7 @@ def _listing_at(folder: str, head: str | None, today: date) -> _Listing:
     every = [page for page in pages.listed() if page.kind in SHOWN_KINDS]
     names = {page.path: page.name for page in every}
     entries = _deal_entries(every, every, names)
-    deals = _open_deals(every, [page for page in every if page.kind == "person"])
+    deals = _open_deals(every, Listing(every))
     return _Listing(
         head=head,
         every=every,
@@ -392,8 +392,9 @@ async def _page(connection: RpcConnection, params: RolodexPageParams) -> Rolodex
         shown = as_you(body, on_a_page=True)
         folded = sections(shown, cast("Kind", indexed.kind))
         overview = rolodex_overviews.fresh(page.text, top)
-        entries = _deal_entries([indexed], pages.listed("company"), names)
-        deal = _open_deals([indexed], pages.listed("person")).get(path)
+        listing = Listing(every)
+        entries = _deal_entries([indexed], every, names)
+        deal = _open_deals([indexed], listing).get(path)
     if overview is None:
         rolodex_overviews.ask(connection, path)
     today = _users_day(connection)
@@ -411,7 +412,7 @@ async def _page(connection: RpcConnection, params: RolodexPageParams) -> Rolodex
             handles=list(page.top.handles) if page.top else [],
             website=_text(top.get("website")) if indexed.kind == "company" else None,
             domains=_texts(top.get("domains")) if indexed.kind == "company" else [],
-            people=_people_of(indexed),
+            people=_people_of(indexed, listing),
             companies=[PageLink(path=p, name=names.get(p)) for p in _companies_of(indexed)],
             owes=owes,
             deals=[_deal(deal, names) for deal in _items(top, "deals")],
@@ -444,11 +445,11 @@ def _texts(value: object) -> list[str]:
     return [str(each) for each in cast("list[object]", value)] if isinstance(value, list) else []
 
 
-def _people_of(page: IndexedPage) -> list[PagePerson]:
+def _people_of(page: IndexedPage, listing: Listing) -> list[PagePerson]:
     if page.kind == "person":
         return []
     if page.kind == "company":
-        people = rolodex_people.company_people(page)
+        people = rolodex_people.company_people(page, listing)
     else:
         listed = pages.indexed_at(_paths(page.top.get("people")))
         people = sorted(listed.values(), key=_name_key)
@@ -488,9 +489,9 @@ def _deal_entries(
     return found
 
 
-def _open_deal(deal: Deal, people: list[IndexedPage]) -> OpenDeal:
+def _open_deal(deal: Deal, listing: Listing) -> OpenDeal:
     """`deal` as a row carries it, last in touch by `rolodex_people.last_in_touch`."""
-    touched = rolodex_people.last_in_touch(deal, people)
+    touched = rolodex_people.last_in_touch(deal, listing)
     return OpenDeal(
         name=deal.name,
         amount=deal.amount or 0,
@@ -563,14 +564,14 @@ async def _undo(connection: RpcConnection, params: RolodexUndoParams) -> Rolodex
     return RolodexUndoResult(change=_change(commit))
 
 
-def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str, OpenDeal]:
+def _open_deals(rows: list[IndexedPage], listing: Listing) -> dict[str, OpenDeal]:
     """The open deal with an amount each of `rows` carries: a person's largest (one naming them,
     else their company's), a deal page's own (the entry linking it). Each is last in touch by
-    `rolodex_people.last_in_touch` over `people`, every person page."""
+    `rolodex_people.last_in_touch`."""
     naming: dict[str, list[Deal]] = defaultdict(list)
     at_company: dict[str, list[Deal]] = defaultdict(list)
     linked: dict[str, Deal] = {}
-    for deal in rolodex_people.deals():
+    for deal in listing.deals:
         if not (deal.open and deal.amount and deal.currency):
             continue
         for person in deal.people:
@@ -578,7 +579,6 @@ def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str,
         at_company[deal.company].append(deal)
         if deal.page:
             linked[deal.page] = deal
-    # Each deal once, however many rows carry it: its last touch reads every person page.
     made: dict[str, OpenDeal] = {}
     found: dict[str, OpenDeal] = {}
     for page in rows:
@@ -593,7 +593,7 @@ def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str,
         if theirs:
             best = max(theirs, key=lambda d: d.amount or 0)
             if best.key not in made:
-                made[best.key] = _open_deal(best, people)
+                made[best.key] = _open_deal(best, listing)
             found[page.path] = made[best.key]
     return found
 
