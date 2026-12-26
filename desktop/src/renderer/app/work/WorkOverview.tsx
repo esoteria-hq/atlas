@@ -244,7 +244,6 @@ function NeedsAcross({ waiting }: { waiting: readonly { area: Area; need: Need }
         <HomeRows>
           {shown.map(({ area, need }) => {
             const { title, line } = needWords(need);
-            const stopped = need.when === "now";
             const said = inArea(area, line);
             const card = need.from === "approval" ? need.part.card : null;
             return (
@@ -255,7 +254,7 @@ function NeedsAcross({ waiting }: { waiting: readonly { area: Area; need: Need }
                 title={title}
                 line={said}
                 label={title}
-                description={stopped ? `${said}, Atlas is stopped on this` : said}
+                description={need.stops ? `${said}, Atlas is stopped on this` : said}
                 onOpen={() => open(need)}
                 listKey={`work:${need.key}`}
               />

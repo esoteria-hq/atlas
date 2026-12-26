@@ -1,24 +1,24 @@
 // Needs you's groups as one long list, drawn only where the user looks.
 import type { ReactNode } from "react";
-import { type Need, needCounts, type NeedWhen, WHEN_WORDS, WHENS } from "../../api/needs";
+import { type Need, needCounts, type NeedWhen, whenWords, WHENS } from "../../api/needs";
 import { ListItem, LongList, SheetSlice } from "../../components/long-list";
 import { cn } from "../../lib/utils";
 
-export function GroupHead({ when, count }: { when: NeedWhen; count: number }) {
-  const words = WHEN_WORDS[when];
+export function GroupHead({ when, group }: { when: NeedWhen; group: readonly Need[] }) {
+  const words = whenWords(when, group);
   return (
     <h2 className="sticky top-0 z-[2] m-0 flex items-baseline gap-2 bg-paper-2 py-2 text-body font-medium text-ink">
       <span>{words.label}</span>
       <span className="font-normal text-ink-3">
         {words.why ? `${words.why} · ` : ""}
-        <span>{count}</span>
+        <span>{needCounts(group).all}</span>
       </span>
     </h2>
   );
 }
 
 type Part =
-  | { kind: "head"; key: string; when: NeedWhen; count: number }
+  | { kind: "head"; key: string; when: NeedWhen; group: readonly Need[] }
   | { kind: "open"; key: string; need: Need; last: boolean }
   | { kind: "line"; key: string; need: Need; top: boolean; bottom: boolean; last: boolean };
 
@@ -28,7 +28,7 @@ function partsOf(items: readonly Need[], open: Need | undefined): Part[] {
   );
   return groups.flatMap((group, g) => {
     const when = group[0]?.when ?? "now";
-    const head: Part = { kind: "head", key: `when:${when}`, when, count: needCounts(group).all };
+    const head: Part = { kind: "head", key: `when:${when}`, when, group };
     const rest = group.map((need, i): Part => {
       const last = g < groups.length - 1 && i === group.length - 1;
       if (need === open) return { kind: "open", key: need.key, need, last };
@@ -63,7 +63,7 @@ export function NeedsLong({
   inView: string | null;
 }) {
   const draw = (part: Part) => {
-    if (part.kind === "head") return <GroupHead when={part.when} count={part.count} />;
+    if (part.kind === "head") return <GroupHead when={part.when} group={part.group} />;
     if (part.kind === "open")
       return (
         <ul role="presentation" className={cn("m-0 list-none p-0 pt-3", part.last && "pb-8")}>

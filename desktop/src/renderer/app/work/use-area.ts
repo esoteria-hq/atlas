@@ -29,7 +29,7 @@ export const MOST_NEEDS = 2;
 
 export interface AreaView {
   needs: Need[];
-  /** What Atlas is stopped on here (Now, not held). */
+  /** What Atlas is stopped on here (`Need.stops`, not held). */
   stopped: Need[];
   ready: Need[];
   /** This area's acts on the Trail's first page, newest first. */
@@ -63,8 +63,8 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
   const mine = reads.connectors.filter((c) => areaOfConnector(c) === id);
   return {
     needs,
-    stopped: needs.filter((need) => need.when === "now"),
-    ready: needs.filter((need) => need.kind === "yes" && need.when !== "now"),
+    stopped: needs.filter((need) => need.stops),
+    ready: needs.filter((need) => need.kind === "yes" && !need.stops),
     acts,
     actsThisWeek: acts.filter((record) => record.at && Date.parse(record.at) >= since).length,
     suggestions: reads.suggestions.filter((s) => areaOfSuggestion(s) === id),

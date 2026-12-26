@@ -72,13 +72,13 @@ export function HomeScreen() {
     : quiet && discovery?.state === "investigating"
       ? "looking"
       : null;
-  const stopped = needCounts(items).stops > 0;
+  const pressing = needCounts(items).now > 0;
   const modelOff = useModelOff();
   const [openFirst, setOpenFirst] = useState<(() => void) | null>(null);
   const onShut = (open: (() => void) | null) => setOpenFirst(() => open);
   const invitation: HomeInvitation = firstRun
     ? "none"
-    : stopped
+    : pressing
       ? openFirst
         ? "show-me"
         : "card"

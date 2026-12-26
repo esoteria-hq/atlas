@@ -18,7 +18,11 @@ export function HomeNeeds({
   const short = useShortWindow();
   const escalated = shown
     .filter((need) => need.when === "now" && !need.heldBy)
-    .sort((a, b) => Number(b.kind === "unblock") - Number(a.kind === "unblock"));
+    .sort(
+      (a, b) =>
+        Number(b.stops) - Number(a.stops) ||
+        Number(b.kind === "unblock") - Number(a.kind === "unblock"),
+    );
   if (!escalated.length) return null;
   return (
     <HomeSection

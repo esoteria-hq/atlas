@@ -183,7 +183,7 @@
     {
       "id": "home",
       "title": "Home",
-      "about": "The first page: a greeting, what is holding Atlas's work up, what it found and what it did today.",
+      "about": "The first page: a greeting, what needs the user now, what it found and what it did today.",
       "link": "#atlas/home",
       "rows": [
         {

@@ -1,6 +1,6 @@
 // Needs you's line: Atlas is its subject.
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $openNeed, type Need } from "../../src/renderer/api/needs";
 import { NeedsLine, needsSentence } from "../../src/renderer/app/needs/NeedsLine";
 import { phrasesSaid } from "../../src/renderer/store/say";
@@ -10,7 +10,14 @@ import { FakeKeys } from "./fake-keys";
 import { $printedCardWords } from "../../src/renderer/components/card-frame";
 
 const need = (key: string, when: Need["when"]): Need =>
-  ({ key, when, from: "work", kind: "answer", work: {} }) as unknown as Need;
+  ({
+    key,
+    when,
+    stops: when === "now",
+    ...(when === "now"
+      ? { from: "work", kind: "answer", work: {} }
+      : { from: "approval", kind: "yes", part: { card: WAITING[0] } }),
+  }) as unknown as Need;
 const items = (stopped: number, ready: number): Need[] => [
   ...Array.from({ length: stopped }, (_, i) => need(`now-${i}`, "now")),
   ...Array.from({ length: ready }, (_, i) => need(`today-${i}`, "today")),
@@ -20,6 +27,7 @@ const said = (stopped: number, ready: number) => {
   return s && [s.head, s.more].filter(Boolean).join(" ");
 };
 
+beforeEach(() => vi.stubGlobal("atlas", { keys: new FakeKeys().bridge }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -108,7 +116,6 @@ describe("the line", () => {
           part: { card },
         }) as unknown as Need,
     );
-    vi.stubGlobal("atlas", { keys: new FakeKeys().bridge });
     render(<NeedsLine items={drafts} />);
     const hint = screen.getByText("“Show me the next one”").closest("div.hidden, div");
     expect(phrasesSaid("Show me the next one")).toHaveLength(1);
