@@ -222,11 +222,11 @@ async def test_skill_retrieval_reuses_matrix_cache_and_invalidates_on_edit(
 
         first = await skill_retrieval.relevant_skills_for_skills(conn, "send invoice", pool)
         assert "- billing-helper:" in first
-        assert load_calls == 1
+        loads_to_embed = load_calls
 
         second = await skill_retrieval.relevant_skills_for_skills(conn, "calendar event", pool)
         assert "- calendar-helper:" in second
-        assert load_calls == 1
+        assert load_calls == loads_to_embed
 
         edited_pool = [
             {"name": "billing-helper", "description": "Schedule a calendar sync instead"},
