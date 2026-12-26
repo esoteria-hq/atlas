@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 import httpx2
 import zstandard
 
+from atlas.harness.kept_connections import let_go_when_stale
+
 type Encoding = Literal["zstd", "gzip"]
 
 MIN_COMPRESS_BYTES = 1024
@@ -23,6 +25,12 @@ LLM_LIMITS = httpx2.Limits(
     max_connections=100,
     max_keepalive_connections=20,
     keepalive_expiry=KEEPALIVE_EXPIRY_SECONDS,
+)
+# A Responses API call keeps its connection for the next step of the same turn, not the next
+# message: less than the 5 s after which many model servers (uvicorn, Node, llama-server) close an
+# idle one, so a call isn't sent on one as it closes.
+RESPONSES_LIMITS = httpx2.Limits(
+    max_connections=100, max_keepalive_connections=20, keepalive_expiry=4.0
 )
 
 _OPENAI_HOST = "api.openai.com"
@@ -127,16 +135,17 @@ def llm_http_client(
     timeout: httpx2.Timeout,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> httpx2.AsyncClient:
-    """Persistent `httpx2.AsyncClient` for an LLM endpoint, with 60s keep-alive and outbound
-    request compression when supported by `base_url` on `wire`."""
+    """Persistent `httpx2.AsyncClient` for an LLM endpoint, with keep-alive and outbound request
+    compression when supported by `base_url` on `wire`."""
     encoding = encoding_for_url(base_url, wire=wire)
-    if encoding is None:
-        if transport is not None:
-            return httpx2.AsyncClient(transport=transport, timeout=timeout, follow_redirects=True)
-        return httpx2.AsyncClient(timeout=timeout, limits=LLM_LIMITS, follow_redirects=True)
-    inner = transport if transport is not None else httpx2.AsyncHTTPTransport(limits=LLM_LIMITS)
-    return httpx2.AsyncClient(
-        transport=CompressingTransport(inner, encoding=encoding),
-        timeout=timeout,
-        follow_redirects=True,
+    limits = RESPONSES_LIMITS if wire == "responses" else LLM_LIMITS
+    inner = transport
+    if encoding is not None:
+        inner = transport if transport is not None else httpx2.AsyncHTTPTransport(limits=limits)
+        transport = CompressingTransport(inner, encoding=encoding)
+    client = httpx2.AsyncClient(
+        transport=transport, timeout=timeout, limits=limits, follow_redirects=True
     )
+    if wire == "responses":
+        let_go_when_stale(client, inner)
+    return client

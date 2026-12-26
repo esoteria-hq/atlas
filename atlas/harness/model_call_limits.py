@@ -3,6 +3,8 @@ silent (before the model begins answering, after, and while it thinks without a 
 wait a refusing API asked for."""
 
 import asyncio
+import logging
+from collections import Counter
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -12,6 +14,7 @@ from typing import Literal, cast
 import httpx2
 import openai
 from openai.types.responses import (
+    ResponseCompletedEvent,
     ResponseOutputItemAddedEvent,
     ResponseOutputItemDoneEvent,
     ResponseReasoningItem,
@@ -20,6 +23,14 @@ from openai.types.responses import (
 )
 
 from atlas.config import ExecutionPolicy
+
+logger = logging.getLogger(__name__)
+
+# How long a finished answer waits for the end of its body, which comes with the answer or just
+# after it. A server that keeps it back this many times in a row isn't waited for again.
+READ_OUT_SECONDS = 0.1
+READ_OUT_TRIES = 5
+_kept_back: Counter[str] = Counter()
 
 FIRST_TOKEN = (ResponseTextDeltaEvent, ResponseOutputItemAddedEvent)
 
@@ -127,12 +138,29 @@ class _Heard(httpx2.AsyncByteStream):
 
     def __init__(self, stream: httpx2.AsyncByteStream, heard: Callable[[], None]) -> None:
         self._stream = stream
+        self._chunks = aiter(stream)
         self._heard = heard
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
-        async for chunk in self._stream:
+        async for chunk in self._chunks:
             self._heard()
             yield chunk
+
+    async def read_out(self, server: str) -> None:
+        """Read what follows a finished answer, unparsed: a connection closed before the end of
+        its response can't take the next call. Nothing here can change or fail the answer."""
+        if _kept_back[server] >= READ_OUT_TRIES:
+            return
+        try:
+            async with asyncio.timeout(READ_OUT_SECONDS):
+                async for _ in self._chunks:
+                    pass
+        except TimeoutError:
+            _kept_back[server] += 1
+        except Exception as error:  # noqa: BLE001 - the answer is already given
+            logger.debug("a finished answer's connection broke before its end: %s", error)
+        else:
+            del _kept_back[server]
 
     async def aclose(self) -> None:
         await self._stream.aclose()
@@ -150,9 +178,9 @@ async def watched(
     stays silent past `limits` after, or while it thinks quietly. Call it before reading
     `events`."""
     watch = _Watch(limits, begin_by)
-    response = events.response
+    response, body, event = events.response, None, None
     if isinstance(response.stream, httpx2.AsyncByteStream):
-        response.stream = _Heard(response.stream, watch.heard)
+        response.stream = body = _Heard(response.stream, watch.heard)
     try:
         while True:
             try:
@@ -169,7 +197,11 @@ async def watched(
                 on_event(watch.silence)
             yield event
     finally:
-        await close_stream(events)
+        try:
+            if body is not None and isinstance(event, ResponseCompletedEvent):
+                await body.read_out(response.url.netloc.decode())
+        finally:
+            await close_stream(events)
 
 
 async def close_stream(events: openai.AsyncStream[ResponseStreamEvent]) -> None:
