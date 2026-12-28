@@ -35,6 +35,9 @@ def build(
         if spec.mode == "convert":
             return converted
         source = converted
+        spec = spec.model_copy(
+            update={"source": {**(spec.source or {}), "name": "converted" + target}}
+        )
     if suffix in legacy:
         modern = legacy[suffix]
         content = build(spec.model_copy(update={"name": "modern" + modern}), source, root, pictures)
