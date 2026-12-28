@@ -59,6 +59,37 @@ function installClipboardMock() {
   return { write, writeText, writtenItems };
 }
 
+function installCanvasRasterMock() {
+  const fills: string[] = [];
+  const ctx = {
+    set fillStyle(color: string) {
+      fills.push(color);
+    },
+    fillRect: vi.fn(),
+    save: vi.fn(),
+    scale: vi.fn(),
+    drawImage: vi.fn(),
+    restore: vi.fn(),
+  } as unknown as CanvasRenderingContext2D;
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((cb) => {
+    cb(new Blob([new Uint8Array([...PNG_MAGIC, 0, 0, 0, 0])], { type: "image/png" }));
+  });
+  let seq = 0;
+  const createObjectURL = vi.fn(() => `blob:diagram-test-${++seq}`);
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+  class FakeImage {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(_value: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  vi.stubGlobal("Image", FakeImage);
+  return { fills, createObjectURL, revokeObjectURL };
+}
+
 function mermaidFence(source: string): string {
   return `\`\`\`mermaid\n${source}\n\`\`\``;
 }
@@ -190,6 +221,7 @@ describe("Markdown Mermaid rendering", () => {
   });
 
   it("copies PNG image via header button and right-click menu and saves PNG via Electron Downloads", async () => {
+    installCanvasRasterMock();
     const { write, writtenItems } = installClipboardMock();
     const saveToDownloads = vi.fn().mockResolvedValue("/Users/test/Downloads/diagram.png");
     Object.defineProperty(window, "atlas", {
@@ -271,6 +303,7 @@ describe("Markdown Mermaid rendering", () => {
 
 describe("svg-to-png utilities", () => {
   it("encodes valid PNG bytes in both light and dark themes and supports browser download fallback", async () => {
+    const { fills, createObjectURL, revokeObjectURL } = installCanvasRasterMock();
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 200 100");
     document.body.appendChild(svg);
@@ -282,22 +315,22 @@ describe("svg-to-png utilities", () => {
     setTheme("dark");
     const darkBytes = await svgToPngBytes(svg);
     expect(Array.from(darkBytes.slice(0, 8))).toEqual(PNG_MAGIC);
+    expect(fills).toEqual(["#ffffff", "#121117"]);
 
     Object.defineProperty(window, "atlas", {
       value: undefined,
       configurable: true,
       writable: true,
     });
-    const createObjectURL = vi.fn().mockReturnValue("blob:diagram-test");
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const urlsBeforeDownload = createObjectURL.mock.calls.length;
 
     const downloaded = await downloadSvgAsPng(svg, "architecture.png");
     expect(downloaded).toBe(true);
-    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(createObjectURL.mock.calls.length).toBe(urlsBeforeDownload + 2);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:diagram-test");
+    const downloadUrl = createObjectURL.mock.results.at(-1)?.value as string;
+    expect(revokeObjectURL).toHaveBeenCalledWith(downloadUrl);
 
     const { write } = installClipboardMock();
     expect(await copySvgAsPng(svg)).toBe(true);
