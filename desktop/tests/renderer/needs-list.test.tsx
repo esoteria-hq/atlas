@@ -174,6 +174,8 @@ it("collapsed-row Try again surfaces a failure toast and keeps the row when task
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Morning brief" })).toBeNull());
 
+  engine.handlers["task.continue"] = (_params, { refuse }) =>
+    refuse({ code: -32000, message: "Resume the routine first." });
   engine.handlers["execution.list"] = (_params, { refuse }) =>
     refuse({ code: -32000, message: "offline" });
 
