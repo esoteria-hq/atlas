@@ -551,3 +551,27 @@ def test_deleting_a_model_frees_its_file_and_leaves_the_others(assets: dict[str,
         assert models.state(DIARIZER) == "installed"
 
     asyncio.run(exercise())
+
+
+def test_cancelling_or_deleting_immediately_after_start_does_not_wedge_download(
+    assets: dict[str, bytes],
+) -> None:
+    def request(query: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=assets[Path(query.url.path).name])
+
+    async def exercise() -> None:
+        models = local_models.LocalModels()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            models.start(PARAKEET, http=client)
+            await models.cancel(PARAKEET)
+            assert models.state(PARAKEET) == "missing"
+
+            models.start(PARAKEET, http=client)
+            await models.delete(PARAKEET)
+            assert models.state(PARAKEET) == "missing"
+
+            models.start(PARAKEET, http=client)
+            await asyncio.wait_for(models.downloaded(PARAKEET), HANG_GUARD)
+            assert models.state(PARAKEET) == "installed"
+
+    asyncio.run(exercise())
