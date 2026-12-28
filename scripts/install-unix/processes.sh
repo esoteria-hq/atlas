@@ -72,6 +72,16 @@ start() {
   setsid "$python" -I "$here/log-writer" "$here/logs/$1.log" "$here/services/$1" \
     </dev/null >>"$here/logs/$1.log" 2>&1 &
   echo "$!" >"$here/run/$1.pid"
+  until leads_or_ended "$!"; do sleep 0.1; done
+}
+
+# Whether process $1 leads a group of its own yet, or has ended. Until setsid gives it one, stop
+# has no group to signal and would leave it running.
+leads_or_ended() {
+  read -r line 2>/dev/null <"/proc/$1/stat" || return 0
+  pid=$1
+  set -- ${line##*")"}
+  [ "$3" = "$pid" ] || [ "$1" = Z ]
 }
 
 # Whether a process of group $1 still runs. A zombie doesn't: where the first process never reaps
