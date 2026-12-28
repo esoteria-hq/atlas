@@ -471,3 +471,83 @@ def test_a_created_contact_that_cannot_be_linked_is_reconciled_not_created_again
     )
     assert recovered["incomplete"] is False, recovered
     assert len([r for r in fake_hubspot.writes if r.url.path.endswith("/contacts")]) == 1
+
+
+def test_contact_creation_authority_change_marks_receipt_uncertain(
+    campaign_mailbox: tuple[str, str],
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_google: FakeGoogle,
+    fake_hubspot: FakeHubSpot,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+    from typing import Any
+
+    from atlas import authority
+    from atlas.tools import campaign_crm_contacts
+
+    campaign_id, person_id = campaign_mailbox
+    configure(rpc, fake_openai, fake_google, fake_hubspot, clock, campaign_id)
+    sent = requested(
+        fake_openai,
+        rpc,
+        "SendCampaignMessage",
+        {
+            "campaign_id": campaign_id,
+            "expected_revision": 2,
+            "person_id": person_id,
+            "sequence_step_id": "intro",
+        },
+    )
+    assert sent["status"] == "completed"
+    checked = requested(fake_openai, rpc, "CheckCampaignMailbox", {"campaign_id": campaign_id})
+    thread = next(event["thread_id"] for event in checked["events"] if event["kind"] == "sent")
+    fake_google.mailbox("rep@acme.com").add(
+        Mail(
+            thread_id=thread,
+            sender="Bob Buyer <bob@acme.com>",
+            to="rep@acme.com",
+            subject="Re: Hello",
+            text="Interested",
+            received=2_000_000_000_000,
+        )
+    )
+
+    real_create = campaign_crm_contacts.crm_contacts.create
+
+    async def bump_then_create(reach: Any, fields: Any) -> Any:
+        with closing(connect()) as database:
+            database.execute(
+                "INSERT INTO campaign_revisions"
+                "(campaign_id, revision, plan_json, skills_json, direction_json,"
+                " task_id, created_at) "
+                "SELECT campaign_id, revision + 1, plan_json, skills_json, direction_json,"
+                " task_id, created_at "
+                "FROM campaign_revisions WHERE campaign_id = ? "
+                "ORDER BY revision DESC LIMIT 1",
+                (campaign_id,),
+            )
+            database.execute(
+                "UPDATE campaigns SET revision = revision + 1 WHERE id = ?",
+                (campaign_id,),
+            )
+            database.commit()
+        authority.check_research()
+        return await real_create(reach, fields)
+
+    monkeypatch.setattr(campaign_crm_contacts.crm_contacts, "create", bump_then_create)
+    failed = requested(fake_openai, rpc, "CheckCampaignMailbox", {"campaign_id": campaign_id})
+    assert failed["crm_sync"]["incomplete"] is True
+
+    with closing(connect()) as database:
+        row = database.execute(
+            "SELECT o.status, o.result_json FROM campaign_operations o "
+            "JOIN campaign_crm_contacts c ON c.operation_id = o.id "
+            "WHERE c.email = 'bob@acme.com'"
+        ).fetchone()
+    assert row is not None
+    status, result_json = row
+    assert status == "uncertain", (status, result_json)
+    assert json.loads(result_json)["uncertain"] is True
