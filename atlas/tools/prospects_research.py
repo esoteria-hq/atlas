@@ -15,7 +15,7 @@ from atlas.connections.clay_research import Balance, balance, companies
 from atlas.connections.reach import NotConnected, Reach
 from atlas.integrations.clay import CREDITS_PER_COMPANY, FUNCTION_ID
 from atlas.integrations.errors import ProviderError
-from atlas.store.prospects import drop_left_out, find_list, rows_to_research
+from atlas.store.prospects import ProspectList, drop_left_out, find_list, rows_to_research
 from atlas.tools.action_words import USES_CREDITS
 from atlas.tools.arguments import count, text
 from atlas.tools.connected import reach_from
@@ -34,17 +34,10 @@ from atlas.tools.registry import (
 
 
 async def prospects_research(args: JsonObject, context: ToolContext) -> str:
-    named, question = text(args, "list"), text(args, "question")
-    if named is None:
-        return tool_error("Say which list: its id or name.")
-    if question is None:
-        return tool_error("Say what to find out about each company, as a question.")
-    listed = find_list(context.database, named)
-    if listed is None:
-        return tool_error(no_list_named(context, named))
-    chosen = _parse_rows(args.get("rows"))
-    if isinstance(chosen, str):
-        return tool_error(chosen)
+    resolved = _research_request(args, context)
+    if isinstance(resolved, str):
+        return resolved
+    listed, question, chosen = resolved
     left_out = len(drop_left_out(context.database, listed.id))
     dropped = f" {dropped_first(left_out)}" if left_out else ""
     rows = rows_to_research(context.database, listed.id, question, rows=chosen)
@@ -147,6 +140,23 @@ async def _balance(reach: Reach) -> tuple[Balance | None, str]:
 
 def _companies(n: int) -> str:
     return "1 company" if n == 1 else f"{n:,} companies"
+
+
+def _research_request(
+    args: JsonObject, context: ToolContext
+) -> tuple[ProspectList, str, list[int]] | str:
+    named, question = text(args, "list"), text(args, "question")
+    if named is None:
+        return tool_error("Say which list: its id or name.")
+    if question is None:
+        return tool_error("Say what to find out about each company, as a question.")
+    listed = find_list(context.database, named)
+    if listed is None:
+        return tool_error(no_list_named(context, named))
+    chosen = _parse_rows(args.get("rows"))
+    if isinstance(chosen, str):
+        return tool_error(chosen)
+    return listed, question, chosen
 
 
 def _parse_rows(raw: object) -> list[int] | str:
