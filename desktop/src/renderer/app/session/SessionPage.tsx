@@ -310,7 +310,7 @@ export function SessionPage() {
       return null;
     }
     sessions.refresh();
-    chat.open(res.value.session_id);
+    chat.attach(res.value.session_id);
     navigator.settle(res.value.session_id);
     return res.value.session_id;
   };

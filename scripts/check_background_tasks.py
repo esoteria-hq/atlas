@@ -81,7 +81,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         "one live voice call's active assistant turn, cancelled on barge-in or close",
     ),
     # docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md
-    ("atlas/voice/call_session.py", "VoiceCallSession._stream_one_round"): (
+    ("atlas/voice/call_session.py", "VoiceCallSession._run_model_turn"): (
         1,
         _AWAITED,
     ),
