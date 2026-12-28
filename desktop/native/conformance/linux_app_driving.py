@@ -679,11 +679,12 @@ def frameless_pointer_checks(
 ) -> None:
     def read_frameless() -> tuple[str, dict[str, Any]]:
         st = session.ask({"cmd": "app-state", "pid": pid})
-        el = next(
+        empty: dict[str, Any] = {}
+        el: dict[str, Any] = next(
             (e for e in st.get("elements", []) if str(e.get("title", "")).startswith("Frameless ")),
-            {},
+            empty,
         )
-        return str(st.get("snapshot", "")), cast(dict[str, Any], el)
+        return str(st.get("snapshot", "")), el
 
     snap1, el1 = read_frameless()
     clicked = session.ask(

@@ -384,7 +384,9 @@ def test_failed_memo_audio_cleans_up_lock_and_serializes_concurrent_waiters(
             release_first.set()
             with pytest.raises(ApiRpcError):
                 await t0
-            assert voice_memos._making == {}  # pyright: ignore[reportPrivateUsage]
+            assert (
+                voice_memos._making == {}  # pyright: ignore[reportPrivateUsage] - test verifies lock cleanup
+            )
 
             calls = 0
             first_in.clear()
@@ -406,6 +408,8 @@ def test_failed_memo_audio_cleans_up_lock_and_serializes_concurrent_waiters(
         assert calls == 2
         assert base64.b64decode(r2.data) == b"ID3-cached-audio"
         assert base64.b64decode(r3.data) == b"ID3-cached-audio"
-        assert voice_memos._making == {}  # pyright: ignore[reportPrivateUsage]
+        assert (
+            voice_memos._making == {}  # pyright: ignore[reportPrivateUsage] - test verifies lock cleanup
+        )
 
     asyncio.run(scenario())
