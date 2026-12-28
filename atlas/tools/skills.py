@@ -265,7 +265,7 @@ def reset(args: JsonObject, context: ToolContext) -> str:
             "a card."
         )
     try:
-        name = str(args.get("name", ""))
+        name = _optional_str(args.get("name"))
         personal = catalog.resolve(name, inspection=True)
         if personal.origin != "personal":
             raise ValueError(
@@ -321,30 +321,45 @@ def users_own_conversation(context: ToolContext) -> bool:
     return context.run_state.task is not None and context.run.kind.own_conversation
 
 
+def _optional_str(value: object) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _skill_markdown(args: JsonObject, context: ToolContext) -> tuple[str | None, str | None]:
+    name = _optional_str(args.get("name")) or _optional_str(args.get("id")).removeprefix(
+        "personal:"
+    )
+    description = args.get("description")
+    if not name.strip():
+        return None, tool_error("Give the skill's name to write it.")
+    if not isinstance(description, str) or not description.strip():
+        return None, tool_error("Give the skill's one-line description to write it.")
+    return (
+        f"---\nname: {json.dumps(name)}\ndescription: {json.dumps(description)}\n"
+        f"{_kept_frontmatter(name, context)}---\n\n{args['body']}"
+    ), None
+
+
 def update(args: JsonObject, context: ToolContext) -> str:
     """UpdateSkill: write (save or rewrite) or delete one of the user's own skills."""
     action = args.get("action")
     if action is None:
-        action = "write" if "files" in args else "delete"
+        action = "write" if args.get("files") is not None else "delete"
     if action == "delete":
-        return reset({**args, "name": args.get("id", args.get("name", ""))}, context)
+        target = _optional_str(args.get("id")) or _optional_str(args.get("name"))
+        return reset({**args, "name": target}, context)
     if action != "write":
         return tool_error("Choose write or delete.")
-    files: Any = args.get("files", {})
+    raw_files: Any = args.get("files")
+    files: Any = {} if raw_files is None else raw_files
     if not isinstance(files, dict):
         return tool_error("Provide skill member names and UTF-8 contents.")
     members = dict(cast(dict[str, Any], files))
-    if "body" in args:
-        name = args.get("name") or str(args.get("id", "")).removeprefix("personal:")
-        description = args.get("description")
-        if not isinstance(name, str) or not name.strip():
-            return tool_error("Give the skill's name to write it.")
-        if not isinstance(description, str) or not description.strip():
-            return tool_error("Give the skill's one-line description to write it.")
-        members["SKILL.md"] = (
-            f"---\nname: {json.dumps(name)}\ndescription: {json.dumps(description)}\n"
-            f"{_kept_frontmatter(name, context)}---\n\n{args['body']}"
-        )
+    if args.get("body") is not None:
+        markdown, error = _skill_markdown(args, context)
+        if error is not None or markdown is None:
+            return error or tool_error("Give the skill's name to write it.")
+        members["SKILL.md"] = markdown
     return save({**args, "files": members}, context)
 
 
