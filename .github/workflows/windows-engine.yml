@@ -176,6 +176,7 @@ jobs:
           tests/tools/test_rolodex_forget_asks.py
           tests/tools/test_rolodex_forget_held.py
           tests/tools/test_rolodex_forget_keeps_out.py
+          tests/tools/test_code_symbols.py
           tests/devices/test_local_folders.py
           tests/devices/test_windows_folders.py
           tests/devices/test_one_files_owner.py
