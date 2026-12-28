@@ -163,6 +163,26 @@ def test_a_process_id_left_from_before_a_restart_is_never_taken_for_atlas(
         stranger.wait()
 
 
+def test_a_stop_right_after_a_start_leaves_nothing_running(linux: Computer, tmp_path: Path) -> None:
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    service = start_command(linux)[0]
+    subprocess.run([service, "stop"], env=linux.env, check=True, timeout=HANG_GUARD)
+    before = len(linux.served("engine")), len(linux.served("chrome"))
+    setsid = tmp_path / "host-tools" / "setsid"
+    slow = f'#!/bin/sh\nsleep 0.5\nexec {shlex.quote(str(setsid.resolve()))} "$@"\n'
+    setsid.unlink()
+    setsid.write_text(slow)
+    setsid.chmod(0o755)
+
+    subprocess.run([service, "start"], env=linux.env, check=True, timeout=HANG_GUARD)
+    subprocess.run([service, "stop"], env=linux.env, check=True, timeout=HANG_GUARD)
+
+    assert quiet_for(2, lambda: linux.running("engine") or linux.running("chrome")), (
+        linux.served("engine")[before[0] :],
+        linux.served("chrome")[before[1] :],
+    )
+
+
 def test_no_browser_stops_atlas_chrome_and_keeps_the_engine(linux: Computer) -> None:
     assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
     chrome = started(linux, "chrome")
