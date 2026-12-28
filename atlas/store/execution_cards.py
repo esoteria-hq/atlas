@@ -477,18 +477,16 @@ def retitle(database: sqlite3.Connection, task_id: str, title: str) -> None:
 
 def has_deliverable(database: sqlite3.Connection, task_id: str) -> bool:
     """Child publications and completed actions are useful outputs of the owning occurrence."""
-    return (
-        database.execute(
-            "WITH RECURSIVE family(id,session_id) AS (SELECT id,session_id FROM tasks WHERE id=? "
-            "UNION ALL SELECT t.id,t.session_id FROM tasks t JOIN family f ON t.parent_id=f.id) "
-            "SELECT 1 FROM published_files WHERE task_id IN (SELECT id FROM family) UNION ALL "
-            "SELECT 1 FROM approvals WHERE session_id IN (SELECT session_id FROM family) "
-            # `+` keeps SQLite off the status index, which reads every sent card.
-            "AND +status='sent' LIMIT 1",
-            (task_id,),
-        ).fetchone()
-        is not None
+    found = database.execute(
+        "WITH RECURSIVE family(id,session_id) AS (SELECT id,session_id FROM tasks WHERE id=? "
+        "UNION ALL SELECT t.id,t.session_id FROM tasks t JOIN family f ON t.parent_id=f.id) "
+        "SELECT 1 FROM published_files WHERE task_id IN (SELECT id FROM family) UNION ALL "
+        "SELECT 1 FROM approvals WHERE session_id IN (SELECT session_id FROM family) "
+        # `+` keeps SQLite off the status index, which reads every sent card.
+        "AND +status='sent' LIMIT 1",
+        (task_id,),
     )
+    return found.fetchone() is not None
 
 
 def surface(
