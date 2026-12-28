@@ -33,7 +33,8 @@ type CaptureMessage =
 
 interface VoiceCallConnectionOptions {
   callId: string;
-  sessionId: string;
+  sessionId?: string | null | undefined;
+  resolveSessionId?: (() => Promise<string | null>) | undefined;
   voice?: string | null | undefined;
   speed?: number | null | undefined;
   language?: string | null | undefined;
@@ -59,6 +60,7 @@ export interface VoiceCallSettingsPatch {
 
 export interface VoiceCallConnection {
   readonly callId: string;
+  readonly sessionId: string;
   setMuted(muted: boolean): void;
   updateSettings(patch: VoiceCallSettingsPatch): void;
   sendText(text: string, asSpoken?: boolean): void;
@@ -525,6 +527,14 @@ export async function startVoiceCallConnection(
     throw error;
   }
 
+  const resolvedSessionId = options.sessionId ?? (await options.resolveSessionId?.()) ?? null;
+  if (!resolvedSessionId) {
+    closed = true;
+    mic.close();
+    player.close();
+    throw new Error("Could not open a chat session for voice chat.");
+  }
+
   const rawSocket = new WebSocket(target.url, target.protocols);
   socketRef = rawSocket;
   let socket: WebSocket;
@@ -622,7 +632,7 @@ export async function startVoiceCallConnection(
   const startFrame: VoiceCallStart = {
     type: "start",
     call_id: options.callId,
-    session_id: options.sessionId,
+    session_id: resolvedSessionId,
     ...(options.voice ? { voice: options.voice } : {}),
     ...(typeof options.speed === "number" ? { speed: options.speed } : {}),
     ...(options.language ? { language: options.language } : {}),
@@ -633,6 +643,7 @@ export async function startVoiceCallConnection(
 
   return {
     callId: options.callId,
+    sessionId: resolvedSessionId,
     setMuted(nextMuted: boolean) {
       if (closed) return;
       muted = nextMuted;

@@ -326,8 +326,9 @@ describe("startVoiceCallConnection", () => {
     expect(captureDisconnect).toHaveBeenCalled();
   });
 
-  it("does not open a WebSocket when no microphone is available", async () => {
+  it("does not open a WebSocket or create a session when no microphone is available", async () => {
     const wsSpy = vi.fn();
+    const resolveSessionId = vi.fn(async () => "sess-new");
     const { ctx: playbackCtx } = makeFakePlaybackContext();
     vi.stubGlobal("window", { atlas: {} });
     vi.stubGlobal("WebSocket", wsSpy);
@@ -348,9 +349,10 @@ describe("startVoiceCallConnection", () => {
     await expect(
       startVoiceCallConnection(fakeEngine(), {
         callId: "call-nomic",
-        sessionId: "sess-1",
+        resolveSessionId,
       }),
     ).rejects.toThrow("no_microphone");
     expect(wsSpy).not.toHaveBeenCalled();
+    expect(resolveSessionId).not.toHaveBeenCalled();
   });
 });

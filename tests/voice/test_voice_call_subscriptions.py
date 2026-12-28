@@ -505,24 +505,25 @@ async def _noop_async() -> None:
     return None
 
 
-def test_session_history_returns_empty_for_live_unstored_voice_session(
+def test_voice_call_accepts_live_unstored_session_from_session_create(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
     monkeypatch.setenv("ATLAS_DEV_TOKEN", "dev")
-    app = create_app(speech_to_text=_ScriptedStt([]), clock=lambda: _NOW)
-    with rep_client(app) as client, client.websocket_connect("/ws") as ws:
-        ws.send_json({"jsonrpc": "2.0", "id": 1, "method": "session.create", "params": {}})
-        created = ws.receive_json()
-        sid = created["result"]["session_id"]
-        ws.send_json(
-            {
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "session.history",
-                "params": {"session_id": sid},
-            }
-        )
-        history = ws.receive_json()
-        assert history["result"]["messages"] == []
-        assert history["result"]["older"] is None
+    app = create_app(
+        speech_to_text=_ScriptedStt([]),
+        clock=lambda: _NOW,
+        voice_call=(_IdleModel(), _fake_tts),
+    )
+    with rep_client(app) as client, client.websocket_connect("/ws") as rpc_ws:
+        rpc_ws.send_json({"jsonrpc": "2.0", "id": 1, "method": "session.create", "params": {}})
+        sid = rpc_ws.receive_json()["result"]["session_id"]
+        with client.websocket_connect("/voice/call") as call_ws:
+            call_ws.send_json(
+                {"type": "start", "call_id": "call-live-new", "session_id": sid, "greet": False}
+            )
+            ready = call_ws.receive_json()
+            assert ready["type"] == "ready"
+            assert ready["session_id"] == sid
+            ended = _hang_up(call_ws)
+            assert ended["call_id"] == "call-live-new"

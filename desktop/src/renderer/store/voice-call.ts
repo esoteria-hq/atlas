@@ -205,53 +205,63 @@ export async function startVoiceCall(params: StartVoiceCallParams): Promise<bool
   }
 
   const generation = ++callGeneration;
-  const resolvedSessionId = params.sessionId ?? (await params.ensureSession?.()) ?? null;
-  if (!resolvedSessionId || generation !== callGeneration) return false;
-
   const callId = crypto.randomUUID();
   const startedAt = Date.now();
   const initialVoice = params.voice?.trim() || "";
   const initialSpeed = params.speed ?? 1;
   const initialLanguage = params.language?.trim() || "auto";
 
-  const prev = $voiceCall.get();
-  $voiceCall.set({
-    active: {
-      callId,
-      sessionId: resolvedSessionId,
-      teammateId: params.teammateId ?? null,
-      agentName: params.agentName,
-      avatarColor: params.avatarColor ?? null,
-      phase: "connecting",
-      muted: false,
-      startedAt,
-      elapsedSeconds: 0,
-      voice: initialVoice,
-      speed: initialSpeed,
-      language: initialLanguage,
-      ttsBackend: "",
-      inputLevel: 0,
-      outputLevel: 0,
-      workSummary: null,
-      error: null,
-    },
-    receipts: omitReceipt(prev.receipts, resolvedSessionId),
-  });
+  const activateSession = (resolvedSessionId: string) => {
+    const prev = $voiceCall.get();
+    $voiceCall.set({
+      active: {
+        callId,
+        sessionId: resolvedSessionId,
+        teammateId: params.teammateId ?? null,
+        agentName: params.agentName,
+        avatarColor: params.avatarColor ?? null,
+        phase: "connecting",
+        muted: false,
+        startedAt,
+        elapsedSeconds: 0,
+        voice: initialVoice,
+        speed: initialSpeed,
+        language: initialLanguage,
+        ttsBackend: "",
+        inputLevel: 0,
+        outputLevel: 0,
+        workSummary: null,
+        error: null,
+      },
+      receipts: omitReceipt(prev.receipts, resolvedSessionId),
+    });
 
-  stopTimer?.();
-  stopTimer = every(1000, () => {
-    updateActive(callId, (current) => ({
-      ...current,
-      elapsedSeconds: Math.max(0, Math.floor((Date.now() - current.startedAt) / 1000)),
-    }));
-  });
+    stopTimer?.();
+    stopTimer = every(1000, () => {
+      updateActive(callId, (current) => ({
+        ...current,
+        elapsedSeconds: Math.max(0, Math.floor((Date.now() - current.startedAt) / 1000)),
+      }));
+    });
+  };
+
+  if (params.sessionId) {
+    activateSession(params.sessionId);
+  }
 
   try {
     const connection = await startVoiceCallConnection(
       params.engine,
       {
         callId,
-        sessionId: resolvedSessionId,
+        sessionId: params.sessionId,
+        resolveSessionId: async () => {
+          if (generation !== callGeneration) return null;
+          const sid = (await params.ensureSession?.()) ?? null;
+          if (!sid || generation !== callGeneration) return null;
+          activateSession(sid);
+          return sid;
+        },
         voice: initialVoice || undefined,
         speed: initialSpeed,
         language: initialLanguage,
