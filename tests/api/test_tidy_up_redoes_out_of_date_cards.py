@@ -15,6 +15,7 @@ from atlas.store import heartbeat_file, open_items, tasks
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
 from tests.api.card_drafts import a_draft_by
+from tests.api.loop_passes import engine_passes
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
 from tests.api.test_round_starts_wake_ups import at, first_message, is_round, is_wake_up, start
@@ -172,16 +173,19 @@ def test_the_tidy_up_is_refused_a_second_start_for_an_item_and_a_closed_item(
 def test_a_wake_up_the_round_started_never_replaces_the_items_card(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    config.save_rep_timezone("UTC")
     heartbeat_file.add("Watch for any charge over $100")
-    clock.now = at(3)
+    clock.now = at(9)
     card, item = a_card_on_its_item(clock)
     fake_openai.reply(start(item, MOVED), when=is_round)
     fake_openai.reply(ToolCall("WriteRoundNote", {"note": "Started PR #94's."}), when=is_round)
     fake_openai.reply(ToolCall("PublishResultCard", REDONE), when=is_wake_up)
     fake_openai.reply("Left it.", when=is_wake_up)
+    engine_passes(fake_openai)
 
-    clock.now = at(9)
+    # No round starts before the time zone is known. One started earlier would take the replies
+    # and lose its lease as the clock moved on.
+    config.save_rep_timezone("UTC")
+    engine_passes(fake_openai)
 
     until(lambda: len(answers(fake_openai, is_wake_up)) == 1)
     [refused] = answers(fake_openai, is_wake_up)

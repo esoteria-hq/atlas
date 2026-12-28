@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from atlas import config
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import brief_passes
 from tests.api.model_calls import at_rest, wait_calls
 from tests.api.proactive_cases_routines import (
     ME,
@@ -151,8 +152,13 @@ MORNINGS = [
 
 @pytest.mark.parametrize("row", [param(row) for row in MORNINGS])
 def test_the_morning_brief_is_written_at_its_time_into_documents(
-    row: Morning, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+    row: Morning,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    passes = brief_passes(monkeypatch, "morning")
     for _ in range(3):
         fake_openai.reply("# First move\nCall Acme about their decision.")
     settings: Json = {}
@@ -163,6 +169,8 @@ def test_the_morning_brief_is_written_at_its_time_into_documents(
     if settings:
         rpc.call("brief.configure", settings)
     clock.now = row.moves[0][0]
+    # A pass that read the time before the move would wait for a morning this row never waits for.
+    passes.wait()
     config.save_rep_timezone(row.zone)
     for moment, count in row.moves:
         clock.now = moment

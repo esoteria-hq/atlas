@@ -256,13 +256,14 @@ def test_docs_checks_finish_while_another_worktree_holds_the_lock(tmp_path: Path
         ) as check,
     ):
         assert check.stdout is not None
-        first = check.stdout.readline()
-        if "waiting for" in first:
-            check.terminate()
-            pytest.fail(first)
-        out, _ = check.communicate(timeout=HANG_GUARD)
-        assert check.returncode == 0, out
-        assert "passed (change rules, docs)" in first + out
+        out = ""
+        for line in check.stdout:
+            if "waiting for" in line:
+                check.terminate()
+                pytest.fail(line)
+            out += line
+        assert check.wait(timeout=HANG_GUARD) == 0, out
+        assert "passed (change rules, docs)" in out
 
 
 def test_a_docs_only_change_runs_only_the_text_checks() -> None:
