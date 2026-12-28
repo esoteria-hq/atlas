@@ -46,17 +46,33 @@ class EvaluationBudget:
             return True
 
 
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+
 class BoundedTransport(httpx.AsyncBaseTransport):
     """Fence SDK retries at HTTP dispatch; all providers in the eval remain synthetic."""
 
-    def __init__(self, budget: EvaluationBudget, upstream: httpx.AsyncBaseTransport) -> None:
+    def __init__(
+        self,
+        budget: EvaluationBudget,
+        upstream: httpx.AsyncBaseTransport,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+    ) -> None:
         self.budget, self.upstream = budget, upstream
+        parsed = httpx.URL(base_url)
+        self._allowed_scheme = parsed.scheme
+        self._allowed_host = parsed.host
+        self._allowed_port = parsed.port
+        self._allowed_path = f"{parsed.path.rstrip('/')}/responses"
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if (
             request.method != "POST"
-            or request.url.host != "api.openai.com"
-            or request.url.path != "/v1/responses"
+            or request.url.scheme != self._allowed_scheme
+            or request.url.host != self._allowed_host
+            or request.url.port != self._allowed_port
+            or request.url.path != self._allowed_path
         ):
             return httpx.Response(
                 403, json={"error": {"message": "Evaluation only allows Responses."}}
@@ -78,7 +94,9 @@ def bounded_client(key: str, budget: EvaluationBudget, *, base_url: str) -> Asyn
         max_retries=0,
         http_client=httpx.AsyncClient(
             transport=BoundedTransport(
-                budget, httpx.AsyncHTTPTransport(limits=httpx.Limits(max_keepalive_connections=0))
+                budget,
+                httpx.AsyncHTTPTransport(limits=httpx.Limits(max_keepalive_connections=0)),
+                base_url=base_url,
             ),
             timeout=90,
         ),
