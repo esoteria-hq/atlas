@@ -4,6 +4,7 @@ for someone the Rolodex has no page for)."""
 
 import asyncio
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 
 import httpx
@@ -20,6 +21,25 @@ from atlas.store.rolodex_pages import Refused, edit_day
 from atlas.store.rolodex_people import crm_account, crm_person, rep_addresses
 from atlas.tools.campaign_execution import displayed
 from atlas.tools.registry import JsonObject, ToolContext
+
+
+def _make_guard(campaign: Campaign, task: tasks.Task, context: ToolContext) -> Callable[[], None]:
+    def guard() -> None:
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
+        try:
+            campaign_operations.current(
+                context.database,
+                campaign,
+                task,
+                context.run_state.instruction_revision,
+                context.clock().timestamp(),
+                historical=True,
+            )
+        except ValueError as error:
+            raise AuthorityChanged(str(error)) from error
+
+    return guard
 
 
 async def ensure(
@@ -44,21 +64,7 @@ async def ensure(
     if receipt["reused"]:
         return await _reuse(receipt, fields, reach, context)
     task = context.run_state.task
-
-    def guard() -> None:
-        if context.decision.authority_guard:
-            context.decision.authority_guard()
-        try:
-            campaign_operations.current(
-                context.database,
-                campaign,
-                task,
-                context.run_state.instruction_revision,
-                context.clock().timestamp(),
-                historical=True,
-            )
-        except ValueError as error:
-            raise AuthorityChanged(str(error)) from error
+    guard = _make_guard(campaign, task, context)
 
     result: JsonObject
     creation_started = False

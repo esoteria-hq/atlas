@@ -504,11 +504,20 @@ def test_contact_creation_authority_change_marks_receipt_uncertain(
     assert sent["status"] == "completed"
     checked = requested(fake_openai, rpc, "CheckCampaignMailbox", {"campaign_id": campaign_id})
     thread = next(event["thread_id"] for event in checked["events"] if event["kind"] == "sent")
-    fake_google.mailbox("rep@acme.com").add(
+    google_id = next(
+        conn["id"]
+        for conn in rpc.call("connection.list")["connections"]
+        if conn["provider"] == "google"
+    )
+    with closing(connect()) as database:
+        google_conn = find_connection(database, google_id)
+    assert google_conn is not None
+    mailbox = google_conn.address
+    fake_google.mailbox(mailbox).add(
         Mail(
             thread_id=thread,
             sender="Bob Buyer <bob@acme.com>",
-            to="rep@acme.com",
+            to=mailbox,
             subject="Re: Hello",
             text="Interested",
             received=2_000_000_000_000,
