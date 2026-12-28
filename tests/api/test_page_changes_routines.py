@@ -3,6 +3,7 @@ the worker, a routine's change, a finished run's words), so an open page reads a
 reload, and looking at Routines writes nothing."""
 
 from contextlib import closing
+from datetime import timedelta
 
 from atlas.store.db import connect, transaction
 from tests.api.document_records import routine, run_of
@@ -53,6 +54,22 @@ def test_a_finished_runs_words_changing_names_routines(rpc: Rpc, clock: MovableC
 
     with closing(connect()) as database, transaction(database):
         database.execute("UPDATE tasks SET result='Two' WHERE id=?", (run.id,))
+
+    assert until(lambda: "routines" in pages_told(rpc)())
+
+
+def test_an_older_runs_words_changing_names_routines(rpc: Rpc, clock: MovableClock) -> None:
+    rpc.event()
+    routine_id = routine("Partner portal", clock.now)
+    older = run_of(routine_id, clock.now)
+    run_of(routine_id, clock.now + timedelta(hours=1))
+    with closing(connect()) as database, transaction(database):
+        database.execute("UPDATE tasks SET status='completed',result='One'")
+    assert until(lambda: "routines" in pages_told(rpc)())
+    until(lambda: quiet_for(1.5, pages_told(rpc)))
+
+    with closing(connect()) as database, transaction(database):
+        database.execute("UPDATE tasks SET result='Two' WHERE id=?", (older.id,))
 
     assert until(lambda: "routines" in pages_told(rpc)())
 

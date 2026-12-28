@@ -30,6 +30,7 @@ describe("A routine's Ends line", () => {
       schedule: { trigger: once },
       next: at(10, 16),
       hasRuns: false,
+      runsLeftOut: false,
     });
     const routines = new FakeRoutines([reminder, MARKET, ...BUILT_INS]);
     routines.read = () => ({
