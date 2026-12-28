@@ -74,8 +74,8 @@ def still_read(database: sqlite3.Connection, connection: Connection) -> StillRea
     current = [each for each in reads if each.connected_at == connection.connected_at]
     back = bool(current) and all(each.back_done for each in current)
     reached = [each.reached for each in current if each.reached is not None]
-    unread = to_read.waiting(database, connection.id) + to_read.being_read(database, connection.id)
-    return StillRead(not back or unread > 0, back, min(reached) if reached else None)
+    going_on = not back or to_read.anyone_unread(database, connection.id)
+    return StillRead(going_on, back, min(reached) if reached else None)
 
 
 def people_waiting(database: sqlite3.Connection) -> int:

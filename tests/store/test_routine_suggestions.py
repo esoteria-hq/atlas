@@ -5,9 +5,12 @@ import datetime
 import sqlite3
 from typing import Any
 
+import pytest
+
 from atlas import config, paths
-from atlas.store import meetings, routine_suggestions
+from atlas.store import meetings, rolodex_pages, routine_suggestions
 from atlas.store.connections import save_connection
+from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.routines import save as save_routine
 from tests.store.rolodex_page_records import company, keep, person
 
@@ -695,3 +698,63 @@ def test_a_dismissed_or_added_money_read_stays_away(database: sqlite3.Connection
     routine_suggestions.restore(database, "weekly-money-read")
     _routine(database, "Weekly money read")
     assert "weekly-money-read" not in shown(database)
+
+
+def quiet_deals(at: range) -> list[Any]:
+    """A company with a cold renewal and its waiting client, for each number."""
+    pages: list[Any] = []
+    for n in at:
+        name = f"Client{n} Ruiz"
+        slug = f"people/client{n}-ruiz"
+        pages.append(
+            person(
+                name,
+                f"client{n}@company{n}.com",
+                company=f"companies/company{n}",
+                relationship="client",
+                last_touch=days_ago(14),
+                waiting_on_user=True,
+            )
+        )
+        closing = {"amount": 1000 * n, "currency": "USD", "close": days_ago(-20)}
+        renewal = {**deal(f"Renewal {n}", "replied", slug), **closing}
+        pages.append(company(f"Company{n}", deals=[renewal]))
+    return pages
+
+
+def test_the_rolodex_is_listed_once_however_many_deals_and_clients_it_holds(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keep(*quiet_deals(range(1, 5)))
+    listed: list[str | None] = []
+    real = rolodex_pages.listed
+
+    def counted(kind: str | None = None) -> list[IndexedPage]:
+        listed.append(kind)
+        return real(kind)
+
+    monkeypatch.setattr(rolodex_pages, "listed", counted)
+
+    figures = {
+        s.template.id: s.figure and s.figure.amount_cents
+        for s in routine_suggestions.suggestions(database, now=NOW)
+    }
+
+    assert figures["deals-gone-cold"] == figures["renewals-closing-soon"] == 400_000
+    assert figures["replies-i-owe"] == 400_000
+    assert sorted(map(str, listed)) == ["company", "person"]
+
+
+def test_a_change_to_the_rolodex_is_in_the_very_next_suggestions(
+    database: sqlite3.Connection,
+) -> None:
+    keep(*quiet_deals(range(1, 3)))
+    assert shown(database)["deals-gone-cold"].startswith("2 open deals have gone quiet")
+
+    gone = rolodex_pages.read("people/client2-ruiz.md")
+    assert gone is not None
+    rolodex_pages.write(
+        [rolodex_pages.Change(gone.path, None, gone.version)], by="user", why="forgotten"
+    )
+
+    assert not any("Client2" in evidence for evidence in shown(database).values())

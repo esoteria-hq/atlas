@@ -770,7 +770,7 @@ class _Turn:
         if (
             retryable
             and task is not None
-            and task.trigger != "chat"
+            and not (task.trigger == "chat" and self._run.tool_context.run.users_words)
             and not self._run.tool_context.run.in_compose
             and task_progress.defer(
                 self._run.connection,
