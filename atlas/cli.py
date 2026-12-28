@@ -6,6 +6,7 @@ A command loads only the modules it runs."""
 import argparse
 import contextlib
 import faulthandler
+import gc
 import importlib
 import sys
 from collections.abc import Awaitable, Sequence
@@ -416,11 +417,21 @@ def _serve(args: argparse.Namespace) -> None:
     # engine that will start takes an earlier refusal's words off the app's screen at once.
     refuse_without_vault_key()
 
-    from atlas import log_lines
-    from atlas.api import engine_stop
-    from atlas.api.app import create_app
-    from atlas.api.own_work import ALL_OWN_WORK
-    from atlas.integrations.outbound_watchdog import systemd_watchdog
+    # Loading the engine's code makes hundreds of thousands of objects that stay until it stops.
+    # Collected once it is loaded, not again and again meanwhile, then left out of every later
+    # collection: walking them held up everything else the engine does each time.
+    gc.disable()
+    try:
+        from atlas import log_lines
+        from atlas.api import engine_stop
+        from atlas.api.app import create_app
+        from atlas.api.own_work import ALL_OWN_WORK
+        from atlas.integrations.outbound_watchdog import systemd_watchdog
+
+        gc.collect()
+        gc.freeze()
+    finally:
+        gc.enable()
 
     log_lines.configure(profile=config.profile_name())
     # systemd's watchdog aborts a hung engine (SIGABRT): every thread's stack reaches the journal.
