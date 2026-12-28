@@ -192,6 +192,86 @@ def test_voice_add_lines_is_all_or_none_and_holding_fails_closed(
     assert your_voice.holding(lambda _: False) is True
 
 
+def test_your_voice_writes_refuse_and_preserve_unreadable_voice_file(
+    isolated_profile: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    voice_path = paths.your_voice_file()
+    voice_path.parent.mkdir(parents=True, exist_ok=True)
+    bad_bytes = b"\xff\xfe- Existing voice rule.\n"
+    voice_path.write_bytes(bad_bytes)
+
+    assert your_voice.text() is None
+    assert your_voice.prompt_block() is None
+
+    for action in (
+        lambda: your_voice.add("New rule.", at=now.timestamp()),
+        lambda: your_voice.put_back("- Restored.", 0, instead_of=None),
+        lambda: your_voice.correct("Existing voice rule.", "Updated."),
+        lambda: your_voice.take_off("Existing voice rule."),
+        lambda: rep_word.edit("voice:deadbeef0000", "Updated.", at=now, kept_out=lambda _: None),
+        lambda: rep_word.remove("voice:deadbeef0000", at=now, kept_out=lambda _: None),
+    ):
+        with pytest.raises(MemoryRefused) as refused:
+            action()
+        assert refused.value.refusal == "unreadable"
+        assert voice_path.read_bytes() == bad_bytes
+
+    valid_bytes = b"- Keeps greetings brief.\n"
+    voice_path.write_bytes(valid_bytes)
+    orig_read_text = Path.read_text
+
+    def failing_read_text(
+        self: Path, encoding: str | None = None, errors: str | None = None
+    ) -> str:
+        if self == voice_path:
+            raise OSError("disk read failure")
+        return orig_read_text(self, encoding=encoding, errors=errors)
+
+    monkeypatch.setattr(Path, "read_text", failing_read_text)
+    for action in (
+        lambda: your_voice.add("Another rule.", at=now.timestamp()),
+        lambda: your_voice.put_back("- Restored.", 0, instead_of=None),
+        lambda: your_voice.correct("Keeps greetings brief.", "Keeps greetings short."),
+        lambda: your_voice.take_off("Keeps greetings brief."),
+        lambda: rep_word.edit("voice:deadbeef0000", "Updated.", at=now, kept_out=lambda _: None),
+        lambda: rep_word.remove("voice:deadbeef0000", at=now, kept_out=lambda _: None),
+    ):
+        with pytest.raises(MemoryRefused) as refused:
+            action()
+        assert refused.value.refusal == "unreadable"
+        assert voice_path.read_bytes() == valid_bytes
+
+
+@pytest.mark.parametrize(
+    "corrupt_payload",
+    [b"{corrupt json", b'{"kept": "not-a-list", "not_me": []}', b"\xff\xfe"],
+)
+def test_your_voice_writes_refuse_and_preserve_corrupt_word_file(
+    isolated_profile: Path, corrupt_payload: bytes
+) -> None:
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    voice_path = paths.your_voice_file()
+    word_path = paths.your_voice_word_file()
+    your_voice.save("- Keeps greetings brief.", at=100.0)
+    original_voice = voice_path.read_bytes()
+    word_path.parent.mkdir(parents=True, exist_ok=True)
+    word_path.write_bytes(corrupt_payload)
+
+    for action in (
+        lambda: your_voice.add("Signs off Cheers.", at=now.timestamp()),
+        lambda: your_voice.correct("Keeps greetings brief.", "Keeps greetings short."),
+        lambda: your_voice.take_off("Keeps greetings brief."),
+        lambda: your_voice.put_back("- Restored.", 0, instead_of=None),
+        lambda: your_voice.save("- Replaced.", at=now.timestamp()),
+    ):
+        with pytest.raises(MemoryRefused) as refused:
+            action()
+        assert refused.value.refusal == "unreadable"
+        assert voice_path.read_bytes() == original_voice
+        assert word_path.read_bytes() == corrupt_payload
+
+
 def test_forget_shown_scrubs_forgotten_lines_from_lessons_task_notes(
     isolated_profile: Path,
 ) -> None:
