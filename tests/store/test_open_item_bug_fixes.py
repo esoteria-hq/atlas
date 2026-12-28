@@ -378,3 +378,35 @@ def test_repair_migration_canonicalizes_email_aliases_and_cleans_junk_sources() 
             {"source": "mail.thread", "connection_id": "conn-gmail-1", "resource": "th-1"},
             {"source": "rolodex", "connection_id": "atlas", "resource": "people/rohan.md"},
         ]
+
+
+def test_merge_open_items_keeps_steps_when_target_has_step_id_gap() -> None:
+    with closing(connect()) as database:
+        target = _seed(database, "merge-target", "Primary vendor thread")
+        source = _seed(database, "merge-source", "Duplicate vendor thread")
+        open_item_health.replace_steps(
+            database,
+            target.id,
+            [{"step_id": "step-2", "title": "Confirm pricing", "status": "open"}],
+            now=NOW,
+        )
+        open_item_health.replace_steps(
+            database,
+            source.id,
+            [{"step_id": "step-2", "title": "Collect signed W-9", "status": "open"}],
+            now=NOW,
+        )
+        open_items.change(
+            database,
+            source.id,
+            source.revision,
+            {"inactive_reason": f"merged into {target.id}"},
+            evidence="Duplicate of primary vendor thread.",
+            task_id="",
+            now=NOW + 10,
+            resolution="dropped",
+        )
+
+        steps = open_item_health.steps_of(database, target.id)
+        assert [step.title for step in steps] == ["Confirm pricing", "Collect signed W-9"]
+        assert len({step.step_id for step in steps}) == 2
