@@ -6,13 +6,14 @@ import asyncio
 import time
 from contextlib import closing
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
 from atlas import config
 from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.openai_transport import ModelRequest
-from atlas.harness.side_workers import SideCallPool
+from atlas.harness.side_workers import ClaudeSlotKey, SideCallPool
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import model_keys
@@ -293,3 +294,71 @@ def test_codex_warm_for_prewarms_title_and_auto_review(
         asyncio.run(scenario())
     finally:
         codex_app_server.use_server(None)
+
+
+def test_cancelling_acquire_claude_while_awaiting_warmup_propagates_without_spawning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    claude = claude_program(tmp_path)
+    monkeypatch.setattr("atlas.harness.claude_subscription.users_claude", lambda: claude)
+    warm_started = asyncio.Event()
+    release_warm = asyncio.Event()
+    connects = 0
+
+    class _HeldClaudeClient:
+        async def __aenter__(self) -> _HeldClaudeClient:
+            nonlocal connects
+            connects += 1
+            if connects == 1:
+                warm_started.set()
+                await release_warm.wait()
+            return self
+
+        async def __aexit__(self, *_exc: object) -> None:
+            return None
+
+    def open_held(_options: object) -> _HeldClaudeClient:
+        return _HeldClaudeClient()
+
+    def make_options(path: Path) -> Any:
+        return path
+
+    monkeypatch.setattr(claude_turns, "open_session", open_held)
+
+    async def scenario() -> None:
+        one_offs = OneOffTasks()
+        pool = SideCallPool(one_offs=one_offs)
+        key = ClaudeSlotKey(
+            claude=claude,
+            sign_in_key="program",
+            model="sonnet",
+            effort="low",
+            instructions_sha256="h1",
+            schema_json=None,
+        )
+        try:
+            pool.schedule_claude_warm(
+                key,
+                instructions="Review this call.",
+                options_factory=cast(Any, make_options),
+            )
+            await asyncio.wait_for(warm_started.wait(), timeout=HANG_GUARD)
+
+            caller = asyncio.create_task(
+                pool.acquire_claude(
+                    key,
+                    instructions="Review this call.",
+                    options_factory=cast(Any, make_options),
+                )
+            )
+            await asyncio.sleep(0.02)
+            caller.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(caller, timeout=HANG_GUARD)
+            assert connects == 1
+        finally:
+            release_warm.set()
+            await pool.aclose()
+            await one_offs.aclose()
+
+    asyncio.run(scenario())
