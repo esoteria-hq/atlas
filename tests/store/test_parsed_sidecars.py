@@ -78,3 +78,38 @@ def test_forget_all_removes_parsed_docs_directory(
 
     assert not paths.parsed_docs_dir().exists()
     assert parsed_sidecars.read_manifest() == {}
+
+
+def test_concurrent_save_calls_do_not_collide_on_temp_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
+
+    def _save_one(index: int) -> str:
+        body = f"[Page 1]\nDocument {index} " + ("payload " * 200)
+        stored = parsed_sidecars.save(
+            parsed_sidecars.SidecarWrite(
+                content=f"doc-{index}".encode(),
+                media_type="application/pdf",
+                version="v1",
+                rendered_text=body,
+                payload_json=f'{{"index": {index}}}',
+                page_count=1,
+                name=f"doc-{index}.pdf",
+                now=1_800_000_000.0 + index,
+            )
+        )
+        return stored.digest
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        digests = list(pool.map(_save_one, range(40)))
+
+    assert len(set(digests)) == 40
+    manifest_text = (paths.parsed_docs_dir() / parsed_sidecars.MANIFEST_NAME).read_text(
+        encoding="utf-8"
+    )
+    assert manifest_text.strip().startswith("{")
+    assert parsed_sidecars.read_manifest() != {}
+    assert list(paths.parsed_docs_dir().glob(".*.tmp")) == []
