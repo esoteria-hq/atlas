@@ -10,14 +10,16 @@ import asyncio
 import base64
 import contextlib
 import fnmatch
+import io
 import json
 import os
 import re
 import shutil
 import tempfile
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
@@ -41,6 +43,7 @@ MAX_READ_LINES = 2000
 DEFAULT_SPILL_CHARS = 16_000
 READ_SPILL_CHARS = 32_000
 MAX_MEDIA_READ_BYTES = 20 * 1024 * 1024
+SEARCH_TIMEOUT_S = 30.0
 IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
 PDF_EXTENSION = ".pdf"
 _SPILL_HEAD_CHARS = 8_000
@@ -467,7 +470,9 @@ async def grep_files(
     else:
         all_matches = await asyncio.to_thread(_grep_python, root, target, pattern, opts)
 
-    shown, truncated, spilled_path = _cap_grep_matches(root, all_matches, capped)
+    shown, truncated, spilled_path = await asyncio.to_thread(
+        _cap_grep_matches, root, all_matches, capped
+    )
     return {
         "matches": shown,
         "total_matches": len(all_matches),
@@ -476,29 +481,73 @@ async def grep_files(
     }
 
 
-def _parse_rg_match_line(raw_line: str, root: Path) -> JsonObject | None:
-    if not raw_line:
-        return None
+async def run_rg(cmd: Sequence[str], root: Path) -> tuple[int | None, bytes, bytes]:
+    """Run ripgrep in `root` for its exit code, output and errors; stopping the search or
+    `SEARCH_TIMEOUT_S` running out (a TimeoutError) ends it."""
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        cwd=str(root),
+        env=paths.program_environment(),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
     try:
-        event = cast(JsonObject, json.loads(raw_line))
-    except json.JSONDecodeError:
-        return None
-    if event.get("type") != "match":
-        return None
-    data = cast(JsonObject, event.get("data") or {})
-    raw_path = str(cast(JsonObject, data.get("path") or {}).get("text") or "")
-    if not raw_path:
-        return None
-    resolved = (root / raw_path).resolve(strict=False)
-    if not resolved.is_relative_to(root):
-        return None
-    text_val = str(cast(JsonObject, data.get("lines") or {}).get("text") or "").rstrip("\r\n")
-    return {
-        "path": resolved.relative_to(root).as_posix(),
-        "line": int(data.get("line_number") or 0),
-        "hash": line_hash(text_val),
-        "text": text_val,
-    }
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=SEARCH_TIMEOUT_S)
+    finally:
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+    return proc.returncode, stdout, stderr
+
+
+def _relative_to_workspace(root: Path) -> Callable[[str], str | None]:
+    """How one search names the paths ripgrep printed: each path's real place relative to `root`,
+    None outside it. Every link is followed, but a folder is looked up once per search."""
+    prefix = os.path.join(root, "")
+
+    @cache
+    def folder_inside(folder: str) -> str | None:
+        real = os.path.join(os.path.realpath(folder), "")
+        return real[len(prefix) :].replace(os.sep, "/") if real.startswith(prefix) else None
+
+    @cache
+    def relative(printed: str) -> str | None:
+        path = os.path.join(root, printed)
+        folder, name = os.path.split(path)
+        if name not in ("", ".", "..") and not os.path.islink(path):
+            inside = folder_inside(folder)
+            if inside is not None:
+                return inside + name
+        resolved = Path(path).resolve(strict=False)
+        return resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else None
+
+    return relative
+
+
+def _printed_lines(stdout: bytes) -> Iterator[str]:
+    """What ripgrep printed, a line at a time: splitting it all at once holds Python's lock, and so
+    every chat, for as long as that takes."""
+    for chunk in io.BytesIO(stdout):
+        yield from filter(None, chunk.decode("utf-8", errors="replace").splitlines())
+
+
+def rg_matches(stdout: bytes, root: Path) -> Iterator[tuple[str, int, str]]:
+    """The path, line number and line of each match inside `root` that `rg --json` printed."""
+    relative = _relative_to_workspace(root)
+    for raw_line in _printed_lines(stdout):
+        try:
+            event = cast(JsonObject, json.loads(raw_line))
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") != "match":
+            continue
+        data = cast(JsonObject, event.get("data") or {})
+        printed = str(cast(JsonObject, data.get("path") or {}).get("text") or "")
+        rel = relative(printed) if printed else None
+        if rel is None:
+            continue
+        line = str(cast(JsonObject, data.get("lines") or {}).get("text") or "").rstrip("\r\n")
+        yield rel, int(data.get("line_number") or 0), line
 
 
 async def _grep_with_rg(
@@ -525,21 +574,18 @@ async def _grep_with_rg(
         cmd.extend(["--glob", opts.glob])
     cmd.extend(["--", pattern, str(target)])
 
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(root),
-        env=paths.program_environment(),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    stdout_bytes, stderr_bytes = await asyncio.wait_for(proc.communicate(), timeout=30)
+    returncode, stdout, stderr = await run_rg(cmd, root)
     # ripgrep exits 1 when no matches found, 2 on error (e.g. bad regex).
-    if proc.returncode not in (0, 1):
-        err_msg = stderr_bytes.decode("utf-8", errors="replace").strip() or "ripgrep failed"
-        raise ValueError(err_msg)
+    if returncode not in (0, 1):
+        raise ValueError(stderr.decode("utf-8", errors="replace").strip() or "ripgrep failed")
+    return await asyncio.to_thread(_hashed_matches, stdout, root)
 
-    lines = stdout_bytes.decode("utf-8", errors="replace").splitlines()
-    return [m for raw in lines if (m := _parse_rg_match_line(raw, root)) is not None]
+
+def _hashed_matches(stdout: bytes, root: Path) -> list[JsonObject]:
+    return [
+        {"path": rel, "line": number, "hash": line_hash(line), "text": line}
+        for rel, number, line in rg_matches(stdout, root)
+    ]
 
 
 def _read_utf8_text(path: Path) -> str | None:
@@ -630,20 +676,24 @@ async def glob_files(
     else:
         rel_files = await asyncio.to_thread(_glob_python, root, target, pattern=pattern)
 
-    def _mtime_key(rel: str) -> tuple[float, str]:
-        try:
-            mtime = (root / rel).stat().st_mtime
-        except OSError:
-            mtime = 0.0
-        return (-mtime, rel)
-
-    sorted_files = sorted(set(rel_files), key=_mtime_key)
+    sorted_files = await asyncio.to_thread(_newest_first, root, rel_files)
     total = len(sorted_files)
     return {
         "files": sorted_files[:capped],
         "total_files": total,
         "truncated": total > capped,
     }
+
+
+def _newest_first(root: Path, rel_files: list[str]) -> list[str]:
+    def _mtime_key(rel: str) -> tuple[float, str]:
+        try:
+            mtime = os.stat(os.path.join(root, rel)).st_mtime
+        except OSError:
+            mtime = 0.0
+        return (-mtime, rel)
+
+    return sorted(set(rel_files), key=_mtime_key)
 
 
 async def _glob_with_rg(
@@ -658,22 +708,13 @@ async def _glob_with_rg(
         cmd.extend(["--glob", pattern])
     cmd.append(str(target))
 
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(root),
-        env=paths.program_environment(),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
-    results: list[str] = []
-    for raw_line in stdout_bytes.decode("utf-8", errors="replace").splitlines():
-        if not raw_line:
-            continue
-        resolved = (root / raw_line).resolve(strict=False)
-        if resolved.is_relative_to(root):
-            results.append(resolved.relative_to(root).as_posix())
-    return results
+    _, stdout, _ = await run_rg(cmd, root)
+    return await asyncio.to_thread(_listed_files, stdout, root)
+
+
+def _listed_files(stdout: bytes, root: Path) -> list[str]:
+    relative = _relative_to_workspace(root)
+    return [rel for path in _printed_lines(stdout) if (rel := relative(path)) is not None]
 
 
 def _glob_python(root: Path, target: Path, *, pattern: str | None) -> list[str]:

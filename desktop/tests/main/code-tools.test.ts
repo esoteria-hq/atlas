@@ -38,6 +38,7 @@ import {
   splitFileLines,
   unifiedDiff,
 } from "../../src/main/code-tools";
+import { createSearchOps } from "../../src/main/code-tools/search-ops";
 import { createFileOps } from "../../src/main/code-tools/file-ops";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { BoxedJob, JobBox } from "../../src/main/coding-jobs/job-box";
@@ -430,6 +431,36 @@ describe("Atlas Code workspace tools", () => {
   });
 
   describe("code.grep and code.glob handlers", () => {
+    it.each([
+      ["ripgrep", undefined],
+      ["Node", null],
+    ])("lets the windows go on while it reads what %s found", async (_with, rgBinary) => {
+      for (const name of ["a", "b", "c", "d"]) {
+        writeFileSync(join(workspace, `${name}.ts`), "needle\n");
+      }
+      let waiting = false;
+      let wentOn = 0;
+      const slowly = (real: string): boolean => {
+        if (!waiting && real.endsWith(".ts")) {
+          waiting = true;
+          setImmediate(() => {
+            waiting = false;
+            wentOn += 1;
+          });
+        }
+        const until = performance.now() + 10;
+        while (performance.now() < until);
+        return false;
+      };
+      const search = createSearchOps({ maxInlineChars: 1000, offLimits: slowly, rgBinary });
+
+      expect((await search["code.grep"]({ workspace, pattern: "needle" })).total_matches).toBe(4);
+      expect(wentOn).toBeGreaterThanOrEqual(3);
+      wentOn = 0;
+      expect((await search["code.glob"]({ workspace })).total_files).toBe(4);
+      expect(wentOn).toBeGreaterThanOrEqual(3);
+    });
+
     it("searches with hashes, spills truncated results, and works in both rg and Node fallback modes", async () => {
       mkdirSync(join(workspace, "src"), { recursive: true });
       mkdirSync(join(workspace, "node_modules", "pkg"), { recursive: true });
