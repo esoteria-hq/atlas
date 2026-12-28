@@ -299,11 +299,11 @@ class RelayBroker(RouteBroker):
             await ws.send(json.dumps({"type": "rpc", "id": req_id, **payload}))
             return await asyncio.wait_for(future, timeout=_RPC_TIMEOUT)
         except TimeoutError as error:
-            self._pending.pop(req_id, None)
             raise NotRouted("The webhook relay didn't answer in time.") from error
-        except OSError as error:
-            self._pending.pop(req_id, None)
+        except (OSError, websockets.WebSocketException) as error:
             raise NotRouted("The webhook relay connection failed.") from error
+        finally:
+            self._pending.pop(req_id, None)
 
     async def _register(self, provider: str, route: str, connection_id: str) -> str:
         answer = await self._rpc(
