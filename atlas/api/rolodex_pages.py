@@ -11,7 +11,7 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, cast, get_args
 
 from atlas import config, paths
@@ -678,11 +678,24 @@ def _owed(owed: Mapping[str, Any], top: Mapping[str, Any], today: date) -> PageO
     )
 
 
+def _due_date(due: str | None) -> date | None:
+    if not due:
+        return None
+    try:
+        return date.fromisoformat(due)
+    except ValueError:
+        try:
+            return datetime.fromisoformat(due).date()
+        except ValueError:
+            return None
+
+
 def _lapsed(top: Mapping[str, Any], due: str | None, today: date) -> bool:
     """A step has lapsed after `_LAPSED_DAYS` with nothing between them, unless its due date is
     still ahead: no longer pushed as next, only picking the thread back up."""
     quiet = _days_quiet(top, today)
-    ahead = due is not None and date.fromisoformat(due) >= today
+    due_on = _due_date(due)
+    ahead = due_on is not None and due_on >= today
     return quiet is not None and quiet >= _LAPSED_DAYS and not ahead
 
 
