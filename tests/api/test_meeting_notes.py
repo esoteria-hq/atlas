@@ -153,3 +153,25 @@ def test_structured_meetings_with_their_time_are_read_too() -> None:
 
     assert entry.when == datetime(2026, 10, 9, 15, tzinfo=timezone(timedelta(hours=2)))
     assert find([entry], meeting(), [meeting()], OWN, None) == "notes"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "2026-02-30",
+        "Oct 32, 2026",
+        "Oct 9, 2026 25:00",
+        "Oct 9, 2026 1:00 PM +99:00",
+    ],
+)
+def test_out_of_range_dates_and_offsets_are_ignored_instead_of_crashing(bad: str) -> None:
+    assert moment(bad) is None
+    listed = {
+        "meetings": [
+            {"id": "bad", "title": "Broken date", "date": bad},
+            {"id": "ok", "title": "Acme pilot review", "meeting_at": "2026-10-09T13:00:00Z"},
+        ]
+    }
+    [entry] = entries(listed)
+    assert entry.title == "Acme pilot review"
+    assert entry.when == START
