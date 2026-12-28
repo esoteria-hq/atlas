@@ -34,6 +34,7 @@ function fakeScreen() {
   let now = 1000;
   let nextId = 0;
   const waiting = new Map<number, (at: number) => void>();
+  const timers = new Map<number, { due: number; run: () => void }>();
   const asked = { frames: 0 };
   const settings = { reduce: false, ratio: 1 };
   type Listener = { heard: (e: { matches: boolean }) => void; once: boolean };
@@ -49,6 +50,11 @@ function fakeScreen() {
     return nextId;
   });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => waiting.delete(id));
+  vi.stubGlobal("setTimeout", (run: () => void, ms: number) => {
+    timers.set(++nextId, { due: now + ms, run });
+    return nextId;
+  });
+  vi.stubGlobal("clearTimeout", (id: number) => timers.delete(id));
   vi.stubGlobal("devicePixelRatio", 1);
   vi.stubGlobal("matchMedia", (query: string) => ({
     get matches() {
@@ -72,9 +78,14 @@ function fakeScreen() {
   };
   return {
     asked,
-    pending: () => waiting.size,
+    pending: () => waiting.size + timers.size,
     frame() {
       now += FRAME_MS;
+      for (const [id, timer] of [...timers]) {
+        if (timer.due > now) continue;
+        timers.delete(id);
+        timer.run();
+      }
       const due = [...waiting.values()];
       waiting.clear();
       for (const callback of due) callback(now);
@@ -145,6 +156,91 @@ describe("one ticker for every orb", () => {
     expect(screen.pending()).toBe(1);
     b.dispose();
     expect(screen.pending()).toBe(0);
+  });
+});
+
+describe("a small orb that only drifts", () => {
+  const SECOND = framesIn(1000);
+  const drawsIn = (drawn: { frames: string[][] }, count: number) => {
+    const before = drawn.frames.length;
+    screen.frames(count);
+    return drawn.frames.length - before;
+  };
+  const dots = (frame: string[] = []) => frame.map((dot) => dot.split(",").slice(0, 2).map(Number));
+  /** How far the dots moved between two pictures, on average, in pixels. */
+  const moved = (a: string[] | undefined, b: string[] | undefined) => {
+    const from = dots(a);
+    const to = dots(b);
+    const nearest = ([x = 0, y = 0]: number[]) =>
+      Math.min(...to.map(([toX = 0, toY = 0]) => Math.hypot(toX - x, toY - y)));
+    return from.reduce((sum, dot) => sum + nearest(dot), 0) / from.length;
+  };
+
+  it("is drawn about 20 times a second at rest and once gathered", () => {
+    for (const state of ["idle", "alerting"] as const) {
+      const drawn = fakeCanvas(30);
+      const orb = engine.createAtlasOrb(drawn.canvas, { size: 30, state });
+      screen.frames(2 * SECOND);
+      expect(drawsIn(drawn, 5 * SECOND) / 5, state).toBeGreaterThanOrEqual(18);
+      expect(drawsIn(drawn, 5 * SECOND) / 5, state).toBeLessThanOrEqual(21);
+      orb.dispose();
+      expect(screen.pending()).toBe(0);
+    }
+  });
+
+  it("turns no slower than one drawn on every frame, in steps too small to see", async () => {
+    const paced = fakeCanvas(30);
+    engine.createAtlasOrb(paced.canvas, { size: 30, state: "idle" });
+    screen.frames(10 * SECOND);
+    const steps = paced.frames.slice(1).map((frame, i) => moved(paced.frames[i], frame));
+    expect(Math.max(...steps)).toBeLessThan(0.3);
+
+    screen = fakeScreen();
+    vi.resetModules();
+    engine = await import("../../src/renderer/components/orb/atlas-orb.js");
+    const every = fakeCanvas(30);
+    // A large orb beside it keeps every orb on every frame.
+    engine.createAtlasOrb(fakeCanvas(72).canvas, { size: 72, state: "idle" });
+    engine.createAtlasOrb(every.canvas, { size: 30, state: "idle" });
+    screen.frames(10 * SECOND);
+    expect(drawsIn(every, SECOND)).toBe(SECOND);
+    every.frames.splice(-SECOND);
+    expect(moved(paced.frames.at(-1), every.frames.at(-1))).toBeLessThan(0.3);
+  });
+
+  it("keeps every frame for a state's blend, its gather, its settling and its work", () => {
+    const drawn = fakeCanvas(30);
+    const orb = engine.createAtlasOrb(drawn.canvas, { size: 30, state: "idle" });
+    screen.frames(2 * SECOND + 1);
+
+    orb.setState("alerting");
+    expect(drawsIn(drawn, framesIn(850))).toBeGreaterThanOrEqual(framesIn(850));
+    screen.frames(SECOND);
+    orb.setState("working");
+    screen.frames(1);
+    expect(drawsIn(drawn, 2 * SECOND)).toBe(2 * SECOND);
+    orb.setState("idle");
+    screen.frames(1);
+    expect(drawsIn(drawn, framesIn(engine.BLEND_MS) - 2)).toBe(framesIn(engine.BLEND_MS) - 2);
+    screen.frames(SECOND + 1);
+    orb.settle();
+    screen.frames(1);
+    expect(drawsIn(drawn, framesIn(engine.SETTLE_MS) - 2)).toBe(framesIn(engine.SETTLE_MS) - 2);
+    screen.frames(5);
+    expect(screen.pending()).toBe(0);
+  });
+
+  it("speeds up from where the drift has got to, whichever frame the change lands on", () => {
+    for (let late = 0; late < 6; late++) {
+      const drawn = fakeCanvas(30);
+      const orb = engine.createAtlasOrb(drawn.canvas, { size: 30, state: "idle" });
+      screen.frames(2 * SECOND + late);
+      orb.setState("working");
+      screen.frames(1);
+      const step = moved(drawn.frames.at(-2), drawn.frames.at(-1));
+      expect(step, `${late} frames on`).toBeLessThan(0.2);
+      orb.dispose();
+    }
   });
 });
 
