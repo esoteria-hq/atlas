@@ -107,6 +107,16 @@ void test_canvas_and_jpeg() {
   check(!t.is_inside_drawn(1067, 400) && !t.is_inside_drawn(1279, 799),
         "canvas rejects letterbox points");
 
+  double cx = 0.0, cy = 0.0;
+  check(t.resolve_element_point(false, Rect{}, cx, cy) && std::abs(cx - 533.5) < 1e-6 &&
+            std::abs(cy - 400.0) < 1e-6,
+        "frameless element resolves to drawn window centre");
+  check(t.resolve_element_point(true, Rect{100, 200, 40, 20}, cx, cy) &&
+            std::abs(cx - 120.0) < 1e-6 && std::abs(cy - 210.0) < 1e-6,
+        "framed element resolves to frame centre");
+  check(!t.resolve_element_point(true, Rect{1100, 100, 20, 20}, cx, cy),
+        "offscreen element fails resolve_element_point");
+
   // Fill source with solid red (255, 0, 0), verify canvas has red inside and black in letterbox.
   std::vector<uint8_t> src(800 * 600 * 3, 0);
   for (size_t i = 0; i < 800 * 600; ++i) src[i * 3] = 240;
