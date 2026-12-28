@@ -4,7 +4,7 @@
 import hashlib
 import json
 import re
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 
 from pydantic import BaseModel, Field
 
@@ -57,17 +57,16 @@ async def write(args: JsonObject, context: ToolContext) -> str:
         title = text(args, "title") or "Doc"
         after = 0
     owner = tasks.root(context.database, task)
+    draft = _DocWrite(
+        doc_id=doc_id,
+        title=title,
+        body=body,
+        summary=text(args, "summary"),
+        after=after,
+        now=now,
+    )
     try:
-        doc_id, version, file = _write_version(
-            context,
-            doc_id=doc_id,
-            title=title,
-            body=body,
-            summary=text(args, "summary"),
-            after=after,
-            now=now,
-            owner=owner,
-        )
+        doc_id, version, file = _write_version(context, owner, draft)
     except docs.Moved:
         assert doc_id is not None
         return _moved(doc_id)
@@ -83,46 +82,51 @@ async def write(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+@dataclass(frozen=True)
+class _DocWrite:
+    doc_id: str | None
+    title: str
+    body: str
+    summary: str | None
+    after: int
+    now: float
+
+
 def _write_version(
     context: ToolContext,
-    *,
-    doc_id: str | None,
-    title: str,
-    body: str,
-    summary: str | None,
-    after: int,
-    now: float,
     owner: tasks.Task,
+    draft: _DocWrite,
 ) -> tuple[str, int, published_files.PublishedFile]:
-    content = body.encode()
+    content = draft.body.encode()
     published_file: published_files.PublishedFile | None = None
+    doc_id = draft.doc_id
     try:
         with transaction(context.database):
             if doc_id is None:
-                doc_id = docs.new(context.database, title, now)
+                doc_id = docs.new(context.database, draft.title, draft.now)
             else:
                 current = docs.newest(context.database, doc_id)
-                if current is None or current.version != after:
+                if current is None or current.version != draft.after:
                     raise docs.Moved
             published_file = published_files.publish(
                 context.database,
                 task_id=owner.id,
                 session_id=owner.session_id,
-                name=_file_name(title),
+                name=_file_name(draft.title),
                 content=content,
                 digest=hashlib.sha256(content).hexdigest(),
-                now=now,
+                now=draft.now,
                 doc=True,
             )
-            document_summaries.keep(context.database, published_file.id, summary)
+            document_summaries.keep(context.database, published_file.id, draft.summary)
             version = docs.save(
                 context.database,
                 doc_id,
-                body=body,
+                body=draft.body,
                 by="atlas",
-                after=after,
-                now=now,
-                title=title,
+                after=draft.after,
+                now=draft.now,
+                title=draft.title,
                 file_id=published_file.id,
             )
             docs.carry_to_files(context.database, doc_id)
