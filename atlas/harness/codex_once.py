@@ -6,13 +6,14 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from atlas import config
-from atlas.harness import codex_program, codex_subscription, subscription_choice
+from atlas.harness import codex_program, codex_subscription, codex_wire, subscription_choice
 from atlas.harness.claude_history import one_shot
 from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.codex_turns import (
@@ -214,8 +215,15 @@ async def _take_message(
             "params": {"tokenUsage": {**reported}, **params},
         } if _matches_turn(cast(JsonObject, params), thread, turn_id):
             state.usage += usage_of(cast(JsonObject, reported.get("last") or {}))
-        case {"method": "account/rateLimits/updated", "params": {"rateLimits": {**rlimits}}}:
-            state.resets_at = resets_at(cast(JsonObject, rlimits)) or state.resets_at
+        case {"method": "account/rateLimits/updated", "params": {**params}}:
+            state.resets_at = (
+                codex_wire.rate_limit_reset(
+                    cast(JsonObject, params),
+                    now=time.time(),  # noqa: TID251 - filters past rate-limit reset timestamps
+                    read_resets=resets_at,
+                )
+                or state.resets_at
+            )
         case {"method": "error", "params": {"error": {**err}, "willRetry": False}}:
             state.last_error = error_kind(cast(JsonObject, err))
         case {
