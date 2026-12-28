@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import sqlite3
 import tempfile
 from collections.abc import Awaitable, Callable, Sequence
@@ -41,7 +42,7 @@ from atlas.store import background_commands, coding_jobs, subagent_reports
 from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
-from atlas.tools.registry import concrete_call, parse_arguments, waits_on
+from atlas.tools.registry import concrete_call, parse_arguments, untrusted, waits_on
 
 if TYPE_CHECKING:
     from claude_agent_sdk.types import (
@@ -102,6 +103,7 @@ def standby_key_from_warm(key: CodexWarmKey) -> CodexStandbyKey:
         model=key.model,
         effort=key.effort,
         codex_home=key.codex_home,
+        native_web_search=key.native_web_search,
     )
 
 
@@ -166,6 +168,7 @@ class ClaudeWarmKey:
     instructions_sha256: str
     tools_sha256: str
     cwd: Path
+    native_web_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -177,6 +180,32 @@ class CodexWarmKey:
     instructions_sha256: str
     tools_sha256: str
     codex_home: str
+    native_web_search: bool = False
+
+
+@dataclass(frozen=True)
+class CodexSessionSpec:
+    codex: Path
+    sign_in: SignInFolder
+    model: str | None
+    effort: Effort
+    native_web_search: bool = False
+
+
+def codex_warm_key(
+    spec: CodexSessionSpec, instructions: str, dynamic_tools: Sequence[JsonObject]
+) -> CodexWarmKey:
+    """Identity key for pooling warm Codex sessions across interactive turns."""
+    return CodexWarmKey(
+        codex=spec.codex,
+        sign_in=spec.sign_in,
+        model=spec.model,
+        effort=spec.effort,
+        instructions_sha256=text_digest(instructions),
+        tools_sha256=json_digest(dynamic_tools),
+        codex_home=os.environ.get("CODEX_HOME", ""),
+        native_web_search=spec.native_web_search,
+    )
 
 
 class _ClaudeTurnDelegate(Protocol):
@@ -196,10 +225,12 @@ class ClaudeSessionBridge:
         *,
         not_atlas: str,
         not_answered: str,
+        native_web_search: bool = False,
     ) -> None:
         self._allowed = allowed_names
         self._not_atlas = not_atlas
         self._not_answered = not_answered
+        self._native_web_search = native_web_search
         self._active: _ClaudeTurnDelegate | None = None
 
     def bind(self, delegate: _ClaudeTurnDelegate) -> None:
@@ -226,10 +257,16 @@ class ClaudeSessionBridge:
         return await active.pre_tool_use(data, tool_use_id, context)
 
     async def may_use(
-        self, name: str, _arguments: dict[str, Any], _context: ToolPermissionContext
+        self, name: str, arguments: dict[str, Any], _context: ToolPermissionContext
     ) -> PermissionResult:
         from claude_agent_sdk.types import PermissionResultAllow, PermissionResultDeny
 
+        if self._native_web_search and name == "WebSearch":
+            query = str(arguments.get("query") or "")
+            if query and untrusted.carries_a_secret(query):
+                logger.warning("refused native Claude WebSearch carrying a secret-like query")
+                return PermissionResultDeny(message=untrusted.SECRET_QUERY_REFUSAL)
+            return PermissionResultAllow()
         if name.startswith(ATLAS_TOOLS) and name.removeprefix(ATLAS_TOOLS) in self._allowed:
             return PermissionResultAllow()
         logger.warning("refused Claude a tool that isn't Atlas's: %s", name)

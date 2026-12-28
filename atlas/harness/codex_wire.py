@@ -199,3 +199,41 @@ def log_session_start(codex: codex_program.Opened, model: str, tool_count: int) 
             logger.debug("%s", note)
         else:
             logger.warning("%s", note)
+
+
+def offered_tools(tools: object, *, native_web_search: bool) -> list[JsonObject]:
+    """Atlas function tools for a Codex thread, omitting duplicate `WebSearch` when native search
+    is active."""
+    built = function_tools(tools)
+    return [t for t in built if t.get("name") != "WebSearch"] if native_web_search else built
+
+
+def disallowed_started_item(item: JsonObject, *, web_search: bool) -> str | None:
+    """Return a log label when `item` is a Codex-owned tool disallowed for this turn, else None."""
+    kind = str(item.get("type") or "")
+    may = codex_program.CODEX_SEARCH_MAY if web_search else codex_program.CODEX_MAY
+    return None if kind in may else codex_program.own_tool_label(item)
+
+
+def note_meta(
+    message: JsonObject,
+    *,
+    now: float,
+    usage_out: list[Usage],
+    current_resets_at: float | None,
+    error: str | None,
+) -> tuple[float | None, str | None]:
+    """Update usage, rate-limit reset, and error state from a Codex turn notification."""
+    match message:
+        case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
+            usage_out.append(usage_of(cast(JsonObject, usage.get("last") or {})))
+        case {"method": "account/rateLimits/updated", "params": {**params}}:
+            current_resets_at = (
+                rate_limit_reset(cast(JsonObject, params), now=now, read_resets=resets_at)
+                or current_resets_at
+            )
+        case {"method": "error", "params": {"error": {**err}, "willRetry": False}}:
+            error = error_kind(cast(JsonObject, err))
+        case _:
+            pass
+    return current_resets_at, error
