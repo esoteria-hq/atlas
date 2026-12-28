@@ -154,6 +154,20 @@ install_python() {
   chmod -R a+rX,go-w "$OPT/python"
 }
 
+# Installs a release's packages and saves its bytecode, and Python's own: no profile can write
+# there, so each process would compile what's missing again. Checked by the source's hash, never its
+# date (every file in a release has its commit's), so changed code is never run from old bytecode.
+compile_release() {
+  (
+    cd "$1"
+    umask 022
+    PYC_INVALIDATION_MODE=CHECKED_HASH uv sync --frozen --no-dev --extra cloud \
+      --python "$PYTHON_VERSION" --compile-bytecode
+    .venv/bin/python -m compileall -q -f --invalidation-mode checked-hash atlas \
+      "$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
+  )
+}
+
 # Unpacks and builds a release, then points `current` at it; one already built (.ready) is reused.
 install_release() {
   local staging commit dir
@@ -167,7 +181,7 @@ install_release() {
   else
     rm -rf "$dir"
     mv "$staging" "$dir"
-    (cd "$dir" && uv sync --frozen --no-dev --extra cloud --python "$PYTHON_VERSION")
+    compile_release "$dir"
     chown -R root:root "$dir"
     chmod -R a+rX,go-w "$dir"
     touch "$dir/.ready"
