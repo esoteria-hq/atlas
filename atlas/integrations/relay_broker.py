@@ -283,11 +283,14 @@ class RelayBroker(RouteBroker):
             )
         )
 
-    async def _rpc(self, payload: dict[str, Any]) -> dict[str, Any]:
+    async def _wait_ready(self) -> None:
         try:
             await asyncio.wait_for(self._ready.wait(), timeout=5.0)
         except TimeoutError as error:
             raise NotRouted("The webhook relay isn't connected yet.") from error
+
+    async def _rpc(self, payload: dict[str, Any]) -> dict[str, Any]:
+        await self._wait_ready()
         ws = self._ws
         if ws is None:
             raise NotRouted("The webhook relay isn't connected.")
@@ -328,7 +331,7 @@ class RelayBroker(RouteBroker):
         return await self._register(provider, route, connection_id)
 
     async def gmail(self, route: str, connection_id: str, token: str) -> GmailRoute:
-        await asyncio.wait_for(self._ready.wait(), timeout=5.0)
+        await self._wait_ready()
         if not self._gmail_topic or not self._gmail_sa:
             raise NotRouted("The webhook relay doesn't provide Gmail Pub/Sub settings.")
         async with self._client() as http:
@@ -357,10 +360,7 @@ class RelayBroker(RouteBroker):
         return identity
 
     async def model_relay(self) -> str:
-        try:
-            await asyncio.wait_for(self._ready.wait(), timeout=5.0)
-        except TimeoutError as error:
-            raise NotRouted("The webhook relay isn't connected yet.") from error
+        await self._wait_ready()
         if not self._public_url:
             raise NotRouted("The webhook relay provided no public URL.")
         return model_relay_route.address(self._public_url, config.profile_name())
