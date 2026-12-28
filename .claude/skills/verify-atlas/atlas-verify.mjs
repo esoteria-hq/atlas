@@ -22,7 +22,7 @@ import { parseArgs } from "node:util";
 import { HELP } from "./help.mjs";
 import { screenInput } from "./screen-input.mjs";
 import { FIXTURES, fixtureLabel, profileVaultKey, runEnvironment } from "./fixture-modes.mjs";
-import { actionTarget, clickTarget, disclose, sayToWindow, setField, undoAfter } from "./actions.mjs";
+import { actionTarget, actionTimeout, clickTarget, disclose, present, sayToWindow, setField, undoAfter } from "./actions.mjs";
 import { fault } from "./faults.mjs";
 import { engineCall } from "./engine-rpc.mjs";
 import { alive, relaunched, stopGroup } from "./processes.mjs";
@@ -70,7 +70,7 @@ const { values: flags, positionals } = parseArgs({
     gone: { type: "boolean", default: false },
     right: { type: "boolean", default: false },
     enabled: { type: "boolean", default: false },
-    timeout: { type: "string", default: "15000" },
+    timeout: { type: "string" },
     "no-build": { type: "boolean", default: false },
     onboarding: { type: "boolean", default: false },
     fixture: { type: "string" },
@@ -116,6 +116,10 @@ const fail = (message) => {
   console.error(`atlas-verify: ${message}`);
   process.exit(1);
 };
+
+// An action waits as long as the page may still bring its target, unless told how long.
+const actionTimeoutMs = actionTimeout(flags.timeout, fail);
+flags.timeout ??= "15000";
 
 // --- the run's state ------------------------------------------------------------------------
 
@@ -249,6 +253,13 @@ async function withMain(state, act) {
 
 const target = (page, role, name) =>
   actionTarget(page, role, name, flags, fail);
+
+/** The target of an action, once the page has it. */
+async function presentTarget(page, role, name) {
+  const found = target(page, role, name);
+  await present(page, found, { role, name, flags, timeoutMs: actionTimeoutMs, fail });
+  return found;
+}
 
 function evidencePath(state, path, extension) {
   if (!path) fail("name the evidence, e.g. chat/reply");
@@ -589,7 +600,7 @@ switch (command) {
     break;
   case "click":
     needTarget();
-    await withMain(readState(), (page) => clickTarget(target(page, role, name), flags));
+    await withMain(readState(), async (page) => clickTarget(await presentTarget(page, role, name), flags));
     break;
   case "disclose":
     if (!role) fail("disclose needs the summary's words, e.g. disclose Advanced");
@@ -600,9 +611,10 @@ switch (command) {
     break;
   case "click-undo":
     needTarget();
-    await withMain(readState(), (page) =>
-      undoAfter(page, () => target(page, role, name).click(), flags.undo, flags["undo-in"], fail),
-    );
+    await withMain(readState(), async (page) => {
+      const found = await presentTarget(page, role, name);
+      await undoAfter(page, () => found.click(), flags.undo, flags["undo-in"], fail);
+    });
     console.log(`clicked ${role} "${name}"; pressed "${flags.undo ?? "Undo"}"`);
     break;
   case "fill":
@@ -610,8 +622,8 @@ switch (command) {
     needTarget();
     if (command === "select" && args[2] === undefined)
       fail("select needs an option label");
-    await withMain(readState(), (page) =>
-      setField(target(page, role, name), command, args[2] ?? ""),
+    await withMain(readState(), async (page) =>
+      setField(await presentTarget(page, role, name), command, args[2] ?? ""),
     );
     break;
   case "press":
@@ -648,7 +660,7 @@ switch (command) {
   case "text":
     needTarget();
     await withMain(readState(), async (page) =>
-      console.log(await target(page, role, name).innerText()),
+      console.log(await (await presentTarget(page, role, name)).innerText()),
     );
     break;
   case "count":
@@ -671,7 +683,7 @@ switch (command) {
     const file = evidencePath(state, args[0], ".png");
     await withMain(state, async (page) => {
       if (args[1] && args[2])
-        await target(page, args[1], args[2]).first().scrollIntoViewIfNeeded();
+        await (await presentTarget(page, args[1], args[2])).first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: file });
     });
     console.log(relative(REPO, file));
