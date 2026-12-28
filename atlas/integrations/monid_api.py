@@ -15,6 +15,7 @@ MAX_PAID_RUN_USD = 25.0
 
 _PROVIDER_SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 _ENDPOINT_CHARS = re.compile(r"^/[A-Za-z0-9/_{}.:@-]+$")
+_SEGMENT_SPLIT = re.compile(r"[-_.:]+")
 
 FREE_READONLY_PREFIXES: tuple[tuple[str, str], ...] = (
     ("sft", "/free/"),
@@ -104,10 +105,17 @@ def _is_free_readonly(provider: str, endpoint: str) -> bool:
 
 
 def _is_blocked_side_effect(provider: str, endpoint: str) -> bool:
-    if provider in BLOCKED_PROVIDERS:
+    if provider.replace("_", "-") in BLOCKED_PROVIDERS:
         return True
-    segments = {segment.lower() for segment in endpoint.strip("/").split("/") if segment}
-    return not segments.isdisjoint(BLOCKED_PATH_SEGMENTS)
+    for raw_segment in endpoint.strip("/").split("/"):
+        segment = raw_segment.lower()
+        if not segment:
+            continue
+        if segment.replace("_", "-") in BLOCKED_PATH_SEGMENTS:
+            return True
+        if any(tok in BLOCKED_PATH_SEGMENTS for tok in _SEGMENT_SPLIT.split(segment) if tok):
+            return True
+    return False
 
 
 def prepare_arguments(action: str, arguments: dict[str, Any]) -> dict[str, Any]:
