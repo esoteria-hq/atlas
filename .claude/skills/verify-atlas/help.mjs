@@ -40,6 +40,9 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   doctor                      is this run worth driving? exits 1 with the failed checks
   title                         the main window's title and address
   click <role> <name> [--exact] [--right]   --right right-clicks (a chat row's menu in the rail)
+                                click, click-undo, fill, select, text and screenshot fail once their
+                                target is missing from a page that has been still for 3 s, naming what
+                                is there; --timeout <ms> waits that long instead
   disclose <words> [--in <role>:<name>]   open a disclosure (<details>) by its summary's exact words
   click-undo <role> <name> [--exact] [--undo <name>] [--undo-in <role>:<name>]   click, then its exact Undo in one attachment
   fill <role> <name> <value> [--exact] [--label]  --label uses the associated input label
