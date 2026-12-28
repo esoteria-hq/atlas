@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+import subprocess
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,12 +13,13 @@ from typing import Any
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
+from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_run
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete
 from atlas.store import code_sessions, tasks
 from atlas.store.db import connect
-from atlas.store.sessions import Message, add_message, create_session
+from atlas.store.sessions import Message, StoredMessage, add_message, create_session
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
@@ -272,3 +274,89 @@ async def test_agent_code_model_override_propagates_to_subagents_and_titler_end_
     assert len(fake_openai.requests) == 4
     assert len(fake_openai.side_requests) == 1
     assert all(req["model"] == "gpt-6-luna" for req in all_requests)
+
+
+def _init_repo(workspace: Path) -> None:
+    workspace.mkdir()
+    subprocess.run(["git", "init"], cwd=workspace, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "config", "user.email", "dev@example.com"],
+        cwd=workspace,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "Dev"], cwd=workspace, check=True, capture_output=True
+    )
+    (workspace / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=workspace, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=workspace, check=True, capture_output=True)
+
+
+async def test_engine_machine_id_session_archives_segments_and_captures_local_checkpoints(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "engine-repo"
+    _init_repo(workspace)
+
+    with closing(connect()) as connection:
+        for sid, dev_id in (("code-engine-1", ENGINE_MACHINE_ID), ("code-remote-1", "mac-1")):
+            create_session(
+                connection,
+                sid,
+                source="chat",
+                model="deepseek-flash",
+                now=NOW.timestamp(),
+                surface="code",
+            )
+            code_sessions.upsert(
+                connection,
+                code_sessions.CodeSession(
+                    session_id=sid,
+                    workspace_root=str(workspace),
+                    branch="main",
+                    repo="acme/app",
+                    approval_mode="auto",
+                    device_id=dev_id,
+                    updated_at=NOW.timestamp(),
+                ),
+            )
+
+        msg = StoredMessage(id=1, message=Message("user", "Earlier turn"))
+        archived = await code_run.archive_compacted_segment_async(
+            connection, "code-engine-1", [msg]
+        )
+        assert archived == ".atlas-code/transcripts/segment-001.jsonl"
+        assert (workspace / archived).is_file()
+        assert code_run.archive_compacted_segment(connection, "code-remote-1", [msg]) is None
+
+        mid = add_message(
+            connection, "code-engine-1", Message("user", "Refactor app"), now=NOW.timestamp()
+        )
+        engine_task = tasks.begin(
+            connection,
+            session_id="code-engine-1",
+            message_id=mid,
+            instruction="Refactor app",
+            trigger="chat",
+            toolset="code",
+            owner="owner",
+            now=NOW.timestamp(),
+        )
+        checkpoint = await code_run.capture_local_turn_checkpoint(connection, engine_task)
+        assert checkpoint is not None and checkpoint.tree_sha
+
+        rmid = add_message(
+            connection, "code-remote-1", Message("user", "Remote edit"), now=NOW.timestamp()
+        )
+        remote_task = tasks.begin(
+            connection,
+            session_id="code-remote-1",
+            message_id=rmid,
+            instruction="Remote edit",
+            trigger="chat",
+            toolset="code",
+            owner="owner",
+            now=NOW.timestamp(),
+        )
+        assert await code_run.capture_local_turn_checkpoint(connection, remote_task) is None
