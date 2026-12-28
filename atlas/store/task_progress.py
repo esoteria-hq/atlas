@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from atlas.config import execution_policy
-from atlas.store import tasks
+from atlas.store import run_kind, tasks
 from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
@@ -99,19 +99,25 @@ def defer(
         if not tasks.owned(database, task):
             return False
         row = database.execute(
-            "SELECT attempts,failed_at FROM task_retries LEFT JOIN task_retry_starts "
+            "SELECT attempts,next_at,failed_at FROM task_retries LEFT JOIN task_retry_starts "
             "USING (task_id) WHERE task_id=?",
             (task.id,),
         ).fetchone()
         attempts = (row[0] if row else 0) + 1
-        first_failed = row[1] if row and row[1] is not None else now
+        prev_next_at = float(row[1]) if row and row[1] is not None else None
+        first_failed = float(row[2]) if row and row[2] is not None else now
+        if prev_next_at is not None and now - prev_next_at > OUTAGE_MOST_WAIT_SECONDS:
+            first_failed += now - prev_next_at
         spread = jitter()
         wait = FIRST_WAIT_SECONDS * 2 ** (attempts - 1) * (1 + spread) / 2
         if asked is not None:
             wait = max(wait, asked * (1 + ASKED_WAIT_SPREAD * spread))
         state = "provider-backoff"
+        someone_waiting = task.trigger in SOMEONE_WAITING and run_kind.started_by_the_user(
+            database, task
+        )
         if attempts >= tries or now + wait > first_failed + policy.model_retry_seconds:
-            if task.trigger in SOMEONE_WAITING or now >= first_failed + OUTAGE_SECONDS:
+            if someone_waiting or now >= first_failed + OUTAGE_SECONDS:
                 tasks.pause(database, task, "provider-exhausted")
                 return False
             state = "provider-outage"
