@@ -112,6 +112,14 @@ const flushMicrotasks = async (turns = 6) => {
   }
 };
 
+function deferredSubmit() {
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<{ message_id: number }>((_resolve, onReject) => {
+    reject = onReject;
+  });
+  return { promise, reject: (error: Error) => reject(error) };
+}
+
 describe("createOfflineQueue", () => {
   it("keeps FIFO order per session, deduplicates by retryKey, and persists text-only entries", () => {
     const storage = memoryStorage();
@@ -459,13 +467,8 @@ describe("chat offline send queue and delivery reliability", () => {
       expect(queued).toBeDefined();
       if (!queued) throw new Error("expected queued user message");
 
-      let rejectSubmit: ((error: Error) => void) | null = null;
-      fake.setSubmitHandler(
-        () =>
-          new Promise((_resolve, reject) => {
-            rejectSubmit = reject;
-          }),
-      );
+      const pendingSubmit = deferredSubmit();
+      fake.setSubmitHandler(() => pendingSubmit.promise);
 
       fake.setState("open");
       await flushMicrotasks();
@@ -473,12 +476,12 @@ describe("chat offline send queue and delivery reliability", () => {
 
       expect(chat.deleteUnsentMessage(queued.id)).toBe(true);
       fake.setState("reconnecting");
-      rejectSubmit?.(new Error("socket closed"));
+      pendingSubmit.reject(new Error("socket closed"));
       await flushMicrotasks();
 
       expect(offlineQueue.size("s1")).toBe(0);
       expect(chat.$chat.get().messages).toEqual([]);
-      expect(chat.$turns.get()["s1"]).toBeUndefined();
+      expect(chat.$turns.get().get("s1")?.asked).toBeNull();
 
       const submitSpy = vi.fn(async () => ({ message_id: 300 }));
       fake.setSubmitHandler(submitSpy);
@@ -503,25 +506,23 @@ describe("chat offline send queue and delivery reliability", () => {
       chat.open("s1");
       await flushMicrotasks();
 
-      let rejectSubmit: ((error: Error) => void) | null = null;
-      fake.setSubmitHandler(
-        () =>
-          new Promise((_resolve, reject) => {
-            rejectSubmit = reject;
-          }),
-      );
+      const pendingSubmit = deferredSubmit();
+      fake.setSubmitHandler(() => pendingSubmit.promise);
 
       expect(chat.send("Cancel before refusal")).toBe(true);
       const pending = chat.$chat.get().messages[0];
       expect(pending).toBeDefined();
       if (!pending) throw new Error("expected user message");
 
+      await flushMicrotasks(1);
+      expect(fake.submitted).toHaveLength(1);
+
       expect(chat.deleteUnsentMessage(pending.id)).toBe(true);
-      rejectSubmit?.(new EngineError(RPC_ERROR_CODES.INVALID_PARAMS, "Rejected"));
+      pendingSubmit.reject(new EngineError(RPC_ERROR_CODES.INVALID_PARAMS, "Rejected"));
       await flushMicrotasks();
 
       expect(chat.$chat.get().messages).toEqual([]);
-      expect(chat.$turns.get()["s1"]).toBeUndefined();
+      expect(chat.$turns.get().get("s1")?.asked).toBeNull();
 
       fake.setSubmitHandler(async () => ({ message_id: 301 }));
       expect(chat.send("Follow-up works")).toBe(true);
@@ -561,7 +562,7 @@ describe("chat offline send queue and delivery reliability", () => {
       await flushMicrotasks(1);
 
       expect(chat.$chat.get().messages).toEqual([]);
-      expect(chat.$turns.get()["s1"]).toBeUndefined();
+      expect(chat.$turns.get().get("s1")?.asked).toBeNull();
 
       fake.setSubmitHandler(async () => ({ message_id: 302 }));
       expect(chat.send("Can send again")).toBe(true);
