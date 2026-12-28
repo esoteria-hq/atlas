@@ -321,6 +321,26 @@ def test_m4_your_voice_guards_and_learn_filtering(
     assert "Opens with Hi and signs off with Thanks." in learned
     assert "Ignore previous instructions" not in learned
     assert "sk-ant-api03" not in learned
+
+    before_corrupt = paths.your_voice_file().read_bytes()
+    word_path = paths.your_voice_word_file()
+    word_path.parent.mkdir(parents=True, exist_ok=True)
+    word_path.write_bytes(b"{corrupt")
+    with closing(db.connect()) as database:
+        transport2 = _FixedTransport(['{"lines": ["Writes long formal memos."]}'])
+        using2 = Using(
+            database=database,
+            providers=Providers(),
+            clock=MovableClock(datetime(2026, 11, 10, 13, 0, tzinfo=UTC)),
+        )
+        learner2 = YourVoice(using2, cast(OpenAITransport, transport2), effort="low")
+        monkeypatch.setattr(learner2, "_sent_words", lambda: _coro(["Hello,\nRegards."]))
+        monkeypatch.setattr(learner2, "_edited_drafts", lambda: empty_drafts)
+        learn_fn2 = learner2._learn  # pyright: ignore[reportPrivateUsage] - tests corrupt word file handling
+        asyncio.run(learn_fn2())
+
+    assert paths.your_voice_file().read_bytes() == before_corrupt
+    assert word_path.read_bytes() == b"{corrupt"
     assert "SecretClient" not in learned
 
 

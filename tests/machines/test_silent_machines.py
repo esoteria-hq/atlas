@@ -171,3 +171,29 @@ async def test_a_fresh_start_much_later_gets_its_own_five_minutes(
     booting = await broker.answer(ALICE, {"op": "wake"})
 
     assert booting == STARTING
+
+
+async def test_recreating_a_given_up_machine_clears_prior_silence_state(
+    broker: Broker, fleet: PretendFleet, clock: Clock
+) -> None:
+    machine_id = await hung_machine(broker, fleet)
+    fleet.reboot_heals = False
+
+    await broker.answer(ALICE, {"op": "wake"})
+    clock.now += 301
+    await broker.answer(ALICE, {"op": "wake"})
+    clock.now += 301
+    await broker.answer(ALICE, {"op": "wake"})
+    await broker.answer(ALICE, {"op": "wake"})
+    fleet.boot(machine_id)
+    fleet.machines[machine_id].service_up = False
+    await broker.answer(ALICE, {"op": "wake"})
+    clock.now += 301
+    assert await broker.answer(ALICE, {"op": "wake"}) == GIVEN_UP
+
+    assert await broker.answer(ROOT, {"op": "delete", "profile": "alice"}) == {"deleted": True}
+    await broker.answer(ROOT, {"op": "create", "profile": "alice"})
+    new_machine = list(fleet.machines)[-1]
+    fleet.boot(new_machine)
+
+    assert await broker.answer(ALICE, {"op": "wake"}) == READY

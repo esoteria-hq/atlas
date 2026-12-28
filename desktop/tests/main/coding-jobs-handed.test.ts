@@ -1,8 +1,19 @@
 // What a coding job on this Mac is handed besides its prompt
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { giveSkills } from "../../src/main/coding-jobs/skills";
+import { NotHanded } from "../../src/main/coding-jobs/uploads";
 import {
   BRANCH,
   files,
@@ -172,6 +183,26 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
       expect(git(repository, "ls-tree", "-r", "--name-only", BRANCH)).not.toContain(".agents/");
       for (const own of [".claude", ".codex", ".config", ".agents"]) {
         expect(existsSync(join(home, own))).toBe(false);
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a dangling symlink planted at .agents/skills/<name> without creating the outside target",
+    () => {
+      const root = mkdtempSync(join(tmpdir(), "atlas-skills-symlink-"));
+      try {
+        const jobFolder = join(root, "job");
+        const repoSkills = join(jobFolder, "repo", ".agents", "skills");
+        const outsideTarget = join(root, "outside-target");
+        const skillName = SKILL_NAMES[0] ?? "";
+        mkdirSync(repoSkills, { recursive: true });
+        symlinkSync(outsideTarget, join(repoSkills, skillName));
+
+        expect(() => giveSkills(SKILLS, jobFolder, "codex")).toThrow(NotHanded);
+        expect(existsSync(outsideTarget)).toBe(false);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
       }
     },
   );

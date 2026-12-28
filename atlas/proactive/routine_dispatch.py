@@ -6,6 +6,7 @@ import math
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from zoneinfo import ZoneInfo
 
 from atlas.config import execution_policy, rep_timezone
 from atlas.harness.agent import Agent
@@ -71,21 +72,26 @@ def tick(
         return
     remaining = status.max_runs_per_hour - status.runs_last_hour
     zone = rep_timezone()
-    due = _due_routines(database, now)
+    due = _due_routines(database, now, zone)
     if len(due) <= remaining:
         scheduler.tick(agent, database, now)
         return
     admitted = 0
-    for saved in due:
+    for routine in due:
         if admitted >= remaining:
             break
-        routine = _keeping_clock(database, saved, zone.key, now) if zone else saved
         if _dispatch_due_routine(agent, database, routine, now, limit=limit):
             admitted += 1
 
 
-def _due_routines(database: sqlite3.Connection, now: float) -> list[routines.Routine]:
-    due_first = sorted(routines.list_routines(database), key=lambda r: r.next_at or math.inf)
+def _due_routines(
+    database: sqlite3.Connection, now: float, zone: ZoneInfo | None
+) -> list[routines.Routine]:
+    synced = [
+        _keeping_clock(database, saved, zone.key, now) if zone else saved
+        for saved in routines.list_routines(database)
+    ]
+    due_first = sorted(synced, key=lambda r: r.next_at or math.inf)
     return [
         routine
         for routine in due_first
@@ -128,13 +134,9 @@ def _dispatch_due_routine(
         if routine.schedule and now - max(slot, start) > routine.max_delay_seconds:
             _skip_missed(database, routine, slot, occurrence, now)
         else:
-            result = enqueue(
-                agent,
-                database,
-                routine,
-                slot,
-                EnqueueOptions(occurrence=occurrence, limit=limit),
-            )
+            if not routine_rate_limit.check(database, now=now, limit=limit).allowed:
+                return False
+            result = scheduler.enqueue(agent, database, routine, slot, occurrence=occurrence)
             if result.status == "started":
                 admitted = True
             elif result.status == "running":

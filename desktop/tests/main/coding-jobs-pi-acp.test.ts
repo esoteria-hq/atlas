@@ -1,10 +1,19 @@
 // ACP session/set_model, ACP tool output capture, and Pi relay models.json unit tests.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { piRelayModelsConfig } from "../../src/main/coding-jobs/pi-program";
 import { PROGRAMS, type SessionSpec } from "../../src/main/coding-jobs/programs";
+import { NotHanded } from "../../src/main/coding-jobs/uploads";
 
 const spec: SessionSpec = {
   binary: "/Users/dana/.local/bin/claude",
@@ -270,6 +279,79 @@ describe("ACP and Pi protocol enhancements for Coding Phase 1", () => {
       rmSync(jobRoot, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses symlinked pi-relay dir or models.json while still allowing normal multi-turn overwrites",
+    () => {
+      const root = mkdtempSync(join(tmpdir(), "atlas-pi-relay-symlink-"));
+      try {
+        const outside = join(root, "outside");
+        mkdirSync(outside, { recursive: true });
+        const relay = {
+          base_url: "http://127.0.0.1:43210/v1",
+          token: "loopback-secret-1",
+          wire: "responses" as const,
+        };
+
+        const jobDirLink = join(root, "job-dir-link");
+        mkdirSync(join(jobDirLink, "state"), { recursive: true });
+        symlinkSync(outside, join(jobDirLink, "state", "pi-relay"));
+        expect(() =>
+          PROGRAMS.pi.process({
+            ...spec,
+            binary: "/usr/local/bin/pi",
+            repository: join(jobDirLink, "repo"),
+            model: null,
+            relay,
+          }),
+        ).toThrow(NotHanded);
+        expect(existsSync(join(outside, "models.json"))).toBe(false);
+
+        const jobFileLink = join(root, "job-file-link");
+        const outsideTarget = join(outside, "victim.json");
+        writeFileSync(outsideTarget, "original-content", "utf8");
+        mkdirSync(join(jobFileLink, "state", "pi-relay"), { recursive: true });
+        symlinkSync(outsideTarget, join(jobFileLink, "state", "pi-relay", "models.json"));
+        expect(() =>
+          PROGRAMS.pi.process({
+            ...spec,
+            binary: "/usr/local/bin/pi",
+            repository: join(jobFileLink, "repo"),
+            model: null,
+            relay,
+          }),
+        ).toThrow(NotHanded);
+        expect(readFileSync(outsideTarget, "utf8")).toBe("original-content");
+
+        const jobNormal = join(root, "job-normal");
+        mkdirSync(jobNormal, { recursive: true });
+        PROGRAMS.pi.process({
+          ...spec,
+          binary: "/usr/local/bin/pi",
+          repository: join(jobNormal, "repo"),
+          model: null,
+          relay,
+        });
+        PROGRAMS.pi.process({
+          ...spec,
+          binary: "/usr/local/bin/pi",
+          repository: join(jobNormal, "repo"),
+          model: null,
+          relay: {
+            base_url: "http://127.0.0.1:43211/v1",
+            token: "loopback-secret-2",
+            wire: "responses",
+          },
+        });
+        const modelsPath = join(jobNormal, "state", "pi-relay", "models.json");
+        expect(JSON.parse(readFileSync(modelsPath, "utf8"))).toMatchObject({
+          providers: { atlas: { baseUrl: "http://127.0.0.1:43211/v1" } },
+        });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("preserves tool output in Pi entries when tool_execution_end carries result", () => {
     const said = [

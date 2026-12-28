@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from atlas import paths
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.credential_values import remember
 from atlas.memory import your_voice
@@ -401,6 +402,48 @@ def test_forget_everything_forgets_the_rep_s_word_on_their_voice(rpc: Rpc) -> No
     your_voice.save("Signs off “Best”.", at=2_000.0)
 
     assert rpc.call("memory.files")["voice"]["lines"] == ["Signs off “Best”."]
+
+
+def test_unreadable_voice_files_refuse_ws_edits_and_preserve_bytes(
+    rpc: Rpc,
+) -> None:
+    unreadable_msg = "Atlas can't read that memory file right now, so nothing was changed."
+    voice_path = paths.your_voice_file()
+    voice_path.parent.mkdir(parents=True, exist_ok=True)
+    bad_bytes = b"\xff\xfe- Existing.\n"
+    voice_path.write_bytes(bad_bytes)
+
+    assert (
+        refusal(rpc, "memory.add_line", {"file": "voice", "text": "Short replies."})
+        == unreadable_msg
+    )
+    assert (
+        refusal(
+            rpc,
+            "memory.edit",
+            {"id": point_id("voice", "Existing."), "text": "Updated."},
+        )
+        == unreadable_msg
+    )
+    assert refusal(rpc, "memory.remove", {"id": point_id("voice", "Existing.")}) == unreadable_msg
+    assert voice_path.read_bytes() == bad_bytes
+
+    your_voice.save("Signs off “Best”.", at=1_000.0)
+    before = voice_path.read_bytes()
+    word_path = paths.your_voice_word_file()
+    word_path.parent.mkdir(parents=True, exist_ok=True)
+    word_path.write_bytes(b"{corrupt")
+
+    assert (
+        refusal(
+            rpc,
+            "memory.fix_line",
+            {"file": "voice", "line": "Signs off “Best”.", "to": "Signs off “Cheers”."},
+        )
+        == unreadable_msg
+    )
+    assert voice_path.read_bytes() == before
+    assert word_path.read_bytes() == b"{corrupt"
 
 
 @pytest.mark.parametrize(

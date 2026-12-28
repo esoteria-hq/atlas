@@ -224,6 +224,54 @@ describe("Atlas Code workspace tools", () => {
       expect(() => resolveWorkspacePath(root, ".env", { offLimits })).toThrow(/off-limits/);
     });
 
+    it.skipIf(WINDOWS)(
+      "refuses cyclic symlinks and dangling directory symlinks escaping workspace",
+      () => {
+        const root = resolveWorkspaceRoot(workspace);
+
+        symlinkSync(join(workspace, "self-loop"), join(workspace, "self-loop"));
+
+        symlinkSync(join(workspace, "cycle-b"), join(workspace, "cycle-a"));
+        symlinkSync(join(workspace, "cycle-a"), join(workspace, "cycle-b"));
+
+        symlinkSync(join(outsideDir, "outside-loop"), join(workspace, "cross-loop"));
+        symlinkSync(join(workspace, "cross-loop"), join(outsideDir, "outside-loop"));
+
+        symlinkSync(join(outsideDir, "future-dir"), join(workspace, "dangling-dir"));
+
+        for (const name of ["self-loop", "cycle-a", "cross-loop", "self-loop/sub/file.txt"]) {
+          for (const mustExist of [true, false]) {
+            let caught: unknown;
+            try {
+              resolveWorkspacePath(root, name, { mustExist });
+            } catch (error) {
+              caught = error;
+            }
+            expect(caught).toBeInstanceOf(DeviceRefused);
+            expect((caught as DeviceRefused).code).toBe("bad_request");
+          }
+        }
+
+        let escapeCaught: unknown;
+        try {
+          resolveWorkspacePath(root, "dangling-dir/sub/file.txt", { mustExist: false });
+        } catch (error) {
+          escapeCaught = error;
+        }
+        expect(escapeCaught).toBeInstanceOf(DeviceRefused);
+        expect((escapeCaught as DeviceRefused).code).toBe("off_limits");
+
+        let missingCaught: unknown;
+        try {
+          resolveWorkspacePath(root, "dangling-dir/sub/file.txt", { mustExist: true });
+        } catch (error) {
+          missingCaught = error;
+        }
+        expect(missingCaught).toBeInstanceOf(DeviceRefused);
+        expect((missingCaught as DeviceRefused).code).toBe("not_found");
+      },
+    );
+
     it("spills oversized output to .atlas-code/outputs and preserves small output inline", () => {
       expect(DEFAULT_MAX_INLINE_CHARS).toBeGreaterThan(1000);
       expect(OUTPUTS_DIR).toBe(".atlas-code/outputs");

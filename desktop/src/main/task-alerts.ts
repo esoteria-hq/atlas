@@ -5,7 +5,7 @@ import { Notification } from "electron";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { isRecord, readJson } from "../shared/narrow";
+import { errorCode, isRecord, readJson } from "../shared/narrow";
 import { NEEDS } from "../shared/notification-words";
 import type { NeedsKeys } from "./needs";
 import type { NeedsSummary } from "../shared/needs-summary";
@@ -37,22 +37,28 @@ export function taskAlerts(
   let loaded: { device: string; shown: string[]; saved: boolean } | null = null;
   const load = () => {
     if (loaded) return loaded;
-    loaded = { device: randomUUID(), shown: [], saved: false };
+    const fresh: { device: string; shown: string[]; saved: boolean } = {
+      device: randomUUID(),
+      shown: [],
+      saved: false,
+    };
     let text: string;
     try {
       text = readFileSync(path, "utf8");
     } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+      if (errorCode(error) !== "ENOENT") throw error;
+      loaded = fresh;
       return loaded;
     }
     const saved = readJson(text);
     if (isRecord(saved) && typeof saved["device"] === "string") {
-      loaded.device = saved["device"];
-      loaded.saved = true;
+      fresh.device = saved["device"];
+      fresh.saved = true;
       const shown = saved["shown"];
       if (Array.isArray(shown))
-        loaded.shown = shown.filter((id): id is string => typeof id === "string");
+        fresh.shown = shown.filter((id): id is string => typeof id === "string");
     }
+    loaded = fresh;
     return loaded;
   };
   const save = () => {
