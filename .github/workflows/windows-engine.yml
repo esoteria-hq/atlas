@@ -153,6 +153,7 @@ jobs:
           tests/integrations/test_document_office.py
           tests/integrations/test_document_worker_family.py
           tests/integrations/test_mcp_stdio_family.py
+          tests/integrations/test_mcp_stdio_kept.py
           tests/integrations/test_worker_memory_caps.py
           tests/integrations/test_file_text.py
           tests/integrations/test_file_parse.py
