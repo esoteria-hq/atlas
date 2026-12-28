@@ -19,6 +19,7 @@ from atlas.integrations.cloud_computer_answers import (
     Unreachable,
     action_answer,
     answered,
+    asleep,
     response_object,
     stop_answered,
 )
@@ -512,17 +513,22 @@ class CloudComputer:
             raise Asleep(pending)
         wakes = self._wakes
         try:
-            return await asyncio.wait_for(
+            response = await asyncio.wait_for(
                 self._http.post(path, json=body, timeout=waits_for), timeout=waits_for.read
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
             if self.wake_recovery.enabled:
-                if self._wakes == wakes:
-                    self._known_asleep = True
+                self._mark_asleep(wakes)
                 raise Asleep(pending) from error
             raise Unreachable(pending) from error
         except (httpx.HTTPError, TimeoutError) as error:
             raise CloudComputerError(pending) from error
+        if asleep(response):
+            if self.wake_recovery.enabled:
+                self._mark_asleep(wakes)
+                raise Asleep(pending)
+            raise Unreachable(pending)
+        return response
 
     def _woken(self) -> None:
         self._wakes += 1
