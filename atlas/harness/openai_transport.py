@@ -85,6 +85,7 @@ from atlas.harness.openai_stream_events import (
     ToolCallStart as ToolCallStart,
 )
 from atlas.harness.own_model import CANT_SEE, NOTHING, SETTINGS, CantSee, OwnKeyRoute, OwnModel
+from atlas.harness.past_sdk_check import past_sdk_check
 from atlas.harness.pricing import Price, price_of, price_or
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, override_budget, usable_tokens
@@ -406,7 +407,9 @@ class OpenAITransport:
             if traced is not None:
                 yield CallTraced(traced.id)
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
-                events = await self._client.responses.create(**body, stream=True, timeout=read)
+                events = await self._client.responses.create(
+                    **past_sdk_check(body), stream=True, timeout=read
+                )
             watch = watched(events, limits, begin_by=begin_by, on_event=heard)
             async with events, aclosing(watch):
                 async for event in watch:
