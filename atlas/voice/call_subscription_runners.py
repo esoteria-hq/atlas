@@ -52,7 +52,7 @@ def parse_tool_args(raw: object) -> dict[str, Any]:
         return {}
 
 
-def compose_turn_input(
+def _compose_turn_input(
     pending_interruption: str | None,
     pending_inputs: Sequence[str],
     history: Sequence[Message],
@@ -327,7 +327,7 @@ class CodexVoiceRunner:
             raise
 
     async def run_turn(self, turn_input: VoiceTurnInput) -> str:
-        prompt_text = compose_turn_input(
+        prompt_text = _compose_turn_input(
             self._pending_interruption, turn_input.pending_inputs, turn_input.history
         )
         self._pending_interruption = None
@@ -558,7 +558,7 @@ class ClaudeVoiceRunner:
         return None
 
     async def run_turn(self, turn_input: VoiceTurnInput) -> str:
-        prompt_text = compose_turn_input(
+        prompt_text = _compose_turn_input(
             self._pending_interruption, turn_input.pending_inputs, turn_input.history
         )
         self._pending_interruption = None
