@@ -572,6 +572,14 @@ async def _run_remote_attempt(
         ctx.steered = ctx.steered or state.steered
         return _final_event(desc, ctx, code)
 
+    async def _on_remote_steer(
+        parser: DriverParser, writer: JsonWriter
+    ) -> tuple[list[RunEvent], bool]:
+        ctx.awaiting_steer_cancel = ctx.awaiting_steer_cancel or state.awaiting_steer_cancel
+        ctx.steered = ctx.steered or state.steered
+        assert ctx.on_steer is not None
+        return await ctx.on_steer(parser, writer)
+
     remote_req = ext_remote.RemoteRunRequest(
         descriptor=descriptor,
         device_id=req.session.device_id,
@@ -581,7 +589,7 @@ async def _run_remote_attempt(
         state=state,
         handle_line=_on_line,
         build_final=_finish,
-        on_steer=ctx.on_steer,
+        on_steer=_on_remote_steer if ctx.on_steer is not None else None,
     )
     async for event in ext_remote.run_remote_program(remote_req):
         yield event
