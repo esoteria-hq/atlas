@@ -477,18 +477,16 @@ def retitle(database: sqlite3.Connection, task_id: str, title: str) -> None:
 
 def has_deliverable(database: sqlite3.Connection, task_id: str) -> bool:
     """Child publications and completed actions are useful outputs of the owning occurrence."""
-    return (
-        database.execute(
-            "WITH RECURSIVE family(id,session_id) AS (SELECT id,session_id FROM tasks WHERE id=? "
-            "UNION ALL SELECT t.id,t.session_id FROM tasks t JOIN family f ON t.parent_id=f.id) "
-            "SELECT 1 FROM published_files WHERE task_id IN (SELECT id FROM family) UNION ALL "
-            "SELECT 1 FROM approvals WHERE session_id IN (SELECT session_id FROM family) "
-            # `+` keeps SQLite off the status index, which reads every sent card.
-            "AND +status='sent' LIMIT 1",
-            (task_id,),
-        ).fetchone()
-        is not None
+    found = database.execute(
+        "WITH RECURSIVE family(id,session_id) AS (SELECT id,session_id FROM tasks WHERE id=? "
+        "UNION ALL SELECT t.id,t.session_id FROM tasks t JOIN family f ON t.parent_id=f.id) "
+        "SELECT 1 FROM published_files WHERE task_id IN (SELECT id FROM family) UNION ALL "
+        "SELECT 1 FROM approvals WHERE session_id IN (SELECT session_id FROM family) "
+        # `+` keeps SQLite off the status index, which reads every sent card.
+        "AND +status='sent' LIMIT 1",
+        (task_id,),
     )
+    return found.fetchone() is not None
 
 
 def surface(
@@ -569,14 +567,16 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
     from atlas.store.notifications import record
     from atlas.store.routine_automation import finish_one_off
 
+    # The first test of the hold reads only the card, so one never held costs no look at its task.
     rows = database.execute(
         "SELECT c.task_id, COALESCE(m.muted, 0) FROM execution_cards c "
-        "JOIN tasks t ON t.id=c.task_id "
+        "CROSS JOIN tasks t ON t.id=c.task_id "
         "LEFT JOIN routines m ON m.id=c.routine_id "
         "LEFT JOIN routine_progress p ON p.task_id=t.id "
         "LEFT JOIN routine_automation a ON a.routine_id=c.routine_id "
         "LEFT JOIN coordinator_reports r ON r.task_id=c.task_id "
-        "WHERE c.visible=0 AND t.status='completed' AND COALESCE(p.quiet,0)=0 "
+        "WHERE c.visible=0 AND (c.delivery_paused=1 OR c.deliver_at IS NOT NULL) "
+        "AND t.status='completed' AND COALESCE(p.quiet,0)=0 "
         "AND (r.task_id IS NULL OR r.decision='show') "
         "AND (c.delivery_paused=1 OR c.deliver_at<=? OR c.deliver_at IS NOT NULL "
         f"AND COALESCE(a.state,'active') IN {ROUTINE_AUTOMATION.sql('held')})",
