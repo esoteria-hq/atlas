@@ -162,6 +162,50 @@ describe("the text card", () => {
     expect(card()).not.toHaveTextContent("own bubble");
   });
 
+  it("typing words on a wordless text lets its last file be taken off", async () => {
+    const engine = new FakeEngine();
+    const oneFile: ApprovalCard = {
+      ...TEXT,
+      body: {
+        kind: "imessage.send",
+        text_message: {
+          ...TEXT_DRAFT,
+          text: "",
+          attached: [{ name: "One-pager.pdf", size: 248 * 1024, source: "published" }],
+        },
+      },
+    };
+    const { user } = await proposed(engine, oneFile);
+
+    expect(
+      within(files()).queryByRole("button", { name: "Take One-pager.pdf off this send" }),
+    ).toBeNull();
+
+    await user.click(within(card()).getByRole("textbox", { name: "Text" }));
+    await user.type(within(card()).getByRole("textbox", { name: "Text" }), "Sending a quick note.");
+
+    const takeOff = within(files()).getByRole("button", {
+      name: "Take One-pager.pdf off this send",
+    });
+    await user.click(takeOff);
+    expect(within(card()).queryByRole("list", { name: "Files" })).toBeNull();
+  });
+
+  it("clearing the words on a text keeps its last file", async () => {
+    const engine = new FakeEngine();
+    const { user } = await proposed(engine, WITH_FILES);
+
+    await user.click(within(card()).getByRole("textbox", { name: "Text" }));
+    await user.clear(within(card()).getByRole("textbox", { name: "Text" }));
+    await user.click(
+      within(files()).getByRole("button", { name: "Take One-pager.pdf off this send" }),
+    );
+
+    expect(
+      within(files()).queryByRole("button", { name: "Take card.png off this send" }),
+    ).toBeNull();
+  });
+
   it("Send takes no words while a file still goes, and waits for words once none does", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, WITH_FILES);
