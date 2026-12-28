@@ -15,6 +15,7 @@ from tests.api.test_page_suggestions import (
     seed_dana,
     suggestions_asked,
 )
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, conversation
 from tests.fakes.side_calls import is_page_suggestions_call
 
@@ -106,6 +107,39 @@ def test_a_list_page_is_its_own_place_by_its_kind_and_title(
 
     page: Json = {"kind": "calendar", "title": "November 2026", "lines": ["Today: Keel renewal"]}
     assert rpc.call("page.suggest", {"page": page}) == {"asks": []}
+
+
+def test_a_cached_list_page_drops_a_suggestion_once_it_becomes_ignored(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    calendar = Place("calendar", "November 2026")
+    with closing(connect()) as database:
+        for days_ago in (6, 4):
+            at = clock.now - timedelta(days=days_ago)
+            suggestion_events.shown(
+                database,
+                calendar,
+                ["What's on today?"],
+                day=at.date().isoformat(),
+                now=at.timestamp(),
+            )
+    on_today: Json = {"icon": "cal", "label": "What's on today?", "ask": "What's on today?"}
+    fake_openai.reply({"asks": [on_today, LOOK_UP]}, when=is_page_suggestions_call)
+
+    page: Json = {"kind": "calendar", "title": "November 2026", "lines": ["Today: Keel renewal"]}
+    assert rpc.call("page.suggest", {"page": page}) == {"asks": [on_today, LOOK_UP]}
+
+    rpc.call(
+        "suggestion.shown",
+        {
+            "place": {"kind": "calendar", "id": "November 2026"},
+            "labels": ["What's on today?"],
+            "request_key": "shown-day-3",
+        },
+    )
+
+    assert rpc.call("page.suggest", {"page": page}) == {"asks": [LOOK_UP]}
+    assert len(suggestions_asked(fake_openai)) == 1
 
 
 def kept_answers() -> tuple[int, int]:
