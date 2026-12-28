@@ -147,7 +147,7 @@ function applyClientEvent(callId: string, event: VoiceCallClientEvent): void {
         ...current,
         phase,
         muted: phase === "muted" ? true : current.muted,
-        error: phase === "listening" || phase === "speaking" ? null : current.error,
+        error: phase === "speaking" || phase === "thinking" ? null : current.error,
       }));
       break;
     }
