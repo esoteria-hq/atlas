@@ -442,6 +442,11 @@ async def _session_list(connection: RpcConnection, params: SessionListParams) ->
 async def _session_history(
     connection: RpcConnection, params: SessionHistoryParams
 ) -> SessionHistoryResult:
+    if (
+        stored.find_session(connection.database, params.session_id) is None
+        and connection.sessions.get(params.session_id) is not None
+    ):
+        return SessionHistoryResult(messages=[], older=None, next_looks=[])
     _stored_chat_session(connection, params.session_id)
     start, older = (
         stored.page_start(
