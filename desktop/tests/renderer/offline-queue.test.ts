@@ -440,4 +440,133 @@ describe("chat offline send queue and delivery reliability", () => {
       stop();
     }
   });
+
+  it("does not re-queue a deleted message when the socket drops mid-flight", async () => {
+    const fake = createFakeClient("reconnecting");
+    const offlineQueue = createOfflineQueue({ storage: memoryStorage() });
+    const chat = createChat(fake as unknown as EngineClient, {
+      offlineQueue,
+      retryDelaysMs: [5],
+    });
+    const stop = chat.$chat.listen(() => undefined);
+
+    try {
+      chat.open("s1");
+      await flushMicrotasks();
+
+      expect(chat.send("Cancel while flushing")).toBe(true);
+      const queued = chat.$chat.get().messages[0];
+      expect(queued).toBeDefined();
+      if (!queued) throw new Error("expected queued user message");
+
+      let rejectSubmit: ((error: Error) => void) | null = null;
+      fake.setSubmitHandler(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectSubmit = reject;
+          }),
+      );
+
+      fake.setState("open");
+      await flushMicrotasks();
+      expect(fake.submitted).toHaveLength(1);
+
+      expect(chat.deleteUnsentMessage(queued.id)).toBe(true);
+      fake.setState("reconnecting");
+      rejectSubmit?.(new Error("socket closed"));
+      await flushMicrotasks();
+
+      expect(offlineQueue.size("s1")).toBe(0);
+      expect(chat.$chat.get().messages).toEqual([]);
+      expect(chat.$turns.get()["s1"]).toBeUndefined();
+
+      const submitSpy = vi.fn(async () => ({ message_id: 300 }));
+      fake.setSubmitHandler(submitSpy);
+      fake.setState("open");
+      await flushMicrotasks();
+      expect(submitSpy).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+  });
+
+  it("clears the empty streaming reply and session turn when a deleted send fails permanently", async () => {
+    const fake = createFakeClient("open");
+    const offlineQueue = createOfflineQueue({ storage: memoryStorage() });
+    const chat = createChat(fake as unknown as EngineClient, {
+      offlineQueue,
+      retryDelaysMs: [5],
+    });
+    const stop = chat.$chat.listen(() => undefined);
+
+    try {
+      chat.open("s1");
+      await flushMicrotasks();
+
+      let rejectSubmit: ((error: Error) => void) | null = null;
+      fake.setSubmitHandler(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectSubmit = reject;
+          }),
+      );
+
+      expect(chat.send("Cancel before refusal")).toBe(true);
+      const pending = chat.$chat.get().messages[0];
+      expect(pending).toBeDefined();
+      if (!pending) throw new Error("expected user message");
+
+      expect(chat.deleteUnsentMessage(pending.id)).toBe(true);
+      rejectSubmit?.(new EngineError(RPC_ERROR_CODES.INVALID_PARAMS, "Rejected"));
+      await flushMicrotasks();
+
+      expect(chat.$chat.get().messages).toEqual([]);
+      expect(chat.$turns.get()["s1"]).toBeUndefined();
+
+      fake.setSubmitHandler(async () => ({ message_id: 301 }));
+      expect(chat.send("Follow-up works")).toBe(true);
+    } finally {
+      stop();
+    }
+  });
+
+  it("clears the empty streaming reply when a direct send is deleted during retry backoff", async () => {
+    const fake = createFakeClient("open");
+    const offlineQueue = createOfflineQueue({ storage: memoryStorage() });
+    const chat = createChat(fake as unknown as EngineClient, {
+      offlineQueue,
+      retryDelaysMs: [80],
+    });
+    const stop = chat.$chat.listen(() => undefined);
+
+    try {
+      chat.open("s1");
+      await flushMicrotasks();
+
+      fake.setSubmitHandler(async () => {
+        throw new Error("Request timeout while sending");
+      });
+
+      expect(chat.send("Cancel during retry")).toBe(true);
+      const pending = chat.$chat.get().messages[0];
+      expect(pending).toBeDefined();
+      if (!pending) throw new Error("expected user message");
+
+      await flushMicrotasks(1);
+      const retrying = chat.$chat.get().messages[0];
+      expect(retrying && retrying.role !== "atlas" && retrying.delivery?.state).toBe("retrying");
+
+      expect(chat.deleteUnsentMessage(pending.id)).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 110));
+      await flushMicrotasks(1);
+
+      expect(chat.$chat.get().messages).toEqual([]);
+      expect(chat.$turns.get()["s1"]).toBeUndefined();
+
+      fake.setSubmitHandler(async () => ({ message_id: 302 }));
+      expect(chat.send("Can send again")).toBe(true);
+    } finally {
+      stop();
+    }
+  });
 });
