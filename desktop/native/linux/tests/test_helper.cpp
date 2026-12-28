@@ -78,6 +78,15 @@ void test_keys() {
   check(plus.has_value() && plus->keysym == '+' && plus->modifiers == kControlMask,
         "keys maps ctrl++");
 
+  auto f12 = parse_key_combo("F12");
+  check(f12.has_value() && f12->keysym == 0xffc9 && f12->modifiers == 0, "keys maps F12");
+
+  check(!parse_key_combo("f0").has_value(), "keys rejects f0");
+  check(!parse_key_combo("f13").has_value(), "keys rejects f13");
+  check(!parse_key_combo("f999999999999").has_value(),
+        "keys rejects oversized function key without throwing");
+  check(!parse_key_combo("ctrl+f999999999999").has_value(),
+        "keys rejects oversized function key combo without throwing");
   check(!parse_key_combo("cmd+nosuchkey").has_value(), "keys rejects unknown key");
   check(!parse_key_combo("hyper+a").has_value(), "keys rejects unknown modifier");
   check(!parse_key_combo("").has_value(), "keys rejects empty key");
