@@ -68,7 +68,11 @@ async def events(
         "$select": _EVENT_FIELDS,
     }
     found = await _call(http, access_token, "GET", "/me/calendarView", params=params)
-    listed = [_event(item) for item in found.get("value", []) if not item.get("isCancelled")]
+    listed = [
+        _event(item)
+        for item in cast(list[Json], found.get("value") or [])
+        if not item.get("isCancelled")
+    ]
     return EventListing(listed, "@odata.nextLink" in found)
 
 
@@ -273,33 +277,38 @@ def _body(fields: EventFields, *, new: bool, zone: ZoneInfo | None) -> Json:
 
 
 def _event(item: Json) -> CalendarEvent:
-    organizer = str(item.get("organizer", {}).get("emailAddress", {}).get("address", ""))
-    attendees = [
-        Attendee(
-            str(a.get("emailAddress", {}).get("address", "")),
-            RESPONSES.get(str(a.get("status", {}).get("response", "")), "needsAction"),
-            graph_name(a.get("emailAddress", {})),
+    organizer_obj = cast(Json, item.get("organizer") or {})
+    organizer_email = cast(Json, organizer_obj.get("emailAddress") or {})
+    organizer = str(organizer_email.get("address") or "")
+    attendees: list[Attendee] = []
+    for attendee in cast(list[Json], item.get("attendees") or []):
+        email = cast(Json, attendee.get("emailAddress") or {})
+        status = cast(Json, attendee.get("status") or {})
+        attendees.append(
+            Attendee(
+                str(email.get("address") or ""),
+                RESPONSES.get(str(status.get("response") or ""), "needsAction"),
+                graph_name(email),
+            )
         )
-        for a in item.get("attendees", [])
-    ]
     meeting: Json = item.get("onlineMeeting") or {}
     return CalendarEvent(
         event_id=str(item["id"]),
         calendar_id=PRIMARY,
-        title=str(item.get("subject", "")),
-        start=_when(item.get("start", {})),
-        end=_when(item.get("end", {})),
+        title=str(item.get("subject") or ""),
+        start=_when(cast(Json, item.get("start") or {})),
+        end=_when(cast(Json, item.get("end") or {})),
         all_day=bool(item.get("isAllDay")),
-        location=str(cast(Json, item.get("location") or {}).get("displayName", "")),
-        description=str(item.get("bodyPreview", "")),
-        meeting_link=str(meeting.get("joinUrl", "")),
+        location=str(cast(Json, item.get("location") or {}).get("displayName") or ""),
+        description=str(item.get("bodyPreview") or ""),
+        meeting_link=str(meeting.get("joinUrl") or ""),
         organizer=organizer,
         attendees=attendees,
         response=RESPONSES.get(
             str(cast(Json, item.get("responseStatus") or {}).get("response")), "needsAction"
         ),
-        link=str(item.get("webLink", "")),
-        zone=iana_zone(str(item.get("originalStartTimeZone", ""))),
+        link=str(item.get("webLink") or ""),
+        zone=iana_zone(str(item.get("originalStartTimeZone") or "")),
     )
 
 
@@ -311,7 +320,7 @@ def graph_name(email: Json) -> str:
 
 
 def _when(value: Json) -> datetime:
-    text = str(value.get("dateTime", "1970-01-01T00:00:00"))[:26]
+    text = str(value.get("dateTime") or "1970-01-01T00:00:00")[:26]
     parsed = datetime.fromisoformat(text)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
