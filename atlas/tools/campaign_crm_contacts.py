@@ -48,14 +48,17 @@ async def ensure(
     def guard() -> None:
         if context.decision.authority_guard:
             context.decision.authority_guard()
-        campaign_operations.current(
-            context.database,
-            campaign,
-            task,
-            context.run_state.instruction_revision,
-            context.clock().timestamp(),
-            historical=True,
-        )
+        try:
+            campaign_operations.current(
+                context.database,
+                campaign,
+                task,
+                context.run_state.instruction_revision,
+                context.clock().timestamp(),
+                historical=True,
+            )
+        except ValueError as error:
+            raise AuthorityChanged(str(error)) from error
 
     result: JsonObject
     creation_started = False
