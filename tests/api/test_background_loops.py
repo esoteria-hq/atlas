@@ -5,9 +5,11 @@ import asyncio
 
 import pytest
 
+from atlas import paths
 from atlas.api import background_loops
 from atlas.api.background_loops import BackgroundLoops, NotStopped, part_of_pass
 from atlas.one_off_tasks import ForgetEverythingRuns
+from atlas.skills import first_scan
 
 pytestmark = pytest.mark.anyio
 
@@ -15,6 +17,12 @@ pytestmark = pytest.mark.anyio
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def skills_scanned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every loop's run starts at once: the shipped skills' first scan is done."""
+    monkeypatch.setattr(first_scan, "_scanned", {paths.bundled_skills_dir()})
 
 
 async def _turns(count: int = 20) -> None:

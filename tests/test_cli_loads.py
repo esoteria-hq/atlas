@@ -60,3 +60,49 @@ def test_the_engine_starts_without_loading_ffmpeg(isolated_home: Path) -> None:
         env={**os.environ, "ATLAS_HOME": str(isolated_home)},
     )
     assert done.stdout.splitlines()[-1] == "False", "the engine's app loaded av at its start"
+
+
+SERVE = """
+import gc, sys
+from atlas.api import engine_stop
+from atlas.cli import main
+
+def told(how):
+    print(how, gc.isenabled(), gc.get_freeze_count())
+
+engine_stop.serve = lambda *_args, **_options: told("serving")
+if sys.argv[1] == "broken":
+    sys.modules["atlas.api.app"] = None
+try:
+    main(["serve"])
+except ImportError:
+    told("stopped")
+"""
+
+
+def _serve(home: Path, code: str) -> tuple[str, bool, int]:
+    done = subprocess.run(
+        [sys.executable, "-c", SERVE, code],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "ATLAS_HOME": str(home)},
+    )
+    how, collecting, left_out = done.stdout.splitlines()[-1].split()
+    return how, collecting == "True", int(left_out)
+
+
+def test_the_engine_serves_with_its_loaded_code_left_out_of_garbage_collection(
+    isolated_home: Path,
+) -> None:
+    how, collecting, left_out = _serve(isolated_home, "whole")
+
+    assert (how, collecting) == ("serving", True)
+    assert left_out > 100_000, "each full collection walks the engine's code again"
+
+
+def test_an_engine_whose_code_cannot_load_leaves_garbage_collection_on(isolated_home: Path) -> None:
+    how, collecting, left_out = _serve(isolated_home, "broken")
+
+    assert (how, collecting) == ("stopped", True)
+    assert left_out < 100_000
