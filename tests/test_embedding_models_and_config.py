@@ -191,7 +191,7 @@ async def test_keep_ready_auto_starts_default_local_model_and_warms_cache(
         return 10
 
     monkeypatch.setattr(skill_retrieval, "warm_skill_cache", _fake_warm)
-    skill_retrieval._left_to_warm.clear()  # pyright: ignore[reportPrivateUsage] - another test's leftovers
+    monkeypatch.setattr(skill_retrieval, "_left_to_warm", {})
 
     conn = db.connect()
     try:
