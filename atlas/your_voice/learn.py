@@ -19,6 +19,7 @@ from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_types import MailThread, SearchFields
 from atlas.memory import your_voice
 from atlas.memory.credentials import holds_a_credential
+from atlas.memory.store import MemoryRefused
 from atlas.memory.threats import first_threat_message
 from atlas.store import (
     approvals,
@@ -242,7 +243,10 @@ class YourVoice:
         if not forget_hold.free():
             return
         if lines:
-            your_voice.save("\n".join(lines), at=now)
+            try:
+                your_voice.save("\n".join(lines), at=now)
+            except MemoryRefused as error:
+                logger.warning("the user's voice couldn't be saved: %s", error)
 
     def _safe_habits(self, lines: list[str]) -> list[str]:
         kept_names = [
