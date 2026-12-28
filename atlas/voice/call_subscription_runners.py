@@ -18,8 +18,6 @@ from atlas import config
 from atlas.harness import (
     claude_history,
     claude_subscription,
-    claude_turn_helpers,
-    claude_turns,
     codex_program,
     codex_subscription,
     codex_wire,
@@ -34,6 +32,7 @@ from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, Message
 
 if TYPE_CHECKING:
+    from atlas.harness import claude_turn_helpers
     from atlas.voice.call_model import VoiceToolExecutor, VoiceTurnInput
 
 _INTERRUPT_DRAIN_SECONDS = 1.5
@@ -477,6 +476,8 @@ class ClaudeVoiceRunner:
         if self._client is not None:
             return
         claude = self._resolve_claude_program()
+        from atlas.harness import claude_turns
+
         folder = tempfile.TemporaryDirectory(prefix="atlas-voice-claude-")
         options = self._build_claude_options(claude, Path(folder.name), instructions, tools)
         client = claude_turns.open_session(options)
@@ -525,6 +526,8 @@ class ClaudeVoiceRunner:
         if not message.is_error:
             waterfall_store.clear_cooldown(self._database, "claude")
             return "".join(state.spoken_chunks)
+        from atlas.harness import claude_turn_helpers
+
         said, _why = claude_turn_helpers.failure(state.last_error, self._sign_in)
         if state.last_error in ("rate_limit", "billing_error"):
             waterfall_store.record_cooldown(
@@ -565,6 +568,8 @@ class ClaudeVoiceRunner:
         if not prompt_text:
             return ""
         from claude_agent_sdk import ClaudeSDKError, CLINotFoundError
+
+        from atlas.harness import claude_turn_helpers
 
         try:
             await self._ensure_client(turn_input.instructions, turn_input.tools)
