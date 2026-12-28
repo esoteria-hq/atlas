@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import random
@@ -15,10 +16,12 @@ from typing import Any
 
 import pytest
 
+from atlas import paths
 from atlas.tools import code_local_exec
 from atlas.tools.code_local_exec import (
     GrepOptions,
     WorkspaceBoundaryError,
+    git_context,
     glob_files,
     grep_files,
     rg_matches,
@@ -266,3 +269,45 @@ def _gone(pid: int) -> bool:
     except ProcessLookupError:
         return True
     return False
+
+
+@pytest.mark.parametrize("ending", ["stopped", "timed out"])
+def test_git_ends_with_git_context(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    started = tmp_path / "git-pid"
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    fake_git = fake_bin / "git"
+    fake_git.write_text(
+        "#!/bin/sh\n"
+        'if [ "$2" = "--abbrev-ref" ]; then\n'
+        f'  echo $$ > "{started}.new"; mv "{started}.new" "{started}"\n'
+        "  exec sleep 60\n"
+        "fi\n"
+        "exit 1\n"
+    )
+    fake_git.chmod(0o755)
+    monkeypatch.setattr(paths, "PROGRAMS", f"{fake_bin}{os.pathsep}{paths.PROGRAMS}")
+    if ending == "timed out":
+        monkeypatch.setattr(code_local_exec, "GIT_TIMEOUT_S", 0.3, raising=False)
+
+    async def main() -> None:
+        running = asyncio.ensure_future(git_context(workspace))
+        await asyncio.to_thread(until, started.exists)
+        pid = int(started.read_text())
+        try:
+            if ending == "stopped":
+                running.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await running
+            else:
+                result = await running
+                assert result["branch"] is None
+            assert _gone(pid)
+        finally:
+            if not _gone(pid):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(pid, 9)
+
+    asyncio.run(main())
