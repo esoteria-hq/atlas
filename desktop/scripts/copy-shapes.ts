@@ -13,6 +13,8 @@ import ts from "typescript";
 const DESKTOP = join(import.meta.dirname, "..");
 const OUT = join(DESKTOP, "src/renderer/api/copy-shapes.json");
 
+const KEPT_CANDIDATE = /\b(?:kept|followed|queryFn|queryOptions|useQuery|useSuspenseQuery)\b/;
+
 function program(): ts.Program {
   const config = ts.getParsedCommandLineOfConfigFile(
     join(DESKTOP, "tsconfig.web.json"),
@@ -20,7 +22,51 @@ function program(): ts.Program {
     { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
   );
   if (!config) throw new Error("tsconfig.web.json didn't parse");
-  return ts.createProgram(config.fileNames, { ...config.options, composite: false, noEmit: true });
+  // Only pass files that could hold a kept read as roots; TypeScript still resolves every file
+  // they import so return types stay exact while skipping unrelated UI components.
+  const roots = config.fileNames.filter(
+    (file) =>
+      file.includes("/src/renderer/") &&
+      !file.endsWith(".d.ts") &&
+      KEPT_CANDIDATE.test(readFileSync(file, "utf8")),
+  );
+  return ts.createProgram(roots.length ? roots : config.fileNames, {
+    ...config.options,
+    composite: false,
+    noEmit: true,
+  });
+}
+
+function mayBeKeptRead(node: ts.ObjectLiteralExpression): boolean {
+  if (node.parent && ts.isJsxExpression(node.parent)) return false;
+  let hasSpread = false;
+  let hasMeta = false;
+  let hasQueryFn = false;
+  for (const prop of node.properties) {
+    if (ts.isSpreadAssignment(prop)) {
+      hasSpread = true;
+      continue;
+    }
+    const name = prop.name;
+    if (name && (ts.isIdentifier(name) || ts.isStringLiteral(name))) {
+      if (name.text === "meta") hasMeta = true;
+      else if (name.text === "queryFn") hasQueryFn = true;
+    }
+  }
+  if (hasMeta && hasQueryFn) return true;
+  if (!hasSpread) return false;
+  // A spread-built kept read either writes meta/queryFn beside the spread or is passed to a
+  // query hook/helper or returned as query options, never nested inside a plain style/props map.
+  const parent = node.parent;
+  return (
+    hasMeta ||
+    hasQueryFn ||
+    (parent !== undefined &&
+      (ts.isCallExpression(parent) ||
+        ts.isReturnStatement(parent) ||
+        ts.isArrowFunction(parent) ||
+        ts.isVariableDeclaration(parent)))
+  );
 }
 
 /** `type` written out in full: the same text for the same shape, whatever its names. */
@@ -192,7 +238,7 @@ export function copyShapes(): Record<string, string> {
   const shapeOf = shapeWriter(checker);
   const found = new Map<string, Set<string>>();
   const visit = (node: ts.Node) => {
-    if (ts.isObjectLiteralExpression(node)) {
+    if (ts.isObjectLiteralExpression(node) && mayBeKeptRead(node)) {
       const type = checker.getTypeAtLocation(node);
       const meta = type.getProperty("meta");
       const metaType = meta && checker.getTypeOfSymbolAtLocation(meta, node);
@@ -232,6 +278,7 @@ export function copyShapes(): Record<string, string> {
   };
   for (const file of built.getSourceFiles()) {
     if (!file.fileName.includes("/src/renderer/") || file.isDeclarationFile) continue;
+    if (!KEPT_CANDIDATE.test(file.text)) continue;
     visit(file);
   }
   return Object.fromEntries(

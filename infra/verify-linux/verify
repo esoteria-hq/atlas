@@ -117,30 +117,35 @@ if [ "$1" = up ] && { ! running "$name" ||
     "$image" >/dev/null
 fi
 
-docker exec "$name" bash -c '
-  set -e
-  touch /tmp/atlas-verify-used
-  # The pinned Bun, which installs and runs the desktop'"'"'s packages (checked, fetched only once).
-  node scripts/install-bun.mjs /usr/local/bin >/dev/null
-  if [ ! -f desktop/node_modules/.atlas-verify-installed ]; then
-    exec 9>desktop/node_modules/.install.lock; flock 9
+# Only `up` needs to verify Bun and the package volumes; other commands reuse the container `up`
+# prepared and touch `/tmp/atlas-verify-used` in their own `docker exec` so every driver step
+# avoids a second `docker exec` and a redundant `node scripts/install-bun.mjs` launch.
+if [ "$1" = up ]; then
+  docker exec "$name" bash -c '
+    set -e
+    touch /tmp/atlas-verify-used
+    # The pinned Bun, which installs and runs the desktop'"'"'s packages (checked, fetched only once).
+    node scripts/install-bun.mjs /usr/local/bin >/dev/null
     if [ ! -f desktop/node_modules/.atlas-verify-installed ]; then
-      echo "verify: installing the desktop packages (once)" >&2
-      bun install --cwd desktop --frozen-lockfile --silent >&2
-      node desktop/node_modules/electron/install.js >&2
-      touch desktop/node_modules/.atlas-verify-installed
+      exec 9>desktop/node_modules/.install.lock; flock 9
+      if [ ! -f desktop/node_modules/.atlas-verify-installed ]; then
+        echo "verify: installing the desktop packages (once)" >&2
+        bun install --cwd desktop --frozen-lockfile --silent >&2
+        node desktop/node_modules/electron/install.js >&2
+        touch desktop/node_modules/.atlas-verify-installed
+      fi
     fi
-  fi
-  # The environment is a folder inside the volume: uv takes only an empty or real one.
-  if [ ! -f /opt/python-env/.atlas-verify-installed ]; then
-    exec 8>/opt/python-env/.install.lock; flock 8
+    # The environment is a folder inside the volume: uv takes only an empty or real one.
     if [ ! -f /opt/python-env/.atlas-verify-installed ]; then
-      echo "verify: installing the engine packages (once)" >&2
-      uv sync --locked --quiet >&2
-      touch /opt/python-env/.atlas-verify-installed
+      exec 8>/opt/python-env/.install.lock; flock 8
+      if [ ! -f /opt/python-env/.atlas-verify-installed ]; then
+        echo "verify: installing the engine packages (once)" >&2
+        uv sync --locked --quiet >&2
+        touch /opt/python-env/.atlas-verify-installed
+      fi
     fi
-  fi
-'
+  '
+fi
 
 args=()
 for arg in "$@"; do
@@ -168,13 +173,20 @@ if [ "$1" = exec ]; then
   fi
   # shellcheck disable=SC2016 # expanded in the container
   docker exec ${run[@]+"${run[@]}"} -i "$name" bash -c '
+    touch /tmp/atlas-verify-used
     run=/repo/.verify/${ATLAS_VERIFY_RUN:-$(cat /repo/.verify/latest)}
     [ -f "$run/state.json" ] || { echo "verify: no run ${run##*/} in this container" >&2; exit 1; }
     ATLAS_HOME=$(node -p "require(\"$run/state.json\").home") exec "$@"' exec "${command[@]}" \
     2> >(mac_paths >&2) | mac_paths
-else
+elif [ "$1" = up ] || [ "$1" = down ]; then
   docker exec -e ATLAS_VERIFY_SHARED=/verify-shared "$name" \
     node .claude/skills/verify-atlas/atlas-verify.mjs "${args[@]}" \
+    2> >(mac_paths >&2) | mac_paths
+else
+  # shellcheck disable=SC2016 # expanded in the container
+  docker exec -e ATLAS_VERIFY_SHARED=/verify-shared "$name" bash -c '
+    touch /tmp/atlas-verify-used
+    exec node .claude/skills/verify-atlas/atlas-verify.mjs "$@"' verify "${args[@]}" \
     2> >(mac_paths >&2) | mac_paths
 fi
 status=${PIPESTATUS[0]}

@@ -1,4 +1,4 @@
-"""The two CI cloud conformance jobs cover the whole standalone suite."""
+"""The CI cloud conformance jobs cover the whole standalone suite with no overlap."""
 
 import os
 import shlex
@@ -47,9 +47,11 @@ def test_ci_runs_each_cloud_conformance_script_once(tmp_path: Path) -> None:
     jobs = yaml.safe_load((ROOT / ".github/workflows/cloud-computer.yml").read_text())["jobs"]
 
     full = conformance_commands(CONFORMANCE, tmp_path)
-    system = conformance_commands(jobs["conformance"]["steps"][-1]["run"], tmp_path)
+    core = conformance_commands(jobs["conformance-core"]["steps"][-1]["run"], tmp_path)
+    lifecycle = conformance_commands(jobs["conformance-lifecycle"]["steps"][-1]["run"], tmp_path)
     coding = conformance_commands(jobs["coding-conformance"]["steps"][-1]["run"], tmp_path)
 
     assert coding == ["coding_job.py --agent all"]
     assert "coding_job.py" in full
-    assert Counter(system + ["coding_job.py"]) == Counter(full)
+    assert not (set(core) & set(lifecycle))
+    assert Counter(core + lifecycle + ["coding_job.py"]) == Counter(full)

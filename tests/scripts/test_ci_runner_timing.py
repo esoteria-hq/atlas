@@ -132,7 +132,7 @@ def test_all_owned_merge_jobs_need_independent_records_when_steps_are_empty(
             "desktop (builds)",
             *[f"desktop ({i}/4)" for i in range(1, 5)],
         ],
-        "CLOUD_COMPUTER": [f"cloud-computer / service ({i}/3)" for i in range(1, 4)],
+        "CLOUD_COMPUTER": [f"cloud-computer / service ({i}/6)" for i in range(1, 7)],
         "REAL_APP": ["real-app"],
         "FORMAL": ["formal"],
     }
@@ -173,7 +173,7 @@ def test_all_owned_merge_jobs_need_independent_records_when_steps_are_empty(
     assert main(["jobs"]) == (0 if missing is None else 1)
     printed = capsys.readouterr().out
     if missing is None:
-        assert printed.count("runner measured") == 20
+        assert printed.count("runner measured") == 23
     else:
         assert expected[missing] in printed
 
@@ -265,7 +265,7 @@ def test_the_workflows_record_each_owned_check_before_and_after_the_test_step() 
         "formal": "scripts/check formal",
     }
     for owner, command in [(ci[name], command) for name, command in expected.items()] + [
-        (cloud["jobs"]["service"], "scripts/check cloud-computer --shard=${{ matrix.shard }}/3")
+        (cloud["jobs"]["service"], "scripts/check cloud-computer --shard=${{ matrix.shard }}/6")
     ]:
         steps = owner["steps"]
         index = next(i for i, step in enumerate(steps) if command in step.get("run", ""))
@@ -281,7 +281,7 @@ def test_the_workflows_record_each_owned_check_before_and_after_the_test_step() 
         )
     assert len(ci["python-tests"]["outputs"]) == SHARDS
     assert len(ci["desktop"]["outputs"]) == len(ci["desktop"]["strategy"]["matrix"]["include"]) == 6
-    for index in (1, 2, 3):
+    for index in range(1, 7):
         assert (
             cloud["on"]["workflow_call"]["outputs"][f"timing-{index}"]["value"]
             == "${{ jobs.service.outputs.timing-" + str(index) + " }}"

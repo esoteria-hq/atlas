@@ -244,3 +244,30 @@ def test_is_input_length_error_matches_length_refusals_only() -> None:
     assert is_input_length_error(CodexBroke("Codex refused turn/start: context_length_exceeded"))
     assert not is_input_length_error(CodexBroke("Codex subprocess exited unexpectedly"))
     assert not is_input_length_error(CodexBroke("Codex refused turn/start: rate limit exceeded"))
+
+
+def test_first_message_chars_counts_base64_pictures_and_wire_framing() -> None:
+    import json
+
+    from atlas.harness import codex_compaction, codex_wire
+    from atlas.harness.claude_history import first_message
+
+    measure = codex_compaction._first_message_chars  # pyright: ignore[reportPrivateUsage] - direct unit check of Codex wire char accounting
+    payload = "A" * 50_000
+    items: list[dict[str, object]] = [
+        {
+            "type": "message",
+            "role": "user",
+            "content": [
+                {"type": "input_text", "text": "See attached screenshot."},
+                {"type": "input_image", "image_url": f"data:image/png;base64,{payload}"},
+            ],
+        }
+    ]
+    opening = codex_wire.opening()
+    expected = len(
+        json.dumps(codex_wire.turn_inputs(first_message(items, opening)), ensure_ascii=False)
+    )
+    measured = measure(items, opening)
+    assert measured > len(payload)
+    assert measured == expected

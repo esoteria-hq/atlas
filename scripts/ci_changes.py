@@ -82,6 +82,11 @@ SUITES = {
         ".gitattributes",
     ),
     "mac-desktop": (*DESKTOP_SUITE, ".github/workflows/mac-desktop.yml"),
+    "native-helpers": (
+        "desktop/native/",
+        ".github/workflows/helpers.yml",
+        ".github/workflows/ci.yml",
+    ),
 }
 
 
@@ -140,6 +145,17 @@ def _candidates_change() -> list[str] | None:
     return result.stdout.splitlines()
 
 
+def other_jobs_for(jobs: dict[str, bool]) -> int:
+    """How many Linux jobs besides the engine test shards ci.yml sends to our machine:
+    python-static (always), the six desktop jobs, real-app, and the four formal shards."""
+    return (
+        1
+        + (6 if jobs.get("desktop") else 0)
+        + (1 if jobs.get("real-app") else 0)
+        + (4 if jobs.get("formal") else 0)
+    )
+
+
 def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
     """Each job's answer and the engine test shards; the engine's tests run only when a shard
     is planned, since a job's matrix can't be empty."""
@@ -147,6 +163,7 @@ def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
     for job, runs in jobs.items():
         print(f"{job}: {'runs' if runs else 'skipped, the change cannot affect it'}")
     lines = "".join(f"{job}={str(runs).lower()}\n" for job, runs in jobs.items())
+    lines += f"other-jobs={other_jobs_for(jobs)}\n"
     lines += f"python-tests-shards={json.dumps(shards)}\n"
     output = os.environ.get("GITHUB_OUTPUT")
     if output:

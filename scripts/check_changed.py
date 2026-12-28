@@ -16,7 +16,7 @@ import tomllib
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import affected_tests
@@ -118,8 +118,28 @@ def _imports(change: Change) -> Ran:
     return _run([str(Path(sys.executable).parent / "lint-imports")], change.root)
 
 
+def formal_models(change: Change) -> list[str]:
+    """Specific `formal/<model>` names when only model files changed; empty runs every model."""
+    models: set[str] = set()
+    for path in change.files:
+        parts = path.split("/")
+        if len(parts) < 3 or parts[0] != "formal":
+            return []
+        folder = change.root / "formal" / parts[1]
+        if folder.is_dir() and any(
+            next(folder.glob(pattern), None) is not None for pattern in ("*.tla", "*.lean")
+        ):
+            models.add(parts[1])
+    return sorted(models)
+
+
 def _formal(change: Change) -> Ran:
-    return _run([sys.executable, "scripts/formal.py", "check"], change.root)
+    # The model checker never reads covers.json; FORMAL_COVERS holds that file to the code.
+    read = [path for path in change.files if not path.endswith("/covers.json")]
+    if not read:
+        return True, ""
+    models = formal_models(replace(change, files=read))
+    return _run([sys.executable, "scripts/formal.py", "check", *models], change.root)
 
 
 def _python_tests(change: Change) -> Ran:

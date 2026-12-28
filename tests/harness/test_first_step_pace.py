@@ -168,3 +168,58 @@ async def test_a_from_atlas_chat_wake_does_not_get_the_opening_pace_note(
         body for body in fake_openai.requests if body.get("prompt_cache_key", "").endswith(":wake")
     ]
     assert FIRST_STEP_PACE not in task_note(request)
+
+
+async def test_a_later_chat_turn_omits_opening_pace_note_and_refreshes_after_compaction(
+    fake_openai: FakeOpenAI,
+) -> None:
+    from datetime import timedelta
+
+    from atlas.store.sessions import Message, active_history, compact
+
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Acme renews in March.", "end_turn": True})
+    )
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Globex in May.", "end_turn": True}))
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Fresh summary turn.", "end_turn": True}))
+
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model(),
+            profile="dana",
+            clock=lambda: MONDAY,
+        )
+        run1 = agent.run("chat-multi-pace", "When does Acme renew?", trigger="chat", toolset="chat")
+        async for _ in run1.events:
+            pass
+
+        run2 = agent.run("chat-multi-pace", "And Globex?", trigger="chat", toolset="chat")
+        async for _ in run2.events:
+            pass
+
+        prior_ids = [stored.id for stored in active_history(connection, "chat-multi-pace")]
+        compact(
+            connection,
+            "chat-multi-pace",
+            prior_ids,
+            Message("user", "Summary of Acme and Globex.", summary=True),
+            now=(MONDAY + timedelta(minutes=10)).timestamp(),
+        )
+
+        run3 = agent.run("chat-multi-pace", "What about Initech?", trigger="chat", toolset="chat")
+        async for _ in run3.events:
+            pass
+        await agent.aclose()
+
+    requests = [
+        body
+        for body in fake_openai.requests
+        if body.get("prompt_cache_key", "").endswith(":chat-multi-pace")
+    ]
+    assert len(requests) == 3
+    assert FIRST_STEP_PACE in task_note(requests[0])
+    assert FIRST_STEP_PACE not in task_note(requests[1])
+    assert requests[1]["input"][: len(requests[0]["input"])] == requests[0]["input"]
+    assert FIRST_STEP_PACE in task_note(requests[2])

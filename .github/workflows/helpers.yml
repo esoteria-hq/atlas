@@ -11,7 +11,7 @@ on:
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths: ["desktop/native/**", ".github/workflows/helpers.yml"]
+    paths: ["desktop/native/**", ".github/workflows/helpers.yml", ".github/workflows/ci.yml"]
   # Checks a branch's helpers without a PR, as a release branch needs before its dry run.
   workflow_dispatch:
 
@@ -26,8 +26,7 @@ concurrency:
 jobs:
   mac:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
-    # Keep conformance runnable when the hosted arm64 pool has no capacity.
-    runs-on: macos-15-intel
+    runs-on: macos-15
     outputs:
       mac: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:

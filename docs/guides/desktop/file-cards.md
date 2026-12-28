@@ -24,7 +24,8 @@ row 1; code and plain text are numbered lines, and markdown is a document page w
 in a language Shiki knows (`code-colours.ts`: GitHub Light Default, its JavaScript regex engine,
 eleven languages, imported the first time a code file opens so it is a chunk of its own) is
 coloured as runs drawn as spans, never raw HTML; until it loads, if it fails, or for any other
-language, the lines stay plain; a
+language, the lines stay plain, and a line over 500 characters has half a second, then the rest of
+it stays plain and the result isn't kept; a
 picture fits where it shows and, pressed, opens in the picture viewer; a web page runs sealed
 (`app/files/SealedPage.tsx`: main serves it on an `atlas-page:` address
 through `window.atlas.pages`, `src/main/sealed-pages.ts`, in a frame sandboxed to scripts alone;

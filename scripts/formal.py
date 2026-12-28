@@ -23,7 +23,6 @@ with `breaks.json` and `covers.json`, and for a Lean model the `table.json` its 
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import os
@@ -41,6 +40,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+
+from formal_covers import check_covers
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "formal"
@@ -378,15 +379,30 @@ def _rewrite_properties(cfg_text: str, prop: str | None) -> str:
     return "\n".join(out) + "\n"
 
 
+# Cap each JVM heap so parallel TLC runs never default to 25% of host RAM each (e.g. 31 GB on a
+# 124 GB machine). Break checks run single-worker on reduced specs and need far less heap.
+MAX_HEAP = "4g"
+BREAK_MAX_HEAP = "512m"
+# Cap default concurrent formal jobs on shared local dev machines; CI uses every core in its slot.
+LOCAL_MAX_JOBS = 4
+
+
 def run_tlc(
-    folder: Path, spec: str, *, workers: str = "auto", processors: int | None = None
+    folder: Path,
+    spec: str,
+    *,
+    workers: str = "auto",
+    processors: int | None = None,
+    max_heap: str = MAX_HEAP,
 ) -> Result:
     """TLC on `<spec>.tla` with `<spec>.cfg` in `folder`."""
     java, jar = install()
+    tlc_workers = str(processors) if workers == "auto" and processors is not None else workers
     with tempfile.TemporaryDirectory() as states:
         done = subprocess.run(
             [
                 str(java),
+                f"-Xmx{max_heap}",
                 f"-Djava.io.tmpdir={states}",
                 *([f"-XX:ActiveProcessorCount={processors}"] if processors is not None else []),
                 "-XX:+UseParallelGC",
@@ -394,7 +410,7 @@ def run_tlc(
                 str(jar),
                 "tlc2.TLC",
                 "-workers",
-                workers,
+                tlc_workers,
                 "-metadir",
                 states,
                 "-config",
@@ -495,11 +511,16 @@ def spec_name(folder: Path) -> str:
 
 
 def _checked(
-    folder: Path, model: Path, *, workers: str = "auto", processors: int | None = None
+    folder: Path,
+    model: Path,
+    *,
+    workers: str = "auto",
+    processors: int | None = None,
+    max_heap: str = MAX_HEAP,
 ) -> Result:
     if model.suffix == ".lean":
         return run_lean(folder, model.stem)
-    return run_tlc(folder, model.stem, workers=workers, processors=processors)
+    return run_tlc(folder, model.stem, workers=workers, processors=processors, max_heap=max_heap)
 
 
 _work_pool: ThreadPoolExecutor | None = None
@@ -521,7 +542,7 @@ def _check_break(
             else:
                 shutil.copy(config, copy)
         # One worker: an edit that breaks two properties is reported by the same one each run.
-        result = _checked(copy, model, workers="1", processors=processors)
+        result = _checked(copy, model, workers="1", processors=processors, max_heap=BREAK_MAX_HEAP)
     if each.fails in result.violated:
         print(f"formal: {folder.name} catches {each.name!r} ({each.fails} fails)")
         return True
@@ -573,89 +594,60 @@ def check_model(folder: Path, *, processors: int | None = None) -> bool:
     return ok
 
 
-def covered_source(root: Path, path: str, name: str) -> str:
-    """The source of `name` in `path` (a function, or Class.method), or the whole file for '*'."""
-    text = (root / path).read_text()
-    if name == "*":
-        return text
-    if not path.endswith(".py"):
-        return _typescript_member(text, path, name)
-    tree = ast.parse(text)
-    scope: list[ast.stmt] = tree.body
-    *outer, last = name.split(".")
-    for part in outer:
-        [found] = [n for n in scope if isinstance(n, ast.ClassDef) and n.name == part]
-        scope = found.body
-    functions = (ast.FunctionDef, ast.AsyncFunctionDef)
-    matches = [n for n in scope if isinstance(n, functions) and n.name == last]
-    if len(matches) != 1:
-        raise LookupError(f"{path} has no single {name}")
-    segment = ast.get_source_segment(text, matches[0])
-    assert segment is not None
-    return segment
+def default_jobs(available: int, explicit: int | None) -> int:
+    """Maximum concurrent checks: explicit flag, ATLAS_FORMAL_JOBS, CI cores, or local cap."""
+    if explicit is not None:
+        return min(explicit, available)
+    raw = os.environ.get("ATLAS_FORMAL_JOBS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return min(int(raw), available)
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+        return available
+    return min(available, LOCAL_MAX_JOBS)
 
 
-def _typescript_member(text: str, path: str, name: str) -> str:
-    cls, method = name.split(".")
-    lines = text.splitlines()
-    starts = [i for i, line in enumerate(lines) if re.match(rf"export class {cls}\b", line)]
-    modifiers = r"(?:(?:private|public|protected|static|async|readonly)\s+)*"
-    head = re.compile(rf"^(\s+){modifiers}{method}[<(]")
-    for i in range(starts[0] + 1, len(lines)) if len(starts) == 1 else ():
-        if lines[i].startswith("}"):
-            break
-        if found := head.match(lines[i]):
-            end = lines.index(f"{found[1]}}}", i)
-            return "\n".join(lines[i : end + 1])
-    raise LookupError(f"{path} has no single {name}")
+# Known heavy TLA+ models get dedicated weight so sharding isolates them from other TLC runs.
+SHARD_WEIGHTS: dict[str, int] = {
+    "card_group_press": 300,
+    "wake_ups": 200,
+}
 
 
-def digest(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
+def shard_models(folders: list[Path], shard: str) -> list[Path]:
+    """The models assigned to shard `i/n`: keeps Lean isolated in shard `n` when both model kinds
+    exist so TLA+ shards never download Lean, and balances TLA+ models by weight across 1..n-1."""
+    raw_index, sep, raw_count = shard.partition("/")
+    if not sep or not raw_index.isdecimal() or not raw_count.isdecimal():
+        raise ValueError(f"invalid shard {shard!r}: expected i/n")
+    index, count = int(raw_index), int(raw_count)
+    if index < 1 or count < 1 or index > count:
+        raise ValueError(f"invalid shard {shard!r}: expected 1 <= i <= n")
+    if count == 1:
+        return list(folders)
+    tla = [folder for folder in folders if model_file(folder).suffix == ".tla"]
+    lean = [folder for folder in folders if model_file(folder).suffix == ".lean"]
+    if tla and lean:
+        if index == count:
+            return lean
+        return _pack_models(tla, count - 1)[index - 1]
+    return _pack_models(folders, count)[index - 1]
 
 
-def stale(root: Path, covers: dict[str, dict[str, str]]) -> list[str]:
-    """Each covered piece of code whose source no longer has its recorded hash."""
-    found: list[str] = []
-    for path, names in covers.items():
-        for name, recorded in names.items():
-            try:
-                now = digest(covered_source(root, path, name))
-            except (OSError, LookupError, ValueError):
-                now = None
-            if now != recorded:
-                found.append(f"{path} {name}")
-    return found
-
-
-def check_covers(root: Path, *, update: bool) -> bool:
-    ok = True
-    for record in sorted((root / "formal").glob("*/covers.json")):
-        data = json.loads(record.read_text())
-        changed = stale(root, data["covers"])
-        if update:
-            data["covers"] = {
-                path: {name: digest(covered_source(root, path, name)) for name in names}
-                for path, names in data["covers"].items()
-            }
-            data["sync"] = _head(root)
-            record.write_text(json.dumps(data, indent=2) + "\n")
-            continue
-        for each in changed:
-            ok = False
-            print(
-                f"formal: {each} changed since {record.parent.name}'s model last described it "
-                f"(at {data['sync'][:9]}). Bring the model in line (/{data['skill']}, and "
-                "/maintain-formal-verification-skill to change it), run `scripts/formal.py check "
-                f"{record.parent.name}`, then `scripts/formal.py covers --update`."
-            )
-    return ok
-
-
-def _head(root: Path) -> str:
-    return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
-    ).stdout.strip()
+def _pack_models(folders: list[Path], count: int) -> list[list[Path]]:
+    buckets: list[list[Path]] = [[] for _ in range(count)]
+    totals = [0] * count
+    weighted = sorted(
+        folders,
+        key=lambda folder: (
+            -SHARD_WEIGHTS.get(folder.name, max(1, len(breaks(folder)))),
+            folder.name,
+        ),
+    )
+    for folder in weighted:
+        lightest = totals.index(min(totals))
+        buckets[lightest].append(folder)
+        totals[lightest] += SHARD_WEIGHTS.get(folder.name, max(1, len(breaks(folder))))
+    return buckets
 
 
 def main() -> int:
@@ -667,7 +659,12 @@ def main() -> int:
         "--jobs",
         type=int,
         default=None,
-        help="maximum checks in parallel (default: all available cores)",
+        help="maximum checks in parallel (default: CI slot cores, or 4 locally)",
+    )
+    check.add_argument(
+        "--shard",
+        default=None,
+        help="run only the i-th of n shards (i/n)",
     )
     check.add_argument("models", nargs="*")
     covers = commands.add_parser("covers")
@@ -682,28 +679,38 @@ def main() -> int:
     folders = [MODELS / name for name in args.models] or sorted(
         {model.parent for pattern in ("*/*.tla", "*/*.lean") for model in MODELS.glob(pattern)}
     )
+    if args.shard is not None:
+        try:
+            folders = shard_models(folders, args.shard)
+        except ValueError as error:
+            parser.error(str(error))
+    if not folders:
+        return 0
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be positive")
     affinity = getattr(os, "sched_getaffinity", None)
     available = len(affinity(0)) if affinity else os.cpu_count() or 1
-    jobs = min(args.jobs, available) if args.jobs is not None else available
+    jobs = default_jobs(available, args.jobs)
     if jobs <= 1:
-        return 0 if all([check_model(folder) for folder in folders]) else 1
+        return 0 if all([check_model(folder, processors=available) for folder in folders]) else 1
     model_types = {model_file(folder).suffix for folder in folders}
     if ".tla" in model_types:
         install()
     if ".lean" in model_types:
         install_lean()
     folders.sort(key=lambda folder: len(breaks(folder)), reverse=True)
+    concurrent_models = max(1, min(jobs, len(folders)))
+    per_model_processors = max(1, available // concurrent_models)
     global _work_pool
     with (
         ThreadPoolExecutor(max_workers=jobs) as work_pool,
-        ThreadPoolExecutor(max_workers=max(1, len(folders))) as model_pool,
+        ThreadPoolExecutor(max_workers=concurrent_models) as model_pool,
     ):
         _work_pool = work_pool
         try:
             checks = [
-                model_pool.submit(check_model, folder, processors=available) for folder in folders
+                model_pool.submit(check_model, folder, processors=per_model_processors)
+                for folder in folders
             ]
             return 0 if all([check.result() for check in checks]) else 1
         finally:

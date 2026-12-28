@@ -17,7 +17,7 @@ from tests.scripts.test_ci_workflows import WORKFLOWS, ci_jobs, jobs_of, trigger
 # Each computer's workflow, runner and shard count (Mac matches the release runner).
 DESKTOP_SUITES = [
     ("windows-desktop.yml", "windows-latest", 4),
-    ("mac-desktop.yml", "macos-15", None),
+    ("mac-desktop.yml", "macos-15", 4),
 ]
 
 

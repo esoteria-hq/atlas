@@ -17,6 +17,13 @@ DYNAMIC_PREFIXES = ("atlas/tools/",)
 SKIP_ADDED_PREFIXES = ("atlas/api/contracts/", "atlas/tools/")
 _ATLAS_DOTTED = re.compile(r"\batlas(?:\.[A-Za-z_]\w*)+")
 _IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
+_FROM_ATLAS = re.compile(
+    r"(?m)^[ \t]*from[ \t]+(atlas(?:\.[A-Za-z_]\w*)*)[ \t]+import[ \t]+"
+    r"(?:\(([^)]*)\)|([^\n#\\]+))"
+)
+_CONTINUED_FROM_ATLAS = re.compile(r"(?m)^[ \t]*from[ \t]+atlas\b[^\n]*\\$")
+_RELATIVE_FROM = re.compile(r"(?m)^[ \t]*from[ \t]+\.")
+_IMPORT_TARGET = re.compile(r"\b([A-Za-z_]\w*)(?:[ \t]+as[ \t]+[A-Za-z_]\w*)?")
 
 
 def _python_files(root: Path) -> list[Path]:
@@ -32,35 +39,54 @@ def _python_files(root: Path) -> list[Path]:
     return sorted(files)
 
 
+def _ast_imports(text: str, pkg_parts: tuple[str, ...], refs: set[str]) -> None:
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                refs.add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            base_mod = node.module or ""
+            if node.level > 0:
+                up = len(pkg_parts) - (node.level - 1)
+                prefix = ".".join(pkg_parts[: max(0, up)])
+                full = f"{prefix}.{base_mod}" if prefix and base_mod else (prefix or base_mod)
+            else:
+                full = base_mod
+            if full:
+                refs.add(full)
+                for alias in node.names:
+                    refs.add(f"{full}.{alias.name}")
+
+
 def _referenced_modules(root: Path, py_files: list[Path]) -> set[str]:
     """Every dotted module or symbol path referenced by imports or `atlas.*` string literals."""
     refs: set[str] = set()
+    atlas_root = root / "atlas"
     for path in py_files:
         text = path.read_text(errors="ignore")
-        for match in _ATLAS_DOTTED.findall(text):
-            refs.add(match)
-        try:
-            tree = ast.parse(text)
-        except SyntaxError:
+        in_atlas = path.is_relative_to(atlas_root)
+        if "atlas" in text:
+            refs.update(_ATLAS_DOTTED.findall(text))
+        needs_ast = (in_atlas and bool(_RELATIVE_FROM.search(text))) or (
+            "from" in text and "atlas" in text and bool(_CONTINUED_FROM_ATLAS.search(text))
+        )
+        if needs_ast:
+            rel_parts = path.relative_to(root).with_suffix("").parts
+            _ast_imports(text, rel_parts[:-1], refs)
             continue
-        rel_parts = path.relative_to(root).with_suffix("").parts
-        pkg_parts = rel_parts[:-1]
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    refs.add(alias.name)
-            elif isinstance(node, ast.ImportFrom):
-                base_mod = node.module or ""
-                if node.level > 0:
-                    up = len(pkg_parts) - (node.level - 1)
-                    prefix = ".".join(pkg_parts[: max(0, up)])
-                    full = f"{prefix}.{base_mod}" if prefix and base_mod else (prefix or base_mod)
-                else:
-                    full = base_mod
-                if full:
-                    refs.add(full)
-                    for alias in node.names:
-                        refs.add(f"{full}.{alias.name}")
+        if "from" in text and "atlas" in text:
+            for match in _FROM_ATLAS.finditer(text):
+                base_mod = match.group(1)
+                refs.add(base_mod)
+                names_part = match.group(2) if match.group(2) is not None else match.group(3)
+                if names_part:
+                    for item in names_part.split(","):
+                        if name_match := _IMPORT_TARGET.search(item):
+                            refs.add(f"{base_mod}.{name_match.group(1)}")
     pyproject = root / "pyproject.toml"
     if pyproject.is_file():
         refs.update(_ATLAS_DOTTED.findall(pyproject.read_text(errors="ignore")))

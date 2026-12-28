@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ci_changes import SUITES, main, suites_for
+from ci_changes import SUITES, main, other_jobs_for, suites_for
 from ci_jobs import JOBS, jobs_for
 from selected_tests import SHARDS
 
@@ -258,8 +258,17 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "mac-commands": "false",
         "windows-desktop": "false",
         "mac-desktop": "false",
+        "native-helpers": "false",
+        "other-jobs": "1",
         "python-tests-shards": "[]",
     }
+
+
+def test_other_jobs_counts_only_enabled_linux_jobs() -> None:
+    assert other_jobs_for({"desktop": False, "real-app": False, "formal": False}) == 1
+    assert other_jobs_for({"desktop": False, "real-app": True, "formal": False}) == 2
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": False}) == 8
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": True}) == 12
 
 
 def test_a_pull_requests_engine_tests_run_only_the_files_its_change_reaches(
@@ -336,6 +345,7 @@ def test_a_merge_candidate_runs_the_cloud_computer_suite_only_for_a_change_to_it
         "mac-commands": False,
         "windows-desktop": False,
         "mac-desktop": False,
+        "native-helpers": False,
     }
     assert suites_for(["infra/cloud-computer/provision.sh"])["cloud-computer"]
     assert suites_for(["scripts/check"])["cloud-computer"]
@@ -348,8 +358,17 @@ def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them
         "mac-commands": True,
         "windows-desktop": True,
         "mac-desktop": True,
+        "native-helpers": False,
     }
     assert suites_for(["desktop/tests/main/processes.ts"])["mac-commands"]
+
+
+def test_a_merge_candidate_runs_native_helpers_only_for_a_change_to_them() -> None:
+    assert suites_for(["desktop/native/mac/Sources/atlas-helper/main.swift"])["native-helpers"]
+    assert suites_for([".github/workflows/helpers.yml"])["native-helpers"]
+    assert suites_for([".github/workflows/ci.yml"])["native-helpers"]
+    assert not suites_for(["atlas/harness/agent.py"])["native-helpers"]
+    assert not suites_for(["desktop/src/renderer/App.tsx"])["native-helpers"]
 
 
 @pytest.mark.parametrize(

@@ -135,6 +135,30 @@ def changed_problems(root: Path, files: Iterable[Path], changed: Iterable[str]) 
     )
 
 
+def _topic_candidates(topic_texts: Iterable[str]) -> tuple[frozenset[str], frozenset[str]]:
+    """The identifier words and dotted chains that any topic file actually asks about."""
+    words: set[str] = set()
+    chains: set[str] = set()
+    for text in topic_texts:
+        for span in SPAN.finditer(text):
+            chunk = span.group(1)
+            if chunk.lstrip().startswith(("/", "~", "http")):
+                continue
+            for path in PATH.findall(chunk):
+                chunk = chunk.replace(path, " ")
+                cleaned = path.rstrip(".,;:)")
+                _, dot, suffix = cleaned.rsplit("/", 1)[-1].rpartition(".")
+                if dot and suffix:
+                    words.add(suffix)
+            for name in NAME.findall(chunk):
+                if "." in name:
+                    chains.add(name)
+                    words.update(name.split("."))
+                elif _code_looking(name):
+                    words.add(name)
+    return frozenset(words), frozenset(chains)
+
+
 def _topic_problems(root: Path, files: list[Path], read: Iterable[Path]) -> list[str]:
     """Each name the code doesn't have in the topic files among `read`, the code being what
     `files` holds."""
@@ -145,19 +169,55 @@ def _topic_problems(root: Path, files: list[Path], read: Iterable[Path]) -> list
     )
     if not topics:
         return []
-    code = _code(root, files)
+    topic_texts = [(path, path.read_text(errors="ignore")) for path in topics]
+    wanted_words, wanted_chains = _topic_candidates(text for _, text in topic_texts)
+    code = _code(root, files, wanted_words=wanted_words, wanted_chains=wanted_chains)
     found: list[str] = []
-    for path in topics:
+    for path, text in topic_texts:
         rel = path.relative_to(root).as_posix()
         found += [
             f"{rel}:{number}: `{name}` {UNKNOWN_NAME}"
-            for number, name, known in _names(path.read_text(errors="ignore"), code)
+            for number, name, known in _names(text, code)
             if not known
         ]
     return found
 
 
-def _code(root: Path, files: list[Path]) -> Code:
+_BINARY_SUFFIXES = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".ico",
+        ".icns",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".otf",
+        ".wav",
+        ".mp3",
+        ".mp4",
+        ".m4a",
+        ".ogg",
+        ".pdf",
+        ".zip",
+        ".gz",
+        ".tar",
+        ".bin",
+        ".onnx",
+    }
+)
+
+
+def _code(
+    root: Path,
+    files: list[Path],
+    *,
+    wanted_words: frozenset[str] | None = None,
+    wanted_chains: frozenset[str] | None = None,
+) -> Code:
     names: set[str] = set()
     chains: set[str] = set()
     modules: defaultdict[str, list[frozenset[str]]] = defaultdict(list)
@@ -165,34 +225,70 @@ def _code(root: Path, files: list[Path]) -> Code:
     columns: defaultdict[str, set[str]] = defaultdict(set)
     paths: set[str] = set()
     tops: set[str] = set()
+    seen_dirs: set[str] = set()
+    root_prefix = f"{root.as_posix().rstrip('/')}/"
+    chain_heads = (
+        frozenset(chain.partition(".")[0] for chain in wanted_chains)
+        if wanted_chains is not None
+        else None
+    )
     for path in files:
-        rel = path.relative_to(root).as_posix()
+        raw = path.as_posix()
+        rel = (
+            raw.removeprefix(root_prefix)
+            if raw.startswith(root_prefix)
+            else path.relative_to(root).as_posix()
+        )
         segments = rel.split("/")
         if len(segments) > 1 and not rel.startswith("."):
             tops.add(segments[0])
-        for start in range(len(segments)):
-            for end in range(start + 1, len(segments) + 1):
-                paths.add("/".join(segments[start:end]))
-        if rel.startswith(NOT_CODE) or path.suffix == ".md":
+        # Index every suffix of the file path, and each parent directory slice once.
+        n_seg = len(segments)
+        for start in range(n_seg):
+            paths.add("/".join(segments[start:]))
+        if n_seg > 1:
+            parent = "/".join(segments[:-1])
+            if parent not in seen_dirs:
+                seen_dirs.add(parent)
+                for start in range(n_seg - 1):
+                    for end in range(start + 1, n_seg):
+                        paths.add("/".join(segments[start:end]))
+        suffix = path.suffix
+        if rel.startswith(NOT_CODE) or suffix == ".md" or suffix.lower() in _BINARY_SUFFIXES:
             continue
         try:
             text = path.read_text()
         except (UnicodeDecodeError, OSError):
             continue
-        found = frozenset(WORD.findall(text))
-        for run in set(DOTTED.findall(text)):
-            parts = run.split(".")
-            for start in range(len(parts) - 1):
-                for end in range(start + 2, len(parts) + 1):
-                    chains.add(".".join(parts[start:end]))
-        names |= found
-        module = rel.rsplit(".", 1)[0] if "." in segments[-1] else rel
-        tails = module.split("/")
-        for start in range(len(tails)):
-            modules["/".join(tails[start:])].append(found)
-        for defined in set(TYPE.findall(text)):
-            types[defined].append(found)
-        if path.suffix == ".sql":
+        all_words = WORD.findall(text)
+        found = (
+            wanted_words.intersection(all_words)
+            if wanted_words is not None
+            else frozenset(all_words)
+        )
+        if "." in text and (wanted_chains is None or (chain_heads and chain_heads & found)):
+            for run in set(DOTTED.findall(text)):
+                parts = run.split(".")
+                n_parts = len(parts)
+                if n_parts == 2:
+                    if wanted_chains is None or run in wanted_chains:
+                        chains.add(run)
+                else:
+                    for start in range(n_parts - 1):
+                        for end in range(start + 2, n_parts + 1):
+                            sub = ".".join(parts[start:end])
+                            if wanted_chains is None or sub in wanted_chains:
+                                chains.add(sub)
+        if found:
+            names |= found
+            module = rel.rsplit(".", 1)[0] if "." in segments[-1] else rel
+            tails = module.split("/")
+            for start in range(len(tails)):
+                modules["/".join(tails[start:])].append(found)
+            for defined in set(TYPE.findall(text)):
+                if wanted_words is None or defined in wanted_words:
+                    types[defined].append(found)
+        if suffix == ".sql":
             uncommented = re.sub(r"--[^\n]*", "", text)
             for table, body in CREATE_TABLE.findall(uncommented):
                 columns[table] |= set(WORD.findall(body))
@@ -309,19 +405,23 @@ def _adr_problems(rel: str, path: Path) -> list[str]:
 
 
 def _reference_problems(root: Path, rel: str, path: Path) -> list[str]:
+    if path.suffix.lower() in _BINARY_SUFFIXES:
+        return []
     text = path.read_text(errors="ignore")
-    lines = list(enumerate(text.splitlines(), start=1))
-    return [
-        f"{rel}:{number}: {name} does not exist"
-        for number, line in lines
-        for name in RECORD_REFERENCE.findall(line)
-        if not (root / name).is_file()
-    ] + [
-        f"{rel}:{number}: {name} does not exist: {MISSING_TOPIC}"
-        for number, line in lines
-        for name in TOPIC_REFERENCE.findall(line)
-        if not rel.startswith(UNCHECKED_TOPIC_REFERENCES) and not (root / name).is_file()
+    if "docs/" not in text:
+        return []
+    found = [
+        f"{rel}:{text.count('\n', 0, match.start()) + 1}: {name} does not exist"
+        for match in RECORD_REFERENCE.finditer(text)
+        if not (root / (name := match.group(0))).is_file()
     ]
+    if not rel.startswith(UNCHECKED_TOPIC_REFERENCES) and "docs/guides/" in text:
+        for match in TOPIC_REFERENCE.finditer(text):
+            name = match.group(0)
+            if not (root / name).is_file():
+                line = text.count("\n", 0, match.start()) + 1
+                found.append(f"{rel}:{line}: {name} does not exist: {MISSING_TOPIC}")
+    return found
 
 
 def repo_files(root: Path) -> list[Path]:

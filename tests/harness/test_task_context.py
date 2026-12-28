@@ -7,7 +7,7 @@ import sqlite3
 from collections.abc import Collection, Iterator
 from contextlib import closing
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -392,3 +392,309 @@ def test_the_users_own_request_reads_no_list_of_dismissed_cards(
     _dismissed_by_the_user(database, "kush@brace.so", "1a154a40455a5fa8", NOW - 120)
 
     assert "dismissed_cards" not in _state(database, asked(database, "Reply to Kush"))
+
+
+def _trusted_state(trusted_text: str) -> dict[str, Any]:
+    framed = trusted_text.split("[CURRENT TASK]\n", 1)[1]
+    parsed, _ = json.JSONDecoder().raw_decode(framed[framed.index("{") :])
+    return parsed
+
+
+def _setup_delta_chat(
+    database: sqlite3.Connection,
+) -> tuple[tasks.Task, ToolContext, list[dict[str, object]]]:
+    from atlas.store import auto_review_rules, chat_areas, permission_levels
+
+    gmail = save_connection(
+        database, provider="google", address="dana@acme.io", name="Dana", scopes=(), now=NOW
+    )
+    permission_levels.set_permission(database, gmail.id, "SendEmail", drafts_off=True, now=NOW)
+    auto_review_rules.add_rule(
+        database, "Allow updates to Acme", "allow_automatically", "settings", now=NOW
+    )
+    request = asked(database, "Draft a renewal note to Acme")
+    chat_areas.started_from(database, request.session_id, area="finance", starter=None)
+    tools: list[dict[str, object]] = [{"type": "function", "name": "SearchEmailThreads"}]
+    return request, _context(database, request), tools
+
+
+def test_task_note_omits_unchanged_header_and_snapshot_fields_on_turn_two(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.harness import task_note
+    from atlas.harness.task_context import KEEP_WORKING
+    from atlas.store.sessions import Message, StoredNote
+
+    request, context, tools = _setup_delta_chat(database)
+    cap_turn1 = capability_line({"SearchEmailThreads"}, context)
+    note1 = task_note.task_note(
+        database,
+        request,
+        frozen_prompt="",
+        tools=tools,
+        history=[Message("user", "Draft a renewal note to Acme")],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    trusted1 = _trusted_state(note1.trusted)
+    assert "[CURRENT TASK]" in note1.trusted
+    assert KEEP_WORKING in note1.trusted
+    assert cap_turn1 in note1.trusted
+    assert trusted1["work_area"]["area"] == "finance"
+    assert trusted1["auto_review_rules"]["allow_automatically"] == ["Allow updates to Acme"]
+    assert trusted1["drafts_off"]
+    assert "earlier_user_requests" in trusted1
+    assert note1.task_state["connected_now"] == ["dana@acme.io (Google)"]
+    assert "saved_campaigns_data" in note1.task_state
+
+    stored_turn1 = Message(
+        "user",
+        "Draft a renewal note to Acme",
+        notes=(StoredNote(evidence=note1.evidence_text(), trusted=note1.trusted),),
+    )
+    note2 = task_note.task_note(
+        database,
+        request,
+        frozen_prompt="",
+        tools=tools,
+        history=[stored_turn1, Message("assistant", "Working on it."), Message("user", "Next")],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    trusted2 = _trusted_state(note2.trusted)
+    assert "[CURRENT TASK]" in note2.trusted
+    assert KEEP_WORKING not in note2.trusted
+    assert cap_turn1 not in note2.trusted
+    for unchanged in ("work_area", "auto_review_rules", "drafts_off", "earlier_user_requests"):
+        assert unchanged not in trusted2
+    for unchanged_ev in ("connected_now", "saved_campaigns_data"):
+        assert unchanged_ev not in note2.task_state
+    for dynamic_trusted in ("task_id", "origin", "status", "wait_reason", "user_directions"):
+        assert dynamic_trusted in trusted2
+    for dynamic_ev in ("now", "todos", "recorded_steps", "action_cards", "child_outcomes"):
+        assert dynamic_ev in note2.task_state
+
+
+def test_task_note_reemits_delta_fields_on_change_and_after_compaction(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.harness import task_note
+    from atlas.harness.task_context import KEEP_WORKING
+    from atlas.store import auto_review_rules, chat_areas
+    from atlas.store.sessions import Message, StoredNote
+
+    request, context, tools = _setup_delta_chat(database)
+    note1 = task_note.task_note(
+        database,
+        request,
+        frozen_prompt="",
+        tools=tools,
+        history=[Message("user", "Draft a renewal note to Acme")],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    stored_turn1 = Message(
+        "user",
+        "Draft a renewal note to Acme",
+        notes=(StoredNote(evidence=note1.evidence_text(), trusted=note1.trusted),),
+    )
+    save_connection(
+        database, provider="slack", address="acme-slack", name="Acme Slack", scopes=(), now=NOW + 10
+    )
+    chat_areas.choose(database, request.session_id, "sales")
+    auto_review_rules.add_rule(
+        database, "Ask before emailing Globex", "ask_first", "settings", now=NOW + 10
+    )
+    tools_turn2: list[dict[str, object]] = [
+        {"type": "function", "name": "SearchEmailThreads"},
+        {"type": "function", "name": "SearchSlack"},
+    ]
+    cap_turn2 = capability_line({"SearchEmailThreads", "SearchSlack"}, context)
+    note2 = task_note.task_note(
+        database,
+        request,
+        frozen_prompt="",
+        tools=tools_turn2,
+        history=[stored_turn1, Message("assistant", "Working."), Message("user", "Check Slack")],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    trusted2 = _trusted_state(note2.trusted)
+    assert KEEP_WORKING not in note2.trusted
+    assert cap_turn2 in note2.trusted
+    assert note2.task_state["connected_now"] == ["dana@acme.io (Google)", "acme-slack (Slack)"]
+    assert trusted2["work_area"]["area"] == "sales"
+    assert trusted2["auto_review_rules"]["ask_first"] == ["Ask before emailing Globex"]
+    assert "drafts_off" not in trusted2
+    assert "earlier_user_requests" not in trusted2
+    assert "saved_campaigns_data" not in note2.task_state
+
+    note3 = task_note.task_note(
+        database,
+        request,
+        frozen_prompt="",
+        tools=tools_turn2,
+        history=[Message("user", "Summary.", summary=True), Message("user", "Continue")],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    trusted3 = _trusted_state(note3.trusted)
+    assert KEEP_WORKING in note3.trusted
+    assert cap_turn2 in note3.trusted
+    assert note3.task_state["connected_now"] == ["dana@acme.io (Google)", "acme-slack (Slack)"]
+    assert trusted3["work_area"]["area"] == "sales"
+    assert trusted3["drafts_off"]
+    assert "earlier_user_requests" in trusted3
+    assert "saved_campaigns_data" in note3.task_state
+
+
+def test_task_note_delta_omits_unchanged_standing_purpose_and_dismissed_cards(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.harness import task_note
+    from atlas.store.sessions import Message, StoredNote
+
+    _dismissed_by_the_user(database, "kush@brace.so", "1a154a40455a5fa8", NOW - 120)
+    wake_up = woken(database, "Acme moved to Negotiation")
+    context = _context(database, wake_up)
+
+    note1 = task_note.task_note(
+        database,
+        wake_up,
+        frozen_prompt="",
+        tools=[],
+        history=[Message("user", "Wake up")],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    assert _trusted_state(note1.trusted)["standing_purpose"] == STANDING_PURPOSE
+    assert len(cast(list[object], note1.task_state["dismissed_cards"])) == 1
+
+    history2 = [
+        Message(
+            "user",
+            "Wake up",
+            notes=(StoredNote(evidence=note1.evidence_text(), trusted=note1.trusted),),
+        ),
+        Message("user", "Follow-up"),
+    ]
+    note2 = task_note.task_note(
+        database,
+        wake_up,
+        frozen_prompt="",
+        tools=[],
+        history=history2,
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    assert "standing_purpose" not in _trusted_state(note2.trusted)
+    assert "dismissed_cards" not in note2.task_state
+
+    _dismissed_by_the_user(database, "lee@globex.io", "1b22", NOW - 60)
+    note3 = task_note.task_note(
+        database,
+        wake_up,
+        frozen_prompt="",
+        tools=[],
+        history=[
+            *history2[:-1],
+            Message(
+                "user",
+                "Follow-up",
+                notes=(StoredNote(evidence=note2.evidence_text(), trusted=note2.trusted),),
+            ),
+            Message("user", "Another check"),
+        ],
+        skill_note="",
+        closing_request=None,
+        reminding=False,
+        as_of=context.clock(),
+        context=context,
+    )
+    assert "standing_purpose" not in _trusted_state(note3.trusted)
+    assert len(cast(list[object], note3.task_state["dismissed_cards"])) == 2
+
+
+def test_task_note_emits_null_when_conditional_delta_field_clears_and_reemits_when_set_again(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.harness import task_note
+    from atlas.store import chat_areas
+    from atlas.store.sessions import Message, StoredNote
+
+    request = asked(database, "Track finance renewals")
+    chat_areas.choose(database, request.session_id, "finance")
+    context = _context(database, request)
+
+    def _run_note(history: list[Message]) -> task_note.ContextNote:
+        return task_note.task_note(
+            database,
+            request,
+            frozen_prompt="",
+            tools=[],
+            history=history,
+            skill_note="",
+            closing_request=None,
+            reminding=False,
+            as_of=context.clock(),
+            context=context,
+        )
+
+    note1 = _run_note([Message("user", "Turn 1")])
+    assert _trusted_state(note1.trusted)["work_area"]["area"] == "finance"
+
+    msg1 = Message(
+        "user",
+        "Turn 1",
+        notes=(StoredNote(evidence=note1.evidence_text(), trusted=note1.trusted),),
+    )
+    note2 = _run_note([msg1, Message("user", "Turn 2")])
+    assert "work_area" not in _trusted_state(note2.trusted)
+
+    chat_areas.choose(database, request.session_id, None)
+    msg2 = Message(
+        "user",
+        "Turn 2",
+        notes=(StoredNote(evidence=note2.evidence_text(), trusted=note2.trusted),),
+    )
+    note3 = _run_note([msg1, msg2, Message("user", "Turn 3")])
+    trusted3 = _trusted_state(note3.trusted)
+    assert "work_area" in trusted3 and trusted3["work_area"] is None
+
+    msg3 = Message(
+        "user",
+        "Turn 3",
+        notes=(StoredNote(evidence=note3.evidence_text(), trusted=note3.trusted),),
+    )
+    note4 = _run_note([msg1, msg2, msg3, Message("user", "Turn 4")])
+    assert "work_area" not in _trusted_state(note4.trusted)
+
+    chat_areas.choose(database, request.session_id, "finance")
+    msg4 = Message(
+        "user",
+        "Turn 4",
+        notes=(StoredNote(evidence=note4.evidence_text(), trusted=note4.trusted),),
+    )
+    note5 = _run_note([msg1, msg2, msg3, msg4, Message("user", "Turn 5")])
+    assert _trusted_state(note5.trusted)["work_area"]["area"] == "finance"

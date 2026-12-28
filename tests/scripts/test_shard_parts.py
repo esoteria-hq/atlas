@@ -35,6 +35,23 @@ def test_a_process_held_to_some_cores_starts_a_part_for_each_of_those_only(
     assert shard_parts.cores() == 12
 
 
+def test_workers_caps_local_runs_and_preserves_full_slot_on_ci(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shard_parts, "cores", lambda: 32)
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("ATLAS_TEST_WORKERS", raising=False)
+    assert shard_parts.workers() == shard_parts.LOCAL_MAX_WORKERS
+
+    monkeypatch.setenv("ATLAS_TEST_WORKERS", "12")
+    assert shard_parts.workers() == 12
+
+    monkeypatch.delenv("ATLAS_TEST_WORKERS", raising=False)
+    monkeypatch.setenv("CI", "true")
+    assert shard_parts.workers() == 32
+
+
 def test_each_part_names_its_files_in_path_order_so_each_folder_is_visited_once() -> None:
     parts, _ = shard_parts.plan(["--shard=1/8"], 8, shard_parts.recorded())
 

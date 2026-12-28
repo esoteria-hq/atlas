@@ -91,6 +91,15 @@
         "setup": 15
       },
       "why": "setup p95 12 s, so 15 s leaves no room for a slow runner; running p95 142 s"
+    },
+    "formal (shard)": {
+      "setup": 20,
+      "running": 210,
+      "total": 240,
+      "target": {
+        "setup": 15
+      },
+      "why": "formal models split across four shards (heavy TLA+ models isolated and Lean alone in shard 4)"
     }
   },
   "checks": {

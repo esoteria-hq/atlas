@@ -2,6 +2,7 @@
 (`profilectl reset`)."""
 
 import asyncio
+import gc
 import sqlite3
 import threading
 import uuid
@@ -71,6 +72,15 @@ class Engine:
             client.websocket_connect("/ws") as socket,
         ):
             yield Rpc(socket), browser
+
+
+@pytest.fixture(autouse=True)
+def no_garbage_collection() -> Generator[None]:
+    """A connection the engine forgot to close stays open, so it fails these tests every time and
+    not only when Python hasn't collected it yet."""
+    gc.disable()
+    yield
+    gc.enable()
 
 
 @pytest.fixture

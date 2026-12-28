@@ -3,12 +3,13 @@ input ceiling, and bounded overflow recovery when Codex refuses `turn/start` for
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
-from atlas.harness import conversation_notes
+from atlas.harness import codex_wire, conversation_notes
 from atlas.harness import subscription_turn_common as sub_common
 from atlas.harness.async_compaction import compress, compress_due
 from atlas.harness.claude_history import first_message
@@ -51,7 +52,9 @@ def is_input_length_error(error: CodexBroke) -> bool:
 
 
 def _first_message_chars(items: Sequence[JsonObject], opening: str) -> int:
-    return sum(len(part) for part in first_message(items, opening) if isinstance(part, str))
+    return len(
+        json.dumps(codex_wire.turn_inputs(first_message(items, opening)), ensure_ascii=False)
+    )
 
 
 def _evict_warm(run: RunContext) -> None:

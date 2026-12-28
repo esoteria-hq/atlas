@@ -143,8 +143,18 @@ function dealt(tests, i, n) {
   return new Set(shards[i - 1].files);
 }
 
+const LOCAL_MAX_WORKERS = 8;
+
+function workerCount() {
+  const available = availableParallelism();
+  const raw = process.env.ATLAS_TEST_WORKERS?.trim() ?? "";
+  if (/^\d+$/.test(raw) && Number(raw) > 0) return Math.min(Number(raw), available);
+  if (process.env.CI || process.env.GITHUB_ACTIONS) return available;
+  return Math.min(available, LOCAL_MAX_WORKERS);
+}
+
 console.log(`bun test: seed ${seed} (repeat with --seed=${seed})`);
-const CORES = availableParallelism();
+const CORES = workerCount();
 const timeOf = timesFrom(passed.find((arg) => arg.startsWith("--timings")));
 const tests = files.filter((file) => GROUPS.some((group) => group.matches.test(file)));
 const [i, n] = (shard ?? "1/1").split("/").map(Number);

@@ -22,6 +22,17 @@ MONOTONIC = {"monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns"}
 LOOP_MAKERS = {"get_running_loop", "get_event_loop", "new_event_loop"}
 TIMERS = {"call_later", "call_at"}
 ALLOWED = re.compile(r"#\s*real clock:\s*(?P<why>.*)$")
+# Any file with a real-clock read or allowance contains at least one of these substrings.
+_CANDIDATE_TOKENS = (
+    "import time",
+    "from time ",
+    "monotonic",
+    "perf_counter",
+    "call_later",
+    "call_at",
+    ".time",
+    "real clock",
+)
 
 FIX = (
     "pace or schedule engine work on the clock it is handed: read `clock()` (`Using.clock`, "
@@ -108,6 +119,8 @@ def _named(value: ast.expr) -> str:
 def allowances(source: str) -> dict[int, tuple[int, str]]:
     """Each `# real clock: <why>` in `source` by its line, with the line it allows and its why:
     its own line, or for a comment on a line of its own, the first line of code after it."""
+    if "real clock" not in source:
+        return {}
     lines = source.splitlines()
     found: dict[int, tuple[int, str]] = {}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
@@ -125,8 +138,10 @@ def allowances(source: str) -> dict[int, tuple[int, str]]:
 def problems(root: Path = ROOT) -> list[str]:
     found: list[str] = []
     for path in sorted((root / ENGINE).rglob("*.py")):
-        relative = path.relative_to(root).as_posix()
         source = path.read_text()
+        if not any(token in source for token in _CANDIDATE_TOKENS):
+            continue
+        relative = path.relative_to(root).as_posix()
         allowed = allowances(source)
         used: set[int] = set()
         for first, last, what in reads(source):

@@ -49,7 +49,10 @@ newest exchange (the user's last message and what came after it) and `discussion
 many earlier messages `execution.get` carries; without it (0.1.4) the whole discussion.
 `routine.list` with `run_results: false`, as the desktop asks, empties each run's `result`: its
 words come once, in `run_words`; with `run_words: "start"` a finished run's words are cut to
-their start (`cut`), and `routine.run_words` reads one run's whole when its row opens.
+their start (`cut`), and `routine.run_words` reads one run's whole when its row opens; with
+`runs: "newest"` each routine carries only its newest run and any still going, marked
+`runs_left_out`, and `routine.list` with that `routine_id` reads all of its latest runs when it
+opens. The page-change watcher still compares every run, so an older one's change is told.
 `execution.list` with `followups: "live"` lists only the follow-ups still going and the newest
 (`followups_left_out`). The page-change watcher reads the cards as the desktop does, without the
 wake (`executions.cards_listed`), on the step's own thread. The

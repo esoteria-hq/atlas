@@ -1,13 +1,29 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownCodeBlock } from "../../src/renderer/components/markdown-code";
-import { colourLines, normalizeCodeLanguage } from "../../src/renderer/lib/code-colours";
+import {
+  colourLines,
+  type Coloured,
+  normalizeCodeLanguage,
+  peekColourLines,
+} from "../../src/renderer/lib/code-colours";
 import { setTheme } from "../../src/renderer/store/theme";
 
 const REPO_LIGHT_KEYWORD = "#CF222E";
 const REPO_DARK_KEYWORD = "#FF7B72";
 
+/** A computer so busy that `ms` pass each time the clock is read. */
+function busyComputer(ms: number) {
+  let now = 1_800_000_000_000;
+  return vi.spyOn(Date, "now").mockImplementation(() => (now += ms));
+}
+
+const textOf = (runs: Coloured[] | undefined) => runs?.map((run) => run.text).join("");
+const colourOf = (runs: Coloured[] | undefined, word: string) =>
+  runs?.find((run) => run.text.trim() === word)?.color;
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   setTheme("light");
 });
@@ -115,6 +131,49 @@ describe("colourLines", () => {
     const empty = await colourLines("", "typescript", "light");
     expect(empty).toEqual([[]]);
   });
+
+  it("colours a line whole however long a busy computer takes over it", async () => {
+    busyComputer(600);
+    const text = "const busy = 42;\nreturn busy;";
+    const [first, second] = await colourLines(text, "ts");
+
+    const words = first?.map((run) => run.text.trim()).filter(Boolean);
+    expect(words).toEqual(["const", "busy", "=", "42", ";"]);
+    expect(colourOf(first, "const")).toBe(REPO_LIGHT_KEYWORD);
+    expect(colourOf(first, "42")).not.toBe(REPO_LIGHT_KEYWORD);
+    expect(colourOf(second, "return")).toBe(REPO_LIGHT_KEYWORD);
+    expect(peekColourLines(text, "ts")).toBeDefined();
+  }, 15_000);
+
+  it("stops colouring a very long line at its time limit, leaves the rest plain and keeps none of it", async () => {
+    const line = "const wide = [1, 2, 3].map((n) => n * 2);".repeat(500);
+    const text = `${line}\nconst after = 1;`;
+    const clock = busyComputer(1);
+    const [long, after] = await colourLines(text, "ts");
+
+    expect(clock.mock.calls.length).toBeLessThan(600);
+    expect(textOf(long)).toBe(line);
+    expect(colourOf(long, "const")).toBe(REPO_LIGHT_KEYWORD);
+    const rest = long?.at(-1);
+    expect(rest?.text.length).toBeGreaterThan(line.length / 2);
+    expect(rest).toEqual({ text: rest?.text ?? "", italic: false, bold: false });
+    expect(colourOf(after, "const")).toBe(REPO_LIGHT_KEYWORD);
+    expect(peekColourLines(text, "ts")).toBeUndefined();
+  }, 15_000);
+
+  it("colours a long line whole the next time, once the computer that cut it short is free", async () => {
+    const text = "const roomy = [1, 2, 3].map((n) => n * 2);".repeat(20);
+    const clock = busyComputer(600);
+    const [cut] = await colourLines(text, "ts");
+    expect(cut?.at(-1)?.color).toBeUndefined();
+    clock.mockRestore();
+
+    const [whole] = await colourLines(text, "ts");
+    expect(textOf(whole)).toBe(text);
+    expect(whole?.every((run) => Boolean(run.color))).toBe(true);
+    expect(whole?.filter((run) => run.text === "const")).toHaveLength(20);
+    expect(peekColourLines(text, "ts")).toBeDefined();
+  }, 15_000);
 });
 
 describe("MarkdownCodeBlock", () => {
