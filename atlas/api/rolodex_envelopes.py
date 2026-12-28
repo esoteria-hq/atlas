@@ -8,7 +8,7 @@ from datetime import timedelta
 import httpx
 
 from atlas.api.background_loops import passed
-from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, for_database
+from atlas.api.wake_queue import COALESCE_SECONDS, IDLE_HEARTBEAT_EVERY, for_database
 from atlas.connections import calendar_reading, mail_reading
 from atlas.connections.reach import Reach, Using, reachable
 from atlas.integrations.calendar_types import CalendarMeeting
@@ -49,7 +49,7 @@ async def follow(using: Using) -> None:
             logger.exception("reading envelopes for the Rolodex failed; the next pass retries")
         passed()
         if wake is not None and _IDLE >= _DEFAULT_IDLE:
-            await wake.pace(snap, seconds=IDLE_HEARTBEAT_EVERY, on_tick=passed)
+            await wake.pace(snap, seconds=reader.next_page_in(), on_tick=passed)
         else:
             await asyncio.sleep(_IDLE)  # noqa: TID251 - a fixed-interval poll; tests count its passes
 
@@ -61,13 +61,27 @@ class EnvelopeReader:
         self._using = using
         self._next: dict[tuple[str, Part], float] = {}
         self._own: dict[str, tuple[float, float, set[str]]] = {}
+        self._reading_back: set[tuple[str, Part]] = set()
+        # When each read back under way may have its next page, as the last pass left it.
+        self._next_pages: list[float] = []
+
+    def next_page_in(self) -> float:
+        """Seconds until a read back's next page, which no database write announces; the idle
+        heartbeat when none is under way or its last page failed."""
+        if not self._next_pages:
+            return IDLE_HEARTBEAT_EVERY
+        wait = min(self._next_pages) - self._using.clock().timestamp()
+        return min(max(wait, COALESCE_SECONDS), IDLE_HEARTBEAT_EVERY)
 
     async def look(self) -> None:
+        self._next_pages = []
         for reach in reachable(self._using):
             if how_read(reach.connection.provider) != "read_back":
                 continue
             if mail_reading.readable(reach):
                 await self._step(reach, "mail")
+                if (key := (reach.connection.id, "mail")) in self._reading_back:
+                    self._next_pages.append(self._next[key])
             if calendar_reading.readable(reach):
                 await self._step(reach, "calendar")
 
@@ -76,6 +90,7 @@ class EnvelopeReader:
         database, now = self._using.database, self._using.clock().timestamp()
         if now < self._next.get(key, 0.0):
             return
+        self._reading_back.discard(key)
         read = envelopes.read_of(
             database,
             reach.connection.id,
@@ -91,6 +106,8 @@ class EnvelopeReader:
                 read_count = await self._mail(reach, read, own, now)
                 done = self._using.clock().timestamp()
                 self._next[key] = done + read_count * 60 / mail_reading.per_minute(reach)
+                if not read.back_done:
+                    self._reading_back.add(key)
             else:
                 await self._calendar(reach, read, own, now)
         except (ProviderError, httpx.HTTPError) as error:

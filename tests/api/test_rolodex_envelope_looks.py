@@ -62,7 +62,7 @@ def test_connecting_again_before_the_read_back_ends_still_reads_the_older_mail(
     )
     passes = envelope_passes(monkeypatch)
     connect_google(rpc, browser, fake_google, "dana@example.com")
-    # Gmail's quota (600 a minute) holds the next page for 10 seconds.
+    # Gmail's quota (200 a minute) holds the next page for 30 seconds.
     wait_until(lambda: rows("SELECT count(*) FROM rolodex_items") == [(100,)])
 
     clock.now += timedelta(seconds=1)
