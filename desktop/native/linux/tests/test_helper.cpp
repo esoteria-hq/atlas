@@ -148,6 +148,18 @@ void test_request_budget() {
   nulled.cancelled.reset();
   check(!nulled.expired() && nulled.remaining_ms() > 0,
         "RequestBudget tolerates null cancelled pointer");
+
+  auto timed = atlas::RequestBudget::for_duration(milliseconds(500));
+  check(timed.cancelled != nullptr && !timed.expired() && timed.remaining_ms() > 0 &&
+            timed.deadline - timed.started == milliseconds(500),
+        "RequestBudget::for_duration sets started, deadline, and cancel flag");
+  timed.cancelled->store(true, std::memory_order_release);
+  check(timed.expired() && timed.remaining_ms() == 0,
+        "RequestBudget::for_duration honors cancellation");
+
+  auto with_null = atlas::RequestBudget::for_duration(milliseconds(500), nullptr);
+  check(with_null.cancelled != nullptr && !with_null.expired(),
+        "RequestBudget::for_duration replaces null cancel flag");
 }
 
 void test_pid_worker_timeouts() {

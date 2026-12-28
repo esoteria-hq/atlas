@@ -44,17 +44,25 @@ inline uint64_t proc_start_time(int pid) {
 }
 
 struct RequestBudget {
-  std::chrono::steady_clock::time_point started;
-  std::chrono::steady_clock::time_point deadline;
-  std::shared_ptr<std::atomic<bool>> cancelled;
+  std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+  std::chrono::steady_clock::time_point deadline = started;
+  std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>>(false);
+
+  static RequestBudget for_duration(
+      std::chrono::milliseconds duration,
+      std::shared_ptr<std::atomic<bool>> cancel = std::make_shared<std::atomic<bool>>(false)) {
+    auto now = std::chrono::steady_clock::now();
+    return RequestBudget{now, now + duration,
+                         cancel ? std::move(cancel) : std::make_shared<std::atomic<bool>>(false)};
+  }
 
   bool expired() const {
-    return cancelled->load(std::memory_order_acquire) ||
+    return (cancelled && cancelled->load(std::memory_order_acquire)) ||
            std::chrono::steady_clock::now() >= deadline;
   }
 
   int remaining_ms() const {
-    if (cancelled->load(std::memory_order_acquire)) return 0;
+    if (cancelled && cancelled->load(std::memory_order_acquire)) return 0;
     auto now = std::chrono::steady_clock::now();
     if (now >= deadline) return 0;
     return static_cast<int>(
