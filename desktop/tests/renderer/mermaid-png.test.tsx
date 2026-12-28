@@ -31,6 +31,7 @@ const originalAtlas = window.atlas;
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   setTheme("light");
   if (originalClipboardItem) {
     globalThis.ClipboardItem = originalClipboardItem;
@@ -301,6 +302,60 @@ describe("svg-to-png utilities", () => {
     const { write } = installClipboardMock();
     expect(await copySvgAsPng(svg)).toBe(true);
     expect(write).toHaveBeenCalledTimes(1);
+
+    svg.remove();
+  });
+
+  it("fails cleanly instead of fabricating a 1x1 PNG when Canvas 2D is unavailable or Image decoding fails", async () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 200 100");
+    document.body.appendChild(svg);
+
+    const { write } = installClipboardMock();
+    const saveToDownloads = vi.fn().mockResolvedValue("/Users/test/Downloads/diagram.png");
+    Object.defineProperty(window, "atlas", {
+      value: { files: { saveToDownloads } },
+      configurable: true,
+      writable: true,
+    });
+    const onFeedback = vi.fn();
+
+    await expect(svgToPngBytes(svg)).rejects.toThrow();
+    expect(await copySvgAsPng(svg, { onFeedback })).toBe(false);
+    expect(await downloadSvgAsPng(svg, "diagram.png", { onFeedback })).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+    expect(saveToDownloads).not.toHaveBeenCalled();
+    expect(onFeedback).not.toHaveBeenCalled();
+
+    const ctx = {
+      fillStyle: "",
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+      restore: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn().mockReturnValue("blob:broken-svg"),
+      revokeObjectURL: vi.fn(),
+    });
+    class BrokenImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal("Image", BrokenImage);
+
+    await expect(svgToPngBytes(svg)).rejects.toThrow();
+    expect(await copySvgAsPng(svg, { onFeedback })).toBe(false);
+    expect(await downloadSvgAsPng(svg, "diagram.png", { onFeedback })).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+    expect(saveToDownloads).not.toHaveBeenCalled();
+    expect(onFeedback).not.toHaveBeenCalled();
 
     svg.remove();
   });
