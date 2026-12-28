@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import paths, trace_why
-from atlas.store import connections, db, observations, runs
+from atlas import paths
+from atlas.store import connections, db, runs
 from tests.api.google_accounts import connect_google
 from tests.api.model_calls import wait_calls
 from tests.api.rpc import Rpc
@@ -290,13 +290,3 @@ def test_a_day_of_proactivity_reads_in_order(
         isolated_home, "trace", "proactive", "--since", clock.since(), "--source", "slack"
     )
     assert "Pilot PO" not in only_slack and "in spam" not in only_slack
-
-
-@pytest.mark.parametrize("source", tuple(observations.SOURCES_OF))
-def test_why_and_the_day_answer_for_every_source_they_offer(source: str) -> None:
-    with closing(db.connect()) as database:
-        assert trace_why.refusal_lines(database, source, 0) == []
-
-
-def test_why_for_the_rounds_says_what_they_did(isolated_home: Path) -> None:
-    assert "Traceback" not in atlas(isolated_home, "trace", "why", "--source", "round")

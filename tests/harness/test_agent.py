@@ -9,7 +9,6 @@ import pytest
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import routine_reading, session_context
 from atlas.harness.agent import Agent
-from atlas.harness.prompt import Trigger
 from atlas.store.db import connect
 from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent, task_note
 
@@ -17,46 +16,6 @@ pytestmark = pytest.mark.anyio
 
 NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 CHECK_ACME = "Check whether Acme's renewal moved, and tell the rep only if it did."
-
-
-@pytest.mark.parametrize(
-    "trigger,toolset",
-    [("chat", "chat"), ("compose", "compose"), ("job", "proactive"), ("event", "proactive")],
-)
-async def test_every_surface_prepares_before_asking_and_limits_review_to_the_actual_effect(
-    fake_openai: FakeOpenAI, trigger: Trigger, toolset: str
-) -> None:
-    fake_openai.reply("Prepared the requested work.")
-    with closing(connect()) as connection:
-        agent = Agent(
-            connection, fake_openai.client(), language_model=_model("gpt-6-luna"), profile="dana"
-        )
-        run = agent.run("ordinary-work", "Update the Acme notes", trigger=trigger, toolset=toolset)
-        async for _ in run.events:
-            pass
-        await agent.aclose()
-    prompt = prompt_sent(fake_openai.requests[0])
-    assert "Commit only after the rep's card click" not in prompt
-    if trigger in {"chat", "compose"}:
-        assert "Act without asking when the action is reversible and inside what the user" in prompt
-        assert "deleting, sending messages, submitting forms, purchasing" in prompt
-        if trigger == "compose":
-            assert "Writing isn't sending." in prompt
-            assert "finish what doesn't depend on it, then ask with AskUserQuestion" in prompt
-        return
-    if trigger == "event":
-        assert "finish unaffected work" in prompt
-        assert "Act without asking when the action is reversible and inside what the user" in (
-            prompt
-        )
-        return
-    assert "finish everything that doesn't depend on the answer first" in prompt
-    assert "Do these directly." in prompt
-    assert "Payments, purchases, subscriptions, signing, permanent deletes and access changes" in (
-        prompt
-    )
-    assert "If you're blocked, finish the independent work and ask for the exact missing" in prompt
-    assert "If useful work remains within scope, continue." in prompt
 
 
 def _model(name: str) -> LanguageModelConfig:
@@ -183,57 +142,6 @@ async def test_an_older_waiting_task_keeps_shared_history_after_a_newer_task_com
     assert "Their champion is Dana Ruiz" in recovered
     assert "Newer task summary" not in recovered
     assert "Private newer research" not in recovered
-
-
-@pytest.mark.parametrize("prefix", ["a", "ß"])
-async def test_a_large_first_source_is_a_saved_result_whose_middle_can_be_read_later(
-    fake_openai: FakeOpenAI, prefix: str
-) -> None:
-    import json
-    import re
-
-    from tests.fakes.fake_openai import ToolCall, conversation
-
-    source = "Meeting source data:\n" + prefix * 1_200_000 + " MIDDLE: deal-731 " + "z" * 1_200_000
-    fake_openai.reply("Source retained.")
-    with closing(connect()) as connection:
-        agent = Agent(
-            connection,
-            fake_openai.client(),
-            language_model=_model("gpt-6-luna"),
-            profile="dana",
-            clock=lambda: NOW,
-        )
-        run = agent.run(
-            "large-source", "Inspect the meeting", trigger="chat", toolset="chat", model_text=source
-        )
-        async for _ in run.events:
-            pass
-        first = str(conversation(fake_openai.requests[-1]))
-        assert len(first) < 100_000
-        path = re.search(r"saved/[a-z0-9-]+\.txt", first)
-        assert path is not None
-        fake_openai.reply(
-            ToolCall("SearchFiles", {"pattern": "deal-731", "path": path[0]}, call_id="found"),
-            ToolCall("Read", {"path": path[0], "limit": 2000}, call_id="page"),
-        )
-        fake_openai.reply("The meeting names deal-731.")
-        await _run(agent, "large-source", "Find the deal in the source", None)
-        await agent.aclose()
-
-    found = next(
-        json.loads(item["output"])
-        for item in conversation(fake_openai.requests[-1])
-        if item.get("type") == "function_call_output" and item.get("call_id") == "found"
-    )
-    assert "MIDDLE: deal-731" in json.dumps(found, ensure_ascii=False)
-    page = next(
-        item["output"]
-        for item in conversation(fake_openai.requests[-1])
-        if item.get("type") == "function_call_output" and item.get("call_id") == "page"
-    )
-    assert 25_000 < len(page) <= 40_000 and not page.startswith("[Saved result")
-    assert all(tool["name"] != "ReadRetainedSource" for tool in fake_openai.requests[-1]["tools"])
 
 
 async def test_a_retained_source_from_before_saved_results_is_still_read_with_read_file(

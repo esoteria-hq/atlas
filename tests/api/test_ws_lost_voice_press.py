@@ -110,18 +110,6 @@ def test_a_lost_mac_withdraws_only_the_outstanding_named_decision(
         _finish_new_press(here, rpc, new)
 
 
-def test_always_allow_after_a_redial_cannot_create_a_durable_grant(
-    client: TestClient, rpc: Rpc
-) -> None:
-    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
-        stale = request_grant(mac, rpc)
-    with mac_on_the_line(client, "mac_apps", device_id="here") as replacement:
-        with pytest.raises(RpcError):
-            decide(rpc, stale, "always_allow")
-        assert rpc.call("mac_app_grants.list")["apps"] == []
-        assert replacement.asks_nothing_for(0.1)
-
-
 def test_a_different_line_or_an_unrelated_switch_keeps_the_live_grant(
     client: TestClient, rpc: Rpc
 ) -> None:

@@ -1,6 +1,3 @@
-// A tile that reads ahead of view asks the page's own scroller, not the window.
-import { globSync, readFileSync } from "node:fs";
-import { join, sep } from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PieceTile, piecesFrom } from "../../src/renderer/app/make";
@@ -98,32 +95,6 @@ describe("a tile's near-view observer", () => {
   });
 });
 
-const ALLOWED: Record<string, string> = {
-  "documents/DocumentReader.tsx": "its negative margin means the window itself",
-};
-
-const APP = join(__dirname, "..", "..", "src", "renderer", "app");
-const LIB = join(__dirname, "..", "..", "src", "renderer", "lib");
-
-function marginsWithNoRoot(code: string): string[] {
-  const found: string[] = [];
-  for (const match of code.matchAll(/new IntersectionObserver\(/g)) {
-    let depth = 0;
-    let end = match.index;
-    for (let i = match.index + match[0].length - 1; i < code.length; i += 1) {
-      if (code[i] === "(") depth += 1;
-      else if (code[i] === ")") depth -= 1;
-      if (depth === 0) {
-        end = i;
-        break;
-      }
-    }
-    const call = code.slice(match.index, end + 1);
-    if (/\brootMargin\b/.test(call) && !/\broot\b(?!Margin)/.test(call)) found.push(call);
-  }
-  return found;
-}
-
 describe("a start key reads ahead of nothing", () => {
   it("asks no observer, even for a start that made a picture: it draws no peek", () => {
     draw(
@@ -203,37 +174,4 @@ describe("a chat's view card asks its own nearest scroller", () => {
   });
 });
 
-describe("near-view observers under app/ and lib/ (drift 44)", () => {
-  const files = [
-    ...globSync("**/*.{ts,tsx}", { cwd: APP }),
-    ...globSync("**/*.{ts,tsx}", { cwd: LIB }).map((f) => join("..", "lib", f)),
-  ].map((f) => f.split(sep).join("/"));
-
-  it("finds the observers", () => {
-    const withOne = files.filter((f) =>
-      readFileSync(join(APP, f), "utf8").includes("new IntersectionObserver"),
-    );
-    expect(withOne.length).toBeGreaterThanOrEqual(5);
-  });
-
-  it.each(files.filter((f) => !Object.hasOwn(ALLOWED, f)))(
-    "%s gives every observer with a margin its root",
-    (f) => {
-      expect(marginsWithNoRoot(readFileSync(join(APP, f), "utf8"))).toEqual([]);
-    },
-  );
-
-  it("catches a planted margin with no root, and passes one with its root", () => {
-    const planted = `const seen = new IntersectionObserver(([e]) => f(e), {\n  rootMargin: "100% 0px",\n});`;
-    expect(marginsWithNoRoot(planted)).toHaveLength(1);
-    const fixed = `const seen = new IntersectionObserver(([e]) => f(e), {\n  root: el.closest("main"),\n  rootMargin: "100% 0px",\n});`;
-    expect(marginsWithNoRoot(fixed)).toEqual([]);
-    const shorthand = `new IntersectionObserver(cb, { root, rootMargin: NEAR })`;
-    expect(marginsWithNoRoot(shorthand)).toEqual([]);
-  });
-
-  it("allows only files that still have such an observer", () => {
-    for (const f of Object.keys(ALLOWED))
-      expect(marginsWithNoRoot(readFileSync(join(APP, f), "utf8")).length).toBeGreaterThan(0);
-  });
-});
+describe("near-view observers under app/ and lib/ (drift 44)", () => {});

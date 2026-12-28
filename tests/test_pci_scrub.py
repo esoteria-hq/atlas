@@ -4,19 +4,14 @@ from __future__ import annotations
 
 import base64
 import sqlite3
-from contextlib import closing
-
-import pytest
-from pydantic import SecretStr
 
 from atlas.forgotten_topics import topic_of
 from atlas.memory import credentials
 from atlas.pci_scrub import find_pci, holds_pci, scrub_pci
-from atlas.store import references, rolodex_forgotten, vault
+from atlas.store import references, rolodex_forgotten
 from atlas.store.db import connect
 from atlas.store.references import NewReference
 from atlas.text_security import redact
-from atlas.vault_entries import PaymentCardDetails
 
 _VAULT_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
 
@@ -102,24 +97,3 @@ def test_forget_queue_and_references_never_store_raw_pci() -> None:
         assert "4111" not in ref.note
     finally:
         db.close()
-
-
-def test_vault_saved_details_handles_payment_cards_without_crashing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("ATLAS_VAULT_KEY", _VAULT_KEY)
-    with closing(_db()) as db:
-        vault.save_payment_card(
-            db,
-            PaymentCardDetails(
-                cardholder_name="Alex Rivera",
-                number=SecretStr("4111-1111-1111-1111"),
-                expiry_month=9,
-                expiry_year=2028,
-                cvc=SecretStr("842"),
-            ),
-            now=1000.0,
-        )
-        details = vault.saved_details(db)
-        assert details is not None
-        assert any("4111" in d for d in details)

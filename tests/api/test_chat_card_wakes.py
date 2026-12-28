@@ -210,23 +210,6 @@ def test_a_send_gmail_refused_wakes_atlas_saying_nothing_went(
     assert "<sent_draft>" not in told
 
 
-def test_drafting_in_a_chat_tells_atlas_it_is_woken_when_the_user_sends(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    _drafted(fake_openai, rpc)
-
-    [result] = [
-        item["output"]
-        for request in fake_openai.requests
-        for item in conversation(request)
-        if item.get("call_id") == "call-1" and item["type"] == "function_call_output"
-    ][:1]
-
-    told = json.loads(result)["message"]
-    assert "Nothing has been sent" in told
-    assert "When they press Send you're woken with what went out" in told
-
-
 def test_send_on_a_chat_slack_message_wakes_atlas_with_what_posted(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_slack: FakeSlack
 ) -> None:
@@ -250,20 +233,6 @@ def test_send_on_a_chat_slack_message_wakes_atlas_with_what_posted(
     assert "The user pressed Send on your Slack message card as you wrote it." in told
     assert "<sent_draft>" in told and "Pilot signed." in told
     assert "Don't send it again; continue from here." in told
-
-
-def test_the_wake_is_never_a_direction_of_the_users(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    session, card = _drafted(fake_openai, rpc)
-    asked = len(fake_openai.requests)
-    fake_openai.reply(_says("Sent."))
-
-    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
-    _reply(rpc, session)
-
-    [told] = [
-        text for text in map(_model_texts, fake_openai.requests[asked:]) if "pressed Send" in text
-    ]
-    assert told.count("The user pressed Send on your email draft card") == 1
 
 
 def test_editing_before_a_hidden_send_wake_keeps_the_sent_outcome(

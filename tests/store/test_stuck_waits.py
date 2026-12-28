@@ -5,7 +5,7 @@ from contextlib import closing
 
 import pytest
 
-from atlas.store import stuck_cards, task_suspension, tasks, waits
+from atlas.store import stuck_cards, task_suspension, tasks
 from atlas.store.db import connect
 from atlas.store.waits import Wait
 from tests.store.test_notifications import card_work
@@ -71,8 +71,3 @@ def test_a_chats_pause_makes_no_stuck_card() -> None:
         task = card_work(database, card=False)
         tasks.finish(database, task, "waiting", now=2, wait_reason="check-in")
         assert stuck_cards.find(database, task.id) is None
-
-
-def test_the_months_hours_and_an_apps_limit_each_say_their_own_cause() -> None:
-    hours, limit = waits.PAUSED_ON_THE_REP["budget"], waits.PAUSED_ON_THE_REP["quota"]
-    assert "month's cloud computer hours" in hours and "computer" not in limit

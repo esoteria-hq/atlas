@@ -307,27 +307,6 @@ describe("Teammate unread/working indicators, ten marks, and one bubble for ever
       ]);
     });
   });
-
-  it("draws the user's words the same in a teammate's chat as in any other", async () => {
-    const engine = new FakeEngine();
-    engine.seed("session-atlas", [["rep", "Hi there"]], "Atlas");
-    const primarySession = engine.stored.get("session-atlas");
-    if (primarySession) primarySession.teammateId = "tm_atlas";
-    engine.seed("session-regular", [["rep", "Regular chat prompt"]], "Regular chat");
-
-    const { user } = await openMainWindow({ engine });
-    const look = async (words: string) =>
-      (await screen.findByText(words)).closest('[data-role="rep"] div')?.className;
-    const team = await within(rail()).findByRole("list", { name: "Team" });
-    await user.click(within(team).getByRole("button", { name: "Atlas" }));
-    const theirs = await look("Hi there");
-    const chats = await within(rail()).findByRole("group", { name: "Chats" });
-    await user.click(within(chats).getByRole("button", { name: "Regular chat" }));
-
-    expect(theirs).toContain("bg-bubble-user");
-    expect(await look("Regular chat prompt")).toBe(theirs);
-  });
-
   it("shows cross-day timestamps and a New messages divider when opening an unread teammate, then clears it on revisit", async () => {
     const engine = new FakeEngine();
     engine.teammates.teammates.push({

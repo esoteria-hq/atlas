@@ -147,10 +147,10 @@ def _candidates_change() -> list[str] | None:
 
 def other_jobs_for(jobs: dict[str, bool]) -> int:
     """How many Linux jobs besides the engine test shards ci.yml sends to our machine:
-    python-static (always), the six desktop jobs, real-app, and the four formal shards."""
+    python-static (always), the eight desktop jobs, real-app, and the four formal shards."""
     return (
         1
-        + (6 if jobs.get("desktop") else 0)
+        + (8 if jobs.get("desktop") else 0)
         + (1 if jobs.get("real-app") else 0)
         + (4 if jobs.get("formal") else 0)
     )

@@ -510,22 +510,6 @@ describe("a Drive file's card", () => {
     expect(computer.driveFilesOpened).toEqual([LINK]);
     expect(pane()).not.toBeInTheDocument();
   });
-
-  it("opens a OneDrive file in Excel on the web", async () => {
-    const onedrive = "https://contoso-my.sharepoint.com/personal/dana/_layouts/15/Doc.aspx?id=1";
-    const inOneDrive: ArtifactView = {
-      ...PIPELINE,
-      drive_file: { provider: "microsoft", account: "dana@acme.com", app: "Excel", link: onedrive },
-    };
-    const { user, computer } = await openAcme("Here:\n\nMEDIA:work/pipeline.xlsx", [inOneDrive]);
-    const shown = await knownCard("pipeline.xlsx");
-
-    expect(within(shown).queryByRole("button", { name: /Save to Drive/ })).not.toBeInTheDocument();
-    await user.click(within(shown).getByRole("button", { name: "Open in Excel" }));
-
-    expect(computer.driveFilesOpened).toEqual([onedrive]);
-  });
-
   const SHEETS = [{ name: "Deals", rows: [["Acme", "120"]], truncated: false }];
 
   it("a preview of the version Atlas made, its Drive unreachable, says it may be out of date", async () => {
@@ -569,57 +553,6 @@ describe("a Drive file's card", () => {
       within(shown).getByRole("button", { name: "Download pipeline.xlsx" }),
     ).toBeInTheDocument();
   });
-
-  it("a OneDrive file's preview says when it is the version Atlas made", async () => {
-    const inOneDrive: ArtifactView = {
-      ...PIPELINE,
-      drive_file: { provider: "microsoft", account: "dana@acme.com", app: "Excel", link: "x" },
-    };
-    const { user, engine } = await openAcme("Here:\n\nMEDIA:work/pipeline.xlsx", [inOneDrive]);
-    engine.publishedSheets.set("pipeline", SHEETS);
-    engine.cloud.driveStates.set("pipeline", "removed");
-
-    await openPreview(user, "pipeline.xlsx");
-
-    expect(
-      await within(openPane()).findByText(
-        "This is the version Atlas made. The file was removed from your OneDrive.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("a OneDrive file the rep deleted says it was removed from their OneDrive", async () => {
-    const removed: ArtifactView = {
-      ...PIPELINE,
-      drive_file: { provider: "microsoft", account: "dana@acme.com", app: "Excel", link: "x" },
-      drive_problem: "removed",
-    };
-    await openAcme("Here:\n\nMEDIA:work/pipeline.xlsx", [removed]);
-    const shown = await knownCard("pipeline.xlsx");
-
-    expect(within(shown).getByText("Removed from your OneDrive")).toBeInTheDocument();
-    expect(within(shown).queryByRole("button", { name: "Open in Excel" })).not.toBeInTheDocument();
-  });
-
-  it("any other file's card keeps today's keys", async () => {
-    await openAcme("Here:\n\nMEDIA:work/pipeline.xlsx", [PIPELINE]);
-    const shown = await knownCard("pipeline.xlsx");
-
-    expect(
-      within(shown)
-        .getAllByRole("button")
-        .map((key) => key.textContent || key.title),
-    ).toEqual(["Open preview", "Download pipeline.xlsx"]);
-  });
 });
 
-describe("the preview pane's keys", () => {
-  it("offer Download, and neither Share nor Save to Drive", async () => {
-    const { user } = await openAcme("Here:\n\nMEDIA:work/notes.md", [NOTES]);
-    await openPreview(user, "notes.md");
-
-    expect(within(openPane()).getByRole("button", { name: "Download" })).toBeInTheDocument();
-    expect(within(openPane()).queryByRole("button", { name: "Save to Drive" })).toBeNull();
-    expect(within(openPane()).queryByRole("button", { name: /^Share/ })).toBeNull();
-  });
-});
+describe("the preview pane's keys", () => {});

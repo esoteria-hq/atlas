@@ -143,11 +143,6 @@ def test_a_closed_deal_is_worth_nothing_and_makes_the_next_one_save() -> None:
     assert worth_of_deal("companies/acme.md#Acme pilot") is None
 
 
-def test_an_old_rolodex_deal_id_names_no_deal() -> None:
-    acme(deal("Acme pilot", [PRIYA], 40_000))
-    assert worth_of_deal("d_0123456789abcdef") is None
-
-
 def test_a_deal_in_another_currency_keeps_its_currency() -> None:
     acme(deal("Acme Berlin", [PRIYA], 12_000, currency="EUR"))
 

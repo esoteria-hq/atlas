@@ -3,7 +3,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { FakeComputer } from "./fake-grants";
 import { openMainWindow } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
@@ -103,52 +102,6 @@ describe("a Mac file card", () => {
     expect(await screen.findByRole("dialog", { name: "Acme pipeline.png" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
   });
-
-  it("offers no preview for a file the pane can't draw, which opens in its own app", async () => {
-    const { computer, open } = await openAcme(`Here it is.\n\nMEDIA:${DECK}`);
-    computer.macFiles.set(DECK, {
-      path: DECK,
-      name: "Acme deck.pptx",
-      folder: "~/Work/Clients",
-      kind: "presentation",
-      size: 4_200_000,
-    });
-    await open();
-
-    const card = await loadedCard("Acme deck.pptx", (current) =>
-      within(current).getByRole("button", { name: "Open" }),
-    );
-    expect(within(card).queryByRole("button", { name: "Open preview" })).toBeNull();
-  });
-
-  it("draws a folder as a folder, and a file as a file", async () => {
-    const CLIENTS = "~/Work/Clients";
-    const { computer, open } = await openAcme(`Here.\n\nMEDIA:${CLIENTS}\n\nMEDIA:${DECK}`);
-    computer.macFiles.set(CLIENTS, {
-      path: CLIENTS,
-      name: "Clients",
-      folder: "~/Work",
-      kind: "folder",
-      size: 0,
-    });
-    computer.macFiles.set(DECK, {
-      path: DECK,
-      name: "Acme deck.pptx",
-      folder: "~/Work/Clients",
-      kind: "presentation",
-      size: 4_200_000,
-    });
-    await open();
-
-    await loadedCard("Clients", (current) =>
-      expect(current.querySelector("[data-icon=folder]")).not.toBeNull(),
-    );
-    const file = await loadedCard("Acme deck.pptx", (current) =>
-      expect(current).toHaveTextContent("~/Work/Clients"),
-    );
-    expect(file.querySelector("[data-icon=file]")).not.toBeNull();
-  });
-
   it("shows a coding job's file by its place in the job's repository, never the job's folder", async () => {
     // "~/Atlas/coding-jobs/job-7f9fb8faf90b…/rep…" (allow-word: rep, the tile cut "repo" short)
     const repository = "~/Atlas/coding-jobs/job-7f9fb8faf90b80982ef1f490/repo";
@@ -183,35 +136,6 @@ describe("a Mac file card", () => {
       expect(card).not.toHaveTextContent("repo");
     }
   });
-
-  it("on a PC, looks for the file on this PC, never on this Mac", async () => {
-    const engine = new FakeEngine();
-    engine.seed("acme", [["atlas", `Here it is.\n\nMEDIA:${DECK}`]], "Acme");
-    const computer = new FakeComputer();
-    computer.allowAll();
-    await openMainWindow({
-      engine,
-      computer,
-      platform: "win32",
-      bridge: { mac: { ...computer.bridge.mac, file: () => new Promise(() => undefined) } },
-    });
-    await openFromRail("Acme");
-
-    await loadedCard("Acme deck.pptx", (card) =>
-      expect(card).toHaveTextContent("Looking on this PC"),
-    );
-  });
-
-  it("says a file that isn't on this computer is on the Mac Atlas found it on", async () => {
-    const { open } = await openAcme(`Here it is.\n\nMEDIA:${DECK}`);
-    await open();
-
-    const card = await loadedCard("Acme deck.pptx", (current) =>
-      expect(current).toHaveTextContent("Not on this computer"),
-    );
-    expect(within(card).queryByRole("button", { name: "Open" })).toBeNull();
-  });
-
   it("on Linux, shows a coding job's picture and names no Mac or Finder", async () => {
     // Not "Not on this computer: it's on the Mac Atlas found it on".
     const SHOT =

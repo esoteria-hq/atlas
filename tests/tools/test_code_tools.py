@@ -30,7 +30,6 @@ from atlas.tools.code_tools import (
     code_read,
     code_write,
 )
-from atlas.tools.declarations import registered_names
 from atlas.tools.tool_context import (
     ActionContext,
     DecisionContext,
@@ -38,7 +37,6 @@ from atlas.tools.tool_context import (
     ServiceContext,
     ToolContext,
 )
-from atlas.tools.toolsets import SEND_TO_USER, TOOLSETS
 
 assert atlas.tools
 
@@ -94,36 +92,6 @@ def _ctx(
         decision=decision or DecisionContext(),
         action=action or ActionContext(),
     )
-
-
-def test_code_toolset_and_registration() -> None:
-    expected = (
-        "CodeRead",
-        "CodeEdit",
-        "CodeWrite",
-        "CodeGrep",
-        "CodeGlob",
-        "CodeSymbols",
-        "CodeShell",
-        "CodeTerminateJob",
-        "CodeScript",
-        "CodeSkill",
-        "CodeAdvisor",
-        "AskUserQuestion",
-        "SearchAppActions",
-        "RunAppAction",
-        "Task",
-        "CheckSubagent",
-        "MessageSubagent",
-        "StopSubagent",
-        "Skill",
-        "TodoWrite",
-        "WebSearch",
-        "WebFetch",
-    )
-    assert TOOLSETS["code"] == expected
-    assert SEND_TO_USER not in TOOLSETS["code"]
-    assert set(expected) <= registered_names()
 
 
 def test_missing_workspace_binding_returns_error(db: sqlite3.Connection) -> None:

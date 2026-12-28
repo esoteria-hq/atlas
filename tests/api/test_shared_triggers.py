@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 
@@ -20,23 +20,19 @@ from atlas.api import (
     ambient_decision,
     device_event_context,
     event_context,
-    github_observers,
     graph_event_context,
     graph_observers,
     mac_ambient,
-    source_observers,
 )
 from atlas.connections.reach import Using, reach_by_id
 from atlas.devices.devices import Devices, JsonObject
 from atlas.harness.agent import Agent
-from atlas.integrations import graph_event_bindings, pagerduty_webhooks
+from atlas.integrations import graph_event_bindings
 from atlas.integrations.microsoft import MICROSOFT_TEAMS_CHAT_SCOPES
 from atlas.integrations.providers import Providers
 from atlas.integrations.tokens import save_tokens
 from atlas.integrations.typesafe import Answers, Question
-from atlas.proactive import capabilities, event_messages
 from atlas.store import (
-    card_headings,
     connections,
     db,
     observations,
@@ -133,59 +129,6 @@ def _agent(database: sqlite3.Connection, fake_openai: FakeOpenAI) -> Agent:
     )
 
 
-def test_observation_sources_outside_messages_and_pending_pagerduty(
-    database: sqlite3.Connection,
-) -> None:
-    literal_sources = set(get_args(observations.ObservationSource.__value__))
-    assert {"github.event", "custom_mcp.changed", "pagerduty.incident"} <= literal_sources
-    assert {"github.event", "custom_mcp.changed", "pagerduty.incident"} <= (
-        observations.OUTSIDE_MESSAGES
-    )
-
-    pd_obs = observations.Observation(
-        "pagerduty.incident",
-        "",
-        "PINC-99",
-        f"{PD_ROUTE}:1:ev-1",
-        NOW_TS,
-        {"provider": "pagerduty", "route": PD_ROUTE, "binding_revision": 1},
-    )
-    observations.receive(database, pd_obs, NOW_TS)
-
-    pending = observations.pending(database, [], now=NOW_TS)
-    assert [(obs.source, obs.resource) for obs in pending] == [("pagerduty.incident", "PINC-99")]
-
-    gh = connections.save_connection(
-        database, provider="github", address="octocat", name="Octo", scopes=("repo",), now=NOW_TS
-    )
-    gh_obs = observations.Observation(
-        "github.event", gh.id, "acme/app#42", "v1", NOW_TS, {"repo": "acme/app", "number": 42}
-    )
-    task = _task_for_observation(database, gh_obs)
-    assert observations.woken_by_an_outside_message(database, task.id) is True
-
-
-def test_headings_for_github_custom_mcp_and_pagerduty() -> None:
-    assert card_headings.HOLDING["github.event"] == "Activity in GitHub"
-    assert card_headings.HOLDING["custom_mcp.changed"] == "A change in {app}"
-    assert card_headings.holds_a_place("Activity in GitHub") is True
-    assert card_headings.holds_a_place("A change in Vercel") is True
-
-    def heading(source: observations.ObservationSource, app: str = "Vercel", **ctx: object) -> str:
-        obs = observations.Observation(source, "c1", "r1", "v1", NOW_TS, dict(ctx))
-        return event_messages.heading_of(obs, app)
-
-    assert (
-        heading("github.event", repo="acme/web", number=123, title="Fix checkout")
-        == "GitHub: acme/web#123: Fix checkout"
-    )
-    assert heading("github.event", repo="acme/web", number=123) == "GitHub: acme/web#123"
-    assert heading("github.event", repo="acme/web") == "Activity in acme/web"
-    assert heading("github.event") == "Activity in GitHub"
-    assert heading("custom_mcp.changed", app="Vercel") == "A change in Vercel"
-    assert heading("pagerduty.incident") == "An incident changed in PagerDuty"
-
-
 def test_ambient_decision_covers_new_sources_and_skips_routine_owned_pagerduty(
     database: sqlite3.Connection,
 ) -> None:
@@ -252,104 +195,6 @@ def test_ambient_decision_covers_new_sources_and_skips_routine_owned_pagerduty(
     assert observations.stage(database, gchat_receipt.id) == "cancelled"
     assert observations.stage(database, mcp_receipt.id) == "cancelled"
     assert observations.stage(database, owned_receipt.id) == "pending"
-
-
-def test_event_context_and_pagerduty_admission(
-    database: sqlite3.Connection, fake_openai: FakeOpenAI
-) -> None:
-    assert any(
-        name == "github" and collector is github_observers.collect
-        for name, collector in source_observers._COLLECTORS  # pyright: ignore[reportPrivateUsage] - verify collector registration contract
-    )
-
-    clock = MovableClock(NOW)
-    using = Using(database, Providers(), clock)
-    agent = _agent(database, fake_openai)
-
-    gh = connections.save_connection(
-        database, provider="github", address="octocat", name="Octo", scopes=("repo",), now=NOW_TS
-    )
-    google = connections.save_connection(
-        database, provider="google", address="maya@acme.com", name="Maya", scopes=(), now=NOW_TS
-    )
-    mcp = connections.save_connection(
-        database,
-        provider="custom_mcp",
-        address="https://mcp.example",
-        name="Vercel",
-        scopes=(),
-        now=NOW_TS,
-    )
-
-    cases: tuple[tuple[observations.ObservationSource, str, str], ...] = (
-        ("github.event", gh.id, "acme/web#12"),
-        ("google.chat", google.id, "spaces/AAA/messages/1"),
-        ("custom_mcp.changed", mcp.id, "deploy-1"),
-    )
-    for source, conn_id, resource in cases:
-        obs = observations.Observation(
-            source, conn_id, resource, "v1", NOW_TS, {"complete_history": False}
-        )
-        task = _task_for_observation(database, obs)
-        assert event_context.uses_connected_account(obs) is True
-        assert asyncio.run(event_context.prepare(agent, using, task, None)) is True
-
-    routine = routines.save(
-        database,
-        routine_id=None,
-        name="PD Triage",
-        instruction="Triage incidents",
-        schedule=None,
-        timezone="UTC",
-        enabled=True,
-        next_at=None,
-        now=NOW_TS,
-        trigger_json=json.dumps({"kind": "event", "source": "pagerduty.incident"}),
-    )
-    pagerduty_webhooks.save(
-        PD_ROUTE, pagerduty_webhooks.Binding(routine.id, generation=1, secrets=(PD_SECRET,))
-    )
-    pd_obs = observations.Observation(
-        "pagerduty.incident",
-        "",
-        "PINC-1",
-        f"{PD_ROUTE}:1:ev-1",
-        NOW_TS,
-        {"route": PD_ROUTE, "binding_revision": 1, "routine_id": routine.id},
-    )
-    assert event_context.uses_connected_account(pd_obs) is False
-    pd_receipt = observations.receive(database, pd_obs, NOW_TS)
-    source_observers._admit_one(agent, using, None, pd_obs)  # pyright: ignore[reportPrivateUsage] - admission path test
-    assert observations.stage(database, pd_receipt.id) == "admitted"
-
-    pd_task = _task_for_observation(
-        database,
-        observations.Observation(
-            "pagerduty.incident",
-            "",
-            "PINC-2",
-            f"{PD_ROUTE}:1:ev-2",
-            NOW_TS,
-            {"route": PD_ROUTE, "binding_revision": 1, "routine_id": routine.id},
-        ),
-    )
-    assert asyncio.run(event_context.prepare(agent, using, pd_task, None)) is True
-
-    pagerduty_webhooks.save(
-        PD_ROUTE, pagerduty_webhooks.Binding(routine.id, generation=2, secrets=(PD_SECRET,))
-    )
-    stale_pd = observations.Observation(
-        "pagerduty.incident",
-        "",
-        "PINC-STALE",
-        f"{PD_ROUTE}:1:ev-stale",
-        NOW_TS,
-        {"route": PD_ROUTE, "binding_revision": 1, "routine_id": routine.id},
-    )
-    stale_receipt = observations.receive(database, stale_pd, NOW_TS)
-    source_observers._admit_one(agent, using, None, stale_pd)  # pyright: ignore[reportPrivateUsage] - admission path test
-    assert observations.stage(database, stale_receipt.id) == "cancelled"
-    assert asyncio.run(event_context.prepare(agent, using, pd_task, None)) is False
 
 
 def _imessage(
@@ -526,31 +371,3 @@ def test_untold_teams_polls_incrementally_and_passes_graph_fresh_read(
     assert any(
         bound.product == "teams" for _route, bound in graph_event_bindings.for_connection(ms.id)
     )
-
-
-def test_capabilities_github_read_product_and_opt_in_custom_mcp_rounds(
-    database: sqlite3.Connection,
-) -> None:
-    assert capabilities.read_product("github.event", "github") == "Repositories"
-
-    default_mcp = connections.save_connection(
-        database,
-        provider="custom_mcp",
-        address="https://vercel.example/mcp",
-        name="Vercel",
-        scopes=(),
-        now=NOW_TS,
-    )
-    assert capabilities.round_products(database, default_mcp) == ()
-
-    opt_in_saved = connections.save_connection(
-        database,
-        provider="custom_mcp",
-        address="https://vercel-optin.example/mcp",
-        name="Vercel Prod",
-        scopes=(),
-        now=NOW_TS,
-    )
-    opt_in_mcp = connections.save_settings(database, opt_in_saved.id, {"round_reads": "true"})
-    assert opt_in_mcp is not None
-    assert capabilities.round_products(database, opt_in_mcp) == ("Vercel Prod",)

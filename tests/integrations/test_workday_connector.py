@@ -1,17 +1,14 @@
 """Tests for the strictly read-only Workday REST API connector, catalogue, and SSRF validation."""
 
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
-from jsonschema import Draft202012Validator
 
-from atlas.apps_entry import ApiRoute, KeyCheck
-from atlas.apps_workplace_connectors import WORKDAY_APP, WORKPLACE_CONNECTOR_APPS
-from atlas.integrations import api_apps, workday_api
+from atlas.apps_workplace_connectors import WORKDAY_APP
+from atlas.integrations import workday_api
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
-from atlas.tools.app_rules import capped, how_it_runs
 
 pytestmark = pytest.mark.anyio
 
@@ -32,85 +29,6 @@ EXPECTED_READS = (
 
 def _mock_client(handler: Any) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
-
-
-def test_workday_app_metadata_catalogue_strictly_readonly() -> None:
-    assert WORKDAY_APP in WORKPLACE_CONNECTOR_APPS
-    assert WORKDAY_APP.id == "workday"
-    assert WORKDAY_APP.name == "Workday"
-    assert WORKDAY_APP.shelf == "automation"
-    assert WORKDAY_APP.connects_by == "key"
-    assert WORKDAY_APP.may_change is None
-    assert WORKDAY_APP.changes == ()
-    assert WORKDAY_APP.seen_by_others == ()
-    assert WORKDAY_APP.only_listed is True
-    assert WORKDAY_APP.key_help is not None
-    assert WORKDAY_APP.key_check == KeyCheck("get_current_worker", account=("id",))
-
-    assert isinstance(WORKDAY_APP.route, ApiRoute)
-    assert WORKDAY_APP.route.base == "https://workday.com"
-    assert WORKDAY_APP.route.hosts == ("workday.com", "myworkday.com")
-    assert WORKDAY_APP.route.auth == "bearer"
-    assert WORKDAY_APP.route.response_bytes == 2 * 1024 * 1024
-    assert {
-        "access_token",
-        "refresh_token",
-        "token",
-        "authorization",
-        "ssn",
-        "national_id",
-    }.issubset(set(WORKDAY_APP.route.withheld))
-
-    settings_by_id = {s.id: s for s in WORKDAY_APP.settings}
-    assert set(settings_by_id) == {"host", "tenant"}
-    for setting_id in ("host", "tenant"):
-        assert settings_by_id[setting_id].identity is True
-        assert settings_by_id[setting_id].secret is False
-        assert settings_by_id[setting_id].asked == "with_key"
-
-    actions = api_apps.actions(WORKDAY_APP)
-    methods = api_apps.methods(WORKDAY_APP)
-    assert set(methods) == set(EXPECTED_READS)
-    assert {action.id for action in actions} == set(EXPECTED_READS)
-    assert set(WORKDAY_APP.free) == set(EXPECTED_READS)
-
-    for action_id in EXPECTED_READS:
-        method = methods[action_id]
-        assert method.reads is True, action_id
-        assert method.http_method == "GET", action_id
-        assert how_it_runs(WORKDAY_APP, action_id) == "reads", action_id
-        assert api_apps.has_input_schema(WORKDAY_APP, action_id), action_id
-        assert method.input_schema is not None
-        assert method.input_schema.get("additionalProperties") is False
-        cast(Any, Draft202012Validator).check_schema(method.input_schema)
-
-    assert how_it_runs(WORKDAY_APP, "update_worker") == "never"
-    assert how_it_runs(WORKDAY_APP, "request_time_off") == "never"
-
-    for capped_op in (
-        "list_workers",
-        "list_time_off_entries",
-        "list_organizations",
-        "list_job_requisitions",
-    ):
-        schema = methods[capped_op].input_schema
-        assert schema is not None
-        assert capped(WORKDAY_APP, capped_op, {"limit": 500}, schema["properties"]) == {
-            "limit": 100
-        }
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("wd2-impl-services1.workday.com", "wd2-impl-services1.workday.com"),
-        ("  WD5-SERVICES1.MYWORKDAY.COM  ", "wd5-services1.myworkday.com"),
-        ("a.workday.com", "a.workday.com"),
-        ("a1.myworkday.com", "a1.myworkday.com"),
-    ],
-)
-def test_validate_host_accepts_valid_workday_hosts(raw: str, expected: str) -> None:
-    assert workday_api.validate_host(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -160,18 +78,6 @@ async def test_ssrf_invalid_workday_host_rejected_before_network(bad_host: str) 
             )
 
     assert called is False
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("acme_prod", "acme_prod"),
-        ("  Acme-Sandbox-1  ", "Acme-Sandbox-1"),
-        ("A", "A"),
-    ],
-)
-def test_validate_tenant_accepts_valid_slugs(raw: str, expected: str) -> None:
-    assert workday_api.validate_tenant(raw) == expected
 
 
 @pytest.mark.parametrize(

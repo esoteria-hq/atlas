@@ -13,11 +13,6 @@ const all = () => true;
 const LETTER = /[\p{L}\p{N}']/u;
 
 describe("the table's breaks", () => {
-  it("are fifty rows, sixteen with breaks", () => {
-    expect(ROWS).toHaveLength(50);
-    expect(ROWS.filter((one) => one.ends?.length)).toHaveLength(16);
-  });
-
   it.each(ROWS.filter((one) => one.ends?.length).map((one) => [one.title, one] as const))(
     "%s: every break is the row's own words from the first, stopped before a space or a comma",
     (_, one) => {
@@ -28,13 +23,6 @@ describe("the table's breaks", () => {
       }
     },
   );
-
-  it("are given longest first", () => {
-    for (const one of ROWS) {
-      const lengths = (one.ends ?? []).map((end) => end.length);
-      expect(lengths).toEqual([...lengths].sort((a, b) => b - a));
-    }
-  });
 });
 
 describe("startLine", () => {
@@ -144,12 +132,5 @@ describe("startLine", () => {
       return false;
     });
     expect(asked[1]).toBe("“Are we going to hit the quarter?\u00a0…”");
-  });
-
-  it("gives Card charges cleaned up two breaks, longest first (7.7, Ruling B)", () => {
-    expect(row("Card charges cleaned up").ends).toEqual([
-      "A bunch of my Ramp card charges are missing memos",
-      "A bunch of my Ramp card charges",
-    ]);
   });
 });

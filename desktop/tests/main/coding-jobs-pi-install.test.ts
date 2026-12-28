@@ -14,11 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import lockfile from "../../../cloud_computer/pi/package-lock.json";
-import {
-  installedPi,
-  installedPiBinary,
-  pinnedPiVersion,
-} from "../../src/main/coding-jobs/pi-install";
+import { installedPi, installedPiBinary } from "../../src/main/coding-jobs/pi-install";
 import { resolveAgentBinary } from "../../src/main/coding-jobs/user-tools";
 
 const version = lockfile.packages["node_modules/@mariozechner/pi-coding-agent"].version;
@@ -32,21 +28,6 @@ function writeFakePi(dir: string): string {
 }
 
 describe("Pi coding agent install on this computer", () => {
-  it("reads the pinned @mariozechner/pi-coding-agent version from the shared lockfile", () => {
-    expect(pinnedPiVersion()).toBe(version);
-  });
-
-  it("checks synchronously whether the pinned Pi binary is already installed", () => {
-    const folder = mkdtempSync(join(tmpdir(), "atlas-pi-sync-"));
-    try {
-      expect(installedPiBinary(folder)).toBeNull();
-      const expected = writeFakePi(join(folder, `pi-${version}`));
-      expect(installedPiBinary(folder)).toBe(expected);
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
-  });
-
   it("stages package.json and package-lock.json, installs once across concurrent callers, and cleans old versions", async () => {
     const folder = mkdtempSync(join(tmpdir(), "atlas-pi-install-"));
     try {

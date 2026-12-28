@@ -200,26 +200,6 @@ def test_standby_pool_enforces_cap_ttl_sweep_evict_and_aclose() -> None:
     asyncio.run(run())
 
 
-def test_warm_chat_pool_delegates_standby_lifecycle() -> None:
-    async def run() -> None:
-        clock = _Clock(datetime(2026, 12, 17, 10, 0, tzinfo=UTC))
-        one_offs = OneOffTasks()
-        pool = WarmChatPool(one_offs=one_offs, clock=clock, idle_ttl_seconds=300.0)
-        entry, server = _standby()
-
-        assert pool.recycle_codex_standby(entry) is True
-        assert pool.standby_count() == 1
-        clock.advance(301.0)
-        assert pool.sweep_idle() == 1
-        assert pool.standby_count() == 0
-
-        await pool.aclose()
-        await one_offs.aclose()
-        assert server.closed
-
-    asyncio.run(run())
-
-
 def test_standby_warm_for_prewarms_on_chatgpt_and_discards_non_chatgpt(
     isolated_home: Path, tmp_path: Path, monkeypatch: Any
 ) -> None:

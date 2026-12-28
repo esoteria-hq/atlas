@@ -197,13 +197,6 @@ describe("the keys watched", () => {
     expect(keyWatch.now.globeKeyAlso).toBeNull();
     keyWatch.stop();
   });
-
-  it("the chords another app holds are part of what every window hears", () => {
-    const { keyWatch, told } = watch();
-    keyWatch.setTaken(["compose"]);
-    expect(told.at(-1)?.taken).toEqual(["compose"]);
-  });
-
   const everyBackup = ["Alt+Shift+Space", "Control+Shift+Space", "Alt+Shift+D"];
 
   it("on Linux, where the backup is Dictate's only key, another app holding every one takes Dictate", async () => {

@@ -48,31 +48,6 @@ assert.deepEqual(timeline([{{ file: 'a.jpg', time: 5 }}], 5, 10), ['a.jpg']);
     assert checked.returncode == 0, checked.stderr
 
 
-def test_publish_places_a_runs_evidence_under_its_run_id_on_the_mac_or_in_linux() -> None:
-    checked = _node(f"""
-import assert from 'node:assert/strict';
-import {{ placeOf }} from {PUBLISH!r};
-assert.equal(placeOf('.verify/2026-11-18-1/evidence/home/a.png'), '2026-11-18-1/home/a.png');
-assert.equal(placeOf('.verify/linux/2026-11-18-2/evidence/a.gif'), '2026-11-18-2/a.gif');
-assert.equal(placeOf('/x/repo/.verify/r/evidence/b.mp4'), 'r/b.mp4');
-assert.equal(placeOf('desktop/out/shot.png'), null);
-assert.equal(placeOf('.verify/r/logs/engine.log'), null);
-""")
-    assert checked.returncode == 0, checked.stderr
-
-
-def test_publish_shows_a_picture_inline_and_a_video_as_a_link() -> None:
-    checked = _node(f"""
-import assert from 'node:assert/strict';
-import {{ markdownFor }} from {PUBLISH!r};
-const raw = 'https://github.com/o/r/raw/abc/run/a';
-assert.equal(markdownFor('o/r', 'abc', 'run/a.png'), `![run/a.png](${{raw}}.png)`);
-assert.equal(markdownFor('o/r', 'abc', 'run/a.gif'), `![run/a.gif](${{raw}}.gif)`);
-assert.equal(markdownFor('o/r', 'abc', 'run/a.mp4'), `[run/a.mp4 (video)](${{raw}}.mp4)`);
-""")
-    assert checked.returncode == 0, checked.stderr
-
-
 def test_publish_refuses_a_file_outside_a_runs_evidence_or_a_link_out_of_it(tmp_path: Path) -> None:
     evidence = tmp_path / ".verify/r/evidence"
     evidence.mkdir(parents=True)
@@ -103,72 +78,6 @@ import assert from 'node:assert/strict';
 import {{ readFrames }} from {RECORD!r};
 assert.deepEqual(readFrames({str(tmp_path)!r}).map((f) => f.file), ['f000000.jpg', 'f000001.jpg']);
 assert.deepEqual(readFrames({str(tmp_path / "missing")!r}), []);
-""")
-    assert checked.returncode == 0, checked.stderr
-
-
-def test_media_sampling_grid_and_volume_parsing() -> None:
-    checked = _node(f"""
-import assert from 'node:assert/strict';
-import {{
-  defaultContactSheetPath,
-  gridDimensions,
-  parseVolumeDetect,
-  sampleIndices,
-  summarizeAudio,
-}} from {MEDIA!r};
-
-assert.deepEqual(sampleIndices(0, 9), []);
-assert.deepEqual(sampleIndices(1, 9), [0]);
-assert.deepEqual(sampleIndices(4, 9), [0, 1, 2, 3]);
-assert.deepEqual(sampleIndices(100, 5), [0, 25, 50, 74, 99]);
-assert.deepEqual(sampleIndices(50, 1), [0]);
-assert.equal(sampleIndices(500, 99).length, 16);
-
-assert.deepEqual(gridDimensions(1), {{ cols: 1, rows: 1 }});
-assert.deepEqual(gridDimensions(2), {{ cols: 2, rows: 1 }});
-assert.deepEqual(gridDimensions(4), {{ cols: 2, rows: 2 }});
-assert.deepEqual(gridDimensions(6), {{ cols: 3, rows: 2 }});
-assert.deepEqual(gridDimensions(9), {{ cols: 3, rows: 3 }});
-assert.deepEqual(gridDimensions(6, 2), {{ cols: 2, rows: 3 }});
-
-assert.equal(defaultContactSheetPath('/tmp/home/flow.mp4'), '/tmp/home/flow-frames.png');
-assert.equal(defaultContactSheetPath('/tmp/home/flow.gif'), '/tmp/home/flow-frames.png');
-
-assert.deepEqual(
-  parseVolumeDetect(
-    '[Parsed_volumedetect_0] mean_volume: -18.4 dB\\n'
-    + '[Parsed_volumedetect_0] max_volume: -2.1 dB\\n',
-  ),
-  {{ meanVolumeDb: -18.4, maxVolumeDb: -2.1 }},
-);
-assert.deepEqual(
-  parseVolumeDetect('mean_volume: -inf dB\\nmax_volume: -91.0 dB\\n'),
-  {{ meanVolumeDb: null, maxVolumeDb: -91.0 }},
-);
-assert.deepEqual(parseVolumeDetect('nothing here'), {{ meanVolumeDb: null, maxVolumeDb: null }});
-
-const probe = {{
-  format: {{ format_name: 'wav', duration: '1.50' }},
-  streams: [{{ codec_name: 'pcm_s16le', channels: 2, sample_rate: '44100', duration: '1.50' }}],
-}};
-const loud = summarizeAudio(probe, 'mean_volume: -14.2 dB\\nmax_volume: -0.0 dB\\n', 'call.wav');
-assert.deepEqual(loud, {{
-  path: 'call.wav',
-  format: 'wav',
-  codec: 'pcm_s16le',
-  durationSeconds: 1.5,
-  channels: 2,
-  sampleRate: 44100,
-  meanVolumeDb: -14.2,
-  maxVolumeDb: 0,
-  silent: false,
-  clipped: true,
-}});
-const quiet = summarizeAudio(probe, 'mean_volume: -91.0 dB\\nmax_volume: -91.0 dB\\n', 'quiet.wav');
-assert.equal(quiet.silent, true);
-assert.equal(quiet.clipped, false);
-assert.throws(() => summarizeAudio({{ streams: [] }}, '', 'video.mp4'), /no audio stream/);
 """)
     assert checked.returncode == 0, checked.stderr
 

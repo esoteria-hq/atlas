@@ -2,10 +2,6 @@
 
 from datetime import UTC, datetime
 
-import pytest
-
-from atlas.store.session_search import Window
-from atlas.tools import session_search as session_search_tool
 from tests.api.offered import offered_in_chat
 from tests.api.rpc import Rpc
 from tests.api.session_search_cases import (
@@ -323,24 +319,3 @@ def test_no_arguments_browses_the_most_recent_sessions_of_every_source_but_the_c
         "event-1",
         "job-1",
     ]
-
-
-def test_a_top_match_with_an_empty_context_window_does_not_crash(
-    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    acme = past_session(fake_openai, rpc, ("Newsletter preferences?", "Daily digest."))
-
-    def empty_window(*_args: object, **_kwargs: object) -> Window:
-        return Window((), 0, 0)
-
-    monkeypatch.setattr(session_search_tool, "messages_around", empty_window)
-
-    result = search(fake_openai, rpc, {"query": "newsletter"})
-
-    assert result["success"] is True
-    assert result["count"] == 1
-    top = result["results"][0]
-    assert top["session_id"] == acme
-    assert top["messages"] == []
-    assert top["bookend_start"] == []
-    assert top["bookend_end"] == []

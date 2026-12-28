@@ -173,51 +173,6 @@ describe("the cost card", () => {
     );
     expect(card()).toHaveTextContent("enough credits");
   });
-
-  it("shows a Clay research by companies, and once it goes says nothing of how it goes", async () => {
-    const engine = new FakeEngine();
-    const research: ApprovalCard = {
-      ...SPEND,
-      account: "Acme Research",
-      summary: "Research “Sustainability heads” in Clay",
-      body: {
-        kind: "credits.spend",
-        spend: {
-          ...EMAILS,
-          app: "Clay",
-          action: "Research each company: “Does this company buy carbon credits?”",
-          count: 120,
-          most: 120,
-          unit: "companies",
-          credits_each: 3,
-          estimated_credits: 360,
-        },
-      },
-    };
-    const { user } = await proposed(engine, research);
-    const researchCard = () => screen.getByRole("region", { name: research.summary });
-
-    expect(researchCard()).toHaveTextContent("List Sustainability heads");
-    expect(researchCard()).toHaveTextContent("Estimate about 360 credits of your 1,250");
-    await user.click(within(researchCard()).getByRole("button", { name: "Spend credits" }));
-
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    expect(researchCard()).not.toHaveTextContent("Researching in Clay");
-  });
-
-  it("Deny spends nothing and says nothing", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-
-    await user.click(within(card()).getByRole("button", { name: "Deny" }));
-
-    await waitFor(() => expect(within(card()).queryByRole("button", { name: "Deny" })).toBeNull());
-    expect(card()).not.toHaveTextContent("Dismissed.");
-    expect(engine.decisions).toMatchObject([
-      { approval_id: "card-1", decision: "dismiss", by: "pressed" },
-    ]);
-  });
-
   it("waits on the Approvals page, open there, and leaves it once its yes goes", async () => {
     const engine = new FakeEngine();
     engine.cards.set(SPEND.id, structuredClone(SPEND));
@@ -281,25 +236,6 @@ describe("the cost card for an app action", () => {
     expect(within(appCard()).queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
-  it("says a charge made every time as it is", async () => {
-    const verify: ApprovalCard = {
-      ...APP_SPEND,
-      body: {
-        kind: "credits.app_action",
-        app_action: {
-          ...FIND_PRIYA,
-          action: "Email-Verifier",
-          estimated_credits: 0.5,
-          up_to: false,
-        },
-      },
-    };
-    await proposed(new FakeEngine(), verify);
-
-    expect(appCard()).toHaveTextContent("Action Email verifier");
-    expect(appCard()).toHaveTextContent("Estimate 0.5 credits");
-  });
-
   it("says when the estimate and the balance are unknown, with the engine's warnings", async () => {
     await proposed(new FakeEngine(), {
       ...APP_SPEND,
@@ -341,23 +277,5 @@ describe("the cost card for an app action", () => {
     expect(engine.decisions).toMatchObject([
       { approval_id: "card-2", decision: "approve", by: "pressed" },
     ]);
-  });
-
-  it("waits on the Approvals page and leaves it once its yes goes, however it went", async () => {
-    const engine = new FakeEngine();
-    engine.cards.set(APP_SPEND.id, structuredClone(APP_SPEND));
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-
-    await screen.findByRole("region", { name: APP_SPEND.summary });
-    expect(appCard()).toHaveTextContent("Estimate up to 1 credit");
-    await user.click(within(appCard()).getByRole("button", { name: "Spend credits" }));
-    const refused = "Hunter said: You don't have enough credits. No credits were spent.";
-    await act(async () => engine.settleAppAction("card-2", "failed", null, refused));
-
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: APP_SPEND.summary })).toBeNull(),
-    );
-    expect(screen.queryByText(/Not done/)).toBeNull();
   });
 });

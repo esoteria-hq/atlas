@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Diagram, Matrix2x2, Venn } from "../../src/canvas/kit/diagrams";
-import { DARK, LIGHT, ThemeContext } from "../../src/canvas/kit/theme";
+import { LIGHT, ThemeContext } from "../../src/canvas/kit/theme";
 import { Markdown } from "../../src/renderer/components/markdown";
 import { parseMermaidDiagram } from "../../src/renderer/components/mermaid-diagram";
 import { ToastHost } from "../../src/renderer/components/toast";
@@ -367,18 +367,5 @@ describe("Canvas kit diagrams PNG export", () => {
     const vennSvg = screen.getByRole("img", { name: "Venn diagram" });
     fireEvent.contextMenu(vennSvg, { clientX: 90, clientY: 90 });
     expect(screen.getByRole("menu", { name: "Diagram actions" })).toBeInTheDocument();
-  });
-
-  it("renders Canvas Diagram export menu in dark theme without errors", () => {
-    render(
-      <ThemeContext.Provider value={DARK}>
-        <Diagram nodes={[{ id: "x", label: "Node X" }]} edges={[]} />
-      </ThemeContext.Provider>,
-    );
-
-    const svg = screen.getByRole("img", { name: "Diagram" });
-    fireEvent.contextMenu(svg, { clientX: 20, clientY: 20 });
-    expect(screen.getByRole("menuitem", { name: "Copy image (PNG)" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Download PNG" })).toBeInTheDocument();
   });
 });

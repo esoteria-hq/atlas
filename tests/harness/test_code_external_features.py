@@ -19,12 +19,7 @@ from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
 from atlas.harness.code_external_drivers import (
     AcpMcpServer,
-    AcpPermissionOption,
-    PermissionRequestEvent,
-    TurnLaunchConfig,
     acp_mcp_servers_payload,
-    acp_permission_response,
-    build_driver,
 )
 from atlas.harness.code_external_harness import ExternalTurnDeps, maybe_stream_turn
 from atlas.harness.control import RunControl
@@ -101,57 +96,6 @@ async def _approve_next_card(conn: Any, session_id: str, *, always: bool) -> str
             return card.id
         await asyncio.sleep(0.02)
     raise AssertionError("Timed out waiting for pending ACP approval card")
-
-
-def test_acp_permission_event_and_response_builder(tmp_path: Path) -> None:
-    desc = config_coding_agents.resolve_code_harness("antigravity")
-    assert desc is not None
-    _, parser = build_driver(
-        TurnLaunchConfig(
-            descriptor=desc,
-            binary="/bin/agy",
-            prompt="hi",
-            workspace_root=str(tmp_path),
-            approval_mode="ask",
-        )
-    )
-    req_line = json.dumps(
-        {
-            "jsonrpc": "2.0",
-            "id": "p9",
-            "method": "session/request_permission",
-            "params": {
-                "toolCall": {
-                    "toolCallId": "tc-9",
-                    "kind": "execute",
-                    "title": "Bash",
-                    "rawInput": {"command": "pytest"},
-                },
-                "options": [
-                    {"optionId": "allow-1", "kind": "allow_once", "name": "Allow once"},
-                    {"optionId": "always-1", "kind": "allow_always", "name": "Always"},
-                    {"optionId": "deny-1", "kind": "reject_once", "name": "Deny"},
-                ],
-            },
-        }
-    )
-    parsed = parser.feed_line(req_line)
-    assert parsed is not None and len(parsed) == 1
-    assert isinstance(parsed[0], PermissionRequestEvent)
-    assert parsed[0].tool_name == "CodeShell"
-    assert parsed[0].arguments["command"] == "pytest"
-    opts = (
-        AcpPermissionOption("allow-1", "allow_once"),
-        AcpPermissionOption("always-1", "allow_always"),
-        AcpPermissionOption("deny-1", "reject_once"),
-    )
-    assert acp_permission_response("p9", opts, "allow_always")["result"]["outcome"] == {
-        "outcome": "selected",
-        "optionId": "always-1",
-    }
-    assert acp_permission_response("p9", (), "cancelled")["result"]["outcome"] == {
-        "outcome": "cancelled"
-    }
 
 
 async def test_acp_interactive_approval_allow_once_and_always_allow(

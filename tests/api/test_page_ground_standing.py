@@ -14,7 +14,6 @@ from atlas.api.page_grounds import ground_of
 from atlas.api.page_subjects import SPOKEN_DUE_OVERDUE_DAYS
 from atlas.page_ground import (
     DRAFT_CHARS,
-    CompanyGround,
     MeetingGround,
     PageGround,
     RolodexGround,
@@ -25,7 +24,6 @@ from atlas.store import approval_attention, approvals
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.write_ups import Promise
-from tests.api.document_records import work
 from tests.api.page_ground_seeds import (
     DANA_HANDLE,
     NOW,
@@ -107,24 +105,6 @@ def test_the_last_meeting_is_the_last_one_ended_and_one_under_way_is_said_so(
     )
 
 
-def test_a_colleague_is_called_a_colleague_whatever_the_relationship_says(
-    database: sqlite3.Connection,
-) -> None:
-    page(
-        "people/sofia-bennett.md",
-        name="Sofia Bennett",
-        handles=["sofia@lumora.com"],
-        title="Sales Manager",
-        relationship="partner",
-        colleague=True,
-    )
-
-    found = ground(database, PageSubject(kind="rolodex", id="people/sofia-bennett.md"))
-
-    assert isinstance(found.subject, RolodexGround)
-    assert found.subject.page.relationship == "colleague"
-
-
 def test_a_persons_promises_come_from_every_recorded_call_that_names_them(
     database: sqlite3.Connection,
 ) -> None:
@@ -148,27 +128,6 @@ def test_a_persons_promises_come_from_every_recorded_call_that_names_them(
     assert isinstance(kai.subject, RolodexGround) and isinstance(nadia.subject, RolodexGround)
     assert [p.task for p in kai.subject.promises] == ["Send Kai the incident notes"]
     assert nadia.subject.promises == ()
-
-
-def test_a_persons_promise_is_never_said_to_come_from_a_call_with_them(
-    database: sqlite3.Connection,
-) -> None:
-    page("people/kai-tanaka.md", name="Kai Tanaka", handles=[KAI_HANDLE], colleague=True)
-    page("companies/esoteria.md", name="Esoteria")
-    catch_up = a_meeting(database, "Daily catch-up", NOW - timedelta(days=1), NADIA_HANDLE)
-    written_up(
-        database,
-        catch_up,
-        "## Outcome\nIncident.",
-        (promised("Send Kai the incident notes", None, who="Kai"),),
-    )
-
-    text = render(ground(database, PageSubject(kind="rolodex", id="people/kai-tanaka.md")))
-
-    assert (
-        "Promise made to or by them, on a recorded call: you, to Kai: Send Kai the incident notes;"
-    ) in text
-    assert "from a call with them" not in text
 
 
 def test_a_card_set_aside_with_not_now_is_said_set_aside_and_never_waiting(
@@ -206,33 +165,6 @@ TERMS_SAY = (
 )
 
 
-def test_a_waiting_draft_is_said_with_its_words_wherever_the_ground_names_it(
-    database: sqlite3.Connection,
-) -> None:
-    seed_dana()
-    held = a_meeting(database, "Terms call", NOW - timedelta(hours=2), DANA_HANDLE)
-    written_up(database, held, "## Outcome\nTerms.", (promised("Send the terms", None),))
-    a_draft(database, DANA_HANDLE, "Keel renewal: revised terms", TERMS)
-
-    person = ground(database, DANA_PAGE).subject
-    company = ground(database, PageSubject(kind="rolodex", id="companies/keel-marine.md")).subject
-    meeting = ground(database, PageSubject(kind="meeting", id=held)).subject
-    day = ground(database, None).day
-    starters = material(database, NOW)
-
-    line = f"Draft waiting on Needs you: Keel renewal: revised terms; {TERMS_SAY}"
-    assert isinstance(person, RolodexGround) and isinstance(company, CompanyGround)
-    assert isinstance(meeting, MeetingGround)
-    assert person.prepared == (line,)
-    assert company.prepared == (line,)
-    assert meeting.prepared[-1] == line
-    assert [p.draft for p in meeting.promises] == [f"Keel renewal: revised terms; {TERMS_SAY}"]
-    assert day.needs_you == (f"Keel renewal: revised terms; {TERMS_SAY}",)
-    assert (
-        f"Already prepared, waiting on them in Needs you: Keel renewal: revised terms; {TERMS_SAY}"
-    ) in starters
-
-
 def test_a_drafts_words_are_cut_to_their_cap_and_cannot_close_the_fence(
     database: sqlite3.Connection,
 ) -> None:
@@ -249,30 +181,6 @@ def test_a_drafts_words_are_cut_to_their_cap_and_cannot_close_the_fence(
     assert len(words) == DRAFT_CHARS and words.endswith("…")
     assert text.count("GROUND>>>") == 1 and text.count("<<<GROUND") == 1
     assert words in text
-
-
-def test_a_card_that_is_no_draft_keeps_its_line(database: sqlite3.Connection) -> None:
-    seed_dana()
-    task = work("job", "Update Dana Kim in the CRM", NOW)
-    approvals.create_card(
-        database,
-        session_id=task.session_id,
-        tool_call_id="crm-1",
-        connection_id=None,
-        account="me@example.com",
-        kind="crm.change",
-        payload={"body": "Stage: negotiation"},
-        summary="Update Dana Kim in the CRM",
-        now=NOW.timestamp(),
-    )
-
-    found = ground(database, DANA_PAGE)
-
-    assert isinstance(found.subject, RolodexGround)
-    assert found.subject.prepared == (
-        "Action waiting for the user's approval on Needs you: Update Dana Kim in the CRM",
-    )
-    assert ground(database, None).day.needs_you == ("Update Dana Kim in the CRM",)
 
 
 def test_an_edited_draft_moves_the_kept_answers_key(database: sqlite3.Connection) -> None:

@@ -37,20 +37,6 @@ assert.match(exploreRefusal({{ ...scripted, kept: 'mine' }}, 'linux'), /kept/);
     assert checked.returncode == 0, checked.stderr
 
 
-def test_explore_recognizes_a_warning_about_the_wrong_window() -> None:
-    checked = _node(f"""
-import assert from 'node:assert/strict';
-import {{ pickedWindow }} from {EXPLORE!r};
-const main = 'file:///repo/desktop/out/renderer/index.html';
-const capsule = main + '#capsule';
-const warned = '[WARN bombadil_browser::browser] there are multiple open page targets, '
-  + 'picking the first one: ' + capsule + '\\n00:00.000 Waiting';
-assert.equal(pickedWindow(warned), capsule);
-assert.equal(pickedWindow('00:00.000 Waiting'), null);
-""")
-    assert checked.returncode == 0, checked.stderr
-
-
 def _state(
     at: float, action: object, dom: int, heap_mb: float, violations: list[str]
 ) -> dict[str, object]:

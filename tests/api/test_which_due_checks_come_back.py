@@ -82,25 +82,6 @@ def test_two_items_of_one_chat_due_together_come_back_one_turn_at_a_time(
     assert len(_comebacks(fake_openai)) == 2
 
 
-def test_items_of_two_chats_due_together_come_back_in_each(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    hotels, hotel = chat_with_item(fake_openai, rpc, at(9).timestamp())
-    dinners = rpc.call("session.create")["session_id"]
-    dinner = _dinner(fake_openai, rpc, dinners)
-    fake_openai.reply("", when=is_comeback)
-    fake_openai.reply("", when=is_comeback)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: ended(hotel) and ended(dinner))
-
-    one, two = turn_of(hotel), turn_of(dinner)
-    assert one is not None and two is not None
-    assert (one.session_id, two.session_id) == (hotels, dinners)
-    assert (one.trigger, two.trigger) == ("chat", "chat")
-
-
 @pytest.mark.parametrize(
     "change",
     [

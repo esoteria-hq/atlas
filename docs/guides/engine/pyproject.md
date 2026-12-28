@@ -5,8 +5,7 @@ What `pyproject.toml` holds the engine to: the import layers, the clock rule (ru
 - Every top-level module of `atlas/` sits in one layer of the engine's layers contract, the first
   in `pyproject.toml` (`[tool.importlinter]`; the comment on each layer says what it holds), and
   imports only the layers below it. `lint-imports` (`scripts/check python-static`) fails an import
-  that points up and a module in no layer; `tests/scripts/test_import_layers.py` names the layer
-  a new module goes in (`docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md`).
+  that points up and a module in no layer (`docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md`).
 
 - Engine code reads the time from the clock it is handed (`clock`, `now=`) and waits on it: ruff
   (TID251) refuses `time.time`, `time.sleep`, `asyncio.sleep`, `datetime.now` and `date.today`

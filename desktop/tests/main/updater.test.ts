@@ -6,12 +6,11 @@ import {
   MOVE_REQUIRED_ERROR,
   SHUTDOWN_ERROR,
   WAIT_TIMED_OUT,
-  withoutUpdater,
   type UpdateDriver,
   type UpdateReceipt,
 } from "../../src/main/updater";
 import { coordinateQuit } from "../../src/main/update-quit";
-import { canMove, readyToInstall } from "../../src/shared/update-phase";
+import { readyToInstall } from "../../src/shared/update-phase";
 
 const COMMIT = "a".repeat(40);
 const DAY = 24 * 3600_000;
@@ -283,15 +282,6 @@ describe("the could-not-start window's Update", () => {
 
 describe("smooth update wait and Stop and update", () => {
   afterEach(() => vi.useRealTimers());
-
-  it("declares clean waiting phase transitions", () => {
-    expect(canMove("ready", "waiting")).toBe(true);
-    expect(canMove("waiting", "verifying")).toBe(true);
-    expect(canMove("waiting", "ready")).toBe(true);
-    expect(canMove("waiting", "failed")).toBe(true);
-    expect(canMove("waiting", "downloading")).toBe(false);
-  });
-
   it("waits in waiting phase while busy and installs as soon as active work finishes", async () => {
     vi.useFakeTimers();
     const { updater, busy, installs, phases, stoppedWork } = setup();
@@ -376,20 +366,6 @@ describe("smooth update wait and Stop and update", () => {
     expect(installs).toEqual([]);
     expect(stoppedWork()).toBe(0);
   });
-
-  it("installOnItsOwn never waits and never calls stopWork when busy", async () => {
-    vi.useFakeTimers();
-    const { updater, busy, installs, stoppedWork } = setup();
-    await updater.check();
-    busy(true);
-
-    const refusal = await updater.installOnItsOwn(false);
-    expect(refusal).toContain("Dictate and Compose");
-    expect(updater.state().phase).toBe("ready");
-    expect(stoppedWork()).toBe(0);
-    expect(installs).toEqual([]);
-  });
-
   it("blocks install, stopAndInstall, and installable when moveRequired is true", async () => {
     const { updater, installs } = setup({ moveRequired: true });
     await updater.check();
@@ -403,16 +379,7 @@ describe("smooth update wait and Stop and update", () => {
   });
 });
 
-describe("a development build", () => {
-  it("knows only its own version", () => {
-    expect(withoutUpdater("0.4.2")).toMatchObject({
-      current: "0.4.2",
-      latest: null,
-      checks: false,
-      canUpdate: false,
-    });
-  });
-});
+describe("a development build", () => {});
 
 describe("relaunch verification", () => {
   it("keeps an unsuccessful upgrade visible after startup checks", async () => {

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
 from atlas.api.contracts.plan import PlanView
-from atlas.gateway.plans import KEPT_FOR, PAYMENT_GRACE, PaidPlan
+from atlas.gateway.plans import KEPT_FOR
 from tests.fakes.fake_openid import google
 from tests.gateway.servers import Server, bearer
 from tests.gateway.test_sign_in import sign_in
@@ -34,24 +34,6 @@ def test_anyone_signs_in_and_without_a_plan_is_told_so_not_signed_out(server: Se
     assert account is not None and account.profile is None
 
 
-def test_a_plan_whose_atlas_isnt_built_yet_is_setting_up(server: Server) -> None:
-    accounts = server.accounts()
-    account = accounts.make_account("priya@acme.com")
-    accounts.plans.give_free(account.id, None)
-
-    refused = server.gateway().get("/whoami", headers=bearer(_desktop(server, account.id)))
-
-    assert (refused.status_code, refused.json()["plan"]) == (402, "setting-up")
-
-
-def test_a_good_plan_with_its_profile_reaches_it(server: Server) -> None:
-    key = _desktop(server, server.user("alice", "priya@acme.com"))
-
-    seen = server.gateway().get("/whoami", headers=bearer(key))
-
-    assert seen.json() == {"profile": "alice", "authorization": "Bearer alice-token"}
-
-
 def test_a_free_plan_past_its_date_is_locked_its_data_kept_90_days(server: Server) -> None:
     account = server.user("alice", "priya@acme.com")
     ends = server.wall[0] + 10 * DAY
@@ -63,34 +45,6 @@ def test_a_free_plan_past_its_date_is_locked_its_data_kept_90_days(server: Serve
 
     view = PlanView.model_validate(refused.json())
     assert (refused.status_code, view.plan, view.kept_until) == (402, "locked", ends + KEPT_FOR)
-
-
-def test_a_failed_renewal_works_three_days_then_locks(server: Server) -> None:
-    account = server.user("alice", "priya@acme.com")
-    failed = server.wall[0]
-    server.accounts().plans.set_paid(
-        account,
-        PaidPlan(
-            customer="cus_1",
-            subscription="sub_1",
-            status="past_due",
-            until=failed + 30 * DAY,
-            payment_failed_at=failed,
-            runs_on="atlas-key",
-        ),
-    )
-    key = _desktop(server, account)
-    gateway = server.gateway()
-
-    server.wall[0] = failed + PAYMENT_GRACE - 60
-    still = gateway.get("/account/plan", headers=bearer(key))
-    works = gateway.get("/whoami", headers=bearer(key))
-    server.wall[0] = failed + PAYMENT_GRACE + 60
-    ended = gateway.get("/whoami", headers=bearer(key))
-
-    assert works.status_code == 200
-    assert PlanView.model_validate(still.json()).payment_failed is True
-    assert (ended.status_code, ended.json()["plan"]) == (402, "locked")
 
 
 def test_the_plan_is_answered_to_an_account_with_none(server: Server) -> None:

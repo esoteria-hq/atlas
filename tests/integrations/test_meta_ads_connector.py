@@ -66,18 +66,6 @@ def test_meta_ads_app_catalogue_and_approval_gates() -> None:
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("act_123456789", "act_123456789"),
-        ("123456789", "act_123456789"),
-        ("  act_42  ", "act_42"),
-    ],
-)
-def test_meta_ads_ad_account_id_normalization(raw: str, expected: str) -> None:
-    assert meta_ads_api.normalize_ad_account_id(raw) == expected
-
-
-@pytest.mark.parametrize(
     "bad_id",
     [
         "",

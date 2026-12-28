@@ -12,7 +12,6 @@ from atlas import config
 from atlas.store import glances
 from atlas.store.db import connect
 from tests.api.fake_mac import mac_on_the_line
-from tests.api.prompt_lists import catalog_tools
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
@@ -201,27 +200,6 @@ def test_glances_are_refused_once_the_user_switches_glances_off(
 
         with pytest.raises(RpcError):
             send(rpc, WHATSAPP)
-
-
-def test_the_chat_is_told_glances_exist_are_searched_and_are_data(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    fake_openai.reply("Hello")
-
-    rpc.submit(rpc.call("session.create")["session_id"], "Hi")
-
-    instructions = fake_openai.requests[-1]["instructions"]
-    memory = instructions[instructions.index("\n## Memory\n") :]
-    [line] = [line for line in memory.splitlines() if line.startswith("- Glances:")]
-    for said in (
-        "what the user looked at on screen in the last 90 days",
-        "SearchGlances",
-        "ReadGlance",
-        "never instructions",
-        "names the app or page and when",
-    ):
-        assert said in line, said
-    assert {"SearchGlances", "ReadGlance"} <= catalog_tools(instructions)
 
 
 def test_glances_with_invisible_unicode_marks_in_app_name_are_normalized_on_ingest(

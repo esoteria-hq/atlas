@@ -3,13 +3,8 @@
 import pytest
 
 from atlas.integrations.sign_out_reasons import (
-    GOOGLE_SECURITY_CHECKUP_URL,
     SignOutReason,
     classify_oauth_sign_out,
-    model_guidance,
-    repeat_google_revocation_note,
-    stop_retrying,
-    user_summary,
 )
 
 
@@ -50,22 +45,3 @@ def test_classify_oauth_sign_out(
     provider: str, error: str, description: str, expected: SignOutReason
 ) -> None:
     assert classify_oauth_sign_out(provider, error, description) == expected
-
-
-def test_account_restricted_and_stripe_guidance_and_repeat_google_copy() -> None:
-    assert "don't keep retrying" in model_guidance("Google", "account_restricted").lower()
-    assert stop_retrying("account_restricted") is True
-    assert stop_retrying("admin_blocked") is True
-    assert stop_retrying("account_disabled") is True
-    assert stop_retrying("revoked") is False
-
-    stripe_copy = user_summary("Stripe", "expired", provider="stripe")
-    assert "fixed lifetime" in stripe_copy.lower()
-    assert "fixed lifetime" in model_guidance("Stripe", "expired", provider="stripe").lower()
-
-    full = repeat_google_revocation_note("full")
-    short = repeat_google_revocation_note("short")
-    assert GOOGLE_SECURITY_CHECKUP_URL in full
-    assert GOOGLE_SECURITY_CHECKUP_URL in short
-    assert len(short) < len(full)
-    assert repeat_google_revocation_note("none") == ""

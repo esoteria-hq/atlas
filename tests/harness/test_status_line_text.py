@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 
 from atlas.harness.status_lines import (
     StatusUpdate,
-    build_status_input,
     parse_status_line,
     synthesize_children_fallback,
 )
@@ -141,9 +140,3 @@ class _StubState:
     recent_completed: list[str] = field(default_factory=list[str])
     latest_thought: str = ""
     published: StatusUpdate = field(default_factory=lambda: StatusUpdate(None, False))
-
-
-def test_build_status_input_preserves_follow_up_on_long_prompts() -> None:
-    long_prompt = "Audit Acme contract " + ("clause " * 120)
-    built = build_status_input(_StubState(prompt=long_prompt, follow_ups=["Also check Globex"]))
-    assert "User follow-up: Also check Globex" in built

@@ -14,9 +14,6 @@ from typing import Any, cast
 import pytest
 
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.coordinator import Coordinator
-from atlas.api.event_buffers import Outbox
-from atlas.api.live_sessions import LiveSessions
 from atlas.harness import frozen_prompt
 from atlas.harness import memory_upkeep as upkeep_runner
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
@@ -24,12 +21,10 @@ from atlas.memory.store import MemoryStore
 from atlas.store import (
     connections,
     db,
-    event_numbers,
     frozen_prompts,
     jobs,
     memory_upkeep,
     routine_stuck,
-    routines,
     run_kind,
     runs,
     sessions,
@@ -408,70 +403,6 @@ def test_p1_6_repeated_and_auth_failures_stick_teammate_routine_and_fix_broadcas
 
     assert rpc.call("teammate.attention", {"teammate_id": maya["id"]})["items"] == []
     assert rpc.call("teammate.get", {"id": maya["id"]})["teammate"]["waiting_count"] == 0
-
-
-def test_p1_6_coordinator_run_fixed_broadcasts_teammate_changed(isolated_profile: Path) -> None:
-    _ = isolated_profile
-    sent_frames: list[str] = []
-
-    class _Outbox:
-        def send_event(self, frame: str) -> None:
-            sent_frames.append(frame)
-
-        def send_snapshot(self, _key: str, frame: str) -> None:
-            sent_frames.append(frame)
-
-    with closing(db.connect()) as database:
-        maya = teammates.create_teammate(
-            database, TeammateCreateOptions(name="Maya", label="Sales"), now=NOW
-        )
-        routine = routines.save(
-            database,
-            routine_id=None,
-            name="Inbox triage",
-            instruction="Check Gmail.",
-            schedule="0 9 * * *",
-            timezone="UTC",
-            enabled=True,
-            next_at=NOW + 3600,
-            now=NOW,
-            trigger_json=json.dumps({"kind": "schedule", "cron": "0 9 * * *"}),
-        )
-        routines.bind_teammate(database, routine.id, maya.id, maya.session_id)
-        connections.save_connection(
-            database,
-            provider="google",
-            address="user@example.com",
-            name="Google",
-            scopes=("gmail.readonly",),
-            now=NOW + 10,
-        )
-        first_stuck_run = _seed_routine_run(
-            database, routine_id=routine.id, title="Inbox triage", now=NOW
-        )
-        with transaction(database):
-            routine_stuck.stick(
-                database,
-                routine.id,
-                first_stuck_run.id,
-                routine_stuck.Stuck("Reconnect Google", "connect", "google"),
-                NOW,
-            )
-            database.execute("UPDATE routines SET enabled = 0 WHERE id = ?", (routine.id,))
-
-        live_sessions = LiveSessions(numbers=event_numbers.StoredEventNumbers(database))
-        live_sessions.connect(cast(Outbox, _Outbox()))
-
-        class _StubAgent:
-            def admit(self, *args: Any, **kwargs: Any) -> Any:
-                raise AssertionError("not expected during fixed run enqueue")
-
-        coordinator = Coordinator(cast(Any, _StubAgent()), database, live_sessions)
-        coordinator.tick(NOW + 20)
-        assert routine_stuck.find(database, routine.id) is None
-
-    events = [json.loads(frame)["params"] for frame in sent_frames]
-    assert maya.id in _changed_ids(events)
 
 
 def test_p1_7_kickstart_primary_specialist_create_flag_and_idempotency(

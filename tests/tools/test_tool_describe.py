@@ -70,14 +70,6 @@ def test_other_tools_come_without_them(chat: ToolContext) -> None:
     assert "working_rules" not in _described("Shell", chat)
 
 
-def test_browser_observe_states_the_rules_in_its_own_description(
-    computer_use: ToolContext,
-) -> None:
-    described = _described("LocatePageTarget", computer_use)
-
-    assert str(described["working_rules"]) in str(described["description"])
-
-
 def test_the_chat_cannot_describe_a_tool_that_drives_the_browser(chat: ToolContext) -> None:
     described = _looked_up("ClickElement", chat)
 

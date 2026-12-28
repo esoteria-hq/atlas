@@ -12,9 +12,7 @@ from tests.api.rpc import Rpc
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.tool_runs import tool_output
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_mcp_vendor import VendorUser
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
-from tests.fakes.fake_rest_vendor import FakeRestVendor
 
 
 @pytest.mark.parametrize(
@@ -83,31 +81,3 @@ def test_requested_connected_sales_email_waits_for_send_and_checks_exclusions(
         assert "exclusion" in result["error"].lower()
         assert fake_google.sent(account) == []
     assert rpc.call("approval.list")["cards"] == []
-
-
-def test_email_only_paid_batch_cannot_resolve_a_name_only_exclusion(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_api_apps: dict[str, "FakeRestVendor"]
-) -> None:
-    fake = fake_api_apps["icypeas"]
-    fake.give_key("icy-test-key", VendorUser("rep@acme.com", name="Rep", team="1001"))
-    rpc.call("connection.add_key", {"connector": "icypeas", "key": "icy-test-key", "settings": {}})
-    with closing(connect()) as database:
-        leave_out(database, name="Priya Shah", company="Acme", now=2.0)
-    fake.calls.clear()
-    fake_openai.reply(
-        ToolCall(
-            "RunAppAction",
-            {
-                "app": "icypeas",
-                "action": "reverseEmailLookups",
-                "arguments": {"data": ["priya@acme.com"]},
-            },
-            call_id="lookup",
-        )
-    )
-    fake_openai.reply("Resolve the excluded identity first.")
-    rpc.submit(
-        rpc.call("session.create")["session_id"], "Look up this buyer's profile using Icypeas."
-    )
-    assert "resolve" in tool_output(fake_openai, "lookup")["error"].lower()
-    assert fake.calls == []

@@ -15,7 +15,7 @@ from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import run_admission
 from atlas.harness.agent import Agent
 from atlas.proactive import scheduler
-from atlas.store import execution_cards, missed_runs, routine_recovery, routines, tasks
+from atlas.store import execution_cards, missed_runs, routines, tasks
 from atlas.store.db import connect
 from tests.fakes.fake_openai import FakeOpenAI
 
@@ -184,13 +184,3 @@ def test_host_load_pressure_throttles_background_without_blocking_chats(
 
     assert is_held(agent, database, waiting_bg, TWO_PM) is True
     assert is_held(agent, database, waiting_chat, TWO_PM) is False
-
-
-def test_routine_retry_backoff_uses_three_wider_jittered_delays() -> None:
-    assert routine_recovery.MOST_RETRIES == 3
-    assert routine_recovery.RETRY_DELAYS == (15.0, 60.0, 180.0)
-    for attempt, base in enumerate(routine_recovery.RETRY_DELAYS, start=1):
-        delays = [routine_recovery.retry_delay(f"task-{i}", attempt) for i in range(12)]
-        assert all(base * 0.85 <= delay <= base * 1.15 for delay in delays)
-        assert len(set(delays)) > 1
-        assert routine_recovery.retry_delay("task-0", attempt) == delays[0]

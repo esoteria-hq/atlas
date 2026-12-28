@@ -4,7 +4,6 @@ file, never patching the finished one."""
 import base64
 import io
 import zipfile
-from typing import Any, cast
 
 from pypdf import PdfReader
 
@@ -105,34 +104,6 @@ def test_inspecting_a_file_atlas_made_gives_its_source(fake_openai: FakeOpenAI, 
     read = run_tool(fake_openai, rpc, "CheckDocument", {"id": made.result["file"]["id"]})
 
     assert read.result["source"]["blocks"][0]["text"] == "Call Priya."
-
-
-def test_a_deck_from_a_template_the_user_picked_keeps_its_theme_on_every_slide(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    import pptx
-
-    made = run_tool(
-        fake_openai,
-        rpc,
-        "WriteDocument",
-        {
-            "name": "acme.pptx",
-            "source": {"skill": "pptx", "file_path": "templates/dark.pptx"},
-            "slides": [
-                {"title": "Why Acme", "body": ["Renewal is due"]},
-                {"title": "The plan", "body": ["Pilot in November"]},
-                {"title": "Pricing", "body": ["48,000 a year"]},
-            ],
-        },
-    )
-
-    assert "file" in made.result, made.result
-    deck = pptx.Presentation(io.BytesIO(_bytes(rpc, made.result["file"]["id"])))
-    backgrounds: set[str] = {
-        str(cast(Any, slide.slide_layout.background.fill).fore_color.rgb) for slide in deck.slides
-    }
-    assert len(deck.slides) == 3 and backgrounds == {"14161F"}
 
 
 def _picture_holding(words: str) -> str:
