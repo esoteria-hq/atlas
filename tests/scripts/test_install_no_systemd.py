@@ -121,6 +121,8 @@ def test_a_desktop_login_starts_them_once_with_the_command_the_next_steps_name(
     assert shlex.split(next(line for line in entry if line.startswith("Exec="))[5:]) == (
         start_command(linux)
     )
+    started(linux, "engine")
+    started(linux, "chrome")
     linux.stop_what_it_started()
 
     said = [
@@ -146,6 +148,8 @@ def test_a_process_id_left_from_before_a_restart_is_never_taken_for_atlas(
     linux: Computer,
 ) -> None:
     assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    started(linux, "engine")
+    started(linux, "chrome")
     linux.stop_what_it_started()
     stranger = subprocess.Popen(["sleep", "600"], start_new_session=True)
     try:
