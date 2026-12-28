@@ -1,8 +1,9 @@
 // This computer's server and token in client.json, and signing out by forgetting the token.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_SERVER_URL,
   forgetToken,
@@ -120,4 +121,37 @@ describe("Atlas Cloud sign-in target and switching", () => {
       selfHosted: true,
     });
   });
+
+  it("does not cache null in connectionCache when readFileSync fails transiently with unchanged stat", () => {
+    const path = clientFile({ server_url: "https://atlas.example/priya", token: "secret" });
+    const spy = vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+    });
+    try {
+      expect(readConnection(path)).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readConnection(path)).toEqual({
+      serverUrl: "https://atlas.example/priya",
+      token: "secret",
+    });
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "recovers real connection after a permission error clears",
+    () => {
+      const path = clientFile({ server_url: "https://atlas.example/priya", token: "secret" });
+      chmodSync(path, 0o000);
+      try {
+        expect(readConnection(path)).toBeNull();
+      } finally {
+        chmodSync(path, 0o600);
+      }
+      expect(readConnection(path)).toEqual({
+        serverUrl: "https://atlas.example/priya",
+        token: "secret",
+      });
+    },
+  );
 });
