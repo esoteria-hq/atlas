@@ -89,3 +89,19 @@ async def test_cancelled_route_cleans_up_pending_request(
         with pytest.raises(asyncio.CancelledError):
             await task
         assert broker._pending == {}  # pyright: ignore[reportPrivateUsage] - verifies no leak
+
+
+async def test_gmail_raises_not_routed_when_relay_is_not_ready(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real_wait_for = asyncio.wait_for
+
+    def fast_wait_for(awaitable: Any, timeout: float | None) -> Any:
+        bounded = min(timeout, 0.01) if timeout is not None else None
+        return real_wait_for(awaitable, timeout=bounded)
+
+    monkeypatch.setattr(relay_broker.asyncio, "wait_for", fast_wait_for)
+    broker = RelayBroker("wss://relay.example.com/ws/relay", "token-1")
+
+    with pytest.raises(NotRouted):
+        await broker.gmail("a" * 32, "conn-1", "token")
