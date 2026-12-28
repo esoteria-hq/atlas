@@ -103,26 +103,25 @@ def ensure_tessdata(*, client: httpx.Client | None = None) -> Path | None:
 def _download_pinned(folder: Path, target: Path, *, client: httpx.Client | None) -> Path | None:
     http = client or _network()
     owns_client = client is None
+    tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(dir=folder, prefix=".eng-", delete=False) as tmp:
             tmp_path = Path(tmp.name)
-            try:
-                with http.stream("GET", ENG_TRAINEDDATA.url) as response:
-                    response.raise_for_status()
-                    for chunk in response.iter_bytes(_CHUNK_BYTES):
-                        tmp.write(chunk)
-                tmp.flush()
-                if not _verify_file(tmp_path, ENG_TRAINEDDATA):
-                    logger.warning(
-                        "Downloaded %s failed size/SHA-256 check", ENG_TRAINEDDATA.filename
-                    )
-                    tmp_path.unlink(missing_ok=True)
-                    return None
-                os.replace(tmp_path, target)
-            except (httpx.HTTPError, OSError) as exc:
-                logger.info("Local OCR model unavailable (falling back to vision): %s", exc)
-                tmp_path.unlink(missing_ok=True)
-                return None
+            with http.stream("GET", ENG_TRAINEDDATA.url) as response:
+                response.raise_for_status()
+                for chunk in response.iter_bytes(_CHUNK_BYTES):
+                    tmp.write(chunk)
+            tmp.flush()
+        if not _verify_file(tmp_path, ENG_TRAINEDDATA):
+            logger.warning("Downloaded %s failed size/SHA-256 check", ENG_TRAINEDDATA.filename)
+            tmp_path.unlink(missing_ok=True)
+            return None
+        os.replace(tmp_path, target)
+    except (httpx.HTTPError, OSError) as exc:
+        logger.info("Local OCR model unavailable (falling back to vision): %s", exc)
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        return None
     finally:
         if owns_client:
             http.close()
