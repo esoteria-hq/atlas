@@ -71,10 +71,27 @@ struct XAnyEvent {
   XWindow window;
 };
 
+struct XButtonEvent {
+  int type;
+  unsigned long serial;
+  XBool send_event;
+  XDisplay* display;
+  XWindow window;
+  XWindow root;
+  XWindow subwindow;
+  unsigned long time;
+  int x, y;
+  int x_root, y_root;
+  unsigned int state;
+  unsigned int button;
+  XBool same_screen;
+};
+
 union XEvent {
   int type;
   XAnyEvent xany;
   XKeyEvent xkey;
+  XButtonEvent xbutton;
   long pad[24];
 };
 
@@ -264,6 +281,9 @@ struct FixtureState {
   int32_t long_caret = 0;
   int press_count = 0;
   double scroll_value = 0.0;
+  int last_btn = 0;
+  int last_btn_x = -1;
+  int last_btn_y = -1;
   int stuck_clicks = 0;
   bool has_stuck_window = false;
   std::chrono::steady_clock::time_point stall_until{};
@@ -388,7 +408,8 @@ bool get_node(FixtureState& st, const std::string& path, NodeInfo& out) {
     out.name = "Atlas conformance fixture";
     out.x = 80; out.y = 60; out.w = 640; out.h = 480;
     out.children = {"/el/menubar", "/el/panel", "/el/count", "/el/disabled",
-                    "/el/pressed", "/el/longtext", "/el/vscroll", "/el/topline"};
+                    "/el/pressed", "/el/longtext", "/el/vscroll", "/el/topline",
+                    "/el/frameless"};
     return true;
   }
   if (path == "/el/panel") {
@@ -481,6 +502,12 @@ bool get_node(FixtureState& st, const std::string& path, NodeInfo& out) {
     out.role = "label";
     out.name = "Top line " + std::to_string(static_cast<int>(std::lround(st.scroll_value)));
     out.x = 100; out.y = 440; out.w = 200; out.h = 24;
+    return true;
+  }
+  if (path == "/el/frameless") {
+    out.role = "label";
+    out.name = "Frameless " + std::to_string(st.last_btn) + "@" + std::to_string(st.last_btn_x) +
+               "," + std::to_string(st.last_btn_y);
     return true;
   }
   if (path == "/win/stuck" && st.has_stuck_window) {
@@ -992,6 +1019,11 @@ int main(int argc, char** argv) {
       } else if (ev.type == kFocusIn) {
         std::lock_guard<std::mutex> lk(state.mu);
         std::cout << "activated " << state.current_label << "\n" << std::flush;
+      } else if (ev.type == kButtonPress && ev.xany.window == state.main_win) {
+        std::lock_guard<std::mutex> lk(state.mu);
+        state.last_btn = static_cast<int>(ev.xbutton.button);
+        state.last_btn_x = ev.xbutton.x;
+        state.last_btn_y = ev.xbutton.y;
       } else if (ev.type == kKeyPress) {
         bool shift = (ev.xkey.state & 1u) != 0;
         XKeySym ks = x11.XKeycodeToKeysym(dpy, static_cast<unsigned char>(ev.xkey.keycode),
