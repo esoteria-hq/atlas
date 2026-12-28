@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -105,12 +105,6 @@ function harness(mode: "crash-after-resume" | "failed-after-tell") {
   mkdirSync(join(folder, STATE), { recursive: true });
   const script = join(folder, "fake-opencode.cjs");
   writeFileSync(script, FAKE_OPENCODE);
-  const wrapper = join(folder, "opencode");
-  writeFileSync(
-    wrapper,
-    `#!/bin/sh\nFAKE_MODE=${mode} exec ${JSON.stringify(process.execPath)} ${JSON.stringify(script)} "$@"\n`,
-    { mode: 0o755 },
-  );
 
   const kept = initialKept(
     {
@@ -144,11 +138,14 @@ function harness(mode: "crash-after-resume" | "failed-after-tell") {
   const ports: TurnPorts = {
     folderOf: () => folder,
     keep: () => {},
-    spawnBoxed: async ({ command, added }) =>
-      spawn("/bin/sh", ["-c", command], {
-        env: { ...process.env, ...added },
+    spawnBoxed: async ({ command, added }) => {
+      const port = /--port\s+(\d+)/.exec(command)?.[1];
+      if (!port) throw new Error(`missing --port in command: ${command}`);
+      return spawn(process.execPath, [script, "--port", port], {
+        env: { ...process.env, ...added, FAKE_MODE: mode },
         stdio: "ignore",
-      }),
+      });
+    },
     take: (_kept, ask) => ({ text: ask.prompt, files: [], shown: [] }),
     stop: async (pid) => {
       try {
@@ -163,47 +160,56 @@ function harness(mode: "crash-after-resume" | "failed-after-tell") {
     keepMessages: () => {},
   };
 
-  return { kept, state, ports, wrapper };
+  const cleanup = () => rmSync(folder, { recursive: true, force: true });
+  return { kept, state, ports, binary: script, cleanup };
 }
 
 async function waitForServed(state: Live): Promise<void> {
-  const deadline = Date.now() + 5_000;
+  const deadline = Date.now() + 15_000;
   while (state.served === null) {
     if (Date.now() > deadline) throw new Error("server never became ready");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
 
-describe("Atlas coding agent turns", { timeout: 15_000 }, () => {
+describe("Atlas coding agent turns", { timeout: 20_000 }, () => {
   it("reports failure when OpenCode crashes during a follow-up turn resumed after initial success", async () => {
-    const { kept, state, ports, wrapper } = harness("crash-after-resume");
-    const running = served(ports, kept, state, wrapper, {
-      text: "First turn",
-      files: [],
-      shown: [],
-    });
-    await waitForServed(state);
-    const told = tell(ports, kept, state, { prompt: "Second turn" }, "queue");
-    const outcome = await running;
-    await told;
+    const { kept, state, ports, binary, cleanup } = harness("crash-after-resume");
+    try {
+      const running = served(ports, kept, state, binary, {
+        text: "First turn",
+        files: [],
+        shown: [],
+      });
+      await waitForServed(state);
+      const told = tell(ports, kept, state, { prompt: "Second turn" }, "queue");
+      const outcome = await running;
+      await told;
 
-    expect(outcome.state).toBe("failed");
-    expect(outcome.error).toContain("stopped working");
+      expect(outcome.state).toBe("failed");
+      expect(outcome.error).toContain("stopped working");
+    } finally {
+      cleanup();
+    }
   });
 
   it("uses the re-checked settled outcome when a concurrent follow-up fails before ending", async () => {
-    const { kept, state, ports, wrapper } = harness("failed-after-tell");
-    const running = served(ports, kept, state, wrapper, {
-      text: "First turn",
-      files: [],
-      shown: [],
-    });
-    await waitForServed(state);
-    const told = tell(ports, kept, state, { prompt: "Second turn" }, "queue");
-    const outcome = await running;
-    await told;
+    const { kept, state, ports, binary, cleanup } = harness("failed-after-tell");
+    try {
+      const running = served(ports, kept, state, binary, {
+        text: "First turn",
+        files: [],
+        shown: [],
+      });
+      await waitForServed(state);
+      const told = tell(ports, kept, state, { prompt: "Second turn" }, "queue");
+      const outcome = await running;
+      await told;
 
-    expect(outcome.state).toBe("failed");
-    expect(outcome.error).toBe("Follow-up turn failed.");
+      expect(outcome.state).toBe("failed");
+      expect(outcome.error).toBe("Follow-up turn failed.");
+    } finally {
+      cleanup();
+    }
   });
 });
