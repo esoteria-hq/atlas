@@ -210,13 +210,17 @@ describe("the text card", () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, WITH_FILES);
 
+    const send = within(card()).getByRole("button", { name: "Send" });
     await user.click(within(card()).getByRole("textbox", { name: "Text" }));
     await user.clear(within(card()).getByRole("textbox", { name: "Text" }));
-    const send = within(card()).getByRole("button", { name: "Send" });
     expect(send).toBeEnabled();
+
+    await user.type(within(card()).getByRole("textbox", { name: "Text" }), "Sending it now.");
     for (const name of ["One-pager.pdf", "card.png"]) {
       await user.click(within(card()).getByRole("button", { name: `Take ${name} off this send` }));
     }
+    await user.click(within(card()).getByRole("textbox", { name: "Text" }));
+    await user.clear(within(card()).getByRole("textbox", { name: "Text" }));
     expect(send).toBeDisabled();
   });
 
