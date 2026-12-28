@@ -437,7 +437,9 @@ def _plain_tools(asked: dict[str, object]) -> bool:
     if not isinstance(tools, list):
         return False
     for tool in cast(list[object], tools):
-        fields = cast(dict[str, object], tool) if isinstance(tool, dict) else {}
+        if not isinstance(tool, dict):
+            return False
+        fields = cast(dict[str, object], tool)
         eager = fields.get("eager_input_streaming")
         if (
             fields.get("type", "custom") != "custom"
