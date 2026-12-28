@@ -478,6 +478,7 @@ def drive(session: Session, report: Report, pid: int, anchor_pid: int) -> None:
     typing_checks(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
     click_and_action_checks(session, report, pid, target)
     value_and_scroll_checks(session, report, pid, target)
+    frameless_pointer_checks(session, report, pid, target)
     screenshot_check(session, report, target)
     screen_hit_test_check(session, report, pid, state)
     refusal_checks(session, report, pid, target, state)
@@ -670,6 +671,60 @@ def value_and_scroll_checks(
         "app-scroll moves AT-SPI2 scroll bar down and back to top",
         down == up == AX and before == 0 and after is not None and after > 0 and returned == 0,
         {"down": down, "up": up, "before": before, "after": after, "returned": returned},
+    )
+
+
+def frameless_pointer_checks(
+    session: Session, report: Report, pid: int, target: dict[str, Any]
+) -> None:
+    def read_frameless() -> tuple[str, dict[str, Any]]:
+        st = session.ask({"cmd": "app-state", "pid": pid})
+        el = next(
+            (e for e in st.get("elements", []) if str(e.get("title", "")).startswith("Frameless ")),
+            {},
+        )
+        return str(st.get("snapshot", "")), cast(dict[str, Any], el)
+
+    snap1, el1 = read_frameless()
+    clicked = session.ask(
+        {
+            "cmd": "app-click",
+            **target,
+            "snapshot": snap1,
+            "element": el1.get("id"),
+            "button": "right",
+        }
+    )
+    after_click = eventually(
+        lambda: read_frameless()[1].get("title"), lambda t: t == "Frameless 3@320,240", 0.5
+    )
+    snap2, el2 = read_frameless()
+    scrolled = session.ask(
+        {
+            "cmd": "app-scroll",
+            **target,
+            "snapshot": snap2,
+            "element": el2.get("id"),
+            "direction": "right",
+            "amount": 1,
+        }
+    )
+    after_scroll = eventually(
+        lambda: read_frameless()[1].get("title"), lambda t: t == "Frameless 7@320,240", 0.5
+    )
+    report.check(
+        "frameless element click and scroll fall back to window centre, not (0, 0)",
+        "frame" not in el1
+        and clicked == EVENTS
+        and after_click == "Frameless 3@320,240"
+        and scrolled == EVENTS
+        and after_scroll == "Frameless 7@320,240",
+        {
+            "click": clicked,
+            "after_click": after_click,
+            "scroll": scrolled,
+            "after_scroll": after_scroll,
+        },
     )
 
 
