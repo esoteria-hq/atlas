@@ -675,3 +675,20 @@ def test_a_group_page_stays_out_of_the_apps_list_and_pages_until_the_app_shows_g
     assert sorted(p["kind"] for p in shown) == ["company", "person", "person"]
     assert group["page"] is None
     assert [link["path"] for link in priya["linked_from"]] == ["companies/northwind.md"]
+
+
+def test_a_person_page_with_a_timestamp_owed_due_value_loads_without_crashing(rpc: Rpc) -> None:
+    maya = (
+        "---\nkind: person\nname: Maya Lin\nlast_touch: 2026-08-01\n"
+        "owes:\n"
+        "  - who: user\n    what: Send revised order form\n"
+        "    due: 2026-10-20T14:30:00\n    source: email\n"
+        "  - who: them\n    what: Share security answers\n"
+        "    due: 2026-09-01T09:00:00\n    source: email\n"
+        "updated: 2026-10-09\n---\n\n# Maya Lin\n\nUncertainties: none.\n"
+    )
+    write([Change("people/maya-lin.md", maya)], by="atlas", why="reading")
+
+    page = rpc.call("rolodex.page", {"path": "people/maya-lin.md"})["page"]
+
+    assert [item["lapsed"] for item in page["owes"]] == [False, True]
