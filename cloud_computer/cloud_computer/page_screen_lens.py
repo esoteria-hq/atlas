@@ -105,6 +105,7 @@ class PageLens:
         # Held while Chrome takes a picture: a page with a pixel ratio of its own is scaled by it
         # until the picture is done, and is then laid out as it was before.
         self._picturing = asyncio.Lock()
+        self._picture: asyncio.Timeout | None = None
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
         self._ack_failed = False
@@ -416,10 +417,13 @@ class PageLens:
         if self._session is None or self.dialog_open:
             return None
         try:
-            async with self._picturing:
-                answer = await self._on_page(
-                    "Page.captureScreenshot", {"format": "png", "fromSurface": True}
-                )
+            async with self._picturing, asyncio.timeout(None) as self._picture:
+                try:
+                    answer = await self._on_page(
+                        "Page.captureScreenshot", {"format": "png", "fromSurface": True}
+                    )
+                finally:
+                    self._picture = None
             encoded = answer.get("data")
             if not isinstance(encoded, str) or not encoded:
                 return None
@@ -621,6 +625,10 @@ class PageLens:
         if session_id is None or session_id != self._session:
             return
         self.dialog_open = True
+        if self._picture is not None:
+            # Chrome finishes the picture only after the user answers.
+            self._picture.reschedule(0)
+            self._picture = None
         if self._on_dialog is not None:
             self._on_dialog(
                 str(event.get("type", "alert")),
