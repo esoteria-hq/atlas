@@ -25,6 +25,10 @@ _PRIMITIVE_ARGUMENTS = """(() => {
  return true;
 })()"""
 
+_ARRIVED = """if (document.readyState !== 'loading') done();
+else document.addEventListener('DOMContentLoaded', done, {once: true});"""
+_ARRIVING_SECONDS = 5.0
+
 
 class ModalPrivacy:
     def __init__(self, session: "BrowserSession", allowed: Callable[[], bool]) -> None:
@@ -139,10 +143,19 @@ class ModalPrivacy:
         The enclosing dialog response owns the deadline; this barrier never retries input.
         """
         await self._replacement_world()
+        # A page's own scripts, and so its next dialog, can wait for the rest of it to arrive.
+        with contextlib.suppress(TimeoutError, RuntimeError):
+            async with asyncio.timeout(_ARRIVING_SECONDS):
+                await self._in_world(_ARRIVED)
+        await self._replacement_world()
+        await self._in_world("setTimeout(done, 0)")
+
+    async def _in_world(self, waiting: str) -> None:
+        """Run `waiting` in the page's isolated world until it calls `done`."""
         assert self._world is not None
         await self._session.cdp_client.send.Runtime.evaluate(
             params={
-                "expression": "new Promise(resolve => setTimeout(() => resolve(1), 0))",
+                "expression": f"new Promise(done => {{{waiting}}})",
                 "contextId": self._world,
                 "returnByValue": True,
                 "awaitPromise": True,

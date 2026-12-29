@@ -14,6 +14,7 @@ import pytest
 from cdp_use import CDPClient
 from fastapi.testclient import TestClient
 
+from cloud_computer import modal_privacy
 from tests.conftest import ASKER, PAGES, service_on
 from tests.test_working_a_page import open_page, ref_of
 
@@ -455,8 +456,13 @@ def test_an_alert_on_a_destination_still_arriving_is_answered(
 
 
 def test_a_destination_that_never_finishes_arriving_is_said_to_be_loading(
-    service: TestClient, pages: str, arriving: Callable[[float], str]
+    data_dir: Path,
+    pages: str,
+    arriving: Callable[[float], str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    arrived = leave_for(service, pages, arriving(60))
+    monkeypatch.setattr(modal_privacy, "_ARRIVING_SECONDS", 0.2)
+    with service_on(data_dir, give_up_after=8) as service:
+        arrived = leave_for(service, pages, arriving(60))
     assert arrived.status_code == 409, arrived.text
     assert "still loading" in arrived.json()["error"]
