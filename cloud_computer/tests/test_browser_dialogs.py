@@ -1,7 +1,10 @@
 """Website confirmations wait for checked scope without replaying their triggering action."""
 
 import asyncio
+import contextlib
+import http.server
 import logging
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -11,7 +14,7 @@ import pytest
 from cdp_use import CDPClient
 from fastapi.testclient import TestClient
 
-from tests.conftest import ASKER, service_on
+from tests.conftest import ASKER, PAGES, service_on
 from tests.test_working_a_page import open_page, ref_of
 
 
@@ -387,28 +390,73 @@ def test_native_dialog_argument_coercion_cannot_bypass_the_private_field_audit(
         dismiss_from_screen(service)
 
 
-def test_an_alert_on_the_confirmed_destination_retains_navigation_readiness(
-    service: TestClient, pages: str
-) -> None:
+@pytest.fixture
+def arriving() -> Iterator[Callable[[float], str]]:
+    """The address of the confirmed destination, its body coming some seconds after its title."""
+    title, body = (PAGES / "dialog-destination.html").read_bytes().split(b"<script>")
+    over = threading.Event()
+
+    class InTwoParts(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(title)
+            over.wait(float(self.path.removeprefix("/")))
+            with contextlib.suppress(ConnectionError):
+                self.wfile.write(b"<script>" + body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), InTwoParts)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield lambda seconds: f"http://127.0.0.1:{server.server_address[1]}/{seconds}"
+    over.set()
+    server.shutdown()
+    server.server_close()
+
+
+def leave_for(service: TestClient, pages: str, destination: str) -> Any:
+    """Open `destination` from a page that asks before it is left, and accept."""
     opened = open_page(service, f"{pages}/dialogs.html")
-    assert (
-        service.post(
-            "/browser/click", json={**ASKER, "ref": ref_of(opened, "button", "Edit unsaved record")}
-        ).status_code
-        == 200
-    )
-    leaving = service.post(
-        "/browser/navigate", json={**ASKER, "url": f"{pages}/dialog-destination.html"}
-    )
+    edit = {**ASKER, "ref": ref_of(opened, "button", "Edit unsaved record")}
+    assert service.post("/browser/click", json=edit).status_code == 200
+    leaving = service.post("/browser/navigate", json={**ASKER, "url": destination})
     assert leaving.status_code == 200, leaving.text
     identity = {**ASKER, "dialog_id": leaving.json()["dialog"]["id"]}
     evidence = service.post("/browser/dialog-evidence", json=identity)
-    arrived = service.post(
+    return service.post(
         "/browser/dialog",
         json={**identity, "accept": True, "expected_evidence": evidence.json()["digest"]},
     )
+
+
+def test_an_alert_on_the_confirmed_destination_retains_navigation_readiness(
+    service: TestClient, pages: str
+) -> None:
+    destination = f"{pages}/dialog-destination.html"
+    arrived = leave_for(service, pages, destination)
     assert arrived.status_code == 200, arrived.text
-    assert arrived.json()["url"] == f"{pages}/dialog-destination.html"
+    assert arrived.json()["url"] == destination
     assert "Destination workflow ready" in arrived.json()["snapshot"]
     assert arrived.json()["dialog"]["kind"] == "alert"
     assert arrived.json()["dialog"]["state"] == "accepted"
+
+
+def test_an_alert_on_a_destination_still_arriving_is_answered(
+    service: TestClient, pages: str, arriving: Callable[[float], str]
+) -> None:
+    arrived = leave_for(service, pages, arriving(0.5))
+    assert arrived.status_code == 200, arrived.text
+    assert "Destination workflow ready" in arrived.json()["snapshot"]
+    assert arrived.json()["dialog"]["kind"] == "alert"
+    assert arrived.json()["dialog"]["state"] == "accepted"
+
+
+def test_a_destination_that_never_finishes_arriving_is_said_to_be_loading(
+    service: TestClient, pages: str, arriving: Callable[[float], str]
+) -> None:
+    arrived = leave_for(service, pages, arriving(60))
+    assert arrived.status_code == 409, arrived.text
+    assert "still loading" in arrived.json()["error"]
