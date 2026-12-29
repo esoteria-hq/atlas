@@ -260,9 +260,12 @@ private struct FocusedField: WritingField {
         return AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value) == .success
     }
 
+    /// An app too busy to answer in time, as when it draws its first emoji, still makes the edit:
+    /// reading the field again says whether it did.
     func replace(_ text: String) -> Bool {
         guard focused() else { return false }
-        return AXUIElementSetAttributeValue(
-            field, kAXSelectedTextAttribute as CFString, text as CFTypeRef) == .success
+        let answer = AXUIElementSetAttributeValue(
+            field, kAXSelectedTextAttribute as CFString, text as CFTypeRef)
+        return answer == .success || answer == .cannotComplete
     }
 }
