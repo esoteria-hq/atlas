@@ -8,7 +8,7 @@
 #                                                             given, or a path names, or the latest
 #   infra/verify-linux/verify publish <evidence file>…        upload pictures and videos for a PR,
 #                                                             on the Mac (verify-atlas, Evidence)
-#   infra/verify-linux/verify prune                           remove containers nobody uses
+#   infra/verify-linux/verify prune                           remove your containers nobody uses
 #   infra/verify-linux/verify stop                            remove this checkout's container at
 #                                                             once, its run's processes with it
 #                                                             (the older name; `down` ends a run)
@@ -20,8 +20,8 @@
 # so the paths printed here work on the Mac. No model key goes in: only the scripted fixtures run.
 #
 # A container goes once nobody uses it: `down` removes it, it stops itself after
-# ATLAS_VERIFY_IDLE_MINUTES (60) minutes with no command, and each `up` removes the ones whose
-# checkout is gone, that stopped, or that went their own limit unused.
+# ATLAS_VERIFY_IDLE_MINUTES (60) minutes with no command, and each `up` removes the ones of yours
+# whose checkout is gone, that stopped, or that went their own limit unused.
 set -euo pipefail
 if [ $# -eq 0 ]; then
   sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p;}' "$0" >&2
@@ -30,6 +30,7 @@ fi
 cd "$(dirname "$0")/../.."
 root=$PWD
 idle=${ATLAS_VERIFY_IDLE_MINUTES:-60}
+owner=atlas-verify-owner=$(id -u)
 hash() { cat "$@" | shasum | cut -c1-12; }
 name="atlas-verify-$(printf '%s' "$root" | shasum | cut -c1-10)"
 running() { [ "$(docker container inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
@@ -43,7 +44,9 @@ echo "$(( ($(date +%s) - $(stat -c %Y /tmp/atlas-verify-used)) / 60 )) $limit"'
 
 prune() {
   local each status checkout why minutes limit
-  for each in $(docker ps -a --filter 'name=^atlas-verify-' --format '{{.Names}}'); do
+  # Only this account's: another's checkout can't be looked into from here, so it would read as gone.
+  for each in $(docker ps -a --filter 'name=^atlas-verify-' --filter "label=$owner" \
+    --format '{{.Names}}'); do
     read -r status checkout < <(docker container inspect -f \
       '{{.State.Status}} {{range .Mounts}}{{if eq .Destination "/repo"}}{{.Source}}{{end}}{{end}}' \
       "$each" 2>/dev/null) || continue
@@ -104,7 +107,7 @@ if [ "$1" = up ] && { ! running "$name" ||
   docker rm -f "$name" >/dev/null 2>&1 || true
   mkdir -p .verify/linux
   # No core dumps: a desktop process dying at a run's end would write a ~1 GB core into /repo.
-  docker run -d --name "$name" --rm --shm-size=1g --init --ulimit core=0 \
+  docker run -d --name "$name" --label "$owner" --rm --shm-size=1g --init --ulimit core=0 \
     -v "$root:/repo" \
     -v /repo/.verify \
     -v "$root/.verify/linux:/verify-shared" \
