@@ -93,3 +93,54 @@ def test_a_personal_version_written_from_a_body_keeps_the_built_ins_sources(
         'sources: ["calendar", "email", "slack", "crm", "sales", "wiki", "transcript"]' in content
     )
     assert content.endswith("Put the Next Steps section first.")
+
+
+def test_update_skill_handles_explicit_null_optional_fields(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    written = run_tool(
+        fake_openai,
+        rpc,
+        "UpdateSkill",
+        {
+            "action": "write",
+            "id": None,
+            "name": "Daily standup",
+            "description": "When the user asks for their standup notes",
+            "body": "# Steps\n1. List yesterday's done work.",
+            "files": None,
+        },
+    )
+    assert "error" not in written.result, written.result
+    assert "personal:daily-standup" in _ids(rpc)
+
+    nameless = run_tool(
+        fake_openai,
+        rpc,
+        "UpdateSkill",
+        {
+            "action": "write",
+            "id": None,
+            "name": None,
+            "description": "Missing name",
+            "body": "# Steps\n1. Nothing.",
+            "files": None,
+        },
+    )
+    assert "error" in nameless.result
+    assert "personal:none" not in _ids(rpc)
+
+    version = rpc.call("skill.read", {"id": "personal:daily-standup"})["version"]
+    deleted = run_tool(
+        fake_openai,
+        rpc,
+        "UpdateSkill",
+        {
+            "action": "delete",
+            "id": None,
+            "name": "daily-standup",
+            "expected_version": version,
+        },
+    )
+    assert "error" not in deleted.result, deleted.result
+    assert "personal:daily-standup" not in _ids(rpc)

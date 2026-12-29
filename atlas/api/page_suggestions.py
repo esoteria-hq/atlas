@@ -142,7 +142,7 @@ async def suggest(
     if listed is not None:
         recent = page_suggestions.kept_after(database, listed, now.timestamp() - LIST_ASKS_EVERY)
         if recent is not None:
-            return recent
+            return _without_ignored(database, page, recent, now=now)
     day = now.astimezone(config.rep_timezone() or UTC).date()
     ground = ground_of(database, page, now=now)
     if earns_nothing(ground):
@@ -179,12 +179,25 @@ async def suggest(
         raise RpcError(
             RpcErrorCode.UNAVAILABLE, "Atlas couldn't suggest asks for this page just now."
         ) from error
-    ignored = suggestion_events.ignored(database, place_of(page), now=now.timestamp())
-    asks = [ask for ask in asks if said(ask.label) not in {said(label) for label in ignored}]
+    asks = _without_ignored(database, page, asks, now=now)
     page_suggestions.keep(database, key, asks, now=now.timestamp())
     if listed is not None:
         page_suggestions.keep(database, listed, asks, now=now.timestamp())
     return asks
+
+
+def _without_ignored(
+    database: sqlite3.Connection,
+    page: SuggestedPage,
+    asks: list[Suggestion],
+    *,
+    now: datetime,
+) -> list[Suggestion]:
+    ignored = {
+        said(label)
+        for label in suggestion_events.ignored(database, place_of(page), now=now.timestamp())
+    }
+    return [ask for ask in asks if said(ask.label) not in ignored]
 
 
 def _list_key(page: SuggestedPage) -> str | None:

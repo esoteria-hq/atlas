@@ -160,6 +160,14 @@ class Devices:
         # The live presses by task: at most one on each desktop.
         self._presses: dict[str, _Press] = {}
 
+    def _press_target(self, device_id: str | None, signed_in_as: str | None) -> OnTheLine | None:
+        if not device_id:
+            return None
+        desktop = next((d for d in self.connected_desktops() if d.device_id == device_id), None)
+        if desktop is None or desktop.platform != "macos" or desktop.signed_in_as != signed_in_as:
+            return None
+        return desktop
+
     def bind_press(
         self,
         task_id: str,
@@ -172,14 +180,10 @@ class Devices:
         """Pin a readable press to its live desktop line. A later press on that desktop replaces it;
         one on another desktop, or from a client that supplies none, leaves it be."""
         previous = self._presses.pop(task_id, None)
-        if not device_id:
-            return
-        desktop = next((d for d in self.connected_desktops() if d.device_id == device_id), None)
-        if desktop is None or desktop.platform != "macos":
-            return
-        if previous and previous.desktop is not desktop:
-            return
-        if desktop.signed_in_as != signed_in_as:
+        desktop = self._press_target(device_id, signed_in_as)
+        if desktop is None or (previous is not None and previous.desktop is not desktop):
+            if previous is not None:
+                self._let_go([previous], PRESS_REPLACED if not device_id else LINE_CHANGED)
             return
         self._let_go([p for p in self._presses.values() if p.desktop is desktop], PRESS_REPLACED)
         self._presses[task_id] = _Press(

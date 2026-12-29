@@ -500,11 +500,15 @@ def _next_health_state(
     if outcome == "transient":
         transient_count = prev_transient + 1
         until = event.now + backoff_seconds(transient_count)
+        should_pause = prev_blocks >= AUTO_PAUSE_BLOCK_THRESHOLD
+        reason = "auto_paused_blocked" if should_pause else None
+        notice = AUTO_PAUSE_NOTICE if should_pause else None
+        transient_status: HealthStatus = "paused_recommended" if should_pause else "backoff"
         return (
-            (prev_blocks, transient_count, until, None, prev_auth_notice, event.error, event.now),
-            "backoff",
-            False,
-            None,
+            (prev_blocks, transient_count, until, reason, prev_auth_notice, event.error, event.now),
+            transient_status,
+            should_pause,
+            notice,
             False,
             False,
         )

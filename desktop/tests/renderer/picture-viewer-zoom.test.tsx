@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import { PictureViewer } from "../../src/renderer/app/files/PictureViewer";
@@ -22,13 +23,13 @@ function stubBlobUrls() {
   vi.stubGlobal("URL", FakeURL);
 }
 
-function renderViewer(onClose = vi.fn()) {
+function renderViewer(onClose = vi.fn(), { strict = false } = {}) {
   stubBlobUrls();
   const engine = new FakeEngine();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const bytes = new Uint8Array([137, 80, 78, 71]);
   const user = userEvent.setup();
-  render(
+  const tree = (
     <QueryClientProvider client={client}>
       <EngineContext value={engine as never}>
         <PictureViewer
@@ -44,8 +45,9 @@ function renderViewer(onClose = vi.fn()) {
           onClose={onClose}
         />
       </EngineContext>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  render(strict ? <StrictMode>{tree}</StrictMode> : tree);
   return { user, onClose };
 }
 
@@ -90,6 +92,35 @@ describe("PictureViewer theme backdrop and single click-to-zoom", () => {
     fireEvent.click(img, { clientX: 260, clientY: 230 });
 
     expect(img).toHaveAttribute("data-zoomed", "true");
+  });
+
+  it("applies click-to-zoom pan offset once under StrictMode", async () => {
+    renderViewer(vi.fn(), { strict: true });
+    const dialog = await screen.findByRole("dialog", { name: "harbour.png" });
+    const img = await within(dialog).findByRole("img", { name: "harbour.png" });
+    const stage = img.parentElement as HTMLElement;
+    vi.spyOn(stage, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
+
+    fireEvent.click(img, { clientX: 250, clientY: 170 });
+
+    expect(img.style.transform).toBe("translate(calc(-50% - 50px), calc(-50% - 20px))");
+  });
+
+  it("applies pinch-zoom pan offset once under StrictMode", async () => {
+    renderViewer(vi.fn(), { strict: true });
+    const dialog = await screen.findByRole("dialog", { name: "harbour.png" });
+    const img = await within(dialog).findByRole("img", { name: "harbour.png" });
+    const stage = img.parentElement as HTMLElement;
+    vi.spyOn(stage, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
+
+    fireEvent.wheel(stage, {
+      ctrlKey: true,
+      deltaY: -Math.log(2) / 0.01,
+      clientX: 250,
+      clientY: 170,
+    });
+
+    expect(img.style.transform).toBe("translate(calc(-50% - 50px), calc(-50% - 20px))");
   });
 });
 

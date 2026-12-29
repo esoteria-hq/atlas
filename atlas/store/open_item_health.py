@@ -395,15 +395,20 @@ def _parse_steps(steps_input: object) -> list[tuple[str, str, StepStatus, str]]:
         note = raw.get("note", "")
         if not isinstance(note, str) or len(note) > _MAX_STEP_NOTE:
             raise ValueError(f"Step note must be text of at most {_MAX_STEP_NOTE} characters.")
-        raw_id = raw.get("step_id")
-        step_id = (
-            raw_id.strip() if isinstance(raw_id, str) and raw_id.strip() else f"step-{idx + 1}"
-        )
-        if len(step_id) > 80 or step_id in seen_ids:
-            step_id = f"step-{idx + 1}"
+        step_id = _unique_step_id(raw.get("step_id"), idx, seen_ids)
         seen_ids.add(step_id)
         result.append((step_id, title.strip(), cast(StepStatus, status), note.strip()))
     return result
+
+
+def _unique_step_id(raw_id: object, idx: int, seen_ids: set[str]) -> str:
+    candidate = raw_id.strip() if isinstance(raw_id, str) else ""
+    if candidate and len(candidate) <= 80 and candidate not in seen_ids:
+        return candidate
+    number = idx + 1
+    while (fallback := f"step-{number}") in seen_ids:
+        number += 1
+    return fallback
 
 
 def steps_of(database: sqlite3.Connection, item_id: str) -> list[Step]:

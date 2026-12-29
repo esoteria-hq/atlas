@@ -268,13 +268,20 @@ class BrowserSignIns:
         if session is None:
             return
         if settled is not None:
-            for _, added_through, identifier in self._scripts.pop(settled, []):
-                await _remove_script(session, added_through, identifier)
+            seeded = unscripted is None
             if unscripted is not None:
                 async with self._writing:
-                    with contextlib.suppress(Exception):
-                        await _put_local_storage(session, through, settled, unscripted)
+                    try:
+                        with contextlib.suppress(Exception):
+                            await _put_local_storage(session, through, settled, unscripted)
+                            seeded = True
+                    finally:
+                        if not seeded:
+                            self._pending[settled] = unscripted
                         self._settling.discard(settled)
+            if seeded:
+                for _, added_through, identifier in self._scripts.pop(settled, []):
+                    await _remove_script(session, added_through, identifier)
         with contextlib.suppress(Exception):
             await self._add_scripts(tab, through)
 

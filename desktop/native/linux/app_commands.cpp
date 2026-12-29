@@ -765,12 +765,8 @@ Json CommandDispatcher::handle_app_click(const Json& req) {
           snap_ptr = &(*existing_snap);
           hit = find_element(*snap_ptr, aim.element_id);
           if (!hit) return {error_reply("element_not_found"), {}};
-          if (hit->has_frame) {
-            cx = static_cast<double>(hit->frame.x) + static_cast<double>(hit->frame.width) / 2.0;
-            cy = static_cast<double>(hit->frame.y) + static_cast<double>(hit->frame.height) / 2.0;
-            if (!transform.is_inside_drawn(cx, cy)) {
-              return {error_reply("element_offscreen"), {}};
-            }
+          if (!transform.resolve_element_point(hit->has_frame, hit->frame, cx, cy)) {
+            return {error_reply("element_offscreen"), {}};
           }
         } else {
           if (!transform.is_inside_drawn(cx, cy)) {
@@ -935,13 +931,8 @@ Json CommandDispatcher::handle_app_move(const Json& req) {
           }
           const AtspiElement* el = find_element(*existing_snap, aim.element_id);
           if (!el) return {error_reply("element_not_found"), {}};
-          if (el->has_frame) {
-            cx = static_cast<double>(el->frame.x) + static_cast<double>(el->frame.width) / 2.0;
-            cy = static_cast<double>(el->frame.y) + static_cast<double>(el->frame.height) / 2.0;
-            if (!transform.is_inside_drawn(cx, cy)) return {error_reply("element_offscreen"), {}};
-          } else {
-            cx = static_cast<double>(transform.drawn_width) / 2.0;
-            cy = static_cast<double>(transform.drawn_height) / 2.0;
+          if (!transform.resolve_element_point(el->has_frame, el->frame, cx, cy)) {
+            return {error_reply("element_offscreen"), {}};
           }
         } else if (!transform.is_inside_drawn(cx, cy)) {
           return {error_reply("outside_window"), {}};
@@ -1009,10 +1000,8 @@ Json CommandDispatcher::handle_app_scroll(const Json& req) {
           }
           hit = find_element(*existing_snap, aim.element_id);
           if (!hit) return {error_reply("element_not_found"), {}};
-          if (hit->has_frame) {
-            cx = static_cast<double>(hit->frame.x) + static_cast<double>(hit->frame.width) / 2.0;
-            cy = static_cast<double>(hit->frame.y) + static_cast<double>(hit->frame.height) / 2.0;
-            if (!transform.is_inside_drawn(cx, cy)) return {error_reply("element_offscreen"), {}};
+          if (!transform.resolve_element_point(hit->has_frame, hit->frame, cx, cy)) {
+            return {error_reply("element_offscreen"), {}};
           }
         } else {
           if (!transform.is_inside_drawn(cx, cy)) return {error_reply("outside_window"), {}};

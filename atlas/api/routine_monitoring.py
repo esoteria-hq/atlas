@@ -230,19 +230,15 @@ def _handle_prepare_error(
 def _finish_prepare(reading: Reading, prepared: _Prepared) -> bool:
     database, task, clock = reading.database, reading.task, reading.clock
     if prepared.watches and prepared.snapshot is not None:
-        woke = compare(
+        return compare(
             database,
             task,
             clock,
             prepared.card,
             prepared.watches,
             prepared.snapshot,
-            finish_quiet=not prepared.script_output,
+            script_output=prepared.script_output,
         )
-        if prepared.script_output:
-            _record_script_message(database, task, clock, prepared.script_output)
-            return True
-        return woke
     if not prepared.script_output:
         with transaction(database):
             routine_memory.stage(database, task.id, {})
@@ -300,7 +296,7 @@ def compare(
     watches: list[Watch],
     snapshot: str,
     *,
-    finish_quiet: bool = True,
+    script_output: str | None = None,
 ) -> bool:
     row = database.execute(
         "SELECT scope,handled_snapshot,last_success_at FROM routine_memory WHERE routine_id=?",
@@ -326,38 +322,40 @@ def compare(
             "UPDATE routine_progress SET observation=? WHERE task_id=?", (snapshot, task.id)
         )
         if previous is None or previous == snapshot:
-            if not finish_quiet:
+            if not script_output:
+                database.execute("UPDATE routine_progress SET quiet=1 WHERE task_id=?", (task.id,))
+                tasks.finish(
+                    database,
+                    task,
+                    "completed",
+                    now=clock().timestamp(),
+                    result="Baseline recorded; watching for changes."
+                    if previous is None
+                    else "Checked; source unchanged.",
+                )
                 return False
-            database.execute("UPDATE routine_progress SET quiet=1 WHERE task_id=?", (task.id,))
-            tasks.finish(
+        else:
+            now = clock().timestamp()
+            sessions.add_message(
                 database,
-                task,
-                "completed",
-                now=clock().timestamp(),
-                result="Baseline recorded; watching for changes."
-                if previous is None
-                else "Checked; source unchanged.",
-            )
-            return False
-        now = clock().timestamp()
-        sessions.add_message(
-            database,
-            task.session_id,
-            sessions.Message(
-                "user",
-                research_observation_context.message(
-                    " and ".join(_watched(database, watch) for watch in watches),
-                    snapshot,
-                    previous,
-                    difference(previous, snapshot),
-                    last_at=row[2],
-                    now=now,
-                    zone=config.rep_timezone(),
+                task.session_id,
+                sessions.Message(
+                    "user",
+                    research_observation_context.message(
+                        " and ".join(_watched(database, watch) for watch in watches),
+                        snapshot,
+                        previous,
+                        difference(previous, snapshot),
+                        last_at=row[2],
+                        now=now,
+                        zone=config.rep_timezone(),
+                    ),
+                    display_metadata=sessions.DisplayMetadata(from_atlas=True),
                 ),
-                display_metadata=sessions.DisplayMetadata(from_atlas=True),
-            ),
-            now=now,
-        )
+                now=now,
+            )
+        if script_output:
+            _record_script_message(database, task, clock, script_output)
     return True
 
 

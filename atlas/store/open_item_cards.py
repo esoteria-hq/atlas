@@ -141,12 +141,11 @@ def _merge_records(
 
 
 def _merge_steps(database: sqlite3.Connection, source_id: str, target_id: str) -> None:
-    existing = {
-        str(row[0]).lower()
-        for row in database.execute(
-            "SELECT title FROM open_item_steps WHERE item_id=?", (target_id,)
-        )
-    }
+    target_rows = database.execute(
+        "SELECT step_id,title FROM open_item_steps WHERE item_id=?", (target_id,)
+    ).fetchall()
+    used_ids = {str(row[0]) for row in target_rows}
+    existing = {str(row[1]).lower() for row in target_rows}
     pos_row = database.execute(
         "SELECT COALESCE(MAX(position), -1) FROM open_item_steps WHERE item_id=?", (target_id,)
     ).fetchone()
@@ -156,13 +155,16 @@ def _merge_steps(database: sqlite3.Connection, source_id: str, target_id: str) -
         "WHERE item_id=? ORDER BY position,step_id",
         (source_id,),
     ).fetchall():
-        if str(title).lower() in existing:
+        lowered = str(title).lower()
+        if lowered in existing:
             continue
         new_id = str(step_id)
-        if database.execute(
-            "SELECT 1 FROM open_item_steps WHERE item_id=? AND step_id=?", (target_id, new_id)
-        ).fetchone():
-            new_id = f"step-{pos + 1}"
+        candidate = pos + 1
+        while new_id in used_ids:
+            new_id = f"step-{candidate}"
+            candidate += 1
+        used_ids.add(new_id)
+        existing.add(lowered)
         database.execute(
             "INSERT OR IGNORE INTO open_item_steps"
             "(item_id,step_id,position,title,status,note,updated_at) VALUES(?,?,?,?,?,?,?)",

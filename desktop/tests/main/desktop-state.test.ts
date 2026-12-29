@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  forgetWriting,
   pressesTaught,
   readAudioPreferences,
   readCapsuleInRecordings,
@@ -24,12 +25,15 @@ import {
   readOpenAtLoginSet,
   readPressesTaught,
   readSounds,
+  readWriting,
   writeDesktopState,
   writeFoldersAsked,
   writeKeyChoices,
   writePressesTaught,
   writeSounds,
+  writeWriting,
 } from "../../src/main/desktop-state";
+import { writingPreferences } from "../../src/main/writing-preferences";
 import { DEFAULT_AUDIO } from "../../src/shared/audio-preferences";
 import { defaultKeys, type KeyChoices } from "../../src/shared/keys";
 import { hold } from "./held-file";
@@ -276,6 +280,17 @@ describe("the desktop's own state", () => {
         expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
         await again.done;
       });
+
+      it("forgetting writing preferences waits for a brief hold before clearing them", async () => {
+        const path = fresh();
+        writeWriting("first", { apps: "Notes", spellings: "atlas => Atlas" }, path);
+        const { done } = await hold(path, 100);
+
+        forgetWriting(path);
+
+        await done;
+        expect(readWriting("first", path)).toBeUndefined();
+      });
     },
   );
 
@@ -485,4 +500,55 @@ describe("the presses taught", () => {
       expect(readPressesTaught(path)).toBe(3);
     },
   );
+});
+
+describe("writing preferences in desktop state", () => {
+  it("returns undefined instead of throwing when desktop-state.json cannot be read", () => {
+    const path = fresh();
+    mkdirSync(path, { recursive: true });
+    const settings = writingPreferences({ platform: "darwin", owner: () => "first", path });
+
+    expect(readWriting("first", path)).toBeUndefined();
+    expect(settings.read()).toEqual({ apps: "", spellings: "" });
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "returns undefined on an unreadable file before any read, and keeps the last-known draft after a save",
+    () => {
+      const blocked = fresh();
+      mkdirSync(dirname(blocked), { recursive: true });
+      writeFileSync(
+        blocked,
+        JSON.stringify({ writing: { owner: "first", draft: { apps: "Notes", spellings: "" } } }),
+      );
+      chmodSync(blocked, 0o000);
+      try {
+        expect(readWriting("first", blocked)).toBeUndefined();
+      } finally {
+        chmodSync(blocked, 0o600);
+      }
+
+      const saved = fresh();
+      const draft = { apps: "Notes", spellings: "atlas => Atlas" };
+      writeWriting("first", draft, saved);
+      chmodSync(saved, 0o000);
+      try {
+        expect(readWriting("first", saved)).toEqual(draft);
+      } finally {
+        chmodSync(saved, 0o600);
+      }
+    },
+  );
+
+  it("forgets writing preferences through writeRaw without creating a missing file", () => {
+    const missing = fresh();
+    forgetWriting(missing);
+    expect(() => readFileSync(missing)).toThrow();
+
+    const blocked = fresh();
+    mkdirSync(blocked, { recursive: true });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => forgetWriting(blocked)).toThrow();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/\[desktop-state\] couldn't save/));
+  });
 });

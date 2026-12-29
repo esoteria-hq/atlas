@@ -503,7 +503,12 @@ async def _upload_one(
             raise ModelError("Atlas's video model couldn't process this media file.")
         await asyncio.sleep(POLL_SECONDS)  # noqa: TID251 - polls external file processing
         poll = await http.get(f"{base_url}/{name}", headers={"x-goog-api-key": key})
-        polled = cast(dict[str, Any], poll.json()) if poll.status_code < 400 else {}
+        if poll.status_code >= 400:
+            raise ModelError(
+                "Atlas couldn't check the uploaded media file with its video model.",
+                status=poll.status_code,
+            )
+        polled = cast(dict[str, Any], poll.json())
         state = str(polled.get("state") or "ACTIVE")
     raise ModelError("Atlas's video model took too long to process this media file.")
 

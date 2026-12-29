@@ -139,7 +139,7 @@ async def capture_local_turn_checkpoint(
     session = code_sessions.get(connection, task.session_id)
     if (
         session is None
-        or session.device_id is not None
+        or session.device_id not in (None, ENGINE_MACHINE_ID)
         or session.approval_mode == "plan"
         or not session.workspace_root
     ):
@@ -465,7 +465,11 @@ def archive_compacted_segment(
 ) -> str | None:
     """Write dropped messages as sequential UTF-8 JSONL inside a local Code workspace."""
     session = code_sessions.get(connection, session_id) if messages else None
-    if session is None or session.device_id is not None or not session.workspace_root:
+    if (
+        session is None
+        or session.device_id not in (None, ENGINE_MACHINE_ID)
+        or not session.workspace_root
+    ):
         return None
     try:
         return _write_segment_file(Path(session.workspace_root).resolve(), messages)

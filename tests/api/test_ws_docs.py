@@ -246,3 +246,53 @@ def test_a_doc_written_by_a_knowledge_work_subagent_shows_in_the_parent_chat(
     with closing(connect()) as database:
         made = [entry.text for entry in trail.files(database)]
     assert "Acme account plan" in made
+
+
+def test_write_doc_moved_race_leaves_no_orphaned_file_or_summary(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import closing
+    from typing import Any
+
+    from atlas import paths
+    from atlas.store import docs, published_files
+    from atlas.store.db import connect
+
+    written = _write(fake_openai, rpc, {"title": "Acme account plan", "body": PLAN})
+    doc_id = written["doc_id"]
+    initial_file_id = written["file"]["id"]
+
+    real_publish = published_files.publish
+
+    def racing_publish(*args: Any, **kwargs: Any) -> published_files.PublishedFile:
+        published = real_publish(*args, **kwargs)
+        docs.save(
+            args[0],
+            doc_id,
+            body=PLAN + "\nUser edit landed first.\n",
+            by="user",
+            after=1,
+            now=2.0,
+        )
+        return published
+
+    monkeypatch.setattr(published_files, "publish", racing_publish)
+
+    raced = _write(
+        fake_openai,
+        rpc,
+        {
+            "doc_id": doc_id,
+            "version": 1,
+            "body": PLAN + "\nAtlas stale edit.\n",
+            "summary": "Orphaned summary that must not persist.",
+        },
+    )
+
+    assert "changed" in raced["error"], raced
+    with closing(connect()) as database:
+        file_ids = [row[0] for row in database.execute("SELECT id FROM published_files").fetchall()]
+        summaries = database.execute("SELECT file_id FROM document_summaries").fetchall()
+    assert file_ids == [initial_file_id]
+    assert summaries == []
+    assert [p.name for p in paths.published_dir().iterdir()] == [initial_file_id]

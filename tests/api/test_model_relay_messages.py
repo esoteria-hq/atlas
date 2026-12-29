@@ -115,6 +115,10 @@ def test_the_relay_forwards_messages_cache_control_and_output_config(
         {"type": "web_search_20250305", "name": "web_search"},
         {**BASH, "type": "custom", "mcp_server": "https://example.com/mcp"},
         {**BASH, "eager_input_streaming": "yes"},
+        123,
+        "not-a-dict",
+        None,
+        [],
     ],
 )
 def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
@@ -122,7 +126,7 @@ def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
     claude_key: FakeProviders,
     database: sqlite3.Connection,
     job_task: tasks.Task,
-    tool: dict[str, Any],
+    tool: Any,
 ) -> None:
     token = coding_job_tokens.mint(database, job_id="job-claude-2", task_id=job_task.id, now=NOW)
 

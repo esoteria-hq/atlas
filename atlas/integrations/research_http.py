@@ -29,23 +29,9 @@ async def read_json(
             ) as response,
         ):
             if response.status_code != 200 and refusals:
-                body = bytearray()
-                async for chunk in response.aiter_bytes():
-                    body.extend(chunk)
-                    if len(body) > 2 * 1024 * 1024:
-                        raise ValueError("Oversized provider error.")
-                raw: Any = json.loads(body)
-                error: Any = (
-                    cast(dict[str, Any], raw).get("error", {}) if isinstance(raw, dict) else {}
-                )
-                if isinstance(error, dict):
-                    entries = cast(dict[str, Any], error).get("errors", [])
-                    if isinstance(entries, list):
-                        for entry in cast(list[Any], entries):
-                            if isinstance(entry, dict):
-                                reason = cast(dict[str, Any], entry).get("reason")
-                                if isinstance(reason, str) and reason in refusals:
-                                    raise refusals[reason]
+                error_body = await _read_error_body(response)
+                if error_body is not None and (refusal := _refusal(error_body, refusals)):
+                    raise refusal
             if response.status_code == 401:
                 raise ProviderError(
                     "needs_reconnect", "The research provider refused this key.", status=401
@@ -76,3 +62,31 @@ async def read_json(
         raise ProviderError(
             "failed", "Research provider did not return readable data; try again later."
         ) from None
+
+
+async def _read_error_body(response: httpx.Response) -> bytes | None:
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        body.extend(chunk)
+        if len(body) > 2 * 1024 * 1024:
+            return None
+    return bytes(body)
+
+
+def _refusal(body: bytes, refusals: Mapping[str, ProviderError]) -> ProviderError | None:
+    if not body.strip():
+        return None
+    try:
+        raw: Any = json.loads(body)
+    except ValueError:
+        return None
+    error: Any = cast(dict[str, Any], raw).get("error", {}) if isinstance(raw, dict) else {}
+    entries: Any = cast(dict[str, Any], error).get("errors", []) if isinstance(error, dict) else []
+    if not isinstance(entries, list):
+        return None
+    for entry in cast(list[Any], entries):
+        if isinstance(entry, dict):
+            reason = cast(dict[str, Any], entry).get("reason")
+            if isinstance(reason, str) and reason in refusals:
+                return refusals[reason]
+    return None

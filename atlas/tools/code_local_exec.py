@@ -45,6 +45,7 @@ DEFAULT_SPILL_CHARS = 16_000
 READ_SPILL_CHARS = 32_000
 MAX_MEDIA_READ_BYTES = 20 * 1024 * 1024
 SEARCH_TIMEOUT_S = 30.0
+GIT_TIMEOUT_S = 5.0
 IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
 PDF_EXTENSION = ".pdf"
 _SPILL_HEAD_CHARS = 8_000
@@ -497,10 +498,17 @@ async def run_rg(cmd: Sequence[str], root: Path) -> tuple[int | None, bytes, byt
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=SEARCH_TIMEOUT_S)
     finally:
-        if proc.returncode is None:
-            with contextlib.suppress(ProcessLookupError):
-                proc.kill()
+        await _end_process(proc)
     return proc.returncode, stdout, stderr
+
+
+async def _end_process(proc: asyncio.subprocess.Process) -> None:
+    if proc.returncode is not None:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        proc.kill()
+    with contextlib.suppress(OSError):
+        await proc.wait()
 
 
 def _relative_to_workspace(root: Path) -> Callable[[str], str | None]:
@@ -741,9 +749,14 @@ async def _run_git(root: Path, *git_args: str) -> str | None:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=5)
-    except (OSError, TimeoutError):
+    except OSError:
         return None
+    try:
+        stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=GIT_TIMEOUT_S)
+    except TimeoutError:
+        return None
+    finally:
+        await _end_process(proc)
     if proc.returncode != 0:
         return None
     return stdout_bytes.decode("utf-8", errors="replace").strip()
