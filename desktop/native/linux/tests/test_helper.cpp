@@ -78,6 +78,15 @@ void test_keys() {
   check(plus.has_value() && plus->keysym == '+' && plus->modifiers == kControlMask,
         "keys maps ctrl++");
 
+  auto f12 = parse_key_combo("F12");
+  check(f12.has_value() && f12->keysym == 0xffc9 && f12->modifiers == 0, "keys maps F12");
+
+  check(!parse_key_combo("f0").has_value(), "keys rejects f0");
+  check(!parse_key_combo("f13").has_value(), "keys rejects f13");
+  check(!parse_key_combo("f999999999999").has_value(),
+        "keys rejects oversized function key without throwing");
+  check(!parse_key_combo("ctrl+f999999999999").has_value(),
+        "keys rejects oversized function key combo without throwing");
   check(!parse_key_combo("cmd+nosuchkey").has_value(), "keys rejects unknown key");
   check(!parse_key_combo("hyper+a").has_value(), "keys rejects unknown modifier");
   check(!parse_key_combo("").has_value(), "keys rejects empty key");
@@ -97,6 +106,16 @@ void test_canvas_and_jpeg() {
   check(t.is_inside_drawn(0, 0) && t.is_inside_drawn(1066, 799), "canvas accepts inside points");
   check(!t.is_inside_drawn(1067, 400) && !t.is_inside_drawn(1279, 799),
         "canvas rejects letterbox points");
+
+  double cx = 0.0, cy = 0.0;
+  check(t.resolve_element_point(false, Rect{}, cx, cy) && std::abs(cx - 533.5) < 1e-6 &&
+            std::abs(cy - 400.0) < 1e-6,
+        "frameless element resolves to drawn window centre");
+  check(t.resolve_element_point(true, Rect{100, 200, 40, 20}, cx, cy) &&
+            std::abs(cx - 120.0) < 1e-6 && std::abs(cy - 210.0) < 1e-6,
+        "framed element resolves to frame centre");
+  check(!t.resolve_element_point(true, Rect{1100, 100, 20, 20}, cx, cy),
+        "offscreen element fails resolve_element_point");
 
   // Fill source with solid red (255, 0, 0), verify canvas has red inside and black in letterbox.
   std::vector<uint8_t> src(800 * 600 * 3, 0);

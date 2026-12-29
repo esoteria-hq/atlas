@@ -523,14 +523,15 @@ def toggle_watch(
     """Pause or resume a commerce watch, refusing to resume an expired watch."""
     with transaction(database):
         watch = _fetch_watch(database, watch_id)
-        if active and watch.expires_at > 0 and watch.expires_at <= now:
-            COMMERCE_WATCHES.move(database, watch_id, "expired", sets={"updated_at": now})
-            raise ValueError("Cannot resume an expired watch.")
         if active and watch.status == "expired":
             raise ValueError("Cannot resume an expired watch.")
-        next_status: CommerceWatchStatus = "active" if active else "paused"
-        COMMERCE_WATCHES.move(database, watch_id, next_status, sets={"updated_at": now})
-        return _fetch_watch(database, watch_id)
+        if active and watch.expires_at > 0 and watch.expires_at <= now:
+            COMMERCE_WATCHES.move(database, watch_id, "expired", sets={"updated_at": now})
+        else:
+            next_status: CommerceWatchStatus = "active" if active else "paused"
+            COMMERCE_WATCHES.move(database, watch_id, next_status, sets={"updated_at": now})
+            return _fetch_watch(database, watch_id)
+    raise ValueError("Cannot resume an expired watch.")
 
 
 def delete_watch(database: sqlite3.Connection, watch_id: str) -> str:

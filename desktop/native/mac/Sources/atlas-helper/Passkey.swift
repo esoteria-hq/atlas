@@ -74,16 +74,11 @@ enum Passkey {
         return answer
     }
 
-    /// Bounded wait for a hardware security key on `rpId`, returning `no_key_timeout` instead of
-    /// hanging indefinitely when no key is plugged in.
+    /// Native CTAP/HID security-key discovery is unavailable in this CLI helper; report
+    /// `passkey_unavailable` immediately rather than sleeping until a fake timeout.
     static func selectSecurityKey(rpId: String, timeoutMs: Int) -> [String: Any] {
-        guard !rpId.isEmpty else { return failure("passkey_failed") }
-        let clampedMs = max(250, min(timeoutMs, 120_000))
-        let deadline = DispatchTime.now() + .milliseconds(clampedMs)
-        let wait = DispatchSemaphore(value: 0)
-        // Return cleanly at the bounded deadline when no external CTAP/HID key responds.
-        _ = wait.wait(timeout: deadline)
-        return failure("no_key_timeout")
+        guard !rpId.isEmpty, timeoutMs > 0 else { return failure("passkey_failed") }
+        return failure("passkey_unavailable")
     }
 
     private static func accessControl() -> SecAccessControl? {

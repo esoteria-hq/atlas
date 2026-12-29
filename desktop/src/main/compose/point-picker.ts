@@ -292,6 +292,7 @@ function cropCapturedScreen(
 export function createPointPicker(frontmostApp: () => Promise<string | null>): PointPickerPort {
   let activeOverlay: BrowserWindow | null = null;
   let cancelActive: (() => void) | null = null;
+  let generation = 0;
 
   const closeOverlay = () => {
     const win = activeOverlay;
@@ -301,26 +302,39 @@ export function createPointPicker(frontmostApp: () => Promise<string | null>): P
 
   return {
     cancel() {
+      generation += 1;
       cancelActive?.();
       cancelActive = null;
       closeOverlay();
     },
     async pick(): Promise<PickedRegion | null> {
       this.cancel();
+      const currentGeneration = generation;
       const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
       const scale = display.scaleFactor || 1;
-      const [sources, appName] = await Promise.all([
-        desktopCapturer
-          .getSources({
-            types: ["screen"],
-            thumbnailSize: {
-              width: Math.max(1, Math.round(display.bounds.width * scale)),
-              height: Math.max(1, Math.round(display.bounds.height * scale)),
-            },
-          })
-          .catch(() => []),
-        frontmostApp().catch(() => null),
+      let cancelCapture: (() => void) | null = null;
+      const cancelled = new Promise<null>((resolve) => {
+        cancelCapture = () => resolve(null);
+      });
+      cancelActive = cancelCapture;
+      const captured = await Promise.race([
+        Promise.all([
+          desktopCapturer
+            .getSources({
+              types: ["screen"],
+              thumbnailSize: {
+                width: Math.max(1, Math.round(display.bounds.width * scale)),
+                height: Math.max(1, Math.round(display.bounds.height * scale)),
+              },
+            })
+            .catch(() => []),
+          frontmostApp().catch(() => null),
+        ]),
+        cancelled,
       ]);
+      if (cancelActive === cancelCapture) cancelActive = null;
+      if (!captured || currentGeneration !== generation) return null;
+      const [sources, appName] = captured;
       const source =
         sources.find((each) => each.display_id === String(display.id)) ?? sources[0] ?? null;
       if (!source || source.thumbnail.isEmpty()) return null;

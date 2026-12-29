@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError, NoAnswer
+from atlas.integrations.cloud_computer_answers import Asleep, Unreachable
 from atlas.integrations.cloud_computer_types import Asker
 from atlas.integrations.machine_broker import Waking
 from tests.fakes.fake_machine_broker import FakeMachineBroker
@@ -258,3 +259,61 @@ async def test_an_early_wake_and_the_step_that_waits_for_it_count_one_start() ->
         await computer.aclose()
 
     assert computer.wake_recovery.starts == 1
+
+
+async def test_unwoken_teaching_treats_sleeping_503_as_asleep_and_caches_sleep() -> None:
+    broker = FakeMachineBroker()
+    sleeping = True
+    requests: list[str] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        if sleeping:
+            return httpx.Response(
+                503,
+                json={"error": "Wake before working"},
+                headers={"Atlas-Machine-State": "sleeping"},
+            )
+        return httpx.Response(200, json={"status": "recording"})
+
+    computer = CloudComputer(
+        "http://cloud.test",
+        "test-key",
+        transport=httpx.MockTransport(respond),
+        waker=broker,
+    )
+    try:
+        with pytest.raises(Asleep):
+            await computer.recordings.teaching("status", "task-1", 1, {"id": "rec-1"})
+        with pytest.raises(Asleep):
+            await computer.delete_task(Asker("client", "chat", "task-1", 1))
+        assert requests == ["/screen/teaching/status"]
+
+        sleeping = False
+        await computer.wake_recovery.awake(None)
+        answer = await computer.recordings.teaching("status", "task-1", 1, {"id": "rec-1"})
+        assert answer == {"status": "recording"}
+        assert requests == ["/screen/teaching/status", "/screen/teaching/status"]
+    finally:
+        await computer.aclose()
+
+
+async def test_unwoken_call_without_waker_treats_sleeping_503_as_unreachable() -> None:
+    def respond(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            503,
+            json={"error": "Wake before working"},
+            headers={"Atlas-Machine-State": "sleeping"},
+        )
+
+    computer = CloudComputer(
+        "http://cloud.test",
+        "test-key",
+        transport=httpx.MockTransport(respond),
+    )
+    try:
+        with pytest.raises(Unreachable) as caught:
+            await computer.recordings.teaching("status", "task-1", 1, {"id": "rec-1"})
+        assert not isinstance(caught.value, Asleep)
+    finally:
+        await computer.aclose()

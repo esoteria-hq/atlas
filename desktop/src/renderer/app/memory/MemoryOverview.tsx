@@ -73,6 +73,18 @@ function preview(list: readonly MemoryPointItem[]): MemoryPointItem[] {
   return out;
 }
 
+function shownInGroup(
+  points: readonly MemoryPointItem[],
+  group: Group,
+  finding: string,
+  all: boolean,
+): { list: MemoryPointItem[]; shown: MemoryPointItem[] } {
+  const list = points.filter(
+    (p) => p.group === group && `${p.shown} ${labelOf(p)}`.toLowerCase().includes(finding),
+  );
+  return { list, shown: all || finding ? list : preview(list) };
+}
+
 const FILTER_SHORT: Record<Group, string> = {
   you: "About you",
   remembered: "Remembered",
@@ -87,6 +99,7 @@ export function MemoryOverview() {
   const changes = useOverviewChanges();
   const [find, setFind] = useState("");
   const [filter, setFilter] = useState<Group | "references" | "all">("all");
+  const [expanded, setExpanded] = useState<Partial<Record<Group, boolean>>>({});
   const [importing, setImporting] = useState(false);
   const points = read.data?.points ?? [];
   const references = refs.data ?? [];
@@ -108,6 +121,15 @@ export function MemoryOverview() {
       : filter === "references"
         ? []
         : GROUPS.filter(([group]) => group === filter);
+  const finding = find.trim().toLowerCase();
+  const editVisible =
+    !read.isPending &&
+    changes.edit !== null &&
+    visibleGroups.some(([group]) =>
+      shownInGroup(points, group, finding, !!expanded[group]).shown.some(
+        (p) => p.id === changes.edit?.point.id,
+      ),
+    );
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
@@ -212,9 +234,7 @@ export function MemoryOverview() {
           </fieldset>
         </div>
       )}
-      {changes.edit && !points.some((p) => p.id === changes.edit?.point.id) && (
-        <Detached changes={changes} />
-      )}
+      {changes.edit && !editVisible && <Detached changes={changes} />}
       <div ref={walkRef} onKeyDown={walkKeys} onFocus={walkFocus} className="flex flex-col gap-6">
         {visibleGroups.map(([group, label]) => (
           <Panel
@@ -222,7 +242,9 @@ export function MemoryOverview() {
             label={label}
             group={group}
             points={points}
-            find={find}
+            finding={finding}
+            all={!!expanded[group]}
+            onAll={(next) => setExpanded((was) => ({ ...was, [group]: next }))}
             loading={read.isPending}
             read={!!read.data}
             changes={changes}
@@ -270,7 +292,9 @@ function Panel({
   label,
   group,
   points,
-  find,
+  finding,
+  all,
+  onAll,
   loading,
   read,
   changes,
@@ -278,18 +302,15 @@ function Panel({
   label: string;
   group: Group;
   points: readonly MemoryPointItem[];
-  find: string;
+  finding: string;
+  all: boolean;
+  onAll: (next: boolean) => void;
   loading: boolean;
   read: boolean;
   changes: ReturnType<typeof useOverviewChanges>;
 }) {
-  const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const finding = find.trim().toLowerCase();
-  const list = points.filter(
-    (p) => p.group === group && `${p.shown} ${labelOf(p)}`.toLowerCase().includes(finding),
-  );
-  const shown = all || finding ? list : preview(list);
+  const { list, shown } = shownInGroup(points, group, finding, all);
   const holds = useId();
   const gone = changes.gone.some((g) => g.point.group === group);
   if (read && !loading && !gone && !points.some((p) => p.group === group)) return null;
@@ -331,11 +352,7 @@ function Panel({
           )}
           {list.length > SHORT && !finding && (
             <div>
-              <QuietRow
-                disabled={changes.edit !== null}
-                expanded={all}
-                onClick={() => setAll(!all)}
-              >
+              <QuietRow disabled={changes.edit !== null} expanded={all} onClick={() => onAll(!all)}>
                 {all ? "Show less" : `Show all ${list.length}`}
               </QuietRow>
             </div>

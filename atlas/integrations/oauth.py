@@ -128,11 +128,12 @@ async def exchange_code(
         **_client(app),
     }
     answer = _json(await http.post(app.token_url, data=form))
+    access = _access_token(answer)
     refresh = answer.get("refresh_token")
     if not isinstance(refresh, str):
         raise OAuthError("no_refresh_token", "The provider sent no refresh token.")
     return Tokens(
-        access_token=str(answer["access_token"]),
+        access_token=access,
         refresh_token=refresh,
         expires_at=lasting(answer.get("expires_in"), now=now),
         scopes=tuple(str(answer.get("scope", "")).split()),
@@ -156,15 +157,23 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
         if refused.error in _SIGNED_OUT:
             raise SignedOut(refused.error, refused.description) from refused
         raise
+    access = _access_token(answer)
     refreshed = answer.get("refresh_token")
     scopes = str(answer.get("scope", "")).split()
     return Tokens(
-        access_token=str(answer["access_token"]),
+        access_token=access,
         refresh_token=refreshed if isinstance(refreshed, str) else tokens.refresh_token,
         expires_at=lasting(answer.get("expires_in"), now=now),
         scopes=tuple(scopes) if scopes else tokens.scopes,
         client_id=app.client_id,
     )
+
+
+def _access_token(answer: dict[str, Any]) -> str:
+    access = answer.get("access_token")
+    if not isinstance(access, str) or not access:
+        raise OAuthError("no_access_token", "The provider sent no access token.")
+    return access
 
 
 def _client(app: OAuthApp) -> dict[str, str]:

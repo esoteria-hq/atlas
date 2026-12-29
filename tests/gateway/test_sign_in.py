@@ -1,14 +1,19 @@
 """Signing in to Atlas at the website with Google or Microsoft, as the user's browser does."""
 
+import asyncio
+
+import httpx as real_httpx
 import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
+from joserfc.jwk import RSAKey
 from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
 from atlas import paths
 from atlas.api import auth
 from atlas.api.app import create_app
+from atlas.gateway.openid import GOOGLE_DISCOVERY, OpenId, Provider, SignInRefused
 from tests.fakes.fake_openid import PERSONAL_TENANT, google, microsoft
 from tests.fakes.unix_server import serve_on_socket
 from tests.gateway.servers import WEBSITE, Server, account_id, bearer
@@ -355,3 +360,55 @@ def test_a_browser_turned_away_for_too_many_wrong_keys_is_told_why(invited: Serv
     assert page.status_code == 429
     assert "Too many tries" in page.text
     assert int(page.headers["Retry-After"]) > 0
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "http_error",
+        "connect_error",
+        "bad_json",
+        "missing_jwks_uri",
+        "bad_jwks",
+        "missing_token_endpoint",
+    ],
+)
+def test_openid_identity_refuses_sign_in_when_discovery_or_jwks_fails(failure: str) -> None:
+    jwks_url = "https://accounts.google.com/jwks"
+    valid_jwk = RSAKey.generate_key(2048).as_dict(private=False)
+
+    def respond(request: real_httpx.Request) -> real_httpx.Response:
+        if str(request.url) == GOOGLE_DISCOVERY:
+            if failure == "http_error":
+                return real_httpx.Response(503, text="unavailable")
+            if failure == "connect_error":
+                raise real_httpx.ConnectError("connection refused", request=request)
+            if failure == "bad_json":
+                return real_httpx.Response(200, text="not-json")
+            if failure == "missing_jwks_uri":
+                return real_httpx.Response(200, json={"token_endpoint": "https://example/token"})
+            if failure == "missing_token_endpoint":
+                return real_httpx.Response(200, json={"jwks_uri": jwks_url})
+            return real_httpx.Response(
+                200,
+                json={"jwks_uri": jwks_url, "token_endpoint": "https://example/token"},
+            )
+        if str(request.url) == jwks_url:
+            if failure == "bad_jwks":
+                return real_httpx.Response(200, json={"keys": [{"kty": "invalid"}]})
+            return real_httpx.Response(200, json={"keys": [valid_jwk]})
+        raise AssertionError(f"unexpected request {request.url}")
+
+    provider = Provider("google", "client-id", "client-secret", GOOGLE_DISCOVERY)
+    openid = OpenId(transport=real_httpx.MockTransport(respond))
+
+    with pytest.raises(SignInRefused):
+        asyncio.run(
+            openid.identity(
+                provider,
+                code="auth-code",
+                redirect_uri="https://atlas.example/sign-in/return",
+                verifier="verifier",
+                nonce="nonce",
+            )
+        )

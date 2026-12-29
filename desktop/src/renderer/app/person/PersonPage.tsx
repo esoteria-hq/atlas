@@ -26,6 +26,7 @@ import { useRovingList } from "../../components/use-roving-list";
 import { ReminderSheet, useReminder } from "./Reminder";
 import { isReminderAsk } from "./reminder-words";
 import { dayWindow, endOf } from "../calendar";
+import { dayStartIn } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { firstNameOf, initials, linkName, useOpenPage } from "../rolodex";
 
@@ -88,7 +89,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const askField = useRef<HTMLTextAreaElement>(null);
   const [beside, setBeside] = useState<Beside>(null);
   const now = useNow(60_000);
-  const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
+  const dayStart = dayStartIn(now, zone);
   const short = page ? shortName(page) : "";
   const email = addressOf(page);
   const reminds = backs.proactivity && !!email;
