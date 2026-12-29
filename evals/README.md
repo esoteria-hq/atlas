@@ -40,6 +40,9 @@ problems.
 - `noise/`: does Atlas bring the user what matters and only that? The real Decision model on 42
   labelled changes, and end-to-end live runs scored by what reaches Needs you. `atlas trace
   misses` turns a user's misses into more cases to scrub and add (its README, Misses into cases).
+- `needs-you/`: does the order of Needs you let the user reach what has a deadline, and does Atlas
+  suggest an answer to its own question only when what it found points to one? The first runs the app's
+  own list over made-up busy days with no model; the second runs real models on 18 labelled questions.
 - `automationbench/`: does Atlas finish Zapier's AutomationBench business workflows (all six
   business domains and simple tasks on Gmail, Calendar, Sheets, Drive, HubSpot, Salesforce, Slack),
   scored by each task's own checks of what changed in its simulated company? The worlds, frozen

@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { setPressUndoMs, UNDO_MS } from "../../src/renderer/store/voice";
-import { EMAIL, NOW } from "./approvals-world";
+import { EMAIL, INVITE, NOW } from "./approvals-world";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -35,14 +35,15 @@ afterEach(() => {
 describe("Click-to-Send 5s Undo", () => {
   it("holds a Needs you batch Send behind a 5s countdown with Undo before calling decide_all", async () => {
     const engine = new FakeEngine();
-    engine.cards.set(EMAIL.id, structuredClone(EMAIL));
-    engine.cards.set(SECOND_EMAIL.id, structuredClone(SECOND_EMAIL));
+    engine.cards.set(INVITE.id, { ...structuredClone(INVITE), proposed_at: NOW });
+    engine.cards.set(EMAIL.id, { ...structuredClone(EMAIL), group: "mail" });
+    engine.cards.set(SECOND_EMAIL.id, { ...structuredClone(SECOND_EMAIL), group: "mail" });
 
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
     setPressUndoMs(UNDO_MS);
 
-    await user.click(await screen.findByRole("button", { name: "Send 2 drafts" }));
+    await user.click(await screen.findByRole("button", { name: /^Send 2 drafts to / }));
     expect(screen.getByText(/Sending 2 in \d+ s/)).toBeInTheDocument();
     expect(engine.requests.some((r) => r.method === "approval.decide_all")).toBe(false);
 

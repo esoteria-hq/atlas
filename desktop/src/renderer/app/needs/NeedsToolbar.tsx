@@ -1,47 +1,80 @@
 // Needs you's lifecycle tabs (All, Set aside, Done), safe batch send for everyday drafts, queue
 // stepper, and inline Done today list.
+import { useStore } from "@nanostores/react";
 import { Tabs } from "../../components/page";
-import { useState } from "react";
 import { MOST_IN_A_PRESS } from "../../api/card-groups";
-import { useEngine } from "../../api/engine-context";
-import { type Need, needCounts } from "../../api/needs";
+import { $openNeedKey, type Need, needCounts } from "../../api/needs";
 import { useTodayActivity } from "../../api/today-activity";
 import { Icon } from "../../components/icon";
 import { UndoBar } from "../../components/say";
-import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { clockOf } from "../../lib/time";
-import { useUndoWait } from "../../store/use-undo-wait";
 import { cn } from "../../lib/utils";
 import { useApprovals } from "../../store/approvals";
-import { draftSubmission } from "../../store/card-drafts";
+import { nameOfAddress } from "../../../shared/address-name";
 import type { CardPart } from "../../store/chat";
 import { useNavigator } from "../../store/nav";
-import { pressUndoMs } from "../../store/voice";
+import { $heard, pressUndoMs } from "../../store/voice";
+import { $groupPresses, hasOwnEdits, useGroupPress } from "../../store/group-press";
 import { iconOf } from "../trail";
 
 export type NeedsTab = "all" | "aside" | "done";
 
 const SAFE_BATCH_KINDS = new Set(["email.send", "slack.send"]);
 
-/** Everyday non-click-only pending drafts safe to send together through `approval.decide_all`. */
-function safeDraftParts(items: readonly Need[]): CardPart[] {
-  return items.flatMap((need) => {
-    if (need.from !== "approval" || need.kind !== "yes" || need.heldBy || need.leaving) return [];
-    const parts = need.group ?? [need.part];
-    return parts.filter((part) => {
-      const card = part.card;
-      return (
-        card.status === "pending" &&
+/** The first card group with two or more everyday drafts to send, and those drafts: one group, as
+ * one press decides one (`approval.decide_all`). The open card has its own key, and drafts of other
+ * work are other decisions (docs/adr/2026-11-09-one-card-for-many-approvals.md). */
+function draftsToSend(
+  items: readonly Need[],
+  open: string | null,
+  going: Readonly<Record<string, unknown>>,
+): CardPart[] {
+  for (const need of items) {
+    if (need.key === open) continue;
+    if (need.from !== "approval" || need.kind !== "yes" || need.heldBy || need.leaving) continue;
+    const safe = (need.group ?? []).filter(
+      (part) =>
+        part.card.status === "pending" &&
         !part.deciding &&
-        SAFE_BATCH_KINDS.has(card.kind) &&
-        !card.click_only &&
-        !card.review_problem &&
-        !card.paused_by_rule &&
-        !draftSubmission({ id: card.id, revision: card.content_revision ?? 1 }).snapshot
-      );
-    });
+        !going[part.card.id] &&
+        SAFE_BATCH_KINDS.has(part.card.kind) &&
+        !part.card.click_only &&
+        !part.card.review_problem &&
+        !part.card.paused_by_rule &&
+        !hasOwnEdits(part.card),
+    );
+    if (safe.length > 1) return safe.slice(0, MOST_IN_A_PRESS);
+  }
+  return [];
+}
+
+/** Everyone a draft reaches: their address, and the name it goes by. */
+function reaches({ card: { body } }: CardPart): [address: string, name: string][] {
+  if (body.kind === "slack.send") {
+    const place = body.slack.destination.label ?? "";
+    return [[place, place.replace(/^DM with /, "")]];
+  }
+  if (body.kind !== "email.send") return [];
+  const { to, cc, bcc } = body.email;
+  return [...to, ...cc, ...bcc].map((written) => {
+    const named = /^\s*"?([^"<]*?)"?\s*<([^>]+)>/.exec(written);
+    const address = (named?.[2] ?? written).trim().toLowerCase();
+    return [address, named?.[1] || nameOfAddress(address)];
   });
+}
+
+/** The key's words, which say who it reaches: "Send 3 drafts to Jordan, Kai and 2 more". Two people
+ * of one name go by their addresses. */
+function sendWords(drafts: readonly CardPart[]): string {
+  const everyone = [...new Map(drafts.flatMap(reaches))].filter(([address]) => address);
+  const names = everyone.map(([address, name]) =>
+    everyone.some(([other, same]) => other !== address && same === name) ? address : name,
+  );
+  const shown = names.length > 3 ? names.slice(0, 2) : names;
+  const list = names.length > shown.length ? [...shown, `${names.length - 2} more`] : shown;
+  const who = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0];
+  return `Send ${drafts.length} drafts${who ? ` to ${who}` : ""}`;
 }
 
 export function QueueStepper({
@@ -99,55 +132,35 @@ export function NeedsToolbar({
   doneCount: number;
   onTab: (next: NeedsTab) => void;
 }) {
-  const engine = useEngine();
   const approvals = useApprovals();
-  const [sending, setSending] = useState(false);
-  const batchUndo = useUndoWait();
+  const presses = useStore($groupPresses);
+  const open = useStore($openNeedKey);
+  const drafts = draftsToSend(items, open, useStore($heard));
+  // A press under way keeps the toolbar's place until it ends, whatever comes first meanwhile.
+  const under = items.find(
+    (need) =>
+      need.key !== open &&
+      need.from === "approval" &&
+      presses[need.part.card.group ?? ""]?.decision === "approve",
+  );
+  const group =
+    (under?.from === "approval" ? under.part.card.group : drafts[0]?.card.group) ?? null;
+  const { press, going: pressing, held, undo } = useGroupPress(group);
 
   const counts = needCounts(items);
   const showTabs = setAsideCount > 0 || doneCount > 0 || tab !== "all";
-  const drafts = safeDraftParts(items).slice(0, MOST_IN_A_PRESS);
   const showBatch = tab === "all" && drafts.length > 1;
-  if (!showTabs && !showBatch && !batchUndo.pending) return null;
+  if (!showTabs && !showBatch && !held && !pressing) return null;
 
-  const commitDrafts = (target: readonly CardPart[]) => {
-    setSending(true);
-    engine
-      .request("approval.decide_all", {
-        cards: target.map((part) => ({
-          approval_id: part.card.id,
-          ...(part.card.content_revision !== undefined
-            ? { expected_revision: part.card.content_revision }
-            : {}),
-        })),
-        decision: "approve",
-        decision_id: crypto.randomUUID(),
-      })
-      .then(
-        ({ cards, left }) => {
-          approvals.apply(cards);
-          if (left.length) {
-            toast(
-              `${left.length} ${left.length === 1 ? "draft" : "drafts"} still waiting: ${left[0]?.problem ?? ""}`,
-            );
-          }
-        },
-        (error: unknown) =>
-          toast(error instanceof Error ? error.message : "Atlas couldn't send those drafts."),
-      )
-      .finally(() => setSending(false));
-  };
-
-  const sendDrafts = () => {
-    if (sending || batchUndo.pending || drafts.length < 2) return;
-    const snapshot = [...drafts];
-    batchUndo.start({
-      count: snapshot.length,
-      label: `Send ${snapshot.length} drafts`,
+  const words = sendWords(drafts);
+  const sendDrafts = () =>
+    press({
+      decision: "approve",
+      cards: drafts.map((part) => part.card),
+      label: words,
       waitMs: pressUndoMs(),
-      commit: () => commitDrafts(snapshot),
+      onDecided: (cards) => approvals.apply(cards),
     });
-  };
 
   const tabs: readonly { key: NeedsTab; label: string; count: number; show: boolean }[] = [
     { key: "all", label: "All", count: counts.all, show: true },
@@ -176,19 +189,19 @@ export function NeedsToolbar({
             label="Filter Needs you"
           />
         )}
-        {showBatch && !batchUndo.pending && (
-          <Button size="sm" variant="quiet" disabled={sending} onClick={sendDrafts}>
-            {sending ? "Sending…" : `Send ${drafts.length} drafts`}
+        {(showBatch || pressing) && !held && (
+          <Button size="sm" variant="quiet" disabled={pressing} onClick={sendDrafts}>
+            {pressing ? "Sending…" : words}
           </Button>
         )}
       </div>
-      {batchUndo.pending && (
+      {held && (
         <UndoBar
           said={null}
-          doing={`Sending ${batchUndo.pending.count}`}
-          at={batchUndo.pending.at}
-          wait={batchUndo.pending.waitMs}
-          onUndo={batchUndo.cancel}
+          doing={`Sending ${held.count}`}
+          at={held.at}
+          wait={held.waitMs}
+          onUndo={undo}
         />
       )}
     </div>

@@ -17,6 +17,7 @@ Unknown stays on the card. A cloud computer command that deletes or changes acce
 the user's CLI logins is refused outright (`command_clear`)."""
 
 import re
+from collections.abc import Sequence
 from typing import Any, Literal, cast
 
 from atlas.store.card_recipients import addresses, one_address, recipients, strings
@@ -50,6 +51,43 @@ _FLOOR_WORDS = "pay payment buy purchase checkout subscribe donate delete grant 
 _SITE_FLOOR = _any_word(
     _FLOOR_WORDS,
     r"order check\s+out upgrade remove cancel deactivate close\s+account permissions? admin",
+)
+# What an answer to Atlas's own question does when it pays, buys, signs, deletes, cancels, shares or
+# opens access, and what a question about any of those reads like.
+_ACTS = _any_word(
+    r"pay(s|ing)? buy(s|ing)? purchas(e|ing) subscrib(e|ing) donat(e|ing) check\s+out settle",
+    r"order\s+(it|them|one|the|a|\d+) charg(e|ing) refund(ing)? wir(e|ing) sign",
+    r"upgrad(e|ing) renew\s+(it|the|now|for) approv(e|ing) transfer(ring)? grant(ing)?",
+    r"revok(e|ing) shar(e|ing) invit(e|ing) releas(e|ing) trash turn\s+(it|them)\s+(on|off)",
+    r"accept\s+(it|the\s+(\w+\s+)?(offer|terms|quote|contract)) anyone\s+with\s+the\s+link",
+    r"delet(e|ing) remov(e|ing) eras(e|ing) wip(e|ing) empty discard(ing)? cancel(l?ing)?",
+    r"clear\s+(it|them|out|the) end\s+(it|them|the\s+(contract|subscription|plan|lease)) shut",
+    r"terminat(e|ing) deactivat(e|ing) unsubscrib(e|ing) clos(e|ing)\s+(\w+\s+)?account",
+    r"get\s+rid give\s+\w+\s+(\w+\s+)*(access|login|password|rights)",
+    r"make\s+\w+\s+(an\s+)?(admin|owner)",
+)
+_ABOUT_AN_ACT = _any_word(
+    r"payments? purchases? donation subscription deletion cancell?ation refunds? lease loan",
+    r"(bank|account)\s+details bank\s+account flights? hotels?",
+    r"access admins? permissions? login password (the|this|an?)\s+(\w+\s+){0,2}bill",
+)
+_MONEY_FIGURE = re.compile(r"[$€£¥₹]\s?\d|\b\d[\d,.]*\s?(dollars|euros|pounds|usd|eur|gbp)\b", re.I)
+_CLAUSES = re.compile(r"[,;:.!?\u2013\u2014]+|\b(?:and|then|but|instead|so)\b", re.IGNORECASE)
+_AGREES = re.compile(r"\W*(yes|ok|okay|sure)\W*", re.IGNORECASE)
+# A clause that leaves things as they are, whatever act it names ("Don't pay it yet").
+_STAYS_PUT = re.compile(
+    r"\W*(no|not\s+(yet|now)|neither|none|"
+    r"(don.?t|do\s+not)\s+(?!wait|hold|ask|check|keep|leave|delay|stop|forget|miss|let|hesitate|bother)\w+.*|"
+    r"(hold|wait|pause|keep|leave)\b(?!\s+(no|nothing|\w+ing)\b).*)\W*",
+    re.IGNORECASE | re.DOTALL,
+)
+# A clause that finds out more first; one that names an act as well is that act ("Ask them to pay").
+_BEFORE_ACTING = re.compile(r"\bbefore\s+\w+ing\b.*", re.IGNORECASE | re.DOTALL)
+_MOST_ASKED_CHARS = 2000
+_FINDS_OUT = re.compile(
+    r"\W*((i.?ll|let\s+me)\s+)?(ask|call|check|verify|remind|draft|"
+    r"confirm\s+(by|with|first|whether|who|(the|their)\s+(details|change)))\b(?!.*\boff\b)",
+    re.IGNORECASE,
 )
 _APP_FLOOR = _any_word(_FLOOR_WORDS, r"send erase (move\s+to|empty)\s+(the\s+)?(trash|bin)")
 # Finder's Delete Immediately and Empty Trash, and Windows's permanent delete.
@@ -211,6 +249,29 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
             and not _PRIVATE_FILE_LINK.search(str(payload.get("text") or ""))
         )
     return False
+
+
+def answer_clear(question: str, options: Sequence[str], option: str) -> bool:
+    """Whether Atlas may suggest `option` as the answer to its own `question`. When the question or
+    any of its options is about money, access, or something signed, deleted or cancelled, only one
+    that holds back, every clause of it ("Hold the payment until they confirm by phone", never "No,
+    use the new account"). It reads English words, so it is a second guard behind the model's own
+    judgment, and no answer goes past the card its action needs."""
+    asked = "\n".join((question, *options))
+    if len(asked) > _MOST_ASKED_CHARS:
+        return False
+    if not any(each.search(asked) for each in (_ACTS, _ABOUT_AN_ACT, _MONEY_FIGURE)):
+        return True
+    clauses = [each for each in _CLAUSES.split(option) if each.strip()]
+    if len(clauses) > 1 and _AGREES.fullmatch(clauses[0]):
+        clauses = clauses[1:]
+    return bool(clauses) and all(map(_holds_back, clauses))
+
+
+def _holds_back(clause: str) -> bool:
+    if _STAYS_PUT.fullmatch(clause):
+        return True
+    return _FINDS_OUT.match(clause) is not None and not _ACTS.search(_BEFORE_ACTING.sub("", clause))
 
 
 _SCREEN_INPUT_TOOLS = frozenset(
