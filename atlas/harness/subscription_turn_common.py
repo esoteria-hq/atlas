@@ -40,6 +40,51 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
 
+def join_turn_text(existing: str, chunk: str) -> str:
+    """Join two assistant text segments within a turn with one blank-line separator."""
+    if not chunk.strip():
+        return existing
+    if not existing.strip():
+        return chunk
+    return f"{existing.rstrip(' \t\r\n')}\n\n{chunk.lstrip('\r\n')}"
+
+
+class TurnText:
+    """Accumulates assistant text in a subscription turn, tracking pending paragraph breaks."""
+
+    def __init__(self) -> None:
+        self._text = ""
+        self._separate = False
+
+    @property
+    def text(self) -> str:
+        return self._text
+
+    def break_paragraph(self) -> None:
+        if self._text.strip():
+            self._separate = True
+
+    def append(self, chunk: str, *, separate: bool = False) -> None:
+        if not chunk:
+            return
+        if separate or self._separate:
+            if not chunk.strip():
+                return
+            self._text = join_turn_text(self._text, chunk)
+            self._separate = False
+        else:
+            self._text += chunk
+
+    def take(self) -> str:
+        text = self._text
+        self.clear()
+        return text
+
+    def clear(self) -> None:
+        self._text = ""
+        self._separate = False
+
+
 def _session_model_for(
     connection: sqlite3.Connection,
     session_id: str,

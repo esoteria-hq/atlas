@@ -10,11 +10,17 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from claude_agent_sdk import (
+    AssistantMessage,
     ClaudeAgentOptions,
     HookMatcher,
     Message,
     ResultMessage,
     SdkMcpTool,
+    ServerToolResultBlock,
+    ServerToolUseBlock,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
     create_sdk_mcp_server,
 )
 from mcp.types import ToolAnnotations
@@ -26,6 +32,7 @@ from atlas.harness.events import MessageComplete, RunFailure
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.subscription_turn_common import (
     SubscriptionCodeState,
+    TurnText,
     should_redirect_on_finish,
     steps_left,
 )
@@ -267,3 +274,26 @@ def classify_finished(
     return FinishDecision(
         ending=MessageComplete("complete", words, usage=ctx.total, to_type=to_type)
     )
+
+
+def collect_assistant_blocks(
+    message: AssistantMessage,
+    words: TurnText,
+    seen: set[str],
+    previous_message_id: str | None,
+) -> bool:
+    """Append text and record tool boundaries from one Claude `AssistantMessage`, returning
+    whether any `ToolUseBlock` appeared in `message.content`."""
+    if previous_message_id is not None and message.message_id != previous_message_id:
+        words.break_paragraph()
+    saw_tool = False
+    for block in message.content:
+        if isinstance(block, TextBlock):
+            words.append(block.text)
+        elif isinstance(block, ToolUseBlock):
+            seen.add(block.id)
+            words.break_paragraph()
+            saw_tool = True
+        elif isinstance(block, ServerToolUseBlock | ToolResultBlock | ServerToolResultBlock):
+            words.break_paragraph()
+    return saw_tool
