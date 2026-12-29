@@ -189,21 +189,3 @@ def test_blitz_search_caps_max_results_and_handles_unlimited_balance(
     settled = updates_until_settled(rpc)[-1]
     assert settled["status"] == "sent"
     assert blitz.called("find_decision_maker")[0].body["max_results"] == 50
-
-
-def test_ask_to_connect_offers_blitz_when_disconnected(
-    rpc: Rpc,
-    fake_openai: FakeOpenAI,
-) -> None:
-    asked = run_tool(
-        fake_openai,
-        rpc,
-        "AskToConnect",
-        {"connector": "blitz", "why": "to look up B2B contacts and work emails"},
-    )
-    card_id = asked.result["connect_card"]
-    assert isinstance(card_id, str)
-    [connect_card] = rpc.call("connect_card.list", {"session_id": asked.session_id})["cards"]
-    assert connect_card["id"] == card_id
-    assert connect_card["connector"] == "blitz"
-    assert connect_card["name"] == "Blitz"

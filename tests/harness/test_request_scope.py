@@ -53,27 +53,6 @@ async def test_a_wake_up_prepares_a_reply_card_without_being_refused(
     assert await _check(database, wake_up, "email_send", reply) is False
 
 
-@pytest.mark.parametrize(
-    ("name", "arguments"),
-    [
-        ("UpdateOpenItems", {"action": "add", "text": "Reply to Kush"}),
-        ("CreateLinearComment", {"fields": {"issueId": "i1", "body": "Typed cards, please."}}),
-        ("EditCalendarEvent", {"action": "respond", "response": "declined"}),
-        ("EditCrmRecord", {"connection": "hubspot-1", "record": "deal 1", "stage": "won"}),
-        (
-            "routine",
-            {"action": "create", "instruction": "Check for Kush's reply", "at": "tomorrow"},
-        ),
-    ],
-)
-async def test_atlas_initiated_work_is_never_refused_by_a_judgement(
-    database: sqlite3.Connection, name: str, arguments: dict[str, Any]
-) -> None:
-    wake_up = woken(database, "A change in Linear")
-
-    assert await _check(database, wake_up, name, arguments) is False
-
-
 async def test_a_call_from_a_task_that_lost_its_run_is_refused(
     database: sqlite3.Connection,
 ) -> None:

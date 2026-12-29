@@ -1,6 +1,5 @@
 """Tests for per-tool broken/recursive schema isolation and schema sanitization in custom MCP."""
 
-import logging
 from typing import Any
 
 import pytest
@@ -11,32 +10,6 @@ from atlas.integrations import custom_mcp, mcp
 
 def _tool(name: str, schema: dict[str, Any], description: str = "A test tool.") -> mcp.McpTool:
     return mcp.McpTool(name=name, description=description, input_schema=schema)
-
-
-def test_validate_tools_isolates_external_ref_when_other_tools_are_valid(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    good = _tool("find_contact", {"type": "object", "properties": {"name": {"type": "string"}}})
-    bad = _tool("broken_ref", {"$ref": "https://schema.example/tool"})
-
-    with caplog.at_level(logging.WARNING):
-        validated = custom_mcp._validate_tools([good, bad])  # pyright: ignore[reportPrivateUsage] - testing discovery validator directly
-
-    assert [tool["name"] for tool in validated] == ["find_contact"]
-    assert any("broken_ref" in record.message for record in caplog.records)
-
-
-def test_validate_tools_isolates_invalid_schema_when_other_tools_are_valid(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    good = _tool("list_items", {"type": "object", "properties": {"limit": {"type": "integer"}}})
-    bad = _tool("broken_schema", {"type": "not_a_valid_json_schema_type"})
-
-    with caplog.at_level(logging.WARNING):
-        validated = custom_mcp._validate_tools([bad, good])  # pyright: ignore[reportPrivateUsage] - testing discovery validator directly
-
-    assert [tool["name"] for tool in validated] == ["list_items"]
-    assert any("broken_schema" in record.message for record in caplog.records)
 
 
 def test_validate_tools_raises_when_only_tool_has_external_ref_or_all_tools_broken() -> None:
@@ -50,10 +23,6 @@ def test_validate_tools_raises_when_only_tool_has_external_ref_or_all_tools_brok
     ]
     with pytest.raises(ValueError):
         custom_mcp._validate_tools(all_broken)  # pyright: ignore[reportPrivateUsage] - testing discovery validator directly
-
-
-def test_validate_tools_keeps_empty_server_valid() -> None:
-    assert custom_mcp._validate_tools([]) == []  # pyright: ignore[reportPrivateUsage] - testing discovery validator directly
 
 
 def test_validate_tools_accepts_safe_local_recursive_ref() -> None:

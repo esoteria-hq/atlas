@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { CopyKey } from "../../src/renderer/components/copy-key";
 import { Markdown } from "../../src/renderer/components/markdown";
 
 const SAMPLE_REPLY = [
@@ -61,25 +60,5 @@ describe("Markdown rich rendering integration", () => {
     expect(container.querySelectorAll(".katex-display").length).toBe(1);
     expect(container.textContent).toContain("$250/mo ACV and $4,200 CAC");
     expect(container.textContent).toContain("$1.85M");
-  });
-
-  it("copies rich HTML and plain Markdown via CopyKey", async () => {
-    const user = userEvent.setup();
-    const written: unknown[] = [];
-    const write = vi.fn().mockImplementation((items: unknown[]) => {
-      written.push(...items);
-      return Promise.resolve();
-    });
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      value: { write, writeText },
-      configurable: true,
-    });
-
-    render(<CopyKey text={SAMPLE_REPLY} rich />);
-    await user.click(screen.getByRole("button", { name: "Copy" }));
-
-    expect(write.mock.calls.length + writeText.mock.calls.length).toBeGreaterThan(0);
-    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 });

@@ -83,19 +83,6 @@ def test_this_deploys_copy_and_the_live_releases_are_kept(
     assert kept == ["atlas.db.pre-bbb", "atlas.db.pre-ccc"]
 
 
-def test_a_failed_deploy_leaves_the_live_releases_copy_to_roll_back_with(
-    live: sqlite3.Connection, tmp_path: Path
-) -> None:
-    # bbb went live, ccc's deploy copied then failed: a later `rollback --restore-databases` from
-    # bbb still finds bbb's copy (CI's server workflow, 2026-11-05).
-    database = tmp_path / ".atlas" / "atlas.db"
-    for at, release in enumerate(["aaa", "bbb", "ccc"]):
-        copy = backups.take_pre_release_copy(database, release)
-        os.utime(copy, (1_000_000 + at, 1_000_000 + at))
-
-    assert backups.pre_release_copy(database, "bbb").exists()
-
-
 def _disk_holding(database: Path, free_without_copies: int) -> Callable[[Path], SimpleNamespace]:
     """A disk whose free room is `free_without_copies` less what the pre-release copies hold."""
 

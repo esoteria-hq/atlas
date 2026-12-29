@@ -9,7 +9,7 @@ import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
-from atlas.proactive import scheduler
+from atlas.proactive import scheduler, schedules
 from atlas.proactive.schedules import cron_of, next_run, starts_at
 from atlas.store import routines, tasks
 from atlas.store.db import connect
@@ -104,6 +104,18 @@ def test_a_flexible_routine_starts_within_its_window_and_the_same_at_every_look(
     assert len(set(starts)) > 1
     again = routines.find(database, "r0")
     assert again is not None and starts_at(again) == starts[0]
+
+
+def test_a_flexible_routines_cron_is_worked_out_once_not_at_every_look(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    routine = _saved(database, routines.FLEXIBLE, schedule="17 6 * * *")
+    first = starts_at(routine)
+    worked_out: list[object] = []
+    monkeypatch.setattr(schedules, "croniter", worked_out.append)
+
+    assert starts_at(routine) == first
+    assert worked_out == []
 
 
 def test_flexible_with_late_minutes_0_is_ready_by_its_time(

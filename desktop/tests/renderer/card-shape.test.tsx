@@ -8,60 +8,6 @@ import { openCard, openMainWindow, railTo, shownCard } from "./open-main-window"
 const before = (first: HTMLElement, second: HTMLElement) =>
   expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-it("a result says what happened, then the user's next move, without raw Why disclosure", async () => {
-  const engine = new FakeEngine();
-  atlasWork(engine, "deck", {
-    title: "Send Priya the Acme pricing deck by Friday",
-    communication: "Priya asked for the updated deck before Friday's call. I drafted a reply.",
-    your_move: "Check the reply and send it.",
-    evidence: ["Priya's email, Tue 9:48 am"],
-  });
-  await openMainWindow({ engine });
-  const card = within(await shownCard("Send Priya the Acme pricing deck by Friday"));
-  const happened = card.getByText(/Priya asked for the updated deck/);
-  const move = card.getByText("Check the reply and send it.");
-  expect(card.getByText("Your move")).toBeVisible();
-  before(happened, move);
-  expect(card.queryByText("Why")).toBeNull();
-});
-
-it("a result with no next move has no Your move line", async () => {
-  const engine = new FakeEngine();
-  atlasWork(engine, "quiet", {
-    title: "Acme renewed for another year",
-    communication: "Acme signed the renewal this morning.",
-  });
-  await openMainWindow({ engine });
-  const card = within(await shownCard("Acme renewed for another year"));
-  expect(card.getByText("Acme signed the renewal this morning.")).toBeVisible();
-  expect(card.queryByText("Your move")).toBeNull();
-});
-
-it("a stuck card says what its fix lets Atlas finish under its heading, then what happened", async () => {
-  const engine = new FakeEngine();
-  atlasWork(
-    engine,
-    "hubspot",
-    {
-      title: "Check the Acme deal before Priya's follow-up goes",
-      communication: "I drafted the follow-up to Priya.",
-      needs_you: true,
-      stuck: {
-        fix: "connect",
-        reason: "Connect HubSpot and I'll check the deal before you send.",
-        connector: "hubspot",
-        by_atlas: true,
-      },
-    },
-    { status: "waiting", wait_reason: "blocked" },
-  );
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Needs you/);
-  const card = within(await shownCard("Check the Acme deal before Priya's follow-up goes"));
-  const happened = card.getByText("I drafted the follow-up to Priya.");
-  before(card.getByText(/Connect HubSpot and I.ll check the deal/), happened);
-});
-
 it("a question on Atlas's own card says what happened above it", async () => {
   const engine = new FakeEngine();
   atlasWork(

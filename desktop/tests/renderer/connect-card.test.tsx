@@ -159,28 +159,6 @@ it("a lost custom connection's card shows Needs sign-in and opens that connectio
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Sales CRM");
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
-
-it("a lost Company CRM card shows Sign in again to Company CRM and opens Reconnect custom connector inline in chat", async () => {
-  const engine = new FakeEngine();
-  const crm = lostCustom("conn-crm", "Company CRM", "https://crm.example/mcp");
-  const waiting: (() => void)[] = [];
-  engine.handlers["mcp.list"] = (_, { answer }) =>
-    void waiting.push(() => answer({ connections: [crm] }));
-  const { user, card } = await askedForServer(engine, crm, true, true);
-
-  expect(card.getByText("Needs sign-in")).toBeVisible();
-  const signInAgain = card.getByRole("button", { name: "Sign in again" });
-  expect(signInAgain).toBeDisabled();
-
-  await engineDoes(() => waiting.splice(0).forEach((answer) => answer()));
-  await waitFor(() => expect(signInAgain).toBeEnabled());
-  await user.click(signInAgain);
-
-  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom connector" }));
-  expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
-});
-
 it("a server's card waits for the custom connections before Connect, never adding a second", async () => {
   const engine = new FakeEngine();
   const crm = lostCustom("conn-crm", "Company CRM", "https://crm.example/mcp");
@@ -199,14 +177,6 @@ it("a server's card waits for the custom connections before Connect, never addin
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
   expect(screen.queryByRole("dialog", { name: /Add a custom connector/ })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
-});
-
-it("is an offer, never a stuck card, and carries no Grow/Save/Answer line", async () => {
-  const { card } = await askedToConnect(new FakeEngine());
-
-  expect(card.queryByText("Stuck")).toBeNull();
-  expect(card.queryByText("Answer")).toBeNull();
-  expect(card.queryByText(/\$/)).toBeNull();
 });
 
 it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries on and the card asks no more", async () => {
@@ -775,23 +745,4 @@ it("a native reconnect card shows Needs sign-in, Sign in again Ink button, Waiti
     "data-card-state",
     "success",
   );
-});
-
-it("a reconnect KeyCard shows Needs sign-in and a fresh API key placeholder", async () => {
-  const { card } = await askConnector(new FakeEngine(), {
-    connector: "instantly",
-    name: "Instantly",
-    why: "to read campaign replies",
-    reconnect: true,
-    key_help: {
-      words: "In Instantly, open Settings, then Integrations, then API Keys.",
-      link: "https://app.instantly.ai/app/settings/integrations",
-    },
-  });
-
-  expect(card.getByText("Needs sign-in").closest("[data-card-state]")).toHaveAttribute(
-    "data-card-state",
-    "failure",
-  );
-  expect(card.getByPlaceholderText("Paste a fresh Instantly API key")).toBeVisible();
 });

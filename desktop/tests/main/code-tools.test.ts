@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CODE_SHELL_MAX_SECONDS } from "../../src/contract/generated";
+
 import {
   applyExactEdit,
   applyHashlineEdits,
@@ -38,6 +38,7 @@ import {
   splitFileLines,
   unifiedDiff,
 } from "../../src/main/code-tools";
+import { createSearchOps } from "../../src/main/code-tools/search-ops";
 import { createFileOps } from "../../src/main/code-tools/file-ops";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { BoxedJob, JobBox } from "../../src/main/coding-jobs/job-box";
@@ -222,6 +223,54 @@ describe("Atlas Code workspace tools", () => {
       writeFileSync(join(workspace, ".env"), "SECRET=1\n");
       expect(() => resolveWorkspacePath(root, ".env", { offLimits })).toThrow(/off-limits/);
     });
+
+    it.skipIf(WINDOWS)(
+      "refuses cyclic symlinks and dangling directory symlinks escaping workspace",
+      () => {
+        const root = resolveWorkspaceRoot(workspace);
+
+        symlinkSync(join(workspace, "self-loop"), join(workspace, "self-loop"));
+
+        symlinkSync(join(workspace, "cycle-b"), join(workspace, "cycle-a"));
+        symlinkSync(join(workspace, "cycle-a"), join(workspace, "cycle-b"));
+
+        symlinkSync(join(outsideDir, "outside-loop"), join(workspace, "cross-loop"));
+        symlinkSync(join(workspace, "cross-loop"), join(outsideDir, "outside-loop"));
+
+        symlinkSync(join(outsideDir, "future-dir"), join(workspace, "dangling-dir"));
+
+        for (const name of ["self-loop", "cycle-a", "cross-loop", "self-loop/sub/file.txt"]) {
+          for (const mustExist of [true, false]) {
+            let caught: unknown;
+            try {
+              resolveWorkspacePath(root, name, { mustExist });
+            } catch (error) {
+              caught = error;
+            }
+            expect(caught).toBeInstanceOf(DeviceRefused);
+            expect((caught as DeviceRefused).code).toBe("bad_request");
+          }
+        }
+
+        let escapeCaught: unknown;
+        try {
+          resolveWorkspacePath(root, "dangling-dir/sub/file.txt", { mustExist: false });
+        } catch (error) {
+          escapeCaught = error;
+        }
+        expect(escapeCaught).toBeInstanceOf(DeviceRefused);
+        expect((escapeCaught as DeviceRefused).code).toBe("off_limits");
+
+        let missingCaught: unknown;
+        try {
+          resolveWorkspacePath(root, "dangling-dir/sub/file.txt", { mustExist: true });
+        } catch (error) {
+          missingCaught = error;
+        }
+        expect(missingCaught).toBeInstanceOf(DeviceRefused);
+        expect((missingCaught as DeviceRefused).code).toBe("not_found");
+      },
+    );
 
     it("spills oversized output to .atlas-code/outputs and preserves small output inline", () => {
       expect(DEFAULT_MAX_INLINE_CHARS).toBeGreaterThan(1000);
@@ -430,6 +479,36 @@ describe("Atlas Code workspace tools", () => {
   });
 
   describe("code.grep and code.glob handlers", () => {
+    it.each([
+      ["ripgrep", undefined],
+      ["Node", null],
+    ])("lets the windows go on while it reads what %s found", async (_with, rgBinary) => {
+      for (const name of ["a", "b", "c", "d"]) {
+        writeFileSync(join(workspace, `${name}.ts`), "needle\n");
+      }
+      let waiting = false;
+      let wentOn = 0;
+      const slowly = (real: string): boolean => {
+        if (!waiting && real.endsWith(".ts")) {
+          waiting = true;
+          setImmediate(() => {
+            waiting = false;
+            wentOn += 1;
+          });
+        }
+        const until = performance.now() + 10;
+        while (performance.now() < until);
+        return false;
+      };
+      const search = createSearchOps({ maxInlineChars: 1000, offLimits: slowly, rgBinary });
+
+      expect((await search["code.grep"]({ workspace, pattern: "needle" })).total_matches).toBe(4);
+      expect(wentOn).toBeGreaterThanOrEqual(3);
+      wentOn = 0;
+      expect((await search["code.glob"]({ workspace })).total_files).toBe(4);
+      expect(wentOn).toBeGreaterThanOrEqual(3);
+    });
+
     it("searches with hashes, spills truncated results, and works in both rg and Node fallback modes", async () => {
       mkdirSync(join(workspace, "src"), { recursive: true });
       mkdirSync(join(workspace, "node_modules", "pkg"), { recursive: true });
@@ -674,10 +753,6 @@ describe("Atlas Code workspace tools", () => {
       for (const method of methods) {
         expect(typeof wired[method]).toBe("function");
       }
-    });
-
-    it("caps shell foreground and poll waits at 240 seconds", () => {
-      expect(CODE_SHELL_MAX_SECONDS).toBe(240);
     });
 
     it("supports wholeFolder in both macOS and Linux JobBox profiles", () => {

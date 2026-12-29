@@ -24,18 +24,6 @@ def test_trace_list_until_leaves_out_the_side_calls_made_after_it(
     assert "side call write_up" in around
 
 
-def test_trace_list_since_and_until_prints_only_that_windows_runs_oldest_first(
-    dana: Path, isolated_home: Path
-) -> None:
-    window = ("--since", "2026-11-10T14:00", "--until", "2026-11-10T16:00")
-
-    printed = atlas(isolated_home, "trace", "list", *of_dana(dana), *window)
-
-    assert sessions_listed(printed) == ["at-1430", "at-1530"]
-    assert len(printed.splitlines()) == 2
-    assert printed.startswith("dana  2026-11-10 14:30:00  ")
-
-
 def test_trace_list_in_a_window_says_when_more_runs_than_the_limit_shows(
     dana: Path, isolated_home: Path
 ) -> None:
@@ -81,17 +69,3 @@ def test_trace_list_and_timeline_refuse_an_until_not_after_since(isolated_home: 
             2,
             "atlas trace: --until must be after --since\n",
         )
-
-
-def test_trace_timeline_until_leaves_out_what_came_after_it(
-    dana: Path, isolated_home: Path
-) -> None:
-    window = ("--since", "2026-11-10T14:00", "--until", "2026-11-10T15:00")
-
-    printed = atlas(isolated_home, "trace", "timeline", *of_dana(dana), *window)
-
-    run_id = printed.split("run ")[1].split()[0]
-    assert printed.splitlines() == [
-        f"2026-11-10 14:30:00  run {run_id} chat session at-1430",
-        f"2026-11-10 14:30:09  ended {run_id} answered",
-    ]

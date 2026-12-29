@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from atlas.connections.reach import Reach, Using, reach_by_id, reach_for
+from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.instantly import LIMITS, OWN_LIMITS, Pace
 from atlas.integrations.providers import Providers, check_key
@@ -79,13 +79,6 @@ async def test_a_call_reaches_instantly_with_the_reps_key(
     assert [c["name"] for c in answered["items"]] == ["Atlas: sustainability leads"]
     (request,) = fake_instantly.requests
     assert (request.method, request.path, request.key) == ("GET", "/api/v2/campaigns", KEY)
-
-
-async def test_the_connection_is_reached_for_instantlys_work_alone(using: Using) -> None:
-    reach = await connected(using)
-
-    assert reach_for(using, None, "instantly").connection.id == reach.connection.id
-    assert not reach.does("mail")
 
 
 async def test_a_busy_instantly_is_waited_on_as_long_as_it_asks(

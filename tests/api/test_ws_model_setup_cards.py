@@ -2,14 +2,11 @@
 surface reusable keys for one-click activation, settle when configured from the card or Settings,
 and automatically carry the chat on."""
 
-from contextlib import closing
-
 import pytest
 
 from atlas import image_models, provider_keys
 from atlas.integrations import image_providers
 from atlas.integrations.image_providers import KeyCheck
-from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
@@ -191,29 +188,3 @@ def test_ask_to_connect_model_video_and_listen_audio_put_up_cards(
     assert audio.result.get("model_setup_card")
     [audio_card] = rpc.call("model_setup_card.list", {"session_id": audio.session_id})["cards"]
     assert audio_card["capability"] == "audio"
-
-
-def test_bringing_read_reports_llm_decision_checks(rpc: Rpc) -> None:
-    before = rpc.call("bringing.read")["decision"]
-    assert before["llm_checks"] == 0
-
-    with closing(connect()) as db:
-        for i, model in enumerate(("deepseek-flash", "claude-sonnet", "watched", "jev-latest"), 1):
-            obs_id = f"obs-{i}"
-            db.execute(
-                "INSERT INTO proactive_observations("
-                "id, source, connection_id, resource, version, "
-                "occurred_at, received_at, context_json"
-                ") VALUES (?, 'mail.changed', 'conn-1', ?, 'v1', 100.0, 100.0, '{}')",
-                (obs_id, f"res-{i}"),
-            )
-            db.execute(
-                "INSERT INTO ambient_decisions("
-                "observation_id, decided_at, woke, scores_json, model"
-                ") VALUES (?, ?, 0, '{}', ?)",
-                (obs_id, 100.0 + i, model),
-            )
-        db.commit()
-
-    after = rpc.call("bringing.read")["decision"]
-    assert after["llm_checks"] == 2

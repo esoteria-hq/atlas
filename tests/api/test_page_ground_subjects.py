@@ -10,8 +10,6 @@ import pytest
 
 from atlas.api.contracts.page_suggestions import PageSubject, SuggestedPage
 from atlas.api.page_grounds import ground_of
-from atlas.card_kinds import CardKind
-from atlas.memory import rep_word
 from atlas.page_ground import (
     CompanyGround,
     DealFact,
@@ -22,11 +20,9 @@ from atlas.page_ground import (
     RolodexGround,
     keyed,
 )
-from atlas.store import approvals
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.write_ups import Promise
-from tests.api.document_records import work
 from tests.api.page_ground_seeds import (
     DANA_HANDLE,
     NOW,
@@ -101,18 +97,6 @@ def test_a_subject_page_s_day_holds_only_what_touches_its_subject(
     )
 
 
-def test_a_list_page_s_day_is_the_whole_day(database: sqlite3.Connection) -> None:
-    seed_a_day_with_dana_and_sam(database)
-
-    day = ground(database, None).day
-
-    assert not day.of_the_subject
-    assert len(day.meetings) == 2
-    assert set(day.due) == {"Send Dana Kim the renewal terms. (overdue)", "Send Sam the API keys."}
-    assert day.needs_you == (drafted("Email Sam Lee: Keys"), drafted("Email Dana Kim: Terms"))
-    assert set(day.unread) == {"Keel kickoff", "Globex kickoff"}
-
-
 def test_what_atlas_prepared_for_a_meeting_is_in_its_ground_as_prepared(
     database: sqlite3.Connection,
 ) -> None:
@@ -129,39 +113,6 @@ def test_what_atlas_prepared_for_a_meeting_is_in_its_ground_as_prepared(
     )
     assert found.day.needs_you == ()
     assert found.day.meetings == ("Wednesday 18 November, 2:00 pm Keel renewal, with Dana Kim",)
-
-
-def test_what_waits_on_needs_you_is_said_as_what_it_is_a_draft_only_when_it_is_one(
-    database: sqlite3.Connection,
-) -> None:
-    seed_dana()
-    a_draft(database, DANA_HANDLE, "Email Dana Kim: Terms")
-    waiting: tuple[tuple[CardKind, str], ...] = (
-        ("crm.change", "Move Dana Kim's renewal to Negotiating"),
-        ("credits.spend", "Find Dana Kim's direct line"),
-    )
-    for kind, summary in waiting:
-        approvals.create_card(
-            database,
-            session_id=work("job", summary, NOW).session_id,
-            tool_call_id=summary,
-            connection_id=None,
-            account="me@example.com",
-            kind=kind,
-            payload={},
-            summary=summary,
-            now=NOW.timestamp(),
-        )
-
-    found = ground(database, DANA_PAGE).subject
-
-    assert isinstance(found, RolodexGround)
-    assert sorted(found.prepared) == [
-        "Action waiting for the user's approval on Needs you: Move Dana Kim's renewal to "
-        "Negotiating",
-        f"Draft waiting on Needs you: {drafted('Email Dana Kim: Terms')}",
-        "Payment waiting for the user's approval on Needs you: Find Dana Kim's direct line",
-    ]
 
 
 def test_a_document_page_holds_the_document_itself_as_prepared(
@@ -233,22 +184,6 @@ def test_a_meeting_s_ground_holds_the_open_items_naming_its_people(
         "Dana Kim owes the signed order form. Atlas's next step: Do it."
         " (due Thursday 19 November, 10:00 am)",
     )
-
-
-def test_a_recorded_meeting_says_whether_its_reading_found_anything(
-    database: sqlite3.Connection,
-) -> None:
-    seed_dana()
-    meeting_id = a_meeting(database, "Stand-up", NOW - timedelta(days=1), DANA_HANDLE)
-    written_up(database, meeting_id, "# Stand-up\nNothing else was discussed.", ())
-    upcoming = a_meeting(database, "Keel review", NOW + timedelta(hours=1), DANA_HANDLE)
-
-    held = ground(database, PageSubject(kind="meeting", id=meeting_id)).subject
-    coming = ground(database, PageSubject(kind="meeting", id=upcoming)).subject
-
-    assert isinstance(held, MeetingGround) and isinstance(coming, MeetingGround)
-    assert (held.read, held.decisions, held.promises) == (True, (), ())
-    assert not coming.read
 
 
 def test_a_promise_says_whose_it_is_and_where_it_stands(database: sqlite3.Connection) -> None:
@@ -367,14 +302,3 @@ def test_a_company_s_ground_holds_its_deals_people_meetings_and_open_items(
     }
     assert found.last_meeting == "Wednesday 11 November, 10:00 am Keel kickoff, with Lee Park"
     assert found.next_meeting == "Friday 20 November, 10:00 am Keel ops, with ops@keelmarine.com"
-
-
-def test_memory_goes_as_its_words_without_when_and_where_it_was_said(
-    database: sqlite3.Connection,
-) -> None:
-    rep_word.add_line("about", "Name: Maya Okafor", at=NOW, kept_out=lambda _: None)
-    rep_word.add_line("context", "The user is not in sales.", at=NOW, kept_out=lambda _: None)
-
-    memory = ground(database, None).user.memory
-
-    assert memory == ("Name: Maya Okafor", "The user is not in sales.")

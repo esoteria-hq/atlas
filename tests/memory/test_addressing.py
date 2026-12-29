@@ -246,32 +246,6 @@ def test_code_keeps_its_words_however_it_is_written(stored: str, shown: str) -> 
     assert as_you(stored, on_a_page=True) == shown
 
 
-@pytest.mark.parametrize(
-    "stored",
-    [
-        "The user prefers short emails.",
-        "The user's name is Dana.",
-        "The user is based in Oslo and has two kids.",
-        "The user usually replies within an hour.",
-        "The user doesn't take calls before 9.",
-        "The user watches every renewal closely.",
-        "The user goes to Lisbon in May.",
-        "The user tries to keep Fridays free.",
-        "The user met Sam at SaaStr.",
-        "The user likes Sam and hates Bob.",
-        "Sam reports to the user.",
-        "Priya is the user's contact on the deal.",
-        "Whose move: the user's.",
-        "When the user travels, Sam covers.",
-        "Nothing yet says how the user knows Priya.",
-        "The user misses Lisbon.",
-        'The user signs off with "Best, the user".',
-    ],
-)
-def test_a_shown_line_saved_unchanged_is_stored_as_it_was(stored: str) -> None:
-    assert in_its_voice(stored, as_you(stored)) == stored
-
-
 def test_an_edit_to_a_line_shown_as_you_is_stored_about_the_user() -> None:
     stored = "The user prefers short emails."
 

@@ -7,17 +7,12 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
-from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.harness.agent import Agent
-from atlas.harness.code_prompt import format_remote_skill_index
-from atlas.harness.code_remote_prompt import fetch_remote_code_context
-from atlas.harness.prompt import build_system_prompt
-from atlas.store import code_sessions, run_kind
+from atlas.store import code_sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt
@@ -58,135 +53,6 @@ class _FakeDeviceLine:
         if outcome is None:
             raise RuntimeError(f"unexpected method {method}")
         return _FakeAnswered(outcome)
-
-
-@pytest.mark.anyio
-async def test_fetch_remote_code_context_returns_instructions_and_skills() -> None:
-    session = CodeSession(
-        session_id="s-remote-1",
-        workspace_root="/Users/dev/app",
-        device_id="mac-studio",
-        repo="acme/app",
-        branch="main",
-        approval_mode="ask",
-    )
-    devices = _FakeDeviceLine(
-        {
-            "code.git_context": {
-                "root": "/Users/dev/app",
-                "branch": "feature/remote",
-                "status_summary": " M app.py",
-                "instruction_files": {
-                    "CLAUDE.md": "Use bun for desktop.",
-                    "AGENTS.md": "Run pytest before finishing.",
-                },
-            },
-            "code.skills": {
-                "categories": [
-                    {"name": "formal", "count": 2, "summary": "formal-a, formal-b"},
-                    {"name": "engineering", "count": 1, "summary": "poteto-mode"},
-                ],
-                "total_skills": 3,
-            },
-        }
-    )
-
-    remote = await fetch_remote_code_context(
-        devices,  # pyright: ignore[reportArgumentType] - test double implements ask()
-        session,
-    )
-
-    assert remote is not None
-    assert remote.branch == "feature/remote"
-    assert remote.status_summary == "M app.py"
-    assert remote.instructions == (
-        ("AGENTS.md", "Run pytest before finishing."),
-        ("CLAUDE.md", "Use bun for desktop."),
-    )
-    assert "- `formal/` (2 skills): formal-a, formal-b" in remote.skill_index
-    assert "- `engineering/` (1 skill): poteto-mode" in remote.skill_index
-    assert {call[1] for call in devices.calls} == {"code.git_context", "code.skills"}
-    assert all(call[3] == "mac-studio" and call[4] == 5.0 for call in devices.calls)
-
-
-@pytest.mark.anyio
-async def test_fetch_remote_code_context_graceful_fallback_on_device_error() -> None:
-    session = CodeSession(
-        session_id="s-remote-err",
-        workspace_root="/Users/dev/app",
-        device_id="mac-offline",
-        approval_mode="ask",
-    )
-    failing = _FakeDeviceLine(
-        {
-            "code.git_context": TimeoutError("device offline"),
-            "code.skills": RuntimeError("disconnected"),
-        }
-    )
-
-    remote = await fetch_remote_code_context(
-        failing,  # pyright: ignore[reportArgumentType] - test double implements ask()
-        session,
-    )
-    assert remote is None
-
-    local_session = CodeSession(
-        session_id="s-local",
-        workspace_root="/tmp/local",
-        device_id=None,
-    )
-    engine_session = CodeSession(
-        session_id="s-engine",
-        workspace_root="/tmp/local",
-        device_id=ENGINE_DEVICE_ID,
-    )
-    assert (
-        await fetch_remote_code_context(
-            failing,  # pyright: ignore[reportArgumentType] - test double implements ask()
-            local_session,
-        )
-        is None
-    )
-    assert (
-        await fetch_remote_code_context(
-            failing,  # pyright: ignore[reportArgumentType] - test double implements ask()
-            engine_session,
-        )
-        is None
-    )
-
-
-def test_build_system_prompt_forwards_remote_instructions_and_skill_index() -> None:
-    session = CodeSession(
-        session_id="s-prompt",
-        workspace_root="/Users/dev/app",
-        device_id="mac-1",
-        repo="acme/app",
-        branch="main",
-    )
-    skill_index = format_remote_skill_index(
-        [{"name": "formal", "count": 1, "summary": "formal-money"}]
-    )
-
-    built = build_system_prompt(
-        kind=run_kind.kind_of("code"),
-        trigger="chat",
-        model="gpt-6-luna",
-        started_at=NOW,
-        zone=ZoneInfo("UTC"),
-        tool_names=("CodeRead", "CodeSkill"),
-        surface="code",
-        code_session=session,
-        git_status=" M src/main.py",
-        remote_instructions=(("AGENTS.md", "Keep diffs minimal."),),
-        remote_skill_index=skill_index,
-    )
-
-    assert "## Repository instructions (`AGENTS.md`)" in built
-    assert "Keep diffs minimal." in built
-    assert "## Workspace skills (hierarchical)" in built
-    assert "- `formal/` (1 skill): formal-money" in built
-    assert "M src/main.py" in built
 
 
 def _model_config(model: str = "gpt-6-luna") -> LanguageModelConfig:

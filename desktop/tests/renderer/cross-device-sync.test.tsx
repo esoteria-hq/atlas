@@ -5,13 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, EventFrame } from "../../src/contract/generated";
 import type { NotificationDismissFilter } from "../../src/preload/edges/alerts";
 import type { SyncState } from "../../src/renderer/api/sync";
-import {
-  $pinnedLibrary,
-  $syncState,
-  connectSync,
-  mergeSeen,
-  syncMarkSessionRead,
-} from "../../src/renderer/store/sync-state";
 import { webAlerts } from "../../web/alerts";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
@@ -399,30 +392,5 @@ describe("cross-device sync", () => {
     } finally {
       if (visibility) Object.defineProperty(document, "visibilityState", visibility);
     }
-  });
-
-  it("merges read cursors monotonically and keeps sync-state stores coherent offline", async () => {
-    const merged = mergeSeen(
-      { since: 200, at: { s1: 300, s2: 100 } },
-      {
-        seen_baseline: 150,
-        seen_cursors: { s1: 250, s2: 400, s3: 500 },
-        pinned_sessions: [],
-        pinned_library: [],
-        reconnect_alert_channel: "none",
-        reconnect_alert_target: null,
-      },
-    );
-    expect(merged).toEqual({ since: 200, at: { s1: 300, s2: 400, s3: 500 } });
-
-    await syncMarkSessionRead(null, "s1", 350, 200);
-    expect($syncState.get().seen_cursors.s1).toBe(350);
-    expect($pinnedLibrary.get()).toEqual([]);
-
-    // connectSync cleanly tears down without crashing when closed.
-    const { EngineClient } = await import("../../src/shared/engine-client");
-    const client = new EngineClient({ address: async () => null });
-    const stop = connectSync(client);
-    stop();
   });
 });

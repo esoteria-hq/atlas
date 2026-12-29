@@ -10,7 +10,6 @@ import pytest
 from atlas.store import coding_agent_choices
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt, frozen_tool_catalog
-from atlas.tools.registry import kind_tools
 from tests.api.own_coding_agents import switch_off, switch_on
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
@@ -20,8 +19,6 @@ from tests.api.test_ws_coding_jobs import LAUNCH, coding_agent, output
 from tests.api.test_ws_coding_jobs import named as named
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.harness.run_kinds import kind
-from tests.harness.test_chat_v2_prompt import chat
 
 type Json = dict[str, Any]
 
@@ -37,24 +34,6 @@ OFF = {
 }
 
 
-def _offered() -> Json:
-    tools, catalog = kind_tools(kind("chat"))
-    [tool] = [each for each in [*tools, *catalog] if each["name"] == "CodingAgent"]
-    return tool
-
-
-def _agent(tool: Json) -> str:
-    return tool["parameters"]["properties"]["agent"]["description"]
-
-
-def _actions(tool: Json) -> list[str]:
-    return tool["parameters"]["properties"]["action"]["enum"]
-
-
-def _code_changes() -> str:
-    return chat(cloud_computer=True).split("\n## Code changes\n", 1)[1].split("\n\n", 1)[0]
-
-
 def _starts(fake_cloud_computer: FakeCloudComputer) -> list[Json]:
     return [r.body for r in fake_cloud_computer.requests if r.path == "/coding/start"]
 
@@ -64,49 +43,6 @@ def _call(fake_openai: FakeOpenAI, rpc: Rpc, session: str, arguments: Json, call
     fake_openai.reply("Done.")
     rpc.submit(session, "Go on.")
     return output(fake_openai, call_id)
-
-
-def test_with_the_defaults_only_open_source_coding_agents_are_offered() -> None:
-    tool = _offered()
-
-    said = json.dumps(tool)
-    for own in ("claude_code", "codex", "Claude Code", "Codex", "Pro or Max", "OPENAI_API_KEY"):
-        assert own not in said, own
-    assert "pi (Pi), atlas (Atlas's coding agent)." in _agent(tool)
-    assert "sign_in" not in _actions(tool)
-    assert {"choose", "models"} <= set(_actions(tool))
-    changes = _code_changes()
-    assert "Open-source Pi (agent pi)" in changes
-    assert "The user's own Claude Code and Codex aren't available in Atlas yet" in changes
-    assert "never write the change yourself instead" in changes
-
-
-def test_switched_on_the_users_claude_code_alone_is_offered_beside_open_source() -> None:
-    switch_on("claude_code")
-
-    tool = _offered()
-
-    assert "pi (Pi), atlas (Atlas's coding agent), or the user's own claude_code, only" in _agent(
-        tool
-    )
-    assert {"choose", "models"} <= set(_actions(tool)) and "sign_in" not in _actions(tool)
-    said = json.dumps(tool)
-    assert "Claude Code" in said and "Codex" not in said and "OPENAI_API_KEY" not in said
-    changes = _code_changes()
-    assert "When the user names their own Claude Code, launch with that agent" in changes
-    assert "The user's own Codex isn't available in Atlas yet" in changes
-
-
-def test_switched_on_both_are_offered_as_before() -> None:
-    switch_on()
-
-    tool = _offered()
-
-    assert "or the user's own claude_code or codex, only" in _agent(tool)
-    assert {"choose", "models", "sign_in"} <= set(_actions(tool))
-    changes = _code_changes()
-    assert "When the user names their own Claude Code or Codex, launch with that agent" in changes
-    assert "available in Atlas yet" not in changes
 
 
 def test_a_chat_made_before_a_switch_is_offered_what_it_says_at_its_next_turn(

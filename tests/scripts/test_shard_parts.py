@@ -224,3 +224,22 @@ def test_parallel_pytest_parts_own_their_temporary_directories(
         if "base: " in line
     ]
     assert len(bases) == len(set(bases)) == 2
+
+
+def test_deal_shards_pins_doc_tool_tests_and_handicaps_their_shards(tmp_path: Path) -> None:
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    doc_file = "tests/test_pdf_render.py"
+    (tmp_path / doc_file).write_text("import subprocess\n# calls pdftoppm and libreoffice\n")
+    plain_files = [f"tests/test_plain_{i}.py" for i in range(6)]
+    for rel in plain_files:
+        (tmp_path / rel).write_text("def test_ok():\n    assert 1 == 1\n")
+
+    known = {doc_file: 50.0, **{rel: 50.0 for rel in plain_files}}
+    shards, doc_shards = shard_parts.deal_shards([doc_file, *plain_files], known, 4, root=tmp_path)
+
+    assert doc_shards == {0}
+    assert sorted(name for shard in shards for name in shard) == sorted([doc_file, *plain_files])
+    assert doc_file in shards[0]
+    assert all(doc_file not in shards[i] for i in range(1, 4))
+    assert sum(known[f] for f in shards[0]) < sum(known[f] for f in shards[1])

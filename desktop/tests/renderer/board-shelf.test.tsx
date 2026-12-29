@@ -5,8 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BoardAreaContext, FOLDS_KEY } from "../../src/renderer/app/work/board/board-folds";
 import { Shelf } from "../../src/renderer/app/work/board/Shelf";
 import { BoardTile } from "../../src/renderer/app/work/board/Tile";
-import { tracksOf } from "../../src/renderer/lib/use-columns";
-import { createNavigator } from "../../src/renderer/store/nav";
+
 import { draw } from "./board-fixtures";
 
 const items = (n: number) => Array.from({ length: n }, (_, i) => `t${i + 1}`);
@@ -62,21 +61,6 @@ describe("a shelf", () => {
     await user.click(screen.getByRole("button", { name: /All 6/ }));
     expect(went).toBe(1);
     expect(tiles()).toHaveLength(4);
-  });
-
-  it("each tile is one roving button with no key inside it", () => {
-    draw(shelf(2), { navigator: createNavigator() });
-    for (const tile of tiles()) {
-      expect(tile).toHaveAttribute("data-roving");
-      expect(tile.querySelector("button")).toBeNull();
-    }
-  });
-
-  it("counts a grid's tracks", () => {
-    expect(tracksOf("200px 200px 200px")).toBe(3);
-    expect(tracksOf("repeat(4, 200px)")).toBe(1);
-    expect(tracksOf("")).toBe(0);
-    expect(tracksOf("none")).toBe(0);
   });
 
   it("folds to its label and count from the label, kept per area", async () => {

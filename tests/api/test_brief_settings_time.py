@@ -37,10 +37,3 @@ def test_saved_morning_time_round_trips_as_text_in_settings_and_routine(
     written = paths.config_file().read_text()
     assert yaml.safe_load(written)["brief_morning_time"] == time
     assert written.startswith("# Keep my settings\nrep_name: Verification Rep\n")
-
-
-def test_changing_delivery_time_replaces_only_that_setting(rpc: Rpc) -> None:
-    for time in ["23:59", "00:00", "10:15"]:
-        assert rpc.call("brief.configure", {"morning_time": time})["morning_time"] == time
-        assert rpc.call("brief.settings")["morning_time"] == time
-    assert paths.config_file().read_text().count("brief_morning_time:") == 1

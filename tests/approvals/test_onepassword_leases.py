@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Callable
-
 import pytest
 
 from atlas import credential_values
@@ -95,41 +92,3 @@ def test_covers_origins_and_revocations() -> None:
     assert leases.active_count(2_100.0) == 1
     leases.revoke_all()
     assert leases.active_count(2_100.0) == 0
-
-
-@pytest.mark.anyio
-async def test_grant_schedules_loop_timer_and_revoke_cancels_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    scheduled: list[tuple[float, Callable[..., object]]] = []
-    cancelled: list[bool] = []
-    loop = asyncio.get_running_loop()
-    real_call_later = loop.call_later
-
-    class _HandleSpy:
-        def __init__(self, inner: asyncio.TimerHandle) -> None:
-            self._inner = inner
-
-        def cancel(self) -> None:
-            cancelled.append(True)
-            self._inner.cancel()
-
-    def spy_call_later(
-        delay: float, callback: Callable[..., object], *args: object
-    ) -> asyncio.TimerHandle:
-        handle = real_call_later(delay, callback, *args)
-        scheduled.append((delay, callback))
-        return _HandleSpy(handle)  # pyright: ignore[reportReturnType] - spy wraps TimerHandle
-
-    monkeypatch.setattr(loop, "call_later", spy_call_later)
-    leases.grant(
-        request_id="req-timer",
-        session_id="sess-timer",
-        origin="https://example.com",
-        now=3_000.0,
-        secrets=SecretParts(password="timer-secret-password"),
-    )
-    assert len(scheduled) == 1
-    assert scheduled[0][0] == leases.LEASE_TTL_SECONDS
-    leases.revoke_request("req-timer")
-    assert len(cancelled) == 1

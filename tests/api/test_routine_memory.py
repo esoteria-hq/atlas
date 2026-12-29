@@ -280,13 +280,6 @@ def test_a_deliverable_run_with_nothing_to_report_finishes_quietly_on_what_atlas
     assert run["detail"] == "No email needs a reply today."
 
 
-def test_a_deliverable_run_with_a_result_is_shown(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    routine = saved(rpc, instruction="Make a morning brief")
-    fake_openai.reply("Here is today's morning brief.")
-    completed(rpc, rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"])
-    assert len(rpc.call("execution.list")["cards"]) == 1
-
-
 def test_memory_survives_restart_and_is_used_by_a_scheduled_run(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:

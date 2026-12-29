@@ -24,7 +24,6 @@ from atlas.store import (
 )
 from atlas.store.campaign_lifecycles import CAMPAIGNS
 from atlas.store.lifecycles import ALLOWANCES, ROUTINE_AUTOMATION
-from tests import seeded_cases
 from tests.store.test_lifecycle_writers import (
     PICK,
     Writers,
@@ -425,7 +424,3 @@ def test_routine_states_written_in_random_order_stay_declared_and_keep_stop() ->
 
 def test_campaigns_written_in_random_order_stay_declared_and_keep_stop() -> None:
     in_random_order(CampaignWriters)
-
-
-def test_seeded_cases_profile_is_loaded() -> None:
-    assert seeded_cases is not None

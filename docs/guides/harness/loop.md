@@ -28,8 +28,13 @@ and requested scope sees their words beside live target/form evidence.
   (`tool_batches.batches` / `tool_effects.parallel_safe`) run at the same time, bounded by
   `tool_batches.MAX_CONCURRENCY` and keeping rate-limited external provider families sequential
   within a batch, each saving its result as it finishes (`tool_batches.together`; closing the run
-  closes them all); every other call runs alone, in call order, and no call crosses it (Hermes's
-  tool batches). A stop, a restart or a pause to reconcile is looked for
+  closes them all). Only a tool that declares `InARun.side_by_side` (reading a Gmail thread) goes
+  beside others of its family, up to `MAX_CONCURRENCY` a batch, saved in call order
+  (`side_by_side`). When Gmail is busy only the earliest asks it again, the others each waiting
+  their turn, and threads are read one at a time for the next two minutes; so are those past the
+  sixteenth in a minute, a third of what Gmail allows. Every other call runs alone, in call order,
+  and no call crosses it (Hermes's tool batches). A stop, a restart or a pause to reconcile is
+  looked for
   before each batch. At the top of each turn, before its model call, the loop also looks for an
   allowance pause that marked the run mid-turn (`task_suspension.stops_at_its_turn`) and ends
   `interrupted` there; the rest of the marked reply's tool calls still run first, and a run that

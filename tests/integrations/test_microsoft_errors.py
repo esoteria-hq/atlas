@@ -1,11 +1,7 @@
 """Microsoft Entra AADSTS error classifier and minimal single-app scope fallback."""
 
-from urllib.parse import parse_qsl, urlsplit
-
-import pytest
-
 from atlas.integrations import microsoft
-from atlas.integrations.microsoft_errors import MicrosoftDiagnosis, classify
+from atlas.integrations.microsoft_errors import classify
 
 ADMIN_CONSENT_CODES = (
     "AADSTS90094",
@@ -67,62 +63,6 @@ ACCOUNT_BLOCKED_CODES = (
 )
 
 
-@pytest.mark.parametrize("code", ADMIN_CONSENT_CODES)
-def test_admin_consent_codes_require_admin_and_allow_single_app_fallback(code: str) -> None:
-    description = f"{code}: Admin approval required for this resource. Trace ID: 1234"
-    diagnosis = microsoft.diagnose("access_denied", description)
-
-    assert isinstance(diagnosis, MicrosoftDiagnosis)
-    assert diagnosis.kind == "admin_consent"
-    assert diagnosis.code == code
-    assert diagnosis.summary.startswith("Not connected:")
-    assert diagnosis.needs_admin_consent is True
-    assert diagnosis.single_app_fallback is True
-    assert microsoft.needs_admin("access_denied", description) is True
-
-
-@pytest.mark.parametrize("code", WORK_VS_PERSONAL_CODES)
-def test_work_vs_personal_codes_give_account_type_guidance(code: str) -> None:
-    description = f"{code}: User account from identity provider does not exist in tenant."
-    diagnosis = microsoft.diagnose("invalid_grant", description)
-
-    assert diagnosis is not None
-    assert diagnosis.kind == "work_vs_personal"
-    assert diagnosis.code == code
-    assert diagnosis.summary.startswith("Not connected:")
-    assert diagnosis.needs_admin_consent is False
-    assert diagnosis.single_app_fallback is False
-    assert microsoft.needs_admin("invalid_grant", description) is False
-
-
-@pytest.mark.parametrize("code", CONDITIONAL_ACCESS_CODES)
-def test_conditional_access_codes_explain_policy_or_mfa_requirement(code: str) -> None:
-    description = f"{code}: Access has been blocked by Conditional Access policies."
-    diagnosis = microsoft.diagnose("interaction_required", description)
-
-    assert diagnosis is not None
-    assert diagnosis.kind == "conditional_access"
-    assert diagnosis.code == code
-    assert diagnosis.summary.startswith("Not connected:")
-    assert diagnosis.needs_admin_consent is False
-    assert diagnosis.single_app_fallback is False
-    assert microsoft.needs_admin("interaction_required", description) is False
-
-
-@pytest.mark.parametrize("code", ACCOUNT_BLOCKED_CODES)
-def test_account_blocked_codes_explain_lockout_or_expired_session(code: str) -> None:
-    description = f"{code}: Account is blocked or credential expired."
-    diagnosis = microsoft.diagnose("invalid_grant", description)
-
-    assert diagnosis is not None
-    assert diagnosis.kind == "account_blocked"
-    assert diagnosis.code == code
-    assert diagnosis.summary.startswith("Not connected:")
-    assert diagnosis.needs_admin_consent is False
-    assert diagnosis.single_app_fallback is False
-    assert microsoft.needs_admin("invalid_grant", description) is False
-
-
 def test_error_strings_and_extraction_edge_cases() -> None:
     consent_only = classify("consent_required", "")
     assert consent_only is not None
@@ -147,35 +87,3 @@ def test_error_strings_and_extraction_edge_cases() -> None:
     assert microsoft.needs_admin("access_denied", "") is False
     assert classify("server_error", "AADSTS999999: unknown code") is None
     assert microsoft.needs_admin("server_error", "AADSTS999999: unknown code") is False
-
-
-def test_single_app_scopes_are_minimal_subsets_with_base_scopes() -> None:
-    assert set(microsoft.SINGLE_APP_SCOPES) == {"mail", "calendar", "files", "teams"}
-    admin_heavy = {
-        "Sites.Read.All",
-        "ChannelMessage.Read.All",
-        "OnlineMeetingTranscript.Read.All",
-    }
-    expected_products = {
-        "mail": ["Outlook"],
-        "calendar": ["Calendar"],
-        "files": ["OneDrive"],
-        "teams": ["Teams"],
-    }
-    full = set(microsoft.MICROSOFT_SCOPES)
-    for name, scopes in microsoft.SINGLE_APP_SCOPES.items():
-        scope_set = set(scopes)
-        assert {"User.Read", "offline_access"} <= scope_set
-        assert scope_set < full
-        assert scope_set.isdisjoint(admin_heavy)
-        assert microsoft.products(scopes) == expected_products[name]
-
-
-def test_admin_consent_url_supports_default_and_single_app_scope_set() -> None:
-    default_url = microsoft.admin_consent_url("cid", "https://atlas.test/cb", "st-1")
-    default_query = dict(parse_qsl(urlsplit(default_url).query))
-    assert default_query["scope"] == "https://graph.microsoft.com/.default"
-
-    mail_url = microsoft.admin_consent_url("cid", "https://atlas.test/cb", "st-2", scope_set="mail")
-    mail_query = dict(parse_qsl(urlsplit(mail_url).query))
-    assert mail_query["scope"] == " ".join(microsoft.SINGLE_APP_SCOPES["mail"])

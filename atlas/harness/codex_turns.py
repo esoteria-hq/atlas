@@ -7,7 +7,7 @@ import logging
 import os
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -263,10 +263,16 @@ class _Turn:
                         break
                     self._reset_for_follow_up()
                     await self._start_turn(redirect.follow_up)
-                if not parked and not self._completed and self._connection is not None:
-                    await self._connection.ask(
-                        "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
-                    )
+                if (
+                    not parked
+                    and not self._completed
+                    and not self._broke
+                    and self._connection is not None
+                ):
+                    with suppress(OSError, CodexBroke):
+                        await self._connection.ask(
+                            "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
+                        )
         except TimeoutError:
             logger.warning("the Codex thread timed out waiting for output")
             ending = self._failed(NOT_FINISHED, "too_slow", retryable=True)
@@ -502,6 +508,7 @@ class _Turn:
                 while True:
                     message = await self._connection.next()
                     if message is None:
+                        self._broke = True
                         return False
                     match message:
                         case {"method": "item/tool/call", "id": asked}:
@@ -518,7 +525,10 @@ class _Turn:
                             return True
                         case _:
                             pass
-        except (TimeoutError, CodexBroke):
+        except TimeoutError:
+            return False
+        except (CodexBroke, OSError):
+            self._broke = True
             return False
 
     def _reset_for_follow_up(self) -> None:
@@ -770,7 +780,7 @@ class _Turn:
         if (
             retryable
             and task is not None
-            and task.trigger != "chat"
+            and not (task.trigger == "chat" and self._run.tool_context.run.users_words)
             and not self._run.tool_context.run.in_compose
             and task_progress.defer(
                 self._run.connection,

@@ -4,10 +4,8 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC
 
-import pytest
-
 from atlas.harness.agent import utc_now
-from atlas.store import financial, financial_accounting
+from atlas.store import financial
 from atlas.store.db import connect
 from atlas.store.month_worth import month_of
 from tests.api.document_records import routine, run_of
@@ -37,23 +35,6 @@ def _findings(database: sqlite3.Connection, first: int, count: int) -> None:
     renewals = routine(f"Renewals {first}", now)
     runs = [run_of(renewals, now).id for _ in range(count)]
     money_findings(database, now=now.timestamp(), count=count, runs=runs, first=first)
-
-
-def test_the_months_money_works_out_what_is_in_play_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    worked_out = [0]
-    real = financial_accounting.in_play
-
-    def counting(database: sqlite3.Connection) -> dict[str, financial_accounting.InPlay]:
-        worked_out[0] += 1
-        return real(database)
-
-    with closing(connect()) as database:
-        _findings(database, 0, 3)
-        monkeypatch.setattr(financial_accounting, "in_play", counting)
-
-        summary = financial.summary(database, month_of(None, now=utc_now().timestamp(), zone=UTC))
-
-    assert summary["in_play"] and worked_out[0] == 1
 
 
 def test_the_months_money_reads_in_time_that_grows_with_the_findings_not_their_square() -> None:

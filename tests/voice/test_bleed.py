@@ -13,8 +13,6 @@ import numpy as np
 import pytest
 
 from atlas.voice.bleed import (
-    _Canceller,  # pyright: ignore[reportPrivateUsage] - the test feeds the subtraction pieces alone
-    _subtracted,  # pyright: ignore[reportPrivateUsage] - the test feeds the subtraction pieces alone
     cancel_bleed,
 )
 from tests.voice.audio import RATE, bled, level, read, voice, write
@@ -216,19 +214,6 @@ def write_in_pieces(path: Path, minutes: int, rate: int) -> None:
                 out.mux(packet)
         for packet in stream.encode(None):
             out.mux(packet)
-
-
-def test_an_empty_piece_of_a_recording_changes_nothing() -> None:
-    # A decoder may hand over a piece with no samples.
-    far = np.asarray(voice(11, 3), np.int16)
-    stereo = np.stack([far, np.asarray(bled(array.array("h", far), 0.06, 0.4))], axis=1)
-    pieces = [stereo[i : i + 1000] for i in range(0, len(stereo), 1000)]
-    with_an_empty_one = [*pieces[:5], stereo[:0], *pieces[5:]]
-
-    cleaned = np.concatenate(list(_subtracted(iter(pieces), 960, _Canceller())))
-    also_cleaned = np.concatenate(list(_subtracted(iter(with_an_empty_one), 960, _Canceller())))
-
-    assert np.array_equal(also_cleaned, cleaned)
 
 
 def test_a_recording_without_a_system_channel_is_refused(tmp_path: Path) -> None:

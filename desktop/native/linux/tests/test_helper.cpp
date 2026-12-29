@@ -132,6 +132,36 @@ void test_canvas_and_jpeg() {
   check(!atlas::base64_encode(jpg).empty(), "base64 encodes jpeg");
 }
 
+void test_request_budget() {
+  using namespace std::chrono;
+  auto before = steady_clock::now();
+  atlas::RequestBudget def;
+  auto after = steady_clock::now();
+  check(def.cancelled != nullptr, "default RequestBudget initializes cancelled flag");
+  check(def.started >= before && def.started <= after,
+        "default RequestBudget initializes started to now");
+  check(def.expired(), "default RequestBudget reports expired without crashing");
+  check(def.remaining_ms() == 0, "default RequestBudget reports zero remaining_ms");
+
+  atlas::RequestBudget nulled;
+  nulled.deadline = steady_clock::now() + milliseconds(500);
+  nulled.cancelled.reset();
+  check(!nulled.expired() && nulled.remaining_ms() > 0,
+        "RequestBudget tolerates null cancelled pointer");
+
+  auto timed = atlas::RequestBudget::for_duration(milliseconds(500));
+  check(timed.cancelled != nullptr && !timed.expired() && timed.remaining_ms() > 0 &&
+            timed.deadline - timed.started == milliseconds(500),
+        "RequestBudget::for_duration sets started, deadline, and cancel flag");
+  timed.cancelled->store(true, std::memory_order_release);
+  check(timed.expired() && timed.remaining_ms() == 0,
+        "RequestBudget::for_duration honors cancellation");
+
+  auto with_null = atlas::RequestBudget::for_duration(milliseconds(500), nullptr);
+  check(with_null.cancelled != nullptr && !with_null.expired(),
+        "RequestBudget::for_duration replaces null cancel flag");
+}
+
 void test_pid_worker_timeouts() {
   using namespace std::chrono;
   // Use fast 200ms budget + 50ms grace in unit test so tests stay quick.
@@ -219,6 +249,7 @@ int main() {
   test_json();
   test_keys();
   test_canvas_and_jpeg();
+  test_request_budget();
   test_pid_worker_timeouts();
   test_exposed_atlas_rects();
   std::cout << "All " << g_passed << " Linux helper unit tests passed.\n";

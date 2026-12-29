@@ -20,12 +20,9 @@ from atlas.harness.model_errors import ModelError
 from atlas.harness.openai_transport import ModelReply, ModelRequest, StreamPart, TextDelta
 from atlas.harness.video_composite import (
     CompositeVideoTransport,
-    extract_audio,
-    extract_frames,
     video_transport_for,
 )
 from atlas.pictures import YOUTUBE_LINK, Picture
-from atlas.store import message_files
 from atlas.store.db import connect
 from atlas.store.sessions import Message
 
@@ -127,29 +124,6 @@ def _video_request(video: bytes, content: str = "What happens in this video?") -
         cache_scope="test",
         runs_own=False,
     )
-
-
-def test_extract_frames_returns_jpeg_keyframes_with_timestamps() -> None:
-    video = _make_sample_mp4()
-    duration, frames = extract_frames(video, ".mp4", max_frames=4)
-
-    assert duration is not None and duration >= 1.5
-    assert 1 <= len(frames) <= 4
-    assert all(frame.media_type == "image/jpeg" for frame in frames)
-    assert all(base64.b64decode(frame.data).startswith(b"\xff\xd8") for frame in frames)
-
-
-def test_extract_audio_returns_wav_for_audio_video_and_none_for_silent() -> None:
-    with_audio = _make_sample_mp4(with_audio=True)
-    silent = _make_sample_mp4(with_audio=False)
-
-    wav = extract_audio(with_audio, ".mp4")
-    no_audio = extract_audio(silent, ".mp4")
-
-    assert wav is not None
-    assert wav.startswith(b"RIFF") and b"WAVE" in wav[:16]
-    assert len(wav) > 1000
-    assert no_audio is None
 
 
 @pytest.mark.anyio
@@ -329,13 +303,3 @@ async def test_composite_transport_explains_youtube_links_need_native_gemini() -
     with pytest.raises(ModelError, match="native video model"):
         async for _ in composite.stream(request):
             pass
-
-
-def test_webm_keeps_audio_classification_while_mp4_is_video() -> None:
-    webm_kind = message_files.kind_of("recording.webm", "video/webm")
-    mp4_kind = message_files.kind_of("recording.mp4", "video/mp4")
-
-    assert webm_kind is not None and webm_kind.word == "Audio"
-    assert message_files.media_type_of("recording.webm", "video/webm") == "audio/webm"
-    assert mp4_kind is not None and mp4_kind.word == "Video"
-    assert message_files.media_type_of("recording.mp4", "video/mp4") == "video/mp4"

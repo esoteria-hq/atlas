@@ -307,8 +307,7 @@ Json CommandDispatcher::handle_screen_hit_test(const Json& req) {
   // Best-effort AT-SPI2 element lookup at global (x, y).
   std::string bus_prop = x11_.read_atspi_bus_property();
   if (atspi_.probe(bus_prop)) {
-    RequestBudget budget;
-    budget.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+    auto budget = RequestBudget::for_duration(std::chrono::milliseconds(1500));
     CanvasTransform transform =
         CanvasTransform::for_window(hit_win->bounds.width, hit_win->bounds.height);
     auto walk = atspi_.walk_window(hit_app->pid, hit_win->bounds, hit_win->title, transform, false,

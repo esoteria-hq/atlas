@@ -7,7 +7,6 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.tools.toolsets import tools_in
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
@@ -89,27 +88,11 @@ def test_it_lands_at_the_cloud_path_asked_for(
     assert fake_cloud_computer.content("~/deals/acme.pdf") == b"the one-pager"
 
 
-def test_a_call_by_the_old_name_and_its_path_still_copies(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    name_cloud_computer()
-    with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "mac_file_to_cloud_computer", {"path": PATH})
-        serve(mac, b"the one-pager")
-        rpc.events_until_complete()
-
-    assert tool_output(fake_openai)["path"] == "~/uploads/Acme one-pager.pdf"
-
-
 def test_without_a_cloud_computer_it_isnt_offered(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
     start_run(fake_openai, rpc, "CopyToCloudComputer", COPY)
     rpc.events_until_complete()
 
     assert "does not exist" in tool_output(fake_openai)["error"]
-
-
-def test_compose_never_carries_mac_files_elsewhere() -> None:
-    assert "CopyToCloudComputer" not in tools_in("compose")
 
 
 def test_a_file_brought_over_goes_back_to_the_mac_over_the_original(

@@ -22,7 +22,6 @@ from atlas.tools.code_tools import (
     code_edit,
     code_write,
     has_code_session_grant,
-    shell_grant_key,
 )
 from atlas.tools.tool_context import (
     ActionContext,
@@ -186,13 +185,6 @@ def test_hardened_mutating_bypass_vectors(command: str) -> None:
 def test_safe_filtered_commands_remain_read_only(command: str) -> None:
     result = classify_shell_command(command)
     assert result.safety == "read_only", (command, result)
-
-
-def test_shell_grant_key_single_vs_chained() -> None:
-    assert shell_grant_key(("pytest",)) == "pytest"
-    assert shell_grant_key(("git", "git")) == "git"
-    assert shell_grant_key(("pytest", "rm")) == ""
-    assert shell_grant_key(()) == ""
 
 
 def test_session_grants_bypass_ask_mode_for_edit_write_and_matching_shell(

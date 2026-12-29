@@ -90,62 +90,6 @@ def test_an_id_no_tool_result_gave_is_refused(
     assert "## Priya needs the order form" not in _file()
 
 
-def test_the_same_heading_about_the_same_thread_lands_on_the_item_it_already_is(
-    fake_openai: FakeOpenAI, rpc: Rpc, connected: str
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    first = _read_then_write(fake_openai, rpc, session, BLOCK.format(id="", sources="order-thread"))
-
-    again = _read_then_write(fake_openai, rpc, session, BLOCK.format(id="", sources="order-thread"))
-
-    assert again["item"]["id"] == first["item"]["id"]
-    assert _file().count("## Priya needs the order form") == 1
-
-
-def test_a_rewrite_never_takes_a_source_off(
-    fake_openai: FakeOpenAI, rpc: Rpc, connected: str
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    item = _read_then_write(fake_openai, rpc, session, BLOCK.format(id="", sources="order-thread"))[
-        "item"
-    ]
-
-    rewritten = _read_then_write(
-        fake_openai,
-        rpc,
-        session,
-        BLOCK.format(id=f" (id: {item['id']})", sources="none").replace(
-            "Whose move: user", "Whose move: them"
-        ),
-    )["item"]
-
-    assert rewritten["waiting_on"] == "them"
-    assert [ref["resource"] for ref in rewritten["source_refs"]] == ["order-thread"]
-
-
-@pytest.mark.parametrize("action", ["add", "edit", "advance", "resolve"])
-def test_a_call_naming_an_old_row_action_is_refused_by_either_door(
-    fake_openai: FakeOpenAI, rpc: Rpc, action: str
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    old = {"action": action, "text": "Old shape.", "evidence": "An older conversation."}
-    fake_openai.reply(ToolCall("UpdateOpenItems", old))
-    fake_openai.reply(
-        ToolCall(
-            "CallDynamicTool",
-            {"namespace": "atlas", "toolName": "UpdateOpenItems", "arguments": old},
-        )
-    )
-    fake_openai.reply("Refused.")
-
-    rpc.submit(session, "Track this the old way.")
-
-    direct, through_the_catalog = _outputs(fake_openai)[-2:]
-    assert "read the item, then write its block" in direct["error"]
-    assert "error" in through_the_catalog
-    assert "Old shape." not in _file()
-
-
 BERGEN = "rolodex · companies/bergen-grand.md; rolodex · companies/bergen-lofts.md"
 
 

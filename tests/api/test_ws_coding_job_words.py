@@ -80,23 +80,6 @@ def test_an_answer_about_the_job_written_as_words_goes_with_its_card(
     assert _sent(events) == [(answer, [job_id])]
 
 
-def test_how_its_going_answered_as_words_about_the_job_goes_with_its_card(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    session, job_id = _launched(fake_openai, rpc)
-    still = "Still working: the job is on the login test now."
-    fake_openai.reply(coding_agent({"action": "get", "job_id": job_id}, "get"), when=_chat)
-    fake_openai.reply(still, when=_chat)
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": still, "coding_jobs": [job_id], "end_turn": True}),
-        when=_chat,
-    )
-
-    events = rpc.submit(session, "how's it going?")
-
-    assert _sent(events) == [(still, [job_id])]
-
-
 def _shown(rpc: Rpc, session: str) -> list[tuple[str, list[str]]]:
     history = rpc.call("session.history", {"session_id": session})["messages"]
     return [

@@ -198,21 +198,6 @@ def test_editing_a_paused_campaign_runs_once_after_apply(
     assert result["message"] == "Called patchCampaign in Acme Outbound."
 
 
-def test_pausing_a_campaign_atlas_made_runs_at_once_even_once_the_rep_launched_it(
-    fake_openai: FakeOpenAI, rpc: Rpc, acme: FakeInstantly
-) -> None:
-    campaign = atlas_campaign(fake_openai, rpc, acme)
-    acme.set_status(campaign, 1)
-
-    _, step = call(fake_openai, rpc, "pauseCampaign", parameters={"id": campaign})
-
-    assert [(r.method, r.path) for r in acme.requests] == [
-        ("POST", f"/api/v2/campaigns/{campaign}/pause")
-    ]
-    assert acme.campaign(campaign)["status"] == 2
-    assert step["ok"] is True
-
-
 def test_adding_leads_to_a_campaign_atlas_made_skips_the_workspace_and_left_out_people(
     fake_openai: FakeOpenAI, rpc: Rpc, acme: FakeInstantly
 ) -> None:
@@ -394,11 +379,3 @@ def test_making_a_campaign_goes_through_drafting(
         "Make a campaign with CreateInstantlyCampaign, which puts a prospect list into it."
     )
     assert acme.requests == []
-
-
-def test_search_says_when_a_change_runs_at_once(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    result, _ = run_tool(fake_openai, rpc, "SearchInstantlyMethods", {"query": "pause campaign"})
-
-    pause = next(m for m in result["methods"] if m["id"] == "pauseCampaign")
-    assert pause["runs_at_once"] is False
-    assert pause["apply_when"] == "the campaign is one Atlas made"

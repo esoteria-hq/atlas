@@ -33,7 +33,8 @@ type CaptureMessage =
 
 interface VoiceCallConnectionOptions {
   callId: string;
-  sessionId: string;
+  sessionId?: string | null | undefined;
+  resolveSessionId?: (() => Promise<string | null>) | undefined;
   voice?: string | null | undefined;
   speed?: number | null | undefined;
   language?: string | null | undefined;
@@ -59,6 +60,7 @@ export interface VoiceCallSettingsPatch {
 
 export interface VoiceCallConnection {
   readonly callId: string;
+  readonly sessionId: string;
   setMuted(muted: boolean): void;
   updateSettings(patch: VoiceCallSettingsPatch): void;
   sendText(text: string, asSpoken?: boolean): void;
@@ -69,8 +71,10 @@ export interface VoiceCallConnection {
 const OPEN_TIMEOUT_MS = 6_000;
 const END_WAIT_TIMEOUT_MS = 500;
 const PLAYBACK_LEAD_SEC = 0.012;
-const BARGE_IN_LEVEL_THRESHOLD = 0.18;
-const BARGE_IN_CONSECUTIVE_FRAMES = 2;
+const BARGE_IN_BASE_THRESHOLD = 0.26;
+const BARGE_IN_ECHO_RATIO = 0.65;
+const BARGE_IN_SUSTAINED_MS = 220;
+const BARGE_IN_GRACE_MS = 180;
 const BARGE_IN_COOLDOWN_MS = 600;
 
 const VALID_STATES: ReadonlySet<string> = new Set<VoiceCallStateKind>([
@@ -340,22 +344,23 @@ class VoiceCallMicrophone {
     private readonly source: MediaStreamAudioSourceNode,
     private readonly capture: AudioWorkletNode,
     private readonly chunker: Pcm16Chunker,
-    private readonly onFrameLevel: (level: number) => void,
+    private readonly onFrameLevel: (level: number, durationMs: number) => void,
   ) {
     this.capture.port.onmessage = ({ data }: MessageEvent<CaptureMessage>) => {
       if (data.kind !== "audio" || this.closed) return;
       if (this.muted) {
-        this.onFrameLevel(0);
+        this.onFrameLevel(0, 0);
         return;
       }
       this.chunker.push(data.pcm);
-      this.onFrameLevel(loudness(data.pcm));
+      const durationMs = (data.pcm.length / VOICE_CALL_INPUT_SAMPLE_RATE) * 1000;
+      this.onFrameLevel(loudness(data.pcm), durationMs);
     };
   }
 
   static async open(
     send: (pcm: ArrayBuffer) => void,
-    onFrameLevel: (level: number) => void,
+    onFrameLevel: (level: number, durationMs: number) => void,
     active: () => boolean,
   ): Promise<VoiceCallMicrophone> {
     const audioApi = (
@@ -395,7 +400,7 @@ class VoiceCallMicrophone {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (muted) this.onFrameLevel(0);
+    if (muted) this.onFrameLevel(0, 0);
   }
 
   close(): void {
@@ -405,7 +410,7 @@ class VoiceCallMicrophone {
     this.capture.disconnect?.();
     for (const track of this.stream.getTracks()) track.stop();
     void this.context.close();
-    this.onFrameLevel(0);
+    this.onFrameLevel(0, 0);
   }
 }
 
@@ -461,7 +466,8 @@ export async function startVoiceCallConnection(
   let closed = false;
   let started = false;
   let muted = false;
-  let loudFrames = 0;
+  let loudMs = 0;
+  let lastOutputLevel = 0;
   let lastBargeInAt = 0;
   let endWaitCancel: Cancel | undefined;
   let resolveEnded: ((ended: VoiceCallEnded | null) => void) | null = null;
@@ -469,54 +475,74 @@ export async function startVoiceCallConnection(
 
   const player = new Pcm24Player({
     sampleRate: VOICE_CALL_OUTPUT_SAMPLE_RATE,
-    onOutputLevel: (level) => onEvent({ kind: "output_level", level }),
+    onOutputLevel: (level) => {
+      lastOutputLevel = level;
+      onEvent({ kind: "output_level", level });
+    },
   });
   void player.prepare();
 
-  const rawSocket = new WebSocket(target.url, target.protocols);
-  const openingSocket = openSocket(rawSocket);
+  let socketRef: WebSocket | null = null;
 
-  const handleMicLevel = (level: number) => {
+  const handleMicLevel = (level: number, durationMs: number) => {
     onEvent({ kind: "input_level", level });
     if (closed || muted || !started || !player.isPlaying()) {
-      loudFrames = 0;
+      loudMs = 0;
       return;
     }
-    if (level >= BARGE_IN_LEVEL_THRESHOLD) {
-      loudFrames += 1;
+    const heardMs = player.heardMs();
+    if (heardMs < BARGE_IN_GRACE_MS) {
+      loudMs = 0;
+      return;
+    }
+    const threshold = Math.max(BARGE_IN_BASE_THRESHOLD, lastOutputLevel * BARGE_IN_ECHO_RATIO);
+    if (level >= threshold) {
+      loudMs += durationMs;
       const now = Date.now();
-      if (
-        loudFrames >= BARGE_IN_CONSECUTIVE_FRAMES &&
-        now - lastBargeInAt >= BARGE_IN_COOLDOWN_MS
-      ) {
+      if (loudMs >= BARGE_IN_SUSTAINED_MS && now - lastBargeInAt >= BARGE_IN_COOLDOWN_MS) {
         lastBargeInAt = now;
-        loudFrames = 0;
-        const heardMs = player.heardMs();
+        loudMs = 0;
         player.stop();
-        sendJson(rawSocket, { type: "barge_in", heard_ms: heardMs });
+        if (socketRef) sendJson(socketRef, { type: "barge_in", heard_ms: heardMs });
       }
     } else {
-      loudFrames = 0;
+      loudMs = 0;
     }
   };
 
-  const openingMic = VoiceCallMicrophone.open(
-    (pcm) => {
-      if (!closed && started && !muted && rawSocket.readyState === WebSocket.OPEN) {
-        rawSocket.send(pcm);
-      }
-    },
-    handleMicLevel,
-    () => !closed,
-  );
-
-  let socket: WebSocket;
   let mic: VoiceCallMicrophone;
   try {
-    [socket, mic] = await Promise.all([openingSocket, openingMic]);
+    mic = await VoiceCallMicrophone.open(
+      (pcm) => {
+        if (!closed && started && !muted && socketRef && socketRef.readyState === WebSocket.OPEN) {
+          socketRef.send(pcm);
+        }
+      },
+      handleMicLevel,
+      () => !closed,
+    );
   } catch (error) {
     closed = true;
-    void openingMic.then((opened) => opened.close()).catch(() => undefined);
+    player.close();
+    throw error;
+  }
+
+  const resolvedSessionId = options.sessionId ?? (await options.resolveSessionId?.()) ?? null;
+  if (!resolvedSessionId) {
+    closed = true;
+    mic.close();
+    player.close();
+    throw new Error("Could not open a chat session for voice chat.");
+  }
+
+  const rawSocket = new WebSocket(target.url, target.protocols);
+  socketRef = rawSocket;
+  let socket: WebSocket;
+  try {
+    socket = await openSocket(rawSocket);
+  } catch (error) {
+    closed = true;
+    mic.close();
     player.close();
     rawSocket.close();
     throw error;
@@ -606,7 +632,7 @@ export async function startVoiceCallConnection(
   const startFrame: VoiceCallStart = {
     type: "start",
     call_id: options.callId,
-    session_id: options.sessionId,
+    session_id: resolvedSessionId,
     ...(options.voice ? { voice: options.voice } : {}),
     ...(typeof options.speed === "number" ? { speed: options.speed } : {}),
     ...(options.language ? { language: options.language } : {}),
@@ -617,6 +643,7 @@ export async function startVoiceCallConnection(
 
   return {
     callId: options.callId,
+    sessionId: resolvedSessionId,
     setMuted(nextMuted: boolean) {
       if (closed) return;
       muted = nextMuted;

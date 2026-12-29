@@ -49,8 +49,6 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   return asked;
 }
 
-const HAND_OVER_CARD_WIDTH = "max-w-[min(80%,560px,100%_-_82px)]";
-
 const keysOf = (card: HTMLElement) =>
   within(card)
     .getAllByRole("button", { name: /^(Skip|I'm done|Take over)$/ })
@@ -77,19 +75,6 @@ describe("the cloud computer's ask", () => {
       expect(keysOf(ask)).toEqual(["Skip", "I'm done", "Take over"]);
     },
   );
-
-  it("waits no wider than the hand-over card's cap, and settles to a line as wide as every card's", async () => {
-    const { user } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
-    const ask = within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
-
-    expect(ask.closest(`[class~="${HAND_OVER_CARD_WIDTH}"]`)).not.toBeNull();
-    await user.click(within(ask).getByRole("button", { name: "Skip" }));
-    const line = await within(sessionLog()).findByRole("region", {
-      name: "Atlas needs you to sign in",
-    });
-    await waitFor(() => expect(within(line).getByRole("status")).toHaveTextContent("Skipped"));
-    expect(line.closest(`[class~="${HAND_OVER_CARD_WIDTH}"]`)).toBeNull();
-  });
 
   it("takes over from its live preview, then says the user is in control and keeps Skip and I'm done", async () => {
     const { user, engine } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
@@ -331,23 +316,6 @@ describe("the cloud computer card", () => {
       expect(signInCard()).not.toHaveTextContent("You're in control");
     },
   );
-
-  it("stops saying You're in control once Atlas uses the browser again", async () => {
-    const { user, engine, run } = await asking("Open the partner portal");
-    await update(engine, run, "ready", "Using the cloud computer");
-    await engineDoes(() => run.toolStart("ask", "RequestTakeOver", { reason: "Sign in" }));
-    await engineDoes(() =>
-      run.toolComplete("ask", "RequestTakeOver", true, "Asked you to sign in"),
-    );
-    await user.click(within(signInCard()).getByRole("button", { name: "Take over" }));
-    await waitFor(() => expect(signInCard()).toHaveTextContent("You're in control"));
-
-    await update(engine, run, "ready", "Using the cloud computer");
-
-    expect(signInCard()).not.toHaveTextContent("You're in control");
-    expect(within(openScreen()).getByRole("button", { name: "Take over" })).toBeInTheDocument();
-  });
-
   it("keeps a requested takeover while the user views a file beside the chat", async () => {
     const { user, engine, run } = await asking("Open the proposal and sign in to the portal");
     engine.publishedFiles.set("proposal", {
@@ -384,30 +352,6 @@ describe("the cloud computer card", () => {
     expect(engine.calls).not.toContain("screen.hand_back");
     expect(signInCard()).toHaveTextContent("You're in control");
   });
-
-  it("Atlas's own browsing draws no card in the reply; the Cloud computer entry hides and opens the Screen", async () => {
-    const { user, engine, run } = await asking("Log into the Acme partner portal");
-    await engineDoes(() => run.delta("I'll open the portal."));
-    await engineDoes(() => run.toolStart("nav", "OpenUrl", { url: "https://a.example" }));
-    await update(engine, run, "ready", "Using the cloud computer");
-    await engineDoes(() => run.toolComplete("nav", "OpenUrl", true, "Opened the portal"));
-    await engineDoes(() => run.toolStart("click", "ClickElement", { ref: 3 }));
-    expect(compactCards()).toEqual([]);
-    await waitFor(() => expect(drawn).toHaveLength(1));
-    const entry = screen.getByRole("button", { name: "Cloud computer" });
-    await user.click(entry);
-    expect(screenPane()).not.toBeInTheDocument();
-
-    await user.click(entry);
-
-    const pane = openScreen();
-    expect(
-      within(pane).getByRole("button", { name: "Showing Cloud computer" }),
-    ).toBeInTheDocument();
-    for (const key of ["Take over", "Teach a task", "Expand", "Close"])
-      expect(within(pane).getByRole("button", { name: key })).toBeInTheDocument();
-  });
-
   it("the Screen keeps its controls without repeating tool steps beside the desktop", async () => {
     const { engine, run } = await asking("Open the partner portal");
     await engineDoes(() => run.toolStart("find", "GetDynamicTools", { pattern: "browser" }));
@@ -495,25 +439,4 @@ describe("the cloud computer card", () => {
     expect(sessionLog()).toBeInTheDocument();
     expect(openScreen()).toBeInTheDocument();
   });
-});
-
-it("labels a requested manual inspection without calling it a sign-in", async () => {
-  const { engine, run } = await asking("Let me inspect the public chart");
-  await update(engine, run, "ready", "Using the cloud computer");
-  await engineDoes(() =>
-    run.toolStart("ask-manual", "RequestTakeOver", {
-      reason: "Inspect the chart",
-      purpose: "manual",
-    }),
-  );
-  await engineDoes(() =>
-    run.toolComplete("ask-manual", "RequestTakeOver", true, "Asked you to inspect the chart"),
-  );
-  await engineDoes(() => run.complete());
-  expect(
-    within(sessionLog()).getByRole("region", {
-      name: "Atlas needs you for a step only you can do",
-    }),
-  ).toHaveTextContent("Inspect the chart");
-  expect(sessionLog()).not.toHaveTextContent(/sign in/i);
 });

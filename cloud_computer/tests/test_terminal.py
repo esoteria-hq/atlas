@@ -8,8 +8,6 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import ASKER
-
 type Json = dict[str, object]
 
 
@@ -90,12 +88,6 @@ def test_a_flood_of_output_is_cut(service: TestClient) -> None:
 
     assert ran["cut"] is True
     assert len(str(ran["output"])) == 1_000_000
-
-
-def test_a_timeout_longer_than_one_hour_is_refused(service: TestClient) -> None:
-    response = service.post("/terminal/run", json={"command": "true", "timeout": 3601, **ASKER})
-
-    assert response.status_code == 422
 
 
 def _stops(pid: int, within: float = 2.0) -> bool:

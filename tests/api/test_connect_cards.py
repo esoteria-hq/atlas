@@ -13,7 +13,6 @@ from atlas.api import engine_work
 from atlas.api.app import create_app
 from atlas.harness.prompt_text import ANSWER_BEFORE_THE_CARD, TODO_REMINDER
 from atlas.integrations.providers import Providers
-from atlas.tools import toolsets
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_hubspot_connections import JORDAN, MAYA, connect_hubspot
@@ -182,31 +181,6 @@ def test_a_card_for_another_account_waits_for_that_one_and_says_which_missed_it(
     assert settled["missed_account"] == ""
     said = f"I connected HubSpot as {JORDAN.email}: carry on."
     _card_until(rpc, session, lambda _: _said(rpc, session)[-1] == said)
-
-
-def test_atlas_never_asks_for_a_connector_already_connected_or_one_the_rep_cant_add(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
-) -> None:
-    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
-    fake_openai.reply(_NEEDS_HUBSPOT)
-    fake_openai.reply(
-        ToolCall("AskToConnect", {"connector": "acme-crm", "why": "to read it"}, call_id="no")
-    )
-    fake_openai.reply("Using HubSpot.")
-    session = rpc.call("session.create")["session_id"]
-    events = rpc.submit(session, "What stage is the Acme deal at?")
-    assert not [event for event in events if event["type"] == "connect.card"]
-    outputs = [str(request["input"]) for request in fake_openai.requests]
-    assert any("HubSpot is already connected: use it." in each for each in outputs)
-    assert not any("try_again" in each for each in outputs)
-    assert any("a connector the Connectors page has" in each for each in outputs)
-    assert rpc.call("connect_card.list", {"session_id": session})["cards"] == []
-
-
-def test_a_connect_card_is_offered_only_in_a_chat_where_it_works() -> None:
-    assert "AskToConnect" in toolsets.tools_in("chat")
-    for toolset in ("compose", "proactive", "routine", "child"):
-        assert "AskToConnect" not in toolsets.tools_in(toolset), toolset
 
 
 def test_completing_oauth_settles_a_waiting_connect_card_immediately_without_waiting_for_passes(

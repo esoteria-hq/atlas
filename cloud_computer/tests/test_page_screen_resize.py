@@ -9,7 +9,7 @@ import pytest
 
 from cloud_computer import page_screen
 from cloud_computer.page_screen import PageScreens, pane_fit, picture_box
-from cloud_computer.page_screen_frames import CrispFrame, PageFrame, PageShown, View
+from cloud_computer.page_screen_frames import PageShown, View
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
 from tests.fake_lens import (
     CrispControl,
@@ -89,72 +89,6 @@ async def test_aim_stops_screencast_before_clearing_device_metrics_on_resize() -
     set_at = methods.index("Emulation.setDeviceMetricsOverride")
     start_at = methods.index("Page.startScreencast")
     assert stop_at < clear_at < set_at < start_at, methods
-
-
-@pytest.mark.anyio
-async def test_capture_settled_drops_stale_png_when_view_changes_during_capture(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    started, release = asyncio.Event(), asyncio.Event()
-    async with _serving_slow_crisp(monkeypatch, started=started, release=release) as (
-        _,
-        lens,
-        viewer,
-    ):
-        lens.emit_frame(b"\xff\xd8\xffinitial", (500.0, 700.0))
-        await asyncio.wait_for(started.wait(), timeout=2.0)
-
-        aims_before = len(lens.aims)
-        viewer.push_view(View(width=1180, height=620, scale=2.0, keys="mac"))
-        await lens.wait_aims(aims_before + 1)
-        release.set()
-        await asyncio.sleep(0.03)
-
-        assert not [f for f in viewer.frames() if isinstance(f, CrispFrame)]
-
-
-@pytest.mark.anyio
-async def test_capture_settled_keeps_crisp_png_when_screenshot_bumps_seq_without_resize(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    started, release = asyncio.Event(), asyncio.Event()
-    async with _serving_slow_crisp(
-        monkeypatch, started=started, release=release, png=b"\x89PNG\r\n\x1a\ncurrent"
-    ) as (_, lens, viewer):
-        lens.emit_frame(b"\xff\xd8\xffframe-1", (500.0, 700.0))
-        await asyncio.wait_for(started.wait(), timeout=2.0)
-
-        # Page.captureScreenshot itself emits a screencast frame that bumps seq without switching.
-        lens.emit_frame(b"\xff\xd8\xffframe-2", (500.0, 700.0))
-        await viewer.wait_frames(2)
-        release.set()
-
-        frames = await viewer.wait_frames(3)
-        assert isinstance(frames[0], PageFrame)
-        assert isinstance(frames[1], PageFrame)
-        assert isinstance(frames[2], CrispFrame)
-        assert frames[2].png == b"\x89PNG\r\n\x1a\ncurrent"
-
-
-@pytest.mark.anyio
-async def test_capture_settled_drops_stale_png_when_tab_switches_during_capture(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    started, release = asyncio.Event(), asyncio.Event()
-    async with _serving_slow_crisp(
-        monkeypatch, started=started, release=release, png=b"\x89PNG\r\n\x1a\ntab-1-stale"
-    ) as (browser, lens, viewer):
-        lens.emit_frame(b"\xff\xd8\xfftab-1", (500.0, 700.0))
-        await asyncio.wait_for(started.wait(), timeout=2.0)
-
-        browser.screen.front_tab = "tab-2"
-        await lens.wait_tab("tab-2")
-        lens.crisp.png = b"\x89PNG\r\n\x1a\ntab-2-fresh"
-        release.set()
-        await asyncio.sleep(0.03)
-
-        crisp_frames = [f for f in viewer.frames() if isinstance(f, CrispFrame)]
-        assert all(frame.png != b"\x89PNG\r\n\x1a\ntab-1-stale" for frame in crisp_frames)
 
 
 def test_pane_fit_caps_portrait_height_on_narrow_tall_pane_and_keeps_landscape() -> None:

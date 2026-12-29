@@ -164,13 +164,52 @@ def finalize_task_worktree(
         )
 
     status_proc = _git(wt_path, "status", "--porcelain")
-    status_lines = [line for line in status_proc.stdout.splitlines() if line.strip()]
     head_proc = _git(wt_path, "rev-parse", "HEAD")
-    current_head = head_proc.stdout.strip() if head_proc.returncode == 0 else ""
+    if status_proc.returncode != 0 or head_proc.returncode != 0:
+        detail = (
+            status_proc.stderr.strip()
+            or head_proc.stderr.strip()
+            or status_proc.stdout.strip()
+            or head_proc.stdout.strip()
+            or "git check failed."
+        )
+        return WorktreeOutcome(
+            worktree_path=str(wt_path),
+            branch=branch,
+            changed=True,
+            cleaned=False,
+            summary=f"Could not verify worktree status: {detail}",
+        )
+    status_lines = [line for line in status_proc.stdout.splitlines() if line.strip()]
+    current_head = head_proc.stdout.strip()
 
-    if not status_lines and current_head == base_head:
-        _git(parent_root, "worktree", "remove", "--force", str(wt_path))
-        _git(parent_root, "branch", "-D", branch)
+    if not status_lines and base_head and current_head == base_head:
+        removed = _git(parent_root, "worktree", "remove", "--force", str(wt_path))
+        if removed.returncode != 0 or wt_path.exists():
+            detail = (
+                removed.stderr.strip() or removed.stdout.strip() or "git worktree remove failed."
+            )
+            return WorktreeOutcome(
+                worktree_path=str(wt_path),
+                branch=branch,
+                changed=False,
+                cleaned=False,
+                summary=f"No changes made, but failed to remove temporary worktree: {detail}",
+            )
+        deleted_branch = _git(parent_root, "branch", "-D", branch)
+        if deleted_branch.returncode != 0:
+            detail = (
+                deleted_branch.stderr.strip()
+                or deleted_branch.stdout.strip()
+                or "git branch -D failed."
+            )
+            return WorktreeOutcome(
+                worktree_path=str(wt_path),
+                branch=branch,
+                changed=False,
+                cleaned=False,
+                summary=f"Removed temporary worktree, but failed to delete branch: {detail}",
+            )
         return WorktreeOutcome(
             worktree_path=str(wt_path),
             branch=branch,

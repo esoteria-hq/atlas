@@ -208,6 +208,7 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
   // routinesApi
   routines: ROUTINES,
   runWords: ROUTINES,
+  routineRuns: ROUTINES,
   setRoutineOn: ROUTINES,
   setRoutineMuted: ROUTINES,
   fixRoutine: ROUTINES,

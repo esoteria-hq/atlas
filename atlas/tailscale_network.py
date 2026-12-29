@@ -36,6 +36,7 @@ type TailscaleErrorKind = Literal["pending_admin_approval", "auth_failed", "unre
 
 _CGNAT_NETWORK = ipaddress.IPv4Network("100.64.0.0/10")
 _TAILSCALE_ULA_NETWORK = ipaddress.IPv6Network("fd7a:115c:a1e0::/48")
+_NAT64_NETWORK = ipaddress.IPv6Network("64:ff9b::/96")
 _SINGLE_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 _HOSTNAME_RE = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
@@ -97,8 +98,22 @@ class ParsedCaCert:
     pem: str
 
 
+def _is_disallowed_control_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip in _NAT64_NETWORK:
+            return _is_disallowed_control_ip(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+        if ip.ipv4_mapped is not None:
+            return _is_disallowed_control_ip(ip.ipv4_mapped)
+        carried = ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
+        if carried is not None and _is_disallowed_control_ip(carried):
+            return True
+    return (
+        ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved
+    )
+
+
 def _reject_control_host(host: str) -> None:
-    """Reject loopback, unspecified, link-local, and malformed control server hosts."""
+    """Reject loopback, unspecified, link-local, reserved, and malformed control server hosts."""
     if not host or any(ch.isspace() for ch in host):
         raise ValueError("Control server URL must include a valid host.")
     if host == "localhost" or host.endswith(".localhost"):
@@ -109,7 +124,7 @@ def _reject_control_host(host: str) -> None:
         if not _HOSTNAME_RE.match(host):
             raise ValueError(f"Control server host is invalid: {host!r}") from None
         return
-    if ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast:
+    if _is_disallowed_control_ip(ip):
         raise ValueError("Control server URL cannot target loopback or link-local addresses.")
 
 

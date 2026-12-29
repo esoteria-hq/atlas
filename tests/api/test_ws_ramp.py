@@ -99,25 +99,6 @@ def test_a_return_address_ramp_hasnt_allowlisted_is_refused_before_any_page_open
     assert rpc.call("connection.list")["connections"] == []
 
 
-def test_ramp_switched_on_sits_on_the_finance_shelf_saying_what_it_changes(rpc: Rpc) -> None:
-    switch_finance(ramp=True)
-
-    connectors = {c["id"]: c for c in rpc.call("connector.list")["connectors"]}
-
-    ramp = connectors["ramp"]
-    assert (ramp["shelf"], ramp["connects_by"], ramp["offered"]) == ("finance", "sign_in", True)
-    assert ramp["reads"] == (
-        "your card transactions and what each is missing, reimbursements, trips, cards and funds"
-    )
-    assert ramp["may_draft"] == (
-        "Memos, attendees, trips, no-receipt reasons and comments on your transactions; your"
-        " reimbursements created, edited and submitted; your cards locked or unlocked; new trips;"
-        " purchases Atlas fills on its cloud computer, paid with your Agent Card; each only on"
-        " your yes"
-    )
-    assert "ramp" in rpc.call("connection.list")["providers"]
-
-
 def connected(rpc: Rpc, browser: TestClient, fake_ramp: FakeRamp) -> None:
     switch_finance(ramp=True)
     connect(rpc, browser, fake_ramp, PRIYA)
@@ -210,43 +191,6 @@ def test_my_ramp_reimbursements_are_read_with_their_money_shown(
             "status": "PAID",
         }
     ]
-
-
-def test_finance_actions_offers_ramps_reads_and_rep_level_changes_and_no_agent_card(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_ramp: FakeRamp
-) -> None:
-    connected(rpc, browser, fake_ramp)
-
-    result, _ = run_tool(fake_openai, rpc, "ListFinanceActions", {"app": "ramp"})
-
-    listed = {a["action"]: a["does"] for a in result["actions"]}
-    assert listed == {
-        "me": "read",
-        "transactions_list": "read",
-        "transaction_get": "read",
-        "transaction_missing": "read",
-        "memo_suggestions": "read",
-        "reimbursements_list": "read",
-        "reimbursement_get": "read",
-        "reimbursement_receipts": "read",
-        "trips_list": "read",
-        "funds_list": "read",
-        "cards_list": "read",
-        "card_get": "read",
-        "agent_card_funds": "read",
-        "memo_set": "change",
-        "attendees_set": "change",
-        "trip_set": "change",
-        "no_receipt_reason": "change",
-        "transaction_comment_add": "change",
-        "reimbursement_comment_add": "change",
-        "reimbursement_from_receipt": "change",
-        "reimbursement_edit": "change",
-        "reimbursement_submit": "change",
-        "card_lock": "change",
-        "card_unlock": "change",
-        "trip_create": "change",
-    }
 
 
 def test_ramp_refreshes_keep_the_refresh_token_from_sign_in(

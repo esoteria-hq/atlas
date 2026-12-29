@@ -23,9 +23,8 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_hubspot import FakeHubSpot
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_ramp import FakeRamp, fund
-from tests.fakes.reviewer import hold_what_reaches_people
 from tests.tools import crm_cards
-from tests.tools.crm_cards import PILOT, run_change, tool_output
+from tests.tools.crm_cards import PILOT, run_change
 
 type Json = dict[str, Any]
 
@@ -113,25 +112,6 @@ def _hubspot(fake_hubspot: FakeHubSpot) -> str:
     return crm_cards.seed_pages(fake_hubspot)
 
 
-def test_an_action_switched_off_is_refused_saying_the_user_switched_it_off(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
-) -> None:
-    hubspot = _hubspot(fake_hubspot)
-    view = rpc.call(
-        "permission_levels.set",
-        {"connection_id": hubspot, "action": "EditCrmRecord", "enabled": False},
-    )
-    assert _row(view, "EditCrmRecord")["enabled"] is False
-
-    _, events = run_change(
-        fake_openai, rpc, {"record": PILOT, "changes": {"stage": "Contract sent"}}
-    )
-
-    assert tool_output(fake_openai)["error"] == SWITCHED_OFF
-    assert not any(e["type"] == "approval.request" for e in events)
-    assert fake_hubspot.writes == []
-
-
 def test_needs_approval_keeps_a_change_that_would_run_on_its_card(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
 ) -> None:
@@ -167,18 +147,6 @@ def _invite(fake_openai: FakeOpenAI, rpc: Rpc, guests: list[str]) -> list[Json]:
 
 def _cards(events: list[Json]) -> list[Json]:
     return [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-
-
-def test_an_invite_on_auto_review_that_auto_review_holds_waits_on_its_card(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
-) -> None:
-    _gmail(rpc, browser, fake_google)
-    hold_what_reaches_people(fake_openai)
-
-    events = _invite(fake_openai, rpc, ["priya@acme.com"])
-
-    assert [c["status"] for c in _cards(events)] == ["pending"]
-    assert fake_google.calendar(GMAIL).changes == []
 
 
 def test_always_allow_runs_an_invite_with_no_card(

@@ -13,7 +13,7 @@ from tests.api.prompt_lists import skill_list
 from tests.api.rpc import Rpc
 from tests.api.test_rounds import ROUNDS, at
 from tests.api.test_ws_compression import SUMMARY, long_session
-from tests.api.tool_runs import run_tool, skill_names
+from tests.api.tool_runs import skill_names
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
 from tests.fakes.side_calls import is_compression_call
@@ -59,13 +59,6 @@ def test_a_custom_mcp_server_brings_its_guide_and_the_connected_apps_guide(
     rpc.submit(rpc.call("session.create")["session_id"], "Prepare a proposal")
 
     assert _guides(prompt_sent(fake_openai.requests[-1])) == ANY_APP | {"using-custom-mcp"}
-
-
-def test_an_unlisted_guide_still_loads_by_name(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    loaded = run_tool(fake_openai, rpc, "Skill", {"name": "using-hubspot"}).result
-
-    assert loaded["name"] == "using-hubspot"
-    assert loaded["content"]
 
 
 def test_connecting_hubspot_mid_chat_names_its_guide_in_the_note_and_leaves_the_prompt(

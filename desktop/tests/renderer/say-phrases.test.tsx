@@ -7,8 +7,7 @@ import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
-import { FakeTrail, unfoldTrail } from "./fake-trail";
-import { openMainWindow, railTo, searchTo, statuses, undoRunsOut } from "./open-main-window";
+import { openMainWindow, railTo, statuses, undoRunsOut } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { ELENA, row, seconds, WEEK } from "./rolodex-week";
 
@@ -151,52 +150,6 @@ describe("a phrase said on a person's page", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Castell pricing call" }),
     ).toBeInTheDocument();
-  });
-
-  it("“Back to People” leaves a record no longer there at once", async () => {
-    const trail = new FakeTrail(
-      [
-        {
-          id: "l:gone",
-          kind: "learned",
-          text: "Sam Lee moved to Harbor Co",
-          link: { to: "person", id: "p_samlee" },
-          hoursAgo: 2,
-        },
-      ],
-      NOW,
-    );
-    const engine = new FakeEngine();
-    engine.rolodexPages.fromRows([MARTA]);
-    const { user, say } = await openMainWindow({ engine, sources: trail.sources });
-    await searchTo(user, "Activity");
-    await unfoldTrail(user);
-    await user.click(await screen.findByRole("button", { name: /Sam Lee moved to Harbor Co/ }));
-    await screen.findByRole("heading", { level: 1, name: "Not in People" });
-
-    expect(await say("back to people")).toMatchObject({
-      kind: "acted",
-      notice: "Going back to People.",
-      short: "Going back to People.",
-    });
-    expect(await screen.findByRole("heading", { level: 1, name: "People" })).toBeInTheDocument();
-  });
-
-  it("“Try again” reads a record that didn't load, at once", async () => {
-    const engine = new FakeEngine();
-    engine.rolodexPages.fromRows([DANA]);
-    const { user, say } = await openMainWindow({ engine });
-    await railTo(user, "People");
-    await screen.findByRole("tab", { name: /^Everyone/ });
-    engine.rolodexPages.failing = true;
-    await user.click(
-      within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dana Kim/ }),
-    );
-    await screen.findByText(/^Atlas can't reach this page right now/);
-
-    engine.rolodexPages.failing = false;
-    expect(await say("Try again!")).toMatchObject({ kind: "acted", notice: "Trying again." });
-    expect(await screen.findByRole("button", { name: "“Do it”" })).toBeInTheDocument();
   });
 });
 

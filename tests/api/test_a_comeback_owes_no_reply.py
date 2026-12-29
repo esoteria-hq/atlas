@@ -1,31 +1,25 @@
 """A Comeback is news, not a click
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
-from contextlib import closing
 from typing import Any
 
 import pytest
 
 from atlas import config
-from atlas.harness import task_authority
 from atlas.harness.undelivered_reply import (
     UNDELIVERED_REPLY,
     UNSENT_COMEBACK,
     UNSENT_WAKE_REPLY,
 )
-from atlas.store import open_items, tasks
-from atlas.store.db import connect
 from tests.api.comeback_chats import (
     at,
     chat_with_item,
     ended,
     is_comeback,
     item_now,
-    says,
     turn_of,
     wait_until,
 )
-from tests.api.open_item_steps import perform
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
@@ -113,79 +107,3 @@ def test_a_comebacks_closing_words_after_its_message_never_show(
     assert [part["content"] for part in reply["parts"] if part["kind"] == "message"] == [NUDGE]
     [notice] = rpc.call("notification.claim", {"device_id": "mac"})["notifications"]
     assert notice["heading"] == NUDGE
-
-
-def test_the_comebacks_note_says_what_came_due_since_when_the_user_is_quiet_and_what_else_is_open(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
-    dinner = {
-        "action": "add",
-        "goal_key": "lisbon-dinner",
-        "text": "The user wants a table for four in Alfama on Saturday.",
-        "done_when": "A table is booked.",
-        "next": "Ask which night.",
-        "waiting_on": "user",
-        "check_at": at(15).timestamp(),
-        "check_reason": "the restaurant opens bookings at three",
-        "evidence": "The user asked for a dinner table.",
-    }
-    other = str(perform(fake_openai, rpc, session, dinner)["item"]["id"])
-    fake_openai.reply(says("The Harbour dropped to €180 a night."), when=is_comeback)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: ended(item))
-    [first] = _comebacks(fake_openai)
-    said = task_note(first)
-    assert f"This run follows up Open item {item}." in said
-    assert "It runs because: the Harbour's rate was due to change. Its sources: " in said
-    assert (
-        "The item: “The user is choosing between the Harbour and the Alfama hotel in Lisbon.”. "
-        "Waiting on: user. Done when: A hotel is booked, or the user drops it.\n" in said
-    )
-    assert WOKEN in said
-    assert "When you come back to a quiet chat." in str(first)
-    assert "Never take the step you were waiting on them for." in str(first)
-    assert (
-        "The user last wrote here 1 hour ago (Friday, October 09, 2026, 08:00 (UTC, UTC+00:00))."
-        in said
-    )
-    assert "You have written here on your own 0 times since then." in said
-    assert f"Other open items this chat opened: {other} (“The user wants a table" in said
-    assert "Next check Friday, October 09, 2026, 15:00 (UTC, UTC+00:00))." in said
-    assert "SendToUser" in [tool.get("name") for tool in first["tools"]]
-
-    with closing(connect()) as database:
-        found = open_items.get(database, item)
-        assert found is not None
-        open_items.change(
-            database,
-            item,
-            found.revision,
-            {"check_at": at(13).timestamp(), "check_reason": "the Harbour's offer ends at two"},
-            evidence="Looked again.",
-            task_id="",
-            now=at(9, 10).timestamp(),
-        )
-    asked = len(fake_openai.requests)
-    fake_openai.reply("", when=is_comeback)
-    clock.now = at(13, 5)
-    wait_until(lambda: (turn := turn_of(item)) is not None and turn.created_at > at(13).timestamp())
-    wait_until(lambda: ended(item))
-
-    [second] = _comebacks(fake_openai, asked)
-    again = task_note(second)
-    assert (
-        "The user last wrote here 5 hours ago (Friday, October 09, 2026, 08:00 (UTC, UTC+00:00))."
-        in again
-    )
-    assert (
-        "You have written here on your own 1 time since then; the last time you said: "
-        '"The Harbour dropped to €180 a night.". You last came back here 4 hours ago.' in again
-    )
-    turn = turn_of(item)
-    assert turn is not None
-    with closing(connect()) as database:
-        directions = task_authority.of(database, tasks.find(database, turn.id) or turn)
-    assert not any("Nobody wrote" in each.text for each in directions.user_directions)

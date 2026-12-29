@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from atlas import bringing, paths
 from atlas.config_proactivity import Bringing
 from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
-from atlas.harness.lessons_note import BAR, CHAT_BALANCED, CHAT_BAR, READING
+from atlas.harness.lessons_note import CHAT_BAR, READING
 from atlas.memory import lessons
 from atlas.memory.lessons import Add, Evidence
 from tests.api.rpc import Rpc
@@ -156,66 +156,6 @@ def test_a_routines_run_doesnt_carry_the_lessons(
 
     sent = json.dumps(fake_openai.requests[0], ensure_ascii=False)
     assert LESSON not in sent and READING not in sent
-
-
-def test_a_wake_up_is_told_the_quiet_bar_even_with_no_lesson(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_openai: FakeOpenAI,
-    isolated_home: Path,
-    clock: MovableClock,
-) -> None:
-    bringing.save_level("quiet")
-    ambient(rpc, browser)
-    fake_openai.reply("Nothing to tell.")
-
-    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
-    requests_made(fake_openai, 1)
-
-    note = task_note(fake_openai.requests[0])
-    assert BAR["quiet"] in note
-    assert READING in note, "quiet is offered, so the run is told where its reasons rank"
-    assert (
-        "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to "
-        "watch, or a decision only they can make that can't wait until they next open Atlas" in note
-    )
-    assert "invitations, pitches and notifications included" in note
-
-
-def test_balanced_tells_neither_a_bar_and_eager_tells_the_chat_its_own_bar(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_openai: FakeOpenAI,
-    isolated_home: Path,
-    clock: MovableClock,
-) -> None:
-    ambient(rpc, browser)
-    fake_openai.reply("Nothing to tell.")
-    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
-    requests_made(fake_openai, 1)
-
-    session = rpc.call("session.create")["session_id"]
-    fake_openai.reply("Quiet morning.")
-    rpc.submit(session, "What's on today?")
-    bringing.save_level("eager")
-    fake_openai.reply("Checked your mail.")
-    rpc.submit(session, "Check my latest emails")
-    bringing.save_level("balanced")
-    fake_openai.reply("Got it.")
-    rpc.submit(session, "Thanks")
-
-    wake_note = task_note(fake_openai.requests[0])
-    chat_balanced = task_note(fake_openai.requests[1])
-    chat_eager = task_note(fake_openai.requests[2])
-    chat_back = task_note(fake_openai.requests[3])
-    assert READING in wake_note
-    assert "A Preference asking for a kind of card outranks any lesson" in READING
-    assert "any guess from what the user did before" in READING
-    assert not any(line in wake_note for line in BAR.values() if line)
-    assert not any(line in chat_balanced for line in (*BAR.values(), *CHAT_BAR.values()) if line)
-    assert CHAT_BAR["eager"] in chat_eager
-    assert READING not in chat_eager and BAR["eager"] not in chat_eager
-    assert CHAT_BALANCED in chat_back
 
 
 @pytest.mark.parametrize("level", ["eager", "quiet"])

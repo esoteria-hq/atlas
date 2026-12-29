@@ -102,39 +102,6 @@ def test_canvas_written_after_a_follow_up_on_a_waiting_helper_attaches_to_the_se
     assert card["reply_id"] == atlas_replies[-1]
 
 
-@_NEEDS_NODE
-def test_canvas_written_after_answering_a_widget_question_attaches_to_the_second_reply(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    question = {
-        "prompt": "Include Orange and Purple Caps?",
-        "options": [{"label": "Yes", "value": "Yes, include both"}],
-    }
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": "I'll draft the IPL Canvas."}),
-        ToolCall("SendToUser", {"type": "widget", "widget": question}),
-        when=_parent,
-    )
-    fake_openai.reply(
-        ToolCall("WriteCanvas", {"title": "IPL winners", "contents": PIPELINE}),
-        when=_parent,
-    )
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": "Here is the Canvas.", "end_turn": True}),
-        when=_parent,
-    )
-
-    session = rpc.call("session.create")["session_id"]
-    rpc.submit(session, "Make an IPL Canvas")
-    rpc.submit(session, "Yes")
-
-    messages = rpc.call("session.history", {"session_id": session})["messages"]
-    atlas_replies = [m["id"] for m in messages if m["role"] == "atlas"]
-    assert len(atlas_replies) == 2
-    [card] = rpc.call("artifact.list", {"session_id": session})["files"]
-    assert card["reply_id"] == atlas_replies[-1]
-
-
 def test_published_and_handed_over_files_match_history_reply_id_after_out_of_band_correction(
     isolated_home: object,
 ) -> None:

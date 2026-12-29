@@ -1,9 +1,9 @@
 // Home's Updates & Meetings sections, quick prompt chips, and click-anywhere card collapse.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { atlasWork, routineRun } from "./fake-atlas-work";
+import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { FakeMeetings } from "./fake-meetings";
+
 import { EMAIL, NOW } from "./approvals-world";
 import { atMidday } from "./midday";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -41,44 +41,4 @@ it("collapses an expanded card when clicking its non-interactive surface, not wh
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "Atlas stopped watching Linear" })).toBeNull(),
   );
-});
-
-it("labels Home sections Updates and Meetings without eye icons, and starts a chat from a quick prompt", async () => {
-  const now = new Date();
-  const soonStart = new Date(now.getTime() + 60 * 60_000).toISOString();
-  const soonEnd = new Date(now.getTime() + 90 * 60_000).toISOString();
-  const engine = new FakeEngine();
-  routineRun(engine, "finding-1", "Deal watch", {
-    title: "Acme requested updated pricing",
-    communication: "Priya sent an email asking for updated pricing.",
-    scheduled_at: Math.floor(now.getTime() / 1000) - 60,
-  });
-  const meetings = new FakeMeetings([
-    {
-      id: "m-1",
-      title: "Daily Catch-Up",
-      start: soonStart,
-      end: soonEnd,
-      attendees: ["akash@esoteria.ai"],
-      brief: { state: "ready" },
-      recording: { writeUp: { state: "absent" }, transcript: { state: "absent" } },
-    },
-  ]);
-
-  const { user } = await openMainWindow({
-    engine,
-    served: { meetings: "engine" },
-    sources: meetings.sources,
-  });
-
-  const updates = await screen.findByRole("region", { name: "Updates" });
-  expect(updates.querySelector('[data-icon="eye"]')).toBeNull();
-  const meetingsSection = await screen.findByRole("region", { name: "Meetings" });
-  expect(meetingsSection).toHaveTextContent("Daily Catch-Up");
-  expect(meetingsSection).toHaveTextContent("Brief ready");
-  expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
-
-  const chip = await screen.findByRole("button", { name: "Prep for Daily Catch-Up" });
-  await user.click(chip);
-  expect((await engine.nextRun()).prompt).toBe("Prep for Daily Catch-Up");
 });

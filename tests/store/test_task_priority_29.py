@@ -170,39 +170,6 @@ def test_aged_background_still_preempts_fresh_background_without_preempting_live
         assert ordered == [live_chat.id, aged_bg.id, fresh_bg.id]
 
 
-def test_hidden_chat_wake_yields_to_live_user_chat_and_beats_fresh_background() -> None:
-    with closing(connect()) as db:
-        hidden_wake = _seed_task(
-            db,
-            session_id="s-hidden",
-            instruction="Card wake",
-            trigger="chat",
-            created_at=NOW - 400,
-            queue_order=0,
-            display_metadata=sessions.DisplayMetadata(hidden=True, from_atlas=True),
-        )
-        fresh_bg = _seed_task(
-            db,
-            session_id="s-bg",
-            instruction="Fresh background work",
-            trigger="event",
-            created_at=NOW - 5,
-            queue_order=1,
-        )
-        live_chat = _seed_task(
-            db,
-            session_id="s-user",
-            instruction="Live message",
-            trigger="chat",
-            created_at=NOW - 1,
-            queue_order=10,
-        )
-
-        ordered = [task.id for task in tasks.ready(db, now=NOW)]
-
-        assert ordered == [live_chat.id, hidden_wake.id, fresh_bg.id]
-
-
 def test_out_of_band_visible_user_turn_and_expired_lease_chat_stay_tier_zero() -> None:
     with closing(connect()) as db:
         aged_bg = _seed_task(

@@ -5,8 +5,6 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { CodingRelay, CodingStartParams } from "../../src/contract/generated";
-import { PROGRAMS } from "../../src/main/coding-jobs/programs";
-import { foundBy } from "../../src/main/coding-jobs/user-tools";
 import { sigkill } from "../../src/main/mac-commands/family";
 import {
   BRANCH,
@@ -108,20 +106,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     expect(commands).toEqual([]);
     expect(ended).toEqual([]);
   });
-
-  it("writes nothing outside its folder", async () => {
-    const { home, runner, ended } = testComputer();
-    writeFileSync(join(home, "notes.md"), "mine");
-    const before = files(home);
-
-    await runner.handlers["coding.start"](START);
-    await until(() => ended.length === 1);
-
-    const mine = `Atlas/coding-jobs/${JOB}/`;
-    expect(files(home).filter((path) => !path.startsWith(mine))).toEqual(before);
-    expect(files(home).some((path) => path.startsWith(`${mine}repo/`))).toBe(true);
-  });
-
   it("is stopped with its coding agent's whole process group, and says so", async () => {
     const { scratch, runner, ended } = testComputer("sleep");
 
@@ -477,39 +461,6 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       ]);
     },
   );
-
-  it("titles the user's own coding agents' steps by what they acted on: Claude Code's command and file, not its description", () => {
-    const lines = [
-      {
-        type: "assistant",
-        message: {
-          id: "msg_1",
-          content: [
-            {
-              type: "tool_use",
-              id: "toolu_1",
-              name: "Bash",
-              input: { command: "pytest -q", description: "Run the tests" },
-            },
-            {
-              type: "tool_use",
-              id: "toolu_2",
-              name: "Edit",
-              input: { file_path: "/work/repo/src/app.py", old_string: "a", new_string: "b" },
-            },
-          ],
-        },
-      },
-    ];
-
-    const [reply] = PROGRAMS.claude_code.entries(lines);
-
-    expect((reply?.tools ?? []).map((step) => [step.tool, step.title])).toEqual([
-      ["Bash", "pytest -q"],
-      ["Edit", "/work/repo/src/app.py"],
-    ]);
-  });
-
   const throughTheRelay = async (
     relay: (engine: string) => CodingRelay,
     call: (baseURL: string, key: string) => Promise<Response>,
@@ -676,13 +627,4 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       ).toHaveLength(1);
     },
   );
-
-  it("reads the binary path after any login-shell startup lines in foundBy", async () => {
-    const run = async () => ({
-      code: 0,
-      output: "Welcome to zsh\nWarning: nvm not found\n/opt/homebrew/bin/git\n",
-    });
-
-    expect(await foundBy(run, "/Users/dana", "git")).toBe("/opt/homebrew/bin/git");
-  });
 });

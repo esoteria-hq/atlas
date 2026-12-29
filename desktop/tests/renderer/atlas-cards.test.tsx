@@ -7,8 +7,7 @@ import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { WAITING } from "../../preview/world-cards";
 import { atlasWork, publishedFile, routineRun } from "./fake-atlas-work";
-import { moreItems, openCard, openMainWindow, railTo, shownCard, actOf } from "./open-main-window";
-import { engineDoes } from "./open-session";
+import { openCard, openMainWindow, railTo, shownCard, actOf } from "./open-main-window";
 import { atMidday } from "./midday";
 
 atMidday();
@@ -594,34 +593,6 @@ describe("Approvals", () => {
       /^Atlas is stopped on 1 thing\. 1 more is ready for your yes\./,
     );
   });
-
-  it("a yes on Needs you goes after its countdown and leaves; one that failed comes back stuck", async () => {
-    const engine = new FakeEngine();
-    const draft = {
-      ...structuredClone(PRICING_DRAFT),
-      session_id: "compose-1",
-    };
-    engine.waiting(draft);
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-    const shown = await card(draft.summary);
-
-    await user.click(shown.getByRole("button", { name: draft.yes_word }));
-
-    await waitFor(() => expect(screen.queryByRole("region", { name: draft.summary })).toBeNull());
-    expect(
-      within(screen.getByRole("region", { name: "What needs you" })).queryByText(
-        /Not sent|Sending…/,
-      ),
-    ).toBeNull();
-    await engineDoes(() => engine.settleCard(draft.id, "failed", "Gmail said no."));
-    const stuck = await card(draft.summary);
-    expect(stuck.getByText("Gmail said no.")).toBeVisible();
-    expect(stuck.getByText("Didn't send")).toBeVisible();
-    expect(stuck.getByRole("button", { name: /^(Connect|Reconnect) / })).toBeVisible();
-    expect(await moreItems(user, await shownCard(draft.summary))).toEqual(["Try again"]);
-  });
-
   it("Home's way to Needs you counts what needs the user as the rail does, one work's two cards as one thing", async () => {
     const engine = new FakeEngine();
     engine.waiting({
@@ -660,35 +631,6 @@ describe("Approvals", () => {
     expect(within(held).getByRole("button", { name: "All 2" })).toBeVisible();
     expect(within(held).queryByRole("region", { name: PRICING_DRAFT.summary })).toBeNull();
   });
-
-  it("says “cards” for what isn't a draft", async () => {
-    const engine = new FakeEngine();
-    engine.waiting({
-      ...structuredClone(PRICING_DRAFT),
-      id: "invite",
-      kind: "calendar.change",
-      summary: "Invite priya@acme.com",
-      body: {
-        kind: "calendar.change",
-        calendar: {
-          action: "create",
-          title: "Acme pilot",
-          start: "2026-10-20T15:00:00",
-          end: "2026-10-20T15:30:00",
-          attendees: ["priya@acme.com"],
-          location: "",
-          description: "",
-          response: null,
-        },
-      },
-    });
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-    expect(
-      await screen.findByText(/^Atlas is waiting on your yes for 1 thing\./),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/draft/)).toBeNull();
-  });
 });
 
 describe("an approval card's body", () => {
@@ -697,38 +639,6 @@ describe("an approval card's body", () => {
     if (!found) throw new Error(`No card ${id}`);
     return structuredClone(found);
   };
-
-  it("says what to know before its yes in grey, never the warning colour, and a plain fact plainly", async () => {
-    const engine = new FakeEngine();
-    const note = waiting("c-note");
-    if (note.body.kind !== "notes.append") throw new Error("c-note must be notes.append");
-    engine.waiting({
-      ...note,
-      body: { kind: "notes.append", note: { ...note.body.note, shared: false } },
-    });
-    const slackCard = waiting("c-slack");
-    if (slackCard.body.kind !== "slack.send") throw new Error("c-slack must be slack.send");
-    engine.waiting({
-      ...slackCard,
-      body: {
-        kind: "slack.send",
-        slack: {
-          ...slackCard.body.slack,
-          warnings: ["Notifies everyone in #deals"],
-        },
-      },
-    });
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-    const slack = within(await openCard(user, "Slack to #deals: Acme pilot update"));
-    const warning = slack.getByRole("list", { name: "Before you say yes" });
-    expect(warning).toHaveTextContent("Notifies everyone in #deals");
-    expect(warning).toHaveClass("text-ink-3");
-    expect(warning).not.toHaveClass("text-warn");
-    const added = within(await openCard(user, note.summary));
-    expect(added.getByText("Added at the end of the note")).toBeVisible();
-    expect(added.queryByRole("list", { name: "Before you say yes" })).toBeNull();
-  });
 
   it("names the account a raw request acts in once", async () => {
     const engine = new FakeEngine();

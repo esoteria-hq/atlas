@@ -1,11 +1,20 @@
 // Atlas's coding skills on this Mac, given to each coding job's coding agent inside the job's
 // folder
 // only, never in the user's own ~/.claude, ~/.codex or ~/.config/opencode.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { MacCodingAgent } from "../../contract/generated";
+import { errorCode } from "../../shared/narrow";
 import { EXCLUDES, REPOSITORY } from "./box";
-import { leaveOut, ownFolder } from "./uploads";
+import { leaveOut, NotHanded, ownFolder } from "./uploads";
 
 const PLUGIN = "coding-skills";
 
@@ -52,7 +61,25 @@ export function giveSkills(
   if (agent === "codex" || agent === "pi" || agent === "acp") {
     const repository = join(folder, REPOSITORY);
     const skills = ownFolder(repository, [".agents", "skills"]);
-    const placed = names.filter((name) => !existsSync(join(skills, name)));
+    const placed: string[] = [];
+    for (const name of names) {
+      const dest = join(skills, name);
+      let stat: ReturnType<typeof lstatSync> | null = null;
+      try {
+        stat = lstatSync(dest);
+      } catch (error) {
+        if (errorCode(error) !== "ENOENT") {
+          throw new NotHanded(`.agents/skills/${name} isn't a folder of the job's own.`);
+        }
+      }
+      if (stat !== null) {
+        if (stat.isSymbolicLink()) {
+          throw new NotHanded(`.agents/skills/${name} isn't a folder of the job's own.`);
+        }
+        continue;
+      }
+      placed.push(name);
+    }
     for (const name of placed) cpSync(join(from, name), join(skills, name), { recursive: true });
     leaveOut(
       join(folder, EXCLUDES),

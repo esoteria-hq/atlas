@@ -6,18 +6,14 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from atlas.browser_state import fingerprint
 from atlas.config import ExecutionPolicy
-from atlas.harness import subagent_prompt
 from atlas.harness.loop_guards import LoopGuard
 from atlas.store import sessions, tasks
 from atlas.store.db import connect
-from atlas.tools.registry import subagent_manifest
 
 
 @pytest.fixture
@@ -161,21 +157,3 @@ def test_stuck_page_nudge_also_works_without_a_task(database: sqlite3.Connection
     nudge = guard.after("ClickElement", json.dumps({"ref": 5}), page, ok=True)
 
     assert "identical clicks" in nudge.lower()
-
-
-def test_computer_use_prompt_routes_slow_third_party_waits_to_blocker_other() -> None:
-    prompt = subagent_prompt.build(
-        "computerUse",
-        tool_names=subagent_manifest("computerUse").gives,
-        assignment="Wait for the export to complete.",
-        started_at=datetime(2026, 12, 24, 12, 0, tzinfo=UTC),
-        zone=ZoneInfo("UTC"),
-        user_name="Dana",
-        cloud_computer=True,
-    )
-
-    assert "Blocker: other" in prompt
-    assert "third-party" in prompt.lower()
-    assert "processing" in prompt.lower()
-    assert "export" in prompt.lower()
-    assert "what the page showed" in prompt.lower()

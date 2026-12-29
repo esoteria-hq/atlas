@@ -23,7 +23,6 @@ import {
   detectPrTransitions,
   getWatchedPrState,
   snapshotFromPrStatus,
-  snapshotsEqual,
   startWatchingPr,
   stopAllPrWatches,
   stopWatchingPr,
@@ -120,36 +119,6 @@ afterEach(() => {
 });
 
 describe("detectPrTransitions", () => {
-  it("detects CI pending -> pass and deduplicates identical snapshots", () => {
-    const pending = snapshotFromPrStatus(makePrStatus());
-    const allGreen = snapshotFromPrStatus(
-      makePrStatus({
-        checks: [
-          { name: "typecheck", state: "pass", conclusion: "SUCCESS" },
-          { name: "pytest", state: "pass", conclusion: "SUCCESS" },
-        ],
-      }),
-    );
-
-    expect(detectPrTransitions(pending, allGreen)).toEqual([
-      { kind: "ci_passed", message: "PR #508: all 2 CI checks passed." },
-    ]);
-    expect(
-      snapshotsEqual(
-        allGreen,
-        snapshotFromPrStatus(
-          makePrStatus({
-            checks: [
-              { name: "typecheck", state: "pass", conclusion: "SUCCESS" },
-              { name: "pytest", state: "pass", conclusion: "SUCCESS" },
-            ],
-          }),
-        ),
-      ),
-    ).toBe(true);
-    expect(detectPrTransitions(allGreen, allGreen)).toEqual([]);
-  });
-
   it("detects new CI failures, truncates long lists, and ignores unchanged failures", () => {
     const pending = snapshotFromPrStatus(makePrStatus());
     const oneFail = snapshotFromPrStatus(

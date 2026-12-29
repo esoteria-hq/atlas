@@ -34,6 +34,10 @@ def test_self_hosted_allows_localhost_lan_and_tailscale_endpoints(url: str) -> N
         "http://169.254.169.254/latest/meta-data",
         "https://169.254.169.254/mcp",
         "http://[fe80::1]/mcp",
+        "http://[64:ff9b::169.254.169.254]/mcp",
+        "http://[64:ff9b:1::169.254.169.254]/mcp",
+        "http://[::169.254.169.254]/mcp",
+        "http://240.0.0.1/mcp",
         "http://0.0.0.0:8080/mcp",
         "http://user:pass@127.0.0.1:8080/mcp",
         "http://127.0.0.1:8080/mcp?api_key=secret",
@@ -87,6 +91,8 @@ def test_local_or_public_transport_blocks_metadata_dns_and_allows_localhost() ->
     async def fake_lookup(host: str, _port: int) -> list[str]:
         if host == "evil.local":
             return ["169.254.169.254"]
+        if host == "nat64-meta.local":
+            return ["64:ff9b::169.254.169.254"]
         if host == "home.local":
             return ["192.168.1.50"]
         return ["127.0.0.1"]
@@ -101,7 +107,11 @@ def test_local_or_public_transport_blocks_metadata_dns_and_allows_localhost() ->
             with pytest.raises(NotPublic):
                 await client.get("http://169.254.169.254/mcp")
             with pytest.raises(NotPublic):
+                await client.get("http://[64:ff9b::169.254.169.254]/mcp")
+            with pytest.raises(NotPublic):
                 await client.get("http://evil.local/mcp")
+            with pytest.raises(NotPublic):
+                await client.get("http://nat64-meta.local/mcp")
 
     asyncio.run(exercise())
     assert reached == ["http://127.0.0.1:8080/mcp", "http://home.local:8080/mcp"]

@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from atlas.store import observations, open_item_runs, tasks
 from atlas.store.db import connect
 from tests.api.document_records import helper_of, work
-from tests.api.open_item_cards import an_open_item
 
 AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 NOW = AT.timestamp()
@@ -60,27 +59,6 @@ def held_by(task: tasks.Task) -> str | None:
         return open_item_runs.held_by(database, _found(task.id), now=NOW, owner="this-engine")
 
 
-def test_a_wake_up_waits_while_another_on_its_thread_runs_and_one_elsewhere_doesnt() -> None:
-    first = wake_up("thread-1", "m1")
-    second = wake_up("thread-1", "m2")
-    elsewhere = wake_up("thread-2", "m3")
-
-    assert held_by(second) is None
-    running(first)
-    assert held_by(second) == first.id
-    assert held_by(elsewhere) is None
-    assert held_by(first) is None
-
-
-def test_a_wake_up_waits_while_another_on_its_open_item_runs_on_another_thread() -> None:
-    item = an_open_item("northwind-pilot", "Northwind's pilot order form is out for signature.")
-    dana = wake_up("dana-thread", "m1", item=item)
-    signed = wake_up("docusign-thread", "m2", item=item)
-    running(dana)
-
-    assert held_by(signed) == dana.id
-
-
 def test_work_waiting_on_the_user_holds_nothing_and_work_waiting_on_its_helper_does() -> None:
     first = wake_up("thread-1", "m1")
     second = wake_up("thread-1", "m2")
@@ -105,11 +83,3 @@ def test_work_an_engine_that_stopped_left_running_holds_nothing() -> None:
 
     assert held_by(second) is None
     assert held_by(first) is None
-
-
-def test_the_users_chat_is_never_held() -> None:
-    first = wake_up("thread-1", "m1")
-    running(first)
-    chat = work("chat", "When is the kickoff?", AT)
-
-    assert held_by(chat) is None

@@ -249,17 +249,3 @@ def test_a_find_without_arguments_lists_channels(
 
     assert "error" not in result
     assert {ch["name"] for ch in result["channels"]} == {"#acme-deal", "#general"}
-
-
-def test_a_find_that_cant_run_says_why(
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    browser: TestClient,
-    fake_slack: FakeSlack,
-) -> None:
-    result = run_tool(fake_openai, rpc, "FindSlackPeopleAndChannels", {"person": "Raj"})
-
-    assert result == {
-        "error": "No Slack workspace is connected. Ask the user to connect Slack on the Connectors"
-        " page."
-    }

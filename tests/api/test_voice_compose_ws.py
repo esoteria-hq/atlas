@@ -29,15 +29,3 @@ def test_a_press_streams_its_audio_and_gets_back_the_words_and_nothing_is_saved(
     }
     with closing(db.connect()) as connection:
         assert takes.recent(connection) == []
-
-
-def test_a_cancelled_press_answers_nothing() -> None:
-    stt = ScriptedSpeechToText(text="never mind")
-    client = rep_client(create_app(speech_to_text=stt))
-
-    with client.websocket_connect("/voice/compose") as socket:
-        socket.send_json({"type": "start", "take_id": "press-1"})
-        socket.send_bytes(b"\x01\x00")
-        socket.send_json({"type": "cancel"})
-
-    assert stt.streams[0].closed

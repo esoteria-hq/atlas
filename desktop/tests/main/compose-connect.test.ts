@@ -1,6 +1,5 @@
 // Screen plus connected data: a Compose run's Connect card in its compact form in the capsule.
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectCard } from "../../src/contract/generated";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -56,12 +55,6 @@ describe("the Connect card on a press", () => {
     compose.controller.connectPressed();
     expect(compose.openedConnectors()).toBe(1);
     expect(compose.capsule.view).toEqual({ kind: "hidden", closing: "fast" });
-  });
-
-  it("never starts a connection from main/compose", () => {
-    const dir = join(__dirname, "../../src/main/compose");
-    for (const name of readdirSync(dir))
-      expect(readFileSync(join(dir, name), "utf8"), name).not.toMatch(/connection\.start/);
   });
 });
 

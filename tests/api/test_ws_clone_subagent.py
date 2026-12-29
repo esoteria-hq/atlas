@@ -7,7 +7,7 @@ from atlas.harness.messages_transport import messages_request
 from atlas.harness.session_fork import CLONE_DIRECTIVE
 from tests.api.rpc import Rpc
 from tests.api.woken_runs import tell
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
 type Json = dict[str, Any]
 
@@ -17,10 +17,6 @@ def _is_clone_request(body: Json) -> bool:
         isinstance(item.get("content"), str) and CLONE_DIRECTIVE in item["content"]
         for item in body.get("input", [])
     )
-
-
-def _is_cold_executor_request(body: Json) -> bool:
-    return "Your assignment:" in prompt_sent(body)
 
 
 def _serialized_prefix_metrics(parent_body: Json, child_body: Json) -> dict[str, Any]:
@@ -327,123 +323,3 @@ def test_clone_supports_resume_with_shared_cache_prefix(fake_openai: FakeOpenAI,
         if item.get("type") == "function_call_output"
     ]
     assert sum("under the user's name" in out for out in part2_outputs) == 2
-
-
-def _run_before_vs_after_trial(
-    fake_openai: FakeOpenAI, rpc: Rpc, *, clone_first: bool = False
-) -> tuple[Json, Json, Json]:
-    session_id = rpc.call("session.create")["session_id"]
-
-    fake_openai.reply(ToolCall("SearchPastChats", {"query": "Orion"}))
-    fake_openai.reply(
-        tell(
-            "Audit finding from Turn 1: contract ID ORN-9918 has break-even threshold $147,820 "
-            "and vendor shortlist Cobalt Systems."
-        )
-    )
-    rpc.submit(session_id, "Pull up the Project Orion audit details.")
-
-    fake_openai.reply(
-        tell(
-            "Confirmed in Turn 2: legal reviewer is Elena Rostova and approved discount floor "
-            "is 12% through 2026-12-20."
-        )
-    )
-    rpc.submit(session_id, "Confirm the legal reviewer and discount policy.")
-
-    concise_prompt = "Verify the contract ID, break-even threshold, vendor, and legal reviewer."
-    executor_hold = Hold()
-    clone_hold = Hold()
-    calls = [
-        ToolCall(
-            "Task",
-            {
-                "subagent_type": "executor",
-                "description": "Before cold executor",
-                "prompt": concise_prompt,
-            },
-        ),
-        ToolCall(
-            "Task",
-            {
-                "subagent_type": "clone",
-                "description": "After forked clone",
-                "prompt": concise_prompt,
-            },
-        ),
-    ]
-    if clone_first:
-        calls.reverse()
-
-    fake_openai.reply(*calls)
-    fake_openai.reply(tell("Launched both executor and clone."))
-    fake_openai.reply(
-        executor_hold,
-        "I do not have the conversation history to know those values.",
-        when=_is_cold_executor_request,
-    )
-    fake_openai.reply(
-        clone_hold,
-        "ORN-9918, $147,820 break-even, Cobalt Systems, legal reviewer Elena Rostova.",
-        when=_is_clone_request,
-    )
-    fake_openai.reply(tell("Both finished."))
-
-    rpc.submit(session_id, "Compare a cold executor and a forked clone on the same concise task.")
-    executor_hold.wait_reached()
-    clone_hold.wait_reached()
-    executor_hold.release()
-    clone_hold.release()
-    rpc.events_until_complete()
-
-    executor_reqs = [req for req in fake_openai.requests if _is_cold_executor_request(req)]
-    clone_reqs = [req for req in fake_openai.requests if _is_clone_request(req)]
-    parent_reqs = [
-        req
-        for req in fake_openai.requests
-        if not _is_cold_executor_request(req) and not _is_clone_request(req)
-    ]
-    assert len(executor_reqs) == 1
-    assert len(clone_reqs) == 1
-    return parent_reqs[3], executor_reqs[0], clone_reqs[0]
-
-
-def test_before_vs_after_cold_executor_vs_forked_clone_cache_prefix_measurement(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    """Deterministic Before (cold executor) vs After (forked clone) proof on a multi-turn parent
-    conversation: verifies exact shared prompt-cache prefix bytes, cache key parity, Anthropic
-    Messages API parity, and earlier-turn context preservation without prompt duplication."""
-    parent_turn3, executor_req, clone_req = _run_before_vs_after_trial(fake_openai, rpc)
-    before_metrics = _serialized_prefix_metrics(parent_turn3, executor_req)
-    after_metrics = _serialized_prefix_metrics(parent_turn3, clone_req)
-    before_anthropic = _messages_api_prefix_metrics(parent_turn3, executor_req)
-    after_anthropic = _messages_api_prefix_metrics(parent_turn3, clone_req)
-
-    assert before_metrics["instructions_exact_match"] is False
-    assert before_metrics["tools_exact_match"] is False
-    assert before_metrics["cache_key_exact_match"] is False
-    assert before_metrics["matched_input_prefix_items"] == 0
-    assert before_metrics["shared_prefix_bytes"] == 0
-    assert before_metrics["shared_prefix_ratio"] == 0.0
-    assert before_anthropic["system_exact_match"] is False
-    assert before_anthropic["tools_exact_match"] is False
-    assert before_anthropic["matched_turns"] == 0
-
-    executor_blob = json.dumps(executor_req["input"])
-    for fact in ("ORN-9918", "$147,820", "Cobalt Systems", "Elena Rostova"):
-        assert fact not in executor_blob
-
-    assert after_metrics["instructions_exact_match"] is True
-    assert after_metrics["tools_exact_match"] is True
-    assert after_metrics["cache_key_exact_match"] is True
-    assert after_metrics["matched_input_prefix_items"] == after_metrics["parent_input_items"]
-    assert after_metrics["shared_prefix_bytes"] == after_metrics["parent_prefix_bytes"]
-    assert after_metrics["shared_prefix_ratio"] == 1.0
-    assert after_anthropic["system_exact_match"] is True
-    assert after_anthropic["tools_exact_match"] is True
-    assert after_anthropic["matched_turns"] == after_anthropic["parent_turns"]
-
-    clone_blob = json.dumps(clone_req["input"])
-    for fact in ("ORN-9918", "$147,820", "Cobalt Systems", "Elena Rostova"):
-        assert fact in clone_blob

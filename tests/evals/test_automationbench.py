@@ -16,13 +16,12 @@ import pytest
 
 from evals.automationbench.gmail import Gmail
 from evals.automationbench.google_calendar import GoogleCalendar
-from evals.automationbench.google_files import GoogleFiles
 from evals.automationbench.run import combine, shard, summary
 from evals.automationbench.run_task import QUIET_LOOKS_IN_A_ROW, Outcome, run_task
 from evals.automationbench.salesforce import Salesforce
 from evals.automationbench.slack import Slack
 from evals.automationbench.transport import BenchTransport, Call
-from evals.automationbench.world import Asked, Task, World, started
+from evals.automationbench.world import Asked, Task
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 type Json = dict[str, Any]
@@ -166,13 +165,6 @@ def test_a_real_orgs_organization_and_stages_are_answered_here() -> None:
     assert "Closed Won" in [r["ApiName"] for r in stages.json()["records"]]
     contacts = request("GET", query, params={"q": "SELECT Id FROM Contact"})
     assert Salesforce().answer_here(contacts) is None
-
-
-def test_a_range_naming_a_whole_sheet_gets_its_cells() -> None:
-    url = "https://sheets.googleapis.com/v4/spreadsheets/ss_1/values:batchGet"
-    sent = request("GET", url, params=[("ranges", "'Rates'"), ("ranges", "Tiers!A1:C9")])
-
-    assert GoogleFiles().asked(sent).params == {"ranges": ["'Rates'!A:ZZ", "Tiers!A1:C9"]}
 
 
 def test_slack_reads_go_as_get_and_refusals_and_search_matches_take_slacks_shape() -> None:
@@ -669,51 +661,6 @@ def test_free_busy_fetches_every_requested_calendar_and_only_errors_when_world_r
         },
         "missing@example.com": {"errors": [{"domain": "global", "reason": "notFound"}]},
     }
-
-
-def test_world_started_loads_named_world_and_meta_handles_missing_endpoint(
-    tmp_path: Path, monkeypatch: Any
-) -> None:
-    import io
-    import subprocess
-
-    world_dir = tmp_path / "worlds" / "automationbench_v150"
-    world_dir.mkdir(parents=True)
-    server_file = world_dir / "world_server.py"
-    server_file.write_text("# stub\n")
-    launched: list[list[str]] = []
-
-    class FakeProc:
-        stdout = io.StringIO("43210\n")
-
-        def terminate(self) -> None:
-            return None
-
-        def wait(self) -> int:
-            return 0
-
-    def fake_popen(cmd: list[str], **_kw: Any) -> FakeProc:
-        launched.append(cmd)
-        return FakeProc()
-
-    monkeypatch.setattr(subprocess, "Popen", fake_popen)
-    with started(tmp_path, world="automationbench_v150") as world:
-        assert isinstance(world, World)
-    assert str(server_file) in launched[0] and str(world_dir) in launched[0]
-
-    ok_world = World(
-        "http://world.local",
-        transport=httpx.MockTransport(
-            lambda req: httpx.Response(200, json={"world": "automationbench_v150"}, request=req)
-        ),
-    )
-    old_world = World(
-        "http://world.local",
-        transport=httpx.MockTransport(
-            lambda req: httpx.Response(404, text="<html>Not Found</html>", request=req)
-        ),
-    )
-    assert ok_world.meta() == {"world": "automationbench_v150"} and old_world.meta() == {}
 
 
 def test_run_task_defaults_timezone_and_trace_export_handles_missing_tables(

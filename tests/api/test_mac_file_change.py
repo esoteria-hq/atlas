@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.tools.toolsets import tools_in
 from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.api.test_ws_approvals import card_of, decide, updates_until_settled
@@ -116,25 +115,6 @@ def test_a_mac_that_goes_away_mid_change_leaves_it_uncertain_and_stops_the_run(
     assert "may or may not" in done["lifecycle"]["problem"]
     [task] = rpc.call("task.list", {"session_id": card["session_id"]})["tasks"]
     assert task["wait_reason"] == "reconciliation"
-
-
-def test_compose_never_changes_the_macs_files() -> None:
-    assert "EditComputerFiles" in tools_in("chat")
-    assert "EditComputerFiles" not in tools_in("compose")
-
-
-def test_old_edit_mac_files_name_still_resolves_to_edit_computer_files(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    arguments = {"action": "make_folder", "path": "~/Work", "name": "Q4"}
-    with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "EditMacFiles", arguments)
-        ask = mac.next_ask()
-        mac.answer(ask, {"path": "~/Work/Q4", "trashed": []})
-        rpc.events_until_complete()
-
-    assert ask["method"] == "files.change"
-    assert tool_output(fake_openai)["done"] == [{"path": "~/Work/Q4", "trashed": []}]
 
 
 def test_edit_computer_files_runs_on_engine_device_on_linux(

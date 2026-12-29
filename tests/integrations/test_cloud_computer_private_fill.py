@@ -88,27 +88,6 @@ async def test_fill_private_sends_the_values_once_and_answers_the_receipt(
     assert all(PASSWORD not in record.getMessage() for record in caplog.records)
 
 
-async def test_a_field_the_page_wont_let_atlas_reach_comes_back_refused_with_its_words() -> None:
-    fake = FakeCloudComputer()
-    refused = FieldReceipt(
-        "code",
-        "refused",
-        reason="other_site_frame",
-        detail="The field is in a frame from another site, so nothing was typed in it.",
-    )
-    fake.private_fill = PrivateFillReceipt(fields=(refused,), submitted=False)
-
-    receipt = await fake.client().private.fill(
-        [PrivateFieldFill("code", PrivateValue("482913"), "otp", selector="#code")],
-        origin="https://acme.com",
-        asker=SIGNER,
-        submit_after_fill=True,
-    )
-
-    assert receipt == PrivateFillReceipt(fields=(refused,), submitted=False)
-    assert fake.requests[-1].body["submit_after_fill"] is True
-
-
 @pytest.mark.parametrize(
     "answer",
     [

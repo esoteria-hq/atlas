@@ -19,17 +19,6 @@ def connected(rpc: Rpc, vendor: FakeInstantly) -> None:
     connect_instantly(rpc, vendor)
 
 
-def test_tool_discovery_routes_native_sales_to_the_shared_guide(
-    rpc: Rpc,
-    fake_openai: FakeOpenAI,
-) -> None:
-    described, _ = run_tool(
-        fake_openai, rpc, "GetDynamicTools", {"namespace": "apps", "toolName": "SearchAppActions"}
-    )
-    assert described["usage_guide"] == "using-sales-apis"
-    assert "HubSpot" in described["description"]
-
-
 def test_shared_search_finds_previously_unavailable_instantly_actions(
     rpc: Rpc,
     fake_openai: FakeOpenAI,

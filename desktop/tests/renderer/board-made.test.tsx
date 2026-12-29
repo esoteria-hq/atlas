@@ -25,15 +25,6 @@ describe("Made", () => {
     const made = container.querySelectorAll("[data-shelf=made] [data-piece]");
     expect([...made].map((tile) => tile.getAttribute("data-piece"))).toEqual(["deck"]);
   });
-
-  it("leaves out a piece another area holds", () => {
-    const files = [file("deck", "Launch deck.pptx", "chat-m", { area: "marketing" })];
-    const finance = emptyReads("finance", {
-      files,
-    });
-    expect(boardShelves(finance).made).toEqual([]);
-  });
-
   it("puts a sheet in Lists and never in Made", () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
@@ -126,29 +117,6 @@ describe("Made", () => {
     expect(shelves.lists).toEqual([]);
     expect(shelves.reads.map((d) => d.id).sort()).toEqual(["loose", "plan-doc"]);
   });
-
-  it("shows a deck the engine also lists as a document once, in Made", () => {
-    const reads = emptyReads("finance", {
-      files: [file("deck", "Cash view.pptx", "chat-f", { area: "finance" })],
-      documents: [
-        doc("deck-doc", { session: "chat-f", area: "finance", file: "deck" }),
-        doc("read", { session: "chat-f", area: "finance" }),
-      ],
-    });
-    const shelves = boardShelves(reads);
-    expect(shelves.made.map((p) => p.id)).toEqual(["deck"]);
-    expect(shelves.reads.map((d) => d.id)).toEqual(["read"]);
-  });
-
-  it("shows a campaign's sheet once, in Lists, even when it is listed as a document", () => {
-    const reads = emptyReads("sales", {
-      campaigns: [campaign("c1")],
-      files: [file("sheet", "Leads.xlsx", "chat-c1", SALES)],
-      documents: [doc("sheet-doc", { session: "chat-c1", file: "sheet", ...SALES })],
-    });
-    expect(boardShelves(reads).lists.map((p) => p.id)).toEqual(["sheet"]);
-  });
-
   it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell", async () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],

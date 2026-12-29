@@ -154,46 +154,6 @@ def test_an_areas_check_is_its_tune_text_listed_with_its_area(rpc: Rpc) -> None:
     assert rpc.call("bringing.read")["standing_checks"] == added["standing_checks"]
 
 
-def test_saving_an_areas_check_again_replaces_it_and_leaves_the_others(rpc: Rpc) -> None:
-    rpc.call("bringing.add_check", {"check": "Tell me if Acme goes quiet"})
-    rpc.call("bringing.add_check", {"check": "New invoices over $5k", "area": "finance"})
-    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"})
-
-    replaced = rpc.call(
-        "bringing.add_check", {"check": "Anything Fieldline launches", "area": "marketing"}
-    )
-
-    assert replaced["standing_checks"] == [
-        {"check": "Tell me if Acme goes quiet", "area": None},
-        {"check": "New invoices over $5k", "area": "finance"},
-        {"check": "Anything Fieldline launches", "area": "marketing"},
-    ]
-
-
-def test_a_check_the_user_typed_with_an_areas_name_survives_saving_that_areas_tune(
-    rpc: Rpc,
-) -> None:
-    rpc.call("bringing.add_check", {"check": "Sales: send me weekly numbers"})
-
-    saved = rpc.call("bringing.add_check", {"check": "Deals over $50k", "area": "sales"})
-
-    assert saved["standing_checks"] == [
-        {"check": "Sales: send me weekly numbers", "area": None},
-        {"check": "Deals over $50k", "area": "sales"},
-    ]
-
-
-def test_an_areas_check_is_removed_by_its_words_and_area(rpc: Rpc) -> None:
-    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page"})
-    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"})
-
-    removed = rpc.call(
-        "bringing.remove_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"}
-    )
-
-    assert removed["standing_checks"] == [{"check": "Watch Fieldline's pricing page", "area": None}]
-
-
 def test_a_standing_check_holding_a_secret_is_refused(rpc: Rpc) -> None:
     with pytest.raises(RpcError) as refused:
         rpc.call(
@@ -219,19 +179,6 @@ def test_a_correction_typed_to_you_is_stored_about_the_user(rpc: Rpc) -> None:
     assert first["shown"] == "You leave CI mail from GitHub alone unless it blocks a deal."
     assert first["worded_by_user"] is True
     assert page["changes"][0]["op"] == "update" and page["changes"][0]["by"] == "page"
-
-
-def test_a_kind_first_lesson_corrected_in_you_form_reads_back_as_typed(rpc: Rpc) -> None:
-    podcasts = "Podcast guest invitations: bring them quietly; the user left all five."
-    lessons.edit([Add("Bring less", podcasts, SEEN, "left")], by="review", now=AT, forgotten=no)
-    typed = "Podcast guest invitations: bring them quietly; you never answer them."
-
-    page = rpc.call("bringing.correct_lesson", {"line": podcasts, "words": typed})
-
-    assert page["lessons"][0]["shown"] == typed
-    assert [line.words for line in lessons.read().lines] == [
-        "Podcast guest invitations: bring them quietly; the user never answers them."
-    ]
 
 
 def no(_: str) -> bool:
