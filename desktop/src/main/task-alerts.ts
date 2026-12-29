@@ -28,7 +28,7 @@ export function taskAlerts(
     press: () => undefined,
   }),
   /** Whether an approval card's notice rings: only a card under Needs you's Now does (a banner
-   * and the red number only for what holds Atlas's work up). A question or a
+   * and the red number only for what can't wait). A question or a
    * fix only the user can make always holds it up, so it always rings. */
   rings: (cardId: string | null | undefined) => boolean | Promise<boolean> = () => true,
 ) {

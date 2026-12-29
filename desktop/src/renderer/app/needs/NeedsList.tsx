@@ -18,7 +18,7 @@ import {
   workOf,
 } from "../../api/executions";
 import {
-  KIND_WORDS,
+  kindWords,
   type Need,
   type NeedKind,
   type NeedWhen,
@@ -28,7 +28,7 @@ import {
   needWords,
   needWorth,
   needWorths,
-  WHEN_WORDS,
+  whenWords,
   WHENS,
 } from "../../api/needs";
 import { figure, inPlayWords } from "../../api/worth";
@@ -447,7 +447,7 @@ function oneListWithOpenCard(
 }
 
 const T1_LABELS: Record<NeedWhen, string> = {
-  now: "Stopping Atlas",
+  now: "Needs you now",
   today: "Ready for your yes",
   whenever: "Ready for your yes",
 };
@@ -466,14 +466,13 @@ function NeedGroups({
   const [t1] = useState(() => variant("needs"));
   const [unfolded, setUnfolded] = useState(false);
   const counts = needCounts(items);
-  const stopped = counts.stops > 0;
   const folded =
     (t1 === "b" || t1 === "d") &&
-    stopped &&
+    counts.now > 0 &&
     !unfolded &&
     open?.when !== "today" &&
     open?.when !== "whenever";
-  const rest = counts.all - counts.stops;
+  const rest = counts.all - counts.now;
   const money =
     t1 === "d"
       ? inPlayWords(items.flatMap((need) => (need.kind === "yes" ? needWorths(need) : [])))
@@ -485,8 +484,12 @@ function NeedGroups({
         if (!group.length) return null;
         if (folded && when !== "now") return null;
         return (
-          <section key={when} aria-label={WHEN_WORDS[when].label} className="flex flex-col gap-3">
-            <GroupHead when={when} count={needCounts(group).all} taste={t1 === "d" ? "a" : t1} />
+          <section
+            key={when}
+            aria-label={whenWords(when, group).label}
+            className="flex flex-col gap-3"
+          >
+            <GroupHead when={when} group={group} taste={t1 === "d" ? "a" : t1} />
             <HomeRows>{oneListWithOpenCard(group, open, rowOf, opened)}</HomeRows>
           </section>
         );
@@ -506,9 +509,17 @@ function NeedGroups({
 
 const PINNED_HEAD = "sticky top-0 z-[2] -my-2 bg-paper-2 py-2";
 
-function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number; taste: Variant }) {
-  const words = WHEN_WORDS[when];
-  const count = all || undefined;
+function GroupHead({
+  when,
+  group,
+  taste,
+}: {
+  when: NeedWhen;
+  group: readonly Need[];
+  taste: Variant;
+}) {
+  const words = whenWords(when, group);
+  const count = needCounts(group).all || undefined;
   if (taste === "c")
     return (
       <SectionLabel
@@ -516,7 +527,7 @@ function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number;
         after={words.label}
         {...(count !== undefined ? { count } : {})}
       >
-        {T1_LABELS[when]}
+        {words.allStop ? "Stopping Atlas" : T1_LABELS[when]}
       </SectionLabel>
     );
   const plain = taste === "a";
@@ -575,9 +586,8 @@ function NeedLine({
   const countdown = useRowCountdown(need, asked.held);
   const refused = need.from === "approval" && !need.group ? need.part.problem : null;
   const w = needWorth(need);
-  const stopped = need.when === "now";
   const from = fromWords(need, fromOf);
-  const oneLine = stopped && need.kind === "unblock";
+  const oneLine = need.when === "now" && need.kind === "unblock";
   const second = refused
     ? refused
     : answering
@@ -588,7 +598,7 @@ function NeedLine({
           ? from && !String(question ?? title).includes(from)
             ? from
             : ""
-          : [need.kind === "yes" ? null : KIND_WORDS[need.kind], line || from]
+          : [need.kind === "yes" ? null : kindWords(need), line || from]
               .filter(Boolean)
               .join(" · ");
   const preview = !plain && !detail && !second ? rowPreview(need) : undefined;
@@ -605,9 +615,9 @@ function NeedLine({
           <RowQuickActions need={need} asked={asked} />
         ) : undefined
       }
-      label={`${question ?? title}, ${KIND_WORDS[need.kind].toLowerCase()}`}
+      label={`${question ?? title}, ${kindWords(need).toLowerCase()}`}
       description={[
-        stopped ? "Atlas is stopped on this" : null,
+        need.stops ? "Atlas is stopped on this" : null,
         refused || answering || suggestion ? second : null,
         detail,
         plain ? line || from || null : oneLine ? line || null : null,
@@ -651,7 +661,7 @@ function HeldRow({
       end={<NeedTag need={need} fromOf={() => null} />}
       label={said}
       line={detail ?? undefined}
-      description={[KIND_WORDS[need.kind], detail].filter(Boolean).join(", ")}
+      description={[kindWords(need), detail].filter(Boolean).join(", ")}
       onOpen={onOpen}
       data={{ "data-need-row": need.key, "data-held-by": need.heldBy ?? "" }}
       listKey={need.key}
