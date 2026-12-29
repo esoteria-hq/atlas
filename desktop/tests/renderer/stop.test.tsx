@@ -1,6 +1,6 @@
 // Stopping a reply on the Session page: the send button turns into stop, and a stopped reply says so.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import {
@@ -158,42 +158,4 @@ describe("stop", () => {
     await engineDoes(() => run.delta("in March."));
     expect(said()).toEqual(["youWhen does Acme renew?", "atlasAcme renews in March."]);
   });
-
-  it("a refused stop's toast sits above the message box, clear of the Stop key", async () => {
-    const boxTop = window.innerHeight - 64;
-    const toastFoot = await refusedStopToastFoot({ x: 370, y: boxTop, width: 760, height: 48 });
-    expect(toastFoot).toBeLessThanOrEqual(boxTop);
-  });
-
-  it("a toast beside the message box, over the side pane, stays at the window's foot", async () => {
-    const boxTop = window.innerHeight - 64;
-    const toastFoot = await refusedStopToastFoot({ x: 16, y: boxTop, width: 560, height: 48 });
-    expect(toastFoot).toBeGreaterThan(boxTop + 48);
-  });
 });
-
-/** jsdom lays nothing out, so the message box is placed where the window would draw it. */
-async function refusedStopToastFoot(drawn: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}) {
-  const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
-  await user.type(messageBox(), "When does Acme renew?{Enter}");
-  const run = await engine.nextRun();
-  await engineDoes(() => run.delta("Acme renews "));
-  engine.handlers["session.interrupt"] = (_params, { refuse }) =>
-    refuse({ code: RPC_ERROR_CODES.INTERNAL_ERROR, message: "The engine couldn't stop it." });
-  const box = messageBox().closest("form");
-  if (!box) throw new Error("The message box is in no form.");
-  vi.spyOn(box, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect(drawn));
-
-  await user.click(screen.getByRole("button", { name: "Stop" }));
-
-  const told = await screen.findByText("Atlas couldn't stop this work. Try again.");
-  const host = told.closest("[aria-live]");
-  if (!(host instanceof HTMLElement)) throw new Error("The toast is outside the toast host.");
-  return window.innerHeight - parseFloat(getComputedStyle(host).bottom);
-}

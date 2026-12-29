@@ -161,13 +161,47 @@ def test_atlas_own_work_still_failing_a_day_after_its_first_failure_pauses() -> 
     _budget(20, attempts=1)
     with closing(connect()) as database:
         task = card_work(database)
-        assert _fails(database, task, now=1)
-        assert _ready_by(database, task, 86_400)
-        task = _claimed(database, task, 86_400)
+        now = 1.0
+        while now < 86_401:
+            assert _fails(database, task, now=now)
+            now += task_progress.OUTAGE_MOST_WAIT_SECONDS
+            assert _ready_by(database, task, now)
+            task = _claimed(database, task, now)
 
-        assert not _fails(database, task, now=86_401)
+        assert not _fails(database, task, now=now)
         found = tasks.find(database, task.id)
         assert found is not None and found.wait_reason == "provider-exhausted"
+
+
+def test_long_sleep_between_retries_does_not_burn_the_outage_budget() -> None:
+    _budget(300, attempts=4)
+    with closing(connect()) as database:
+        task = card_work(database)
+        assert _fails(database, task, now=1.0)
+        after_sleep = 1.0 + 34 * 3600.0
+        assert _ready_by(database, task, after_sleep)
+        task = _claimed(database, task, after_sleep)
+
+        assert _fails(database, task, now=after_sleep + 2.0)
+        found = tasks.find(database, task.id)
+        assert found is not None
+        assert (found.status, found.wait_reason) == ("waiting", "provider")
+
+
+def test_a_comeback_in_a_chat_waits_out_an_outage_instead_of_pausing_like_a_waiting_user() -> None:
+    _budget(20, attempts=1)
+    with closing(connect()) as database:
+        task = card_work(database, card=False)
+        database.execute(
+            "UPDATE messages SET display_metadata=? WHERE id=?",
+            ('{"from_atlas":true,"hidden":true}', task.message_id),
+        )
+        database.commit()
+
+        assert _fails(database, task, now=1.0)
+        found = tasks.find(database, task.id)
+        assert found is not None
+        assert (found.status, found.wait_reason) == ("waiting", "provider")
 
 
 def test_defer_schedules_a_retry_when_the_lease_expired_during_sleep() -> None:

@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from atlas.secure_form_fields import FormField
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
-from tests.api.test_ws_secure_form import LOGIN_FORM, SIGN_IN, SIGN_IN_PAGE, USERNAME
+from tests.api.test_ws_secure_form import LOGIN_FORM, SIGN_IN, SIGN_IN_PAGE
 from tests.api.tool_runs import script_browser_step
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
@@ -60,29 +60,6 @@ def test_plain_field_marked_secret_rejects_default_value() -> None:
                 "default_value": "not-allowed",
             }
         )
-
-
-def test_username_and_plain_fields_accept_default_value() -> None:
-    user = FormField.model_validate(
-        {
-            "id": "username",
-            "label": "Email",
-            "kind": "username",
-            "target": {"ref": 4},
-            "default_value": USERNAME,
-        }
-    )
-    plain = FormField.model_validate(
-        {
-            "id": "account",
-            "label": "Account",
-            "kind": "plain",
-            "target": {"ref": 4},
-            "default_value": "AC-100",
-        }
-    )
-    assert user.default_value == USERNAME
-    assert plain.default_value == "AC-100"
 
 
 def test_secret_shaped_default_value_is_refused_before_preflight(

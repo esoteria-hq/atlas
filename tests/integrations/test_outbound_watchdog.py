@@ -199,16 +199,19 @@ async def test_a_check_that_reaches_out_again_starts_the_grace_over(watched: Wat
     assert set(watched.systemd.told) == {"WATCHDOG=1"}
 
 
-async def test_systemds_watchdog_hears_each_ping_on_its_notify_socket(tmp_path: Path) -> None:
-    where = tmp_path / "notify"
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as listening:
-        listening.bind(str(where))
-        told = SystemdWatchdog(str(where))
-        told.ping()
-        told.trigger()
+async def test_systemds_watchdog_hears_each_ping_on_its_notify_socket() -> None:
+    import tempfile
 
-        assert listening.recv(64) == b"WATCHDOG=1"
-        assert listening.recv(64) == b"WATCHDOG=trigger"
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="wd-") as short_dir:
+        where = Path(short_dir) / "notify"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as listening:
+            listening.bind(str(where))
+            told = SystemdWatchdog(str(where))
+            told.ping()
+            told.trigger()
+
+            assert listening.recv(64) == b"WATCHDOG=1"
+            assert listening.recv(64) == b"WATCHDOG=trigger"
 
 
 def test_the_watchdog_is_off_unless_systemd_watches_this_process(

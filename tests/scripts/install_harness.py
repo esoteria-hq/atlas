@@ -58,6 +58,9 @@ PR_SET_CHILD_SUBREAPER = 36
 ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
 sys.exit(subprocess.run(sys.argv[1:]).returncode)
 """
+REPORTED = """until grep -qs '^engine ' "$SERVED" && grep -qs '^chrome ' "$SERVED"; do
+  sleep 0.05
+done"""
 CHROME_FOR_TESTING = (
     "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/linux64/"
     "chrome-linux64.zip"
@@ -404,12 +407,13 @@ class Computer:
         )
 
     def install_where_nothing_reaps(self, *runs: list[str]) -> subprocess.CompletedProcess[str]:
-        """Runs the installer with each list of flags in turn, stopping at the first that fails,
+        """Runs the installer with each list of flags in turn, each once the services the one
+        before started have reported themselves (`served`), stopping at the first that fails,
         inside a container whose first process never reaps (NEVER_REAPS): every service it
         started and stopped stays a zombie until the last run ends."""
         each = [f"bash -s -- {shlex.join(flags)} < {shlex.quote(str(SCRIPT))}" for flags in runs]
         return subprocess.run(
-            [sys.executable, "-c", NEVER_REAPS, "sh", "-c", " && ".join(each)],
+            [sys.executable, "-c", NEVER_REAPS, "sh", "-c", f" && {REPORTED} && ".join(each)],
             env={**self.env, "ATLAS_INSTALL_PARTS": str(self.parts)},
             capture_output=True,
             text=True,

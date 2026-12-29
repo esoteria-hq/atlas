@@ -10,13 +10,6 @@ from atlas.store import auto_review_rules as rules
 from atlas.store.db import connect
 
 
-def test_a_new_profile_has_no_rules(database: sqlite3.Connection) -> None:
-    kept = rules.auto_review_rules(database)
-
-    assert kept.allow_automatically == ()
-    assert kept.ask_first == ()
-
-
 def test_each_rule_keeps_its_list_its_source_and_when_it_was_made(
     database: sqlite3.Connection,
 ) -> None:

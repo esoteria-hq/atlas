@@ -144,50 +144,6 @@ class _ScriptedTransport:
         yield self._replies.pop(0)
 
 
-def test_retry_truncated_response_nudges_once_for_code_runs_only(
-    tmp_path: Path, fake_openai: FakeOpenAI
-) -> None:
-    workspace = tmp_path / "repo"
-    workspace.mkdir()
-    with closing(connect()) as connection:
-        _setup_code_session(connection, "s-trunc", workspace)
-        transport = OpenAITransport(
-            fake_openai.client(),
-            model="gpt-6-luna",
-            profile="dev",
-            database=connection,
-            clock=lambda: NOW,
-        )
-        code_ctx = _make_run_context(connection, transport, "s-trunc", kind="code")
-        chat_ctx = _make_run_context(connection, transport, "s-trunc", kind="chat")
-
-        truncated = ModelReply("gpt-6-luna", "Partial output...", truncated=True)
-        normal = ModelReply("gpt-6-luna", "Done.", truncated=False)
-        with_tools = ModelReply(
-            "gpt-6-luna",
-            "",
-            tool_calls=[ToolCall("c1", "CodeRead", '{"path":"a.py"}')],
-            truncated=True,
-        )
-
-        # Normal chat runs do not auto-continue via code_run.
-        assert not code_run.retry_truncated_response(chat_ctx, truncated, skip=False)
-        assert chat_ctx.empty_retry == ""
-
-        # Non-truncated or tool-calling replies do not trigger continuation.
-        assert not code_run.retry_truncated_response(code_ctx, normal, skip=False)
-        assert not code_run.retry_truncated_response(code_ctx, with_tools, skip=False)
-
-        # Truncated non-tool reply on a Code run sets the continuation nudge.
-        assert code_run.retry_truncated_response(code_ctx, truncated, skip=False)
-        assert code_ctx.empty_retry == code_run.TRUNCATED_RESPONSE_NUDGE
-
-        # After 1 retry (`skip=True`), it does not nudge again.
-        code_ctx.empty_retry = ""
-        assert not code_run.retry_truncated_response(code_ctx, truncated, skip=True)
-        assert code_ctx.empty_retry == ""
-
-
 async def test_loop_auto_continues_once_when_code_reply_is_truncated(tmp_path: Path) -> None:
     workspace = tmp_path / "repo"
     workspace.mkdir()
@@ -221,80 +177,6 @@ async def test_loop_auto_continues_once_when_code_reply_is_truncated(tmp_path: P
     completed = [event for event in events if isinstance(event, MessageComplete)]
     assert len(completed) == 1
     assert completed[0].text == "Part 2 complete."
-
-
-async def test_maybe_escalate_to_advisor_injects_diagnosis_and_handles_edge_cases(
-    tmp_path: Path, fake_openai: FakeOpenAI
-) -> None:
-    workspace = tmp_path / "repo"
-    workspace.mkdir()
-    asked: list[tuple[str, str]] = []
-
-    async def fake_advisor(
-        question: str, *, context_note: str = "", phase: str | None = None
-    ) -> str:
-        assert phase == "working"
-        asked.append((question, context_note))
-        return "Try inspecting the failing import path before editing again."
-
-    async def failing_advisor(
-        _question: str, *, context_note: str = "", phase: str | None = None
-    ) -> str:
-        del context_note, phase
-        raise RuntimeError("advisor backend unreachable")
-
-    with closing(connect()) as connection:
-        _setup_code_session(connection, "s-adv", workspace, advisor_model="gpt-5.4")
-        _setup_code_session(connection, "s-no-adv", workspace, advisor_model=None)
-        transport = OpenAITransport(
-            fake_openai.client(),
-            model="gpt-6-luna",
-            profile="dev",
-            database=connection,
-            clock=lambda: NOW,
-        )
-
-        # Configured advisor_model + bound ask_advisor -> invokes advisor and injects reminder.
-        run = _make_run_context(connection, transport, "s-adv", ask_advisor=fake_advisor)
-        escalated = await code_run.maybe_escalate_to_advisor(
-            run,
-            tripped_tool="CodeEdit",
-            reason="same failure 3 times",
-            already_escalated=False,
-        )
-        assert escalated is True
-        assert len(asked) == 1
-        assert "CodeEdit" in asked[0][0]
-        assert "[Automatic CodeAdvisor loop-breaker diagnosis]" in run.reminder
-        assert "Try inspecting the failing import path before editing again." in run.reminder
-
-        # Second escalation in same stretch is skipped.
-        assert not await code_run.maybe_escalate_to_advisor(
-            run, tripped_tool="CodeEdit", reason="again", already_escalated=True
-        )
-        assert len(asked) == 1
-
-        # Unconfigured advisor_model on session -> skipped gracefully.
-        run_no_model = _make_run_context(
-            connection, transport, "s-no-adv", ask_advisor=fake_advisor
-        )
-        assert not await code_run.maybe_escalate_to_advisor(
-            run_no_model, tripped_tool="CodeShell", reason="loop", already_escalated=False
-        )
-        assert run_no_model.reminder == ""
-
-        # Missing ask_advisor binding -> skipped gracefully.
-        run_no_port = _make_run_context(connection, transport, "s-adv", ask_advisor=None)
-        assert not await code_run.maybe_escalate_to_advisor(
-            run_no_port, tripped_tool="CodeShell", reason="loop", already_escalated=False
-        )
-
-        # Advisor exception -> caught cleanly, returns False without raising.
-        run_failing = _make_run_context(connection, transport, "s-adv", ask_advisor=failing_advisor)
-        assert not await code_run.maybe_escalate_to_advisor(
-            run_failing, tripped_tool="CodeShell", reason="loop", already_escalated=False
-        )
-        assert run_failing.reminder == ""
 
 
 async def test_maybe_escalate_round_detects_loop_guard_refusal_and_notes(

@@ -110,6 +110,7 @@ export const routine = (over: Partial<Routine> & Pick<Routine, "id" | "name">): 
   next: null,
   running: false,
   hasRuns: true,
+  runsLeftOut: false,
   runs: [],
   ...over,
 });
@@ -163,6 +164,7 @@ export const BUILT_INS = [
     builtIn: true,
     cadence: "after meetings",
     hasRuns: false,
+    runsLeftOut: false,
   }),
 ];
 export const PIPELINE: RoutineSuggestion = {

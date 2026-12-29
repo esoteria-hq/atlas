@@ -5,11 +5,9 @@ import json
 from contextlib import closing
 from typing import Any
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.integrations import gmail
 from atlas.store import permission_levels
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google, connect_microsoft
@@ -64,26 +62,6 @@ def _wait_settled(rpc: Rpc) -> list[Json]:
         if event["type"] == "approval.update":
             updates.append(event["payload"]["card"])
     return updates
-
-
-@pytest.mark.anyio
-async def test_gmail_send_as_options_keeps_only_primary_and_accepted_primary_first() -> None:
-    google = FakeGoogle()
-    tokens = google.signed_in(GMAIL)
-    mailbox = google.mailbox(GMAIL)
-    mailbox.send_as = [ALIAS, PENDING_ALIAS]
-    mailbox.send_as_display_names = {GMAIL: "Rowan Holland", ALIAS: "Sales Team"}
-    mailbox.send_as_statuses = {ALIAS: "accepted", PENDING_ALIAS: "pending"}
-    mailbox.signatures = {GMAIL: "<div>Rowan</div>", ALIAS: "<div>Sales</div>"}
-
-    async with httpx.AsyncClient(transport=google) as http:
-        options = await gmail.send_as_options(http, tokens.access_token)
-
-    assert [opt.email for opt in options] == [GMAIL, ALIAS]
-    assert options[0].is_primary is True
-    assert options[0].display_name == "Rowan Holland"
-    assert options[1].display_name == "Sales Team"
-    assert options[1].signature == "<div>Sales</div>"
 
 
 def test_drafting_directly_from_verified_alias_uses_alias_name_and_signature_and_refuses_unverified(

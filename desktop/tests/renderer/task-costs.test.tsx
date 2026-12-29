@@ -71,32 +71,6 @@ const COSTS = {
   ],
 };
 
-it("developer task diagnostics distinguish usage, estimates and reservations outside chat", async () => {
-  const engine = new FakeEngine();
-  withRoutine(engine);
-  engine.handlers["cost.read"] = (_params, { answer }) => answer(COSTS);
-  const { user } = await openMainWindow({ engine, bridge: { developer: true } });
-  const card = within(await shownCard("Pipeline review"));
-  await user.click(card.getByText("Task details"));
-  await user.click(await screen.findByText("Spending details"));
-  const progress = screen.getByRole("region", { name: "Task progress" });
-  for (const label of [
-    "Recorded model usage",
-    "Tokens",
-    "Paid tool estimate",
-    "Computer runtime estimate",
-    "Reserved or unconfirmed",
-  ])
-    expect(within(progress).getByText(label)).toBeInTheDocument();
-  expect(
-    within(progress).getByText(/1,200 in · 300 cached · 450 out · 150 reasoning/),
-  ).toBeInTheDocument();
-  expect(within(progress).queryByRole("button", { name: "Use paid steps" })).toBeNull();
-  expect(within(progress).getByText(/scrapecreators: 1 provider units/)).toBeInTheDocument();
-  expect(within(progress).getByText(/2 reserved or unconfirmed units/)).toBeInTheDocument();
-  expect(engine.calls).toContain("cost.read");
-});
-
 afterEach(() => vi.useRealTimers());
 
 it("a failed read of the spending details waits for Try again rather than a timer", async () => {

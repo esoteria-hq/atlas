@@ -17,6 +17,7 @@ import { isBrief } from "./executions";
 import type {
   LinkedCanvas,
   Routine,
+  Run,
   RoutinesApi,
   RoutineSuggestion,
   StopReasonInput,
@@ -216,6 +217,36 @@ function linkedCanvasesOf(r: RoutineView): LinkedCanvas[] {
   return raw.map(parseLinkedCanvas).filter((item): item is LinkedCanvas => item !== null);
 }
 
+/** The runs a routine's answer carries and the times it was skipped, newest first. */
+function runsOf(r: RoutineView): Run[] {
+  return [
+    ...(r.runs ?? []).map((t) => {
+      const documentId = r.documents?.[t.id];
+      return {
+        refs: {
+          taskId: t.id,
+          ...(documentId !== undefined ? { documentId } : {}),
+          sessionId: t.session_id,
+        },
+        at: new Date(t.created_at * 1000).toISOString(),
+        status: t.status === "completed" ? ("ran" as const) : t.status,
+        output: {
+          quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
+          heading: r.run_words?.[t.id]?.heading ?? null,
+          said: runWords(r.id, t, r.run_words?.[t.id]?.text),
+          cut: cutWords(r.id, r.run_words?.[t.id]),
+        },
+      };
+    }),
+    ...(r.skipped ?? []).map((skip) => ({
+      at: new Date(skip.at * 1000).toISOString(),
+      status: "skipped" as const,
+      said: skip.reason,
+      skip: {},
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+}
+
 function routineOf(r: RoutineView): Routine {
   const linkedCanvases = linkedCanvasesOf(r);
   return {
@@ -252,32 +283,8 @@ function routineOf(r: RoutineView): Routine {
       ...(r.revision !== undefined ? { revision: r.revision } : {}),
       ...(r.memory !== undefined ? { memory: r.memory } : {}),
     },
-    runs: [
-      ...(r.runs ?? []).map((t) => {
-        const documentId = r.documents?.[t.id];
-        return {
-          refs: {
-            taskId: t.id,
-            ...(documentId !== undefined ? { documentId } : {}),
-            sessionId: t.session_id,
-          },
-          at: new Date(t.created_at * 1000).toISOString(),
-          status: t.status === "completed" ? ("ran" as const) : t.status,
-          output: {
-            quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
-            heading: r.run_words?.[t.id]?.heading ?? null,
-            said: runWords(r.id, t, r.run_words?.[t.id]?.text),
-            cut: cutWords(r.id, r.run_words?.[t.id]),
-          },
-        };
-      }),
-      ...(r.skipped ?? []).map((skip) => ({
-        at: new Date(skip.at * 1000).toISOString(),
-        status: "skipped" as const,
-        said: skip.reason,
-        skip: {},
-      })),
-    ].sort((a, b) => b.at.localeCompare(a.at)),
+    runs: runsOf(r),
+    runsLeftOut: r.runs_left_out ?? false,
   };
 }
 
@@ -313,18 +320,29 @@ function readingOf(result: RoutineReadResult) {
 
 type RoutineSources = RoutinesApi;
 
+/** What each run is asked with: its words once, and only their start. */
+export const RUNS_LIGHT = { run_results: false, run_words: "start" } as const;
+
 export function engineRoutines(engine: EngineClient): RoutineSources {
   return {
     routines: async () => {
       const listed = await engine.requestNewer(
         "routine.list",
-        { run_results: false, run_words: "start" },
-        {},
+        { ...RUNS_LIGHT, runs: "newest" },
+        RUNS_LIGHT,
       );
       return {
         routines: listed.routines.map(routineOf),
         worth: monthWorths(listed.worth),
       };
+    },
+    routineRuns: async (routineId) => {
+      const { routines } = await engine.requestNewer(
+        "routine.list",
+        { ...RUNS_LIGHT, routine_id: routineId },
+        RUNS_LIGHT,
+      );
+      return routines.filter((r) => r.id === routineId).flatMap(runsOf);
     },
     runWords: async (routineId, taskId) => {
       const { words } = await engine.request("routine.run_words", {

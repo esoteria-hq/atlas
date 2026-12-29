@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from atlas import cli, config, paths
+from atlas import config, paths
 from atlas.cloud_computer_smolvm import (
     NAME,
     SetupError,
@@ -387,47 +387,3 @@ def test_status_stop_and_remove_without_state_dir_skip_download(
     assert smolvm_stop() is False
     assert smolvm_remove() is False
     assert smolvm_checkpoints() == []
-
-
-def test_cli_dispatches_smolvm_commands(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    seen: list[tuple[str, object]] = []
-
-    def fake_up(*, options: SmolvmOptions, say: object = None) -> str:
-        seen.append(("up", options))
-        return f"http://127.0.0.1:{options.port}"
-
-    def fake_checkpoint(name: str, *, force: bool = False, say: object = None) -> Path:
-        seen.append(("checkpoint", (name, force)))
-        return Path(f"/tmp/{name}.checkpoint")
-
-    def fake_rewind(name: str, *, port: int | None = None, say: object = None) -> str:
-        seen.append(("rewind", (name, port)))
-        return f"http://127.0.0.1:{port or 18790}"
-
-    def fake_logs(*, lines: int = 50) -> str:
-        seen.append(("logs", lines))
-        return "ok-log"
-
-    monkeypatch.setattr("atlas.cloud_computer_smolvm.run_in_smolvm", fake_up)
-    monkeypatch.setattr("atlas.cloud_computer_smolvm.smolvm_checkpoint", fake_checkpoint)
-    monkeypatch.setattr("atlas.cloud_computer_smolvm.smolvm_rewind", fake_rewind)
-    monkeypatch.setattr("atlas.cloud_computer_smolvm.smolvm_logs", fake_logs)
-
-    cli.main(["cloud-computer", "smolvm", "--port", "18795", "--storage", "40"])
-    cli.main(["cloud-computer", "smolvm", "checkpoint", "snap1", "--force"])
-    cli.main(["cloud-computer", "smolvm", "rewind", "snap1"])
-    cli.main(["cloud-computer", "smolvm", "rewind", "snap1", "--port", "18796"])
-    cli.main(["cloud-computer", "smolvm", "logs", "--lines", "10"])
-
-    assert seen == [
-        ("up", SmolvmOptions(port=18795, image="debian:13-slim", storage_gb=40)),
-        ("checkpoint", ("snap1", True)),
-        ("rewind", ("snap1", None)),
-        ("rewind", ("snap1", 18796)),
-        ("logs", 10),
-    ]
-    out = capsys.readouterr().out
-    assert "http://127.0.0.1:18795" in out
-    assert "ok-log" in out

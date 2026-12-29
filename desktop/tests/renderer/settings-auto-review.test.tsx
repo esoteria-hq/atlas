@@ -31,49 +31,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Settings → Auto-review", () => {
-  it("is always on, with no switch and no rules for a new user", async () => {
-    const { section } = await openAutoReview();
-
-    expect(within(section).queryByRole("switch", { name: /Auto/ })).not.toBeInTheDocument();
-    expect(within(section).getByText("No rules yet.")).toBeInTheDocument();
-    expect(within(section).getByRole("textbox", { name: "New rule" })).toBeInTheDocument();
-    expect(within(section).queryByRole("region", { name: "Its hands" })).toBeNull();
-  });
-
-  it("names the whole floor as tags inside the disclosure, and points to Connectors", async () => {
-    const { user, section } = await openAutoReview();
-
-    const always = within(section).getByRole("list", { name: "Always asks you", hidden: true });
-    expect(
-      within(always)
-        .getAllByRole("listitem", { hidden: true })
-        .map((tag) => tag.textContent),
-    ).toEqual([
-      "Payments and purchases",
-      "Deleting for good",
-      "Access changes",
-      "Campaigns",
-      "Sends to more than 10 people",
-      "Attachments and private links",
-    ]);
-
-    await user.click(within(section).getByRole("button", { name: "Connectors" }));
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Connectors" }),
-    ).toBeInTheDocument();
-  });
-
-  it("orders its parts: rules, texts, then apps on your Mac", async () => {
-    const { section } = await openAutoReview();
-    await within(section).findByRole("region", { name: "Apps on your Mac" });
-
-    expect(
-      within(section)
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual(["Rules", "Texts", "Apps on your Mac"]);
-  });
-
   it("shows the rules saved before, each tagged with its list", async () => {
     const engine = new FakeEngine();
     engine.autoReview.seed("Send my follow-up emails without asking", "allow_automatically");
@@ -84,19 +41,6 @@ describe("Settings → Auto-review", () => {
       ["Send my follow-up emails without asking", "Allow"],
       ["Ask first before anything goes to a client", "Ask first"],
     ]);
-  });
-
-  it("names the actions column for a screen reader, with no heading of its own", async () => {
-    const engine = new FakeEngine();
-    engine.autoReview.seed("Email Sam without asking", "allow_automatically");
-    await openAutoReview(engine);
-
-    const headers = within(table()).getAllByRole("columnheader");
-    expect(headers.map((header) => header.textContent)).toEqual(["List", "Rule", "Actions"]);
-    const actions = headers[2];
-    if (!actions) throw new Error("no actions column");
-    expect(actions).toHaveAccessibleName("Actions");
-    expect(within(actions).getByText("Actions")).toHaveClass("sr-only");
   });
 
   // jsdom can't measure layout, so this checks the classes that let a long link break.

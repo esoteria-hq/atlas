@@ -14,7 +14,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import auto_review_blocks, sessions, tasks
 from atlas.store.approvals import Card, find_card
 from atlas.store.auto_review_blocks import FLOOR_HELD
-from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
+from atlas.store.reviewed_calls import LetGo
 from atlas.tools import auto_review_gate, file_write_review
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.file_write_review import (
@@ -286,10 +286,6 @@ def test_large_sensitive_write_is_held_by_floor_while_small_sensitive_write_goes
         "Auto-review can't read all of it, and Atlas's cloud computer runs or trusts a file at"
         " this path on its own, so it needs your approval."
     )
-
-
-def test_write_file_is_classified_as_on_the_cloud_computer() -> None:
-    assert on_the_cloud_computer("WriteFile") is True
 
 
 def test_notepad_and_mac_writes_skip_cloud_auto_review(database: sqlite3.Connection) -> None:

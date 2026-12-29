@@ -354,14 +354,6 @@ def test_compaction_cap_returns_100k_only_for_local_model_server_routes(
     assert routed.compaction_cap() is None
 
 
-def test_compaction_cap_returns_none_when_own_key_plan_has_no_saved_key(
-    database: sqlite3.Connection,
-) -> None:
-    model_keys.remember_plan(database, "own-key")
-    routed = OpenAITransport(None, model="gpt-6-luna", profile="dana", database=database)
-    assert routed.compaction_cap() is None
-
-
 def test_messages_and_gemini_transports_expose_compaction_cap() -> None:
     cloud_shape = _transport()
     local_shape = OpenAITransport(

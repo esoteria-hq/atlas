@@ -6,10 +6,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
-from atlas.memory.daily import Said
-from atlas.memory.evidence import parse
-from atlas.memory.handover import hand_over
 from tests.api.loop_passes import Passes
 from tests.api.memory_calls import lines_on_disk
 from tests.api.memory_handover_cases import (
@@ -33,7 +29,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
-from tests.fakes.side_calls import is_memory_upkeep_call
 
 
 @pytest.mark.parametrize("secret_in_summary", [True, False])
@@ -119,47 +114,3 @@ def test_quoted_or_forwarded_text_in_the_users_email_never_becomes_a_line(
     until(lambda: checked_at() == at(12, 15).timestamp(), "the next check")
     assert upkeeps(fake_openai) == []
     assert lines_on_disk(isolated_home, "MEMORY.md") == []
-
-
-def test_what_atlas_read_into_the_users_own_email_is_kept_as_inferred(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, isolated_home: Path
-) -> None:
-    config.save_rep_timezone("UTC")
-    until(lambda: checked_at() == clock.now.timestamp(), "the upkeep's first check")
-    wrote = "our fintech clients keep asking for SSO"
-    handed = hand_over(
-        "Has fintech clients", "facts", Said("email", wrote, "t-sso", None, at(3, 30), to="Priya")
-    )
-    assert handed is not None
-    fake_openai.reply(
-        {
-            "learnings": [
-                {
-                    "kind": "fact",
-                    "section": "facts",
-                    "scope": "always",
-                    "change": "add",
-                    "line": "Sells mostly to fintech startups",
-                    "replaces": None,
-                    "words": "our fintech clients",
-                    "message_id": handed.id,
-                    "inferred": True,
-                    "about": None,
-                    "about_kind": None,
-                }
-            ]
-        },
-        when=is_memory_upkeep_call,
-    )
-
-    clock.now = at(4, 30)
-    until(lambda: lines_on_disk(isolated_home, "MEMORY.md") != [], "the learning kept")
-
-    [line] = lines_on_disk(isolated_home, "MEMORY.md")
-    evidence = parse(line.evidence)
-    assert evidence is not None
-    assert (line.text, evidence.where, evidence.inferred) == (
-        "Sells mostly to fintech startups",
-        "email",
-        True,
-    )

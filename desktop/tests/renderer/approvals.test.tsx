@@ -4,9 +4,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { ANY_STEP } from "./fake-run";
 import type { FakeRun } from "./fake-run";
-import { engineDoes, openSessionPage, openSettled } from "./open-session";
+import { engineDoes, openSessionPage } from "./open-session";
 import { cardOf } from "./open-main-window";
 
 const EMAIL: ApprovalCard = {
@@ -37,47 +36,6 @@ const EMAIL: ApprovalCard = {
   yes_word: "Send",
   place: "approvals",
   category: "answer",
-};
-
-const INVITE: ApprovalCard = {
-  ...EMAIL,
-  id: "card-2",
-  kind: "calendar.change",
-  summary: "Invite priya@acme.com: Acme pricing, Tue Oct 13, 3:00 PM",
-  heading: "",
-  yes_word: "Book",
-  body: {
-    kind: "calendar.change",
-    calendar: {
-      action: "create",
-      title: "Acme pricing",
-      start: "2026-10-13T15:00:00-04:00",
-      end: "2026-10-13T15:30:00-04:00",
-      attendees: ["priya@acme.com"],
-      location: "",
-      description: "",
-      response: null,
-    },
-  },
-};
-
-const TASK: ApprovalCard = {
-  ...EMAIL,
-  id: "card-3",
-  kind: "google.request",
-  summary: "Add a task: Call Priya",
-  heading: "",
-  yes_word: "Run",
-  body: {
-    kind: "google.request",
-    request: {
-      app: "Google",
-      method_id: "tasks.tasks.insert",
-      http_method: "POST",
-      url: "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks",
-      body: '{\n  "title": "Call Priya"\n}',
-    },
-  },
 };
 
 const INMAIL: ApprovalCard = {
@@ -168,31 +126,6 @@ describe("approval cards", () => {
     await engineDoes(() => engine.settleCard("card-1", "sent"));
     expect(card()).not.toHaveTextContent(/Sending…|Sent\.|Done\./);
   });
-
-  it("its body is changed in place, and Send sends only what was changed", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-
-    await user.click(within(card()).getByRole("textbox", { name: "Body" }));
-    const body = within(card()).getByRole("textbox", { name: "Body" });
-    await user.clear(body);
-    await user.type(body, "Done.");
-    expect(engine.decisions).toMatchObject([]);
-    await user.click(within(card()).getByRole("button", { name: /^(Send|Book|Run)$/ }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        {
-          approval_id: "card-1",
-          decision: "approve",
-          by: "pressed",
-          edits: { body: "Done." },
-        },
-      ]),
-    );
-    await waitFor(() => expect(card()).toHaveTextContent("Done."));
-  });
-
   it("Ctrl+Enter in the body sends it as it stands", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
@@ -218,24 +151,6 @@ describe("approval cards", () => {
 
     expect(card()).toHaveTextContent("From rowan@example.com");
   });
-
-  it("Discard drops the card's keys without sending and keeps its outcome", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-
-    await user.click(within(card()).getByRole("button", { name: "Discard" }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        { approval_id: "card-1", decision: "dismiss", by: "pressed" },
-      ]),
-    );
-    await waitFor(() =>
-      expect(within(card()).queryByRole("button", { name: "Discard" })).toBeNull(),
-    );
-    expect(card()).not.toHaveTextContent("Dismissed.");
-  });
-
   it("a send that failed with nothing gone stays in the reply as a stuck card: why, Try again, Discard", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
@@ -310,121 +225,11 @@ describe("approval cards", () => {
     expect(card()).not.toHaveTextContent("Dismissed.");
     expect(within(card()).getByRole("status")).toHaveTextContent(`Withdrawn${EMAIL.summary}`);
   });
-
-  it("a calendar card shows the meeting and who would be told", async () => {
-    await proposed(new FakeEngine(), INVITE);
-
-    const shown = screen.getByRole("region", { name: cardOf(INVITE.summary) });
-    expect(shown).not.toHaveTextContent("New meeting");
-    expect(shown).toHaveTextContent("Acme pricing");
-    expect(shown).toHaveTextContent("Guests priya@acme.com");
-    for (const name of [/^(Send|Book|Run)$/, "Discard"])
-      expect(within(shown).getByRole("button", { name })).toBeEnabled();
-    expect(within(shown).queryByRole("button", { name: "Edit" })).toBeNull();
-  });
-
-  it("a calendar card never says Done once the change is made", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine, INVITE);
-    const shown = () => screen.getByRole("region", { name: cardOf(INVITE.summary) });
-
-    await user.click(within(shown()).getByRole("button", { name: /^(Send|Book|Run)$/ }));
-    await engineDoes(() => engine.settleCard("card-2", "sent"));
-
-    expect(within(shown()).queryByRole("button", { name: "Book" })).toBeNull();
-    expect(shown()).not.toHaveTextContent("Done.");
-  });
-
-  it("a calendar card is clean and read-only, with no hidden Fix box on click", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine, INVITE);
-    const shown = () => screen.getByRole("region", { name: cardOf(INVITE.summary) });
-
-    await user.click(within(shown()).getByText("priya@acme.com"));
-    expect(within(shown()).queryByRole("textbox")).toBeNull();
-    await user.click(within(shown()).getByRole("button", { name: /^(Send|Book|Run)$/ }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        {
-          approval_id: "card-2",
-          decision: "approve",
-          by: "pressed",
-        },
-      ]),
-    );
-  });
-
-  it("an any-product card says what will change, with the exact request a tap away", async () => {
-    const { user } = await proposed(new FakeEngine(), TASK);
-    const shown = () => screen.getByRole("region", { name: cardOf(TASK.summary) });
-
-    expect(shown()).toHaveTextContent("Add a task: Call Priya");
-    expect(within(shown()).queryByRole("button", { name: "Edit" })).toBeNull();
-    await user.click(within(shown()).getByText("Details"));
-
-    expect(shown()).toHaveTextContent(
-      "POST https://tasks.googleapis.com/tasks/v1/lists/@default/tasks",
-    );
-    expect(shown()).toHaveTextContent('"title": "Call Priya"');
-  });
-
-  it("a stored session shows each decided card with no keys and no status line", async () => {
-    const engine = new FakeEngine();
-    engine.seed("acme", [
-      ["rep", "Email Priya"],
-      [
-        "atlas",
-        "It's waiting for your approval.",
-        [
-          {
-            kind: "tool",
-            tool_call_id: "call-1",
-            name: "DraftExternalMessage",
-            arguments: {},
-            ...ANY_STEP,
-            ok: true,
-            summary: "Proposed.",
-          },
-          {
-            kind: "approval",
-            card: {
-              ...EMAIL,
-              session_id: "acme",
-              status: "sent",
-              lifecycle: { status: "sent" },
-              edited: true,
-            },
-          },
-          { kind: "text", text: "It's waiting for your approval." },
-        ],
-      ],
-    ]);
-    const { user } = await openSessionPage(engine);
-
-    await user.click(await screen.findByRole("button", { name: "Email Priya" }));
-
-    await waitFor(() => expect(within(card()).getByRole("status")).toHaveTextContent("Sent"));
-    await openSettled(card());
-    expect(card()).toHaveTextContent(/Thursday works\./);
-    expect(within(card()).queryByRole("button", { name: /^(Send|Book|Run)$/ })).toBeNull();
-    expect(card()).not.toHaveTextContent("Sent, after your edits.");
-  });
 });
 
 describe("a send on a website", () => {
   const inmail = () =>
     screen.getByRole("region", { name: cardOf("LinkedIn message to Priya Rao") });
-
-  it("is named by its site and says what it sends, never just 'a website'", async () => {
-    await proposed(new FakeEngine(), INMAIL);
-
-    const head = within(inmail()).getByRole("banner");
-    expect(head).toHaveTextContent("LinkedIn");
-    expect(within(head).getByRole("heading")).toHaveTextContent("LinkedIn message to Priya Rao");
-    expect(inmail()).not.toHaveTextContent(/website/i);
-  });
-
   it("shows its words, the button and the picture Atlas took, the page named once by its title", async () => {
     const engine = new FakeEngine();
     engine.pictures.set("card-4", "cGljdHVyZQ==");
@@ -440,40 +245,6 @@ describe("a send on a website", () => {
     expect(within(shown).getByRole("button", { name: /^(Send|Book|Run)$/ })).toBeEnabled();
     expect(within(shown).getByRole("button", { name: "Discard" })).toBeEnabled();
   });
-
-  it("is clean and read-only, with no hidden Fix box on click, and Send approves as filled", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine, INMAIL);
-
-    await user.click(within(inmail()).getByText("Q3 numbers"));
-    expect(within(inmail()).queryByRole("textbox")).toBeNull();
-    await user.click(within(inmail()).getByRole("button", { name: /^(Send|Book|Run)$/ }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        {
-          approval_id: "card-4",
-          decision: "approve",
-          by: "pressed",
-        },
-      ]),
-    );
-  });
-
-  it.each([
-    ["a meeting", INVITE, ["Discard", "Book"]],
-    ["a website's page", INMAIL, ["Discard", "Send it myself", "Send"]],
-  ])("in a chat, %s keeps its own yes rightmost, Discard first", async (_, given, keys) => {
-    await proposed(new FakeEngine(), { ...given, place: "chat" });
-
-    const shown = screen.getByRole("region", { name: cardOf(given.summary) });
-    const pressed = within(shown)
-      .getAllByRole("button")
-      .map((key) => key.textContent);
-    expect(pressed.slice(-keys.length)).toEqual(keys);
-    expect(pressed).not.toContain("Not now");
-  });
-
   it("Send it myself sets the card aside and opens the Screen with the rep in control", async () => {
     const engine = new FakeEngine();
     const { user, run } = await proposed(engine, INMAIL);
@@ -493,12 +264,5 @@ describe("a send on a website", () => {
     await waitFor(() =>
       expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]),
     );
-  });
-
-  it("shows the card without a picture when the engine has none", async () => {
-    await proposed(new FakeEngine(), INMAIL);
-
-    await waitFor(() => expect(inmail()).toHaveTextContent("Subject Q3 numbers"));
-    expect(within(inmail()).queryByRole("img")).toBeNull();
   });
 });

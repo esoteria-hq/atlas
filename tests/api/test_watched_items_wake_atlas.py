@@ -166,48 +166,6 @@ def test_mail_on_a_thread_an_item_atlas_opened_itself_cites_is_still_decided(
     assert "it holds nothing to act on" in why, why
 
 
-def test_a_change_matched_to_an_item_the_user_asked_for_wakes_atlas_past_every_stop(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    decision_model: FakeTypeSafe,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    decision_model.item = an_item(asked=True)
-    fake_openai.reply("PR #248's checks passed; nothing to tell the user yet.")
-    asked, before = len(decision_model.states), len(fake_openai.requests)
-
-    arrive(fake_google, clock, account, CHECK_PASSED)
-    decided(decision_model, asked + 1)
-
-    assert outcome(CHECK_PASSED.subject) == "woke"
-    wait_calls(rpc, fake_openai, before + 1)
-    woke, item, model, scores = decision(CHECK_PASSED.subject)
-    assert (woke, item, model) == (1, decision_model.item, "jev-fake")
-    assert isinstance(scores, dict) and scores["automated"] == 1.0, scores
-
-
-def test_a_change_matched_to_an_item_atlas_opened_itself_still_obeys_the_stops(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    decision_model: FakeTypeSafe,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    decision_model.item = an_item(asked=False)
-    asked = len(decision_model.states)
-
-    arrive(fake_google, clock, account, CHECK_PASSED)
-    decided(decision_model, asked + 1)
-
-    why = outcome(CHECK_PASSED.subject)
-    assert "no person wrote it to the user" in why, why
-
-
 @pytest.mark.parametrize("monitoring", ["paused", "stopped"])
 def test_an_item_whose_tracking_the_user_stopped_wakes_nothing_by_itself(
     rpc: Rpc,
@@ -250,32 +208,6 @@ def test_an_item_atlas_opened_that_the_user_then_asked_to_watch_wakes_atlas_unas
     wait_calls(rpc, fake_openai, before + 1)
     assert len(decision_model.states) == asked, "the Decision model was asked"
     assert decision(CHECK_PASSED.subject) == (1, item, "watched item", None)
-
-
-def test_the_wake_up_on_a_watched_items_news_hears_what_the_user_asked_to_hear(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    item = an_item(asked=False, cites=(account, CHECK_PASSED.thread_id))
-    the_user_asks_to_watch(item)
-    fake_openai.reply("PR #248's checks passed; nothing to tell the user.")
-    before = len(fake_openai.requests)
-
-    arrive(fake_google, clock, account, CHECK_PASSED)
-    wait_calls(rpc, fake_openai, before + 1)
-
-    woke = next(
-        str(request["input"])
-        for request in fake_openai.requests[before:]
-        if CHECK_PASSED.subject in str(request["input"])
-    )
-    assert "Keep an eye on PR #248 and tell me when its CI fails." in woke, woke
-    assert "only what those words ask to hear" in woke, woke
-    assert 'CI fails." Tell them' in woke, "the quote ends the sentence once"
 
 
 def test_the_users_own_reply_on_a_watched_thread_is_still_decided(

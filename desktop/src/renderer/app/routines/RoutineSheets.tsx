@@ -46,6 +46,7 @@ export interface RunReview {
 export function RoutineRuns({
   r,
   rows,
+  older,
   unread,
   next,
   onClose,
@@ -65,6 +66,8 @@ export function RoutineRuns({
 }: {
   r: Routine;
   rows: readonly RunRow[];
+  /** The read of the runs the list left out. */
+  older: { reading: boolean; failed: boolean; retry: () => void };
   unread: boolean;
   next: string | null;
   onClose: () => void;
@@ -345,6 +348,19 @@ export function RoutineRuns({
           );
         })}
       </ul>
+      {older.reading && (
+        <p role="status" className="m-0 text-faint text-ink-3">
+          Reading its earlier runs.
+        </p>
+      )}
+      {older.failed && (
+        <p role="alert" className="m-0 flex items-center gap-2 text-faint text-ink-3">
+          Atlas couldn&apos;t read its earlier runs.
+          <Button size="sm" variant="ghost" onClick={older.retry}>
+            Try again
+          </Button>
+        </p>
+      )}
     </Modal>
   );
 }

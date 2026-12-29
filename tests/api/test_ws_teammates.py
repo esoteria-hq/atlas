@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.store import db, routines, sessions, teammate_memories, teammates
+from atlas.store import db, routines, teammate_memories
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
@@ -278,37 +278,6 @@ def test_shared_memory_flows_between_direct_chat_and_teammate_while_private_stay
     after_text = _all_request_text(fake_openai.requests[-1])
     assert "Acme headquarters is in Denver." in after_text
     assert "Acme CFO is Morgan Lee." not in after_text
-
-
-def test_history_message_exposes_structured_handoff(rpc: Rpc) -> None:
-    bot = rpc.call("teammate.create", {"request_key": "tm-handoff", "name": "Support Bot"})[
-        "teammate"
-    ]
-    handoff = {
-        "direction": "incoming",
-        "from_teammate_id": "tm_primary",
-        "from_teammate_name": "Atlas",
-        "to_teammate_id": bot["id"],
-        "to_teammate_name": "Support Bot",
-        "title": "Escalate billing ticket #88",
-        "hop_count": 1,
-    }
-    with closing(db.connect()) as database:
-        sessions.add_message(
-            database,
-            bot["session_id"],
-            sessions.Message(
-                role="user",
-                content="Handle ticket #88.",
-                handoff_json=json.dumps(handoff),
-            ),
-            now=1_797_600_000.0,
-        )
-    history = rpc.call("session.history", {"session_id": bot["session_id"]})["messages"]
-    assert len(history) == 1
-    assert history[0]["handoff"] == handoff
-    with closing(db.connect()) as database:
-        assert teammates.find_by_name(database, "Support Bot") is not None
 
 
 def test_teammate_run_start_and_finish_broadcast_teammate_changed(

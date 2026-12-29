@@ -5,6 +5,7 @@ flexible routine's run starts around it, and a one-off's local time as its momen
 import hashlib
 import re
 from datetime import UTC, datetime
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from croniter import croniter
@@ -69,19 +70,22 @@ def starts_at(routine: Routine) -> float | None:
         return slot
     early, late = timing.early_minutes * 60, timing.late_minutes * 60
     if routine.schedule:
-        gap = max(
-            0.0,
-            min(
-                next_run(routine.schedule, routine.timezone, slot) - slot,
-                slot - _previous_run(routine.schedule, routine.timezone, slot),
-            ),
-        )
+        gap, scheduled = _around(routine.schedule, routine.timezone, slot)
         early, late = min(early, gap / 4), min(late, gap / 4)
-        if next_run(routine.schedule, routine.timezone, slot - 1) != slot:
+        if not scheduled:
             early = 0
     span = int(early + late)
     seed = int(hashlib.sha256(f"{routine.id}:{slot}".encode()).hexdigest()[:12], 16)
     return slot - early + (seed % (span + 1) if span else 0)
+
+
+@lru_cache(maxsize=2048)
+def _around(schedule: str, timezone: str, slot: float) -> tuple[float, bool]:
+    """The seconds between `slot` and the schedule's nearest other run, and whether `slot` is one
+    of its times. Kept, as every pass of the engine asks it again for each flexible routine."""
+    after = next_run(schedule, timezone, slot) - slot
+    before = slot - _previous_run(schedule, timezone, slot)
+    return max(0.0, min(after, before)), next_run(schedule, timezone, slot - 1) == slot
 
 
 def _previous_run(schedule: str, timezone: str, before: float) -> float:

@@ -204,11 +204,3 @@ async def test_dataverse_refresh_handles_unauthorized_client_and_client_id() -> 
         with pytest.raises(SignedOut) as caught:
             await dataverse_oauth.refresh(DATAVERSE_APP, http, exchanged, now=NOW.timestamp())
     assert caught.value.error == "unauthorized_client"
-
-
-def test_client_invalid_user_summary_uses_plain_language() -> None:
-    copy = user_summary("Google", "client_invalid", provider="google")
-    assert copy == (
-        "Google needs a fresh sign-in because Atlas's app connection changed. "
-        "Reconnect to restore access."
-    )

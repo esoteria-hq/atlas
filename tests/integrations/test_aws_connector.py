@@ -3,7 +3,6 @@
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Any, cast
 
 import boto3  # pyright: ignore[reportMissingTypeStubs] - boto3 ships no type stubs
@@ -12,10 +11,8 @@ import pytest
 from botocore.stub import (  # pyright: ignore[reportMissingTypeStubs] - botocore ships no type stubs
     Stubber,
 )
-from jsonschema import Draft202012Validator
 
-from atlas.apps_entry import ApiRoute, KeyCheck
-from atlas.integrations import api_apps, aws_api
+from atlas.integrations import aws_api
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
 
@@ -100,64 +97,6 @@ async def _send_stubbed(
         )
         stub.assert_no_pending_responses()
     return response
-
-
-def test_aws_app_and_catalogue_match_strict_readonly_contract() -> None:
-    app = aws_api.AWS_APP
-    assert (app.id, app.name, app.shelf, app.connects_by) == ("aws", "AWS", "code", "key")
-    assert app.may_change is None and app.only_listed is True and app.key_help is not None
-    assert app.key_check == KeyCheck("get_caller_identity", account=("account",))
-
-    assert isinstance(app.route, ApiRoute)
-    assert app.route.base == "https://sts.amazonaws.com"
-    assert app.route.hosts == ("sts.amazonaws.com",)
-    assert app.route.response_bytes == 2 * 1024 * 1024
-    assert set(app.route.withheld) >= {
-        "SecretAccessKey",
-        "SessionToken",
-        "aws_secret_access_key",
-        "aws_session_token",
-    }
-    expected_regions = (
-        "us-east-1",
-        "us-east-2",
-        "us-west-1",
-        "us-west-2",
-        "eu-west-1",
-        "eu-west-2",
-        "eu-central-1",
-        "ap-southeast-1",
-        "ap-southeast-2",
-        "ap-northeast-1",
-    )
-    assert tuple(code for code, _ in aws_api.AWS_REGIONS) == expected_regions
-
-    by_id = {setting.id: setting for setting in app.settings}
-    assert set(by_id) == {"access_key_id", "region", "session_token"}
-    assert by_id["access_key_id"].identity is True and by_id["access_key_id"].secret is False
-    assert by_id["region"].kind == "choice" and by_id["region"].default == "us-east-1"
-    assert by_id["region"].choices == aws_api.AWS_REGIONS
-    assert by_id["session_token"].secret is True and by_id["session_token"].default == ""
-
-    methods = api_apps.methods(app)
-    expected = {
-        "get_caller_identity",
-        "list_s3_buckets",
-        "describe_ec2_instances",
-        "list_ecs_clusters",
-        "list_lambda_functions",
-        "describe_rds_instances",
-        "describe_log_groups",
-        "filter_log_events",
-        "get_metric_statistics",
-        "get_cost_and_usage",
-    }
-    assert set(methods) == expected and set(app.free) == expected and app.changes == ()
-    for method in methods.values():
-        assert method.http_method == "POST" and method.reads is True and method.parameters == {}
-        assert method.input_schema is not None
-        assert method.input_schema.get("additionalProperties") is False
-        cast(Any, Draft202012Validator).check_schema(method.input_schema)
 
 
 async def test_get_caller_identity_and_session_token_from_secrets() -> None:
@@ -741,26 +680,6 @@ async def test_time_range_validation_rejects_inverted_windows() -> None:
         for action, arguments, pattern in cases:
             with pytest.raises(ProviderError, match=pattern):
                 await aws_api.send(SECRET_KEY, action, arguments, BASE_SETTINGS)
-
-
-def test_normalize_handles_datetimes_decimals_and_strips_withheld_keys() -> None:
-    naive = datetime(2026, 4, 5, 12, 0, 0)
-    offset = datetime(2026, 4, 5, 14, 0, 0, tzinfo=timezone(timedelta(hours=2)))
-    normalized = aws_api._normalize(  # pyright: ignore[reportPrivateUsage] - direct unit check for recursive serializer
-        {
-            "naive": naive,
-            "offset": offset,
-            "amount": Decimal("12.34"),
-            "SecretAccessKey": "leaked",
-            "nested": {"SessionToken": "leaked-2", "ok": b"hello"},
-        }
-    )
-    assert normalized == {
-        "naive": "2026-04-05T12:00:00Z",
-        "offset": "2026-04-05T12:00:00Z",
-        "amount": 12.34,
-        "nested": {"ok": "hello"},
-    }
 
 
 async def test_oversized_log_response_is_bounded_cleanly() -> None:

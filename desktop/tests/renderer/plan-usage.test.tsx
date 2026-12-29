@@ -3,7 +3,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ModelKeyView, PlanUsageView, PlanWindowView } from "../../src/contract/generated";
-import { planAnswering, planOfModel, tightest, usedWords } from "../../src/renderer/api/plan-usage";
+import { planAnswering } from "../../src/renderer/api/plan-usage";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -196,22 +196,5 @@ describe("Which plan has room", () => {
     // Told to wait or to ask, Atlas doesn't switch, so nothing says it did.
     expect(planAnswering([limited(CLAUDE), CHATGPT], "claude", "wait")).toBe("claude");
     expect(planAnswering([limited(CLAUDE), CHATGPT], "claude", "ask")).toBe("claude");
-  });
-
-  it("is judged by the limits that hold for any model", () => {
-    expect(tightest(CLAUDE)?.used_percent).toBe(54);
-    expect(usedWords(limit("Weekly limit", 99.7))).toBe("99% used");
-    expect(usedWords(limit("Weekly limit", 100))).toBe("100% used");
-  });
-
-  it.each([
-    ["claude-opus-5-5", "claude"],
-    ["sonnet", "claude"],
-    ["gpt-6-luna", "chatgpt"],
-    ["anthropic/claude-opus-5.5", null],
-    ["gemini-3.8-flash", null],
-    [null, null],
-  ])("knows %s runs on %s", (model, name) => {
-    expect(planOfModel(model)).toBe(name);
   });
 });

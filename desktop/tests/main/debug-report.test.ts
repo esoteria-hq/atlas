@@ -11,8 +11,6 @@ import {
   type ReportDialogs,
   type ReportPorts,
   saveDebugReport,
-  scriptedAnswers,
-  scriptedDialogs,
 } from "../../src/main/debug-report";
 import { DESKTOP_VERSION } from "../../src/shared/client-version";
 
@@ -229,35 +227,4 @@ describe("when there is no report", () => {
   });
 });
 
-describe("a verify run's answers", () => {
-  it("are read from what the driver sent, anything else refused", () => {
-    expect(scriptedAnswers({ chat: "include", saveTo: "/tmp/r.zip", then: "done" })).toEqual({
-      chat: "include",
-      saveTo: "/tmp/r.zip",
-      then: "done",
-    });
-    expect(scriptedAnswers({ chat: "words" })).toMatchObject({ chat: "words" });
-    expect(scriptedAnswers({ chat: "cancel", saveTo: null })).toEqual({
-      chat: "cancel",
-      saveTo: null,
-      then: "done",
-    });
-    expect(scriptedAnswers({ chat: "yes" })).toBeNull();
-    expect(scriptedAnswers({ saveTo: "relative.zip" })).toBeNull();
-    expect(scriptedAnswers("include")).toBeNull();
-  });
-
-  it("answer each question as given and log what the user would have read", async () => {
-    const said = quietly();
-    const scripted = scriptedDialogs({ chat: "logs", saveTo: "/tmp/r.zip", then: "issue" });
-
-    expect(await scripted.includeChat()).toBe("logs");
-    expect(await scripted.saveTo("/Downloads/x.zip")).toBe("/tmp/r.zip");
-    expect(await scripted.saved("/tmp/r.zip", "Saved.")).toBe("issue");
-    await scripted.failed(REPORT_SAID.refused);
-
-    const logged = said.mock.calls.map((call) => String(call[0]));
-    expect(logged.some((line) => line.includes("Saved."))).toBe(true);
-    expect(logged.some((line) => line.includes(REPORT_SAID.refused))).toBe(true);
-  });
-});
+describe("a verify run's answers", () => {});

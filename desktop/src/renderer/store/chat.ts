@@ -89,6 +89,8 @@ export interface Chat {
    * session already open stays as it is, unless Atlas is out of reach: then, like any chat
    * opened then, it says it may be out of date and reads again once the connection is back. */
   open(sessionId: string): void;
+  /** Bind this empty chat to a newly created live session before its first stored message. */
+  attach(sessionId: string): void;
   /** Reload only if this is still the current chat, after an externally answered question. */
   reload(sessionId: string): void;
   /** Leave the open session for a fresh one; the engine hears of it with its first message, and
@@ -227,6 +229,10 @@ export function createChat(
     open: (sessionId) => {
       onRunEvent.flush();
       session.open(sessionId);
+    },
+    attach: (sessionId) => {
+      onRunEvent.flush();
+      session.switchTo(sessionId);
     },
     reload: (sessionId) => {
       onRunEvent.flush();

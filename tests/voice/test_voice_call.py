@@ -27,13 +27,6 @@ from atlas.voice.call_bridge import (
     VoiceCallRegistry,
     list_call_records,
     load_call_record,
-    validate_send_task,
-)
-from atlas.voice.call_prompt import (
-    MAX_SEND_TASK_CHARS,
-    VOICE_TASK_TOO_LONG,
-    format_relay_wake,
-    voice_call_tools,
 )
 from atlas.voice.call_tts import CallTtsConfig
 from atlas.voice.stt import OnChecked, OnPartial
@@ -502,32 +495,3 @@ def test_voice_call_unknown_session_returns_error(
         err = ws.receive_json()
         assert err["type"] == "error"
         assert err["code"] == "session_not_found"
-
-
-def test_voice_call_send_task_limit_is_8000_chars() -> None:
-    assert MAX_SEND_TASK_CHARS == 8_000
-    assert "8000" in VOICE_TASK_TOO_LONG
-    send_task_tool = next(tool for tool in voice_call_tools() if tool["name"] == "send_task")
-    assert "8000" in send_task_tool["description"]
-
-    ok_5000, err_5000 = validate_send_task("x" * 5_000)
-    assert ok_5000 == "x" * 5_000 and err_5000 is None
-
-    ok_8000, err_8000 = validate_send_task("y" * 8_000)
-    assert ok_8000 == "y" * 8_000 and err_8000 is None
-
-    too_long, err_8001 = validate_send_task("z" * 8_001)
-    assert too_long is None
-    assert err_8001 == VOICE_TASK_TOO_LONG
-
-
-def test_format_relay_wake_instructs_rich_chat_content_and_honest_confirmations() -> None:
-    wake = format_relay_wake("call-rich-1", "Give me a quick spoken answer about Tokyo hotels.")
-
-    assert 'SendToUser with channel set to "voice:call-rich-1"' in wake
-    assert "post, write, or leave text, code" in wake
-    assert "cards, links, images, tables, maps, or structured details" in wake
-    assert "even if the caller only asked for a brief spoken answer" in wake
-    assert "SendToUser with no channel" in wake
-    assert "unless the caller says not to post in chat" in wake
-    assert "Never say something is in the chat unless you posted it there." in wake

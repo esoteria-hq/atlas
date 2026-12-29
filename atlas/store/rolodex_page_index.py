@@ -6,7 +6,7 @@ import json
 import re
 import sqlite3
 import unicodedata
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -177,6 +177,16 @@ def indexed_pages(index: sqlite3.Connection, kind: str | None = None) -> list[In
         (kind, kind),
     )
     return [_page(row) for row in rows]
+
+
+def latest_first(index: sqlite3.Connection) -> Iterator[IndexedPage]:
+    """Every page, the most recently updated first and then by name, each read as it is reached."""
+    paths = index.execute(
+        "SELECT path FROM pages ORDER BY updated DESC, name COLLATE NOCASE, path"
+    ).fetchall()
+    for (path,) in paths:
+        if page := indexed_page(index, path):
+            yield page
 
 
 def page_documents(index: sqlite3.Connection, *, limit: int = 500) -> list[PageDocument]:

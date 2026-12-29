@@ -7,7 +7,7 @@ export type NeedsKind = "yes" | "answer" | "unblock";
 interface NeedsMenuLine {
   key: string;
   kind: NeedsKind;
-  /** Under Now: Atlas's work waits on it. */
+  /** Under Now: Atlas's work waits on it, or it is urgent. */
   now: boolean;
   title: string;
   /** Where Open takes the user: Needs you with the card open, else the work or chat. */
@@ -24,12 +24,13 @@ export type NeedsMenuItem = NeedsMenuLine &
 export interface NeedsSummary {
   /** Everything that needs the user: the menu's head line. */
   count: number;
-  /** What holds Atlas's work up: the Dock's badge, the menu bar's count, and what rings. */
+  /** What is under Now (it holds Atlas's work up, or is urgent): the Dock's badge, the menu bar's
+   * count, and what rings. */
   now: number;
   /** The first few, Now first, for the menu bar. */
   items: NeedsMenuItem[];
   /** Every approval card under Now: the only cards whose notice rings (a banner and the red
-   * number only for what holds Atlas's work up). */
+   * number only for what can't wait). */
   ringing: string[];
   /** Every other approval card waiting (Today, Whenever): its notice stays in the window. */
   quiet: string[];

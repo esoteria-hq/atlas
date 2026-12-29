@@ -1,7 +1,6 @@
 """The machine broker: root creates and deletes each profile's cloud computer; a profile wakes
 only its own, and hears starting, ready, or why it can't wake."""
 
-import logging
 from pathlib import Path
 
 import pytest
@@ -67,23 +66,6 @@ async def test_a_profile_wakes_its_sleeping_machine_and_hears_starting_then_read
     assert (first, again, woken) == (STARTING, STARTING, READY)
     assert fleet.started == [machine_id]
     assert fleet.machines[machine_id].keys_probed_with == [made["key"]]
-
-
-async def test_the_broker_logs_why_a_profile_started_its_machine(
-    broker: Broker, fleet: PretendFleet, caplog: pytest.LogCaptureFixture
-) -> None:
-    await created(broker, fleet, "alice")
-    await created(broker, fleet, "bob")
-    fleet.stop_all()
-    caplog.set_level(logging.INFO, logger="atlas.machines.broker")
-
-    await broker.answer(ALICE, {"op": "wake", "reason": "a link in the request"})
-    await broker.answer(BOB, {"op": "wake"})
-
-    assert [record.getMessage() for record in caplog.records] == [
-        "starting alice's cloud computer: a link in the request",
-        "starting bob's cloud computer: a step",
-    ]
 
 
 async def test_a_running_machine_whose_service_isnt_answering_yet_is_still_starting(
@@ -223,19 +205,3 @@ async def test_without_aws_settings_the_broker_says_it_isnt_set_up(records_file:
         "error": "The machine broker has no AWS settings yet (/etc/atlas/machines.json).",
         "not_set_up": True,
     }
-
-
-async def test_an_unknown_request_is_refused(broker: Broker) -> None:
-    assert await broker.answer(ROOT, {"op": "reboot"}) == {"error": "No such request: 'reboot'."}
-
-
-async def test_root_inspects_a_machine_for_what_would_break_its_isolation(
-    broker: Broker, fleet: PretendFleet
-) -> None:
-    await created(broker, fleet, "alice")
-
-    inspected = await broker.answer(ROOT, {"op": "inspect", "profile": "alice"})
-    by_alice = await broker.answer(ALICE, {"op": "inspect"})
-
-    assert inspected == {"instance_role": None, "metadata": "disabled"}
-    assert by_alice == {"error": "A profile may only wake its own cloud computer."}

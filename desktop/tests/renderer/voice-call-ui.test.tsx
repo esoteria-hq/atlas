@@ -13,7 +13,11 @@ import {
   VoiceCallFloatingPill,
 } from "../../src/renderer/app/voice/VoiceCallDock";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
-import { $voiceCall, resetVoiceCallStore } from "../../src/renderer/store/voice-call";
+import {
+  $voiceCall,
+  resetVoiceCallStore,
+  startVoiceCall,
+} from "../../src/renderer/store/voice-call";
 
 const SPEECH_DATA: SpeechView = {
   chosen: "nemotron-multilingual",
@@ -207,6 +211,108 @@ describe("VoiceCallComposerDock", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss voice chat notice" }));
     expect(screen.queryByText("Voice chat with Priya Ops · 2m 18s")).toBeNull();
+  });
+
+  it("keeps server errors visible when state returns to listening and clears on speaking", async () => {
+    const socketBox: { onmessage: ((event: { data: unknown }) => void) | null } = {
+      onmessage: null,
+    };
+    class FakeSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSED = 3;
+      readyState = 0;
+      binaryType = "arraybuffer";
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      private handler: ((event: { data: unknown }) => void) | null = null;
+      constructor() {
+        queueMicrotask(() => {
+          this.readyState = 1;
+          this.onopen?.();
+        });
+      }
+      set onmessage(fn: ((event: { data: unknown }) => void) | null) {
+        this.handler = fn;
+        socketBox.onmessage = fn;
+      }
+      get onmessage() {
+        return this.handler;
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+        this.onclose?.();
+      }
+    }
+
+    vi.stubGlobal("WebSocket", FakeSocket);
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })),
+      },
+    });
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        return {
+          state: "running",
+          resume: vi.fn(async () => {}),
+          close: vi.fn(async () => {}),
+          audioWorklet: { addModule: vi.fn(async () => {}) },
+          createMediaStreamSource: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn() })),
+        };
+      }),
+    );
+    vi.stubGlobal(
+      "AudioWorkletNode",
+      class {
+        disconnect = vi.fn();
+        port = { onmessage: null, postMessage: vi.fn() };
+      },
+    );
+
+    const engine = {
+      ...fakeEngine(),
+      voiceCallSocket: vi.fn(async () => ({
+        url: "ws://127.0.0.1:8700/voice/call",
+        protocols: ["atlas-token"],
+      })),
+    } as unknown as EngineClient;
+
+    try {
+      await startVoiceCall({
+        engine,
+        sessionId: "sess-priya",
+        agentName: "Atlas",
+      });
+      renderWithProviders(<VoiceCallComposerDock sessionId="sess-priya" />);
+
+      act(() => {
+        socketBox.onmessage?.({
+          data: JSON.stringify({
+            type: "error",
+            code: "model_error",
+            message: "Codex isn't signed in.",
+          }),
+        });
+        socketBox.onmessage?.({
+          data: JSON.stringify({ type: "state", state: "listening" }),
+        });
+      });
+
+      expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
+
+      act(() => {
+        socketBox.onmessage?.({
+          data: JSON.stringify({ type: "state", state: "speaking" }),
+        });
+      });
+      expect(screen.queryByText("Codex isn't signed in.")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

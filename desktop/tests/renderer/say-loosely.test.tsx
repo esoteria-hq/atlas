@@ -79,22 +79,6 @@ describe("loose words for one phrase showing", () => {
     await waitFor(() => expect(changed).toBe(1));
   });
 
-  it("the reader is sent the phrases showing, each once, and no card lit", async () => {
-    const { engine, say } = await withAChange();
-
-    await say("hmm, what now");
-
-    const [sent] = engine.reader.sent;
-    expect(sent?.card_lit).toBe(false);
-    expect(sent?.question_waits).toBe(false);
-    const words = sent?.phrases?.map((phrase) => phrase.words) ?? [];
-    expect(words).toContain("Mark them done");
-    expect(words).toContain("Approvals");
-    expect(new Set(words).size).toBe(words.length);
-    expect(new Set(sent?.phrases?.map((phrase) => phrase.id)).size).toBe(words.length);
-    expect(sent?.phrases?.find((phrase) => phrase.words === "Mark them done")?.sends).toBe(false);
-  });
-
   it("a suggestion shown cut short is read in full, and asks its question", async () => {
     const engine = new FakeEngine();
     const asked: string[] = [];

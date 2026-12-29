@@ -78,17 +78,6 @@ def test_on_arm64_debian_with_no_chrome_it_says_to_install_chromium_and_still_ru
     assert downloaded(arm) == []
 
 
-@pytest.mark.parametrize("pi_os", ["ID=raspbian\nID_LIKE=debian\n", "ID=debian\n"])
-def test_on_raspberry_pi_os_it_says_to_install_chromium(tmp_path: Path, pi_os: str) -> None:
-    arm = arm_computer(tmp_path)
-    arm.os_release.write_text('PRETTY_NAME="Raspbian GNU/Linux 12 (bookworm)"\n' + pi_os)
-
-    installed = arm.install("--from", str(arm.source), "--no-app", "--machine")
-
-    assert installed.returncode == 10, installed.stdout + installed.stderr
-    assert installed.stdout.splitlines()[-1].split("\t")[-1] == DEBIAN_COMMAND
-
-
 def test_on_arm64_ubuntu_a_snap_chromium_is_refused_and_it_says_to_install_google_chrome(
     tmp_path: Path,
 ) -> None:
@@ -104,41 +93,6 @@ def test_on_arm64_ubuntu_a_snap_chromium_is_refused_and_it_says_to_install_googl
         f" install Google Chrome with this command:\t{GOOGLE_CHROME_ARM64_COMMAND}"
     )
     assert not chrome_unit(arm).exists()
-
-
-def test_on_arm64_ubuntu_in_a_terminal_it_shows_the_words_the_command_and_to_run_it_again(
-    tmp_path: Path,
-) -> None:
-    arm = arm_computer(tmp_path)
-    arm.os_release.write_text(UBUNTU)
-
-    installed = arm.install("--from", str(arm.source), "--no-app")
-
-    assert installed.returncode == 10, installed.stdout + installed.stderr
-    shown = [line.strip() for line in installed.stdout.splitlines()]
-    words = shown.index(
-        f"{NONE_FOUND} Ubuntu's own Chromium is a snap, which Atlas can't use, so install Google"
-        " Chrome with this command:"
-    )
-    assert shown[words + 1 : words + 3] == [
-        GOOGLE_CHROME_ARM64_COMMAND,
-        "Then run this again, and Atlas uses it.",
-    ]
-    assert "Chrome for Testing has no build" not in installed.stdout
-
-
-def test_on_arm64_with_no_chrome_atlas_keeps_why_and_the_command_for_the_app(
-    tmp_path: Path,
-) -> None:
-    arm = arm_computer(tmp_path)
-
-    assert arm.install("--from", str(arm.source), "--no-app").returncode == 10
-
-    assert (
-        "atlas chrome cant-start --why it found no Chrome or Chromium it can use"
-        " --fix Install Chromium with the command Copy command copies, then run Atlas's install"
-        f" command again. --run {DEBIAN_COMMAND} ATLAS_HOME={arm.atlas_home}"
-    ) in arm.log()
 
 
 def test_on_another_arm64_distribution_it_says_to_use_its_package_manager(

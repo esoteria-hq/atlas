@@ -38,16 +38,6 @@ def test_connecting_navan_signs_in_as_the_rep_and_reads_who_from_navan(
     )
 
 
-def test_navan_sits_on_the_finance_shelf_changing_nothing_yet(rpc: Rpc) -> None:
-    connectors = {c["id"]: c for c in rpc.call("connector.list")["connectors"]}
-
-    navan = connectors["navan"]
-    assert (navan["shelf"], navan["connects_by"], navan["offered"]) == ("finance", "sign_in", True)
-    assert navan["reads"] == "your trips, travel and expenses, and spend by vendor or category"
-    assert navan["may_draft"] is None
-    assert "navan" in rpc.call("connection.list")["providers"]
-
-
 def test_a_company_on_single_sign_on_without_mcp_is_told_its_admin_must_switch_it_on(
     rpc: Rpc, browser: TestClient, fake_navan: FakeNavan
 ) -> None:

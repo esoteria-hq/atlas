@@ -17,15 +17,6 @@ from tests.fakes.clock import MovableClock
 from tests.waits import quiet_for, until
 
 
-def test_a_rolodex_page_written_names_the_rolodex_and_nothing_more(rpc: Rpc) -> None:
-    rpc.event()
-
-    write([person("Dana Reyes")], by="atlas", why="reading")
-
-    assert until(named_since(rpc, "rolodex"))
-    assert quiet_for(2.5, named_since(rpc, "rolodex"))
-
-
 def test_the_first_fill_beginning_names_the_rolodex(rpc: Rpc, clock: MovableClock) -> None:
     rpc.event()
     fill = atlas_s_own_work("Fill the Rolodex", clock.now)

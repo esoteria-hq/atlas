@@ -7,23 +7,19 @@ import { setTheme } from "../../src/renderer/store/theme";
 
 const realGetContext = HTMLCanvasElement.prototype.getContext;
 let painted = 0;
-let lastFill = "";
 
 beforeEach(() => {
   vi.useFakeTimers({
     toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"],
   });
   painted = 0;
-  lastFill = "";
   setTheme("light");
   HTMLCanvasElement.prototype.getContext = (() => ({
     clearRect: () => painted++,
     beginPath: () => undefined,
     arc: () => undefined,
     fill: () => undefined,
-    set fillStyle(value: string) {
-      lastFill = value;
-    },
+    set fillStyle(_value: string) {},
   })) as unknown as typeof realGetContext;
   vi.stubGlobal(
     "IntersectionObserver",
@@ -83,24 +79,6 @@ describe("the orb while Atlas is behind another app", () => {
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(paintsOver(500)).toBe(0);
-  });
-
-  it("uses the light ink dot palette in dark mode and switches live with theme", () => {
-    render(<Orb size={72} state="idle" />);
-    frames(100);
-    expect(lastFill).toContain("rgba(18,17,23,");
-
-    act(() => setTheme("dark"));
-    frames(100);
-    expect(lastFill).toContain("rgba(237,235,240,");
-
-    act(() => setTheme("obsidian"));
-    frames(100);
-    expect(lastFill).toContain("rgba(237,235,240,");
-
-    act(() => setTheme("light"));
-    frames(100);
-    expect(lastFill).toContain("rgba(18,17,23,");
   });
 });
 

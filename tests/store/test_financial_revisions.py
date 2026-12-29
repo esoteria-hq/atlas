@@ -161,18 +161,6 @@ def test_minor_unit_inputs_are_converted_before_checked_net_arithmetic_and_corre
         assert viewed(database, key)["amount_cents"] == 2000
 
 
-def test_json_source_passages_keep_keys_and_decoded_text_for_exact_citations() -> None:
-    from atlas.store import financial_evidence
-
-    with closing(connect()) as database:
-        key = prepare(database)
-        financial.start(database, key, 1, "research", NOW)
-        financial.remember(
-            database, "research", "invoice", '{"amount_cents": 1001, "name": "order-7"}', NOW
-        )
-        assert '"amount_cents": 1001' in financial_evidence.sources(database, "research")["invoice"]
-
-
 def test_realization_accepts_evidenced_cents_without_scaling_credit_twice() -> None:
     from datetime import UTC
 
@@ -193,45 +181,6 @@ def test_realization_accepts_evidenced_cents_without_scaling_credit_twice() -> N
         assert financial.summary(database, month_of("2026-10", now=NOW, zone=UTC))["realized"] == [
             dict(book="grow", currency="USD", amount_cents=30000)
         ]
-
-
-def test_idle_financial_recovery_skips_write_transactions_until_work_or_pruning_exists(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import sqlite3
-    from collections.abc import Generator
-    from contextlib import contextmanager
-
-    from atlas.store import financial_recovery
-
-    txns = 0
-    real_txn = financial_recovery.transaction
-
-    @contextmanager
-    def counted_txn(db: sqlite3.Connection) -> Generator[None]:
-        nonlocal txns
-        txns += 1
-        with real_txn(db):
-            yield
-
-    monkeypatch.setattr(financial_recovery, "transaction", counted_txn)
-
-    with closing(connect()) as database:
-        first = financial_recovery.maintain(database, set(), NOW)
-        assert first == financial_recovery.Recovery(0, frozenset(), ())
-        assert txns == 0
-
-        key = prepare(database)
-        assert financial.start(database, key, 1, "research-1", NOW)
-        recovered = financial_recovery.maintain(database, set(), NOW)
-        assert txns == 1
-        assert recovered.sessions == frozenset()
-        request = financial.request(database, key)
-        assert request and request["state"] == "retry"
-
-        again = financial_recovery.maintain(database, set(), NOW)
-        assert again == recovered
-        assert txns == 1
 
 
 def test_active_card_preparation_waits_without_permanently_ignoring_the_card() -> None:

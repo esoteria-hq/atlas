@@ -119,13 +119,31 @@ def test_coding_count_zero_when_idle_or_only_terminal_or_delivered_runs(rpc: Rpc
 
     with closing(db.connect()) as database:
         _record_code_task(
-            database, "cs-completed", bot["id"], title="Done", now=NOW + 1, status="completed"
+            database,
+            "cs-completed",
+            bot["id"],
+            title="Done",
+            now=NOW + 1,
+            status="completed",
+            delivered=True,
         )
         _record_code_task(
-            database, "cs-failed", bot["id"], title="Failed", now=NOW + 2, status="failed"
+            database,
+            "cs-failed",
+            bot["id"],
+            title="Failed",
+            now=NOW + 2,
+            status="failed",
+            delivered=True,
         )
         _record_code_task(
-            database, "cs-stopped", bot["id"], title="Stopped", now=NOW + 3, status="stopped"
+            database,
+            "cs-stopped",
+            bot["id"],
+            title="Stopped",
+            now=NOW + 3,
+            status="stopped",
+            delivered=True,
         )
         _record_code_task(
             database,

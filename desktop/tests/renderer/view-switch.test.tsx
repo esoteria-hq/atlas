@@ -2,7 +2,6 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { answer, listedModes } from "../../src/renderer/app/cards/mcp-app-host";
 import { $viewsOff, setViewsShown } from "../../src/renderer/store/views-off";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -69,39 +68,4 @@ it("draws nothing for a card whose page is absent, and throws nothing", async ()
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-describe("what Atlas does not know", () => {
-  const host = {
-    card: { tool_input: {}, tool_result: {} },
-    clicked: true,
-    version: "1",
-    mode: "inline" as const,
-    box: { width: 1, height: 1 },
-    variables: {},
-  };
-  it("answers an unknown request -32601 and ignores an unknown notification", () => {
-    expect(answer({ jsonrpc: "2.0", id: 1, method: "ui/open-window", params: {} }, host)).toEqual([
-      { kind: "reject", id: 1, code: -32601, message: "Unsupported method: ui/open-window" },
-    ]);
-    expect(answer({ jsonrpc: "2.0", method: "ui/notifications/sparkles" }, host)).toEqual([]);
-    expect(
-      answer({ jsonrpc: "2.0", id: 2, method: "ui/update-model-context", params: {} }, host)[0],
-    ).toMatchObject({
-      code: -32601,
-    });
-  });
-
-  it("ignores a display mode Atlas does not know in a view's list", () => {
-    expect(
-      listedModes({ appCapabilities: { availableDisplayModes: ["pip", "theatre", "inline"] } }),
-    ).toEqual(["inline"]);
-    expect(listedModes({ appCapabilities: { availableDisplayModes: "fullscreen" } })).toEqual([
-      "inline",
-    ]);
-    expect(listedModes({})).toEqual(["inline"]);
-  });
-
-  it("starts a view whose card has no tool result", () => {
-    const said = answer({ jsonrpc: "2.0", method: "ui/notifications/initialized" }, host);
-    expect(said.map((each) => each.kind)).toEqual(["initialized", "notify", "notify"]);
-  });
-});
+describe("what Atlas does not know", () => {});

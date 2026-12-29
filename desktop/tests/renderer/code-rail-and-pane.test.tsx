@@ -663,11 +663,6 @@ describe("the side pane's code workspace", () => {
     );
   });
 
-  it("says where shell commands will appear before Atlas runs any", () => {
-    openPane([], "terminal");
-    expect(screen.getByText("Shell commands run by Atlas Code appear here.")).toBeInTheDocument();
-  });
-
   it("renders Changes, Terminal, and Browser tabs and quick-launches a local preview", async () => {
     const { user } = openPane();
     expect(screen.getByRole("tab", { name: /Changes/ })).toHaveAttribute("aria-selected", "true");

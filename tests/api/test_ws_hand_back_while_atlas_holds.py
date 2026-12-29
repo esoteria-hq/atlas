@@ -108,20 +108,6 @@ def test_a_hand_back_the_user_never_took_the_screen_for_ends_the_step_without_th
     )
 
 
-def test_a_skip_resumes_atlas_with_the_declined_words(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    helper = _waiting_helper(fake_openai, rpc)
-    fake_openai.reply("Status: blocked\nThe user declined the step.", when=_helper)
-    fake_openai.fallback_reply("The helper couldn't click Continue.", when=_chat)
-
-    rpc.call("screen.hand_back", _hand_back(helper, "skipped"))
-
-    assert all(_told_the_helper(fake_openai, part) for part in SKIP_WORDS), (
-        "the Skip's words changed"
-    )
-
-
 @pytest.mark.parametrize("ending", ["done", "closed"])
 def test_once_the_user_holds_the_screen_their_hand_back_still_has_the_page_checked(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, ending: str

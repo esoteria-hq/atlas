@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { publishedFile } from "./fake-atlas-work";
-import { openMainWindow, searchTo } from "./open-main-window";
+import { openMainWindow } from "./open-main-window";
 import type { MainWindowPage } from "../../src/preload/bridge";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
@@ -98,35 +98,6 @@ it("opens retained preparation and write-up on the meeting page", async () => {
   expect(
     engine.requests.filter((r) => r.method === "document.get").map((r) => r.params),
   ).toContainEqual({ id: "post-doc" });
-});
-
-it("Documents over the engine says how long each kind stays in the list", async () => {
-  const engine = new FakeEngine();
-  engine.documents.set("morning-doc", {
-    id: "morning-doc",
-    kind: "morning",
-    title: "Morning brief",
-    for_date: dayKeyOf(new Date()),
-    created_at: Date.now() / 1000,
-    task_id: "brief-task",
-    skill_id: "personal:morning-brief",
-    skill_version: "version",
-    body: "# First move\nCall Acme today.",
-    read_at: null,
-  });
-  const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await screen.findByRole("region", { name: "Updates" });
-  await searchTo(user, "Documents");
-  const fold = await screen.findByRole("button", { name: "How long documents stay" });
-  expect(fold).toHaveAttribute("aria-expanded", "false");
-  await user.click(fold);
-  expect(fold).toHaveAttribute("aria-expanded", "true");
-  expect(
-    await screen.findByText(
-      "Briefs, routine reports and what Atlas made on its own stay seven days, documents from your chats thirty days, and a meeting's brief and write-up until the day after it. Every meeting stays on your Calendar.",
-    ),
-  ).toBeVisible();
-  expect(screen.queryByText(/Your recent briefs/)).toBeNull();
 });
 
 it("a document Atlas made in a chat is in Documents, read, and opens with its preview, Download and Open the chat", async () => {

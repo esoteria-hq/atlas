@@ -503,6 +503,15 @@ def _update_health(
     last_progress = float(row[1]) if row and row[1] is not None else None
     escalated_at = float(row[2]) if row and row[2] is not None else None
     reason = str(row[3]) if row else ""
+    if outcome == "failed":
+        database.execute(
+            "INSERT INTO open_item_watch_health"
+            "(item_id,checks_without_progress,last_progress_at,last_checked_at,"
+            "escalated_at,escalation_reason) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(item_id) DO UPDATE SET last_checked_at=excluded.last_checked_at",
+            (item_id, prev_checks, last_progress, now, escalated_at, reason),
+        )
+        return
     new_checks = prev_checks + 1
     if new_checks >= STUCK_CHECK_THRESHOLD:
         escalated_at = escalated_at or now

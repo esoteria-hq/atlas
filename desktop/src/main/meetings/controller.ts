@@ -98,7 +98,6 @@ export class MeetingController {
   private take: MeetingTake | null = null;
   private beginning: Promise<MeetingTake> | null = null;
   private startEpoch = 0;
-  private startCancelled = false;
   private ending: Promise<void> | null = null;
   private endAt = Infinity;
   private detected: string | null = null;
@@ -245,7 +244,9 @@ export class MeetingController {
       try {
         await this.ports.open(offer.meeting.join_url);
       } catch {
-        this.update({ state: "idle", problem: "Atlas couldn't open the meeting link." });
+        if (this.state.state === "idle") {
+          this.update({ state: "idle", problem: "Atlas couldn't open the meeting link." });
+        }
         return;
       }
     }
@@ -263,7 +264,6 @@ export class MeetingController {
       );
     if (this.callKey) this.ports.decide(this.callKey, this.ports.now() + 4 * 60 * 60_000);
     const epoch = ++this.startEpoch;
-    this.startCancelled = false;
     this.update({
       state: "starting",
       meeting_id: meeting?.id ?? null,
@@ -271,14 +271,14 @@ export class MeetingController {
       problem: null,
       needs_mic: false,
     });
+    let beginning: Promise<MeetingTake> | null = null;
     try {
-      if (!(await this.ports.microphone())) throw new MicrophoneBlocked();
-      if (this.startCancelled || epoch !== this.startEpoch) {
-        this.update({ state: "idle" });
-        return;
-      }
-      this.beginning = this.ports.capture(meeting);
-      const take = await this.beginning;
+      const micAllowed = await this.ports.microphone();
+      if (epoch !== this.startEpoch) return;
+      if (!micAllowed) throw new MicrophoneBlocked();
+      beginning = this.ports.capture(meeting);
+      this.beginning = beginning;
+      const take = await beginning;
       this.take = take;
       const now = this.ports.now();
       this.endAt = meeting && Date.parse(meeting.end) > now ? Date.parse(meeting.end) : Infinity;
@@ -300,6 +300,7 @@ export class MeetingController {
       };
       void take.ended.then(ended, ended);
     } catch (error) {
+      if (epoch !== this.startEpoch) return;
       const problem = error instanceof Error ? error.message : "Atlas couldn't start recording.";
       const needsMic = error instanceof MicrophoneBlocked;
       this.update({ state: "idle", problem, needs_mic: needsMic });
@@ -308,7 +309,7 @@ export class MeetingController {
       this.ports.cue("error");
       throw error;
     } finally {
-      this.beginning = null;
+      if (beginning !== null && this.beginning === beginning) this.beginning = null;
     }
   }
 
@@ -322,7 +323,7 @@ export class MeetingController {
 
   stop(reason?: "schedule" | "quit" | "external"): Promise<void> {
     if (this.state.state === "starting" && !this.beginning) {
-      this.startCancelled = true;
+      this.startEpoch += 1;
       this.update({ state: "idle" });
       return Promise.resolve();
     }

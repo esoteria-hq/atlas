@@ -53,5 +53,5 @@ export function needsIn(area: AreaId, needs: readonly Need[]): Need[] {
 }
 
 export function stoppedIn(area: AreaId, needs: readonly Need[]): number {
-  return needsIn(area, needs).filter((need) => need.when === "now").length;
+  return needsIn(area, needs).filter((need) => need.stops).length;
 }

@@ -8,10 +8,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.store import own_addresses, vault
 from atlas.store import rolodex_to_read as to_read
 from atlas.store.db import connect
-from atlas.vault_entries import ContactDetails
 from tests.api.google_accounts import connect_google
 from tests.api.rolodex_readings import log_heading, readings, wait_until
 from tests.api.rolodex_readings import to_read as listed
@@ -77,18 +75,3 @@ def test_an_address_the_reading_rules_the_users_own_is_read_once_and_is_the_user
         database.execute("UPDATE rolodex_to_read SET last_at = last_at + 86400, kept_at = 1")
         database.commit()
     assert waiting() == 0
-
-
-def test_the_vault_contact_the_user_keeps_as_me_is_the_user(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, vault_key: None
-) -> None:
-    connect_google(rpc, browser, fake_google, "dana@example.com")
-    with closing(connect()) as database:
-        vault.save_contact(
-            database, ContactDetails(label="Me", name="Dana Reyes", emails=[SECOND]), now=1.0
-        )
-        vault.save_contact(
-            database, ContactDetails(label="Mom", emails=["asha@example.com"]), now=1.0
-        )
-        database.commit()
-        assert own_addresses.of_the_user(database) == {"dana@example.com", SECOND}

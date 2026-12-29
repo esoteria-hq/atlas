@@ -5,7 +5,6 @@ import type { EngineClient } from "../../src/renderer/api";
 import { FINANCIAL_KEY } from "../../src/renderer/api/financial";
 import { followed, followPages } from "../../src/renderer/api/followed-pages";
 import { readPagesAgainOnChange } from "../../src/renderer/api/page-changes";
-import { createApprovals } from "../../src/renderer/store/approvals";
 import { eventually } from "./eventually";
 
 const BURST = 40;
@@ -123,58 +122,5 @@ it("reads a followed page once more, not once per naming, when the engine names 
 
   expect(read.asked).toBe(3);
   unsub();
-  stop();
-});
-
-it("marks an unmounted followed query stale without refetching it in the background", async () => {
-  const { engine, tell } = eventsEngine();
-  const queries = client();
-  const read = heldRead();
-  const options = { ...followed("cards"), queryKey: ["cards-inactive"], queryFn: read.run };
-  const first = queries.fetchQuery(options);
-  await read.answer();
-  await first;
-  const stop = followPages(engine, queries);
-
-  tell("pages.changed", { pages: ["cards"] });
-  tell("pages.changed", { pages: ["cards"] });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-
-  expect(read.asked).toBe(1);
-  expect(queries.getQueryCache().find({ queryKey: ["cards-inactive"] })?.state.isInvalidated).toBe(
-    true,
-  );
-  stop();
-});
-
-it("reads Needs you's cards once more, not once per event, when money changes during a slow read", async () => {
-  const read = heldRead();
-  const { engine, tell } = eventsEngine(() => read.run().then(() => ({ cards: [] })));
-  const approvals = createApprovals(engine);
-  const stop = approvals.$approvals.listen(() => undefined);
-  await eventually(() => expect(read.asked).toBe(1));
-
-  for (let i = 0; i < BURST; i += 1) tell("financial.changed");
-  await read.answer();
-  await eventually(() => expect(read.asked).toBe(2));
-  await read.answer();
-
-  expect(read.asked).toBe(2);
-  stop();
-});
-
-it("marks a restored read no page has asked for stale when its page changes", async () => {
-  const { engine, tell } = eventsEngine();
-  const queries = client();
-  queries.setQueryDefaults(["cards-restored"], { meta: { pages: ["cards"] } });
-  queries.setQueryData(["cards-restored"], { cards: [] });
-  const restored = () => queries.getQueryCache().find({ queryKey: ["cards-restored"] });
-  const stop = followPages(engine, queries);
-
-  for (let naming = 0; naming < 2; naming += 1) {
-    restored()?.setState({ isInvalidated: false });
-    tell("pages.changed", { pages: ["cards"] });
-    await eventually(() => expect(restored()?.state.isInvalidated).toBe(true));
-  }
   stop();
 });

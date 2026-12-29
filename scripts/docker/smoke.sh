@@ -52,6 +52,18 @@ for _ in $(seq 1 60); do
 done
 [ "$(chrome)" = 200 ] || fail "Atlas's Chrome didn't answer its key."
 
+# Atlas's user can't save bytecode in the image, so what it lacks compiles again in every process.
+compiled() {
+  docker exec "$name" "/opt/atlas/$1/bin/python" -v -c "import $2" 2>&1 |
+    grep -E "^# code object from .*\.py'?$" || true
+}
+compiled=$(
+  compiled .venv "atlas.api.app, atlas.api.own_work, atlas.integrations.document_worker, atlas.integrations.file_parse, atlas.integrations.page_render"
+  compiled cloud_computer/.venv cloud_computer.app
+)
+[ -z "$compiled" ] ||
+  fail "the image lacks bytecode for $(wc -l <<<"$compiled") modules, such as $(head -n 1 <<<"$compiled")."
+
 docker exec "$name" atlas connect | grep -q '^atlas1_' ||
   fail "atlas connect didn't print the app's connect code."
 docker exec "$name" /opt/atlas/.venv/bin/python -c \

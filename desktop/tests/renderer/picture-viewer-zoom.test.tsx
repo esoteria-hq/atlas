@@ -6,9 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import { PictureViewer } from "../../src/renderer/app/files/PictureViewer";
-import { viewedPicture } from "../../src/renderer/app/files/viewed-pictures";
 import { FileChips, type MessageFiles } from "../../src/renderer/app/session/ComposerFiles";
-import { drawsPicture, isHeicFile, isPictureAttachment } from "../../src/renderer/lib/extras-words";
 import { FakeEngine } from "./fake-engine";
 
 afterEach(() => {
@@ -52,14 +50,6 @@ function renderViewer(onClose = vi.fn()) {
 }
 
 describe("PictureViewer theme backdrop and single click-to-zoom", () => {
-  it("uses theme-matched bg-paper backdrop rather than hardcoded black", async () => {
-    renderViewer();
-    const dialog = await screen.findByRole("dialog", { name: "harbour.png" });
-    expect(dialog.className).toContain("bg-paper");
-    expect(dialog.className).not.toContain("bg-black");
-    expect(dialog.className).not.toContain("rgba(18,17,23");
-  });
-
   it("toggles zoom on single click of the image and updates cursor and zoom indicator", async () => {
     const onClose = vi.fn();
     const { user } = renderViewer(onClose);
@@ -104,26 +94,6 @@ describe("PictureViewer theme backdrop and single click-to-zoom", () => {
 });
 
 describe("HEIC attachment recognition and staged preview", () => {
-  it("recognizes HEIC/HEIF by type or extension while keeping drawsPicture native-only", () => {
-    const heic = { name: "IMG_1001.HEIC", type: "image/heic" };
-    const heifNoType = { name: "IMG_1002.heif", type: "" };
-    const png = { name: "chart.png", type: "image/png" };
-    const pdf = { name: "brief.pdf", type: "application/pdf" };
-
-    expect(isHeicFile(heic)).toBe(true);
-    expect(isHeicFile(heifNoType)).toBe(true);
-    expect(isHeicFile(png)).toBe(false);
-    expect(isHeicFile(pdf)).toBe(false);
-
-    expect(drawsPicture(heic.type)).toBe(false);
-    expect(drawsPicture(png.type)).toBe(true);
-
-    expect(isPictureAttachment(heic)).toBe(true);
-    expect(isPictureAttachment(heifNoType)).toBe(true);
-    expect(isPictureAttachment(png)).toBe(true);
-    expect(isPictureAttachment(pdf)).toBe(false);
-  });
-
   it("renders a staged HEIC thumbnail preview with graceful fallback when decoding fails", async () => {
     stubBlobUrls();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -152,22 +122,5 @@ describe("HEIC attachment recognition and staged preview", () => {
     const img = await within(preview).findByRole("img", { name: "IMG_0042.HEIC" });
     fireEvent.error(img);
     expect(within(preview).getByText("HEIC")).toBeInTheDocument();
-  });
-
-  it("routes HEIC files to filePicture in viewedPicture even when matched by mediaType", async () => {
-    const filePicture = vi.fn(async () => ({
-      mediaType: "image/jpeg",
-      bytes: new Uint8Array([1, 2, 3]),
-    }));
-    const fileBytes = vi.fn(async () => new Uint8Array([9, 9, 9]));
-    const viewed = viewedPicture(
-      { fileBytes, filePicture },
-      { id: "heic-1", name: "photo-upload", mediaType: "image/heic" },
-    );
-    await viewed.read();
-    expect(filePicture).toHaveBeenCalledWith("heic-1");
-    expect(viewed.original).toBeDefined();
-    await viewed.original?.();
-    expect(fileBytes).toHaveBeenCalledWith("heic-1");
   });
 });

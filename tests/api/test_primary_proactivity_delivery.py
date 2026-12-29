@@ -26,6 +26,7 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import until
 
@@ -706,10 +707,11 @@ def test_in_flight_legacy_wake_waits_then_heals_after_failure() -> None:
         assert primary_deliveries.find(database, "wake-legacy-inflight") == healed
 
 
-def test_old_broken_legacy_brief_omits_dead_link_in_documents(rpc: Rpc) -> None:
+def test_old_broken_legacy_brief_omits_dead_link_in_documents(
+    rpc: Rpc, clock: MovableClock
+) -> None:
     [primary] = rpc.call("teammate.list")["teammates"]
-    now = time.time()
-    old_at = now - primary_proactivity.MAX_DELIVERY_AGE - 3600.0
+    old_at = clock.now.timestamp() - primary_proactivity.MAX_DELIVERY_AGE - 3600.0
 
     with closing(db.connect()) as database:
         with transaction(database):

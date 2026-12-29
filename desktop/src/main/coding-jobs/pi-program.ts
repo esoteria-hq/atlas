@@ -1,5 +1,5 @@
 // Pi (`pi --mode rpc`) open-source coding harness driver for local macOS and Linux coding jobs.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
   CodingRelay,
@@ -18,6 +18,7 @@ import {
   quoted,
 } from "./program-types";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
+import { NotHanded, ownFolder } from "./uploads";
 
 const NOT_INSTALLED = { type: "atlas", subtype: "not_installed" };
 const AUTH_HINTS = [
@@ -285,13 +286,24 @@ export const piProgram: Program = {
     const env: Record<string, string> = { PI_TELEMETRY: "0" };
     if (spec.resume) flags.push("--continue");
     if (spec.relay && !spec.model) {
-      const relayDir = join(jobFolder, STATE, "pi-relay");
-      mkdirSync(relayDir, { recursive: true, mode: 0o700 });
-      writeFileSync(
-        join(relayDir, "models.json"),
-        `${JSON.stringify(piRelayModelsConfig(spec.relay), null, 2)}\n`,
-        { mode: 0o600 },
-      );
+      const relayDir = ownFolder(jobFolder, [STATE, "pi-relay"]);
+      const modelsPath = join(relayDir, "models.json");
+      const openFlags =
+        constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0);
+      let fd: number;
+      try {
+        fd = openSync(modelsPath, openFlags, 0o600);
+      } catch {
+        throw new NotHanded("The job's Pi relay configuration isn't a regular file of its own.");
+      }
+      try {
+        if (!fstatSync(fd).isFile()) {
+          throw new NotHanded("The job's Pi relay configuration isn't a regular file of its own.");
+        }
+        writeSync(fd, `${JSON.stringify(piRelayModelsConfig(spec.relay), null, 2)}\n`);
+      } finally {
+        closeSync(fd);
+      }
       flags.push("--provider", "atlas", "--model", "coding");
       env["PI_CODING_AGENT_DIR"] = relayDir;
       env["CODING_JOB_TOKEN"] = spec.relay.token;

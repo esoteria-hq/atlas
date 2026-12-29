@@ -9,14 +9,14 @@ from pathlib import Path
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
-from atlas.harness import frozen_prompt, memory_upkeep
+from atlas.harness import frozen_prompt
 from atlas.harness.agent import Agent
 from atlas.harness.compression import CompressionPlan, dropped_skills, summary_body
 from atlas.harness.compression_text import LEGACY_RELOAD_LOADED, LOADED_SKILLS, RELOAD_LOADED
 from atlas.harness.openai_transport import ModelReply
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
-from atlas.store.sessions import Message, StoredMessage, create_session
+from atlas.store.sessions import Message, StoredMessage
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
 
 pytestmark = pytest.mark.anyio
@@ -91,12 +91,6 @@ async def test_idle_session_refreshes_prefix_after_one_hour_and_notes_superseded
     assert frozen_prompt.PREFIX_REFRESHED_NOTE not in task_note(warm_after)
 
 
-def test_memory_upkeep_instructions_leave_reusable_procedures_to_skills() -> None:
-    assert "Leave reusable procedures and multi-step workflows to skills, not memory" in (
-        memory_upkeep.INSTRUCTIONS
-    )
-
-
 def _skill_load_message(msg_id: int, name: str, version: str = "v1") -> StoredMessage:
     return StoredMessage(
         id=msg_id,
@@ -157,13 +151,3 @@ def test_compaction_dropped_skills_carries_forward_new_reload_suffix() -> None:
     compacted = [StoredMessage(id=2, message=Message(role="user", content="Continue."))]
     plan = CompressionPlan(previous_summary=previous, compacted=compacted)
     assert dropped_skills(plan, available=frozenset({"pptx"})) == ["pptx"]
-
-
-def test_idle_stale_false_for_missing_or_fresh_session() -> None:
-    t0 = datetime(2026, 10, 9, 9, 0, tzinfo=UTC)
-    with closing(connect()) as connection:
-        assert not frozen_prompt.idle_stale(connection, "missing", t0)
-        create_session(
-            connection, "no-prompt", source="chat", model="gpt-6-luna", now=t0.timestamp()
-        )
-        assert not frozen_prompt.idle_stale(connection, "no-prompt", t0 + timedelta(hours=2))

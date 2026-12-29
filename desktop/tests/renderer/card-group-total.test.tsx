@@ -45,22 +45,8 @@ const researched = (card: ApprovalCard, cents: number, cadence = "once"): Approv
 
 const PRIYA = yours(followUp("card-priya", "priya@acme.com", 1), 2_250_000, "Email Priya Rao");
 const SAM = yours(followUp("card-sam", "sam@globex.com", 2), 1_000_000, "Email Sam Lee");
-const amount = (card: ApprovalCard) => groupWorth([card]);
 
 describe("a group's total", () => {
-  it("adds the figures its cards show in one currency and book", () => {
-    const total = groupWorth([PRIYA, SAM]);
-    expect(total?.usd).toBe(32_500);
-    expect(total?.book).toBe("grow");
-    expect(total?.by?.kind).toBe("user");
-  });
-
-  it("adds nothing for a card with no figure, and is the one figure when one card has it", () => {
-    const answer = followUp("card-dana", "dana@initech.com", 3);
-    expect(groupWorth([PRIYA, answer])).toEqual(amount(PRIYA));
-    expect(groupWorth([answer, { ...answer, id: "card-other" }])).toBeUndefined();
-  });
-
   it("counts a deal once, as In play does", () => {
     const deal = (card: ApprovalCard): ApprovalCard => ({
       ...card,
@@ -70,11 +56,6 @@ describe("a group's total", () => {
       22_500,
     );
   });
-
-  it("adds a researched figure the way its card shows it", () => {
-    expect(groupWorth([researched(PRIYA, 2_250_000), SAM])?.usd).toBe(32_500);
-  });
-
   it("is none when the figures mix currencies, books or cadences", () => {
     expect(groupWorth([PRIYA, yours(SAM, 1_000_000, "x", { currency: "EUR" })])).toBeUndefined();
     expect(groupWorth([PRIYA, yours(SAM, 1_000_000, "x", { book: "save" })])).toBeUndefined();

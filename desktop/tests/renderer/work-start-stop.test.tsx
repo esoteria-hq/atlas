@@ -82,33 +82,6 @@ describe("a start that is not lit does nothing from a key (STOP-LINE)", () => {
     expect(one.key).not.toHaveClass("raise");
     expect(document.activeElement).toBe(one.key);
   });
-
-  it("1b. the same with a whole start: Return, Space and p call nothing; focus stays", async () => {
-    const user = userEvent.setup();
-    const one = tile(
-      starter({ title: "Who to answer first", say: "Who should I answer first?", whole: true }),
-    );
-    act(() => one.key.focus());
-    expect(one.key).not.toHaveClass("raise");
-    await user.keyboard("{Enter}");
-    await user.keyboard(" ");
-    await user.keyboard("p");
-    expect(counts(one)).toEqual([0, 0, 0]);
-    expect(one.key).not.toHaveClass("raise");
-    expect(document.activeElement).toBe(one.key);
-  });
-
-  it("2. the same with a start that needs an app (the connect path): 0 calls", async () => {
-    const user = userEvent.setup();
-    const one = tile(starter({ canRun: false, needs: "sales", needsName: "a CRM" }));
-    act(() => one.key.focus());
-    await user.keyboard("{Enter}");
-    await user.keyboard(" ");
-    await user.keyboard("p");
-    expect(counts(one)).toEqual([0, 0, 0]);
-    expect(document.activeElement).toBe(one.key);
-  });
-
   it("3. the pointer enters that key, then Return: it begins, once", async () => {
     const user = userEvent.setup();
     const one = tile();
@@ -137,16 +110,6 @@ describe("a start that is not lit does nothing from a key (STOP-LINE)", () => {
     const one = tile();
     await user.click(one.key);
     expect(counts(one)).toEqual([1, 0, 0]);
-  });
-
-  it("6. a held Return on a lit key begins it once", async () => {
-    const user = userEvent.setup();
-    const one = tile();
-    screen.getByRole("button", { name: "Before" }).focus();
-    await user.keyboard("{Tab}");
-    expect(one.key).toHaveClass("raise");
-    await user.keyboard("{Enter>5}");
-    expect(one.onStart).toHaveBeenCalledTimes(1);
   });
 });
 

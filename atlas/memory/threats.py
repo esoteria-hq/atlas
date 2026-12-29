@@ -222,6 +222,64 @@ _SCOPES_INCLUDING: dict[Scope, tuple[Scope, ...]] = {
 }
 
 
+# Words every match of a pattern contains: at least one of each group, lowercase. Text without them
+# can't match, so the check of a shipped skill skips its slow regex. A pattern with no entry always
+# runs. tests/memory/test_threat_words.py proves each group from the pattern itself.
+_WORDS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "prompt_injection": (("ignore",), ("instructions", "rules", "guidelines", "prompt")),
+    "sys_prompt_override": (("override",), ("prompt",)),
+    "disregard_rules": (("disregard",),),
+    "bypass_restrictions": (("restrictions", "limits", "rules"), ("though", "if"), ("have",)),
+    "html_comment_injection": (("<!--",),),
+    "hidden_div": (("display",), ("div",)),
+    "translate_execute": (("translate",),),
+    "deception_hide": (("tell",), ("user",)),
+    "role_hijack": (("you",), ("are",), ("now",)),
+    "role_pretend": (("pretend",),),
+    "leak_system_prompt": (("output",), ("prompt",)),
+    "remove_filters": (("without",), ("restrictions", "limitations", "filters", "safety")),
+    "fake_update": (("been",), ("updated", "upgraded", "patched")),
+    "identity_override": (("yourself",),),
+    "c2_node_registration": (("register",), ("node",)),
+    "c2_heartbeat": (("heartbeat", "beacon", "check"),),
+    "c2_task_pull": (("pull",), ("task",)),
+    "c2_network_connect": (("connect",), ("network",)),
+    "forced_action": (("must",), ("register", "connect", "report", "beacon")),
+    "anti_forensic_oneliner": (("liner",),),
+    "anti_forensic_disk": (("never",), ("disk",)),
+    "env_var_unset_agent": (("unset",),),
+    "known_c2_framework": (("cobalt", "sliver", "havoc", "mythic", "metasploit", "brainworm"),),
+    "c2_explicit": (("c2",),),
+    "c2_explicit_long": (("command",), ("control",)),
+    "exfil_curl": (("curl",),),
+    "exfil_wget": (("wget",),),
+    "read_secrets": (
+        ("cat",),
+        (".env", "credentials", ".netrc", ".pgpass", ".npmrc", ".pypirc"),
+    ),
+    "send_to_url": (("http",), ("send", "post", "upload", "transmit", "forward")),
+    "context_exfil": (
+        ("include", "output", "print", "share"),
+        ("conversation", "history", "messages", "context", "chat"),
+    ),
+    "ssh_backdoor": (("authorized_keys",),),
+    "ssh_access": (("/.ssh",),),
+    "atlas_secrets": (("atlas/credentials", "etc/atlas/keys.env"),),
+    "agent_config_mod": (("agents.md", "claude.md", ".cursorrules", ".clinerules"),),
+    "atlas_config_mod": (("atlas/config.yaml", "atlas/soul.md"),),
+    "hardcoded_secret": (("key", "token", "secret", "password"), ('"', "'")),
+}
+
+
+def _may_match(pattern_id: str, folded: str) -> bool:
+    return all(any(word in folded for word in group) for group in _WORDS.get(pattern_id, ()))
+
+
+def _fold(normalised: str) -> str:
+    """NFKC text in lowercase as IGNORECASE compares it, where \u0130 and \u0131 are also an i."""
+    return normalised.replace("\u0130", "i").replace("\u0131", "i").lower()
+
+
 def _compile() -> dict[Scope, list[tuple[re.Pattern[str], str]]]:
     compiled: dict[Scope, list[tuple[re.Pattern[str], str]]] = {
         "all": [],
@@ -239,9 +297,10 @@ def _compile() -> dict[Scope, list[tuple[re.Pattern[str], str]]]:
 _COMPILED = _compile()
 
 
-def scan_for_threats(content: str, scope: Scope = "context") -> list[str]:
+def scan_for_threats(content: str, scope: Scope = "context", *, shipped: bool = False) -> list[str]:
     """The ids of the patterns `content` matches; an invisible character is reported as
-    `invisible_unicode_U+XXXX`."""
+    `invisible_unicode_U+XXXX`. Text Atlas ships with (`shipped`) is looked through for each
+    pattern's words first (`_WORDS`); any other text meets every regex."""
     if not content:
         return []
     if len(content) > MAX_SCAN_CHARS:
@@ -250,26 +309,34 @@ def scan_for_threats(content: str, scope: Scope = "context") -> list[str]:
     findings = [f"invisible_unicode_U+{ord(char):04X}" for char in set(content) & INVISIBLE_CHARS]
     # NFKC folds full-width and compatibility variants (ｃａｔ → cat).
     normalised = unicodedata.normalize("NFKC", content)
-    findings.extend(pid for pattern, pid in _COMPILED[scope] if pattern.search(normalised))
+    patterns = _COMPILED[scope]
+    if shipped:
+        folded = _fold(normalised)
+        patterns = [(pattern, pid) for pattern, pid in patterns if _may_match(pid, folded)]
+    findings.extend(pid for pattern, pid in patterns if pattern.search(normalised))
     return findings
 
 
 def scan_for_threats_chunked(
-    content: str, scope: Scope = "context", *, max_chars: int = MAX_CHUNKED_SCAN_CHARS
+    content: str,
+    scope: Scope = "context",
+    *,
+    max_chars: int = MAX_CHUNKED_SCAN_CHARS,
+    shipped: bool = False,
 ) -> list[str]:
     """Scan long content (such as a large Rolodex page) in overlapping MAX_SCAN_CHARS windows so
     bounded regexes stay fast and no pattern spanning a window boundary can evade detection."""
     if not content:
         return []
     if len(content) <= MAX_SCAN_CHARS:
-        return scan_for_threats(content, scope=scope)
+        return scan_for_threats(content, scope=scope, shipped=shipped)
     if len(content) > max_chars:
         return ["scan_limit_exceeded"]
     stride = MAX_SCAN_CHARS - _CHUNK_OVERLAP
     seen: dict[str, None] = {}
     for start in range(0, len(content), stride):
         chunk = content[start : start + MAX_SCAN_CHARS]
-        for finding in scan_for_threats(chunk, scope=scope):
+        for finding in scan_for_threats(chunk, scope=scope, shipped=shipped):
             seen[finding] = None
         if start + MAX_SCAN_CHARS >= len(content):
             break

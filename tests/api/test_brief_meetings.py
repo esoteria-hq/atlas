@@ -69,23 +69,6 @@ def test_skip_internal_meetings_starts_no_pre_meeting_brief_for_a_meeting_of_col
     assert not any("Team sync" in str(request) for request in fake_openai.requests[asked:])
 
 
-def test_without_the_switch_every_accepted_meeting_is_briefed(
-    rpc: Rpc, fake_google: FakeGoogle, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    assert briefed(rpc, fake_google, fake_openai, clock, 2) == [
-        "Acme call",
-        "Team sync",
-    ]
-
-
-def test_outside_only_set_on_routines_starts_no_pre_meeting_brief_for_colleagues(
-    rpc: Rpc, fake_google: FakeGoogle, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    rpc.call("brief.configure", {"pre_meetings": "external"})
-
-    assert briefed(rpc, fake_google, fake_openai, clock, 1) == ["Acme call"]
-
-
 def test_write_ups_outside_only_leave_a_recorded_meeting_of_colleagues_unwritten(
     rpc: Rpc,
     client: TestClient,

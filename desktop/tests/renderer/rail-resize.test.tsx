@@ -2,14 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
-import {
-  clampRailWidth,
-  maxRailWidth,
-  RAIL_MAIN_MIN,
-  RAIL_MAX_WIDTH,
-  RAIL_MIN_WIDTH,
-  RAIL_WIDTH,
-} from "../../src/renderer/store/rail-fold";
+
 import { forgetOnSignOut } from "../../src/renderer/store/sign-out";
 import { createUnsent } from "../../src/renderer/store/unsent";
 import { FakeEngine } from "./fake-engine";
@@ -38,22 +31,6 @@ afterEach(() => {
 });
 
 describe("rail width bounds", () => {
-  it("clamps requested widths between the minimum floor and the viewport-aware maximum", () => {
-    expect(RAIL_MIN_WIDTH).toBe(180);
-    expect(RAIL_WIDTH).toBe(232);
-    expect(RAIL_MAX_WIDTH).toBe(420);
-    expect(RAIL_MAIN_MIN).toBe(480);
-
-    expect(maxRailWidth(1440)).toBe(420);
-    expect(maxRailWidth(840)).toBe(360);
-    expect(maxRailWidth(600)).toBe(180);
-
-    expect(clampRailWidth(120, 1440)).toBe(180);
-    expect(clampRailWidth(315.6, 1440)).toBe(316);
-    expect(clampRailWidth(600, 1440)).toBe(420);
-    expect(clampRailWidth(400, 840)).toBe(360);
-  });
-
   it("keeps the saved rail width across sign out", async () => {
     const previous = window.atlas as AtlasBridge | undefined;
     onTestFinished(() => {

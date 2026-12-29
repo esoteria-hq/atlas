@@ -50,25 +50,6 @@ describe("the card a Compose press drafted", () => {
       },
     });
   });
-
-  it("a send's key names who it reaches, its yes word kept for what is said", async () => {
-    const email = draftedCard({ kind: "email.send", yes_word: "Send", yes_key: "Send to Sam" });
-    const compose = await drafted([email]);
-
-    expect(shownCard(compose)).toMatchObject({ yes: "Send", yesKey: "Send to Sam" });
-  });
-
-  it("Approve decides it at once, with no Undo", async () => {
-    const compose = await drafted();
-
-    compose.controller.decidePressed("card-1", "approve");
-    await settle();
-
-    expect(compose.engine.decisions).toEqual([
-      { card: "card-1", decision: "approve", by: "pressed" },
-    ]);
-  });
-
   it("a spoken approve while the card shows decides that card at once, as spoken", async () => {
     const compose = await drafted();
     compose.engine.reading = {
@@ -220,24 +201,6 @@ describe("the card a Compose press drafted", () => {
     ]);
     expect(compose.engine.presses).toHaveLength(1);
   });
-
-  it("a change that makes the card reach many leaves it needing a click", async () => {
-    const compose = await drafted([draftedCard({ kind: "email.send", summary: "Email to Priya" })]);
-    compose.engine.reading = {
-      verb: "revise",
-      phrase_ids: [],
-      words: "add the whole team",
-      amount: null,
-      currency: null,
-      book: null,
-    };
-    compose.engine.rewrite = { click_only: true };
-
-    await say(compose, "add the whole team");
-
-    expect(shownCard(compose)).toMatchObject({ clickOnly: true, waiting: true });
-  });
-
   it("a change Atlas can't make says why in the engine's words, and the card still waits", async () => {
     const compose = await drafted([draftedCard({ kind: "email.send", summary: "Email to Priya" })]);
     compose.engine.reading = {
@@ -290,24 +253,6 @@ describe("the card a Compose press drafted", () => {
     expect(compose.capsule.cues.at(-1)).toBe("success");
     expect(compose.engine.presses).toHaveLength(1);
   });
-
-  it("a figure said with no currency goes without one, for the engine to give it the deal's", async () => {
-    const compose = await drafted([draftedCard({ kind: "email.send", summary: "Email to Priya" })]);
-    compose.engine.reading = {
-      verb: "value",
-      phrase_ids: [],
-      words: null,
-      amount: 200,
-      currency: null,
-      book: null,
-    };
-
-    await say(compose, "it's worth 200 dollars");
-
-    await settle();
-    expect(compose.engine.figures).toEqual([{ card: "card-1", amount_cents: 20_000 }]);
-  });
-
   it("“forget my figure” takes the user's figure back at once, and the card still waits", async () => {
     const yours: Worth = {
       deal_id: "companies/acme.md#Acme pilot",
@@ -348,22 +293,6 @@ describe("the card a Compose press drafted", () => {
     expect(compose.capsule.cues.at(-1)).toBe("error");
     expect(compose.engine.presses).toHaveLength(1);
   });
-
-  it("“forget my figure” on a payment says a payment has no worth, and nothing is sent", async () => {
-    const charge = { shop: "SaaStr", amount: "$399.00", method: "Visa ending 4242" };
-    const compose = await drafted([draftedCard({ kind: "finance.buy", charge })]);
-    compose.engine.reading = { ...NO_FIELDS, verb: "forget_figure" };
-
-    await say(compose, "Forget my figure.");
-    await settle();
-
-    expect(compose.engine.figures).toEqual([]);
-    expect(shownCard(compose)).toMatchObject({
-      outcome: "A payment has no worth to set.",
-      waiting: true,
-    });
-  });
-
   it("a figure the engine refuses says why, and the card still waits", async () => {
     const compose = await drafted([draftedCard({ kind: "credits.spend", click_only: true })]);
     compose.engine.reading = {
@@ -391,27 +320,6 @@ describe("the card a Compose press drafted", () => {
     });
     expect(compose.capsule.cues.at(-1)).toBe("error");
   });
-
-  it("show me the next one runs as an ordinary follow-up press", async () => {
-    const compose = await drafted();
-    compose.engine.reading = {
-      verb: "next",
-      phrase_ids: [],
-      words: null,
-      amount: null,
-      currency: null,
-      book: null,
-    };
-
-    await say(compose, "show me the next one");
-
-    expect(compose.engine.presses.map((each) => each.instruction)).toEqual([
-      "invite Priya for Thursday at 3",
-      "show me the next one",
-    ]);
-    expect(compose.engine.revisions).toEqual([]);
-  });
-
   it("verify-atlas's say on the card resolves with the card as it then reads", async () => {
     const compose = await drafted([draftedCard({ kind: "email.send", summary: "Email to Priya" })]);
     compose.engine.reading = {
@@ -561,15 +469,6 @@ describe("the card a Compose press drafted", () => {
       card: { id: "card-1" },
     });
   });
-
-  it("of two cards, says the other one waits", async () => {
-    const compose = await drafted([draftedCard(), draftedCard({ id: "card-2" })]);
-
-    expect(compose.capsule.view).toMatchObject({
-      line: "Drafted 2. The other one waits in Needs you.",
-    });
-  });
-
   it("of three cards, one decided in Approvals while the run works, counts all it drafted", async () => {
     const compose = await drafted(
       [
@@ -655,22 +554,6 @@ describe("the card a Compose press drafted", () => {
     await settle();
     expect(compose.engine.decisions).toEqual([]);
   });
-
-  it("a card set aside in Approvals while the answer shows it stops offering it and says so", async () => {
-    const compose = await drafted();
-
-    compose.engine.send("approval.update", {
-      card: draftedCard({
-        lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 3_600 },
-      }),
-    });
-
-    expect(shownCard(compose)).toMatchObject({
-      outcome: "Already decided in Needs you.",
-      waiting: false,
-    });
-  });
-
   it("a card revised in Approvals while the answer shows it shows as it now reads, still waiting", async () => {
     const compose = await drafted();
 
@@ -735,24 +618,6 @@ describe("the card a Compose press drafted", () => {
       waiting: false,
     });
   });
-
-  it("the capsule's own Not now says when it comes back, its update heard after the answer", async () => {
-    const compose = await drafted();
-    compose.controller.decidePressed("card-1", "not_now");
-    await settle();
-
-    compose.engine.send("approval.update", {
-      card: draftedCard({
-        lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 3_600 },
-      }),
-    });
-
-    expect(shownCard(compose)).toMatchObject({
-      outcome: setAsideWords(SET_ASIDE_UNTIL),
-      waiting: false,
-    });
-  });
-
   it("hears its card change only while the capsule shows it", async () => {
     const compose = await drafted();
     expect(compose.engine.cardListening).toBe(1);

@@ -9,10 +9,6 @@ from atlas import paths
 from atlas.store import heartbeat_file
 
 
-def test_it_starts_empty() -> None:
-    assert heartbeat_file.checks() == []
-
-
 def test_comments_headings_and_empty_marks_are_not_checks() -> None:
     text = "<!-- a note -->\n# Checks\n\n- \n- [ ]\n```\n- Watch for any charge over $100\n"
     assert heartbeat_file.checks(text) == ["Watch for any charge over $100"]

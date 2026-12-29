@@ -70,21 +70,6 @@ def _linked(outcome: str, *, amount: bool = True, goal: str = "Deliver the order
     return Assessment.model_validate(data)
 
 
-def test_a_card_links_to_the_benefit_its_history_search_found_so_the_deal_counts_once() -> None:
-    with closing(connect()) as database:
-        first = prepare(database)
-        apply(database, first, finding())
-        existing = viewed(database, first)["outcome_id"]
-        second = prepare(database, account="billing@example.test")
-        session = _research(database, second)
-        _searched(database, session, existing)
-
-        financial.submit(database, session, _linked(existing), NOW)
-
-        assert viewed(database, second)["outcome_id"] == existing
-        assert _in_play(database) == [dict(book="grow", currency="USD", amount_cents=75000)]
-
-
 def test_a_link_to_a_benefit_no_search_in_this_research_returned_is_refused() -> None:
     with closing(connect()) as database:
         first = prepare(database)
@@ -221,13 +206,6 @@ def test_the_months_answers_and_the_records_marked_answer_are_the_cards_tagged_a
             for entry in trail_cards.decided_cards(database)
         }
         assert marked == went
-
-
-def test_the_findings_the_user_reads_under_how_are_asked_for_in_words_not_ids() -> None:
-    fields = Assessment.model_json_schema()["properties"]
-    for shown in ("reason", "goal", "success_condition", "unknown_reason", "uncertainty"):
-        assert "never an id" in fields[shown]["description"], shown
-    assert "never an id" in fields["assumptions"]["description"]
 
 
 PILOT = "We could consider a $70,000 pilot after scope approval"

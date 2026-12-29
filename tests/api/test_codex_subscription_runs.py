@@ -294,3 +294,74 @@ def test_a_background_codex_run_defers_for_retry_after_transient_codex_drop(
     settled = _settled(rpc, task_id)
     assert settled["status"] == "waiting"
     assert settled["wait_reason"] == "provider"
+
+
+def test_a_comeback_codex_run_defers_for_retry_after_transient_account_read_failure(
+    rpc: Rpc, fake_codex: FakeCodex, clock: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import closing
+
+    from atlas.harness import codex_turns
+    from atlas.harness.codex_app_server import CodexBroke
+    from atlas.store import db
+    from tests.api.comeback_chats import at, turn_of, wait_until
+    from tests.api.open_item_writes import file_call
+
+    config.save_rep_timezone("UTC")
+    clock.now = at(8)
+    raw_args = file_call(
+        {
+            "action": "add",
+            "goal_key": "nightly-ui-check",
+            "text": "Restore Atlas nightly UI exploration",
+            "done_when": "Green on main.",
+            "next": "Check workflow run.",
+            "waiting_on": "atlas",
+            "check_at": at(9).timestamp(),
+            "check_reason": "check the nightly run",
+            "evidence": "Tracked from chat.",
+        }
+    )
+    add_args = raw_args({}) if callable(raw_args) else raw_args
+    assert isinstance(add_args, dict)
+    fake_codex.turn(
+        Step(Call("UpdateOpenItems", add_args, "call_add_item")),
+        Step(_said("I will keep an eye on the nightly UI check.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Watch the nightly UI check")
+    with closing(db.connect()) as database:
+        item_id = str(
+            database.execute(
+                "SELECT id FROM open_items ORDER BY created_at DESC LIMIT 1"
+            ).fetchone()[0]
+        )
+
+    original_start_process = codex_turns.start_codex_process
+    original_check_account = codex_turns.check_account
+    failed_once = {"done": False}
+
+    async def flaky_start_process(*args: Any, **kwargs: Any) -> Any:
+        if not failed_once["done"]:
+            failed_once["done"] = True
+            raise CodexBroke("Codex refused account/read: workspace routing discovery failed")
+        return await original_start_process(*args, **kwargs)
+
+    async def flaky_check_account(*args: Any, **kwargs: Any) -> Any:
+        if not failed_once["done"]:
+            failed_once["done"] = True
+            raise CodexBroke("Codex refused account/read: workspace routing discovery failed")
+        return await original_check_account(*args, **kwargs)
+
+    monkeypatch.setattr(codex_turns, "start_codex_process", flaky_start_process)
+    monkeypatch.setattr(codex_turns, "check_account", flaky_check_account)
+
+    fake_codex.turn(Step("Nothing changed."))
+    clock.now = at(9, 5)
+    wait_until(lambda: turn_of(item_id) is not None)
+    comeback = turn_of(item_id)
+    assert comeback is not None
+
+    settled = _settled(rpc, comeback.id)
+    assert settled["status"] == "waiting"
+    assert settled["wait_reason"] == "provider"

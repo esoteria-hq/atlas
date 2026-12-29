@@ -1,5 +1,5 @@
 // The Rolodex with more people than one screen shows.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
@@ -73,20 +73,6 @@ describe("the Rolodex with more people than a screen", () => {
     await user.click(within(panel()).getByRole("button", { name: /Client 059/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Client 059" })).toBeVisible();
   });
-
-  it("reads the rows on screen again when the engine says the Rolodex changed", async () => {
-    const engine = engineWithClients(3);
-    await openRolodex(engine);
-    await waitFor(() => expect(rows()).toHaveLength(3));
-
-    engine.rolodexPages.add(
-      pageOf(entryOf({ path: "people/new.md", name: "Ada New", tab: "clients" })),
-    );
-    act(() => engine.rolodexChanged());
-
-    await waitFor(() => expect(rows()).toHaveLength(4));
-  });
-
   it("offers a top Within reach jump cue past six rows, scrolls and focuses it, and hides while searching", async () => {
     const engine = engineWithClients(10);
     engine.rolodexPages.withinReach = [

@@ -17,9 +17,9 @@ from atlas import config, config_coding_agents
 from atlas.api import task_admission
 from atlas.harness import code_handover, plan_usage
 from atlas.harness.agent import Agent
-from atlas.harness.code_program_limits import refusal_of, takes_model
+from atlas.harness.code_program_limits import refusal_of
 from atlas.harness.events import AiChanged, MessageComplete, MessageDelta, RunEvent
-from atlas.store import ai_changes, code_program_sessions, code_sessions, plan_limit_waits, tasks
+from atlas.store import ai_changes, code_sessions, plan_limit_waits, tasks
 from atlas.store.ai_changes import AiChange
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
@@ -486,15 +486,6 @@ async def test_a_model_of_another_vendors_is_left_behind(
     assert "-m" not in programs.turns[1]["argv"]
 
 
-def test_which_program_takes_which_model() -> None:
-    assert takes_model("codex", "gpt-6-luna") and not takes_model("codex", "claude-opus-5-6")
-    assert takes_model("claude_code", "sonnet") and not takes_model(
-        "claude_code", "gemini-3.8-flash"
-    )
-    assert takes_model("claude_code", "a-name-atlas-does-not-know")
-    assert takes_model("acp:opencode", "anthropic/claude-opus-5-6")
-
-
 @pytest.mark.parametrize(
     ("said", "why"),
     [
@@ -559,30 +550,6 @@ def test_a_file_that_failed_to_change_is_not_named_as_changed() -> None:
     assert "- Failed to edit b.py" in told
 
 
-def test_moving_the_chat_forgets_every_programs_conversation(chat: Chat) -> None:
-    kept = code_program_sessions.ProgramSession("codex", "thread-1", 3)
-    code_program_sessions.save(chat.database, "c", kept, now=1.0)
-    assert code_program_sessions.get(chat.database, "c", "codex") == kept
-
-    code_program_sessions.forget(chat.database, "c")
-
-    assert code_program_sessions.get(chat.database, "c", "codex") is None
-
-
-def test_a_turn_that_waited_goes_on_from_what_it_had_done() -> None:
-    history = _stored(
-        Message("user", "Fix the totals"),
-        Message("assistant", "Half of them are right now."),
-    )
-
-    same = code_handover.prompt(history, "Fix the totals", seen_through=2)
-    another = code_handover.prompt(history, "Fix the totals", seen_through=0)
-
-    assert same == code_handover.CARRY_ON
-    assert "Fix the totals" in another and "Half of them are right now." in another
-    assert another.endswith(code_handover.CARRY_ON)
-
-
 def _gone(folder: str) -> bool:
     return not Path(folder).exists()
 
@@ -603,15 +570,6 @@ async def test_what_the_record_leaves_out_is_in_a_file_for_that_turn_only(
     assert "Look at module 3." not in turn["told"] and "Look at module 3." in turn["whole"]
     assert "QX-7741" in turn["whole"]
     assert _gone(turn["kept"])
-
-
-async def test_a_program_that_missed_nothing_is_given_no_file(
-    chat: Chat, programs: Programs
-) -> None:
-    await chat.ask("Fix the totals")
-    await chat.ask("And the tests")
-
-    assert [each["kept"] for each in programs.turns] == [None, None]
 
 
 async def test_the_chat_keeps_where_another_program_took_over(

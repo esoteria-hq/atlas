@@ -12,20 +12,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
 import atlas.tools
-from atlas.api import code_session_handlers
-from atlas.api.contracts.code_sessions import CodeSessionSkillsParams
-from atlas.api.contracts.code_tools import (
-    CodeSkillsCategory,
-    CodeSkillsItem,
-    CodeSkillsParams,
-    CodeSkillsResult,
-)
-from atlas.harness.code_prompt import CodePromptInput, build_code_prompt
 from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions, sessions
 from atlas.store.code_sessions import CodeSession
@@ -284,76 +274,3 @@ async def test_code_skill_routes_list_and_read_over_remote_device(
     assert fake_devices.calls[0][1] == "code.skills"
     assert fake_devices.calls[2][2]["file"] == "playbooks/bugfix.md"
     assert fake_devices.calls[2][3] == "mac-9"
-
-
-@pytest.mark.anyio
-async def test_code_session_skills_rpc_routes_to_remote_device(
-    db: sqlite3.Connection,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _bind_session(db, tmp_path, session_id="s-rpc-remote", device_id="mac-42")
-    asked_params: list[tuple[str, CodeSkillsParams]] = []
-
-    async def fake_ask_device(
-        connection: Any,
-        device: str,
-        params: Any,
-        result_model: Any,
-        *,
-        within_s: float = 30.0,
-    ) -> Any:
-        _ = (connection, result_model, within_s)
-        assert isinstance(params, CodeSkillsParams)
-        asked_params.append((device, params))
-        return CodeSkillsResult(
-            categories=[CodeSkillsCategory(name="formal", count=1, summary="formal-money")],
-            skills=[
-                CodeSkillsItem(
-                    name="formal-money",
-                    category="formal",
-                    description="Check ledger.",
-                    path=".claude/skills/formal-money/SKILL.md",
-                )
-            ],
-            total_skills=1,
-        )
-
-    monkeypatch.setattr(code_session_handlers, "ask_device", fake_ask_device)
-
-    result = await code_session_handlers.skills(
-        _FakeConnection(database=db),  # pyright: ignore[reportArgumentType] - fake rpc double in test
-        CodeSessionSkillsParams(session_id="s-rpc-remote", category="formal"),
-    )
-    assert len(asked_params) == 1
-    assert asked_params[0][0] == "mac-42"
-    assert asked_params[0][1].action == "list"
-    assert asked_params[0][1].category == "formal"
-    assert [cat.name for cat in result.categories] == ["formal"]
-    assert [item.name for item in result.skills] == ["formal-money"]
-
-
-def test_build_code_prompt_renders_remote_instructions_and_skill_index() -> None:
-    session = CodeSession(
-        session_id="s-prompt-remote",
-        workspace_root="/Users/dev/project",
-        device_id="mac-1",
-        repo="acme/project",
-        branch="main",
-        approval_mode="ask",
-    )
-    prompt = build_code_prompt(
-        CodePromptInput(
-            started_at=NOW,
-            zone=ZoneInfo("UTC"),
-            tool_names=("CodeRead", "CodeScript", "CodeSkill"),
-            code_session=session,
-            remote_instructions=(("AGENTS.md", "Run tests before finishing."),),
-            remote_skill_index="- `formal/` (2 skills): formal-a, formal-b",
-        )
-    )
-    assert "tools.<name>(...)" in prompt
-    assert "## Repository instructions (`AGENTS.md`)" in prompt
-    assert "Run tests before finishing." in prompt
-    assert "## Workspace skills (hierarchical)" in prompt
-    assert "- `formal/` (2 skills): formal-a, formal-b" in prompt

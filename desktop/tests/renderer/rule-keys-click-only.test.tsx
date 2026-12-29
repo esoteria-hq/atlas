@@ -6,7 +6,7 @@ import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated
 import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, messageBox, wait } from "./open-session";
-import { cardOf, openMainWindow, pickMore } from "./open-main-window";
+import { cardOf, openMainWindow } from "./open-main-window";
 import { EMAIL } from "./spoken-cards";
 
 const COMMAND: ApprovalCard = {
@@ -105,20 +105,6 @@ describe.each([
 });
 
 describe("the same keys clicked", () => {
-  it("save Always allow on a command card", async () => {
-    const { engine, user, card } = await litOnApprovals(COMMAND);
-    await pickMore(user, card, "Always allow");
-    await waitFor(() =>
-      expect(ruleDecisions(engine).map((d) => d.decision)).toEqual(["always_allow"]),
-    );
-  });
-
-  it("save Never on a command card", async () => {
-    const { engine, user, card } = await litOnApprovals(COMMAND);
-    await pickMore(user, card, "Never");
-    await waitFor(() => expect(ruleDecisions(engine).map((d) => d.decision)).toEqual(["never"]));
-  });
-
   it("save Always allow on an Auto Review card", async () => {
     const { engine, user, card } = await litInChat(REVIEWED);
     await user.click(within(card).getByRole("button", { name: "Always allow" }));

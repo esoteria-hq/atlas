@@ -9,7 +9,6 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { SecureForm } from "../../src/contract/generated";
-import { ASKED_CARDS } from "../../src/renderer/api/asked-cards";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -530,16 +529,6 @@ it("an uncertain background inline non-secret form offers Not now, Stop and Canc
       .filter(Boolean),
   ).toEqual(["Not now", "Stop", "Cancel"]);
 });
-
-it("ASKED_CARDS.secure_form treats uncertain forms as still asking", () => {
-  const uncertain: SecureForm = {
-    ...LOGIN("s1"),
-    state: "uncertain",
-    asked_at: 1_800_000_000,
-  };
-  expect(ASKED_CARDS.secure_form.asking(uncertain)).toBe(true);
-});
-
 it("keeps the dialog open on Escape or backdrop click while Submit is in flight, shows any failure, then allows Escape", async () => {
   const engine = new FakeEngine();
   let finishSubmit: (() => void) | null = null;

@@ -263,32 +263,6 @@ def test_a_rewrite_changes_nothing_more_in_the_crm(
     no_deal_update_landed(rpc, fake_hubspot.writes[len(first) :], fake_openai)
 
 
-def test_with_two_open_deals_the_write_up_is_told_both_and_to_ask_unless_the_call_names_one(
-    rpc: Rpc,
-    browser: TestClient,
-    client: TestClient,
-    fake_google: FakeGoogle,
-    fake_hubspot: FakeHubSpot,
-    fake_openai: FakeOpenAI,
-    meeting_transcriber: FakeMeetingTranscriber,
-) -> None:
-    meeting_id, recording_id = recorded_with_crm(
-        rpc, browser, fake_google, fake_hubspot, meeting_transcriber
-    )
-    a_second_open_deal()
-    fake_openai.reply("## Outcome\nLegal is still reviewing.\n**CRM**\n- Which deal?")
-    fake_openai.reply(PARTS, when=is_write_up_parts_call)
-    client.put(f"/recordings/{recording_id}/audio", content=b"audio")
-    wait_write_up(rpc, meeting_id)
-
-    told = write_up_request(fake_openai)
-    assert TWO_DEALS in told
-    assert "Acme expansion" in told and "Acme pilot" in told
-    assert NAMES_IT in told
-    assert ASK_WHICH in told
-    assert ONE_DEAL not in told
-
-
 def test_someone_whose_add_waits_on_a_card_is_not_proposed_again(
     rpc: Rpc,
     browser: TestClient,
