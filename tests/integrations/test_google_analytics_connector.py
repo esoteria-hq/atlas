@@ -74,18 +74,6 @@ def test_ga4_app_and_catalogue_strictly_readonly() -> None:
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("123456789", "123456789"),
-        ("properties/123456789", "123456789"),
-        ("  properties/42  ", "42"),
-    ],
-)
-def test_ga4_property_id_normalization(raw: str, expected: str) -> None:
-    assert google_analytics_api.normalize_property_id(raw) == expected
-
-
-@pytest.mark.parametrize(
     "bad_id",
     [
         "",

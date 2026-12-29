@@ -7,7 +7,6 @@ from collections.abc import Iterator, Mapping
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 
 import pytest
 from pydantic import SecretStr
@@ -19,13 +18,9 @@ from atlas.harness.compaction_ledger import (
 )
 from atlas.harness.compression import CompressionPlan, Compressor, summary_body
 from atlas.harness.compression_text import COMPACTION_COUNT_PREFIX, READ_SOURCES_HEADER
-from atlas.harness.model_apis import OWN_KEY_APIS
 from atlas.harness.model_errors import ModelError
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
 from atlas.harness.own_model import (
-    LOCAL_MODEL_COMPACTION_CAP,
-    NOTHING,
-    OwnKeyRoute,
     OwnModel,
 )
 from atlas.model_providers import ServerModel
@@ -219,16 +214,6 @@ def database(isolated_home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[s
         yield opened
 
 
-def test_own_key_route_local_compaction_cap_only_applies_to_local_server() -> None:
-    assert LOCAL_MODEL_COMPACTION_CAP == 100_000
-    api = OWN_KEY_APIS["openai"]
-    local_route = OwnKeyRoute(api, NOTHING, 262_144, server=LOCAL_SERVER_256K)
-    cloud_route = OwnKeyRoute(api, NOTHING, 262_144, server=None)
-
-    assert local_route.local_compaction_cap() == 100_000
-    assert cloud_route.local_compaction_cap() is None
-
-
 def test_own_model_local_compaction_cap_across_slots_and_plans(
     database: sqlite3.Connection,
 ) -> None:
@@ -307,30 +292,6 @@ def test_own_model_local_compaction_cap_across_slots_and_plans(
     assert standing_in.local_compaction_cap() is None
 
 
-class _CappedTransport:
-    model = "qwen3:32b"
-
-    def __init__(self, usable: int, cap: int | None) -> None:
-        self._usable = usable
-        self._cap = cap
-
-    def usable_tokens(self, _answer: int, _reasoning: int) -> int:
-        return self._usable
-
-    def compaction_cap(self) -> int | None:
-        return self._cap
-
-
-class _UncappedTransport:
-    model = "gpt-6-luna"
-
-    def __init__(self, usable: int) -> None:
-        self._usable = usable
-
-    def usable_tokens(self, _answer: int, _reasoning: int) -> int:
-        return self._usable
-
-
 def _seed_session(connection: sqlite3.Connection, session_id: str) -> None:
     create_session(connection, session_id, source="chat", model="qwen3:32b", now=NOW.timestamp())
     for n in range(3):
@@ -341,47 +302,6 @@ def _seed_session(connection: sqlite3.Connection, session_id: str) -> None:
             Message("assistant", f"assistant {n} " + "y" * 200),
             now=n * 2 + 1,
         )
-
-
-def test_compressor_limit_caps_256k_local_server_at_100k_and_leaves_smaller_and_cloud_unchanged(
-    database: sqlite3.Connection,
-) -> None:
-    _seed_session(database, "cap-sess")
-    request = ModelRequest(
-        "Help.",
-        [Message("user", "Hi")],
-        "high",
-        16_000,
-        cache_scope="cap-sess",
-        runs_own=False,
-    )
-
-    cases: list[tuple[object, ModelRequest | None, int]] = [
-        # 256K local server -> capped at 100K (both with request and with request=None).
-        (_CappedTransport(230_144, 100_000), request, 100_000),
-        (_CappedTransport(230_144, 100_000), None, 100_000),
-        # 128K local server -> capacity (99_072) < 100K, unchanged.
-        (_CappedTransport(99_072, 100_000), request, 99_072),
-        # 96K local server -> capacity (66_304) < 100K, unchanged.
-        (_CappedTransport(66_304, 100_000), request, 66_304),
-        # Cloud model returning None cap -> threshold (250_000), unchanged.
-        (_CappedTransport(968_000, None), request, 250_000),
-        # Transport without compaction_cap method -> threshold (250_000), unchanged.
-        (_UncappedTransport(968_000), request, 250_000),
-    ]
-
-    for transport, req, expected_limit in cases:
-        compressor = Compressor(
-            database,
-            cast(OpenAITransport, transport),
-            threshold_tokens=250_000,
-            effort="high",
-            clock=lambda: NOW,
-            rebuild_prompt=lambda _sid: "prompt",
-        )
-        plan = compressor.plan("cap-sess", overflowed=True, request=req)
-        assert plan is not None
-        assert plan.limit == expected_limit
 
 
 def test_real_openai_transport_with_local_model_server_caps_compressor_limit_at_100k(

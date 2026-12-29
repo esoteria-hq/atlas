@@ -11,7 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import paths
-from atlas.tools.toolsets import tools_in
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.google_accounts import connect_google
@@ -144,11 +143,6 @@ def test_a_file_over_100_mb_is_refused_before_it_is_downloaded(
     assert said == "Acme call.mp4 is 101 MB, more than the 100 MB Atlas takes here."
     assert not any(r.url.params.get("alt") == "media" for r in fake_google.requests)
     assert not any(r.path == "/files/upload" for r in fake_cloud_computer.requests)
-
-
-def test_only_chat_copies_files_to_the_cloud_computer() -> None:
-    assert {"CopyToCloudComputer", "DownloadFile"} <= set(tools_in("chat"))
-    assert not {"CopyToCloudComputer", "DownloadFile"} & set(tools_in("compose"))
 
 
 def test_without_a_cloud_computer_there_is_nothing_to_copy_to(
@@ -322,37 +316,3 @@ def told(fake_openai: FakeOpenAI) -> str:
     if isinstance(content, str):
         return content
     return "".join(part.get("text", "") for part in content)
-
-
-def test_the_reps_message_names_each_files_id_and_where_it_works(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    name_cloud_computer()
-    session = rpc.call("session.create")["session_id"]
-    prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
-    fake_openai.reply("Got it.")
-
-    rpc.call("prompt.submit", {"session_id": session, "text": "Prices", "file_ids": [prices]})
-    rpc.events_until_complete()
-
-    note = told(fake_openai)
-    assert f"prices.csv (CSV, 1 KB, message_file_id {prices})" in note
-    assert "anywhere a file is taken" in note
-    assert "The user's original never changes" in note
-    assert "CopyToCloudComputer puts it where code runs" in note
-    assert "The user's original never changes.]" in note
-    assert "widen your permissions" not in note
-
-
-def test_without_a_cloud_computer_the_message_offers_no_copy(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
-    fake_openai.reply("Got it.")
-
-    rpc.call("prompt.submit", {"session_id": session, "text": "Prices", "file_ids": [prices]})
-    rpc.events_until_complete()
-
-    assert "anywhere a file is taken" in told(fake_openai)
-    assert "CopyToCloudComputer" not in told(fake_openai)

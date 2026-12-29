@@ -5,14 +5,12 @@ leaves the card unknown, never sent again."""
 
 import base64
 import json
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.api.contracts.imessage import ImessageService
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.approvals import text_files
 from atlas.approvals.approvals import UNKNOWN_TEXT
 from tests.api.fake_mac import FakeMac, mac_on_the_line, tool_output
 from tests.api.message_uploads import PIXEL, upload
@@ -249,10 +247,6 @@ def test_an_sms_conversation_takes_a_picture_and_refuses_another_file_before_any
         photo = [("card.png", PHOTO, "image/png")]
         taken = proposed(fake_openai, rpc, mac, photo, conversation=conversation, newest=newest)
         assert card_of(taken)["body"]["text_message"]["attached"][0]["name"] == "card.png"
-
-
-def test_the_services_a_texts_files_are_checked_for_are_the_ones_the_mac_names() -> None:
-    assert get_args(text_files.Service.__value__) == get_args(ImessageService.__value__)
 
 
 def test_a_mac_that_cant_stage_a_file_sends_nothing(

@@ -12,7 +12,7 @@ import type {
   CodingDiffFile,
   CodingJobOnTheMac,
 } from "../../contract/generated";
-import { quoted } from "./programs";
+import { quoted } from "./program-types";
 
 /** Runs git with these arguments on the job's repository, in the job's box. */
 export type GitRead = (gitArgs: string) => Promise<{ code: number | null; output: string }>;

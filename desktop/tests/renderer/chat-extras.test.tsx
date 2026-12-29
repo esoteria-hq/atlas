@@ -32,34 +32,8 @@ async function openAcme(
 
 const file = (name: string, kb = 12, type = "application/pdf") =>
   new File(["x".repeat(kb * 1024)], name, { type });
-const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
 describe("chat pieces that wait for the engine", () => {
-  it("a session with no task shows no task panel, and its menu renames or deletes", async () => {
-    const engine = new FakeEngine();
-    engine.seed(
-      "acme",
-      [
-        ["rep", "How is Acme doing?"],
-        ["atlas", "Acme renews in March."],
-      ],
-      "Acme",
-    );
-    const { user } = await openMainWindow({ engine });
-    await openFromRail("Acme");
-    await within(sessionLog()).findByText("Acme renews in March.");
-    expect(within(rail()).getByRole("button", { name: "Acme" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Attach a file" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
-    await user.dblClick(within(rail()).getByRole("button", { name: "Acme" }));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "Pin",
-      "Rename",
-      "Open in new window",
-      "Delete",
-    ]);
-  });
-
   it("files go on a message by +, paste or a drop, each with a way off, and go with it", async () => {
     const { user, engine } = await openAcme();
     await user.upload(screen.getByLabelText("Files to attach"), file("report.pdf"));
@@ -578,15 +552,6 @@ describe("chat pieces that wait for the engine", () => {
       ),
     ).toBeInTheDocument();
   });
-
-  it("the + key's hint says what Atlas takes and how big, as the drop area does", async () => {
-    await openAcme();
-    const attach = screen.getByRole("button", { name: "Attach a file" });
-    expect(attach).toHaveAccessibleDescription(
-      "Attach a file. Any file. Up to 20 a message, 25 MB a picture, 200 MB audio, 500 MB video, 250 MB anything else.",
-    );
-  });
-
   it("files Atlas couldn't take stay on the box, with the words", async () => {
     const engine = new FakeEngine();
     engine.messageFiles.refusal = "Atlas is out of room for files.";

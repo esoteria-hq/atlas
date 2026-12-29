@@ -109,10 +109,13 @@ class OpenId:
     ) -> Identity:
         """Who the code's sign-in was; `SignInRefused` when the answer can't be trusted."""
         metadata, keys = await self._discovered(provider)
+        token_endpoint = metadata.get("token_endpoint")
+        if not isinstance(token_endpoint, str):
+            raise SignInRefused("discovery metadata has no token_endpoint")
         try:
             async with httpx.AsyncClient(transport=self._transport, timeout=10.0) as http:
                 answer = await http.post(
-                    metadata["token_endpoint"],
+                    token_endpoint,
                     data={
                         "grant_type": "authorization_code",
                         "code": code,
@@ -139,10 +142,23 @@ class OpenId:
         # real clock: a cache's freshness: the provider's keys
         if cached and time.monotonic() - cached[0] < _METADATA_FOR:
             return cached[1], cached[2]
-        async with httpx.AsyncClient(transport=self._transport, timeout=10.0) as http:
-            metadata = (await http.get(provider.discovery)).raise_for_status().json()
-            jwks = (await http.get(metadata["jwks_uri"])).raise_for_status().json()
-        keys = KeySet.import_key_set(jwks)
+        try:
+            async with httpx.AsyncClient(transport=self._transport, timeout=10.0) as http:
+                raw_metadata: object = (
+                    (await http.get(provider.discovery)).raise_for_status().json()
+                )
+                if not isinstance(raw_metadata, dict):
+                    raise SignInRefused("discovery metadata isn't an object")
+                metadata = cast(dict[str, Any], raw_metadata)
+                jwks_uri = metadata.get("jwks_uri")
+                if not isinstance(jwks_uri, str):
+                    raise SignInRefused("discovery metadata has no jwks_uri")
+                jwks: object = (await http.get(jwks_uri)).raise_for_status().json()
+            if not isinstance(jwks, dict):
+                raise SignInRefused("JWKS isn't an object")
+            keys = KeySet.import_key_set(cast(Any, jwks))
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, JoseError) as failed:
+            raise SignInRefused(f"discovery failed: {failed}") from failed
         # real clock: a cache's freshness: the provider's keys
         self._metadata[provider.discovery] = (time.monotonic(), metadata, keys)
         return metadata, keys

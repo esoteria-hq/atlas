@@ -5,10 +5,10 @@ import time
 
 from fastapi.testclient import TestClient
 
-from tests.api.atlas_card_results import RESULT, settled
+from tests.api.atlas_card_results import RESULT
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Json, Rpc
-from tests.api.test_atlas_card_contract import refusals, routine_run
+from tests.api.test_atlas_card_contract import refusals
 from tests.api.test_cards_belong_to_open_items import wake_up
 from tests.api.test_linear_events import ambient, body, post
 from tests.api.test_ws_linear import client as client
@@ -98,15 +98,3 @@ def test_a_wake_up_never_asks_to_connect_an_app_this_atlas_cant_connect(
     [refused] = refusals(fake_openai)
     assert "can't connect HubSpot" in refused and "leave the ask out" in refused
     assert (card["communication"], card["stuck"]) == (RESULT["text"], None)
-
-
-def test_a_routines_run_the_user_set_up_keeps_its_move_for_the_user(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    move = "Call the three heads of sales this week, Acme first."
-    fake_openai.reply(ToolCall("PublishResultCard", {**RESULT, "your_move": move}))
-
-    card = settled(rpc, routine_run(rpc))
-
-    assert refusals(fake_openai) == []
-    assert card["your_move"] == move

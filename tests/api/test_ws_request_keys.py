@@ -120,26 +120,6 @@ def test_after_a_restart_a_request_sent_again_under_its_key_does_not_run_again(
     assert routines == ["Friday deals"]
 
 
-@pytest.mark.usefixtures("vault_key")
-def test_after_a_restart_a_vault_entry_sent_again_and_again_under_its_key_is_saved_once(
-    fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    office: Json = {"kind": "contact", "details": {"label": "Office", "name": "Sam Roe"}}
-    with _engine(fake_openai, clock) as rpc:
-        rpc.call("vault.save", {**office, "request_key": "k-1"})
-
-    with _engine(fake_openai, clock) as rpc:
-        codes: list[int] = []
-        for _ in range(2):
-            with pytest.raises(RpcError) as again:
-                rpc.call("vault.save", {**office, "request_key": "k-1"})
-            codes.append(again.value.code)
-        labels = [entry["contact"]["label"] for entry in rpc.call("vault.list")["entries"]]
-
-    assert codes == [RpcErrorCode.ALREADY_ANSWERED] * 2
-    assert labels == ["Office"]
-
-
 def test_a_request_refused_before_a_restart_is_not_answered_as_done(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:

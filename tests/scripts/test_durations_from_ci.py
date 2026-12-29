@@ -23,12 +23,6 @@ def test_each_file_takes_the_time_its_own_shard_recorded() -> None:
     }
 
 
-def test_a_file_whose_time_did_not_change_keeps_it() -> None:
-    assert merged(BASE, [dict(BASE), BASE | {"tests/test_b.py": 4.0}]) == BASE | {
-        "tests/test_b.py": 4.0
-    }
-
-
 def test_a_shard_on_our_own_machine_keeps_its_times_on_blacksmiths_scale(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

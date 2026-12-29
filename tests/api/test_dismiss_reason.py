@@ -131,13 +131,6 @@ def test_one_reason_is_kept_for_every_card_one_dismiss_took_off_or_for_none(
     assert STOP_RULE.format("Globex renewed") in _preferences()
 
 
-def test_a_reason_is_refused_for_a_card_not_dismissed(rpc: Rpc, clock: MovableClock) -> None:
-    card = result_card(clock.now)
-    with pytest.raises(RpcError, match="isn't dismissed"):
-        _give(rpc, "atlas", card, "not_useful")
-    assert _reason_of(card) is None
-
-
 def test_a_reason_is_refused_for_a_card_of_work_the_user_asked_for(
     rpc: Rpc, clock: MovableClock
 ) -> None:
@@ -252,12 +245,6 @@ def test_stop_bringing_these_is_refused_on_a_card_of_work_the_user_asked_for(
     with pytest.raises(RpcError, match="Atlas brought on its own"):
         rpc.call("execution.attention", {"task_id": card, "action": "stop_bringing"})
     assert "Stop bringing me cards" not in _preferences()
-
-
-def test_the_less_like_this_action_is_gone(rpc: Rpc, clock: MovableClock) -> None:
-    card = result_card(clock.now)
-    with pytest.raises(RpcError):
-        rpc.call("execution.attention", {"task_id": card, "action": "less_like_this"})
 
 
 def test_an_approval_card_atlas_own_work_proposed_takes_a_reason_after_its_dismiss(

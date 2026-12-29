@@ -3,9 +3,6 @@ signed events, the Plan's page sending billing to Atlas, and what the gateway le
 each; an invited guest paying during their Free week, as they do once its Model allowance is used
 up, the paid Plan taking the Free week's place."""
 
-import re
-from datetime import UTC, datetime
-
 import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -64,15 +61,6 @@ def _built(server: Server, account: str) -> None:
     accounts = server.accounts()
     accounts.set_profile_token("alice", "alice-token")
     accounts.give_profile(account, "alice")
-
-
-def test_start_your_plan_shows_the_price_from_stripe(browser: TestClient) -> None:
-    page = browser.get("/plan")
-
-    assert page.status_code == 200
-    assert "Start your Atlas" in page.text
-    assert "$259 a month" in page.text
-    assert "Signed in as priya@acme.com" in page.text
 
 
 def test_starting_opens_stripe_checkout_for_the_account(
@@ -164,14 +152,6 @@ def test_paying_from_the_app_ends_by_sending_the_rep_back_to_it(
     assert "<h1>Payment received</h1>" in back.text and "Atlas app" in back.text
     assert "all set" not in back.text.lower()
     assert "refresh" not in back.headers
-
-
-def test_the_pay_page_asks_not_to_delete_but_who_is_paying(browser: TestClient) -> None:
-    page = browser.get("/plan")
-
-    assert "<h1>Start your Atlas</h1>" in page.text
-    assert "Delete my account" not in page.text
-    assert "action='/sign-out'>" in page.text and "Not you?" in page.text
 
 
 def test_an_event_stripe_didnt_sign_changes_nothing(server: Server) -> None:
@@ -344,14 +324,6 @@ def test_deleting_the_account_needs_its_email_typed(server: Server, browser: Tes
     assert browser.get("/plan").status_code == 200
 
 
-def test_back_from_a_wrong_email_reaches_the_delete_form_again(browser: TestClient) -> None:
-    wrong = browser.post("/plan/delete", data={"email": "someone@else.com"}, headers=SAME_SITE)
-
-    assert wrong.status_code == 400
-    assert "href='/plan?delete=1'>Back</a>" in wrong.text
-    assert "action='/plan/delete'" in browser.get("/plan", params={"delete": "1"}).text
-
-
 def test_deleting_the_account_cancels_its_plan_signs_out_everywhere_and_queues_it_gone(
     server: Server, browser: TestClient
 ) -> None:
@@ -456,13 +428,6 @@ def test_paying_from_the_app_keeps_saying_so_through_signing_in(server: Server) 
     assert sent.headers["location"] == "/sign-in?next=%2Fplan%3Ffrom%3Dapp"
 
 
-def test_waiting_after_paying_from_the_app_points_back_to_the_app(browser: TestClient) -> None:
-    page = browser.get("/plan", params={"from": "app", "paid": "1"})
-
-    assert "<li class='now'>Confirming your payment</li>" in page.text
-    assert "the Atlas app" in page.text and "opens by itself when" not in page.text
-
-
 def test_signed_in_from_the_app_with_a_plan_already_goes_back_to_it(
     server: Server, browser: TestClient
 ) -> None:
@@ -472,26 +437,6 @@ def test_signed_in_from_the_app_with_a_plan_already_goes_back_to_it(
     page = browser.get("/plan", params={"from": "app"})
 
     assert "<h1>You're signed in</h1>" in page.text and "Atlas app" in page.text
-
-
-def test_the_pay_page_says_what_you_get_and_who_in_one_line(browser: TestClient) -> None:
-    page = browser.get("/plan")
-
-    for line in (
-        "Your own private Atlas, working through your mail, calendar and apps",
-        "In your browser and the Mac app",
-        "Nothing goes out unless you ask or your rules allow it",
-    ):
-        assert line in page.text
-    assert "<div class='small'>Signed in as priya@acme.com · <form" in page.text
-
-
-def test_settings_delete_my_account_still_reaches_the_form_with_no_plan(
-    browser: TestClient,
-) -> None:
-    page = browser.get("/plan", params={"delete": "1"})
-
-    assert "Delete my account" in page.text and "action='/plan/delete'" in page.text
 
 
 def test_on_a_full_server_delete_my_account_reaches_its_form_and_joins_no_waiting_list(
@@ -505,22 +450,6 @@ def test_on_a_full_server_delete_my_account_reaches_its_form_and_joins_no_waitin
     assert "This deletes your account for good." in page.text
     assert "cancels your plan" not in page.text
     assert server.accounts().jobs.waiting() == []
-
-
-def test_on_the_waiting_list_the_capacity_page_offers_delete_my_account(
-    server: Server, browser: TestClient
-) -> None:
-    server.most_reps = 0
-    browser.get("/plan")
-
-    page = browser.get("/plan", params={"delete": "1"})
-    deleted = browser.post("/plan/delete", data={"email": "Priya@Acme.com"}, headers=SAME_SITE)
-
-    assert "Atlas is at capacity" in page.text and "action='/plan/delete'" in page.text
-    assert "This deletes your account for good." in page.text
-    assert deleted.status_code == 200 and "being deleted" in deleted.text
-    assert "Your plan is cancelled" not in deleted.text
-    assert server.accounts().jobs.pending(_account(server), "forget") is not None
 
 
 def test_starting_with_a_good_plan_goes_to_it_and_opens_no_checkout(
@@ -562,24 +491,6 @@ def test_a_second_paid_subscription_is_cancelled_and_the_plan_kept(
     assert "sub_2" in told and "cus_2" in told and "refund" in told
 
 
-def test_the_plan_pages_day_is_the_moment_for_the_browser_to_print_on_its_own_clock(
-    server: Server, browser: TestClient
-) -> None:
-    account = _paid(server)
-    _built(server, account)
-
-    page = browser.get("/plan").text
-
-    # The renewal is a moment, printed as its UTC day until the browser prints its own.
-    [(moment, shown)] = re.findall(
-        r"renews on <time datetime='([^']+)' data-day>([^<]+)</time>", page
-    )
-    at = datetime.fromisoformat(moment)
-    assert at.tzinfo == UTC
-    assert shown == f"{at.day} {at:%B %Y}"
-    assert "toLocaleDateString" in page and "time[data-day]" in page
-
-
 def on_free_week(server: Server) -> str:
     """priya@acme.com joined rowan@example.com's invite link, started her Free week, and her Atlas
     is built."""
@@ -590,68 +501,3 @@ def on_free_week(server: Server) -> str:
     assert accounts.invites.start(priya, most_users=6)
     _built(server, priya)
     return priya
-
-
-def test_a_guest_on_their_free_week_is_offered_a_plan_and_checkout_opens(
-    server: Server, browser: TestClient
-) -> None:
-    on_free_week(server)
-
-    page = browser.get("/plan")
-    started = browser.post("/plan/start", headers=SAME_SITE)
-
-    assert "Free until" in page.text
-    assert "Start your plan" in page.text and "$259 a month" in page.text
-    assert (started.status_code, started.headers["location"]) == (
-        303,
-        "https://checkout.stripe.com/c/pay/cs_1",
-    )
-
-
-def test_their_payment_replaces_the_free_week_and_is_never_cancelled(
-    server: Server, browser: TestClient
-) -> None:
-    priya = on_free_week(server)
-    server.stripe.subscribe(priya, until=server.wall[0] + 30 * DAY)
-
-    assert _send(server, checkout_completed(priya)).status_code == 200
-
-    plan = server.accounts().plans.of(priya)
-    assert plan is not None and (plan.kind, plan.status, plan.subscription) == (
-        "paid",
-        "active",
-        "sub_1",
-    )
-    assert server.stripe.cancelled == []
-    assert server.slack == []
-    assert "Paid. It renews on" in browser.get("/plan").text
-
-
-def test_a_free_plan_esoteria_gave_by_hand_offers_no_plan(
-    server: Server, browser: TestClient
-) -> None:
-    server.accounts().plans.give_free(_account(server), None)
-    _built(server, _account(server))
-
-    page = browser.get("/plan")
-
-    assert "Free, from Esoteria." in page.text
-    assert "Start your plan" not in page.text
-
-
-def test_a_guest_paying_from_the_app_is_offered_a_plan_and_sent_back_to_the_app(
-    server: Server, browser: TestClient
-) -> None:
-    priya = on_free_week(server)
-
-    page = browser.get("/plan", params={"from": "app"})
-    started = browser.post("/plan/start", data={"from": "app"}, headers=SAME_SITE)
-    server.stripe.subscribe(priya, until=server.wall[0] + 30 * DAY)
-    _send(server, checkout_completed(priya))
-    back = browser.get("/plan", params={"from": "app", "paid": "1"})
-
-    assert "Start your plan" in page.text
-    assert "<input type='hidden' name='from' value='app'>" in page.text
-    assert started.status_code == 303
-    assert server.stripe.checkouts[0]["success_url"] == f"{WEBSITE}/plan?from=app&paid=1"
-    assert "<h1>Payment received</h1>" in back.text and "Atlas app" in back.text

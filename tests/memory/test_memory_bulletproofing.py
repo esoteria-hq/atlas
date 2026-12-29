@@ -21,11 +21,8 @@ from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITrans
 from atlas.memory import rep_word, your_voice
 from atlas.memory.store import MemoryRefused, MemoryStore
 from atlas.source_evidence import ContextNote, context_of
-from atlas.store import db, jobs, rolodex_forgotten, rolodex_pages, runs, sessions
-from atlas.store.rolodex_pages import Change
+from atlas.store import db, jobs, rolodex_pages, runs, sessions
 from atlas.store.usage import Usage
-from atlas.tools import memory_you_said
-from atlas.tools.registry import ToolContext
 
 
 @pytest.fixture
@@ -153,41 +150,6 @@ def test_upkeep_drains_reply_backlog_to_reach_user_messages_and_caches_rolodex_n
     assert "Listens to Kannada music on Spotify." in MemoryStore().entries("user")
 
 
-def test_submit_user_fact_forgotten_check_honors_rolodex_other_names(
-    isolated_profile: Path,
-) -> None:
-    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
-    rolodex_pages.ensure_folder()
-    rolodex_pages.write(
-        [
-            Change(
-                "people/priya-shah.md",
-                "---\nkind: person\nname: Priya Shah\nother_names: [P. Shah]\n"
-                "handles: [priya@northwind.com]\nupdated: 2026-12-13\n---\n\n"
-                "# Priya Shah\n\nUncertainties: none.\n",
-            )
-        ],
-        by="atlas",
-        why="seed",
-    )
-    with closing(db.connect()) as database:
-        rolodex_forgotten.mark(
-            database,
-            [rolodex_forgotten.Forgotten(("P. Shah",), (), "person")],
-            now=now.timestamp(),
-        )
-        ctx = ToolContext(
-            session_id="s-1",
-            memory=MemoryStore(),
-            database=database,
-            clock=lambda: now,
-        )
-        assert (
-            memory_you_said._forgotten(ctx, "P. Shah asked for pricing")  # pyright: ignore[reportPrivateUsage] - tests alias exemption
-            is False
-        )
-
-
 def test_ambient_decision_rules_omits_threats_and_handles_corrupt_utf8(tmp_path: Path) -> None:
     mem = tmp_path / "MEMORY.md"
     mem.write_text(
@@ -228,6 +190,86 @@ def test_voice_add_lines_is_all_or_none_and_holding_fails_closed(
     paths.your_voice_word_file().parent.mkdir(parents=True, exist_ok=True)
     paths.your_voice_word_file().write_text("{corrupt json", encoding="utf-8")
     assert your_voice.holding(lambda _: False) is True
+
+
+def test_your_voice_writes_refuse_and_preserve_unreadable_voice_file(
+    isolated_profile: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    voice_path = paths.your_voice_file()
+    voice_path.parent.mkdir(parents=True, exist_ok=True)
+    bad_bytes = b"\xff\xfe- Existing voice rule.\n"
+    voice_path.write_bytes(bad_bytes)
+
+    assert your_voice.text() is None
+    assert your_voice.prompt_block() is None
+
+    for action in (
+        lambda: your_voice.add("New rule.", at=now.timestamp()),
+        lambda: your_voice.put_back("- Restored.", 0, instead_of=None),
+        lambda: your_voice.correct("Existing voice rule.", "Updated."),
+        lambda: your_voice.take_off("Existing voice rule."),
+        lambda: rep_word.edit("voice:deadbeef0000", "Updated.", at=now, kept_out=lambda _: None),
+        lambda: rep_word.remove("voice:deadbeef0000", at=now, kept_out=lambda _: None),
+    ):
+        with pytest.raises(MemoryRefused) as refused:
+            action()
+        assert refused.value.refusal == "unreadable"
+        assert voice_path.read_bytes() == bad_bytes
+
+    valid_bytes = b"- Keeps greetings brief.\n"
+    voice_path.write_bytes(valid_bytes)
+    orig_read_text = Path.read_text
+
+    def failing_read_text(
+        self: Path, encoding: str | None = None, errors: str | None = None
+    ) -> str:
+        if self == voice_path:
+            raise OSError("disk read failure")
+        return orig_read_text(self, encoding=encoding, errors=errors)
+
+    monkeypatch.setattr(Path, "read_text", failing_read_text)
+    for action in (
+        lambda: your_voice.add("Another rule.", at=now.timestamp()),
+        lambda: your_voice.put_back("- Restored.", 0, instead_of=None),
+        lambda: your_voice.correct("Keeps greetings brief.", "Keeps greetings short."),
+        lambda: your_voice.take_off("Keeps greetings brief."),
+        lambda: rep_word.edit("voice:deadbeef0000", "Updated.", at=now, kept_out=lambda _: None),
+        lambda: rep_word.remove("voice:deadbeef0000", at=now, kept_out=lambda _: None),
+    ):
+        with pytest.raises(MemoryRefused) as refused:
+            action()
+        assert refused.value.refusal == "unreadable"
+        assert voice_path.read_bytes() == valid_bytes
+
+
+@pytest.mark.parametrize(
+    "corrupt_payload",
+    [b"{corrupt json", b'{"kept": "not-a-list", "not_me": []}', b"\xff\xfe"],
+)
+def test_your_voice_writes_refuse_and_preserve_corrupt_word_file(
+    isolated_profile: Path, corrupt_payload: bytes
+) -> None:
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    voice_path = paths.your_voice_file()
+    word_path = paths.your_voice_word_file()
+    your_voice.save("- Keeps greetings brief.", at=100.0)
+    original_voice = voice_path.read_bytes()
+    word_path.parent.mkdir(parents=True, exist_ok=True)
+    word_path.write_bytes(corrupt_payload)
+
+    for action in (
+        lambda: your_voice.add("Signs off Cheers.", at=now.timestamp()),
+        lambda: your_voice.correct("Keeps greetings brief.", "Keeps greetings short."),
+        lambda: your_voice.take_off("Keeps greetings brief."),
+        lambda: your_voice.put_back("- Restored.", 0, instead_of=None),
+        lambda: your_voice.save("- Replaced.", at=now.timestamp()),
+    ):
+        with pytest.raises(MemoryRefused) as refused:
+            action()
+        assert refused.value.refusal == "unreadable"
+        assert voice_path.read_bytes() == original_voice
+        assert word_path.read_bytes() == corrupt_payload
 
 
 def test_forget_shown_scrubs_forgotten_lines_from_lessons_task_notes(

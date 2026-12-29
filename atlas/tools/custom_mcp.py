@@ -210,14 +210,22 @@ async def _invoke(
 
 
 async def call(args: JsonObject, context: ToolContext) -> str:
-    """Refresh contracts and check effect/scope; writes need exact review and never replay."""
+    """Refresh contracts and check effect/scope; writes need exact review and never replay. A
+    chat's turn keeps the local servers it calls until it ends; a decided card's call, outside any
+    turn, starts its own."""
+    providers = context.services.providers
+    if not isinstance(providers, Providers):
+        return tool_error("The connection's transport is unavailable.")
+    chat = None if context.run.decided_card else context.session_id
+    with mcp_stdio.keeping(providers.local_mcp, chat):
+        return await _call(args, context, providers)
+
+
+async def _call(args: JsonObject, context: ToolContext, providers: Providers) -> str:
     sent = False
     mutates = False
     chosen: SavedMcp | None = None
     current: SavedMcp | None = None
-    providers = context.services.providers
-    if not isinstance(providers, Providers):
-        return tool_error("The connection's transport is unavailable.")
     try:
         chosen = chosen_connection(args, context)
         now = context.clock().timestamp()

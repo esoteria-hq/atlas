@@ -65,6 +65,8 @@ type OneOffKind = Literal[
     "turn_memory",
     # Background warm-up of the bundled skill catalog at startup (`api.own_work`).
     "skill_catalog",
+    # The local MCP servers a chat's turn used, closed as it ends (`integrations.mcp_stdio`).
+    "local_mcp",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or
@@ -77,6 +79,7 @@ GOES_ON_THROUGH_FORGET: frozenset[OneOffKind] = frozenset(
         "page_drawing",
         "device_sign_in",
         "skill_catalog",
+        "local_mcp",
     }
 )
 

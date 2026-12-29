@@ -28,7 +28,6 @@ from claude_agent_sdk import (
 )
 from claude_agent_sdk.types import HookContext, HookInput, HookJSONOutput
 
-from atlas import paths
 from atlas.harness import (
     after_step,
     claude_history,
@@ -47,7 +46,6 @@ from atlas.harness.claude_history import (
     ATLAS_TOOLS,
     PromptPart,
     argument_key,
-    function_tools,
 )
 from atlas.harness.claude_history import claude_effort as claude_effort
 from atlas.harness.claude_history import usage_of as usage_of
@@ -69,8 +67,10 @@ from atlas.harness.claude_turn_helpers import (
     FinishContext,
     build_agent_options,
     classify_finished,
+    claude_warm_key,
     log_session,
     note_signed_out,
+    offered_tool_names,
     streams_answer,
 )
 from atlas.harness.claude_turn_helpers import (
@@ -205,7 +205,8 @@ class _Turn:
         self._cleared_cooldown = False
         self.total = spec.total
         self.spent = False
-        self._names = {str(tool["name"]) for tool in function_tools(run.tools)}
+        self._native_web_search = sub_common.uses_native_web_search(run, spec.offered)
+        self._names = offered_tool_names(run.tools, native_web_search=self._native_web_search)
         self._queue: asyncio.Queue[_Item] = asyncio.Queue()
         self._wave: ParallelWave[_Asked] = ParallelWave()
         self._ids: defaultdict[tuple[str, str], deque[str]] = defaultdict(deque)
@@ -316,21 +317,15 @@ class _Turn:
         if ending is not None:
             yield ending
 
-    def _warm_key(self, body: dict[str, object]) -> ClaudeWarmKey:
-        return ClaudeWarmKey(
-            claude=self._claude,
-            sign_in_key=warm_chat_sessions.sign_in_digest(self._sign_in),
-            model=self._chosen_model,
-            effort=claude_effort(self._run.effort),
-            instructions_sha256=warm_chat_sessions.text_digest(str(body["instructions"])),
-            tools_sha256=warm_chat_sessions.json_digest(function_tools(self._run.tools)),
-            cwd=paths.atlas_home(),
+    def _spec(self) -> ClaudeOptionsSpec:
+        return ClaudeOptionsSpec(
+            self._chosen_model, self._step_cap, self._sign_in, self._claude, self._native_web_search
         )
 
     async def _acquire(
         self, body: dict[str, object], items: list[JsonObject]
     ) -> tuple[WarmClaudeSession, tuple[PromptPart, ...], bool]:
-        key = self._warm_key(body)
+        key = claude_warm_key(self._run, self._spec(), body)
         if (
             self._can_take_warm
             and self._run.warm_chats is not None
@@ -347,14 +342,19 @@ class _Turn:
 
     async def _open_cold(self, body: dict[str, object], key: ClaudeWarmKey) -> WarmClaudeSession:
         bridge = ClaudeSessionBridge(
-            frozenset(self._names), not_atlas=NOT_ATLAS, not_answered=_NOT_ANSWERED
+            frozenset(self._names),
+            not_atlas=NOT_ATLAS,
+            not_answered=_NOT_ANSWERED,
+            native_web_search=self._native_web_search,
         )
         bridge.bind(self)
         return await warm_chat_sessions.open_cold_claude(
             key,
             str(body["instructions"]),
             bridge,
-            lambda instructions, br: open_session(self._options(instructions, br)),
+            lambda instructions, br: open_session(
+                build_agent_options(self._run, instructions, br, self._spec())
+            ),
         )
 
     async def _send_initial(
@@ -400,7 +400,7 @@ class _Turn:
         )
         if not settled:
             return False
-        handle.model = self._model
+        handle.model, handle.last_call = self._model, self._usage.get(self._message_id or "")
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return warm_chat_sessions.park_warm_session(self._run, handle, after)
 
@@ -772,10 +772,6 @@ class _Turn:
         words, _ = deliver_reply(self._run, self._words + self._live.ahead)
         return SoFar(self._model, text=words)
 
-    def _options(self, instructions: Path, bridge: ClaudeSessionBridge) -> ClaudeAgentOptions:
-        spec = ClaudeOptionsSpec(self._chosen_model, self._step_cap, self._sign_in, self._claude)
-        return build_agent_options(self._run, instructions, bridge, spec)
-
     async def handle_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if self._draining:
             return {"content": [{"type": "text", "text": stopped_calls.CANCELLED_FOR_CORRECTION}]}
@@ -795,5 +791,7 @@ class _Turn:
     ) -> HookJSONOutput:
         del context
         if tool_use_id and data["hook_event_name"] == "PreToolUse":
-            self._ids[(data["tool_name"], argument_key(data["tool_input"]))].append(tool_use_id)
+            tool_name = str(data["tool_name"])
+            if tool_name.startswith(ATLAS_TOOLS):
+                self._ids[(tool_name, argument_key(data["tool_input"]))].append(tool_use_id)
         return {}

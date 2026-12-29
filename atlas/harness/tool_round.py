@@ -9,6 +9,7 @@ from atlas.harness.browser_round import REPLAN, changes_page
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.events import MessageComplete, RunEvent, ToolComplete
 from atlas.harness.openai_transport import ModelReply
+from atlas.harness.side_by_side import may_run_beside, saved_in_order
 from atlas.harness.tool_batches import batches, together
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
@@ -27,7 +28,9 @@ async def run_tool_round(
     run.guard.begin_turn()
     task = run.tool_context.run_state.task
     browser_changed, index = False, 0
-    for batch in batches(reply.tool_calls):
+    for batch in batches(
+        reply.tool_calls, side_by_side=lambda call: may_run_beside(call, run.tool_context)
+    ):
         rest, index = reply.tool_calls[index:], index + len(batch)
         if task:
             task_endings.lost(run.connection, task, run.control, now=run.now())
@@ -69,7 +72,9 @@ async def run_tool_round(
             for call in batch:
                 yield tool_start(call, at=run.now())
             parked = False
-            async for event in together([run_tool(run, call, offered) for call in batch]):
+            async for event in together(
+                saved_in_order(batch, lambda call, turn: run_tool(run, call, offered, turn=turn))
+            ):
                 yield event
                 parked = parked or (isinstance(event, ToolComplete) and event.parks)
             if parked:

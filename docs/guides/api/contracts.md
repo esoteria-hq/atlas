@@ -87,8 +87,7 @@ How a request, its answer and an event are declared and carried: contract models
   `linear_events.add_routes`…, called from `app_routes.py`). WebSocket methods dispatch from a table in `ws.py`
   (`/ws`, JSON-RPC 2.0; `HANDLERS` is built at import from the areas' answers
   (`area_handlers.AREA_ANSWERS`) and ws.py's own by `answered_by_name`, which refuses to start the
-  engine, naming the method, when an answer is for a method no registry lists, or one is answered twice or not at all;
-  `tests/api/test_ws_methods.py` calls every method over the socket): a handler raises `RpcError(code, message)` to refuse, with codes from
+  engine, naming the method, when an answer is for a method no registry lists, or one is answered twice or not at all): a handler raises `RpcError(code, message)` to refuse, with codes from
   `contracts.rpc.RpcErrorCode`. A request's answer is sent before any event it causes. Each
   request is answered in its own task, started eagerly: one that doesn't wait is answered
   before the next frame is read, as if inline, and a correction waiting for the run holds up

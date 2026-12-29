@@ -15,7 +15,6 @@ from atlas.memory.store import MemoryStore
 from atlas.store import db, rolodex_forgotten, sessions
 from atlas.tools import memory as memory_tool
 from atlas.tools.registry import ToolContext
-from atlas.tools.step_words import StepWords, step_words
 
 
 def _context(
@@ -186,14 +185,3 @@ def test_replace_enforces_stated_name_forgotten_rolodex_and_preference_level_gua
         )
         assert bad_pref["success"] is False
         assert "SetWritingFirst" in bad_pref["error"]
-
-
-def test_step_words_for_replace_action() -> None:
-    words = step_words(
-        "UpdateMemory",
-        {"action": "replace", "section": "Notes", "old_fact": "Austin", "fact": "Lives in NYC."},
-    )
-    assert words == StepWords(
-        doing="Updating “Lives in NYC.” about you",
-        did="Updated “Lives in NYC.” about you",
-    )

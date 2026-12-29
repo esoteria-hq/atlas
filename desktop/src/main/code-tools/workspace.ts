@@ -1,20 +1,14 @@
 // Strict workspace boundary path resolution (following symlinks) and oversized output spilling for
 // Atlas Code workspace tools.
 import { randomBytes } from "node:crypto";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readlinkSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { lstatSync, mkdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { errorCode } from "../../shared/narrow";
 import { DeviceRefused } from "../device/asks";
 
 export const OUTPUTS_DIR = ".atlas-code/outputs";
 export const DEFAULT_MAX_INLINE_CHARS = 30_000;
+const MAX_SYMLINK_DEPTH = 40;
 
 export interface ResolvedWorkspacePath {
   real: string;
@@ -78,25 +72,48 @@ export function resolveWorkspacePath(
   return { real, relative: rel || "." };
 }
 
-function resolveRealPathWithAncestors(candidate: string, mustExist: boolean): string {
+function resolveRealPathWithAncestors(
+  candidate: string,
+  mustExist: boolean,
+  visited = new Set<string>(),
+  depth = 0,
+): string {
   try {
     return realpathSync(candidate);
-  } catch {
-    // Either candidate does not exist or it is a dangling symlink.
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "ELOOP") {
+      throw new DeviceRefused("bad_request", `Symlink loop while resolving path: ${candidate}`);
+    }
+    if (code !== "ENOENT" && code !== "ENOTDIR") {
+      throw new DeviceRefused("bad_request", `Cannot resolve path: ${candidate}`);
+    }
   }
 
-  // If candidate itself is a dangling symlink, resolve its link target so escapes are still caught.
+  let linkTarget: string | null = null;
   try {
-    const linkStat = lstatSync(candidate);
-    if (linkStat.isSymbolicLink()) {
-      const linkTarget = readlinkSync(candidate);
-      const resolvedTarget = isAbsolute(linkTarget)
-        ? resolve(linkTarget)
-        : resolve(dirname(candidate), linkTarget);
-      return resolveRealPathWithAncestors(resolvedTarget, mustExist);
+    if (lstatSync(candidate).isSymbolicLink()) {
+      linkTarget = readlinkSync(candidate);
     }
-  } catch {
-    // Not a symlink; fall through to ancestor walk.
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "ELOOP") {
+      throw new DeviceRefused("bad_request", `Symlink loop while resolving path: ${candidate}`);
+    }
+    if (code !== "ENOENT" && code !== "ENOTDIR") {
+      throw new DeviceRefused("bad_request", `Cannot inspect path: ${candidate}`);
+    }
+  }
+
+  if (linkTarget !== null) {
+    if (visited.has(candidate) || depth >= MAX_SYMLINK_DEPTH) {
+      throw new DeviceRefused("bad_request", `Symlink loop or depth limit exceeded: ${candidate}`);
+    }
+    visited.add(candidate);
+    const resolvedTarget = isAbsolute(linkTarget)
+      ? resolve(linkTarget)
+      : resolve(dirname(candidate), linkTarget);
+    return resolveRealPathWithAncestors(resolvedTarget, mustExist, visited, depth + 1);
   }
 
   if (mustExist) {
@@ -106,8 +123,22 @@ function resolveRealPathWithAncestors(candidate: string, mustExist: boolean): st
   const tail: string[] = [];
   let cursor = candidate;
   while (true) {
-    if (existsSync(cursor)) {
-      const realAncestor = realpathSync(cursor);
+    let stat: ReturnType<typeof lstatSync> | null = null;
+    try {
+      stat = lstatSync(cursor);
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === "ELOOP") {
+        throw new DeviceRefused("bad_request", `Symlink loop while resolving path: ${cursor}`);
+      }
+      if (code !== "ENOENT" && code !== "ENOTDIR") {
+        throw new DeviceRefused("bad_request", `Cannot inspect path: ${cursor}`);
+      }
+    }
+    if (stat !== null) {
+      const realAncestor = stat.isSymbolicLink()
+        ? resolveRealPathWithAncestors(cursor, false, visited, depth)
+        : realpathSync(cursor);
       return tail.length > 0 ? join(realAncestor, ...tail.reverse()) : realAncestor;
     }
     const parent = dirname(cursor);

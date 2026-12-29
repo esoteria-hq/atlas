@@ -22,9 +22,8 @@ from atlas.store import (
     routine_stuck,
     sessions,
     tasks,
-    teammates,
 )
-from atlas.store.comebacks import Comeback, Hold, WakeUp
+from atlas.store.comebacks import Comeback
 from atlas.store.db import transaction
 from tests.api.google_accounts import connect_google
 from tests.api.loop_passes import engine_acted
@@ -573,41 +572,6 @@ def test_teammate_live_status_working_waiting_and_last_activity(
     assert after_get["waiting_count"] == 1
     assert after_get["last_activity_at"] == finished_at
     assert len(rpc.call("teammate.attention", {"teammate_id": maya["id"]})["items"]) == 1
-
-
-def test_unowned_open_item_preserves_wakeup_without_teammates_and_routes_to_primary() -> None:
-    goal = {
-        "goal_key": "q4-vendor-quote",
-        "text": "Follow up on the Q4 vendor quote.",
-        "done_when": "Vendor quote is approved or dropped.",
-        "next": "Check if the vendor replied.",
-        "waiting_on": "them",
-        "check_at": NOW + 60.0,
-    }
-    with closing(db.connect()) as database:
-        assert teammates.get_primary(database) is None
-        item = open_items.add(database, dict(goal), evidence="Seen.", task_id="", now=NOW)
-        assert comebacks.destination(database, item) == WakeUp()
-
-        primary = teammates.ensure_primary(database, now=NOW)
-        assert comebacks.destination(database, item) == Comeback(primary.session_id)
-
-        msg_id = sessions.add_message(
-            database, primary.session_id, sessions.Message("user", "Hold check"), now=NOW
-        )
-        busy_task = tasks.begin(
-            database,
-            session_id=primary.session_id,
-            message_id=msg_id,
-            instruction="Hold check",
-            trigger="chat",
-            toolset="chat",
-            owner="test-owner",
-            now=NOW,
-        )
-        assert isinstance(comebacks.destination(database, item), Hold)
-        assert tasks.finish(database, busy_task, "completed", now=NOW + 1.0)
-        assert comebacks.destination(database, item) == Comeback(primary.session_id)
 
 
 def test_due_unowned_open_item_wakes_primary_atlas_session_end_to_end(

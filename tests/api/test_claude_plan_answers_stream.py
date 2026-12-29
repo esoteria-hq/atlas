@@ -95,6 +95,21 @@ def test_words_before_a_step_and_each_block_show_once_in_the_order_kept(
     assert set(fake_claude.sessions[0].answers) == {"look-1", "look-2"}
 
 
+def test_words_around_a_web_search_of_claudes_own_show_as_they_are_kept(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    fake_claude.turn(
+        Step(Said(("Let me ", "look. ")), Use("WebSearch", {"query": "acme q4"}, "search-1")),
+        Step(Said(("Acme ", "grew."))),
+    )
+    session = _direct(rpc)
+    events = rpc.submit(session, "How did Acme do?")
+
+    assert fake_claude.sessions[0].options.tools == ["WebSearch"]
+    assert _screen(events) == ["Let me look. Acme grew."] == _kept(rpc, session)[0]
+    assert not _of(events, "message.retract")
+
+
 def test_a_message_claude_code_begins_again_shows_once(rpc: Rpc, fake_claude: FakeClaude) -> None:
     fake_claude.turn(Step(Said(("Dana is", " at"), cut=True)), Step(Said(("Dana ", "left."))))
     session = _direct(rpc)

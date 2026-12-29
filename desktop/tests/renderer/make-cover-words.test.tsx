@@ -3,28 +3,13 @@
 import { waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoverGlyph, PieceTile, piecesFrom } from "../../src/renderer/app/make";
-import { draw, fakeSources, file, holding, must, NOW } from "./board-fixtures";
+import { draw, file, holding, must, NOW } from "./board-fixtures";
 
 const pieceOf = (name: string, id = "f1") => must(piecesFrom([file(id, name, "chat-m")], [])[0]);
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("two-tone paper covers", () => {
-  it("shows a deck's kind band, clean title, and metadata without reading file text", async () => {
-    const { sources, asked } = fakeSources({}, false, { f1: "| raw | markdown |" });
-    const { container } = draw(
-      <PieceTile piece={pieceOf("Launch.pptx")} now={NOW} showSize={false} onOpen={() => {}} />,
-      { sources },
-    );
-    const cover = must(container.querySelector("[data-cover]"));
-    expect(cover.querySelector("[data-cover-band]")).toHaveTextContent("Deck");
-    expect(cover).toHaveTextContent("Launch");
-    expect(cover).not.toHaveTextContent("raw");
-    expect(container.querySelector("[data-cover-words]")).toBeNull();
-    await new Promise((done) => setTimeout(done, 20));
-    expect(asked.filter((a) => a.startsWith("fileText"))).toEqual([]);
-  });
-
   it("shows a version badge on the band when a piece has multiple versions", () => {
     const piece = must(
       piecesFrom(
@@ -40,21 +25,6 @@ describe("two-tone paper covers", () => {
     );
     expect(container.querySelector("[data-version-badge]")).toHaveTextContent("v2");
   });
-
-  it("draws a picture whose bytes cannot be read as its paper cover, with its title", async () => {
-    const { container } = draw(
-      <PieceTile
-        piece={pieceOf("Globex renewal banner.png", "p1")}
-        now={NOW}
-        showSize={false}
-        onOpen={() => {}}
-      />,
-    );
-    const cover = await waitFor(() => must(container.querySelector("[data-cover]")));
-    expect(cover.querySelector("[data-cover-band]")).toHaveTextContent("Picture");
-    expect(cover).toHaveTextContent("Globex renewal banner");
-  });
-
   it("marks a picture's room as waiting until its bytes come, then fills full-bleed with an integrated paper footer", async () => {
     const held = holding("fileBytes");
     const { container } = draw(

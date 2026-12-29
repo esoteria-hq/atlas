@@ -351,17 +351,21 @@ def daily(ec2: Any, profile: str, policy: dict[str, Any]) -> dict[str, Any]:
 
 
 def retire(ec2: Any, profile: str, state: dict[str, Any]) -> None:
+    now = time.time()
     if state.get("phase") != "ready":
         raise ValueError("Finish recovery before retiring sources")
     backup = state.get("last_backup", {})
     if (
         backup.get("machine_id") != state.get("candidate", {}).get("machine_id")
         or backup.get("completed_at", 0) < state.get("ready_at", 0)
-        or time.time() - backup.get("completed_at", 0) > 172800
+        or now - backup.get("completed_at", 0) > 172800
     ):
         raise ValueError("Complete a fresh independent backup before retiring migration resources")
+    expired: list[dict[str, Any]] = []
+    remaining: list[dict[str, Any]] = []
     for retired in state.get("retired", []):
-        if time.time() < retired["after"]:
+        if now < retired["after"]:
+            remaining.append(retired)
             continue
         machine = ec2.describe_instances(InstanceIds=[retired["machine_id"]])["Reservations"][0][
             "Instances"
@@ -370,9 +374,9 @@ def retire(ec2: Any, profile: str, state: dict[str, Any]) -> None:
         if tags.get(TAG) != profile or machine["State"]["Name"] not in {"stopped", "terminated"}:
             raise ValueError("A recorded source is not safely stopped and bound to this Profile")
         ec2.terminate_instances(InstanceIds=[retired["machine_id"]])
-    expired = [item for item in state.get("retired", []) if time.time() >= item["after"]]
+        expired.append(retired)
     state.setdefault("cleanup_pending", []).extend(expired)
-    state["retired"] = [item for item in state.get("retired", []) if time.time() < item["after"]]
+    state["retired"] = remaining
     save(profile, state)
 
 

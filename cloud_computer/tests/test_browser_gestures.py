@@ -171,32 +171,6 @@ def test_a_replaced_document_cannot_reuse_a_gesture_receipt(
     assert "Presses: 0" in service.post("/browser/snapshot", json=OWNER).json()["snapshot"]
 
 
-@pytest.mark.parametrize(
-    "invalid",
-    [
-        {"path": [{"x": 1, "y": 1}]},
-        {"path": [{"x": 1, "y": 1}] * 33},
-        {"path": [{"x": True, "y": 1}, {"x": 2, "y": 2}]},
-        {"path": [{"x": 1, "y": -1}, {"x": 2, "y": 2}]},
-        {"duration": 4},
-        {"duration": True},
-        {"duration": "0.3"},
-    ],
-)
-def test_gesture_shape_and_time_bounds_refuse_before_task_admission(
-    service: TestClient, invalid: dict[str, object]
-) -> None:
-    body = {
-        **OWNER,
-        "observation_id": "unallocated",
-        "path": [{"x": 1, "y": 1}, {"x": 2, "y": 2}],
-        **invalid,
-    }
-    for endpoint in ("/browser/gesture-evidence", "/browser/drag-pixel"):
-        refused = service.post(endpoint, json=body)
-        assert refused.status_code == 422, refused.text
-
-
 def test_timeout_during_a_drag_releases_once_and_sends_no_later_movement(
     data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

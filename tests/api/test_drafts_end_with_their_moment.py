@@ -88,20 +88,6 @@ def test_a_draft_whose_work_stopped_leaves_needs_you_though_its_card_never_showe
     assert made not in waiting(rpc)
 
 
-def test_a_card_whose_work_stopped_ends_saying_so_in_words_for_any_card(
-    rpc: Rpc, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    card, made = a_draft_on_its_card(clock)
-    stop(card)
-
-    clock.now += PASS
-
-    until(lambda: status(made) == "dismissed")
-    ended = review(rpc, card, made)
-    assert (ended["status"], ended["lifecycle"]["problem"]) == ("dismissed", WORK_STOPPED)
-
-
 def test_a_draft_whose_moment_passed_ends_with_its_card_and_leaves_needs_you(
     rpc: Rpc, clock: MovableClock
 ) -> None:

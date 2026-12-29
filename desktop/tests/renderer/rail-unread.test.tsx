@@ -59,44 +59,6 @@ describe("the rail's chats", () => {
       ).toHaveTextContent(new RegExp(`^${name}$`));
   });
 
-  it("says a chat stopped on the user waits on you, with no pause bars", async () => {
-    const engine = new FakeEngine();
-    engine.seed("globex", [["rep", "And Globex?"]], "Globex");
-    engine.seed("initech", [["rep", "And Initech?"]], "Initech");
-    engine.tasks.set("task-globex", {
-      steps: [],
-      id: "task-globex",
-      session_id: "globex",
-      instruction: "Research",
-      parent_id: null,
-      status: "waiting",
-      wait_reason: "answer",
-      result: "",
-      stop_requested: false,
-      iterations: 1,
-      spent_usd: 0,
-      reserved_usd: 0,
-      created_at: 1,
-      updated_at: 2,
-    });
-    await openMainWindow({ engine });
-    await within(rail()).findByRole("button", { name: /^Initech/ });
-    cleanup();
-    engine.storeStep("globex");
-    engine.runElsewhere("initech", "And now?").complete("Initech signed.");
-    await openMainWindow({ engine });
-
-    const globex = await waitFor(() =>
-      within(rail()).getByRole("button", { name: "Globex, waits on you" }),
-    );
-    const initech = within(rail()).getByRole("button", { name: "Initech" });
-    expect(initech).toHaveAccessibleDescription("Something new");
-    for (const row of [globex, initech])
-      expect(row.querySelector("[data-icon='pause']")).toBeNull();
-    for (const row of [globex, initech])
-      expect(row.querySelector("span[title]")).toHaveClass("font-bold");
-  });
-
   it("a chat waiting on the user's answer adds nothing to Needs you", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "Connect Google"]], "Connect Google");

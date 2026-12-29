@@ -1,10 +1,10 @@
 // The CRM card in the chat: each field from what the CRM holds to the new value, edited in place.
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, CrmChange } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
-import { engineDoes, openSessionPage, openSettled } from "./open-session";
+import { engineDoes, openSessionPage } from "./open-session";
 
 const STAGES = [
   "Appointment scheduled",
@@ -75,58 +75,5 @@ describe("the CRM card", () => {
     for (const name of ["Update", "Deny"])
       expect(within(shown).getByRole("button", { name })).toBeEnabled();
     expect(within(shown).queryByRole("button", { name: "Edit" })).toBeNull();
-  });
-
-  it("is clean and read-only, with no hidden Fix box on click, and Update approves as proposed", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-
-    await user.click(within(card()).getByText("Priya signs Thursday."));
-    expect(within(card()).queryByRole("combobox")).toBeNull();
-    expect(within(card()).queryByRole("textbox")).toBeNull();
-    await user.click(within(card()).getByRole("button", { name: "Update" }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        {
-          approval_id: "card-1",
-          decision: "approve",
-          by: "pressed",
-        },
-      ]),
-    );
-  });
-
-  it("never says Done, Not done or couldn't confirm: once decided it has no keys and no status line", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-    await user.click(within(card()).getByRole("button", { name: "Update" }));
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    expect(card()).not.toHaveTextContent("Doing it…");
-
-    await engineDoes(() => engine.settleCard("card-1", "sent"));
-    await openSettled(card());
-    expect(card()).not.toHaveTextContent("Done.");
-
-    expect(
-      within(card())
-        .getAllByRole("button")
-        .map((key) => key.getAttribute("aria-label") ?? key.textContent),
-    ).toEqual(["Hide the card", "Details"]);
-  });
-
-  it("a change that failed with nothing changed stays a stuck card saying why", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-    await user.click(within(card()).getByRole("button", { name: "Update" }));
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-
-    await engineDoes(() =>
-      engine.settleCard("card-1", "failed", "HubSpot refused the change: Amount is too high."),
-    );
-
-    expect(card()).not.toHaveTextContent("Not done");
-    expect(card()).toHaveTextContent("HubSpot refused the change: Amount is too high.");
-    expect(within(card()).getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });

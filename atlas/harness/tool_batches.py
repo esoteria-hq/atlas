@@ -4,7 +4,7 @@ sequential within a batch and capped at `MAX_CONCURRENCY` in flight at once (Her
 `_plan_tool_batch_segments`, `agent/tool_dispatch_helpers.py`)."""
 
 import asyncio
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import aclosing
 from typing import cast
 
@@ -59,13 +59,17 @@ def parallel_slot(call: ToolCall) -> tuple[bool, str | None]:
     return True, _PROVIDER_GROUP.get(name)
 
 
-def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
+def batches(
+    calls: Sequence[ToolCall], *, side_by_side: Callable[[ToolCall], bool] = lambda _: False
+) -> list[list[ToolCall]]:
     """`calls` in their order, split into what runs at once: neighbouring calls that satisfy
     `_parallel_name` share a batch as long as no rate-limited external provider family appears
-    twice in the same batch; every other call is a batch of its own."""
+    twice in the same batch, unless all its calls there may go `side_by_side` (`MAX_CONCURRENCY` a
+    batch, so a Stop between batches still spares the rest); every other call is a batch of its
+    own."""
     found: list[list[ToolCall]] = []
     reads: list[ToolCall] = []
-    seen_providers: set[str] = set()
+    seen_providers: dict[str, list[ToolCall]] = {}
 
     def close() -> None:
         if len(reads) > 1:
@@ -79,10 +83,14 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
         name = _parallel_name(call)
         if name is not None:
             provider = _PROVIDER_GROUP.get(name)
-            if provider is not None and provider in seen_providers:
-                close()
             if provider is not None:
-                seen_providers.add(provider)
+                earlier = seen_providers.get(provider, [])
+                if earlier and (
+                    len(earlier) >= MAX_CONCURRENCY
+                    or not (side_by_side(earlier[-1]) and side_by_side(call))
+                ):
+                    close()
+                seen_providers.setdefault(provider, []).append(call)
             reads.append(call)
             continue
         close()

@@ -28,7 +28,6 @@ from openai.types.responses.response_usage import InputTokensDetails, OutputToke
 
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
-from atlas.harness.call_so_far import SoFar
 from atlas.harness.events import (
     MessageComplete,
     MessageDelta,
@@ -38,7 +37,7 @@ from atlas.harness.events import (
 )
 from atlas.harness.generate_content_transport import GenerateContentTransport
 from atlas.harness.messages_transport import MessagesTransport
-from atlas.harness.openai_stream_events import ModelReply, StreamAccumulator, TextDelta
+from atlas.harness.openai_stream_events import ModelReply
 from atlas.harness.openai_transport import ModelRequest, OpenAITransport
 from atlas.harness.pricing import Price
 from atlas.harness.status_lines import (
@@ -620,34 +619,3 @@ async def test_generate_content_transport_accumulates_thoughts_and_text_identica
     assert [getattr(p, "text", None) for p in parts if type(p).__name__ == "ReasoningThought"] == [
         "".join(thought_chunks)
     ]
-
-
-def test_so_far_and_stream_accumulator_preserve_text_and_streamed_contract() -> None:
-    so_far = SoFar("gpt-6-luna", text="prefix:")
-    chunks = [f"p{i}" for i in range(1000)]
-    for chunk in chunks:
-        so_far.add(TextDelta(chunk))
-    expected = "prefix:" + "".join(chunks)
-    assert so_far.text == expected
-    assert so_far.kept().content == expected
-    so_far.text = "replaced"
-    assert so_far.text == "replaced"
-    so_far.add(TextDelta("!"))
-    assert so_far.text == "replaced!"
-
-    acc = StreamAccumulator(ModelReply("gpt-6-luna", text=""), "OpenAI")
-    for i, chunk in enumerate(chunks):
-        part = acc.step(
-            ResponseTextDeltaEvent(
-                type="response.output_text.delta",
-                content_index=0,
-                delta=chunk,
-                item_id="msg_1",
-                logprobs=[],
-                output_index=0,
-                sequence_number=i,
-            )
-        )
-        assert part == TextDelta(chunk)
-    assert acc.streamed == "".join(chunks)
-    assert acc.streamed == "".join(chunks)

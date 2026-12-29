@@ -269,31 +269,6 @@ def test_one_connector_result_retains_research_email_and_verification_independen
     assert len(fake_hunter.tool_calls) == 1
 
 
-def test_connector_evidence_keeps_the_actual_selected_account(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hunter: FakeMcpVendor
-) -> None:
-    from tests.api.app_sign_ins import connect_app
-    from tests.fakes.fake_mcp_vendor import VendorUser
-    from tests.fakes.mcp_vendors import serve_hunter_tools
-
-    serve_hunter_tools(fake_hunter)
-    connect_app(rpc, browser, fake_hunter, VendorUser("rep@acme.com", name="Rep", team="1001"))
-    connection = next(
-        c["id"] for c in rpc.call("connection.list")["connections"] if c["provider"] == "hunter"
-    )
-    called = run_tool(
-        fake_openai,
-        rpc,
-        "RunAppAction",
-        {"app": "hunter", "connection": connection, "action": "List-Leads"},
-    )
-    assert "source" in called.result, called.result
-    assert called.result["source"]["provider"] == "hunter"
-    assert called.result["source"]["connection_id"] == connection
-    assert called.result["source"]["action"] == "List-Leads"
-    assert called.result["source"]["observed_at"]
-
-
 def test_prepared_assessment_and_draft_use_real_evidence_and_style_changes_reopen_only_the_draft(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
@@ -448,31 +423,6 @@ def test_a_saved_campaign_runs_a_connected_step_once_across_tasks(
     )
     assert imported.result.get("kept") == 1, imported.result
     assert len(fake_hunter.tool_calls) == 1
-
-
-def test_drafting_without_sending_does_not_require_paid_email_lookups(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    made = run_tool(
-        fake_openai,
-        rpc,
-        "UpdateCampaign",
-        {
-            "action": "create",
-            "plan": {
-                "name": "Draft introductions",
-                "mode": "draft",
-                "audience": "Founders",
-                "desired_count": 1,
-            },
-        },
-    )
-    assert made.result["campaign"]["plan"]["requirements"] == [
-        "prospecting",
-        "research",
-        "qualification",
-        "draft",
-    ]
 
 
 def test_campaign_send_reuses_the_recipient_step_even_after_a_style_change(

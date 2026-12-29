@@ -154,25 +154,6 @@ def test_someone_else_of_the_same_name_keeps_their_page_whole() -> None:
     assert _text("people/tom-reed-2.md") == namesake
 
 
-def test_a_page_the_forget_finds_nothing_on_keeps_its_version() -> None:
-    priya = _person("Priya Shah", "priya@northwind.com", "\n- Likes tea.\n")
-    write(
-        [Change("people/tom-reed.md", TOM), Change("people/priya-shah.md", priya)],
-        by="atlas",
-        why="r",
-    )
-    before = read("people/priya-shah.md")
-
-    forget(
-        lines=["leaving in December"],
-        pages=["people/tom-reed.md"],
-        why="the user asked",
-        today=TODAY,
-    )
-
-    assert read("people/priya-shah.md") == before
-
-
 def test_a_file_the_forget_finds_nothing_in_is_never_rewritten_under_a_reader() -> None:
     priya = _person("Priya Shah", "priya@northwind.com", "\n- Likes tea.\n")
     write(

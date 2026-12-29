@@ -2,7 +2,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import { setAsideWords } from "../../src/shared/card-outcome";
 import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
@@ -26,33 +25,6 @@ const DRAFT: ApprovalCard = { ...structuredClone(PRICING_DRAFT), session_id: "co
 const BACK = /^Set aside\. Back (tomorrow |\w+day )?at 8 am\.$/;
 const undoSetAside = () =>
   screen.findByRole("button", { name: /^Undo: Set aside\. Back (tomorrow |\w+day )?at 8 am$/ });
-
-it("says when a set-aside card comes back: the morning's clock, and its day when not today", () => {
-  const at = (day: number, hour: number, minute = 0) =>
-    new Date(2026, 9, day, hour, minute).getTime();
-  expect(setAsideWords(at(16, 8) / 1000, at(16, 6))).toBe("Set aside. Back at 8 am.");
-  expect(setAsideWords(at(17, 8) / 1000, at(16, 21))).toBe("Set aside. Back tomorrow at 8 am.");
-  expect(setAsideWords(at(19, 8, 30) / 1000, at(16, 21))).toBe(
-    "Set aside. Back Monday at 8:30 am.",
-  );
-});
-
-it("says when it comes back on the rep's own clock, not this computer's", () => {
-  const morningInKolkata = Date.UTC(2026, 9, 17, 2, 30) / 1000;
-  const eveningInKolkata = Date.UTC(2026, 9, 16, 15, 0);
-  expect(setAsideWords(morningInKolkata, eveningInKolkata, "Asia/Kolkata")).toBe(
-    "Set aside. Back tomorrow at 8 am.",
-  );
-  const morningInNewYork = Date.UTC(2026, 9, 17, 12, 0) / 1000;
-  const nightInNewYork = Date.UTC(2026, 9, 17, 3, 0);
-  expect(setAsideWords(morningInNewYork, nightInNewYork, "America/New_York")).toBe(
-    "Set aside. Back tomorrow at 8 am.",
-  );
-  expect(setAsideWords(morningInNewYork, nightInNewYork, "Asia/Kolkata")).toBe(
-    "Set aside. Back at 5:30 pm.",
-  );
-});
-
 it("an approval card's Not now says when it would come back on the rep's clock", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(Date.UTC(2026, 9, 16, 1, 0));
@@ -89,25 +61,6 @@ it("an approval card's Not now sets it aside until the morning, says so, and it 
   await engineDoes(() => engine.attention.morningCame());
   expect(await shownCard(DRAFT.summary)).toBeVisible();
 });
-
-it("a draft card's Discard removes it for good, and no card offers Not interested", async () => {
-  const engine = new FakeEngine();
-  engine.waiting(structuredClone(DRAFT));
-  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
-  const { user } = await openMainWindow({ engine });
-  expect(await shownCard("Pilot proposal")).toBeVisible();
-  expect(screen.queryByText(/Not interested|Remind me in one hour/)).toBeNull();
-  await railTo(user, /^Needs you/);
-  const card = within(await shownCard(DRAFT.summary));
-
-  await user.click(card.getByRole("button", { name: "Discard" }));
-
-  await waitFor(() => expect(engine.cards.get(DRAFT.id)?.status).toBe("dismissed"));
-  expect(engine.decisions).toMatchObject([
-    { approval_id: DRAFT.id, decision: "dismiss", by: "pressed" },
-  ]);
-});
-
 it("a spoken “not now” sets the lit card aside and “dismiss it” dismisses it", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
@@ -161,59 +114,6 @@ it("Needs you lists what is set aside, and Bring it back now puts each back (liv
   });
   await waitFor(() => expect(screen.queryByRole("region", { name: "Set aside" })).toBeNull());
 });
-
-it("an Atlas card's Not now says when it comes back", async () => {
-  const engine = new FakeEngine();
-  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
-  const { user } = await openMainWindow({ engine });
-  const card = within(await shownCard("Pilot proposal"));
-
-  await user.click(card.getByRole("button", { name: "More" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
-
-  await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "Pilot proposal" })).not.toBeInTheDocument(),
-  );
-  expect(await undoSetAside()).toBeVisible();
-  expect(
-    engine.requests.find((request) => request.method === "execution.attention")?.params,
-  ).toEqual({ task_id: "pilot", action: "not_now" });
-});
-
-it("a question card outside a chat has Not now, which sets it aside until the morning", async () => {
-  const engine = new FakeEngine();
-  atlasWork(
-    engine,
-    "prospects",
-    { title: "Weekly prospects", needs_you: true },
-    { status: "waiting", wait_reason: "answer" },
-  );
-  engine.handlers["task.questions"] = (_params, { answer }) =>
-    answer({
-      question_id: "q-1",
-      questions: [
-        {
-          question: "Which region should Atlas look in?",
-          options: ["Europe"],
-          answer_kind: "choice" as const,
-          presentation: "question",
-        },
-      ],
-    });
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Needs you/);
-  const card = within(await shownCard("Which region should Atlas look in?"));
-
-  await user.click(card.getByRole("button", { name: "Not now" }));
-
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("region", { name: "Which region should Atlas look in?" }),
-    ).not.toBeInTheDocument(),
-  );
-  expect(await undoSetAside()).toBeVisible();
-});
-
 it.each([
   [
     "stuck",

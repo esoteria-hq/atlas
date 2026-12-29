@@ -29,13 +29,7 @@ import type { CodeWorkspaceTab } from "../../store/side-pane";
 import { useChatStores } from "./chat-context";
 import { CodeBrowserTab, extractLocalhostUrl } from "./CodeBrowserTab";
 import { CommandCard, type ManualRun, manualEntry, stepEntry } from "./CodeCommandCard";
-import {
-  CodeDiffViewer,
-  type DiffHunk,
-  DiffReviewBar,
-  type DiffReviewComment,
-  formatDiffReviewComments,
-} from "./CodeDiffViewer";
+import { CodeDiffViewer, DiffReviewBar } from "./CodeDiffViewer";
 import { CodePtyTerminal } from "./CodePtyTerminal";
 import { CodePrPanel } from "./CodePrPanel";
 import {
@@ -46,6 +40,7 @@ import {
   PushAndPrBar,
   UndoTurnControl,
 } from "./CodeWorkspaceActions";
+import { type DiffHunk, type DiffReviewComment, formatDiffReviewComments } from "./unified-diff";
 import { FIELD_LOOK } from "../../components/ui/field";
 
 function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {
@@ -257,7 +252,6 @@ function ChangesTab({
 }) {
   const engine = useEngine();
   const chatStore = useChatStores().chat;
-  const chatState = useStore(chatStore.$chat);
   const status = useCodeGitStatus(sessionId);
   const [selected, setSelected] = useState<string | null>(null);
   const [staged, setStaged] = useState(false);
@@ -322,14 +316,15 @@ function ChangesTab({
     if (drafts.length === 0 || sendingReview) return;
     const text = formatDiffReviewComments(drafts);
     const count = drafts.length;
+    const chatNow = chatStore.$chat.get();
     setSendingReview(true);
     let sent = true;
     if (onComment) {
       onComment(text);
     } else if (
       typeof chatStore.send === "function" &&
-      chatState.sessionId === sessionId &&
-      chatState.connection === "open"
+      chatNow.sessionId === sessionId &&
+      chatNow.connection === "open"
     ) {
       if (!chatStore.send(text)) {
         toast("Atlas can't take those review comments right now.");
@@ -379,7 +374,7 @@ function ChangesTab({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5 [contain:size_layout]">
         <div className="flex min-w-0 items-center gap-2 text-meta">
           <span className="font-medium text-ink">Changes · {files.length}</span>
           <span className="rounded-md bg-paper-3 px-1.5 py-0.5 text-faint text-ink-3">Unified</span>

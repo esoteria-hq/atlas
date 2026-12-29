@@ -149,6 +149,7 @@ class _PumpContext:
     pending_followup: str | None = None
     steer_events: list[RunEvent] = field(default_factory=list[RunEvent])
     on_steer: ext_remote.SteerHandler | None = None
+    remote_state: ext_remote.RemoteRunState | None = None
 
     def approval_target(self) -> ext_remote.ApprovalTarget:
         return ext_remote.ApprovalTarget(
@@ -513,10 +514,12 @@ def _build_launch_config(
 async def _run_program(
     target: _LaunchTarget, cfg: TurnLaunchConfig, ctx: _PumpContext
 ) -> AsyncGenerator[RunEvent]:
-    """Start the program on the turn and stream what it does into `ctx`; ends with one
-    MessageComplete."""
+    """Stream the program's turn into `ctx`, unless it was stopped; ends with a MessageComplete."""
     spec, parser = drv.build_driver(cfg)
     ctx.keep_stdin_open = spec.keep_stdin_open
+    if ctx.control.stop_requested:
+        yield _final_event(target.descriptor, ctx, None)
+        return
     options = process_families.SpawnOptions(
         stdin=asyncio.subprocess.PIPE
         if spec.keep_stdin_open or spec.told is not None
@@ -559,6 +562,7 @@ async def _run_remote_attempt(
 ) -> AsyncGenerator[RunEvent]:
     assert req.deps.devices is not None and req.session.device_id is not None
     state = ext_remote.RemoteRunState(reply_text=lambda: ctx.recorder.reply_text)
+    ctx.remote_state = state
 
     async def _on_line(writer: JsonWriter, parser: DriverParser, text: str) -> list[RunEvent]:
         events_out = await _handle_decoded_line(writer, parser, ctx, text)
@@ -616,15 +620,12 @@ def _persist_segment(req: _TurnRequest, ctx: _PumpContext, *, interrupted: bool)
 def _make_steer_handler(req: _TurnRequest, ctx: _PumpContext) -> ext_remote.SteerHandler:
     async def _on_steer(parser: DriverParser, writer: JsonWriter) -> tuple[list[RunEvent], bool]:
         if ctx.recorder.has_content:
-            was_cancelled = ctx.awaiting_steer_cancel or bool(ctx.done and ctx.done.cancelled)
-            _persist_segment(req, ctx, interrupted=was_cancelled)
+            rs, done = ctx.remote_state, ctx.done
+            cancelled = ctx.awaiting_steer_cancel or bool(rs and rs.awaiting_steer_cancel)
+            _persist_segment(req, ctx, interrupted=cancelled or bool(done and done.cancelled))
             ctx.recorder = TurnRecorder()
         taken, prompt = await ext_remote.drain_external_corrections(
-            req.connection,
-            req.session.session_id,
-            req.task.id,
-            req.control,
-            now=req.clock(),
+            req.connection, req.session.session_id, req.task.id, req.control, now=req.clock()
         )
         if not taken:
             return [], False
@@ -758,7 +759,7 @@ async def _stream_local_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
     if isinstance(validated, str):
         yield MessageComplete("error", "", error=validated)
         return
-    code_run.turn_settings(req.connection, req.task, "auto")
+    await code_run.capture_local_turn_checkpoint(req.connection, req.task)
     mcp_servers = (
         await ext_remote.load_acp_mcp_servers(
             req.connection, deps=req.deps, now=req.clock().timestamp(), include_stdio=True

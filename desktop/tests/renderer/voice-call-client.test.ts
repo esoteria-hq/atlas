@@ -257,16 +257,28 @@ describe("startVoiceCallConnection", () => {
     expect(played).toBeDefined();
     if (!played) return;
 
-    // 2. Barge-in: two consecutive loud mic frames while playing cut audio and emit barge_in.
-    playbackCtx.currentTime = played.startAt + 0.18;
+    // 2. Barge-in: brief 16 ms spike or early playback grace audio does NOT cut Atlas off,
+    // while sustained speech (~240 ms) past the grace window cuts audio and emits barge_in.
+    playbackCtx.currentTime = played.startAt + 0.05;
+    const spike128 = new Float32Array(128).fill(0.5);
+    worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: spike128 } });
+    worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: spike128 } });
+    expect(played.stopped).toBe(false);
+
+    playbackCtx.currentTime = played.startAt + 0.25;
+    worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: spike128 } });
+    worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: spike128 } });
+    expect(played.stopped).toBe(false);
+
     const loud = new Float32Array(800).fill(0.5);
-    worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: loud } });
-    worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: loud } });
+    for (let i = 0; i < 5; i += 1) {
+      worklet.onmessage?.({ data: { kind: "audio", takeId: "voice-call", pcm: loud } });
+    }
 
     const jsonFrames = () =>
       sent.filter((item): item is string => typeof item === "string").map((s) => JSON.parse(s));
     const bargeIn = jsonFrames().find((frame) => frame.type === "barge_in");
-    expect(bargeIn).toEqual({ type: "barge_in", heard_ms: 180 });
+    expect(bargeIn).toEqual({ type: "barge_in", heard_ms: 250 });
     expect(played.stopped).toBe(true);
 
     // 3. Mute suppresses outbound binary PCM frames.
@@ -312,5 +324,35 @@ describe("startVoiceCallConnection", () => {
     expect(trackStop).toHaveBeenCalled();
     expect(sourceDisconnect).toHaveBeenCalled();
     expect(captureDisconnect).toHaveBeenCalled();
+  });
+
+  it("does not open a WebSocket or create a session when no microphone is available", async () => {
+    const wsSpy = vi.fn();
+    const resolveSessionId = vi.fn(async () => "sess-new");
+    const { ctx: playbackCtx } = makeFakePlaybackContext();
+    vi.stubGlobal("window", { atlas: {} });
+    vi.stubGlobal("WebSocket", wsSpy);
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        return playbackCtx;
+      }),
+    );
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => {
+          throw new Error("no_device");
+        }),
+      },
+    });
+
+    await expect(
+      startVoiceCallConnection(fakeEngine(), {
+        callId: "call-nomic",
+        resolveSessionId,
+      }),
+    ).rejects.toThrow("no_microphone");
+    expect(wsSpy).not.toHaveBeenCalled();
+    expect(resolveSessionId).not.toHaveBeenCalled();
   });
 });

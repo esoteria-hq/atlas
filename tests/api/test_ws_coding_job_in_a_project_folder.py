@@ -465,3 +465,53 @@ def test_a_mac_that_doesnt_remove_the_folder_leaves_the_job_undeleted(
     refused = output(fake_openai, "delete")["error"]
     assert "Nothing was deleted" in refused and "switched off" in refused
     assert not _deleted(job_id)
+
+
+def test_a_mac_that_fails_to_stop_a_working_job_leaves_it_undeleted(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, ON_THE_MAC)
+
+        deleting(fake_openai, rpc, session, job_id)
+        stop = mac.next_ask()
+        assert stop["method"] == "coding.stop"
+        mac.refuse(stop, "switched_off", "Commands is switched off on this computer.")
+        asked_nothing = mac.asks_nothing_for(0.3)
+        for stray in mac.strays:
+            mac.answer(stray, {"job_id": job_id, "removed": True})
+        rpc.events_until_complete(session_id=session)
+
+    assert asked_nothing, [stray["method"] for stray in mac.strays]
+    refused = output(fake_openai, "delete")
+    assert "error" in refused
+    assert "switched off" in refused["error"]
+    assert not _deleted(job_id)
+
+
+def test_deleting_a_working_job_whose_stop_reports_a_failed_result_still_deletes_it(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, ON_THE_MAC)
+
+        deleting(fake_openai, rpc, session, job_id)
+        stop = mac.next_ask()
+        assert stop["method"] == "coding.stop"
+        mac.answer(
+            stop,
+            {
+                **working(job_id),
+                "state": "failed",
+                "error": "Tests failed",
+                "summary": "",
+                "commits": [],
+            },
+        )
+        removal = mac.next_ask()
+        assert removal["method"] == "coding.remove"
+        mac.answer(removal, {"job_id": job_id, "removed": True})
+        rpc.events_until_complete(session_id=session)
+
+    assert output(fake_openai, "delete")["deleted"] is True
+    assert _deleted(job_id)

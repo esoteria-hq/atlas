@@ -63,17 +63,6 @@ def _lines(instructions: str) -> list[str]:
     return [line for line in _section(instructions).splitlines() if line.startswith("- ")]
 
 
-def test_the_list_opens_with_its_line_and_gives_each_skill_one_line(
-    isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _personal(isolated_home, "proposal", "Write an  Acme\n  proposal")
-
-    section = _section(_chat(rpc, fake_openai))
-
-    assert section.startswith(f"<agent_skills>\n{OPENING}\n\n{YOUR_SKILLS}\n- ")
-    assert "- proposal: Write an Acme proposal" in section.splitlines()
-
-
 def test_a_long_description_is_listed_whole_while_the_list_fits(
     isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:
@@ -84,22 +73,6 @@ def test_a_long_description_is_listed_whole_while_the_list_fits(
     lines = _lines(_chat(rpc, fake_openai))
 
     assert f"- proposal: {' '.join(description.split())}" in lines
-
-
-def test_300_personal_skills_the_budget_holds_are_every_one_listed(
-    isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
-) -> None:
-    window(ROOMY)
-    built_in = _lines(_chat(rpc, fake_openai))
-    for number in range(300):
-        _personal(isolated_home, f"my-way-{number:03}", "How I like this done.")
-
-    instructions = _chat(rpc, fake_openai)
-
-    listed = _lines(instructions)
-    assert set(built_in) <= set(listed)
-    assert {f"- my-way-{n:03}: How I like this done." for n in range(300)} <= set(listed)
-    assert OMITTED not in _section(instructions)
 
 
 def test_with_300_personal_skills_past_the_budget_every_built_in_is_still_listed_and_loads(

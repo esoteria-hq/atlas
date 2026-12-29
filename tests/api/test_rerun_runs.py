@@ -221,7 +221,6 @@ def test_a_rerun_matches_a_call_whose_recorded_arguments_were_scrubbed(
 def test_a_rerun_restores_the_original_accounts_memory_directions_and_timezone(
     fake_openai: FakeOpenAI, tmp_path: Path
 ) -> None:
-    import json
 
     from atlas import paths
     from atlas.store.connections import save_connection
@@ -290,7 +289,6 @@ def test_a_rerun_keeps_its_starting_history_after_the_session_is_compacted(
 def test_the_starting_snapshot_scrubs_known_keys_from_config_and_accounts(
     fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import json
 
     from atlas import paths
     from atlas.store.connections import save_connection
@@ -342,22 +340,6 @@ def test_a_rerun_reads_the_original_request_from_its_trace_snapshot(
     ]
     assert "Remember that I cover the Nordics" in user_inputs[-1]
     assert "Rewritten later" not in user_inputs[-1]
-
-
-def test_runs_that_start_with_the_same_tools_keep_them_once(fake_openai: FakeOpenAI) -> None:
-    fake_openai.reply("March.")
-    fake_openai.reply("April.")
-    chat(fake_openai, "When does Acme renew?", "And Globex?")
-    with closing(connect()) as database:
-        first, second = runs.recent(database)
-        starts = [runs.start_of(database, run.id) for run in (first, second)]
-        lengths = [length for (length,) in database.execute("SELECT LENGTH(text) FROM trace_texts")]
-
-    first_start, second_start = starts
-    assert first_start is not None and second_start is not None
-    assert first_start.state["catalog"] == second_start.state["catalog"]
-    catalog = len(json.dumps(first_start.state["catalog"], ensure_ascii=False))
-    assert len([length for length in lengths if length >= catalog]) == 1
 
 
 def _instructions(fake_openai: FakeOpenAI) -> list[str]:

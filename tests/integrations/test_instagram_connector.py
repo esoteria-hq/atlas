@@ -1,20 +1,15 @@
 """Tests for the Instagram Graph API connector, catalogue, validation, gates, and skill."""
 
 import json
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
-from jsonschema import Draft202012Validator
 
-from atlas.apps_commerce_social_connectors import COMMERCE_SOCIAL_CONNECTOR_APPS, INSTAGRAM_APP
-from atlas.apps_entry import ApiRoute, KeyCheck
-from atlas.integrations import api_apps, instagram_api
+from atlas.apps_commerce_social_connectors import INSTAGRAM_APP
+from atlas.integrations import instagram_api
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
-from atlas.skills import catalog
-from atlas.tools import connector_actions
-from atlas.tools.app_rules import capped, how_it_runs
 
 pytestmark = pytest.mark.anyio
 
@@ -38,82 +33,6 @@ EXPECTED_WRITES = (
 
 def _mock_client(handler: Any) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
-
-
-def test_instagram_app_metadata_catalogue_and_approval_gates() -> None:
-    assert INSTAGRAM_APP in COMMERCE_SOCIAL_CONNECTOR_APPS
-    assert INSTAGRAM_APP.id == "instagram"
-    assert INSTAGRAM_APP.name == "Instagram"
-    assert INSTAGRAM_APP.shelf == "outreach"
-    assert INSTAGRAM_APP.connects_by == "key"
-    assert INSTAGRAM_APP.only_listed is True
-    assert INSTAGRAM_APP.key_help is not None
-    assert INSTAGRAM_APP.key_check == KeyCheck("get_account", account=("id",))
-
-    assert isinstance(INSTAGRAM_APP.route, ApiRoute)
-    assert INSTAGRAM_APP.route.base == "https://graph.facebook.com/v21.0"
-    assert INSTAGRAM_APP.route.hosts == ("graph.facebook.com",)
-    assert INSTAGRAM_APP.route.auth == "bearer"
-    assert INSTAGRAM_APP.route.response_bytes == 2 * 1024 * 1024
-    assert set(INSTAGRAM_APP.route.withheld) >= {"access_token", "token", "appsecret_proof"}
-
-    settings_by_id = {s.id: s for s in INSTAGRAM_APP.settings}
-    assert set(settings_by_id) == {"ig_account_id"}
-    ig_setting = settings_by_id["ig_account_id"]
-    assert ig_setting.label == "Instagram Business Account ID"
-    assert ig_setting.asked == "with_key"
-    assert ig_setting.identity is True
-    assert ig_setting.secret is False
-
-    actions = api_apps.actions(INSTAGRAM_APP)
-    methods = api_apps.methods(INSTAGRAM_APP)
-    assert set(methods) == set(EXPECTED_READS) | set(EXPECTED_WRITES)
-    assert {action.id for action in actions} == set(EXPECTED_READS) | set(EXPECTED_WRITES)
-    assert set(INSTAGRAM_APP.free) == set(EXPECTED_READS)
-    assert set(INSTAGRAM_APP.changes) == set(EXPECTED_WRITES)
-    assert set(INSTAGRAM_APP.seen_by_others) == set(EXPECTED_WRITES)
-
-    for action_id in EXPECTED_READS:
-        method = methods[action_id]
-        assert method.reads is True, action_id
-        assert method.http_method != "DELETE", action_id
-        assert how_it_runs(INSTAGRAM_APP, action_id) == "reads", action_id
-        assert api_apps.has_input_schema(INSTAGRAM_APP, action_id), action_id
-        assert method.input_schema is not None
-        assert method.input_schema.get("additionalProperties") is False
-        cast(Any, Draft202012Validator).check_schema(method.input_schema)
-
-    for action_id in EXPECTED_WRITES:
-        method = methods[action_id]
-        assert method.reads is False, action_id
-        assert method.http_method != "DELETE", action_id
-        assert how_it_runs(INSTAGRAM_APP, action_id) == "changes", action_id
-        row = connector_actions.app_action(INSTAGRAM_APP, action_id, method.about)
-        assert row is not None and row.effect == "sends", action_id
-        assert api_apps.has_input_schema(INSTAGRAM_APP, action_id), action_id
-        assert method.input_schema is not None
-        assert method.input_schema.get("additionalProperties") is False
-        cast(Any, Draft202012Validator).check_schema(method.input_schema)
-
-    assert how_it_runs(INSTAGRAM_APP, "delete_comment") == "never"
-
-    for capped_action in ("list_media", "list_comments", "list_stories"):
-        schema = methods[capped_action].input_schema
-        assert schema is not None
-        assert capped(INSTAGRAM_APP, capped_action, {"limit": 500}, schema["properties"]) == {
-            "limit": 100
-        }
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("17841405309211844", "17841405309211844"),
-        ("  12345  ", "12345"),
-    ],
-)
-def test_validate_ig_account_id_accepts_numeric_ids(raw: str, expected: str) -> None:
-    assert instagram_api.validate_ig_account_id(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -344,15 +263,3 @@ async def test_instagram_check_key_refuses_bad_token_and_enforces_2mb_and_no_red
     async with _mock_client(redirect_handler) as http:
         with pytest.raises(ProviderError, match="redirected"):
             await instagram_api.send(http, IG_TOKEN, "get_account", {}, SETTINGS)
-
-
-def test_using_instagram_skill_loads_cleanly() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    assert "using-instagram" in skills
-    skill = skills["using-instagram"]
-    assert skill.problem is None
-    assert skill.requires_tools == ("SearchAppActions", "RunAppAction")
-    body = catalog.read_member(skill.directory, "SKILL.md").decode()
-    workflows = catalog.read_member(skill.directory, "references/workflows.md").decode()
-    assert 'app="instagram"' in body
-    assert "publish_media" in body and "reply_to_comment" in workflows

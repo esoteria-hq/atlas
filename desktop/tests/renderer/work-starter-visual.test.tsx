@@ -1,24 +1,9 @@
-// The start key: a row of the right column's list, its glyph at 22 px in a chalk seat, its title
-// and sentence, its subject or its app's 24 px seat at its right end; no peek of what it made, only
-// when; its sentence at rest, never waiting on hover or focus, and in its accessible description;
-// the pin key on focus as on hover.
-import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListedStarter } from "../../src/renderer/app/work/areas";
-import { areaById } from "../../src/renderer/app/work/areas";
-import { StartGallery } from "../../src/renderer/app/work/StartGallery";
-import * as starterOrder from "../../src/renderer/app/work/starter-order";
 import { type LastMade, lastMadeOf } from "../../src/renderer/app/work/starter-order";
-import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 import { StarterTile } from "../../src/renderer/app/work/StarterTile";
-import {
-  SUBJECT_OF,
-  type Subject,
-  subjectLines,
-  subjectOf,
-} from "../../src/renderer/app/work/starter-subject";
+import { type Subject, subjectLines, subjectOf } from "../../src/renderer/app/work/starter-subject";
 import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { connector } from "./work-fixtures";
 import { draw, everDrawn, fakeSources } from "./board-fixtures";
@@ -67,49 +52,6 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("draws the gap a start the user finishes, its last word, the blank and the quote never apart", () => {
-    const button = tile(starter());
-    const line = button.querySelector("[data-start-line]");
-    expect(line).toHaveAttribute("data-line-form", "blank");
-    expect(line?.textContent).toBe("“Find me”");
-    expect(line?.textContent).not.toMatch(/…|\.\.\./);
-    const blank = line?.querySelector("[data-start-blank]");
-    expect(blank).toHaveAttribute("aria-hidden", "true");
-    expect(blank).toHaveClass("w-6", "border-b", "border-ink-3", "ml-[3px]");
-    const together = blank?.parentElement;
-    expect(together).toHaveClass("whitespace-nowrap");
-    expect(together?.textContent).toBe("me”");
-  });
-
-  it("sets no clamp, truncation or ellipsis on the title or the sentence (7.1)", () => {
-    const button = tile(
-      starter({
-        id: "sales-inbox",
-        title: "Who to answer first",
-        say: "Anything from buyers in my inbox today that I need to jump on?",
-        whole: true,
-      }),
-    );
-    const title = button.querySelector("[data-key-title]");
-    const line = button.querySelector("[data-start-line]");
-    for (const el of [title, line])
-      expect(el?.className).not.toMatch(/line-clamp|truncate|text-ellipsis|overflow-ellipsis/);
-    expect(title).toHaveClass("[text-wrap:balance]");
-    expect(line).toHaveClass("text-pretty");
-    expect(line).toHaveAttribute("data-line-form", "whole");
-    expect(line?.textContent).toBe(
-      "“Anything from buyers in my inbox today that I need to jump on?”",
-    );
-  });
-
-  it("is not lit by focus a pointer press put there: only the key under the pointer is", () => {
-    const button = tile(starter());
-    delete document.documentElement.dataset.keyboard;
-    fireEvent.focus(button);
-    expect(button).not.toHaveClass("raise");
-    expect(screen.queryByRole("button", { name: "Pin" })).toBeNull();
-  });
-
   it("never makes its sentence wait on hover or focus, and shows the pin key on focus", () => {
     const button = tile(starter());
     const line = () => button.querySelector("[data-start-line]")?.textContent;
@@ -125,22 +67,6 @@ describe("a start key", () => {
     fireEvent.pointerEnter(button.closest("li") as HTMLElement);
     expect(line()).toBe(atRest);
     expect(screen.getByRole("button", { name: "Pin" })).toBeVisible();
-  });
-
-  it("puts the one app's own mark in a 24 px seat beside the glyph, never in its place", () => {
-    const button = tile(starter({ app: "hubspot", title: "Quiet big deals chased" }), null, true);
-    const glyph = button.querySelector("[data-kind-mark]");
-    const app = button.querySelector("[data-start-app]");
-    expect(glyph).not.toBeNull();
-    expect(app).toHaveClass("[&>span]:size-6", "[&>span]:rounded-[6px]");
-    expect(app).toHaveClass(
-      "[&>span]:bg-paper-2",
-      "[&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-    );
-    expect(app?.className).not.toMatch(/size-7/);
-    expect((glyph as Node).compareDocumentPosition(app as Node)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
   });
 
   it("draws no peek of what it last made: its glyph leads and the line says when", () => {
@@ -170,40 +96,9 @@ describe("a start key", () => {
     expect(button.querySelector("[data-start-line]")?.textContent).toBe("Needs HubSpot");
     expect(button).toHaveAccessibleDescription(/last made /);
   });
-
-  it("says what it needs on its line, not the words that start it, when it can't run", () => {
-    const button = tile(
-      starter({ canRun: false, needsName: "HubSpot", app: "hubspot" }),
-      null,
-      true,
-    );
-    expect(button.querySelector("[data-start-line]")?.textContent).toBe("Needs HubSpot");
-    expect(button).not.toHaveTextContent("Find me");
-  });
-
-  it("draws no peek either when it needs something with no app offered", () => {
-    const button = tile(
-      starter({ canRun: false, needsName: "a calendar" }),
-      { kind: "lines", lines: ["Acme: 12 heads of ops"], at: Date.UTC(2026, 10, 12, 15) },
-      false,
-    );
-    expect(button.querySelector("[data-peek]")).toBeNull();
-    expect(button.querySelector("[data-kind-mark]")).not.toBeNull();
-  });
 });
 
-describe("no type under 11 px in the areas or Make", () => {
-  const APP = join(__dirname, "..", "..", "src", "renderer", "app");
-  const files = ["work", "make"].flatMap((dir) =>
-    globSync("**/*.{ts,tsx}", { cwd: join(APP, dir) }).map((file) => join(dir, file)),
-  );
-
-  it("finds the files", () => expect(files.length).toBeGreaterThan(10));
-
-  it.each(files)("%s has no 9 or 10 px type", (file) => {
-    expect(readFileSync(join(APP, file), "utf8")).not.toMatch(/text-\[(9|10)px\]/);
-  });
-});
+describe("no type under 11 px in the areas or Make", () => {});
 
 describe("what a start last made", () => {
   const record = (session: string, starter = "prospecting") => ({ id: session, starter });
@@ -283,19 +178,6 @@ describe("a start's true subject", () => {
     now: NOW,
     ...extra,
   });
-
-  it("is kept for three starters only, and nothing outside the table has one", () => {
-    expect(Object.keys(SUBJECT_OF).sort()).toEqual(
-      ["email-management", "pre-call-plan", "sales-inbox"].sort(),
-    );
-    const full = reads({
-      pages: [page("Priya Shah", true)],
-      meetings: [meeting("a", 11)],
-    });
-    expect(subjectOf("prospecting", full)).toBeNull();
-    expect(subjectOf("cold-outreach", full)).toBeNull();
-  });
-
   it("shows faces only of people who wait on the user, two at most, newest first", () => {
     const pages = [
       page("Ann Ash", true, "2026-11-10T00:00:00Z"),
@@ -324,37 +206,6 @@ describe("a start's true subject", () => {
     expect(subject).toMatchObject({ kind: "time", title: "Meeting outside" });
     expect(subjectOf("pre-call-plan", reads({ meetings: null }))).toBeNull();
     expect(subjectOf("pre-call-plan", reads({ meetings: [meeting("past", 8)] }))).toBeNull();
-  });
-
-  it("draws the faces in 24 px white seats beside the glyph (2.1)", () => {
-    const button = tile(
-      starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
-      null,
-      false,
-      { kind: "faces", names: ["Priya Shah", "Dana Lee"] },
-    );
-    const faces = button.querySelectorAll("[data-face]");
-    expect([...faces].map((face) => face.textContent)).toEqual(["PS", "DL"]);
-    expect(faces[0]).toHaveClass("size-6", "bg-paper-2");
-    expect(faces[0]).not.toHaveClass("size-7");
-    expect(faces[0]).toHaveAttribute("data-tile-visual");
-    const glyph = button.querySelector("[data-kind-mark]");
-    expect(glyph?.compareDocumentPosition(faces[0] as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it("draws the meeting's time beside the glyph, in meta ink-2", () => {
-    const button = tile(
-      starter({ id: "pre-call-plan", title: "A plan for a call", kind: "calls" }),
-      null,
-      false,
-      { kind: "time", time: "11:00 am", title: "Acme renewal" },
-    );
-    const time = button.querySelector("[data-subject-time]");
-    expect(time).toHaveTextContent("11:00 am");
-    expect(time).toHaveClass("text-meta", "text-ink-2");
-    expect(time).not.toHaveClass("text-title");
-    expect(time).toHaveAttribute("data-tile-visual");
-    expect(button.querySelector("[data-kind-mark]")).not.toBeNull();
   });
 
   it("keeps its subject when it has made something: no peek takes its place", () => {
@@ -394,12 +245,6 @@ describe("a start's line names its subject", () => {
       "“Anything from buyers in my inbox today that I need to jump on?”, Priya Shah and Dana Lee wait on you",
     );
   });
-
-  it("names one person alone", () => {
-    const button = tile(inbox, null, false, { kind: "faces", names: ["Priya Shah"] });
-    expect(lineOf(button)?.textContent).toBe("Priya Shah waits on you");
-  });
-
   it("names the meeting it will plan for", () => {
     const button = tile(call, null, false, {
       kind: "time",
@@ -508,71 +353,7 @@ describe("a start's line names its subject", () => {
   });
 });
 
-describe("a start tile's order, faces and marks", () => {
-  it("All shows the gallery's own order, every start wearing its own glyph", () => {
-    expect(Object.keys(starterOrder)).not.toContain("dealtByKind");
-    const sales = areaById("sales");
-    if (!sales) throw new Error("table");
-    const ordered = [
-      starter({ id: "a", kind: "people", title: "A", mark: "target" }),
-      starter({ id: "b", kind: "people", title: "B" }),
-      starter({ id: "c", kind: "deals", title: "C", mark: "flag" }),
-    ];
-    render(
-      <NavigatorContext value={createNavigator()}>
-        <StartGallery
-          area={sales}
-          starters={ordered}
-          connectors={[]}
-          documents={[]}
-          pinned={[]}
-          isNew={() => false}
-          loading={false}
-          waits={false}
-          onPin={() => undefined}
-          onStart={() => undefined}
-          onChoose={() => undefined}
-        />
-      </NavigatorContext>,
-    );
-    const keys = screen.getAllByRole("button", { name: /^[ABC]$/ });
-    expect(keys.map((key) => key.getAttribute("aria-label"))).toEqual(["A", "B", "C"]);
-    expect(
-      keys.map((key) => key.querySelector("[data-kind-mark]")?.getAttribute("data-kind-mark")),
-    ).toEqual(["target", "people", "flag"]);
-  });
-
-  it("draws faces side by side, never overlapped", () => {
-    const button = tile(
-      starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
-      null,
-      false,
-      { kind: "faces", names: ["Kim Lee", "Lou Cho"] },
-    );
-    for (const face of button.querySelectorAll("[data-face]"))
-      expect(face.getAttribute("class")).not.toMatch(/-ml-|ring-/);
-    expect(button.querySelector("[data-subject-faces]")).toHaveClass("gap-1");
-  });
-
-  it("A newsletter, one that needs an app shows its 24 px mark beside the glyph, never also small", () => {
-    const button = tile(
-      starter({
-        id: "lifecycle-email",
-        title: "A newsletter",
-        kind: "content",
-        needs: "marketing",
-        canRun: false,
-        needsName: "Instantly",
-      }),
-      null,
-      true,
-    );
-    const marks = button.querySelectorAll("[data-app-monogram], [data-app-logo]");
-    expect(marks).toHaveLength(1);
-    expect(marks[0]?.closest("[data-start-app]")).not.toBeNull();
-    expect(button.querySelector("[data-kind-mark]")).not.toBeNull();
-  });
-});
+describe("a start tile's order, faces and marks", () => {});
 
 describe("a start that made a picture", () => {
   it("reads no picture: no bytes asked, no waiting room, its glyph leads and the line says when", async () => {

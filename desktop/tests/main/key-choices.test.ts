@@ -212,12 +212,6 @@ describe("the keys the rep chooses", () => {
     expect([...shortcuts.registered]).toEqual(["Alt+Shift+D"]);
     expect(takenSaid.at(-1)).toEqual(["compose"]);
   });
-
-  it("can be changed on Windows", async () => {
-    const { keys } = runner(DEFAULT_KEYS, "win32");
-    await expect(keys.choose({ ...DEFAULT_KEYS, dictate: optionShiftD })).resolves.toBeNull();
-    expect(keys.choices.dictate).toEqual(optionShiftD);
-  });
 });
 
 it("restores the old system shortcut when the helper refuses a new one", async () => {

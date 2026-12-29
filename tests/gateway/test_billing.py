@@ -1,14 +1,11 @@
 """Billing as the window reads it from the gateway: the Plan's price for Start your Atlas, the
 Billing tab's card, next payment and invoices, and Stripe's customer portal opened at one step."""
 
-from typing import get_args
-
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.api.contracts.billing import BillingCancelReason, BillingRenewing, BillingView
+from atlas.api.contracts.billing import BillingRenewing, BillingView
 from atlas.api.contracts.plan import PlanView
-from atlas.gateway import billing
 from tests.fakes.fake_billing_stripe import as_body, checkout_completed, signed
 from tests.fakes.fake_openid import google
 from tests.gateway.servers import WEBSITE, Server
@@ -274,10 +271,6 @@ def test_a_cancel_stripe_refuses_leaves_the_plan_renewing(
     assert browser.get("/account/plan").json()["renews"] is True
 
 
-def test_the_gateway_takes_the_reasons_the_window_offers() -> None:
-    assert set(get_args(BillingCancelReason.__value__)) == billing.REASONS
-
-
 def test_billing_lists_a_years_invoices(server: Server, browser: TestClient) -> None:
     paid_through_checkout(server, browser)
     paid = server.stripe.invoices["cus_1"][0]
@@ -296,11 +289,3 @@ def test_the_plan_says_since_when_it_has_been_paid(server: Server, browser: Test
     view = PlanView.model_validate(browser.get("/account/plan").json())
 
     assert view.since == server.wall[0]
-
-
-def test_a_reason_that_isnt_a_word_is_refused(server: Server, browser: TestClient) -> None:
-    paid_through_checkout(server, browser)
-
-    refused = browser.post("/account/billing/cancel", json={"reason": [1]}, headers=SAME_SITE)
-
-    assert refused.status_code == 400

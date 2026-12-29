@@ -331,7 +331,7 @@ async function diffSnapshot(
     : ["diff", "--no-ext-diff", "--", ".", ":!.atlas-code"];
   const diffProc = await runGit(repoRoot, diffArgs, config.env);
   const diffParts = [
-    diffProc.stdout.trim(),
+    diffProc.ok ? diffProc.stdout.trim() : "",
     untrackedPreviews(repoRoot, statusShort, config),
   ].filter(Boolean);
   let combined = diffParts.join("\n\n");
@@ -511,12 +511,49 @@ async function worktreeFinalize(
     runGit(wtReal, ["status", "--porcelain"], config.env),
     runGit(wtReal, ["rev-parse", "HEAD"], config.env),
   ]);
+  if (!statusProc.ok || !headProc.ok) {
+    const detail =
+      statusProc.stderr.trim() ||
+      headProc.stderr.trim() ||
+      statusProc.stdout.trim() ||
+      headProc.stdout.trim() ||
+      "git check failed.";
+    return {
+      worktree_path: wtReal,
+      branch: params.branch,
+      changed: true,
+      cleaned: false,
+      summary: `Could not verify worktree status: ${detail}`,
+    };
+  }
   const statusLines = statusProc.stdout.split(/\r?\n/).filter((line) => line.trim().length > 0);
-  const currentHead = headProc.ok ? headProc.stdout.trim() : "";
+  const currentHead = headProc.stdout.trim();
 
-  if (statusLines.length === 0 && currentHead === params.base_head) {
-    await runGit(parentRoot, ["worktree", "remove", "--force", wtReal], config.env);
-    await runGit(parentRoot, ["branch", "-D", params.branch], config.env);
+  if (statusLines.length === 0 && params.base_head.length > 0 && currentHead === params.base_head) {
+    const removed = await runGit(parentRoot, ["worktree", "remove", "--force", wtReal], config.env);
+    if (!removed.ok || existsSync(wtReal)) {
+      const detail =
+        removed.stderr.trim() || removed.stdout.trim() || "git worktree remove failed.";
+      return {
+        worktree_path: wtReal,
+        branch: params.branch,
+        changed: false,
+        cleaned: false,
+        summary: `No changes made, but failed to remove temporary worktree: ${detail}`,
+      };
+    }
+    const deletedBranch = await runGit(parentRoot, ["branch", "-D", params.branch], config.env);
+    if (!deletedBranch.ok) {
+      const detail =
+        deletedBranch.stderr.trim() || deletedBranch.stdout.trim() || "git branch -D failed.";
+      return {
+        worktree_path: wtReal,
+        branch: params.branch,
+        changed: false,
+        cleaned: false,
+        summary: `Removed temporary worktree, but failed to delete branch: ${detail}`,
+      };
+    }
     return {
       worktree_path: wtReal,
       branch: params.branch,

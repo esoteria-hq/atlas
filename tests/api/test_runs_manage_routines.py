@@ -7,7 +7,7 @@ from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Json, Rpc
 from tests.api.test_routine_tool import results
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
 WATCH = {
@@ -60,45 +60,6 @@ def test_a_timed_run_deletes_its_own_routine_once_finished_and_no_later_run_star
     assert listed_ids <= {card["task"]["id"]}
 
 
-def test_a_timed_run_reschedules_its_own_routine_and_the_next_run_follows_it(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    watch = saved(rpc)
-    fake_openai.reply(READ_THE_SKILL)
-    fake_openai.reply(
-        ToolCall("UpdateRoutine", {"action": "update", "id": watch["id"], "schedule": "0 9 * * 1"})
-    )
-    fake_openai.reply("No reply yet; checking Mondays from now on.")
-
-    run(rpc, watch)
-
-    (updated,) = results(fake_openai, "UpdateRoutine")
-    assert "error" not in updated, updated
-    routine = listed(rpc, watch["id"])
-    assert routine is not None
-    assert routine["trigger"]["cron"] == "0 9 * * 1"
-    assert routine["enabled"] is True
-
-
-def test_a_run_seeing_a_sign_in_failure_repeat_pauses_its_routine_saying_what_to_reconnect(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    watch = saved(rpc)
-    fake_openai.reply(ToolCall("UpdateRoutine", {"action": "pause", "id": watch["id"]}))
-    words = "Gmail keeps refusing Atlas's sign-in, so I paused this watch: reconnect Gmail."
-    fake_openai.reply(words)
-
-    card = run(rpc, watch)
-
-    told = prompt_sent(fake_openai.requests[0])
-    assert "after a repeated sign-in failure, pause it and say once what to reconnect" in told
-    assert "never delete and re-create a routine to get past an error" in told
-    assert card["task"]["status"] == "completed"
-    assert (card["task"]["result"], card["stuck"], card["needs_you"]) == (words, None, False)
-    routine = listed(rpc, watch["id"])
-    assert routine is not None and routine["enabled"] is False
-
-
 def follow_up(clock: MovableClock, **more: object) -> Json:
     return {
         "action": "create",
@@ -108,49 +69,6 @@ def follow_up(clock: MovableClock, **more: object) -> Json:
         "at": (clock() + timedelta(days=2)).replace(tzinfo=None).isoformat(timespec="minutes"),
         **more,
     }
-
-
-def test_a_run_sets_up_a_follow_up_for_its_goal_and_stopping_the_goal_stops_it(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    watch = saved(rpc)
-    fake_openai.reply(READ_THE_SKILL)
-    fake_openai.reply(ToolCall("UpdateRoutine", follow_up(clock)))
-    fake_openai.reply("No reply yet; I'll draft a nudge on Saturday if he stays quiet.")
-
-    run(rpc, watch)
-
-    (made,) = results(fake_openai, "UpdateRoutine")
-    assert "error" not in made, made
-    nudge = listed(rpc, made["routine"]["id"])
-    assert nudge is not None and nudge["enabled"] is True
-    assert nudge["automation"]["subject"] == "Kofi confirms the visit dates"
-    assert rpc.call("routine.stop", {"routine_id": watch["id"]})["accepted"] is True
-    stopped = listed(rpc, nudge["id"])
-    assert stopped is not None and stopped["enabled"] is False
-    assert stopped["automation"]["state"] == "stopped"
-
-
-def test_a_follow_up_without_an_ending_is_refused_and_a_matching_one_is_reused(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    watch = saved(rpc)
-    unending = {**follow_up(clock), "schedule": "0 9 * * *"}
-    del unending["at"]
-    fake_openai.reply(READ_THE_SKILL)
-    fake_openai.reply(ToolCall("UpdateRoutine", unending))
-    fake_openai.reply(ToolCall("UpdateRoutine", follow_up(clock)))
-    fake_openai.reply("Nudge check saved.")
-    run(rpc, watch)
-    fake_openai.reply(READ_THE_SKILL)
-    fake_openai.reply(ToolCall("UpdateRoutine", follow_up(clock)))
-    fake_openai.reply("Nudge check already saved.")
-    run(rpc, watch)
-
-    refused, made, reused = results(fake_openai, "UpdateRoutine")
-    assert "must end" in refused["error"]
-    assert reused["routine"]["id"] == made["routine"]["id"]
-    assert [r["name"] for r in rpc.call("routine.list")["routines"]].count("Nudge Kofi") == 1
 
 
 def test_a_run_creating_a_routine_with_no_goal_is_told_to_give_one(

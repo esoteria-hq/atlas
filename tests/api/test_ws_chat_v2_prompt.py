@@ -48,6 +48,7 @@ ALWAYS_SENT = {
     "DraftExternalMessage",
     # Needs nothing switched on (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
     "ReadFeed",
+    "GetWeather",
 }
 
 
@@ -74,7 +75,7 @@ def test_a_chat_is_sent_v2s_sections_in_order_and_none_of_the_old_ones(
         assert old not in re.sub(r"^## ", "", instructions, flags=re.MULTILINE), old
 
 
-def test_a_chat_request_carries_exactly_the_24_always_sent_tools(
+def test_a_chat_request_carries_exactly_the_25_always_sent_tools(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     fake_openai.reply("Hello")
@@ -83,7 +84,7 @@ def test_a_chat_request_carries_exactly_the_24_always_sent_tools(
 
     request = fake_openai.requests[-1]
     # Hacker News's two tools (docs/adr/2026-11-07-hacker-news-starts-on.md).
-    assert len(_sent_tools(request)) == 24
+    assert len(_sent_tools(request)) == 25
     assert set(_sent_tools(request)) == ALWAYS_SENT | HACKER_NEWS
     listed = catalog_tools(prompt_sent(request))
     assert {"AskToConnect", "TodoWrite", "ReadTranscript"} <= listed
@@ -155,7 +156,7 @@ def test_a_session_frozen_under_an_older_version_is_rebuilt_to_v2_at_its_next_ru
         freeze_tool_catalog(database, session, [])
         freeze_system_prompt(database, session, "You're Atlas.\n\n# Rules that always hold")
         set_prompt_version(database, session, "2026-11-02-widgets-reactions-and-subagent-prompts")
-    assert len(tools) == 24
+    assert len(tools) == 25
 
     fake_openai.reply("Again")
     rpc.submit(session, "Hi again")

@@ -313,11 +313,25 @@ def test_in_a_chat_the_answer_to_atlas_question_leaves_the_draft_sendable(
 
 
 def _own_work(rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock) -> None:
-    from tests.api.test_open_items import (
-        _tracked,  # pyright: ignore[reportPrivateUsage] - the other test's helper, reused
-    )
+    from tests.api.open_item_steps import into_an_ask_box, perform
 
-    _tracked(fake_openai, rpc, clock, "contract-check")
+    session = rpc.call("session.create")["session_id"]
+    perform(
+        fake_openai,
+        rpc,
+        session,
+        {
+            "action": "add",
+            "goal_key": "contract-check",
+            "text": "Waiting for the Acme PO.",
+            "done_when": "PO accepted.",
+            "next": "Read current mail for the PO.",
+            "waiting_on": "them",
+            "check_at": clock().timestamp() + 60,
+            "evidence": "User asked to follow the PO.",
+        },
+    )
+    into_an_ask_box(session)
 
 
 def _check_runs(clock: MovableClock) -> None:

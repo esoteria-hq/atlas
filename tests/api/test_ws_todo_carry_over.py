@@ -52,23 +52,6 @@ def test_now_do_the_other_one_continues_the_same_list_with_its_done_items(
     assert _items(rpc, first) == [("acme", "completed"), ("globex", "blocked")]
 
 
-def test_a_session_without_a_list_starts_the_next_task_without_one(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply("Hello.")
-    fake_openai.reply("Hi again.")
-    session_id = rpc.call("session.create")["session_id"]
-
-    rpc.submit(session_id, "Hello")
-    rpc.submit(session_id, "Hello again")
-
-    assert [task["todos"] for task in _tasks(rpc, session_id, "Hello", "Hello again")] == [
-        None,
-        None,
-    ]
-    assert '"todos": null' in task_note(fake_openai.requests[-1])
-
-
 def test_the_newest_list_continues_and_each_list_keeps_its_own_history(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

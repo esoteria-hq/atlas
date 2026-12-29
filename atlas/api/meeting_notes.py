@@ -191,31 +191,41 @@ def moment(text: str) -> datetime | date | None:
     """A time as Granola or ISO 8601 writes it: aware when it names its zone as UTC or an offset,
     naive when it names none or a zone by its letters ("CST"), a date when it gives no time."""
     text = " ".join(text.split())
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
-        return date.fromisoformat(text)
     try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            return date.fromisoformat(text)
         return datetime.fromisoformat(text)
     except ValueError:
         pass
+    return _written_moment(text)
+
+
+def _written_moment(text: str) -> datetime | date | None:
     written = _WRITTEN.fullmatch(text)
-    month = _MONTHS.get((written.group("month") if written else "").lower())
-    if written is None or month is None:
+    if written is None:
         return None
-    day = date(int(written.group("year")), month, int(written.group("day")))
-    if written.group("hour") is None:
-        return day
-    hour = int(written.group("hour")) % 12 if written.group("half") else int(written.group("hour"))
-    if (written.group("half") or "").lower().startswith("p"):
-        hour += 12
-    at = datetime(
-        day.year,
-        day.month,
-        day.day,
-        hour,
-        int(written.group("minute")),
-        int(written.group("second") or 0),
-    )
-    return at.replace(tzinfo=_zone(written.group("zone") or ""))
+    month = _MONTHS.get(written.group("month").lower())
+    if month is None:
+        return None
+    try:
+        day = date(int(written.group("year")), month, int(written.group("day")))
+        if written.group("hour") is None:
+            return day
+        half = (written.group("half") or "").lower()
+        hour = int(written.group("hour")) % 12 if half else int(written.group("hour"))
+        if half.startswith("p"):
+            hour += 12
+        at = datetime(
+            day.year,
+            day.month,
+            day.day,
+            hour,
+            int(written.group("minute")),
+            int(written.group("second") or 0),
+        )
+        return at.replace(tzinfo=_zone(written.group("zone") or ""))
+    except ValueError:
+        return None
 
 
 def _zone(written: str) -> tzinfo | None:

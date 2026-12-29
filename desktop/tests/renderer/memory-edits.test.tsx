@@ -620,3 +620,67 @@ it("says a restore once, then clears it as its toast goes", async () => {
   await act(() => vi.advanceTimersByTimeAsync(10_000));
   expect(statuses().join(" ")).not.toContain("Restored");
 });
+
+it("keeps an active overview edit open to finish or cancel when switching filter tabs", async () => {
+  const engine = engineThatKnows();
+  const { user } = await openKnows(engine);
+  const you = await screen.findByRole("region", { name: "You and how you work" });
+
+  await user.click(within(you).getByRole("button", { name: "Edit: Dana covers the Nordics." }));
+  const box = screen.getByRole("textbox", { name: "Edit About you" });
+  await user.clear(box);
+  await user.type(box, "Dana covers the Baltics.");
+
+  await user.click(screen.getByRole("tab", { name: /^Remembered/ }));
+
+  expect(screen.getByText("Finish updating this memory")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Edit About you" })).toHaveValue(
+    "Dana covers the Baltics.",
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(changes(engine)).toEqual([
+      ["memory.edit", { id: "about:1", text: "Dana covers the Baltics." }],
+    ]),
+  );
+});
+
+it("keeps an active edit on an expanded item reachable after switching tabs and back", async () => {
+  const engine = engineThatKnows();
+  engine.whatAtlasKnows.overview.points = [
+    ...Array.from({ length: 8 }, (_, i) => ({
+      id: `about:${i + 1}`,
+      text: `About fact ${i + 1}.`,
+      shown: `About fact ${i + 1}.`,
+      group: "you" as const,
+      kind: "about" as const,
+      source: null,
+      at: null,
+      raw: null,
+    })),
+    {
+      id: "business:3",
+      text: "Acme renews in May.",
+      shown: "Acme renews in May.",
+      group: "remembered" as const,
+      kind: "business" as const,
+      source: null,
+      at: null,
+      raw: null,
+    },
+  ];
+  const { user } = await openKnows(engine);
+  const you = await screen.findByRole("region", { name: "You and how you work" });
+
+  await user.click(within(you).getByRole("button", { name: "Show all 8" }));
+  await user.click(within(you).getByRole("button", { name: "Edit: About fact 8." }));
+  expect(screen.getByRole("textbox", { name: "Edit About you" })).toHaveValue("About fact 8.");
+
+  await user.click(screen.getByRole("tab", { name: /^Remembered/ }));
+  expect(screen.getByRole("textbox", { name: "Edit About you" })).toHaveValue("About fact 8.");
+
+  await user.click(screen.getByRole("tab", { name: /^All/ }));
+  expect(screen.getByRole("textbox", { name: "Edit About you" })).toHaveValue("About fact 8.");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("textbox", { name: "Edit About you" })).toBeNull();
+});

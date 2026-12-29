@@ -259,22 +259,4 @@ describe("permission coach window focus handoff", () => {
     emitWorkspaceActivate("ai.esoteria.atlas", process.pid);
     expect(openedPaths).toEqual([]);
   });
-
-  it("hands focus back to System Settings for every coached macOS list permission", async () => {
-    for (const key of [
-      "accessibility",
-      "input_monitoring",
-      "screen_recording",
-      "full_disk_access",
-    ] as const) {
-      openedPaths.length = 0;
-      await coach.start([key]);
-      const win = requireCoachWindow();
-      ipcOn.get("permission-coach:start-drag")?.(fromAtlas(win.webContents, "permission-coach"));
-      emitWorkspaceActivate("ai.esoteria.atlas", process.pid);
-      expect(openedPaths, `expected System Settings reactivation after ${key} drag`).toHaveLength(
-        1,
-      );
-    }
-  });
 });

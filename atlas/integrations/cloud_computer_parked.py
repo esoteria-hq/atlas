@@ -7,7 +7,11 @@ from typing import Any, cast
 
 import httpx
 
-from atlas.integrations.cloud_computer_answers import CloudComputerError, answered
+from atlas.integrations.cloud_computer_answers import (
+    CloudComputerError,
+    answered,
+    response_object,
+)
 from atlas.integrations.cloud_computer_turns import Sender, in_turn
 from atlas.integrations.cloud_computer_types import (
     Asker,
@@ -138,4 +142,5 @@ def send_result(answer: dict[str, Any]) -> SendResult:
 def shown(response: httpx.Response) -> None:
     """Raises CloudComputerError when `/parked/show` couldn't bring the page up (it's gone)."""
     if response.status_code != 200:
-        raise CloudComputerError(str(response.json().get("error", "That page is gone.")))
+        error = response_object(response).get("error") or "That page is gone."
+        raise CloudComputerError(str(error))

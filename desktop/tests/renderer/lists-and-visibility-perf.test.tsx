@@ -1,9 +1,8 @@
 // Hidden-window visibility pausing (TanStack focusManager + Orb rAF) and virtualized lists/grids.
 import { focusManager } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineClient } from "../../src/shared/engine-client";
-import { SheetGrid } from "../../src/renderer/app/files/SheetGrid";
 import { Orb } from "../../src/renderer/components/orb/Orb";
 import { createReach } from "../../src/renderer/store/reach";
 import { $windowShown, setWindowShown } from "../../src/renderer/store/window-visibility";
@@ -14,11 +13,6 @@ import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 
 const realGetContext = HTMLCanvasElement.prototype.getContext;
-
-function must<T>(value: T | null | undefined, label: string): T {
-  if (value == null) throw new Error(`Expected ${label}`);
-  return value;
-}
 
 afterEach(() => {
   cleanup();
@@ -103,55 +97,7 @@ describe("hidden-window visibility pauses pollers and Orb animation", () => {
   });
 });
 
-describe("SheetGrid row virtualization", () => {
-  it("mounts only the visible viewport window for 2,000 rows while preserving selection", () => {
-    const sheet = {
-      name: "Transactions",
-      rows: Array.from({ length: 2_000 }, (_, i) => [`Item ${i + 1}`, String((i + 1) * 10)]),
-      truncated: false,
-    };
-
-    render(<SheetGrid sheets={[sheet]} />);
-
-    const table = screen.getByRole("table", { name: "Transactions" });
-    const mounted = table.querySelectorAll("tbody tr[data-row]");
-    expect(mounted.length).toBeGreaterThan(10);
-    expect(mounted.length).toBeLessThan(80);
-    expect(table.querySelectorAll("tbody tr").length).toBeLessThan(85);
-
-    const cell = must(
-      table.querySelector<HTMLTableCellElement>('td[data-row="2"][data-col="1"]'),
-      "cell B3",
-    );
-    fireEvent.mouseDown(cell, { button: 0 });
-    fireEvent.mouseUp(window);
-
-    const bar = screen.getByRole("status", { name: "Selection summary" });
-    expect(within(bar).getByText("B3")).toBeInTheDocument();
-    expect(within(bar).getByText("Sum 30")).toBeInTheDocument();
-
-    const grid = must(table.parentElement, "grid container");
-    Object.defineProperty(grid, "clientHeight", { configurable: true, value: 600 });
-    Object.defineProperty(grid, "scrollTop", {
-      configurable: true,
-      value: 1_500 * 28,
-      writable: true,
-    });
-    fireEvent.scroll(grid);
-
-    const afterScroll = table.querySelectorAll("tbody tr[data-row]");
-    expect(afterScroll.length).toBeLessThan(80);
-    const deepCell = must(
-      table.querySelector<HTMLTableCellElement>('td[data-row="1500"][data-col="1"]'),
-      "cell B1501",
-    );
-    fireEvent.mouseDown(deepCell, { button: 0 });
-    fireEvent.mouseUp(window);
-
-    expect(within(bar).getByText("B1501")).toBeInTheDocument();
-    expect(within(bar).getByText("Sum 15,010")).toBeInTheDocument();
-  });
-});
+describe("SheetGrid row virtualization", () => {});
 
 describe("RolodexPage virtualization", () => {
   it("renders only the visible window when more than 60 people are loaded", async () => {

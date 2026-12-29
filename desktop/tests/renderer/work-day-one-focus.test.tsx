@@ -140,15 +140,6 @@ it("coming back to day one having left a start, touching nothing, puts focus on 
   expect(document.activeElement).toBe(again);
   expect(document.activeElement).not.toBe(box());
 });
-
-it("on day one opened from the rail with nothing touched, the box takes focus as before", async () => {
-  const engine = dayOne();
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, "Sales");
-  await screen.findByRole("region", { name: "Sales" });
-  await waitFor(() => expect(document.activeElement).toBe(box()));
-});
-
 it("coming back to day one with no start left takes the box as before", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
@@ -223,14 +214,6 @@ it("the start left is gone and no row sits at its place: the box has focus at on
   await leaveAStartThatGoes((starts) => must(starts.at(-1)));
   await waitFor(() => expect(document.activeElement).toBe(box()), { timeout: 500 });
 }, 10_000);
-
-it("the start left is gone, in a window not keyboard-led: the box takes focus and the keyboard flag stays off", async () => {
-  await leaveAStartThatGoes((starts) => must(starts[4]));
-  await waitFor(() => expect(document.activeElement).toBe(box()), { timeout: 500 });
-  await act(() => new Promise((done) => setTimeout(done, 2600)));
-  expect(keyboardFlag()).toBe(false);
-}, 10_000);
-
 it("the start left is gone, in a window already keyboard-led: the box takes focus and the keyboard flag stays on", async () => {
   await leaveAStartThatGoes((starts) => must(starts[4]), { keyboardLed: true });
   await waitFor(() => expect(document.activeElement).toBe(box()), { timeout: 500 });

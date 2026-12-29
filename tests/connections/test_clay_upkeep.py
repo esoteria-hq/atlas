@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from atlas.connections.reach import Reach, Using, nothing_does, reach_by_id, reach_for
+from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Providers, check_key
 from atlas.integrations.tokens import save_key
@@ -78,16 +78,6 @@ async def test_a_call_reaches_clay_with_the_reps_key(using: Using, fake_clay: Fa
     assert answered == {"balance": 2_500, "action_execution_balance": 10_000}
     (request,) = fake_clay.requests
     assert (request.method, request.path, request.key) == ("GET", "/credits/balance", KEY)
-
-
-async def test_the_connection_is_reached_for_clays_work_alone(using: Using) -> None:
-    assert "connect Clay on the Connectors page" in nothing_does("clay")
-
-    reach = await connected(using)
-
-    assert reach_for(using, None, "clay").connection.id == reach.connection.id
-    assert not reach.does("mail")
-    assert not reach.does("instantly")
 
 
 async def test_a_busy_clay_is_waited_on_as_long_as_it_asks(

@@ -49,8 +49,11 @@ class _Process:
     async def send(self, message: JsonObject) -> None:
         stdin = self._process.stdin
         assert stdin is not None
-        stdin.write((json.dumps(message, ensure_ascii=False) + "\n").encode())
-        await stdin.drain()
+        try:
+            stdin.write((json.dumps(message, ensure_ascii=False) + "\n").encode())
+            await stdin.drain()
+        except OSError as error:
+            raise CodexBroke("Codex ended before Atlas finished writing to it") from error
 
     async def receive(self) -> JsonObject | None:
         stdout = self._process.stdout

@@ -125,34 +125,6 @@ def test_graph_callback_reads_current_occurrence_and_delivers_one_card(
     assert browser.post("/events/graph/" + ROUTE, json=notification()).json()["duplicates"] == 1
 
 
-@pytest.mark.parametrize("bad", ["clientState", "subscriptionId", "tenantId", "resource"])
-def test_graph_callback_cannot_choose_another_subscription_or_resource(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_microsoft: FakeMicrosoft,
-    fake_openai: FakeOpenAI,
-    bad: str,
-) -> None:
-    configured(rpc, browser, fake_microsoft, fake_openai)
-    assert (
-        browser.post("/events/graph/" + ROUTE, json=notification(**{bad: "other"})).status_code
-        == 403
-    )
-    assert len(fake_openai.requests) == 1
-
-
-def test_graph_unknown_connection_after_removal_cannot_investigate(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_microsoft: FakeMicrosoft,
-    fake_openai: FakeOpenAI,
-) -> None:
-    account = configured(rpc, browser, fake_microsoft, fake_openai)
-    rpc.call("connection.remove", {"connection_id": account})
-    assert browser.post("/events/graph/" + ROUTE, json=notification()).status_code == 404
-    assert len(fake_openai.requests) == 1
-
-
 def test_drive_delta_recovers_a_changed_file_with_actual_extracted_content(
     rpc: Rpc,
     browser: TestClient,

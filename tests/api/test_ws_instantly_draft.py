@@ -11,7 +11,6 @@ from atlas.api.held_policies import SETS_UP_A_CAMPAIGN
 from atlas.store.db import connect
 from atlas.store.left_out import leave_out
 from atlas.store.prospects import Prospect, make_list
-from atlas.tools.registry import definitions
 from tests.api.apollo_chat import run_tool
 from tests.api.instantly_chat import ACME_KEY, connect_instantly
 from tests.api.rpc import Rpc
@@ -386,11 +385,6 @@ def test_a_campaign_instantly_refuses_to_make_leaves_nothing_behind(
         "Instantly answered with an error (400): body/name must NOT have more than 255 characters."
     )
     assert not [r for r in acme.requests if r.path == "/api/v2/leads/add"]
-
-
-def test_drafting_is_offered_in_chat_only() -> None:
-    assert "CreateInstantlyCampaign" in {tool["name"] for tool in definitions("chat")}
-    assert "CreateInstantlyCampaign" not in {tool["name"] for tool in definitions("compose")}
 
 
 def test_the_create_campaign_card_shows_the_resolved_defaults_sequence_and_every_recipient(

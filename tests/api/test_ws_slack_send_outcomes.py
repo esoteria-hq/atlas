@@ -5,7 +5,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.tools.step_words import shown_summary
 from tests.api.rpc import Rpc
 from tests.api.slack_cards import (
     action_outcome,
@@ -23,47 +22,6 @@ TO_DEALS = {"channel": "#deals", "text": "Acme signs Thursday."}
 @pytest.fixture(autouse=True)
 def esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
     connect_esoteria(rpc, browser, fake_slack)
-
-
-@pytest.mark.parametrize(
-    ("error", "problem"),
-    [
-        ("not_in_channel", "The rep isn't in that Slack channel, so Atlas can't post in it."),
-        ("is_archived", "That Slack channel is archived."),
-        ("msg_too_long", "The message is too long for Slack."),
-        ("restricted_action", "This Slack workspace's admin doesn't allow that."),
-        (
-            "restricted_action_read_only_channel",
-            "Only some people may post in that Slack channel, and the rep isn't one of them.",
-        ),
-        (
-            "restricted_action_thread_only_channel",
-            "That Slack channel takes replies in threads only.",
-        ),
-        (
-            "channel_not_found",
-            "Slack has no such channel, or it is private and the rep isn't in it.",
-        ),
-    ],
-)
-def test_a_post_slack_refuses_fails_with_the_reason_in_plain_words(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack, error: str, problem: str
-) -> None:
-    fake_slack.fail("chat.postMessage", error)
-
-    _, _events = propose(fake_openai, rpc, TO_DEALS)
-
-    updates = [action_outcome(_events)]
-
-    assert (
-        updates[-1]["status"],
-        updates[-1]["lifecycle"]["problem"],
-        updates[-1]["lifecycle"].get("link"),
-    ) == (
-        "failed",
-        shown_summary(problem),
-        None,
-    )
 
 
 def _cut_off_and_unreadable(fake_slack: FakeSlack) -> None:

@@ -43,7 +43,12 @@ from atlas.tools.services import (
     SubscriptionSearchError,
     WebPage,
 )
-from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
+from atlas.tools.untrusted import (
+    FROM_THE_WEB,
+    SECRET_QUERY_REFUSAL,
+    carries_a_secret,
+    secret_refusal,
+)
 from atlas.tools.web_extract import ExtractBudget, extract_verbatim
 from atlas.tools.wording import counted
 from atlas.web_providers import WebProvider
@@ -64,10 +69,6 @@ _PICTURES_KEPT = (
 )
 _NOT_SET_UP = "Web search isn't set up on this server."
 _NO_PICTURES = "Pictures need the server's web search key, which isn't set here."
-_SECRET_QUERY_REFUSAL = (
-    "Refused: the search query carries what looks like a key or token. Atlas never sends one "
-    "to web search. Search without it."
-)
 
 
 type _ReadPage = WebPage | web_in_the_browser.ReadPage | plain_pages.Read | plain_pages.Missing
@@ -223,7 +224,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
     if query is None:
         return tool_error("search_term is required: what to look for, in a few words.")
     if carries_a_secret(query):
-        return tool_error(_SECRET_QUERY_REFUSAL)
+        return tool_error(SECRET_QUERY_REFUSAL)
     time_range = text(args, "time_range")
     if time_range is not None and time_range not in _TIME_RANGES:
         return tool_error(f"time_range is one of {', '.join(_TIME_RANGES)}.")

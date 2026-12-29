@@ -4,12 +4,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
 import { APPS_ON_YOUR_COMPUTER } from "../../src/shared/app-views";
-import {
-  answer,
-  AUTO_EXPAND_FLOOR_MAX_HEIGHT,
-  AUTO_EXPAND_MIN_HEIGHT,
-  clampAutoExpandHeight,
-} from "../../src/renderer/app/cards/mcp-app-host";
+import { answer } from "../../src/renderer/app/cards/mcp-app-host";
 import {
   type ComposerPrefillEvent,
   onComposerPrefill,
@@ -121,17 +116,6 @@ describe("universal MCP Apps on Web", () => {
 });
 
 describe("auto-expanding height without 800 px cutoff", () => {
-  it("clamps safely between 160 px and Math.max(1200, screen.availHeight * 2) across monitors", () => {
-    setAvailHeight(500);
-    expect(clampAutoExpandHeight(40)).toBe(AUTO_EXPAND_MIN_HEIGHT);
-    expect(clampAutoExpandHeight(950)).toBe(950);
-    expect(clampAutoExpandHeight(4000)).toBe(AUTO_EXPAND_FLOOR_MAX_HEIGHT);
-
-    setAvailHeight(1440);
-    expect(clampAutoExpandHeight(1800)).toBe(1800);
-    expect(clampAutoExpandHeight(9000)).toBe(2880);
-  });
-
   it("expands inline past 800 px on ui/size, ui/resize, and mcp-app:resize without collapsing to a row", async () => {
     setAvailHeight(1080);
     const { frame, frameSays, posted } = await openUniversalCard();

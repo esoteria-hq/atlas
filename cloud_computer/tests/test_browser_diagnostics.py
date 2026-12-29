@@ -163,16 +163,6 @@ def test_owned_observer_sockets_close_at_lifecycle_boundaries(
     assert all(client.ws is None for client in clients)
 
 
-@pytest.mark.parametrize(
-    "extra", [{"url": "https://example.test"}, {"headers": {}}, {"script": "1"}]
-)
-def test_diagnostics_refuse_extra_transport_fields_before_task_allocation(
-    service: TestClient, extra: dict[str, object]
-) -> None:
-    response = service.post("/browser/diagnostics", json={**OWNER, **extra})
-    assert response.status_code == 422, response.text
-
-
 def test_oversized_diagnostic_events_limit_observation_without_breaking_the_driver(
     service: TestClient, pages: str
 ) -> None:

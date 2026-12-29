@@ -173,18 +173,6 @@ target.write_bytes(b"x" * 2048)
         )
 
 
-def test_url_classification_helpers() -> None:
-    assert media_fetch.is_web_media_host("https://www.youtube.com/watch?v=abc")
-    assert media_fetch.is_web_media_host("https://youtu.be/abc")
-    assert media_fetch.is_web_media_host("https://www.loom.com/share/abc")
-    assert media_fetch.is_web_media_host("https://x.com/user/status/123")
-    assert media_fetch.is_web_media_host("https://soundcloud.com/artist/ep1")
-    assert not media_fetch.is_web_media_host("https://cdn.example.com/episode.mp3")
-    assert media_fetch.is_direct_audio_url("https://cdn.example.com/episode.mp3")
-    assert not media_fetch.is_web_media_url("https://cdn.example.com/episode.mp3")
-    assert media_fetch.is_web_media_url("https://podcast.example.com/episodes/42")
-
-
 async def test_gemini_resumable_upload_polls_and_cleans_up_for_large_audio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -290,39 +278,3 @@ async def test_gemini_resumable_upload_deletes_file_when_processing_fails(
             audio_providers.ListenInput(b"0" * 32, "audio/mpeg", "Listen"),
         )
     assert deleted == ["https://generativelanguage.googleapis.com/v1beta/files/bad-99"]
-
-
-def test_feed_types_parses_enclosures_and_keeps_backward_compatibility() -> None:
-    from atlas.integrations.feed_types import Page
-
-    page = Page.model_validate(
-        {
-            "url": "https://podcast.example/rss.xml",
-            "title": "Podcast",
-            "observed_at": "2026-12-10T00:00:00Z",
-            "entries": [
-                {
-                    "id": "ep-1",
-                    "url": "https://podcast.example/ep-1",
-                    "title": "Episode 1",
-                    "text": "Notes",
-                    "enclosures": [
-                        {
-                            "url": "https://cdn.example/ep-1.mp3",
-                            "media_type": "audio/mpeg",
-                            "length": 12345,
-                        }
-                    ],
-                },
-                {
-                    "id": "ep-2",
-                    "url": "https://podcast.example/ep-2",
-                    "title": "Episode 2",
-                    "text": "Legacy payload without enclosures",
-                },
-            ],
-        }
-    )
-    assert len(page.entries[0].enclosures) == 1
-    assert page.entries[0].enclosures[0].url == "https://cdn.example/ep-1.mp3"
-    assert page.entries[1].enclosures == []

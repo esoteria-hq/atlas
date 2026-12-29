@@ -331,8 +331,7 @@ function towardMiddle(
 function useZoom() {
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const [room, setRoom] = useState({ width: 0, height: 0 });
-  const [over, setOver] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [view, setView] = useState({ over: 1, pan: { x: 0, y: 0 } });
   const [grabbed, setGrabbed] = useState<{ x: number; y: number } | null>(null);
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const downAtRef = useRef<{ x: number; y: number } | null>(null);
@@ -349,23 +348,23 @@ function useZoom() {
     natural.width > 0 && room.width > 0
       ? Math.min((room.width - 96) / natural.width, (room.height - 48) / natural.height, MOST_FIT)
       : 1;
+  const { over, pan } = view;
   const scale = Math.max(fit * over, 0.01);
   const zoomTo = (next: number, around?: { x: number; y: number }) => {
-    setOver((now) => {
+    setView((now) => {
       const clamped = Math.min(Math.max(next, 0.25), 16);
-      if (around) {
-        setPan((at) => ({
-          x: around.x - (around.x - at.x) * (clamped / now),
-          y: around.y - (around.y - at.y) * (clamped / now),
-        }));
-      }
-      return clamped;
+      return {
+        over: clamped,
+        pan: around
+          ? {
+              x: around.x - (around.x - now.pan.x) * (clamped / now.over),
+              y: around.y - (around.y - now.pan.y) * (clamped / now.over),
+            }
+          : now.pan,
+      };
     });
   };
-  const reset = () => {
-    setOver(1);
-    setPan({ x: 0, y: 0 });
-  };
+  const reset = () => setView({ over: 1, pan: { x: 0, y: 0 } });
   const fromMiddle = (event: { clientX: number; clientY: number }) => towardMiddle(node, event);
   useEffect(() => {
     if (!node) return;
@@ -373,16 +372,23 @@ function useZoom() {
       event.preventDefault();
       if (event.ctrlKey || event.metaKey) {
         // A pinch on the trackpad comes as a wheel with ctrl.
-        setOver((now) => {
-          const next = Math.min(Math.max(now * Math.exp(-event.deltaY * 0.01), 0.25), 16);
-          const around = towardMiddle(node, event);
-          setPan((at) => ({
-            x: around.x - (around.x - at.x) * (next / now),
-            y: around.y - (around.y - at.y) * (next / now),
-          }));
-          return next;
+        const around = towardMiddle(node, event);
+        setView((now) => {
+          const next = Math.min(Math.max(now.over * Math.exp(-event.deltaY * 0.01), 0.25), 16);
+          return {
+            over: next,
+            pan: {
+              x: around.x - (around.x - now.pan.x) * (next / now.over),
+              y: around.y - (around.y - now.pan.y) * (next / now.over),
+            },
+          };
         });
-      } else setPan((at) => ({ x: at.x - event.deltaX, y: at.y - event.deltaY }));
+      } else {
+        setView((now) => ({
+          ...now,
+          pan: { x: now.pan.x - event.deltaX, y: now.pan.y - event.deltaY },
+        }));
+      }
     };
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
@@ -402,10 +408,7 @@ function useZoom() {
     measure: (width: number, height: number) => setNatural({ width, height }),
     by: (factor: number) => zoomTo(over * factor),
     fit: reset,
-    actual: () => {
-      setPan({ x: 0, y: 0 });
-      setOver(1 / fit);
-    },
+    actual: () => setView({ over: 1 / fit, pan: { x: 0, y: 0 } }),
     reset,
     toggle: (event: React.MouseEvent) => {
       if (draggedRef.current) {
@@ -432,9 +435,12 @@ function useZoom() {
         draggedRef.current = true;
       }
       if (!grabbed) return;
-      setPan((at) => ({
-        x: at.x + event.clientX - grabbed.x,
-        y: at.y + event.clientY - grabbed.y,
+      setView((now) => ({
+        ...now,
+        pan: {
+          x: now.pan.x + event.clientX - grabbed.x,
+          y: now.pan.y + event.clientY - grabbed.y,
+        },
       }));
       setGrabbed({ x: event.clientX, y: event.clientY });
     },

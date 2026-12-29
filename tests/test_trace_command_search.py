@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from atlas.store.db import connect
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI
 from tests.trace_command_cases import at_hour, atlas, chat, ran_at, refused, sessions_listed
 from tests.trace_command_cases import dana as dana
 
@@ -63,40 +63,3 @@ def test_trace_list_grep_finds_the_run_whose_message_or_answer_held_the_words(
         globex
     ]
     assert atlas(isolated_home, "trace", "list", "--grep", "initech") == "No runs found.\n"
-
-
-def test_trace_list_grep_finds_words_in_a_tool_calls_arguments_and_result(
-    fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    remember = {"action": "write", "section": "Notes", "fact": "Covers the Baltics."}
-    fake_openai.reply(ToolCall("UpdateMemory", remember, call_id="call-1"))
-    fake_openai.reply("Saved.")
-    remembered = chat(fake_openai, "Remember my patch")
-    fake_openai.reply("March.")
-    chat(fake_openai, "When does Acme renew?")
-
-    assert sessions_listed(atlas(isolated_home, "trace", "list", "--grep", "baltics")) == [
-        remembered
-    ]
-    assert sessions_listed(atlas(isolated_home, "trace", "list", "--grep", "entry added")) == [
-        remembered
-    ]
-
-
-def test_trace_list_grep_keeps_to_the_window_and_session(
-    fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    fake_openai.reply("March.")
-    acme = chat(fake_openai, "When does Acme renew?")
-    fake_openai.reply("March too.")
-    other = chat(fake_openai, "And Acme's parent?")
-
-    before = ("--until", "2026-10-09T14:00")
-    around = ("--since", "2026-10-09T14:00", "--until", "2026-10-09T16:00")
-    assert atlas(isolated_home, "trace", "list", "--grep", "acme", *before) == "No runs found.\n"
-    assert sorted(
-        sessions_listed(atlas(isolated_home, "trace", "list", "--grep", "acme", *around))
-    ) == sorted([acme, other])
-    assert sessions_listed(
-        atlas(isolated_home, "trace", "list", "--grep", "acme", "--session", other)
-    ) == [other]

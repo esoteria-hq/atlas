@@ -82,7 +82,7 @@ routine results/questions on Approvals.
   (`ToolContext.review_required`: the action is on Needs approval, or a website input presses a
   button reading as a send, `action_context`), read only through `action_decision.levels`
   (`waits_on_its_card`; `needs_approval` for the level itself) by the edit and send policies,
-  `stacked_sales.decide`, `any_product`'s direct edits, `apps_api`'s record names, `custom_mcp`'s
+  `stacked_sales.decide`, direct product edits, `apps_api`'s record names, `custom_mcp`'s
   card and `tool_effects.held_for_review`,
   which holds a tool whose effect depends on what it does (`review="mixed"`) on its card. Reads never
   ask. There is no `review_first` and no review group (retired): a user who asks to see an edit first is shown it in

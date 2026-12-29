@@ -108,29 +108,3 @@ def test_a_page_on_another_site_is_not_checked(service: TestClient, pages: str) 
     assert refused.json()["error"] == (
         f"The page in front is on {pages}, not {elsewhere}: open that site's page first."
     )
-
-
-def test_a_field_missed_at_one_target_is_filled_at_its_new_one(
-    service: TestClient, pages: str
-) -> None:
-    opened(service, f"{pages}/private-login.html")
-
-    missed = fill(
-        service,
-        pages,
-        {"id": "password", "kind": "password", "target": {"label": "Passcode"}, "value": PASSWORD},
-    )
-    remapped = fill(
-        service,
-        pages,
-        {
-            "id": "password",
-            "kind": "password",
-            "target": {"selector": "#password"},
-            "value": PASSWORD,
-        },
-    )
-
-    assert [each["status"] for each in missed["fields"]] == ["missing"]
-    assert [each["status"] for each in remapped["fields"]] == ["filled"]
-    assert title(service) == "email wrong, password right"

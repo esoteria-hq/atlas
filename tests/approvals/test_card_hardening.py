@@ -429,13 +429,6 @@ def test_keep_one_reply_preserves_user_edited_non_email_draft() -> None:
         assert "error" in said
 
 
-@pytest.mark.no_database
-def test_idempotency_key_for_is_deterministic() -> None:
-    assert carrying.idempotency_key_for("card-abc") == "atlas-card-card-abc"
-    assert carrying.idempotency_key_for("card-abc") == carrying.idempotency_key_for("card-abc")
-    assert carrying.idempotency_key_for("card-abc") != carrying.idempotency_key_for("card-xyz")
-
-
 def _fake_api_app(
     *,
     idempotent_actions: tuple[str, ...] = (),

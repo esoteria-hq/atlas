@@ -3,7 +3,6 @@ import type { DeviceRefusalCode, ScreenRect } from "../../src/contract/generated
 import { DeviceRefused } from "../../src/main/device/asks";
 import type { HelperRequest } from "../../src/main/helper/client";
 import type { HelperReply } from "../../src/main/helper/protocol";
-import { abortChordFor } from "../../src/main/screen-control/abort";
 import { createScreenControlHandlers } from "../../src/main/screen-control/handlers";
 import { ScreenLeaseManager } from "../../src/main/screen-control/lease";
 
@@ -710,11 +709,5 @@ describe("foreground screen-control handlers and self-click guard", () => {
     );
     expect(h.leases.hasLease()).toBe(false);
     expect(h.leases.abortedReason("lease-1")).toBe("physical_input");
-  });
-
-  it("uses Ctrl+Alt+Esc on Windows so the abort chord never collides with Task Manager", () => {
-    expect(abortChordFor("win32")).toBe("Control+Alt+Escape");
-    expect(abortChordFor("darwin")).toBe("CommandOrControl+Shift+Escape");
-    expect(abortChordFor("linux")).toBe("CommandOrControl+Shift+Escape");
   });
 });

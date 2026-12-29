@@ -10,6 +10,8 @@ import {
   type RoutineTemplate,
   ROUTINES_KEY,
   type RoutinesRead,
+  useRoutineRuns,
+  useRoutineRunsAhead,
   useRoutines,
   useRoutineSuggestions,
   useRoutineTemplates,
@@ -173,6 +175,7 @@ export function RoutinesPage() {
                 lastOf={page.last}
                 onSet={page.switches.set}
                 onLatest={(r) => page.setOpen({ what: "runs", id: r.id })}
+                onAhead={page.ahead}
                 onConnect={page.connect}
               />
               <ReadableApps />
@@ -262,6 +265,7 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
     builtIns: rows?.filter((r) => r.builtIn) ?? null,
     open,
     setOpen,
+    ahead: useRoutineRunsAhead(),
     asking,
     setAsking,
     fresh,
@@ -328,6 +332,7 @@ function YourRoutines({
             next={page.next(r)}
             fresh={page.fresh === r.id}
             onOpen={() => page.setOpen({ what: "runs", id: r.id })}
+            onAhead={() => page.ahead(r)}
             onSet={(on) => page.switches.set(r, on)}
             onFix={(answer) => page.fix(r, answer)}
             onRun={() => void page.runNow(r)}
@@ -392,6 +397,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
   const { open, setOpen, asking, setAsking, switches } = page;
   const close = () => setOpen(null);
   const runsOf = open?.what === "runs" ? page.rows?.find((r) => r.id === open.id) : undefined;
+  const history = useRoutineRuns(runsOf);
   const runsTrigger = runsOf?.schedule?.trigger ?? null;
   return (
     <>
@@ -399,7 +405,8 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         <RoutineRuns
           key={runsOf.id}
           r={runsOf}
-          rows={runRows(runsOf, page.now, page.zone)}
+          rows={runRows({ ...runsOf, runs: history.runs }, page.now, page.zone)}
+          older={history}
           unread={runsUnread}
           next={page.next(runsOf)}
           onClose={close}

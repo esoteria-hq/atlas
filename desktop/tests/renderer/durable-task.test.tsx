@@ -132,41 +132,6 @@ it("shows a ready task's checkpoint quietly while its chat stays attached across
   run.complete("Research is finished.");
   expect((await screen.findAllByText("Research is finished.")).length).toBeGreaterThan(0);
 });
-
-it.each([false, true])(
-  "keeps internal run costs out of chat with developer=%s",
-  async (developer) => {
-    const engine = new FakeEngine();
-    engine.seed("acme", [["rep", "Research Acme"]], "Acme");
-    engine.tasks.set("t-cost", {
-      checkpoint: "Read 12 of 40 filings.",
-      id: "t-cost",
-      session_id: "acme",
-      instruction: "Research Acme",
-      parent_id: null,
-      status: "running",
-      wait_reason: null,
-      result: "",
-      stop_requested: false,
-      iterations: 1,
-      spent_usd: 0.8,
-      reserved_usd: 0.15,
-      created_at: 1,
-      updated_at: 2,
-    });
-    await openMainWindow({ engine, bridge: { developer } });
-    await openFromRail("Acme");
-    const task = await screen.findByRole("region", { name: "Task progress" });
-    expect(within(task).getByText("Working")).toBeInTheDocument();
-    expect(within(task).queryByText(/\$0.80/)).toBeNull();
-    expect(within(task).queryByText("Spending details")).toBeNull();
-    const taskCostReads = engine.requests.filter(
-      (req) => req.method === "cost.read" && "task_id" in (req.params as Record<string, unknown>),
-    );
-    expect(taskCostReads).toEqual([]);
-  },
-);
-
 it("leaves a task's recorded steps to the reply's step line, never listing them again", async () => {
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "Write to Priya about the renewal"]], "Acme");

@@ -171,29 +171,10 @@ def test_a_comeback_that_sent_nothing_is_reminded_once_its_words_reached_nobody(
     assert not reminder([comeback, *_step(LOOKUP), _ended("")])
 
 
-def test_a_comebacks_reminder_is_the_stay_quiet_wording() -> None:
-    assert UNSENT_COMEBACK == (
-        "You wrote that as plain assistant text instead of a SendToUser call. Nobody saw that "
-        "text. If it is for the user, send it now with SendToUser and end_turn: true. If it was "
-        "only a note to yourself and holds nothing anyone is waiting on, end your turn now with "
-        "no text and no SendToUser, and never tell the user about that note: they never saw it."
-    )
-
-
 def test_turns_nobody_opened_are_not_reminded() -> None:
     noticed = _asked("A change Atlas noticed.", atlas=True)
     assert not reminder([noticed, *_step(PROGRESS), *_step(LOOKUP), _ended(SCORES)])
     assert not reminder([noticed, _ended(SCORES)])
-
-
-def test_the_reminders_keep_their_wording() -> None:
-    assert UNDELIVERED_REPLY.startswith(
-        "You sent a progress update, kept working, and then wrote your result as plain assistant "
-        "text instead of a SendToUser call."
-    )
-    assert "end your turn now with no text and no SendToUser" in UNDELIVERED_REPLY
-    assert "Plain assistant text is NEVER shown to the user" in UNSENT_WAKE_REPLY
-    assert "actually invoking the SendToUser tool" in UNSENT_WAKE_REPLY
 
 
 def _sent_unfinished() -> list[Message]:

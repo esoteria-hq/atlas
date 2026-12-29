@@ -98,8 +98,7 @@ class _OwnFiles:
         return {}
 
 
-@pytest.mark.parametrize("toolset", sorted(TOOLSETS))
-def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> None:
+def test_off_a_mac_the_capability_line_each_turn_says_no_mac() -> None:
     files_computer.engine_reads_on("linux")
     with closing(connect()) as database:
         devices_on_the_line = Devices(database)
@@ -113,9 +112,22 @@ def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> No
         context = ToolContext(
             "no-mac", MemoryStore(), database, services=ServiceContext(devices=devices_on_the_line)
         )
-        lines = [capability_line(tools_in(toolset)), capability_line(tools_in(toolset), context)]
+        hits = {
+            toolset: found
+            for toolset in sorted(TOOLSETS)
+            if (
+                found := [
+                    hit
+                    for line in (
+                        capability_line(tools_in(toolset)),
+                        capability_line(tools_in(toolset), context),
+                    )
+                    for hit in _said(line)
+                ]
+            )
+        }
 
-    assert [hit for line in lines for hit in _said(line)] == []
+    assert hits == {}
 
 
 def _reaches_off_a_mac(name: str) -> bool:
@@ -125,19 +137,20 @@ def _reaches_off_a_mac(name: str) -> bool:
     )
 
 
-@pytest.mark.parametrize("toolset", sorted(TOOLSETS))
-def test_off_a_mac_no_tool_a_run_can_reach_says_the_users_computer_is_a_mac(toolset: str) -> None:
+def test_off_a_mac_no_tool_a_run_can_reach_says_the_users_computer_is_a_mac() -> None:
     files_computer.engine_reads_on("linux")
-    offered = [
-        tool
-        for users_own in (True, False)
-        for tool in definitions(toolset, users_own=users_own)
-        if _reaches_off_a_mac(tool["name"])
-    ]
+    seen: dict[str, list[str]] = {}
+    for toolset in sorted(TOOLSETS):
+        for users_own in (True, False):
+            for tool in definitions(toolset, users_own=users_own):
+                if (
+                    _reaches_off_a_mac(tool["name"])
+                    and tool["name"] not in seen
+                    and (hits := _said(json.dumps(tool)))
+                ):
+                    seen[tool["name"]] = hits
 
-    said = {tool["name"]: _said(json.dumps(tool)) for tool in offered}
-
-    assert {name: hits for name, hits in said.items() if hits} == {}
+    assert seen == {}
 
 
 @pytest.mark.parametrize(("platform", "computer"), [(None, "Mac"), ("linux", "computer")])

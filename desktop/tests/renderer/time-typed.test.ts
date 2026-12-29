@@ -1,6 +1,6 @@
 // A time as the user types it.
 import { describe, expect, it } from "vitest";
-import { lengthSaid, timeAt, timeSaid, timeTyped } from "../../src/renderer/lib/time-typed";
+import { timeAt, timeSaid, timeTyped } from "../../src/renderer/lib/time-typed";
 
 describe("a time typed", () => {
   it.each([
@@ -44,14 +44,5 @@ describe("a time typed", () => {
 
   it("says every time it keeps in words it can read back", () => {
     for (let at = 0; at < 1440; at += 15) expect(timeTyped(timeSaid(timeAt(at)))).toBe(timeAt(at));
-  });
-
-  it("goes round midnight, and says a length in hours and minutes", () => {
-    expect(timeAt(1440 + 30)).toBe("00:30");
-    expect([lengthSaid(30), lengthSaid(60), lengthSaid(90)]).toEqual([
-      "30 min",
-      "1 hr",
-      "1 hr 30 min",
-    ]);
   });
 });

@@ -4,8 +4,7 @@ that one."""
 import asyncio
 import json
 from contextlib import closing
-from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
 
 import pytest
 from fastapi import WebSocket
@@ -22,10 +21,8 @@ from atlas.devices.devices import (
     LineLost,
     NotAnswered,
     PressWindow,
-    Refused,
 )
 from atlas.store.db import connect
-from atlas.tools import mac_apps
 
 pytestmark = pytest.mark.anyio
 
@@ -348,40 +345,37 @@ async def test_a_press_holds_the_very_line_it_was_made_on() -> None:
         assert told[1:] == [("at-work", PRESS_REPLACED)]
 
 
-@pytest.mark.parametrize("named", [True, False])
-async def test_a_window_that_changed_hands_is_refused_as_the_ask_goes_out(
-    monkeypatch: pytest.MonkeyPatch, named: bool
+@pytest.mark.parametrize(
+    ("next_device", "next_signed_in", "expected_why"),
+    [
+        (None, None, PRESS_REPLACED),
+        ("missing", None, LINE_CHANGED),
+        ("linux-box", None, LINE_CHANGED),
+        ("work", None, LINE_CHANGED),
+        ("home", "other-account", LINE_CHANGED),
+    ],
+)
+async def test_rebinding_same_task_when_guard_rejects_notifies_previous_press_window(
+    next_device: str | None, next_signed_in: str | None, expected_why: str
 ) -> None:
-    device = SimpleNamespace(connectors={"mac_apps"})
-    identity = (7, 8, "org.example.paper", "Paper", "List")
+    told: list[tuple[str, str]] = []
+    other_told: list[tuple[str, str]] = []
+    with closing(connect()) as database:
+        devices = Devices(database)
+        _two_macs(devices, _Line(), _Line())
+        devices.attach("linux-box", name="Linux", platform="linux", connectors=[], line=_Line())
+        _bind(devices, "resumed", "home", told)
+        _bind(devices, "at-work", "work", other_told)
 
-    def compose_window(_task: str) -> tuple[int, int, str, str, str]:
-        return identity
+        devices.bind_press(
+            "resumed",
+            device_id=next_device,
+            signed_in_as=next_signed_in,
+            blocked_apps=("vault",),
+            window=PressWindow(None, lambda g, _t, w: told.append((g, w))),
+        )
 
-    def desktop(_context: object) -> object:
-        return device
-
-    def still_allowed(_context: object, _pid: int) -> bool:
-        return True
-
-    holder = SimpleNamespace(compose_window=compose_window)
-    context: Any = SimpleNamespace(
-        run_state=SimpleNamespace(task=SimpleNamespace(id="press")),
-        services=SimpleNamespace(devices=holder),
-    )
-    monkeypatch.setattr(mac_apps.compose_control, "desktop", desktop)
-    monkeypatch.setattr(mac_apps, "still_allowed", still_allowed)
-    params: JsonObject = {"pid": 7, "window": 8, "expected_bundle_id": "org.example.paper"}
-    if named:
-        params["front_only"] = True
-    dispatch = mac_apps._before_dispatch(  # pyright: ignore[reportPrivateUsage] - the rule itself is what is tested
-        context, cast(Any, device), "ReadComputerAppState", params
-    )
-    dispatch()
-    identity = (7, 9, "org.example.paper", "Paper", "List")
-    if named:
-        with pytest.raises(Refused) as refused:
-            dispatch()
-        assert refused.value.code == "access_revoked"
-    else:
-        dispatch()
+        assert devices.compose_device("resumed") is None
+        assert told == [("resumed", expected_why)]
+        assert devices.compose_device("at-work") is not None
+        assert other_told == []

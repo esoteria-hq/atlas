@@ -214,7 +214,8 @@ async def keep_ready(
     warmed: set[str],
 ) -> None:
     """Keep the default local embedding model downloaded on self-hosted machines and pre-warm the
-    skill vector cache once any embedding model is active, respecting explicit `"off"`."""
+    skill vector cache once any embedding model is active, and again when a turn left skills to
+    embed, respecting explicit `"off"`."""
     explicit = config_embeddings.explicit_embedding_model()
     if explicit == OFF:
         return
@@ -231,7 +232,7 @@ async def keep_ready(
         if local_embeddings.on_disk(target) is None and downloads.state(target) == "missing":
             downloads.start(target)
     active = config_embeddings.active_embedding_model()
-    if active is not None and active.id not in warmed:
+    if active is not None and (active.id not in warmed or skill_retrieval.left_to_warm(active)):
         await skill_retrieval.warm_skill_cache(database)
         warmed.add(active.id)
 

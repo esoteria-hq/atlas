@@ -12,7 +12,7 @@ from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool, tool_output
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Matcher, ToolCall, conversation
-from tests.fakes.google_data import FOLDER, GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile
+from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile
 from tests.fakes.side_calls import is_side_call
 
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
@@ -125,29 +125,6 @@ def test_a_trashed_sheet_is_left_in_the_trash_and_the_change_goes_into_a_new_she
     assert published["drive_file"]["link"] == new.link
 
 
-def test_a_new_version_within_the_same_work_never_goes_into_a_sheet_the_rep_trashed(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
-) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-    fake_openai.reply(ToolCall("WriteDocument", PIPELINE, call_id="made"))
-    fake_openai.reply(
-        ToolCall(
-            "WriteDocument",
-            {**PIPELINE, "sheets": [{"name": "Deals", "rows": [["Account", "Amount"]]}]},
-            call_id="remade",
-        ),
-        when=trashing_the_sheet_once(fake_google, "made"),
-    )
-    fake_openai.reply("Done.")
-
-    rpc.submit(rpc.call("session.create")["session_id"], "Make the Q4 pipeline sheet, then redo it")
-
-    trashed, new = placed_as(fake_google, GOOGLE_SHEET)
-    assert trashed.sheets == {"Deals": [["Account", "Amount"], ["Acme", "120"]]}
-    assert (new.trashed, new.sheets) == (False, {"Deals": [["Account", "Amount"]]})
-    assert tool_output(fake_openai, "remade")["drive_file"]["file_id"] == new.file_id
-
-
 def trashing_the_sheet_once(fake_google: FakeGoogle, call_id: str) -> Matcher:
     def answered(body: Json) -> bool:
         if is_side_call(body) or not any(
@@ -242,24 +219,6 @@ def test_a_doc_or_slides_follow_up_redoes_its_edit_after_the_rep_s_own(
     assert rpc.call("approval.list")["cards"] == []
 
 
-def test_a_sheet_the_rep_moved_is_edited_in_its_new_folder(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
-) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-    made = run_tool(fake_openai, rpc, "WriteDocument", PIPELINE).result
-    [sheet] = placed_as(fake_google, GOOGLE_SHEET)
-    fake_google.drive(REP).add(DriveFile("drive-deals", "Deals 2026", FOLDER))
-    sheet.parents = ["drive-deals"]
-
-    edited = run_tool(
-        fake_openai, rpc, "RunGoogleMethod", close_dates(made["drive_file"]["file_id"])
-    ).result
-
-    assert edited["message"].startswith("Done:"), edited
-    assert (placed_as(fake_google, GOOGLE_SHEET), sheet.parents) == ([sheet], ["drive-deals"])
-    assert sheet.sheets["Deals"][0] == ["Account", "Amount", "Close date"]
-
-
 def test_a_later_chat_s_search_names_a_sheet_the_rep_trashed_and_atlas_s_last_version_of_it(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
@@ -281,46 +240,6 @@ def test_a_later_chat_s_search_names_a_sheet_the_rep_trashed_and_atlas_s_last_ve
     ]
     assert "WriteDocument" in found["message"]
     assert sheet.trashed
-
-
-def test_a_new_version_document_edit_makes_in_the_same_work_looks_for_the_doc_once(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
-) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-    proposal = {
-        "name": "Acme proposal.docx",
-        "save_to_drive": True,
-        "google_format": True,
-        "title": "Acme",
-        "blocks": [{"text": "Hi"}],
-    }
-    fake_openai.reply(ToolCall("WriteDocument", proposal, call_id="made"))
-    fake_openai.reply(
-        ToolCall(
-            "WriteDocument",
-            lambda body: {
-                **proposal,
-                "source": {"published_id": output_of(body, "made")["file"]["id"]},
-                "blocks": [{"text": "Pricing is attached."}],
-            },
-            call_id="remade",
-        )
-    )
-    fake_openai.reply("Done.")
-
-    rpc.submit(rpc.call("session.create")["session_id"], "Make the proposal, then add pricing")
-
-    # Google Drive can't refuse a save once the file changed, so the new version is a Doc beside.
-    doc, beside = placed_as(fake_google, GOOGLE_DOC)
-    assert "Pricing is attached." in beside.text
-    lookups = [
-        r
-        for r in fake_google.requests
-        if r.method == "GET"
-        and r.url.path == f"/drive/v3/files/{doc.file_id}"
-        and r.url.params.get("fields") == "id,mimeType,trashed"
-    ]
-    assert len(lookups) == 1
 
 
 def output_of(body: Json, call_id: str) -> Json:

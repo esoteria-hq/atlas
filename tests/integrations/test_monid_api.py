@@ -79,6 +79,11 @@ def test_run_paid_requires_bounded_max_cost_and_allows_readonly_providers() -> N
         ("vapi", "/calls/create", 1.0),
         ("twilio", "/messages/send", 0.1),
         ("someprovider", "/resources/delete", 0.1),
+        ("someprovider", "/resources/delete_user", 0.1),
+        ("someprovider", "/v1/send_message", 0.1),
+        ("someprovider", "/v1/send-email", 0.1),
+        ("someprovider", "/v1/api_keys", 0.1),
+        ("someprovider", "/v1/browser_sessions/list", 0.1),
         ("monid", "/wallet/topup/sessions", 5.0),
     ],
 )

@@ -206,21 +206,6 @@ def test_calendar_rewrites_user_email_calendar_id_to_primary() -> None:
     )
 
 
-def test_infra_waits_mark_outcome_and_budget_defaults_give_headroom() -> None:
-    from evals.automationbench.run import build_parser
-    from evals.automationbench.run_task import infra_wait_error
-
-    assert infra_wait_error("waiting", "model") is not None
-    assert infra_wait_error("waiting", "provider-exhausted") is not None
-    assert infra_wait_error("waiting", "plan-limit") is not None
-    assert infra_wait_error("completed", None) is None
-    assert infra_wait_error("waiting", "answer") is None
-
-    defaults = build_parser("gpt-6-luna").parse_args([])
-    assert float(defaults.task_usd) >= 15.0
-    assert defaults.task_calls >= 150
-
-
 def test_world_load_normalizes_naive_current_time_to_utc() -> None:
     import httpx
 

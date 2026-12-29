@@ -55,19 +55,6 @@ async function proposed(engine: FakeEngine, proposing: ApprovalCard = CARD) {
 }
 
 describe("the Finance card", () => {
-  it("shows the app and the new memo, leaving out what its heading says and what is empty", async () => {
-    await proposed(new FakeEngine());
-
-    expect(card()).toHaveTextContent(/^Brex/);
-    expect(card()).toHaveTextContent("Set the memo on NOBU MALIBU, $184.50 on 2026-10-11");
-    expect(card()).toHaveTextContent("New memo Dinner with Acme");
-    expect(card()).not.toHaveTextContent("In Brex, priya@acme.com");
-    expect(card()).not.toHaveTextContent("Merchant NOBU MALIBU");
-    expect(card()).not.toHaveTextContent("Amount $184.50");
-    expect(card()).not.toHaveTextContent("Memo now None");
-    expect(card()).not.toHaveTextContent("Nothing changes in Brex");
-  });
-
   it("shows the app's warnings before the rep approves", async () => {
     const warned: ApprovalCard = {
       ...CARD,

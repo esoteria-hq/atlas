@@ -53,6 +53,12 @@ _EXACT_PHRASE_BOOST = 0.015
 _LEXICAL_RANK_DEPTH = 30
 _BM25_K1 = 1.2
 _BM25_B = 0.75
+# A turn embeds at most this many skills itself, one batch of the local model. With more to embed,
+# as after an install, it ranks them by their words and leaves them to `warm_skill_cache`.
+_EMBEDS_PER_TURN = 16
+# How many skills `warm_skill_cache` embeds between saves. A cloud model takes one request each.
+_LOCAL_BATCH = 16
+_CLOUD_BATCH = 256
 _NAME_FIELD_WEIGHT = 3.5
 _DESC_FIELD_WEIGHT = 1.0
 _STOPWORDS = frozenset(
@@ -221,6 +227,8 @@ _NON_CJK_WORD_RE = re.compile(rf"[^\W_{_CJK_CLASS}]+")
 
 type _VectorMap = dict[str, tuple[str, np.ndarray[Any, Any]]]
 type _PoolKey = tuple[tuple[str, str], ...]
+# A skill's name, content hash and the text to embed.
+type _SkillText = tuple[str, str, str]
 
 
 @dataclass(frozen=True)
@@ -239,6 +247,8 @@ _matrix_cache: OrderedDict[
     tuple[str, str, int, int, int, _PoolKey], tuple[list[int], np.ndarray[Any, Any]]
 ] = OrderedDict()
 _bm25_cache: OrderedDict[_PoolKey, _Bm25Index] = OrderedDict()
+# What turns left to `warm_skill_cache`, by embedding model id.
+_left_to_warm: dict[str, set[_SkillText]] = defaultdict(set)
 
 
 @lru_cache(maxsize=4096)
@@ -293,61 +303,67 @@ def _put_lru[K, V](cache: OrderedDict[K, V], key: K, value: V) -> None:
         cache.popitem(last=False)
 
 
-async def _skill_matrix(
-    connection: sqlite3.Connection,
-    model: EmbeddingModel,
-    pool: list[dict[str, Any]],
-) -> tuple[list[int], np.ndarray[Any, Any]]:
+def _skill_texts(pool: list[dict[str, Any]]) -> list[_SkillText]:
+    texts: list[_SkillText] = []
+    for skill in pool:
+        name = str(skill.get("name", ""))
+        text, digest = _skill_digest(name, str(skill.get("description", "")))
+        texts.append((name, digest, text))
+    return texts
+
+
+def _saved_vectors(
+    connection: sqlite3.Connection, model: EmbeddingModel, texts: Collection[_SkillText]
+) -> tuple[_VectorMap, list[_SkillText]]:
+    """The vectors saved for `model`, and which of `texts` have none that is current."""
     db_key, data_version, total_changes = _db_state(connection)
-    items = [
-        (name, *_skill_digest(name, str(skill.get("description", ""))))
-        for skill in pool
-        for name in (str(skill.get("name", "")),)
-    ]
-    pool_key: _PoolKey = tuple((name, digest) for name, _, digest in items)
+    vec_key = (db_key, model.id, model.dimensions)
+
+    def missing(vectors: _VectorMap) -> list[_SkillText]:
+        return [
+            each for each in texts if (hit := vectors.get(each[0])) is None or hit[0] != each[1]
+        ]
+
+    cached = _db_vectors.get(vec_key)
+    if cached is not None and cached[:2] == (data_version, total_changes):
+        vectors = cached[2]
+        if not missing(vectors):
+            return vectors, []
+    vectors = _decode_db_vectors(connection, model)
+    _put_lru(_db_vectors, vec_key, (data_version, total_changes, vectors))
+    return vectors, missing(vectors)
+
+
+async def _embed_skills(
+    connection: sqlite3.Connection, model: EmbeddingModel, texts: list[_SkillText]
+) -> None:
+    """Embed `texts` and save each batch as it lands, so stopping part way keeps what is done."""
+    size = _LOCAL_BATCH if isinstance(model, LocalEmbeddingModel) else _CLOUD_BATCH
+    for start in range(0, len(texts), size):
+        batch = texts[start : start + size]
+        embedded = await _embed(model, [text for _, _, text in batch], is_query=False)
+        rows = [
+            (name, digest, vector.astype(np.float32, copy=False).tobytes())
+            for (name, digest, _), vector in zip(batch, embedded, strict=True)
+        ]
+        skill_embeddings.save_vectors(connection, model.id, rows)
+
+
+def _skill_matrix(
+    connection: sqlite3.Connection, model: EmbeddingModel, texts: list[_SkillText]
+) -> tuple[list[int], np.ndarray[Any, Any]]:
+    """The rows of `texts` that have a vector, and those vectors stacked in the same order."""
+    db_key, data_version, total_changes = _db_state(connection)
+    pool_key: _PoolKey = tuple((name, digest) for name, digest, _ in texts)
     mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, pool_key)
     if mat_key in _matrix_cache:
         _matrix_cache.move_to_end(mat_key)
         return _matrix_cache[mat_key]
-
-    vec_key = (db_key, model.id, model.dimensions)
-    cached_entry = _db_vectors.get(vec_key)
-    cached_map = (
-        cached_entry[2]
-        if cached_entry is not None
-        and cached_entry[0] == data_version
-        and cached_entry[1] == total_changes
-        else None
-    )
-    if cached_map is None or any(
-        (hit := cached_map.get(name)) is None or hit[0] != digest for name, _, digest in items
-    ):
-        cached_map = _decode_db_vectors(connection, model)
-        _put_lru(_db_vectors, vec_key, (data_version, total_changes, cached_map))
-
-    missing: list[tuple[str, str, str]] = []
-    for name, text, digest in items:
-        hit = cached_map.get(name)
-        if hit is None or hit[0] != digest:
-            missing.append((name, digest, text))
-
-    if missing:
-        embedded = await _embed(model, [text for _, _, text in missing], is_query=False)
-        to_save: list[tuple[str, str, bytes]] = []
-        for idx, (name, digest, _) in enumerate(missing):
-            vec = embedded[idx].astype(np.float32, copy=False)
-            if vec.size == model.dimensions:
-                cached_map[name] = (digest, vec)
-            to_save.append((name, digest, vec.tobytes()))
-        skill_embeddings.save_vectors(connection, model.id, to_save)
-        _, data_version, total_changes = _db_state(connection)
-        _put_lru(_db_vectors, vec_key, (data_version, total_changes, cached_map))
-        mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, pool_key)
-
+    vectors, _ = _saved_vectors(connection, model, texts)
     indices: list[int] = []
     rows: list[np.ndarray[Any, Any]] = []
-    for idx, (name, _, digest) in enumerate(items):
-        hit = cached_map.get(name)
+    for idx, (name, digest, _) in enumerate(texts):
+        hit = vectors.get(name)
         if hit is not None and hit[0] == digest:
             indices.append(idx)
             rows.append(hit[1])
@@ -358,6 +374,28 @@ async def _skill_matrix(
     )
     _put_lru(_matrix_cache, mat_key, (indices, mat))
     return indices, mat
+
+
+async def _dense_scores(
+    connection: sqlite3.Connection, model: EmbeddingModel, texts: list[_SkillText], query: str
+) -> np.ndarray[Any, Any]:
+    """How close `query` is to each of `texts`, NaN for one that has no vector yet."""
+    _, missing = _saved_vectors(connection, model, texts)
+    scores = np.full(len(texts), np.nan, dtype=np.float32)
+    if len(missing) > _EMBEDS_PER_TURN:
+        _left_to_warm[model.id].update(missing)
+        if len(missing) == len(texts):
+            return scores
+        missing = []
+    _, query_batch = await asyncio.gather(
+        _embed_skills(connection, model, missing),
+        _embed(model, [query], is_query=True),
+    )
+    indices, mat = _skill_matrix(connection, model, texts)
+    query_vec = query_batch[0]
+    if indices and query_vec.shape == (mat.shape[1],):
+        scores[indices] = mat @ query_vec
+    return scores
 
 
 def _is_trivial_message(query: str) -> bool:
@@ -493,8 +531,7 @@ def _lexical_scores(
 
 @dataclass(frozen=True)
 class _HybridRankInput:
-    mat: np.ndarray[Any, Any]
-    query_vec: np.ndarray[Any, Any]
+    dense_scores: np.ndarray[Any, Any]
     index: _Bm25Index
     query: str
 
@@ -506,12 +543,18 @@ def _rrf_candidates(
     max_idf: float,
     floor: float,
     top_k: int,
-) -> tuple[set[int], dict[int, int], dict[int, int], int]:
+) -> tuple[set[int], dict[int, float], dict[int, int], int]:
     bm25, matched, exact_hits = lexical
+    has_vector = ~np.isnan(dense_scores)
     dense_hits = np.flatnonzero(dense_scores >= floor)
     dense_depth = max(top_k * 6, 90)
     dense_order = dense_hits[np.argsort(-dense_scores[dense_hits])]
-    dense_rank = {int(row_idx): rank + 1 for rank, row_idx in enumerate(dense_order[:dense_depth])}
+    # With vectors for only some skills, the best of those ranks where it would likely stand among
+    # them all, or the skills embedded first would crowd out the rest.
+    spread = len(dense_scores) / max(int(has_vector.sum()), 1)
+    dense_rank = {
+        int(row_idx): (rank + 1) * spread for rank, row_idx in enumerate(dense_order[:dense_depth])
+    }
 
     # Scale BM25 cutoffs by unique-term IDF so behavior stays stable from N=2 to N=5000.
     lex_hits = np.flatnonzero(bm25 >= 0.58 * max_idf)
@@ -523,15 +566,20 @@ def _rrf_candidates(
     rescue_floor = max(0.15, floor * 0.60)
     lex_rescue_min = 1.15 * max_idf
     candidates = set(dense_rank)
-    for row_idx in lex_rank:
-        if float(dense_scores[row_idx]) >= rescue_floor and (
+    for row_idx, rank in lex_rank.items():
+        if not has_vector[row_idx]:
+            candidates.add(row_idx)
+            dense_rank[row_idx] = rank
+        elif float(dense_scores[row_idx]) >= rescue_floor and (
             row_idx in exact_hits
             or float(bm25[row_idx]) >= lex_rescue_min
             or int(matched[row_idx]) >= 2
         ):
             candidates.add(row_idx)
     candidates.update(
-        row_idx for row_idx in exact_hits if float(dense_scores[row_idx]) >= rescue_floor
+        row_idx
+        for row_idx in exact_hits
+        if not has_vector[row_idx] or float(dense_scores[row_idx]) >= rescue_floor
     )
     return candidates, dense_rank, lex_rank, dense_depth
 
@@ -542,11 +590,7 @@ def _hybrid_top_indices(
     floor: float,
     top_k: int,
 ) -> list[int]:
-    mat = rank_input.mat
-    query_vec = rank_input.query_vec
-    if mat.shape[0] == 0 or query_vec.ndim != 1 or query_vec.shape[0] != mat.shape[1]:
-        return []
-    dense_scores = mat @ query_vec
+    dense_scores = rank_input.dense_scores
     lexical = _lexical_scores(rank_input.index, rank_input.query)
     exact_hits = lexical[2]
     candidates, dense_rank, lex_rank, dense_depth = _rrf_candidates(
@@ -562,7 +606,7 @@ def _hybrid_top_indices(
     fallback_dense = 0.25 / (_RRF_K + dense_depth + 1)
     fused: list[tuple[float, float, int]] = []
     for row_idx in candidates:
-        dense_val = float(dense_scores[row_idx])
+        dense_val = float(np.nan_to_num(dense_scores[row_idx]))
         score = max(0.0, dense_val) * _DENSE_COSINE_WEIGHT
         score += 1.0 / (_RRF_K + dense_rank[row_idx]) if row_idx in dense_rank else fallback_dense
         if row_idx in lex_rank:
@@ -599,25 +643,19 @@ async def relevant_skills_for_skills(
     if not pool:
         return ""
     try:
-        (indices, mat), query_batch = await asyncio.gather(
-            _skill_matrix(connection, model, pool),
-            _embed(model, [cleaned], is_query=True),
-        )
-        query_vec = query_batch[0]
+        dense_scores = await _dense_scores(connection, model, _skill_texts(pool), cleaned)
     except Exception as error:  # noqa: BLE001 - never break a chat turn on embedding failure
         logger.warning("Skill embedding retrieval fell back to empty: %s", error)
         return ""
 
-    aligned = [pool[idx] for idx in indices]
-    index = _bm25_index(aligned)
     top_rows = _hybrid_top_indices(
-        _HybridRankInput(mat=mat, query_vec=query_vec, index=index, query=cleaned),
+        _HybridRankInput(dense_scores=dense_scores, index=_bm25_index(pool), query=cleaned),
         floor=model.floor,
         top_k=top_k,
     )
     if not top_rows:
         return ""
-    chosen = [aligned[row_idx] for row_idx in top_rows]
+    chosen = [pool[row_idx] for row_idx in top_rows]
     return "\n".join(
         [
             RELEVANT_SKILLS_OPEN,
@@ -655,8 +693,8 @@ async def relevant_skills_note(
 
 
 async def warm_skill_cache(connection: sqlite3.Connection) -> int:
-    """Pre-embed non-core available skills into `skill_embeddings` for the active model so the
-    first user message hits warm vectors (~5 ms instead of ~2 s). Returns skills embedded."""
+    """Embed every available non-core skill, and those turns left to it, that has no current vector
+    for the active model, so a turn finds them ready. Returns how many skills it looked at."""
     model = config_embeddings.active_embedding_model()
     if model is None:
         return 0
@@ -669,14 +707,18 @@ async def warm_skill_cache(connection: sqlite3.Connection) -> int:
         for skill in skills
         if not skill.get("subagent_only") and str(skill.get("name", "")) not in excluded
     ]
-    if not pool:
-        return 0
+    texts = list(dict.fromkeys([*_skill_texts(pool), *_left_to_warm.pop(model.id, ())]))
     try:
-        await _skill_matrix(connection, model, pool)
+        await _embed_skills(connection, model, _saved_vectors(connection, model, texts)[1])
     except Exception as error:  # noqa: BLE001 - best-effort startup warm-up
         logger.warning("Skill embedding warm-up skipped: %s", error)
         return 0
-    return len(pool)
+    return len(texts)
+
+
+def left_to_warm(model: EmbeddingModel) -> bool:
+    """Whether a turn found more skills to embed than it embeds itself."""
+    return bool(_left_to_warm.get(model.id))
 
 
 def register() -> None:

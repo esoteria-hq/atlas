@@ -27,6 +27,7 @@ from atlas.tools import attachment_claims
 from atlas.tools import code_checkpoints as code_checkpoints  # for the harness
 from atlas.tools import code_worktree_tasks as code_worktree_tasks  # for the harness
 from atlas.tools import compose_control as compose_control
+from atlas.tools import untrusted as untrusted  # for the harness
 from atlas.tools import web_extract as web_extract  # for the harness
 from atlas.tools.action_decision.decision import Held, RunsNow, WaitsOnCard
 from atlas.tools.action_decision.scope import within_scope as within_scope
@@ -205,7 +206,6 @@ from atlas.tools.typed_tools import schema_from_model as schema_from_model
 from atlas.tools.typed_tools import typed_handler as typed_handler
 
 logger = logging.getLogger(__name__)
-
 
 type ServedTools = Callable[[sqlite3.Connection, Collection[str]], frozenset[str]]
 _served: ServedTools | None = None

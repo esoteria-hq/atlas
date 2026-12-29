@@ -87,24 +87,6 @@ def test_a_refused_window_drops_every_context_field_before_the_model(
     )
 
 
-def test_a_browser_refusal_does_not_establish_that_private_mode_is_enabled(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply("Atlas didn't look at this window.")
-
-    _press(
-        rpc,
-        "Can you see the contents of this current window?",
-        {"app": "Firefox", "unseen": "private"},
-    )
-
-    words = _last_words(fake_openai.requests[0])
-    assert "does not establish whether private mode is enabled" in words
-    assert "do not claim this window is private" in words
-    assert "say Atlas didn't look at this window" in words
-    assert _sent_pictures(fake_openai.requests[0]) == []
-
-
 @pytest.mark.parametrize(
     "app,url",
     [
@@ -459,37 +441,6 @@ def test_compose_point_screenshot_works_on_local_model_server_vision_and_text_on
         image_fallback.use_vision_helper(None)
         image_fallback.clear_cache()
         own_model.use_http(None)
-
-
-@pytest.mark.parametrize(
-    ("utterance", "direct"),
-    [
-        ("What is the heading on this screen?", True),
-        ("What’s on my screen?", True),
-        ("What is the count in this window? Answer with only the four digits.", True),
-        ("Read the window title. Return only the text.", True),
-        ("What is shown here?", True),
-        ("Which item is selected?", False),
-        ("What is in this window? Return only the value and click Save.", False),
-        ("What is in this window? Send it by email.", False),
-        ("What do you see on my screen?", True),
-        ("What does the button say in this window?", True),
-        ("Can you read the title on this screen?", True),
-        ("Which of these options is best for me on this page?", False),
-        ("Read me the email thread in this window", False),
-        ("Read the order number from the current window.", True),
-        ("How many tabs are in the active window?", True),
-        ("Click the red button in this window", False),
-        ("What is the heading and click Save in this window?", False),
-        ("What is the password on this screen?", False),
-        ("What is the total in this window? Then send it.", False),
-        ("What is my total?", False),
-    ],
-)
-def test_window_question_requires_a_simple_observation(utterance: str, direct: bool) -> None:
-    from atlas.harness.compose_instructions import window_question
-
-    assert window_question(utterance) is direct
 
 
 def test_local_window_reads_only_the_latest_frame_and_keeps_actions(

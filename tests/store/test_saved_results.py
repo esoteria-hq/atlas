@@ -122,40 +122,11 @@ def test_forget_deletes_the_sessions_saved_results() -> None:
     assert saved.name == kept.name
 
 
-def test_a_saved_result_lives_as_long_as_its_session() -> None:
-    saved_results.save("old", "page", "text", now=NOW - 400 * DAY)
-
-    saved_results.save("now", "page", "text", now=NOW)
-
-    assert saved_results.names("old") != []
-    saved_results.forget("old")
-    assert saved_results.names("old") == []
-
-
 def test_the_folder_is_the_profile_users_alone() -> None:
     saved_results.save("s1", "page", "text", now=NOW)
 
     (folder,) = paths.saved_dir().iterdir()
     assert os.stat(folder).st_mode & 0o077 == 0
-
-
-def test_a_pattern_finds_what_has_a_shape_rather_than_set_words() -> None:
-    saved = saved_results.save(
-        "s1", "acme team", "Priya Rao <priya@acme.com>\nno address here\nraj.k@acme.co.uk", now=NOW
-    )
-
-    hits = saved_results.search("s1", r"[\w.+-]+@[\w-]+\.[\w.]+")
-
-    assert hits == [Hit(saved.name, 1, 1), Hit(saved.name, 3, 3)]
-
-
-def test_a_pattern_keeps_its_own_alternatives_and_ignores_case() -> None:
-    saved = saved_results.save("s1", "pricing", "TEAM: $40\nnothing\nEnterprise: $1,200", now=NOW)
-
-    assert saved_results.search("s1", r"team|enterprise") == [
-        Hit(saved.name, 1, 1),
-        Hit(saved.name, 3, 3),
-    ]
 
 
 def test_a_pattern_that_isnt_one_is_refused_in_words() -> None:

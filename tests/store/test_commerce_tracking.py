@@ -9,7 +9,6 @@ import pytest
 from atlas.store import commerce_tracking
 from atlas.store.commerce_tracking import (
     DeliveryInput,
-    NoSuchWatch,
     SpendEventInput,
     WatchInput,
     WatchObservation,
@@ -241,26 +240,33 @@ def test_buy_then_watch_enforces_ceiling_seller_lock_and_expiry(
         commerce_tracking.toggle_watch(database, expiring.id, active=True, now=NOW + 1001)
 
 
-def test_watch_toggle_and_delete_and_missing_watch_errors(
+def test_toggle_watch_persists_expired_status_when_resuming_past_expiry(
     database: sqlite3.Connection,
 ) -> None:
     watch = commerce_tracking.create_watch(
         database,
         WatchInput(
-            kind="restock",
-            title="Breville Bottomless Portafilter",
-            merchant="Breville",
-            product_url="https://www.breville.com/us/en/parts-accessories/portafilter",
+            kind="buy_then",
+            title="Fellow Ode Gen 2",
+            merchant="Fellow",
+            product_url="https://fellowproducts.com/products/ode-gen-2",
+            ceiling_price_minor=34500,
+            expires_at=NOW + 100,
         ),
         now=NOW,
     )
     paused = commerce_tracking.toggle_watch(database, watch.id, active=False, now=NOW + 10)
     assert paused.status == "paused"
-    assert commerce_tracking.delete_watch(database, watch.id) == watch.id
-    with pytest.raises(NoSuchWatch):
-        commerce_tracking.toggle_watch(database, watch.id, active=True, now=NOW + 20)
-    with pytest.raises(NoSuchWatch):
-        commerce_tracking.delete_watch(database, watch.id)
+
+    with pytest.raises(ValueError, match="expired"):
+        commerce_tracking.toggle_watch(database, watch.id, active=True, now=NOW + 200)
+
+    stored = [
+        w for w in commerce_tracking.list_state(database, now=NOW + 200).watches if w.id == watch.id
+    ]
+    assert len(stored) == 1
+    assert stored[0].status == "expired"
+    assert stored[0].updated_at == NOW + 200
 
 
 def test_spend_log_tracks_orders_and_sums_only_verified_savings_per_month(

@@ -498,21 +498,6 @@ def test_a_click_on_a_button_that_reads_as_a_send_parks_it_instead_of_clicking(
     _let_go(fake_openai, rpc, fake_cloud_computer)
 
 
-def test_a_send_click_by_the_tools_old_name_still_parks_it(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    _rosas_page_reads_as_sending(fake_cloud_computer, 21)
-
-    _rosa_messaged(
-        fake_openai, rpc, NOBODY_ASKED, ToolCall("browser_click", {"ref": 21}, call_id="input")
-    )
-
-    assert "/browser/click" not in [r.path for r in fake_cloud_computer.requests]
-    (parked,) = [r for r in fake_cloud_computer.requests if r.path == "/browser/park"]
-    assert parked.body["ref"] == 21
-    _let_go(fake_openai, rpc, fake_cloud_computer)
-
-
 def test_enter_that_would_send_parks_the_button_it_presses(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:

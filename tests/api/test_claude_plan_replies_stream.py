@@ -71,6 +71,28 @@ def test_a_reply_shows_while_claude_still_writes_it(rpc: Rpc, fake_claude: FakeC
     assert not _of(events, "message.sent_retract")
 
 
+def test_a_web_search_of_claudes_own_shows_nothing_and_the_reply_after_it_streams(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    hold = Hold()
+    fake_claude.turn(
+        Step(Use("WebSearch", {"query": "acme q4"}, "search-1", ('{"query": ', '"acme q4"}'))),
+        Step(_send("Acme grew.", '{"content": "Acme ', hold, 'grew.", "end_turn": true}')),
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session, "text": "How did Acme do?"})
+    hold.wait_reached()
+
+    [part] = rpc.call("session.resume", {"session_id": session})["inflight"]["parts"]
+    assert (part["tool_call_id"], part["content"]) == ("send-1", "Acme ")
+
+    hold.release()
+    events = rpc.events_until_complete(session_id=session)
+    assert fake_claude.sessions[0].options.tools == ["WebSearch"]
+    assert _shown(events) == {"send-1": "Acme grew."}
+    assert not _of(events, "message.sent_retract")
+
+
 @pytest.mark.parametrize("told", [True, False])
 def test_a_message_claude_code_begins_again_shows_once(
     rpc: Rpc, fake_claude: FakeClaude, told: bool

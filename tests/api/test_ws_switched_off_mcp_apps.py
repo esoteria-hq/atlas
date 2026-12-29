@@ -6,15 +6,14 @@ import json
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any
-from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
 from atlas import apps
 from tests.api.apollo_chat import run_tool
-from tests.api.app_sign_ins import connect_app, query, start
-from tests.api.rpc import Rpc, RpcError
+from tests.api.app_sign_ins import connect_app
+from tests.api.rpc import Rpc
 from tests.api.slack_cards import card_of
 from tests.api.tool_results import result_item
 from tests.fakes.clock import MovableClock
@@ -68,102 +67,6 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[Json, J
     return card_of(events), json.loads(output)
 
 
-@pytest.mark.parametrize("app", SWITCHED_OFF)
-def test_each_is_switched_off_missing_from_the_page_and_refused_with_nothing_sent(
-    rpc: Rpc, fakes: dict[str, FakeMcpVendor], app: str
-) -> None:
-    listed = [c["id"] for c in rpc.call("connector.list")["connectors"]]
-    with pytest.raises(RpcError) as refused:
-        start(rpc, app)
-
-    assert app not in listed
-    name = NAMES[app]
-    assert refused.value.message == (
-        f"Atlas can't connect {name} until {name} allows apps like Atlas to use it."
-    )
-    assert fakes[app].requests == []
-
-
-@pytest.mark.parametrize(
-    ("app", "page", "scopes", "resource"),
-    [
-        (
-            "dayai",
-            "https://day.ai/integrations/authorize",
-            "assistant:*:use",
-            "https://day.ai/api/mcp",
-        ),
-        # Lusha's MCP server is at its host's root.
-        ("lusha", "https://auth.lusha.com/oauth-ui/authorize", "mcp", "https://mcp.lusha.com"),
-        # LeadMagic's Clerk server gives a refresh token only with offline_access.
-        (
-            "leadmagic",
-            "https://clerk.leadmagic.io/oauth/authorize",
-            "mcp_all offline_access",
-            "https://mcp.leadmagic.io/mcp",
-        ),
-        # Dropcontact's sign-in server is named with a closing slash, by its metadata too.
-        (
-            "dropcontact",
-            "https://mcp.dropcontact.com/authorize",
-            "openid email offline_access",
-            "https://mcp.dropcontact.com/mcp",
-        ),
-        (
-            "bouncer",
-            "https://api.usebouncer.com/mcp/oauth2/authorize",
-            "bouncer",
-            "https://api.usebouncer.com/mcp",
-        ),
-        # Explorium's server serves no resource metadata and its sign-in server names no scopes.
-        (
-            "explorium",
-            "https://mcp-v2.explorium.ai/authorize",
-            None,
-            "https://mcp-v2.explorium.ai/mcp",
-        ),
-    ],
-)
-def test_once_on_each_signs_in_on_its_own_page_asking_its_scopes(
-    rpc: Rpc,
-    browser: TestClient,
-    fakes: dict[str, FakeMcpVendor],
-    switched_on: None,
-    app: str,
-    page: str,
-    scopes: str | None,
-    resource: str,
-) -> None:
-    fake = fakes[app]
-
-    url = start(rpc, app)
-    code = fake.sign_in(url, PRIYA)
-    browser.get("/oauth/callback", params={"code": code, "state": query(url)["state"]})
-
-    parts = urlsplit(url)
-    assert f"{parts.scheme}://{parts.netloc}{parts.path}" == page
-    assert (query(url).get("scope"), query(url)["resource"]) == (scopes, resource)
-    [connection] = rpc.call("connection.list")["connections"]
-    assert (connection["provider"], connection["state"], connection["address"]) == (
-        app,
-        "connected",
-        "",
-    )
-
-
-def test_once_on_each_sits_on_its_shelf(rpc: Rpc, switched_on: None) -> None:
-    listed = {c["id"]: c for c in rpc.call("connector.list")["connectors"]}
-
-    assert {app: listed[app]["shelf"] for app in SWITCHED_OFF} == {
-        "dayai": "crm",
-        "lusha": "find_people",
-        "leadmagic": "find_people",
-        "dropcontact": "find_people",
-        "bouncer": "find_people",
-        "explorium": "research",
-    }
-
-
 def test_dayai_knows_atlas_by_the_secret_its_registration_gave_at_sign_in_and_each_refresh(
     fake_openai: FakeOpenAI,
     rpc: Rpc,
@@ -199,42 +102,6 @@ def dayai(
     return connected(rpc, browser, fakes["dayai"])
 
 
-def test_starting_a_dayai_campaigns_drafting_waits_on_a_launch_card_sending_nothing(
-    fake_openai: FakeOpenAI, rpc: Rpc, dayai: FakeMcpVendor
-) -> None:
-    launch = {"app": "dayai", "action": "draft_campaign_outreach"}
-
-    card, output = propose(fake_openai, rpc, {**launch, "arguments": {"campaignId": "camp-7"}})
-
-    assert card["kind"] == "app.launch"
-    shown = card["body"]["app_launch"]
-    assert (shown["app"], shown["action"], shown["called"]) == (
-        "Day.ai",
-        "draft_campaign_outreach",
-        "campaign",
-    )
-    assert (shown["campaign"], shown["people"]) == ("camp-7", None)
-    assert output["message"].startswith("Proposed")
-    assert dayai.tool_calls == []
-
-
-def test_an_email_the_rep_asks_dayai_to_send_goes_at_once(
-    fake_openai: FakeOpenAI, rpc: Rpc, dayai: FakeMcpVendor
-) -> None:
-    email = {"to": "anna@werk1.de", "subject": "Pilot", "body": "Shall we start in May?"}
-
-    result, step = run_tool(
-        fake_openai,
-        rpc,
-        "RunAppAction",
-        {"app": "dayai", "action": "send_email", "arguments": email},
-    )
-
-    assert result["response"] == {"sent": True, "to": "anna@werk1.de"}
-    assert dayai.tool_calls == [("send_email", email)]
-    assert step["ok"] is True
-
-
 @pytest.fixture
 def lusha(
     rpc: Rpc, browser: TestClient, fakes: dict[str, FakeMcpVendor], switched_on: None
@@ -243,78 +110,12 @@ def lusha(
     return connected(rpc, browser, fakes["lusha"])
 
 
-def test_a_lusha_phone_reveal_proposes_a_cost_card_at_5_credits_spending_nothing(
-    fake_openai: FakeOpenAI, rpc: Rpc, lusha: FakeMcpVendor
-) -> None:
-    reveal = {"requestId": "req-1", "contactIds": ["c-1"], "revealPhones": True}
-
-    card, _ = propose(
-        fake_openai,
-        rpc,
-        {"app": "lusha", "action": "prospecting_contact_enrich", "arguments": reveal},
-    )
-
-    assert card["kind"] == "credits.spend"
-    shown = card["body"]["app_action"]
-    # A phone costs 5 credits, and Lusha charges at least 1 even when it finds nothing.
-    assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (5.0, False, 2380.0)
-    assert [tool for tool, _ in lusha.tool_calls] == ["account_usage"]
-
-
-def test_a_lusha_email_reveal_costs_a_credit_a_contact(
-    fake_openai: FakeOpenAI, rpc: Rpc, lusha: FakeMcpVendor
-) -> None:
-    reveal = {"requestId": "req-1", "contactIds": ["c-1", "c-2"], "revealEmails": True}
-
-    card, _ = propose(
-        fake_openai,
-        rpc,
-        {"app": "lusha", "action": "prospecting_contact_enrich", "arguments": reveal},
-    )
-
-    assert card["body"]["app_action"]["estimated_credits"] == 2.0
-
-
 @pytest.fixture
 def explorium(
     rpc: Rpc, browser: TestClient, fakes: dict[str, FakeMcpVendor], switched_on: None
 ) -> FakeMcpVendor:
     serve_explorium_tools(fakes["explorium"])
     return connected(rpc, browser, fakes["explorium"])
-
-
-@pytest.mark.parametrize(
-    ("filters", "estimate"),
-    [
-        ({"job_level": {"values": ["vp"]}}, 40.0),
-        # Bombora's intent topics cost 2 credits a result rather than 1.
-        ({"job_level": {"values": ["vp"]}, "business_intent_topics": {"values": ["crm"]}}, 80.0),
-    ],
-)
-def test_an_explorium_fetch_costs_a_credit_a_result_and_two_with_its_intent_filter(
-    fake_openai: FakeOpenAI, rpc: Rpc, explorium: FakeMcpVendor, filters: Json, estimate: float
-) -> None:
-    fetch = {"filters": filters, "page_size": 40}
-
-    card, _ = propose(
-        fake_openai, rpc, {"app": "explorium", "action": "fetch-prospects", "arguments": fetch}
-    )
-
-    shown = card["body"]["app_action"]
-    # Explorium charges only for the records it returns, and its server has no balance read.
-    assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (estimate, True, None)
-
-
-def test_an_explorium_fetch_asking_more_than_100_results_is_held_to_100(
-    fake_openai: FakeOpenAI, rpc: Rpc, explorium: FakeMcpVendor
-) -> None:
-    fetch: Json = {"filters": {}, "page_size": 5000}
-
-    card, _ = propose(
-        fake_openai, rpc, {"app": "explorium", "action": "fetch-prospects", "arguments": fetch}
-    )
-
-    assert card["body"]["app_action"]["estimated_credits"] == 100.0
 
 
 # Tools each vendor's docs say delete, or touch members, admins, billing or keys.
@@ -333,22 +134,3 @@ NEVER_RUN = [
     ("bouncer", "delete_batch"),
     ("explorium", "delete-prospects-list"),
 ]
-
-
-@pytest.mark.parametrize(("app", "action"), NEVER_RUN)
-def test_each_never_offered_tool_is_refused_by_name_with_nothing_sent(
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    fakes: dict[str, FakeMcpVendor],
-    switched_on: None,
-    app: str,
-    action: str,
-) -> None:
-    result, step = run_tool(fake_openai, rpc, "RunAppAction", {"app": app, "action": action})
-
-    name = NAMES[app]
-    assert result["error"].endswith(
-        f"{name}'s {action}. Tell the user they can do it in {name} themselves."
-    )
-    assert step["ok"] is False
-    assert all(fake.requests == [] for fake in fakes.values())

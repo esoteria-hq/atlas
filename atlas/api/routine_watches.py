@@ -1,7 +1,6 @@
 """Each kind of source a schedule may watch, in one table (`WATCH_KINDS`)."""
 
 import asyncio
-import ipaddress
 import json
 import sqlite3
 from collections.abc import Awaitable, Callable
@@ -19,7 +18,7 @@ from atlas.api.routines import Connection
 from atlas.connections import mail
 from atlas.connections.reach import Reach, Using, does, reach_bound
 from atlas.harness.agent import Clock
-from atlas.integrations import hacker_news
+from atlas.integrations import hacker_news, public_address
 from atlas.integrations.cloud_computer import Asker, CloudComputer
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.integrations.feed_types import Page
@@ -95,10 +94,10 @@ async def _page_snapshot(reading: Reading, watch: Watch) -> str:
 
 def _page_ready(_: Connection, watch: Watch) -> None:
     parsed = urlparse(url := PageWatch.model_validate(watch).url)
-    host = parsed.hostname or ""
+    host = (parsed.hostname or "").rstrip(".")
     private = host == "localhost" or "." not in host or host.endswith((".local", ".internal"))
     with suppress(ValueError):
-        private = private or not ipaddress.ip_address(host).is_global
+        private = private or not public_address.is_public(host)
     if (
         parsed.scheme != "https"
         or private

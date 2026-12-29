@@ -1,5 +1,5 @@
 // A notification says what its card needs and the card's heading, once per notice on this Device.
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,6 +167,29 @@ describe("notifications", () => {
     expect(show(notice())).toBe(true);
     expect(native.shown).toEqual([]);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "does not cache fresh defaults or overwrite task-alerts.json after a transient read failure",
+    () => {
+      const folder = mkdtempSync(join(tmpdir(), "atlas-alerts-"));
+      const path = join(folder, "task-alerts.json");
+      const persisted = { device: "device-original", shown: ["notice-1"] };
+      writeFileSync(path, JSON.stringify(persisted), { mode: 0o600 });
+      const instance = taskAlerts(folder, vi.fn());
+
+      chmodSync(path, 0o000);
+      try {
+        expect(() => instance.deviceId()).toThrow();
+      } finally {
+        chmodSync(path, 0o600);
+      }
+
+      expect(instance.deviceId()).toBe("device-original");
+      expect(instance.show(notice({ id: "notice-1" }))).toBe(true);
+      expect(native.shown).toEqual([]);
+      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(persisted);
+    },
+  );
 
   it("refuses a notice for anything but a card that needs the user", () => {
     const { shown } = alerts();

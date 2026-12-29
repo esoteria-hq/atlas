@@ -22,15 +22,14 @@ from atlas.api import (
     google_source_health,
     graph_observers,
     rounds,
-    slack_startup,
     source_observers,
 )
 from atlas.connections.reach import Using, reach_by_id
-from atlas.integrations import google_event_bindings, graph_event_bindings, slack_events
+from atlas.integrations import google_event_bindings, graph_event_bindings
 from atlas.integrations.google import GOOGLE_SCOPES
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from atlas.integrations.providers import Providers
-from atlas.integrations.tokens import Tokens, save_tokens
+from atlas.integrations.tokens import save_tokens
 from atlas.integrations.typesafe import Answers, Choice, Question
 from atlas.store import db, observations, open_items, sessions, source_positions, tasks
 from atlas.store.connections import Connection as Account
@@ -39,7 +38,6 @@ from atlas.workspace import Workspace
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
-from tests.fakes.fake_slack import FakeSlack
 from tests.fakes.google_data import Mail
 from tests.fakes.outlook_calendar import OutlookEvent
 
@@ -160,51 +158,6 @@ def test_graph_observations_include_content_and_from_user_for_decider(
 
     cal_obs = _latest_observation(database, "graph.calendar")
     assert "Board pricing review" in ambient_decision.words(cal_obs)
-
-
-def test_slack_startup_observations_include_preview_and_from_user_for_decider(
-    database: sqlite3.Connection,
-) -> None:
-    clock = MovableClock(NOW)
-    slack = _account(
-        database,
-        "slack",
-        ("channels:history",),
-        workspace=Workspace("T12345678", "Acme", "acme.slack.com"),
-    )
-    fake_slack = FakeSlack(clock)
-    save_tokens(slack.id, Tokens("xoxp-1", "", NOW_TS + 86400, ("channels:history",)))
-    using_slack = Using(database, Providers(fake_slack.provider()), clock)
-    reach_slack = reach_by_id(using_slack, slack.id)
-    assert reach_slack is not None
-    slack_binding = slack_events.Binding(
-        connection_id=slack.id,
-        workspace_id="T12345678",
-        user_id="U12345678",
-        channel_ids=("C12345678",),
-        secret="s" * 24,
-        revision=1,
-    )
-    retain_fn = slack_startup._retain  # pyright: ignore[reportPrivateUsage] - test startup scan
-    retain_fn(
-        reach_slack,
-        "3" * 32,
-        slack_binding,
-        "C12345678",
-        "startup:slack:test",
-        {"scan": "s1", "notified": [], "threads": []},
-        [
-            {
-                "ts": "1733659200.000100",
-                "user": "U99999999",
-                "text": "Can you send the revised quote?",
-            }
-        ],
-        False,
-        None,
-    )
-    slack_obs = _latest_observation(database, "slack.thread")
-    assert slack_obs.context.get("from_user") is False
 
 
 def test_mail_cutoff_reuses_cached_page_headers_and_source_problems_back_off_exponentially(

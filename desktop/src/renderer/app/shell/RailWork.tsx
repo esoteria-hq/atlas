@@ -31,7 +31,7 @@ export function RailWork({
   const [open, setOpen] = useState(false);
   const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
   const stopped = (section: Section) =>
-    isAreaId(section) && needsIn(section).some((need) => need.when === "now");
+    isAreaId(section) && needsIn(section).some((need) => need.stops);
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -95,7 +95,8 @@ function WorkItems({ choose }: { choose: (go: () => void) => void }) {
       {WORK.map((area) => {
         const waiting = isAreaId(area.section) ? needsIn(area.section) : [];
         const count = waiting.length;
-        const stops = waiting.some((need) => need.when === "now");
+        const stops = waiting.some((need) => need.stops);
+        const now = waiting.some((need) => need.when === "now");
         return (
           <DropdownMenuItem
             key={area.section}
@@ -108,7 +109,7 @@ function WorkItems({ choose }: { choose: (go: () => void) => void }) {
           >
             <RailIcon name={area.icon} size="s" />
             <span className="min-w-0 flex-1 truncate">{area.label}</span>
-            {count > 0 && <RailCount tone={stops ? "ink" : "grey"}>{count}</RailCount>}
+            {count > 0 && <RailCount tone={now ? "ink" : "grey"}>{count}</RailCount>}
           </DropdownMenuItem>
         );
       })}

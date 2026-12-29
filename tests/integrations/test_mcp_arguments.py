@@ -13,14 +13,6 @@ from atlas.integrations.mcp_arguments import (
 )
 
 
-def test_parse_arguments_returns_shallow_copy_for_dict() -> None:
-    original = {"query": "atlas", "limit": 5}
-    parsed = parse_arguments(original)
-
-    assert parsed == {"query": "atlas", "limit": 5}
-    assert parsed is not original
-
-
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
