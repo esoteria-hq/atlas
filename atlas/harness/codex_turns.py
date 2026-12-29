@@ -4,10 +4,9 @@
 import asyncio
 import json
 import logging
-import os
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -64,15 +63,15 @@ from atlas.harness.subscription_parallel import (
 )
 from atlas.harness.tool_step import run_tool
 from atlas.harness.warm_chat_sessions import (
+    CodexSessionSpec,
     CodexWarmKey,
     HistorySnapshot,
     WarmCodexSession,
     can_use_codex_standby,
     close_warm_codex,
-    json_digest,
+    codex_warm_key,
     snapshot_history,
     standby_key_from_warm,
-    text_digest,
 )
 from atlas.store import model_holds, runs, task_progress
 from atlas.store import sessions as stored
@@ -188,7 +187,8 @@ class _Turn:
         self.spent = False
         self.retried_warm = False
         self.overflow_refused = False
-        self._tools = codex_wire.function_tools(run.tools)
+        self._native_web_search = sub_common.uses_native_web_search(run, offered)
+        self._tools = codex_wire.offered_tools(run.tools, native_web_search=self._native_web_search)
         self._names = {str(tool["name"]) for tool in self._tools}
         self._connection: Connection | None = None
         self._disabled: JsonObject | None = None
@@ -263,10 +263,16 @@ class _Turn:
                         break
                     self._reset_for_follow_up()
                     await self._start_turn(redirect.follow_up)
-                if not parked and not self._completed and self._connection is not None:
-                    await self._connection.ask(
-                        "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
-                    )
+                if (
+                    not parked
+                    and not self._completed
+                    and not self._broke
+                    and self._connection is not None
+                ):
+                    with suppress(OSError, CodexBroke):
+                        await self._connection.ask(
+                            "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
+                        )
         except TimeoutError:
             logger.warning("the Codex thread timed out waiting for output")
             ending = self._failed(NOT_FINISHED, "too_slow", retryable=True)
@@ -313,21 +319,15 @@ class _Turn:
             redirected=self._redirected,
         )
 
-    def _warm_key(self, body: dict[str, object], sign_in: SignInFolder) -> CodexWarmKey:
-        return CodexWarmKey(
-            codex=self._codex,
-            sign_in=sign_in,
-            model=self._chosen_model,
-            effort=self._run.effort,
-            instructions_sha256=text_digest(str(body["instructions"])),
-            tools_sha256=json_digest([codex_wire.dynamic_tool(tool) for tool in self._tools]),
-            codex_home=os.environ.get("CODEX_HOME", ""),
-        )
-
     async def _acquire(
         self, body: dict[str, object], items: list[JsonObject], sign_in: SignInFolder
     ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool]:
-        key = self._warm_key(body, sign_in)
+        spec = CodexSessionSpec(
+            self._codex, sign_in, self._chosen_model, self._run.effort, self._native_web_search
+        )
+        key = codex_warm_key(
+            spec, str(body["instructions"]), [codex_wire.dynamic_tool(t) for t in self._tools]
+        )
         if self._can_take_warm and self._run.warm_chats is not None:
             taken = self._run.warm_chats.take_codex(self._run.session_id, key, items)
             if taken is not None:
@@ -406,7 +406,11 @@ class _Turn:
         sign_in: SignInFolder,
     ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool]:
         started = await start_codex_process(
-            self._codex, sign_in, chosen_model=self._chosen_model, effort=self._run.effort
+            self._codex,
+            sign_in,
+            chosen_model=self._chosen_model,
+            effort=self._run.effort,
+            web_search=self._native_web_search,
         )
         try:
             if (refused := self._refused(started.opened, sign_in)) is not None:
@@ -502,6 +506,7 @@ class _Turn:
                 while True:
                     message = await self._connection.next()
                     if message is None:
+                        self._broke = True
                         return False
                     match message:
                         case {"method": "item/tool/call", "id": asked}:
@@ -518,7 +523,10 @@ class _Turn:
                             return True
                         case _:
                             pass
-        except (TimeoutError, CodexBroke):
+        except TimeoutError:
+            return False
+        except (CodexBroke, OSError):
+            self._broke = True
             return False
 
     def _reset_for_follow_up(self) -> None:
@@ -598,26 +606,19 @@ class _Turn:
             case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
                 self._answered()
                 self._words += str(item.get("text") or "")
+            case {"method": "item/started", "params": {"item": {**item}}}:
+                for event in self._item_started(cast(JsonObject, item)):
+                    yield event
             case {
-                "method": "item/started",
-                "params": {"item": {"type": str() as kind, **rest}},
-            } if kind not in codex_program.CODEX_MAY:
-                logger.warning(
-                    "Codex started a tool of its own: %s",
-                    codex_program.own_tool_label({"type": kind, **rest}),
+                "method": "thread/tokenUsage/updated" | "account/rateLimits/updated" | "error",
+            }:
+                self._resets_at, self._error = codex_wire.note_meta(
+                    message,
+                    now=self._run.now(),
+                    usage_out=self._usage,
+                    state=(self._resets_at, self._error),
+                    read_resets=resets_at,
                 )
-                yield self._failed(OWN_TOOL, "other")
-            case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
-                self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))
-            case {"method": "account/rateLimits/updated", "params": {**params}}:
-                self._resets_at = (
-                    codex_wire.rate_limit_reset(
-                        cast(JsonObject, params), now=self._run.now(), read_resets=resets_at
-                    )
-                    or self._resets_at
-                )
-            case {"method": "error", "params": {"error": {**error}, "willRetry": False}}:
-                self._error = error_kind(cast(JsonObject, error))
             case {"method": "turn/completed", "params": {"turn": {**turn}}}:
                 self._completed = True
                 for event in self._finished(cast(JsonObject, turn)):
@@ -628,6 +629,14 @@ class _Turn:
                 yield self._failed(NOT_FINISHED, "model_busy", retryable=True)
             case _:
                 pass
+
+    def _item_started(self, item: JsonObject) -> list[RunEvent]:
+        if label := codex_wire.disallowed_started_item(item, web_search=self._native_web_search):
+            logger.warning("Codex started a tool of its own: %s", label)
+            return [self._failed(OWN_TOOL, "other")]
+        if item.get("type") == "webSearch":
+            self._answered()
+        return []
 
     async def _decline(self, method: str, asked: object) -> None:
         assert self._connection is not None
@@ -770,7 +779,7 @@ class _Turn:
         if (
             retryable
             and task is not None
-            and task.trigger != "chat"
+            and not (task.trigger == "chat" and self._run.tool_context.run.users_words)
             and not self._run.tool_context.run.in_compose
             and task_progress.defer(
                 self._run.connection,

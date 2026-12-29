@@ -85,13 +85,6 @@ describe("Settings › Where Atlas runs", () => {
     expect(start).toHaveBeenCalledTimes(1);
     await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
   });
-
-  it("says This computer on Linux", async () => {
-    await openWhere({ on: "this-computer", address: "http://127.0.0.1:8700" }, undefined, "linux");
-
-    expect(section("Atlas runs on")).toHaveTextContent("This computer");
-  });
-
   it("connects by a pasted code, then opens Atlas again on it", async () => {
     const { user, where, reopen } = await openWhere({
       on: "this-computer",

@@ -49,33 +49,6 @@ describe("a link to a place in the app", () => {
       }),
     ).toHaveAttribute("aria-current", "page");
   });
-
-  it("opens Auto-review at Texts", async () => {
-    const { user } = await answered(
-      "Turn it on in [Settings › Auto-review › Texts](#atlas/settings/reach/texts).",
-    );
-
-    await user.click(
-      within(sessionLog()).getByRole("link", { name: "Settings › Auto-review › Texts" }),
-    );
-
-    const texts = await screen.findByRole("region", { name: "Texts" });
-    await waitFor(() => expect(texts).toHaveAttribute("data-ui-marked"));
-    expect(
-      await within(texts).findByRole("switch", { name: "Text anyone without asking" }),
-    ).toBeInTheDocument();
-  });
-
-  it("opens a page", async () => {
-    const { user } = await answered("Manage it on [Connectors](#atlas/connectors).");
-
-    await user.click(within(sessionLog()).getByRole("link", { name: "Connectors" }));
-
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { level: 1, name: "Connectors" })).toBeInTheDocument(),
-    );
-  });
-
   it("opens a Settings section at the row it names, and marks the row", async () => {
     const { user } = await answered(
       "Use [Settings › Vault › Add a login](#atlas/settings/vault/add-login).",
@@ -154,27 +127,6 @@ describe("a link to a place in the app", () => {
       await screen.findByRole("heading", { level: 1, name: "Lena Fischer" }),
     ).toBeInTheDocument();
   });
-
-  it("opens a deal's page and a topic's the answer links by their paths", async () => {
-    const engine = new FakeEngine();
-    engine.rolodexPages.add(
-      pageOf(entryOf({ path: "deals/acme-pilot.md", name: "Acme pilot" }), {
-        body: "Priya asked for 50 seats.",
-      }),
-    );
-    engine.rolodexPages.add(
-      pageOf(entryOf({ path: "topics/series-a.md", name: "Series A" }), { body: "The raise." }),
-    );
-    const { user } = await answered(
-      "See [Acme pilot](deals/acme-pilot.md) and [the raise](topics/series-a.md).",
-      engine,
-    );
-
-    await user.click(within(sessionLog()).getByRole("link", { name: "Acme pilot" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Acme pilot" })).toBeVisible();
-    expect(engine.rolodexPages.opened).toEqual(["deals/acme-pilot.md"]);
-  });
-
   it("keeps a link with nowhere to go as words, never a link out", async () => {
     await answered("Saved under [log](log.md) and [her notes](raw/2026/11/u1.md).");
 

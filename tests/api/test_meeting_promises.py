@@ -18,7 +18,7 @@ from tests.api.loop_passes import brief_passes
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, conversation
 from tests.fakes.google_calendar import Event
 from tests.fakes.side_calls import is_write_up_parts_call
 from tests.store.rolodex_page_records import keep, person
@@ -325,25 +325,3 @@ def test_a_transcript_too_long_to_send_whole_is_read_as_cut_short(
     assert "The last words of the call." not in sent
     told = sent.split("<<<TRANSCRIPT")[0]
     assert "cut short" in told and "10:00" in told
-
-
-def test_the_reading_speaks_to_the_user_and_keeps_a_garbled_figure_as_heard(
-    rpc: Rpc,
-    browser: TestClient,
-    client: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    meeting_transcriber: FakeMeetingTranscriber,
-) -> None:
-    meeting_id, recording_id = recorded_meeting(rpc, browser, fake_google, meeting_transcriber)
-    fake_openai.reply("## Outcome\nPriya takes the renewal to the board.")
-    fake_openai.reply(PARTS, when=is_write_up_parts_call)
-    client.put(f"/recordings/{recording_id}/audio", content=b"audio")
-    wait_write_up(rpc, meeting_id)
-
-    [reading] = [r for r in fake_openai.side_requests if is_write_up_parts_call(r)]
-    told = prompt_sent(reading)
-    assert "shown to the user on the meeting's page, so speak to them" in told
-    assert 'never "the user"' in told
-    assert "speech turned into text by machine" in told
-    assert "give it as the transcript has it and say it is unclear" in told

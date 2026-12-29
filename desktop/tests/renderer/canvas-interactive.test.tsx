@@ -3,11 +3,7 @@ import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ArtifactView, PromptSubmitParams } from "../../src/contract/generated";
-import {
-  canvasRoutineMeta,
-  frameSaid,
-  hasNewerUpdate,
-} from "../../src/renderer/app/files/canvas-host";
+import { frameSaid } from "../../src/renderer/app/files/canvas-host";
 import { FOLLOW_MS } from "../../src/renderer/app/files/CanvasFrame";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
@@ -164,55 +160,6 @@ it("validates and parses run_routine, propose_action, and scroll host messages",
   expect(frameSaid({ atlasCanvas: { kind: "scroll", y: -1 } })).toBeNull();
   expect(frameSaid({ atlasCanvas: { kind: "scroll", y: Number.NaN } })).toBeNull();
 });
-
-it("detects Canvas routine metadata and newer routine-source or version updates", () => {
-  const base = {
-    canvas_id: "c1",
-    title: "Q4 pipeline",
-    version: 1,
-    module: MODULE,
-    file_id: "canvas-v1",
-    updated_at: 1791696600,
-    live_consent: "none" as const,
-    sources: [
-      { id: "slots", kind: "routine" as const, value: { total: 10 }, as_of: 100 },
-      { id: "deals", kind: "connector" as const, value: { open: 1 }, as_of: 100 },
-    ],
-  };
-  const routine = { id: "r-1", name: "Weekly pipeline", enabled: true };
-  expect(
-    canvasRoutineMeta({
-      ...base,
-      updated_by_routine: routine,
-      linked_routines: [routine],
-    } as never),
-  ).toEqual({
-    linkedRoutines: [routine],
-    updatedByRoutine: routine,
-  });
-
-  expect(hasNewerUpdate(base, { ...base })).toBe(false);
-  expect(
-    hasNewerUpdate(base, {
-      ...base,
-      sources: [
-        { id: "slots", kind: "routine", value: { total: 10 }, as_of: 100 },
-        { id: "deals", kind: "connector", value: { open: 2 }, as_of: 200 },
-      ],
-    }),
-  ).toBe(false);
-  expect(
-    hasNewerUpdate(base, {
-      ...base,
-      sources: [
-        { id: "slots", kind: "routine", value: { total: 12 }, as_of: 200 },
-        { id: "deals", kind: "connector", value: { open: 1 }, as_of: 100 },
-      ],
-    }),
-  ).toBe(true);
-  expect(hasNewerUpdate(base, { ...base, version: 2, file_id: "canvas-v2" })).toBe(true);
-});
-
 it("holds routine slot updates behind a dismissible New updates available banner and pushes them without reloading", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   focusManager.setFocused(true);

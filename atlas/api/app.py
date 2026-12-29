@@ -366,6 +366,7 @@ def _mount_routes(
             tts_downloads=engine.tts_downloads,
             clock=clock,
             tts_stream=voice_call_tts,
+            use_subscription_routing=voice_call_model is None,
         ),
     )
     if isinstance(broker, RelayBroker):
@@ -561,6 +562,7 @@ def _turn_ended_hook(
         desk.turn_ended(session_id)
         desk.screen_leases.turn_ended(session_id)
         turn_memory.on_turn_ended(session_id)
+        one_offs.spawn("local_mcp", using.providers.local_mcp.turn_ended(session_id))
 
     return on_turn_ended
 

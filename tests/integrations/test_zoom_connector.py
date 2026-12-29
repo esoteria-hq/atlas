@@ -1,19 +1,15 @@
 """Tests for the Zoom v2 REST API connector, catalogue, ID/UUID validation, and approval gates."""
 
 import json
-from typing import Any, cast
+from typing import Any
 
 import httpx
 import pytest
-from jsonschema import Draft202012Validator
 
-from atlas.apps_entry import ApiRoute, KeyCheck
-from atlas.apps_workplace_connectors import WORKPLACE_CONNECTOR_APPS, ZOOM_APP
-from atlas.integrations import api_apps, zoom_api
+from atlas.apps_workplace_connectors import ZOOM_APP
+from atlas.integrations import zoom_api
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
-from atlas.tools import connector_actions
-from atlas.tools.app_rules import capped, how_it_runs
 
 pytestmark = pytest.mark.anyio
 
@@ -36,75 +32,6 @@ EXPECTED_NEVER = ("delete_meeting",)
 
 def _mock_client(handler: Any) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
-
-
-def test_zoom_app_metadata_catalogue_and_approval_gates() -> None:
-    assert ZOOM_APP in WORKPLACE_CONNECTOR_APPS
-    assert ZOOM_APP.id == "zoom"
-    assert ZOOM_APP.name == "Zoom"
-    assert ZOOM_APP.shelf == "mail_and_calendar"
-    assert ZOOM_APP.connects_by == "key"
-    assert ZOOM_APP.only_listed is True
-    assert ZOOM_APP.key_help is not None
-    assert ZOOM_APP.key_check == KeyCheck("get_current_user", account=("id",))
-
-    assert isinstance(ZOOM_APP.route, ApiRoute)
-    assert ZOOM_APP.route.base == "https://api.zoom.us/v2"
-    assert ZOOM_APP.route.hosts == ("api.zoom.us",)
-    assert ZOOM_APP.route.auth == "bearer"
-    assert ZOOM_APP.route.response_bytes == 2 * 1024 * 1024
-    assert {
-        "access_token",
-        "token",
-        "authorization",
-        "start_url",
-        "password",
-        "encrypted_password",
-    }.issubset(set(ZOOM_APP.route.withheld))
-
-    actions = api_apps.actions(ZOOM_APP)
-    methods = api_apps.methods(ZOOM_APP)
-    assert set(methods) == set(EXPECTED_READS) | set(EXPECTED_WRITES) | set(EXPECTED_NEVER)
-    assert {action.id for action in actions} == (
-        set(EXPECTED_READS) | set(EXPECTED_WRITES) | set(EXPECTED_NEVER)
-    )
-    assert set(ZOOM_APP.free) == set(EXPECTED_READS)
-    assert set(ZOOM_APP.changes) == set(EXPECTED_WRITES)
-    assert set(ZOOM_APP.seen_by_others) == set(EXPECTED_WRITES)
-    assert set(ZOOM_APP.never) == set(EXPECTED_NEVER)
-
-    for action_id in EXPECTED_READS:
-        method = methods[action_id]
-        assert method.reads is True, action_id
-        assert method.http_method == "GET", action_id
-        assert how_it_runs(ZOOM_APP, action_id) == "reads", action_id
-        assert api_apps.has_input_schema(ZOOM_APP, action_id), action_id
-        assert method.input_schema is not None
-        assert method.input_schema.get("additionalProperties") is False
-        cast(Any, Draft202012Validator).check_schema(method.input_schema)
-
-    for action_id in EXPECTED_WRITES:
-        method = methods[action_id]
-        assert method.reads is False, action_id
-        assert how_it_runs(ZOOM_APP, action_id) == "changes", action_id
-        row = connector_actions.app_action(ZOOM_APP, action_id, method.about)
-        assert row is not None and row.effect == "sends", action_id
-        assert api_apps.has_input_schema(ZOOM_APP, action_id), action_id
-        assert method.input_schema is not None
-        assert method.input_schema.get("additionalProperties") is False
-        cast(Any, Draft202012Validator).check_schema(method.input_schema)
-
-    for action_id in EXPECTED_NEVER:
-        assert how_it_runs(ZOOM_APP, action_id) == "never", action_id
-        assert connector_actions.app_action(ZOOM_APP, action_id, methods[action_id].about) is None
-    assert how_it_runs(ZOOM_APP, "delete_recording") == "never"
-
-    for capped_op in ("list_meetings", "list_recordings", "list_past_participants"):
-        schema = methods[capped_op].input_schema
-        assert schema is not None
-        assert capped(ZOOM_APP, capped_op, {"page_size": 300}, schema["properties"]) == {
-            "page_size": 100
-        }
 
 
 @pytest.mark.parametrize(

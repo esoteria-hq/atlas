@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import ci_jobs
-from shard_parts import cores
+from shard_parts import cores, deal_shards, needs_doc_tools, test_files
 
 # The folders whose Python the graph reads, as pytest's `pythonpath` (pyproject.toml) imports them.
 SCANNED = ("atlas", "tests", "evals", "scripts", "infra", "formal")
@@ -123,37 +123,15 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("atlas/cli.py", "import_module"): BY_STRING,
     ("scripts/gen_contracts.py", "import_module"): BY_LISTING,
     ("tests/api/test_contracts_forbid_extra.py", "import_module"): BY_LISTING,
-    ("tests/test_native_connectors.py", "import_module"): BY_STRING,
-    ("tests/test_conformance_says_why_it_was_refused.py", "spec_from_file_location"): BY_INFRA,
-    ("tests/test_published_results.py", "spec_from_file_location"): BY_INFRA,
-    ("tests/test_smolvm_entrypoint.py", "spec_from_file_location"): BY_INFRA,
-    ("tests/test_helper_conformance_survives_a_slow_helper.py", "spec_from_file_location"): (
-        BY_DESKTOP
-    ),
-    ("tests/test_windows_conformance_helpers.py", "spec_from_file_location"): BY_DESKTOP,
     ("tests/fakes/fake_coding_jobs.py", "spec_from_file_location"): BY_CLOUD_COMPUTER,
     ("tests/api/loop_passes.py", "__import__"): BY_STRING,
     ("tests/store/test_lifecycles.py", "import_module"): BY_STRING,
     ("tests/api/test_verify_atlas_chats.py", "run_path"): BY_FOLDER,
     ("tests/api/test_verify_atlas_chats.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/api/test_verify_atlas_computer.py", "import_module"): BY_FOLDER,
-    ("tests/api/test_verify_atlas_seeded_purchase.py", "run_path"): BY_FOLDER,
-    ("tests/api/test_verify_atlas_seeded_purchase.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/api/test_verify_coding_jobs_fixture.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/api/test_verify_live_drive.py", "import_module"): BY_FOLDER,
-    ("tests/api/test_verify_lost_slack.py", "run_path"): BY_FOLDER,
-    ("tests/api/test_verify_send_across_restart.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/evals/test_chat_next_steps.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/evals/test_chat_titles.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_compose_reads_connection.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/evals/test_drawn_pictures.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/evals/test_compression_summaries.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_user_stories.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_rolodex_score.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/evals/test_task_routing.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_tools_and_memory.py", "run_path"): BY_FOLDER,
-    ("tests/scripts/test_verify_live_productivity.py", "import_module"): BY_FOLDER,
-    ("tests/scripts/test_verify_productivity.py", "import_module"): BY_FOLDER,
     ("tests/scripts/test_cloud_computer_extensions.py", "spec_from_file_location"): BY_INFRA,
     ("tests/scripts/test_verify_desktop_package.py", "spec_from_file_location"): BY_FOLDER,
     ("evals/chat-next-steps/run.py", "spec_from_file_location"): BY_FOLDER,
@@ -645,13 +623,27 @@ def _named(graph: Graph, named: list[str]) -> set[str]:
     return graph.reached_from(naming, skip=frozenset({DEALS_ONLY}))
 
 
-def plan(chosen: frozenset[str] | None, durations: dict[str, float]) -> list[dict[str, str]]:
+def plan(
+    chosen: frozenset[str] | None,
+    durations: dict[str, float],
+    *,
+    root: Path | None = None,
+) -> list[dict[str, str]]:
     """ci.yml's engine test shards for `chosen` (None: every file): each entry's `tests` are the
-    arguments `scripts/check python-tests` takes. A selection of half the suite's time or more
-    runs every shard; a smaller one gets shards of at most half a full shard's time, the slowest
-    file first into the lightest shard."""
+    arguments `scripts/check python-tests` takes, and `doc_tools` says whether that shard may need
+    LibreOffice, poppler or ffmpeg. A selection of half the suite's time or more runs every shard;
+    a smaller one gets shards of at most half a full shard's time, the slowest file first into the
+    lightest shard."""
+    doc_shards: set[int] | None = None
+    if root is not None and (root / "tests").is_dir():
+        _, doc_shards = deal_shards(test_files(root / "tests"), durations, SHARDS, root=root)
     every = [
-        {"shard": str(i), "name": f"{i}/{SHARDS}", "tests": f"--shard={i}/{SHARDS}"}
+        {
+            "shard": str(i),
+            "name": f"{i}/{SHARDS}",
+            "tests": f"--shard={i}/{SHARDS}",
+            "doc_tools": "true" if (doc_shards is None or (i - 1) in doc_shards) else "false",
+        }
         for i in range(1, SHARDS + 1)
     ]
     if chosen is None:
@@ -660,7 +652,15 @@ def plan(chosen: frozenset[str] | None, durations: dict[str, float]) -> list[dic
         return []
     known = sorted(durations.values())
     if not known:  # no times to weigh the selection against the suite or balance it by
-        return [{"shard": "1", "name": "1/1 selected", "tests": " ".join(by_folder(chosen))}]
+        has_doc = root is None or any(needs_doc_tools(root / path) for path in chosen)
+        return [
+            {
+                "shard": "1",
+                "name": "1/1 selected",
+                "tests": " ".join(by_folder(chosen)),
+                "doc_tools": "true" if has_doc else "false",
+            }
+        ]
     middling = known[len(known) // 2]  # a file with no time yet counts as a middling one
     seconds = {path: durations.get(path, middling) for path in chosen}
     suite = sum(known)
@@ -675,7 +675,16 @@ def plan(chosen: frozenset[str] | None, durations: dict[str, float]) -> list[dic
         shards[lightest].append(path)
         totals[lightest] += seconds[path]
     return [
-        {"shard": str(i), "name": f"{i}/{count} selected", "tests": " ".join(by_folder(files))}
+        {
+            "shard": str(i),
+            "name": f"{i}/{count} selected",
+            "tests": " ".join(by_folder(files)),
+            "doc_tools": (
+                "true"
+                if (root is None or any(needs_doc_tools(root / path) for path in files))
+                else "false"
+            ),
+        }
         for i, files in enumerate(shards, 1)
     ]
 
@@ -694,12 +703,13 @@ def durations_at(root: Path) -> dict[str, float]:
 def shards_for(changed: list[str] | None, root: Path) -> list[dict[str, str]]:
     """The shards a change runs: every one for no list of changes (the merge queue, a diff
     that can't be read) or an empty one, else the selection's. Prints what it chose."""
+    durations = durations_at(root)
     if not changed:
-        return plan(None, {})
+        return plan(None, durations, root=root)
     selection = select(changed, root)
     for path, reason in selection.why.items():
         print(f"selected_tests: {path} reruns everything: {reason}")
-    shards = plan(selection.tests, durations_at(root))
+    shards = plan(selection.tests, durations, root=root)
     if selection.tests is not None:
         print(f"selected_tests: {len(selection.tests)} test files in {len(shards)} shards")
         for path in sorted(selection.tests):

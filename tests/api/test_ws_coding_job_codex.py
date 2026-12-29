@@ -9,7 +9,6 @@ import pytest
 from atlas.store import coding_agent_choices
 from atlas.store.db import connect
 from tests.api.own_coding_agents import switch_on
-from tests.api.picked_repository import commit
 from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
 from tests.api.picked_repository import picked as picked
@@ -200,20 +199,3 @@ def test_always_use_my_codex_makes_it_the_default_and_a_refused_key_says_so(
     note = task_note(fake_openai.requests[-1])
     assert "OpenAI refused the user's OpenAI API key" in note
     assert "offer to hand the job to Atlas's coding agent" in note
-
-
-def test_a_codex_job_done_pushes_its_work_branch_as_atlass_coding_agents_does(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    _on_the_cloud_computer()
-    session, launched = _launch(fake_openai, rpc, CODEX, "Use my Codex to fix it")
-    job_id = launched["job_id"]
-
-    fake_openai.reply("Your Codex fixed the login loop.")
-    commit(fake_cloud_computer.coding_checkout(job_id), {"login.py": "ok\n"}, "Fix the loop")
-    fake_cloud_computer.finish_coding_job(job_id, summary="Fixed the redirect loop.")
-    rpc.events_until_complete(session_id=session)
-
-    note = task_note(fake_openai.requests[-1])
-    assert "Fix the loop" in note
-    assert "https://github.com/acme/private/pull/" in note

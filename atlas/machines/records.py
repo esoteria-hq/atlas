@@ -89,6 +89,7 @@ class Records:
         self._maintenance.pop(profile, None)
         self._allocations.pop(profile, None)
         self._stop_since.pop(profile, None)
+        self._confirmed.discard(profile)
         self._unsnapshotted.pop(profile, None)
         self._save()
 

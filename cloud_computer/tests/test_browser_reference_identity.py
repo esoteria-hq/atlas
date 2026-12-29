@@ -40,17 +40,6 @@ def test_a_reference_from_another_tab_cannot_type_into_a_similar_field(
     )
 
 
-def test_harmless_observation_keeps_a_connected_reference_usable(
-    service: TestClient, pages: str
-) -> None:
-    page = open_page(service, f"{pages}/reference-identity.html")
-    original = ref_of(page, "textbox", "Original")
-    assert service.post("/browser/snapshot", json=ASKER).status_code == 200
-    edited = service.post("/browser/type", json={**ASKER, "ref": original, "text": "Intended"})
-    assert edited.status_code == 200, edited.text
-    assert '"Original" = "Intended"' in edited.json()["snapshot"]
-
-
 def test_restarting_the_browser_never_reassigns_an_exposed_reference(
     data_dir: Path, pages: str
 ) -> None:

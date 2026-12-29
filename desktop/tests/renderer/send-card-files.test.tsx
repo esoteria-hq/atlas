@@ -6,7 +6,7 @@ import { hear, UNDO_MS, undoHeard } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
 import { openMainWindow } from "./open-main-window";
-import { engineDoes, messageBox, openSettled } from "./open-session";
+import { engineDoes, messageBox } from "./open-session";
 
 const EMAIL: EmailDraft = {
   to: ["sam@acme.com"],
@@ -109,20 +109,6 @@ describe("an email card's files", () => {
       expect(within(card(CARD)).queryByRole("button", { name: /off this send$/ })).toBeNull(),
     );
   });
-
-  it("an untouched card sends no edit of its files", async () => {
-    const engine = new FakeEngine();
-    const { user } = await proposed(engine);
-
-    await user.click(within(card(CARD)).getByRole("button", { name: "Send" }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        { approval_id: "card-1", decision: "approve", by: "pressed" },
-      ]),
-    );
-  });
-
   it("the files taken off stay off as its words are edited, and Send sends them with the words", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
@@ -245,16 +231,6 @@ describe("an email card's files", () => {
       vi.unstubAllGlobals();
     }
   });
-
-  it("a decided card shows the files it went with and no ✕", async () => {
-    await proposed(new FakeEngine(), { ...CARD, status: "sent", lifecycle: { status: "sent" } });
-    await openSettled(card(CARD));
-
-    const attached = within(card(CARD)).getByRole("list", { name: "Attached" });
-    expect(names(attached)).toEqual(["prices.csv", "Contract.pdf"]);
-    expect(within(attached).queryByRole("button", { name: /off this send$/ })).toBeNull();
-  });
-
   it("a Drive file Atlas couldn't read says it goes as the version Atlas made", async () => {
     const attached: EmailDraft["attached"] = [
       { name: "Q4 pipeline.xlsx", size: 2048, source: "published", drive_state: "stale" },

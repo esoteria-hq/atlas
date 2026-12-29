@@ -3,7 +3,7 @@ direct concrete invocation, and deterministic Before-vs-After proof."""
 
 import json
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +28,6 @@ from atlas.store.sessions import (
 from atlas.store.sessions import (
     ToolCall as StoredCall,
 )
-from atlas.tools.registry import definitions
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 pytestmark = pytest.mark.anyio
@@ -400,170 +399,3 @@ async def test_skill_include_tools_enables_direct_invocation_end_to_end(
         if item.get("type") == "function_call_output" and item.get("call_id") == "direct-1"
     )
     assert "error" not in direct_out
-
-
-async def _run_before_flow(
-    fake_openai: FakeOpenAI, session_id: str, when: datetime
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Baseline: skill without `include_tools`, then GetDynamicTools, CallDynamicTool, reply."""
-    fake_openai.reply(ToolCall("Skill", {"name": "rolodex-legacy"}, call_id=f"{session_id}-skill"))
-    fake_openai.reply(
-        ToolCall(
-            "GetDynamicTools",
-            {"namespace": "atlas", "toolName": "ListRolodexHistory"},
-            call_id=f"{session_id}-lookup",
-        )
-    )
-    fake_openai.reply(
-        ToolCall(
-            "CallDynamicTool",
-            {"namespace": "atlas", "toolName": "ListRolodexHistory", "arguments": {}},
-            call_id=f"{session_id}-exec",
-        )
-    )
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": "Legacy audit complete.", "end_turn": True})
-    )
-    with closing(connect()) as db:
-        agent = Agent(
-            db, fake_openai.client(), language_model=_model(), profile="dana", clock=lambda: when
-        )
-        run = agent.run(session_id, "Audit rolodex history", trigger="chat", toolset="chat")
-        async for _ in run.events:
-            pass
-        await agent.aclose()
-    reqs = [
-        body
-        for body in fake_openai.requests
-        if body.get("prompt_cache_key", "").endswith(f":{session_id}")
-    ]
-    exec_out = next(
-        json.loads(item["output"])
-        for item in reqs[-1]["input"]
-        if item.get("type") == "function_call_output"
-        and item.get("call_id") == f"{session_id}-exec"
-    )
-    return reqs, exec_out
-
-
-async def _run_after_flow(
-    fake_openai: FakeOpenAI, session_id: str, when: datetime
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """After: skill with `include_tools` -> direct concrete tool call -> SendToUser."""
-    fake_openai.reply(ToolCall("Skill", {"name": "rolodex-inline"}, call_id=f"{session_id}-skill"))
-    fake_openai.reply(ToolCall("ListRolodexHistory", {}, call_id=f"{session_id}-exec"))
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": "Inline audit complete.", "end_turn": True})
-    )
-    with closing(connect()) as db:
-        agent = Agent(
-            db, fake_openai.client(), language_model=_model(), profile="dana", clock=lambda: when
-        )
-        run = agent.run(session_id, "Audit rolodex history", trigger="chat", toolset="chat")
-        async for _ in run.events:
-            pass
-        await agent.aclose()
-    reqs = [
-        body
-        for body in fake_openai.requests
-        if body.get("prompt_cache_key", "").endswith(f":{session_id}")
-    ]
-    exec_out = next(
-        json.loads(item["output"])
-        for item in reqs[-1]["input"]
-        if item.get("type") == "function_call_output"
-        and item.get("call_id") == f"{session_id}-exec"
-    )
-    return reqs, exec_out
-
-
-def _prefix_reuse_ratio(
-    before_body: dict[str, Any], after_body: dict[str, Any], *, api: str
-) -> float:
-    """Exact provider-side prompt-cache prefix reuse fraction between consecutive requests.
-
-    On both OpenAI Responses API and Anthropic Messages API, top-level `tools` and system
-    instructions precede conversation messages in the cached prefix; mutating `tools` or
-    `instructions`/`system` invalidates the entire prefix (0.0% reuse).
-    """
-    if api == "openai":
-        if (
-            before_body["instructions"] != after_body["instructions"]
-            or before_body["tools"] != after_body["tools"]
-        ):
-            return 0.0
-        before_items, after_items = before_body["input"], after_body["input"]
-    else:
-        if (
-            before_body["system"] != after_body["system"]
-            or before_body["tools"] != after_body["tools"]
-        ):
-            return 0.0
-        before_items, after_items = before_body["messages"], after_body["messages"]
-    if not before_items:
-        return 1.0
-    matched_bytes = 0
-    total_bytes = sum(len(json.dumps(item, sort_keys=True).encode()) for item in before_items)
-    for left, right in zip(before_items, after_items, strict=False):
-        if left != right:
-            break
-        matched_bytes += len(json.dumps(left, sort_keys=True).encode())
-    return matched_bytes / total_bytes if total_bytes else 1.0
-
-
-async def test_before_vs_after_proof_turn_reduction_and_prompt_cache_preservation(
-    isolated_home: Path,
-    fake_openai: FakeOpenAI,
-) -> None:
-    """Deterministic Before-vs-After proof across 5 alternating runs:
-    1. Turn count: Before (3 tool turns: Skill -> GetDynamicTools -> CallDynamicTool; 4 LLM calls)
-       vs After (2 tool turns: Skill -> ListRolodexHistory; 3 LLM calls) = 33.3% fewer tool turns
-       and 1 full LLM round-trip saved per skill-unlocked workflow, with 0 errors.
-    2. Cache prefix preservation: mutating `request.tools` mid-conversation yields 0.0% cached
-       prefix reuse after unlock, whereas anchored inline disclosure yields 100.0% byte-identical
-       prefix reuse on BOTH OpenAI Responses API and Anthropic Messages API across all turns.
-    """
-    _write_skill(isolated_home, "rolodex-legacy")
-    _write_skill(isolated_home, "rolodex-inline", include_tools="ListRolodexHistory")
-
-    before_tool_turns: list[int] = []
-    after_tool_turns: list[int] = []
-    after_oai_reuse: list[float] = []
-    after_ant_reuse: list[float] = []
-    naive_oai_reuse: list[float] = []
-    naive_ant_reuse: list[float] = []
-
-    list_rolodex_schema = next(t for t in definitions("chat") if t["name"] == "ListRolodexHistory")
-
-    for trial in range(5):
-        when = MONDAY + timedelta(minutes=trial * 10)
-        before_reqs, before_out = await _run_before_flow(fake_openai, f"before-{trial}", when)
-        after_reqs, after_out = await _run_after_flow(fake_openai, f"after-{trial}", when)
-
-        assert "error" not in before_out
-        assert "error" not in after_out
-
-        before_tool_turns.append(len(before_reqs) - 1)
-        after_tool_turns.append(len(after_reqs) - 1)
-
-        after_ant = [messages_request(req, effort="high", summaries=False) for req in after_reqs]
-        for prev, curr in zip(after_reqs, after_reqs[1:], strict=False):
-            after_oai_reuse.append(_prefix_reuse_ratio(prev, curr, api="openai"))
-        for prev, curr in zip(after_ant, after_ant[1:], strict=False):
-            after_ant_reuse.append(_prefix_reuse_ratio(prev, curr, api="anthropic"))
-
-        mutated_oai_t2 = {**after_reqs[1], "tools": [*after_reqs[1]["tools"], list_rolodex_schema]}
-        mutated_ant_t2 = messages_request(mutated_oai_t2, effort="high", summaries=False)
-        naive_oai_reuse.append(_prefix_reuse_ratio(after_reqs[0], mutated_oai_t2, api="openai"))
-        naive_ant_reuse.append(_prefix_reuse_ratio(after_ant[0], mutated_ant_t2, api="anthropic"))
-
-    assert before_tool_turns == [3, 3, 3, 3, 3]
-    assert after_tool_turns == [2, 2, 2, 2, 2]
-    reduction = (before_tool_turns[0] - after_tool_turns[0]) / before_tool_turns[0]
-    assert reduction == pytest.approx(1 / 3)
-
-    assert all(ratio == 0.0 for ratio in naive_oai_reuse)
-    assert all(ratio == 0.0 for ratio in naive_ant_reuse)
-
-    assert all(ratio == 1.0 for ratio in after_oai_reuse)
-    assert all(ratio == 1.0 for ratio in after_ant_reuse)

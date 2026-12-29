@@ -63,4 +63,15 @@ describe("selectSecurityKey bounded timeout and multi-account parsing", () => {
       ],
     });
   });
+
+  it("maps passkey_unavailable from the helper to unavailable", async () => {
+    const unavailablePlace: PasskeyPlace = {
+      platform: "darwin",
+      keyPath: "/tmp/test.key",
+      deviceId: "dev-1",
+      run: async () => JSON.stringify({ ok: false, error: "passkey_unavailable" }),
+    };
+    const result = await selectSecurityKey(unavailablePlace, "github.com", 5000);
+    expect(result).toEqual({ ok: false, status: "unavailable" });
+  });
 });

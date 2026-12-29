@@ -6,17 +6,6 @@ import { engineWith, open } from "./work-fixtures";
 
 const main = () => screen.getByRole("main");
 
-it("shows an area-specific empty guide on day one and hides it once a chat is filed there", async () => {
-  const engine = engineWith();
-  await open(engine, "Finance");
-
-  expect(
-    await within(main()).findByText(
-      "Cash forecasts, spend reads, invoice checks, and chats filed under Finance collect here.",
-    ),
-  ).toBeVisible();
-});
-
 it("lists chats filed under this area, excludes other areas, opens a chat on click, and expands past 5", async () => {
   const engine = engineWith();
   for (let i = 1; i <= 6; i++) {

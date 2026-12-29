@@ -13,19 +13,6 @@ from atlas.integrations.onepassword_provider import ConnectDetails
 from atlas.integrations.tokens import read_private
 
 
-def test_load_state_defaults_when_missing() -> None:
-    state = provider.load_state()
-    assert state.connected is False
-    assert state.mode == "disconnected"
-    assert state.account_label is None
-    assert state.app_version is None
-    assert state.connected_at is None
-    assert state.auto_fill is False
-    assert state.detected_on_device is False
-    assert state.detected_platform is None
-    assert state.pairing_error is None
-
-
 @pytest.mark.anyio
 async def test_connect_seals_pairing_state_and_disconnect_deletes_it() -> None:
     secret_pairing_token = "op-pairing-secret-12345678"

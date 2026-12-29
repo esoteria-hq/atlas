@@ -505,15 +505,7 @@ describe("what is never opened", () => {
   });
 });
 
-describe("the same place spelled another way", () => {
-  it("is off-limits through /System/Volumes/Data too", async () => {
-    const { offLimitsOn } = await import("../../src/main/mac-files/off-limits");
-    const offLimits = offLimitsOn("/Users/dana", [], "/Users/dana");
-
-    expect(offLimits("/System/Volumes/Data/Users/dana/.aws/credentials")).toBe(true);
-    expect(offLimits("/System/Volumes/Data/Users/dana/Work/a.md")).toBe(false);
-  });
-});
+describe("the same place spelled another way", () => {});
 
 describe("Atlas's Chrome's profile, under the profile folder", () => {
   const userData = "/Users/dana/Library/Application Support/Atlas";

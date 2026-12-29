@@ -191,8 +191,7 @@ class SideCallPool:
 
         warming = self._claude_warming.get(key)
         if warming is not None:
-            with suppress(asyncio.CancelledError, Exception):
-                await asyncio.shield(warming)
+            await _await_warming(warming)
             slot = self._claude_idle.pop(key, None)
             if slot is not None and self._clock().timestamp() - slot.warmed_at <= self._idle_ttl:
                 return slot.client, slot.folder, True
@@ -492,6 +491,16 @@ async def _close_codex_parts_now(
     finally:
         with suppress(OSError):
             folder.cleanup()
+
+
+async def _await_warming(warming: asyncio.Future[_WarmClaude | None]) -> None:
+    with suppress(Exception):
+        try:
+            await asyncio.shield(warming)
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if not warming.cancelled() or (task is not None and task.cancelling()):
+                raise
 
 
 async def _close_claude_now(client: ClaudeClient, folder: tempfile.TemporaryDirectory[str]) -> None:

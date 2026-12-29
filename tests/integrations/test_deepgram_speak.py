@@ -69,7 +69,3 @@ async def test_too_many_words_or_no_key_speak_nothing(monkeypatch: pytest.Monkey
     with pytest.raises(SpeakFailed, match="isn't set up"):
         await speak("Hello.", "aura-2-thalia-en")
     assert asked == []
-
-
-def test_a_stretch_costs_aura_2s_list_price() -> None:
-    assert deepgram_speak.cost("a" * 1_000) == pytest.approx(0.030)

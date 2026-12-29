@@ -200,6 +200,10 @@ class DeepgramStream:
         self._interim = ""
         self._reader = asyncio.create_task(self._read())
 
+    @property
+    def is_closed(self) -> bool:
+        return self._reader.done()
+
     async def send(self, audio: bytes) -> None:
         self._attempted_audio_bytes += len(audio)
         with contextlib.suppress(ConnectionClosed):

@@ -34,6 +34,7 @@ READS_CODING_TOOL_SETUP = "FetchConnectedActivity"
 CODING_AGENT = "CodingAgent"
 GET_DYNAMIC_TOOLS = "GetDynamicTools"
 CALL_DYNAMIC_TOOL = "CallDynamicTool"
+WEB_TOOLS = ("WebSearch", "WebFetch", "GetWeather")
 
 ROLODEX_READS = (
     "ReadRolodexIndex",
@@ -255,8 +256,7 @@ _CHAT = (
     "ReadPolymarketOrderBook",
     "SearchHackerNews",
     "ReadHackerNewsItem",
-    "WebSearch",
-    "WebFetch",
+    *WEB_TOOLS,
     "SearchObsidian",
     "ReadObsidianNote",
     "CreateObsidianNote",
@@ -591,8 +591,7 @@ _TOOLSETS["routine_dry_run"] = (
     "ListNotionBlocks",
     "FindNotionRows",
     "ListGitHubRepositories",
-    "WebSearch",
-    "WebFetch",
+    *WEB_TOOLS,
     "Read",
     "SearchFiles",
     "GetConnectorStatus",
@@ -738,8 +737,7 @@ _TOOLSETS["tidy_up"] = (
     "ListGitHubRepositories",
     "SearchNotion",
     "ReadNotionPage",
-    "WebSearch",
-    "WebFetch",
+    *WEB_TOOLS,
     REPORT_ENVIRONMENT_PROBLEM,
 )
 
@@ -769,8 +767,7 @@ _TOOLSETS["financial"] = (
     "RunFinanceRead",
     "ReadFinance",
     "ReadPortfolio",
-    "WebSearch",
-    "WebFetch",
+    *WEB_TOOLS,
     "ReadLinkedInProfile",
     "ReadLinkedInCompany",
     "SearchPastChats",

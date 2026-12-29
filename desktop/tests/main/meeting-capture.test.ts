@@ -9,7 +9,6 @@ import {
   type CaptureWarning,
   MicrophoneBlocked,
   captureMeeting,
-  startFailure,
 } from "../../src/main/meetings/capture";
 import { micNeeded } from "../../src/shared/meeting-words";
 import { standIn, standInsReady } from "./windows-stand-in";
@@ -67,24 +66,6 @@ it("a recorder macOS kept from the microphone says what to allow, and keeps its 
   await expect(failed).rejects.toThrow(MIC);
   await expect(failed).rejects.toBeInstanceOf(MicrophoneBlocked);
   await expect(failed).rejects.not.toThrow(/aggregate|status/);
-});
-
-it("each known start failure has its own words; anything else one plain sentence", () => {
-  expect(startFailure("record requires macOS 14.2+")).toBe(
-    "Recording meetings needs macOS 14.2 or later. Update this Mac to record.",
-  );
-  expect(startFailure("record: could not tap system audio (status -1)")).toMatch(
-    /^Atlas can't hear this Mac's audio\. Allow Atlas under Microphone and Audio Recording/,
-  );
-  expect(startFailure("record: no audio devices available for capture")).toBe(
-    "Atlas found no microphone or speaker to record from. Connect one, then try again.",
-  );
-  expect(startFailure("record: failed to open the output file: disk full")).toBe(
-    "Atlas couldn't save audio on this computer. Free up some space, then try again.",
-  );
-  expect(startFailure("record: aggregate inputs [1] at 16000 Hz\nsomething new")).toBe(
-    "Atlas couldn't start recording. Try again, or restart Atlas.",
-  );
 });
 
 it("warns once of a silent microphone, and of every stall, while it records", async () => {

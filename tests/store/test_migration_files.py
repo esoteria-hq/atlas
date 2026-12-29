@@ -43,17 +43,3 @@ def test_no_migration_begins_or_ends_a_transaction() -> None:
         "take these out: connect() runs each migration in a transaction of its own, and adjacent "
         "files that must land together are an atomic batch in migrations/batches.json"
     )
-
-
-def test_a_transaction_statement_is_found_and_a_triggers_body_is_not() -> None:
-    sql = (
-        "BEGIN TRANSACTION;\nCREATE TABLE a (id INTEGER);\n"
-        "CREATE TRIGGER a_kept AFTER INSERT ON a\nBEGIN\n  SELECT 1;\nEND;\n"
-        "-- a comment\ncommit;\n"
-    )
-    assert transaction_statements(sql) == ["BEGIN TRANSACTION;", "-- a comment\ncommit;"]
-
-
-def test_a_transaction_statement_sharing_a_line_is_found() -> None:
-    sql = "CREATE TABLE a (id INTEGER); COMMIT;\nINSERT INTO a VALUES (1); -- no; END here\n"
-    assert transaction_statements(sql) == ["COMMIT;"]

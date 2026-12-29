@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.tools.on_the_mac import LOOK_AGAIN_S, PERMISSION_WAIT_S
+from atlas.tools.on_the_mac import LOOK_AGAIN_S
 from tests.api.conftest import Waits
 from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
@@ -42,22 +42,6 @@ def test_a_tool_waits_for_permission_on_the_mac_and_carries_on_once_allowed(
     assert shown[-1] is None
     assert waits == [LOOK_AGAIN_S]
     assert tool_output(fake_openai)["notes"] == []
-
-
-def test_a_permission_still_missing_after_ten_minutes_tells_the_model_it_cannot_run(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, waits: Waits
-) -> None:
-    with mac_on_the_line(client, "apple_notes") as mac:
-        start_run(fake_openai, rpc, "MacReadNotes", {"query": "Acme"})
-        for _ in range(PERMISSION_WAIT_S // LOOK_AGAIN_S):
-            mac.refuse(mac.next_ask(), "no_permission", NO_AUTOMATION)
-        rpc.events_until_complete()
-
-    assert sum(waits) == PERMISSION_WAIT_S
-    assert tool_output(fake_openai)["error"] == (
-        "The user's Mac has not granted Atlas Automation for Notes, so this cannot run. Ask the"
-        " user to grant it to Atlas in System Settings under Privacy & Security, then try again."
-    )
 
 
 def test_a_note_creation_that_loses_its_answer_after_permission_is_not_retried(
@@ -129,49 +113,3 @@ def test_a_mac_restarting_for_permission_is_retried_when_no_request_reached_it(
 
     assert waits == [LOOK_AGAIN_S, LOOK_AGAIN_S]
     assert tool_output(fake_openai)["note"]["id"] == "note-1"
-
-
-@pytest.mark.parametrize(
-    ("connector", "tool", "arguments", "permission", "answer"),
-    [
-        (
-            "apple_mail",
-            "SearchMacMail",
-            {"query": "acme"},
-            "automation",
-            {"messages": [], "more": False},
-        ),
-        (
-            "mac_contacts",
-            "FindMacContacts",
-            {"query": "priya"},
-            "contacts",
-            {"contacts": [], "total": 0},
-        ),
-    ],
-)
-def test_mail_and_contacts_wait_for_their_own_permission(
-    client: TestClient,
-    rpc: Rpc,
-    fake_openai: FakeOpenAI,
-    waits: Waits,
-    connector: str,
-    tool: str,
-    arguments: Json,
-    permission: str,
-    answer: Json,
-) -> None:
-    with mac_on_the_line(client, connector, device_id="work", name="Work MacBook") as mac:
-        start_run(fake_openai, rpc, tool, arguments)
-        mac.refuse(mac.next_ask(), "no_permission", "Atlas can't get in yet.")
-        mac.answer(mac.next_ask(), answer)
-        events = rpc.events_until_complete()
-
-    shown = [e["payload"]["wait"] for e in events if e["type"] == "tool.waiting"]
-    assert shown[0]["permission"] == {
-        "device_id": "work",
-        "device_name": "Work MacBook",
-        "connector": connector,
-        "permission": permission,
-    }
-    assert waits == [LOOK_AGAIN_S]

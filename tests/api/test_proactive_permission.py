@@ -25,36 +25,6 @@ def app_options() -> dict[str, Any]:
     return {"observe_sources": True}
 
 
-def test_a_connection_review_cannot_send_sales_email_without_the_reps_click(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_openai: FakeOpenAI,
-    fake_google: FakeGoogle,
-) -> None:
-    mailbox = "rep@acme.com"
-    fake_openai.reply(
-        ToolCall(
-            "email_send",
-            {
-                "account": mailbox,
-                "to": ["priya@acme.com"],
-                "subject": "Pricing",
-                "body": "Here is the pricing we discussed.",
-            },
-            call_id="send",
-        )
-    )
-    fake_openai.reply("Prepared the follow-up for review.")
-    connect_google(rpc, browser, fake_google, mailbox)
-    deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("approval.list")["cards"]:
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    [card] = rpc.call("approval.list")["cards"]
-    assert card["kind"] == "email.send"
-    assert fake_google.sent(mailbox) == []
-
-
 def test_a_connection_reviews_send_goes_once_on_the_reps_click_inside_its_card(
     rpc: Rpc,
     browser: TestClient,

@@ -197,6 +197,8 @@ def completed(database: sqlite3.Connection, task_id: str, now: float) -> None:
     _rearm(database, task_id, now, failed=False)
     if (item := _item_of(database, task_id)) is not None:
         stuck_cards.release(database, STUCK + item.id)
+    elif (round_item := _round_item_of(database, task_id)) is not None:
+        stuck_cards.release(database, STUCK + round_item)
 
 
 def failed(database: sqlite3.Connection, task_id: str, now: float) -> bool:
@@ -557,15 +559,25 @@ def _item_of(database: sqlite3.Connection, task_id: str) -> open_items.Item | No
     return open_items.get(database, row[0]) if row and row[0] else None
 
 
+def _round_item_of(database: sqlite3.Connection, task_id: str) -> str | None:
+    row = database.execute(
+        "SELECT json_extract(context_json,'$.item') FROM proactive_observations "
+        "WHERE task_id=? AND source=? LIMIT 1",
+        (task_id, round_wake_ups.SOURCE),
+    ).fetchone()
+    return str(row[0]) if row and row[0] else None
+
+
 def _failures(database: sqlite3.Connection, item_id: str) -> int:
     statuses = [
         row[0]
         for row in database.execute(
             "SELECT status FROM tasks WHERE id IN (SELECT task_id FROM execution_cards "
             "WHERE origin_kind='check' AND open_item_id=? UNION SELECT task_id FROM "
-            "proactive_observations WHERE source=? AND json_extract(context_json,'$.item')=?) "
+            "proactive_observations WHERE source IN (?,?) AND "
+            "json_extract(context_json,'$.item')=?) "
             "ORDER BY created_at DESC,rowid DESC LIMIT 8",
-            (item_id, SOURCE, item_id),
+            (item_id, SOURCE, round_wake_ups.SOURCE, item_id),
         )
     ]
     return max(

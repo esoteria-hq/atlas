@@ -200,33 +200,36 @@ def test_a_refusal_in_atlas_s_own_run_names_only_the_folders_open_to_it(
 async def test_atlas_s_own_run_reads_documents_mounted_outside_the_home_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    mounted = tmp_path / "documents"
-    (mounted / "Acme").mkdir(parents=True)
-    (mounted / "Acme" / "brief.md").write_text("Acme renews in March")
-    monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
-    with closing(connect()) as database:
-        devices = Devices(database)
-        EngineDevice(devices, platform="linux", home=tmp_path / "home", name="nas").tick(0.0)
-        context = ToolContext(
-            "s-1",
-            MemoryStore(),
-            database,
-            services=ServiceContext(devices=devices),
-            run_state=RunContext(trigger="event"),
-        )
+    import tempfile
 
-        in_reach = await mac_files_own.out_of_own_reach(
-            context, f"{mounted}/Acme/brief.md", folder=False, device_id=None
-        )
-        searched = await mac_files_own.search_in(context, None, None)
-        elsewhere = await mac_files_own.out_of_own_reach(
-            context, "/etc/hosts", folder=False, device_id=None
-        )
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="atlas-docs-") as short_dir:
+        mounted = Path(short_dir) / "documents"
+        (mounted / "Acme").mkdir(parents=True)
+        (mounted / "Acme" / "brief.md").write_text("Acme renews in March")
+        monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
+        with closing(connect()) as database:
+            devices = Devices(database)
+            EngineDevice(devices, platform="linux", home=tmp_path / "home", name="nas").tick(0.0)
+            context = ToolContext(
+                "s-1",
+                MemoryStore(),
+                database,
+                services=ServiceContext(devices=devices),
+                run_state=RunContext(trigger="event"),
+            )
 
-    assert not context.asked_by_the_user
-    assert in_reach is None
-    assert searched == mac_files_own.SearchIn([str(mounted)], ENGINE_DEVICE_ID)
-    assert elsewhere is not None and f"({mounted})" in json.loads(elsewhere)["error"]
+            in_reach = await mac_files_own.out_of_own_reach(
+                context, f"{mounted}/Acme/brief.md", folder=False, device_id=None
+            )
+            searched = await mac_files_own.search_in(context, None, None)
+            elsewhere = await mac_files_own.out_of_own_reach(
+                context, "/etc/hosts", folder=False, device_id=None
+            )
+
+        assert not context.asked_by_the_user
+        assert in_reach is None
+        assert searched == mac_files_own.SearchIn([str(mounted)], ENGINE_DEVICE_ID)
+        assert elsewhere is not None and f"({mounted})" in json.loads(elsewhere)["error"]
 
 
 def test_a_read_of_a_folder_open_to_atlas_s_own_run_is_told_to_list_it(

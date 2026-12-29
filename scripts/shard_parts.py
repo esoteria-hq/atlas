@@ -7,7 +7,9 @@ uv run python scripts/shard_parts.py [--shard=i/n | tests/<file>...] [pytest opt
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,40 @@ NO_TESTS = 5
 # Cap default local pytest workers so concurrent agent worktrees don't thrash CPU/RAM (32 workers
 # reach ~25-36 GB RSS on a 32-core dev host). CI runners keep every core in their slot.
 LOCAL_MAX_WORKERS = 8
+# Unpacking LibreOffice, poppler and ffmpeg on a 4-core GitHub runner takes ~25-30 s (~110 CPU-s).
+# Pinning tests that may invoke those binaries to a subset of shards lets the remaining shards skip
+# the apt install completely while giving the doc-tool shards proportionally less test load.
+DOC_TOOLS_SETUP_CPU_S = 110.0
+_DOC_TOOLS_RE = re.compile(
+    r"(libreoffice|soffice|pdftoppm|pdftotext|pdfinfo|ffmpeg|ffprobe|"
+    r"docx_with|pptx_with|pdf_with|xls_with|PublishFile|"
+    r"WriteDocument|EditDocument|WriteDeck|EditDeck|UpdateDocument|drive_placing_cases|document_builder|"
+    r"document_office|page_render|pptx_qa|video_composite|audio_parts|video_parts|media_fetch|"
+    r"file_text|local_meeting_stt|cloud_speech|"
+    r"\.(?:docx|pptx|ppt|doc|xls|xlsx|pdf|mp4|mov|webm|mkv|m4a|mp3)\b)",
+    re.IGNORECASE,
+)
+
+
+_DOC_TOOLS_CACHE: dict[tuple[Path, int, int], bool] = {}
+
+
+def needs_doc_tools(path: Path) -> bool:
+    """Whether `path` may invoke LibreOffice, poppler, or ffmpeg (conservatively matched)."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return False
+    key = (path, stat.st_mtime_ns, stat.st_size)
+    cached = _DOC_TOOLS_CACHE.get(key)
+    if cached is not None:
+        return cached
+    try:
+        found = bool(_DOC_TOOLS_RE.search(path.read_text(errors="ignore")))
+    except OSError:
+        return False
+    _DOC_TOOLS_CACHE[key] = found
+    return found
 
 
 def recorded() -> dict[str, float]:
@@ -67,6 +103,48 @@ def deal(names: Sequence[str], known: dict[str, float], parts: int) -> list[list
         totals[lightest] += known.get(name, unknown)
         dealt[lightest].append(name)
     return dealt
+
+
+def deal_shards(
+    names: Sequence[str],
+    known: dict[str, float],
+    parts: int,
+    *,
+    root: Path = ROOT,
+) -> tuple[list[list[str]], set[int]]:
+    """Deal `names` across `parts` CI shards, concentrating files that may need document/media
+    rendering binaries into the fewest balanced shards (0..k-1) and handicapping those shards by
+    `DOC_TOOLS_SETUP_CPU_S` so every shard finishes in about the same wall time. Returns
+    `(shards, doc_tool_shard_indices)`."""
+    if parts <= 1:
+        has_doc = any(needs_doc_tools(root / name) for name in names)
+        return [list(names)], ({0} if has_doc else set())
+    doc = [name for name in names if needs_doc_tools(root / name)]
+    if not doc:
+        return deal(names, known, parts), set()
+    doc_set = set(doc)
+    other = [name for name in names if name not in doc_set]
+    timed = sorted(known[name] for name in names if name in known)
+    unknown = timed[len(timed) // 2] if timed else 1.0
+    doc_total = sum(known.get(name, unknown) for name in doc)
+    all_total = sum(known.get(name, unknown) for name in names)
+    per_shard = all_total / parts
+    room = max(per_shard - DOC_TOOLS_SETUP_CPU_S, per_shard * 0.4, 1.0)
+    doc_count = max(1, min(len(doc), parts, math.ceil(doc_total / room)))
+    totals = [0.0] * parts
+    dealt: list[list[str]] = [[] for _ in range(parts)]
+    for name in sorted(doc, key=lambda name: (-known.get(name, unknown), name)):
+        lightest = min(range(doc_count), key=totals.__getitem__)
+        totals[lightest] += known.get(name, unknown)
+        dealt[lightest].append(name)
+    if doc_count < parts:
+        for i in range(doc_count):
+            totals[i] += DOC_TOOLS_SETUP_CPU_S
+    for name in sorted(other, key=lambda name: (-known.get(name, unknown), name)):
+        lightest = totals.index(min(totals))
+        totals[lightest] += known.get(name, unknown)
+        dealt[lightest].append(name)
+    return dealt, set(range(doc_count))
 
 
 def run(parts: Sequence[Sequence[str]], options: Sequence[str], command: Sequence[str]) -> bool:
@@ -127,7 +205,7 @@ def plan(
     files = named or test_files(ROOT / "tests")
     if shard and not named:
         index, _, count = shard.partition("/")
-        files = deal(files, known, int(count))[int(index) - 1]
+        files = deal_shards(files, known, int(count))[0][int(index) - 1]
     dealt = deal(files, known, max(1, min(cores, len(files))))
     # In path order, as `pytest tests/` walks them: pytest loses a revisited folder's fixtures.
     return [sorted(part) for part in dealt if part], options

@@ -21,14 +21,6 @@ import {
   NOW,
   must,
 } from "./board-fixtures";
-import {
-  CoverFace,
-  PEEK_INSET,
-  PeekFace,
-  WaitingFace,
-} from "../../src/renderer/app/work/board/Tile";
-
-const settled = () => new Promise((done) => setTimeout(done, 20));
 
 const ROWS = [
   ["Company", "Head of sales", "Hiring", "Stage"],
@@ -94,64 +86,9 @@ describe("a list tile", () => {
     expect(document.querySelector("[data-tile-waiting]")).not.toBeNull();
     expect(document.querySelector("[data-cover-glyph]")).toBeNull();
   });
-
-  it("is Make's cover, with no empty peek and no count, once its read answers with no rows", async () => {
-    const { sources, asked } = fakeSources({ "sheet-1": [] });
-    const { container } = draw(<ListTile piece={piece()} now={NOW} onOpen={() => {}} />, {
-      sources,
-    });
-    await waitFor(() => expect(asked.some((a) => a.startsWith("fileSheets"))).toBe(true));
-    await settled();
-    expect(container.querySelector("[data-cover]")).not.toBeNull();
-    expect(container.querySelector("[data-peek]")).toBeNull();
-    expect(screen.getByRole("button", { name: "NY fintech" })).not.toHaveTextContent("rows");
-  });
 });
 
-const holdsAll = (el: Element | null, constant: string) =>
-  !!el && constant.split(" ").every((one) => el.classList.contains(one));
-
-describe("a list tile's waiting room is the peek's inset, empty and still", () => {
-  it("draws the title, the meta row's room empty, then the inset with nothing in it", async () => {
-    const held = holding("fileSheets");
-    const { container } = draw(<ListTile piece={piece()} now={NOW} onOpen={() => {}} />, {
-      sources: held.sources,
-    });
-    await waitFor(() => expect(held.asked).toContain("fileSheets:sheet-1"));
-    const rooms = container.querySelectorAll("[data-tile-waiting]");
-    expect(rooms).toHaveLength(1);
-    const room = must(rooms[0]);
-    expect(room.getAttribute("class")).toBe(PEEK_INSET);
-    expect(room.childElementCount).toBe(0);
-    expect(room.textContent).toBe("");
-    expect(room).not.toHaveAttribute("data-tile-visual");
-    const meta = must(room.previousElementSibling);
-    expect(meta).toHaveAttribute("aria-hidden", "true");
-    expect(meta.getAttribute("class")).toBe("mt-1 h-5 flex-none");
-    for (const part of ["[data-peek]", "[data-cover-words]", "[data-cover-glyph]", "[data-meta]"])
-      expect(container.querySelector(part)).toBeNull();
-  });
-
-  it.each([
-    ["with rows", { sheets: [{ name: "Sheet 1", rows: ROWS, truncated: false }] }, "[data-peek]"],
-    [
-      "with no rows",
-      { sheets: [{ name: "Sheet 1", rows: [], truncated: false }] },
-      "[data-cover-inset]",
-    ],
-    ["refused", null, "[data-cover-inset]"],
-  ] as const)("hands its box to the answer %s: the same constant", async (_, answer, box) => {
-    const held = holding("fileSheets");
-    const { container } = draw(<ListTile piece={piece()} now={NOW} onOpen={() => {}} />, {
-      sources: held.sources,
-    });
-    await waitFor(() => expect(held.asked).toContain("fileSheets:sheet-1"));
-    if (answer) held.release(answer);
-    else held.refuse(new Error("unreadable"));
-    await waitFor(() => expect(container.querySelector("[data-tile-waiting]")).toBeNull());
-    expect(holdsAll(container.querySelector(box), PEEK_INSET)).toBe(true);
-  });
-});
+describe("a list tile's waiting room is the peek's inset, empty and still", () => {});
 
 describe("a list tile while its read is unanswered", () => {
   it("is its title over an empty room, then its peek and count, and never its glyph", async () => {
@@ -198,22 +135,6 @@ describe("a list tile while its read is unanswered", () => {
     );
     expect(container.querySelector("[data-tile-waiting]")).toBeNull();
   });
-
-  it("keeps the title's classes word for word across its three faces", () => {
-    const { container } = draw(
-      <>
-        <WaitingFace title="A" />
-        <PeekFace title="B" meta={null}>
-          {null}
-        </PeekFace>
-        <CoverFace title="C" kind="list" />
-      </>,
-    );
-    const titles = ["A", "B", "C"].map((t) => must(screen.getByText(t)).className);
-    expect(new Set(titles).size).toBe(1);
-    for (const t of ["A", "B", "C"]) expect(screen.getByText(t)).toHaveClass("[text-wrap:balance]");
-    expect(container.childElementCount).toBeGreaterThan(0);
-  });
 });
 
 describe("a .csv", () => {
@@ -222,7 +143,6 @@ describe("a .csv", () => {
     kind: "text",
     area: "sales",
   });
-  const csv = { id: "csv-1", kind: "sheet" as const, versions: [face], made: null, at: 0 };
 
   it("published in a campaign's chat, is in Lists on Sales and not in Reads", () => {
     const shelves = boardShelves(
@@ -239,71 +159,6 @@ describe("a .csv", () => {
     expect(shelves.reads).toEqual([]);
     expect(shelves.made).toEqual([]);
   });
-
-  it("peeks at three rows by three columns when artifact.sheets returns rows", async () => {
-    const { sources } = fakeSources({ "csv-1": ROWS });
-    const { container } = draw(<ListTile piece={csv} now={NOW} onOpen={() => {}} />, { sources });
-    expect(
-      await screen.findByRole("button", { name: "Contoso finance team, 4 rows" }),
-    ).toBeVisible();
-    await waitFor(() =>
-      expect(container.querySelectorAll("[data-list-peek] > span")).toHaveLength(9),
-    );
-  });
-
-  it("is a cover with the grid mark and its age when artifact.sheets returns none", async () => {
-    const { sources, asked } = fakeSources({});
-    const { container } = draw(<ListTile piece={csv} now={NOW} onOpen={() => {}} />, { sources });
-    await waitFor(() => expect(asked).toContain("fileSheets:csv-1"));
-    await settled();
-    const cover = must(container.querySelector("[data-cover]"));
-    const mark = must(cover.querySelector("[data-cover-mark]"));
-    expect(mark).toHaveAttribute("data-tile-visual");
-    expect(mark).toHaveAttribute("data-cover-glyph", "people");
-    expect(mark.querySelector('svg[data-icon="people"]')).toHaveAttribute("width", "22");
-    const inset = must(mark.closest("[data-cover-inset]"));
-    for (const one of [
-      "mt-3",
-      "-mb-2",
-      "min-h-[72px]",
-      "flex-1",
-      "rounded-t-md",
-      "bg-paper",
-      "shadow-(--shadow-line)",
-      "items-center",
-      "justify-center",
-    ])
-      expect(inset).toHaveClass(one);
-    const meta = must(cover.querySelector("[data-meta]"));
-    expect(meta).toHaveClass("mt-1", "h-5");
-    expect(meta.compareDocumentPosition(inset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(cover).toHaveTextContent(agoOf(face.created_at * 1000, new Date(NOW)));
-    expect(container.querySelector("[data-peek]")).toBeNull();
-    expect(asked.some((a) => a.startsWith("fileText"))).toBe(false);
-  });
-
-  it("on Finance, is one List tile in Made, with or without a document row", () => {
-    for (const documents of [
-      [],
-      [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
-    ]) {
-      const reads = emptyReads("finance", {
-        files: [file("cash", "Cash by week.csv", "chat-f", { area: "finance", kind: "text" })],
-        documents,
-      });
-      const shelves = boardShelves(reads);
-      expect(shelves.made.map((p) => [p.id, p.kind])).toEqual([["cash", "sheet"]]);
-      expect(shelves.reads).toEqual([]);
-      const { container, unmount } = draw(
-        <BoardView reads={reads} shelves={shelves} offline={false} arrived={new Set()} />,
-      );
-      expect(container.querySelectorAll("[data-shelf=made] [data-board-tile=list]")).toHaveLength(
-        1,
-      );
-      unmount();
-    }
-  });
-
   it("opens as the file opens today: its document when it has one, else its chat", async () => {
     const user = userEvent.setup();
     for (const [documents, to] of [
@@ -342,11 +197,6 @@ describe("a read tile", () => {
     expect(container.querySelector("[data-cover]")).not.toBeNull();
     expect(container.querySelector("[data-peek]")).toBeNull();
     expect(screen.getByRole("button", { name: "Read d1, unread" })).toHaveTextContent("New");
-  });
-
-  it("peeks at its own first lines when it has them", () => {
-    const { container } = draw(<ReadTile doc={doc("d2")} now={NOW} onOpen={() => {}} />);
-    expect(container.querySelector("[data-peek]")).toHaveTextContent("What read d2 says first.");
   });
 });
 

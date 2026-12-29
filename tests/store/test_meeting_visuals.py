@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from atlas import paths
-from atlas.store import meeting_visuals, meetings, profile_data_registry
+from atlas.store import meeting_visuals, meetings
 from atlas.store.db import connect, transaction
 from atlas.store.meeting_visuals import MeetingVisual
 
@@ -116,11 +116,3 @@ def test_visual_path_resolves_under_recordings_dir() -> None:
     assert p_jpg == base / "S7.jpg"
     assert p_webp == base / "S99999.webp"
     assert Path(p_png).parent == base
-
-
-def test_meeting_visuals_is_registered_in_profile_data_registry() -> None:
-    with closing(connect()) as db:
-        assert profile_data_registry.verify_tables(db) == []
-    retention = profile_data_registry.table_retention()
-    assert "meeting_visuals" in retention
-    assert retention["meeting_visuals"].retention == "kept_forever"

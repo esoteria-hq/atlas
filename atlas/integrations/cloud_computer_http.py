@@ -123,21 +123,33 @@ async def send_request(
     before_dispatch: Callable[[], None] | None,
 ) -> httpx.Response:
     """Wake before sending, notifying the session through `awake`. Retry a pre-dispatch sleep or
-    connection refusal once; never replay uncertain input. A field a cloud computer on an older
-    release refuses as unknown is dropped and the request asked again."""
+    connection refusal once; never replay uncertain input. A field an older cloud computer
+    doesn't know is left out (`without_unknown_fields`)."""
     if path == "/terminal/status" and _STATUS_OMIT_OUTPUT.get() and "include_output" not in body:
         body = {**body, "include_output": False}
+    return await without_unknown_fields(
+        client,
+        body,
+        lambda body: _send_once(
+            client, recovery, awake, path, body, session_id, waits_for, before_dispatch
+        ),
+    )
+
+
+async def without_unknown_fields(
+    client: httpx.AsyncClient,
+    body: dict[str, object],
+    ask: Callable[[dict[str, object]], Awaitable[httpx.Response]],
+) -> httpx.Response:
+    """`ask` with `body`, and again without each field the cloud computer refuses as
+    unknown, which `client`'s later requests leave out from the start."""
     if unsupported := _UNSUPPORTED_FIELDS.get(client):
         body = {key: value for key, value in body.items() if key not in unsupported}
-    response = await _send_once(
-        client, recovery, awake, path, body, session_id, waits_for, before_dispatch
-    )
+    response = await ask(body)
     while (unknown := _unknown_field(response, body)) is not None:
         _UNSUPPORTED_FIELDS.setdefault(client, set()).add(unknown)
         body = {key: value for key, value in body.items() if key != unknown}
-        response = await _send_once(
-            client, recovery, awake, path, body, session_id, waits_for, before_dispatch
-        )
+        response = await ask(body)
     return response
 
 

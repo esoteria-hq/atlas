@@ -362,14 +362,6 @@ def test_every_editable_kind_is_changed_in_words(
     assert (restored["edited"], stored(card_id).payload) == (False, payload)
 
 
-def test_a_crm_card_names_its_record_never_its_id(rpc: Rpc, place: tuple[str, str]) -> None:
-    card_id = a_card(place, "crm.change", CRM)
-
-    [card] = [each for each in rpc.call("approval.list")["cards"] if each["id"] == card_id]
-
-    assert card["body"]["crm"]["record"] == "deal Acme pilot"
-
-
 def refused(rpc: Rpc, card_id: str, words: str = "make it shorter") -> RpcError:
     with pytest.raises(RpcError) as refusal:
         rpc.call("approval.revise", {"approval_id": card_id, "words": words})

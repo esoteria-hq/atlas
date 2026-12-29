@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ci_changes import SUITES, main, suites_for
+from ci_changes import SUITES, main, other_jobs_for, suites_for
 from ci_jobs import JOBS, jobs_for
 from selected_tests import SHARDS
 
@@ -259,8 +259,16 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "windows-desktop": "false",
         "mac-desktop": "false",
         "native-helpers": "false",
+        "other-jobs": "1",
         "python-tests-shards": "[]",
     }
+
+
+def test_other_jobs_counts_only_enabled_linux_jobs() -> None:
+    assert other_jobs_for({"desktop": False, "real-app": False, "formal": False}) == 1
+    assert other_jobs_for({"desktop": False, "real-app": True, "formal": False}) == 2
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": False}) == 10
+    assert other_jobs_for({"desktop": True, "real-app": True, "formal": True}) == 14
 
 
 def test_a_pull_requests_engine_tests_run_only_the_files_its_change_reaches(

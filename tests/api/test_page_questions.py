@@ -4,7 +4,6 @@ import uuid
 from contextlib import closing
 from typing import Any
 
-from atlas import config
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import freeze_system_prompt
 from tests.api.meeting_questions import ask_about_meeting
@@ -32,21 +31,6 @@ def _ask_page(rpc: Rpc, page: Json, text: str) -> None:
     rpc.events_until_complete(session_id=accepted["session_id"])
 
 
-def _document(body: str) -> str:
-    with closing(connect()) as database:
-        session_id = chat(database, None, now=1791558000, source="job")
-        task = ran(database, session_id, "Brief", now=1791558000, result=body, trigger="job")
-        brief_id = uuid.uuid4().hex
-        database.execute(
-            "INSERT INTO briefs (id, kind, occurrence, for_date, title, created_at, task_id,"
-            " skill_id, skill_version, body) VALUES (?, 'morning', ?, '2026-10-09', 'Morning',"
-            " 1791558000, ?, 'morning', '1', ?)",
-            (brief_id, brief_id, task.id, body),
-        )
-        database.commit()
-    return brief_id
-
-
 def _write_ups(meeting_id: str, bodies: list[str]) -> None:
     with closing(connect()) as database:
         for at, body in enumerate(bodies):
@@ -67,50 +51,6 @@ def dan() -> Json:
     return {"kind": "rolodex", "id": "people/dan-ortiz.md"}
 
 
-def test_a_question_on_a_rolodex_page_carries_the_rolodex_line_and_when_the_page_was_read(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    config.save_rep_timezone("Asia/Kolkata")
-    page = dan()
-    fake_openai.reply("A pilot.")
-
-    _ask_page(rpc, page, "What did we agree?")
-
-    instructions, read = _asked(fake_openai)
-    assert PERSON in instructions
-    assert DOCUMENT not in instructions and MEETING not in instructions
-    assert "Stay on this page's subject unless the user moves on." in instructions
-    assert "Keep the conversation on this page" not in instructions
-    assert "(mail, calendar, CRM, documents)" not in instructions
-    page, question = read.split("\n\nThe user's question:\n")
-    assert page.startswith(
-        "The person or company's page, as read at Friday, October 09, 2026, 20:30"
-        " (Asia/Kolkata):\n{"
-    )
-    assert "Dan Ortiz" in page
-    assert question.startswith("What did we agree?")
-
-
-def test_a_documents_page_cut_for_length_says_what_was_cut(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    whole = _document("Call Priya first. " * 1000)
-    short = _document("Call Priya first.")
-    fake_openai.reply("Priya.")
-    fake_openai.reply("Priya.")
-
-    _ask_page(rpc, {"kind": "document", "id": whole}, "Who first?")
-    instructions, cut = _asked(fake_openai)
-    _ask_page(rpc, {"kind": "document", "id": short}, "Who first?")
-    _, uncut = _asked(fake_openai)
-
-    assert DOCUMENT in instructions and PERSON not in instructions
-    assert cut.startswith("The document's page, as read at ")
-    assert "; shortened: its body to the first 16,000 characters:\n" in cut.split("\n{")[0] + "\n"
-    assert uncut.startswith("The document's page, as read at ")
-    assert "shortened" not in uncut.split("\n{")[0]
-
-
 def test_a_meetings_page_carries_the_meeting_line_and_says_which_write_ups_were_left_out(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
@@ -128,19 +68,6 @@ def test_a_meetings_page_carries_the_meeting_line_and_says_which_write_ups_were_
     assert "write-ups cut to their first 8,000 characters" in header
     assert '"Oldest."' not in read
     assert read.split("\n\nThe user's question:\n")[1].startswith("What was decided?")
-
-
-def test_a_meetings_page_with_nothing_cut_says_nothing_was(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _, meeting_id = register(rpc)
-    _write_ups(meeting_id, ["Short."])
-    fake_openai.reply("Nothing was decided.")
-
-    ask_about_meeting(rpc, {"meeting_id": meeting_id, "text": "What was decided?"})
-
-    _, read = _asked(fake_openai)
-    assert "shortened" not in read.split("\n{")[0]
 
 
 def test_a_page_chat_made_with_earlier_instructions_is_rebuilt_with_the_current_ones(

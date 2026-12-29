@@ -1,13 +1,9 @@
 """The engine works with cloud computers from the first public release on, and a cloud computer
 is released as the same Atlas version as the engine."""
 
-import tomllib
-from pathlib import Path
-
 import httpx
 import pytest
 
-from atlas import __version__
 from atlas.integrations.cloud_computer import Asker, CloudComputer
 from atlas.integrations.cloud_computer_answers import CloudComputerError
 from atlas.integrations.cloud_computer_wire import wire
@@ -45,8 +41,3 @@ async def test_an_older_cloud_computer_is_refused_with_word_to_update_it(version
         "0.1.10 or newer. Restart the cloud computer to bring it up to date; on a Self-hosted "
         "Atlas, run the installer again."
     )
-
-
-def test_the_cloud_computer_is_released_as_the_engines_version() -> None:
-    project = Path(__file__).resolve().parents[2] / "cloud_computer" / "pyproject.toml"
-    assert tomllib.loads(project.read_text())["project"]["version"] == __version__

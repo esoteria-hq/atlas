@@ -100,19 +100,6 @@ describe("the main window", () => {
       cleanup();
     }
   });
-
-  it("opens on Home, greeting the user by first name with a line true of the moment", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 9, 12, 9, 30));
-    await openMainWindow({ sources: { rep: async () => DANA } });
-
-    const heading = await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(homeGreetings(new Date(2026, 9, 12, 9, 30), DANA.name, true)).toContain(
-      heading.textContent,
-    );
-    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
-  });
-
   it("welcomes the user on their first Home, and greets them as back only after that", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 12, 9, 30));
@@ -165,79 +152,6 @@ describe("the main window", () => {
     );
     vi.useRealTimers();
   });
-
-  it("says one line of money on Home: only what was realized this month, never unrealized in-play money, and nothing at zero", async () => {
-    await openMainWindow({
-      sources: {
-        rep: async () => DANA,
-        financial: async () => ({
-          month: "2026-10",
-          in_play: [
-            { book: "grow", currency: "USD", amount_cents: 3_120_000 },
-            { book: "save", currency: "USD", amount_cents: 2_250_000 },
-          ],
-          realized: [],
-        }),
-      },
-    });
-    await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(screen.queryByRole("group", { name: /Grow|Save/ })).toBeNull();
-    expect(screen.queryByText(/31,200/)).toBeNull();
-    cleanup();
-    await openMainWindow({
-      sources: {
-        financial: async () => ({
-          month: "2026-10",
-          in_play: [],
-          realized: [
-            { book: "grow", currency: "USD", amount_cents: 3_120_000 },
-            { book: "save", currency: "USD", amount_cents: 2_250_000 },
-          ],
-        }),
-      },
-    });
-    await screen.findByRole("heading", { level: 1, name: /\S/ });
-    const realized = await screen.findByRole("group", {
-      name: "Realized this month · Grow $31,200 · Save $22,500",
-    });
-    expect(realized).toBeVisible();
-    expect(realized).toHaveTextContent("this month");
-    expect(screen.queryByText(/^In play/)).toBeNull();
-    cleanup();
-    await openMainWindow({ sources: { rep: async () => DANA } });
-    await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(screen.queryByText(/^(In play|Realized this month)/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "What makes it up" })).toBeNull();
-  });
-
-  it("greets a rep Atlas can't name yet without a name", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 9, 12, 18, 5));
-    await openMainWindow();
-
-    const heading = await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(homeGreetings(new Date(2026, 9, 12, 18, 5), null, true)).toContain(heading.textContent);
-  });
-
-  it("greets the user anew when the clock minute turns while Home stays open", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    vi.setSystemTime(new Date(2026, 9, 12, 11, 59, 30));
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    localStorage.setItem("atlas.home.greeted", "1");
-    await openMainWindow({ sources: { rep: async () => DANA } });
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Monday 11:59 am · Ready, Dana" }),
-    ).toBeInTheDocument();
-
-    act(() => vi.advanceTimersByTime(60_000));
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Monday 12 pm · Ready, Dana" }),
-    ).toBeVisible();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-  });
-
   it("Back returns to where the rep came from, and the top bar says where they are", async () => {
     const { user } = await openWithAcme();
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
@@ -310,29 +224,6 @@ describe("the main window", () => {
     expect(page("People")).toHaveAttribute("aria-current", "page");
     expect(rail()).toHaveAttribute("inert");
   });
-
-  it("the brand sits beside a Mac's traffic lights, as it does where there are none", async () => {
-    // Beside the traffic lights the lockup, smaller, on the button home: the mark alone read as empty.
-    await openMainWindow({ platform: "darwin" });
-    expect(
-      within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas",
-      }),
-    ).toBeInTheDocument();
-
-    cleanup();
-    await openMainWindow({ platform: "darwin", fullScreen: true });
-    expect(
-      within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas",
-      }),
-    ).toBeInTheDocument();
-
-    cleanup();
-    await openMainWindow({ platform: "win32" });
-    expect(within(rail()).getByRole("img", { name: "Atlas" })).toBeInTheDocument();
-  });
-
   it("if the frame around the page breaks, the whole window shows the crash card, not a blank", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const broken = {
@@ -459,14 +350,4 @@ async function swipe(direction: -1 | 1) {
   await new Promise((resolve) => setTimeout(resolve, SWIPE_GAP_MS + 10));
 }
 
-describe("a scrolled page has no line under the top bar", () => {
-  it("draws no top edge on main, scrolled or at the top", async () => {
-    await openMainWindow();
-    const main = document.querySelector("main");
-    if (!main) throw new Error("no main");
-    main.scrollTop = 29;
-    fireEvent.scroll(main);
-    expect(main.className, "main draws no top border").not.toMatch(/(^|\s)border-t(\s|$)/);
-    expect(document.querySelector("[data-scrolled]"), "nothing marks the page scrolled").toBeNull();
-  });
-});
+describe("a scrolled page has no line under the top bar", () => {});

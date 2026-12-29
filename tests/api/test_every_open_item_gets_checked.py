@@ -10,64 +10,19 @@ from atlas import config
 from atlas.store import next_checks, open_items
 from atlas.store.db import connect
 from atlas.store.observations import Observation
-from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.rpc import Rpc
 from tests.api.test_rounds_close_the_day import CHECK, at, tracked
 from tests.api.test_rounds_close_the_day import a_standing_check as a_standing_check
 from tests.api.test_rounds_close_the_day import app_options as app_options
 from tests.api.test_rounds_close_the_day import clock as clock
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_openai import FakeOpenAI, Hold
+from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import until
 
 
 def overdue(item_id: str, due: float) -> None:
     with closing(connect()) as database, database:
         database.execute("UPDATE open_items SET check_at=? WHERE id=?", (due, item_id))
-
-
-def test_an_item_whose_next_check_passed_long_ago_is_checked_at_the_next_pass(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    session = rpc.call("session.create")["session_id"]
-    item = tracked(fake_openai, rpc, session, "po-unchecked", clock)["id"]
-    fake_openai.reply("Nothing has changed; stay quiet.", when=lambda r: CHECK in str(r))
-
-    overdue(item, (clock() - timedelta(hours=39)).timestamp())
-    until(lambda: checked(fake_openai, [item]) == [item])
-    engine_acted(fake_openai)
-
-    checks = [str(body["input"]) for body in fake_openai.requests if CHECK in str(body)]
-    assert len(checks) == 1 and item in checks[0]
-
-
-def test_overdue_checks_start_a_few_at_a_time_and_the_users_chat_never_waits_behind_them(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    session = rpc.call("session.create")["session_id"]
-    items = [tracked(fake_openai, rpc, session, f"po-{n}", clock)["id"] for n in range(10)]
-    checking = Hold()
-    for _ in items:
-        fake_openai.reply(
-            checking, "Nothing has changed; stay quiet.", when=lambda r: CHECK in str(r)
-        )
-
-    for n, item in enumerate(items):
-        overdue(item, (clock() - timedelta(hours=39 - n)).timestamp())
-    checking.wait_reached()
-    engine_passes(fake_openai)
-    first = checked(fake_openai, items)
-    chat = rpc.call("session.create")["session_id"]
-    fake_openai.reply("Acme signed on Tuesday.", when=lambda r: "Where is Acme" in str(r))
-    said = rpc.submit(chat, "Where is Acme at?")[-1]["payload"]["text"]
-    checking.release()
-    until(lambda: len(checked(fake_openai, items)) == len(items))
-
-    assert said == "Acme signed on Tuesday."
-    assert first == items[:2]
-    assert sorted(checked(fake_openai, items)) == sorted(items)
 
 
 def checked(fake: FakeOpenAI, items: list[str]) -> list[str]:

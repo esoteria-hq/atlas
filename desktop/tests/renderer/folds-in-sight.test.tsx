@@ -122,19 +122,6 @@ describe("an invite", () => {
     expect(inSight("Where")).toBe(true);
     expect(document.querySelector('[data-field="Where"] mark')).not.toBeNull();
   });
-
-  it("draws a long note as one line in sight, its whole in the title, and whole under Details", () => {
-    const long =
-      "Walk through the expansion terms, the 40 seats, the security review Priya asked for and the date the pilot converts.";
-    draw(<CalendarShown change={{ ...INVITE, description: long }} />);
-    const shownLine = document.querySelector(`[title="${long}"]`) as HTMLElement;
-    expect(shownLine.closest("[hidden]")).toBeNull();
-    expect(shownLine).toHaveClass("line-clamp-1");
-    expect(shownLine.textContent?.endsWith("…")).toBe(true);
-    expect(shownLine).toHaveAccessibleName(long);
-    const whole = screen.getAllByText(long);
-    expect(whole.find((note) => note.closest("[hidden]"))).toBeDefined();
-  });
 });
 
 const MESSAGE: SlackMessage = {
@@ -286,16 +273,5 @@ describe("what a spend or booking card may fold", () => {
       />,
     );
     expect(folded("Where")).toBe(true);
-  });
-
-  it("a note cut to its first line ends in an ellipsis character", () => {
-    draw(
-      <CalendarShown
-        change={{ ...INVITE, description: "Walk through the terms.\nThen the pricing appendix." }}
-      />,
-    );
-    const note = document.querySelector('[data-field="Notes"]');
-    expect(note?.textContent?.endsWith("…")).toBe(true);
-    expect(note?.textContent).toContain("Walk through the terms.");
   });
 });

@@ -200,7 +200,18 @@ class LocalModels:
         if model.id in self._tasks or on_disk(model) is not None:
             return
         self._downloading[model.id] = self._downloading.get(model.id, 0) + 1
-        self._tasks[model.id] = asyncio.create_task(self._fetched(model, http))
+        task = asyncio.create_task(self._fetched(model, http))
+        self._tasks[model.id] = task
+        task.add_done_callback(lambda done: self._finish_task(model.id, done))
+
+    def _finish_task(
+        self, model_id: str, task: asyncio.Task[LocalModelsUnavailable | None]
+    ) -> None:
+        self._downloading[model_id] = max(0, self._downloading.get(model_id, 0) - 1)
+        if not self._downloading[model_id]:
+            self._progress.pop(model_id, None)
+        if self._tasks.get(model_id) is task:
+            self._tasks.pop(model_id, None)
 
     async def downloaded(self, model: LocalModel) -> LocalModelsUnavailable | None:
         """Returns once `model`'s download, if one is going, has ended, with the failure if it
@@ -280,11 +291,6 @@ class LocalModels:
             return unavailable
         else:
             return None
-        finally:
-            self._downloading[model.id] -= 1
-            if not self._downloading[model.id]:
-                self._progress.pop(model.id, None)
-            self._tasks.pop(model.id, None)
 
     async def keep_ready(
         self,

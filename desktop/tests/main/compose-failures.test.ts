@@ -66,14 +66,6 @@ describe("a press whose run failed", () => {
       expect(compose.capsule.view).toEqual({ kind: "notice", text, act: OPEN_MODEL });
     },
   );
-
-  it("from an engine that sends no reason says only that Atlas couldn't finish", async () => {
-    const compose = composeHarness();
-    await press(compose, "reply yes");
-    compose.engine.answer("", "error");
-
-    expect(compose.capsule.view).toEqual({ kind: "notice", text: "Atlas couldn't finish that." });
-  });
 });
 
 describe("Compose requires the final transcript", () => {

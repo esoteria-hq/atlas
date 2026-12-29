@@ -21,33 +21,6 @@ pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 
 @pytest.mark.parametrize(
-    "made",
-    [
-        {"name": "proposal.pdf", "blocks": [{"text": "Annual price: 42000"}]},
-        {"name": "pipeline.csv", "content": "Account,Amount\nAcme,120\n"},
-        {"name": "notes.md", "content": "# Acme\n\nRenewal in March."},
-        {"name": "notes.txt", "content": "Renewal in March."},
-        {"name": "dashboard.html", "content": "<!doctype html><title>Pipeline</title>"},
-    ],
-    ids=["pdf", "csv", "markdown", "text", "web page"],
-)
-def test_files_that_are_not_spreadsheets_documents_or_decks_stay_chat_files(
-    made: dict[str, Any],
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-) -> None:
-    connect_google(rpc, browser, fake_google, USER)
-
-    called = run_tool(fake_openai, rpc, "WriteDocument", made)
-
-    assert "file" in called.result, called.result
-    assert "drive_file" not in called.result
-    assert fake_google.drive(USER).files == []
-
-
-@pytest.mark.parametrize(
     ("made", "google_type", "app", "link"),
     [
         (

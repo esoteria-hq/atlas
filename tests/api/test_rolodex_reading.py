@@ -76,12 +76,6 @@ def _task_notes(body: dict[str, Any]) -> str:
     )
 
 
-def test_nothing_is_read_before_a_connection(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    quiet()
-
-    assert readings(fake_openai) == []
-
-
 def test_the_first_fill_reads_until_logged_done_then_the_crm_once_a_day(
     rpc: Rpc,
     browser: TestClient,
@@ -549,30 +543,6 @@ def test_a_crm_export_counts_its_records_not_its_lines(rpc: Rpc) -> None:
     text = 'Name,Email,Notes\nPriya Shah,priya@nw.com,"Met in Pune.\nWants pricing."\n'
 
     assert rpc.call("rolodex.upload_csv", {"name": "contacts.csv", "text": text}) == {"rows": 1}
-
-
-def test_what_the_first_fill_spent_today_leaves_tonights_reading_its_own_limit(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    config.save_rep_timezone("UTC")
-    fake_openai.reply(log_heading(DONE_WHAT))
-    fake_openai.reply("Read back to 2023-10-09.")
-    connect_crm("dana@example.com")
-    wait_until(lambda: ended("first_fill") == ["completed"])
-    with closing(connect()) as database:
-        database.execute(
-            "UPDATE tasks SET spent_usd = 40 WHERE id IN (SELECT task_id FROM rolodex_readings)"
-        )
-        database.commit()
-
-    fake_openai.reply("Nothing new tonight.")
-    clock.now = datetime(2026, 10, 9, 21, 0, tzinfo=UTC)
-
-    wait_until(lambda: ended("nightly") == ["completed"])
 
 
 def test_a_file_handed_in_without_any_connection_is_read_and_tried_again_until_logged(

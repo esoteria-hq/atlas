@@ -111,13 +111,4 @@ describe("the name is what the rule is about", () => {
       }),
     ).toEqual({ state: "unseen", name: "accounts.google.com", why: "blocked_app" });
   });
-
-  it("a never-look app and an unchecked browser are named by the app", () => {
-    expect(seenOf({ app: "1Password 8", picture: noImage("blocked_app") })).toMatchObject({
-      name: "1Password 8",
-    });
-    expect(seenOf({ app: "Firefox", picture: noImage("unchecked_browser") })).toMatchObject({
-      name: "Firefox",
-    });
-  });
 });

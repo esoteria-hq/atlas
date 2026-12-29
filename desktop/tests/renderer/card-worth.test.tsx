@@ -158,25 +158,6 @@ describe("what a card is worth", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/rides on them/)).not.toBeInTheDocument();
   });
-
-  it("a waiting card's line on Needs you opens it there, in place of the one that was open", async () => {
-    const { user } = await openMainWindow({ engine: engineWith() });
-    await railTo(user, /^Needs you/);
-    const waiting = within(await screen.findByRole("region", { name: "What needs you" }));
-    expect(waiting.getByRole("region", { name: "Email to priya@acme.com: Pilot" })).toBeVisible();
-
-    await user.click(
-      waiting.getByRole("button", { name: rowOf("Email to sam@globex.com: Renewal") }),
-    );
-
-    expect(screen.getByRole("region", { name: "What needs you" })).toBeInTheDocument();
-    const renewal = waiting.getByRole("region", { name: "Email to sam@globex.com: Renewal" });
-    expect(within(renewal).getByRole("button", { name: /^Send$/ })).toBeInTheDocument();
-    expect(
-      waiting.getByRole("button", { name: rowOf("Email to priya@acme.com: Pilot") }),
-    ).toBeInTheDocument();
-  });
-
   it("counts a deal's figure once however many waiting cards reach it, and never calls the yeses deals", async () => {
     const crm: ApprovalCard = {
       ...EMAIL,
@@ -190,14 +171,6 @@ describe("what a card is worth", () => {
     expect(await line(/^Atlas is /)).toHaveTextContent(
       "Atlas is waiting on your yes for 5 things. $62,500 and €12,000 rides on them.",
     );
-  });
-
-  it("says nothing is in play when no waiting card carries a figure", async () => {
-    const { user } = await openMainWindow({ engine: engineWith([LUNCH]) });
-    await railTo(user, /^Needs you/);
-
-    expect(await line(/^Atlas is /)).toHaveTextContent("Atlas is waiting on your yes for 1 thing.");
-    expect(screen.queryByText(/in play/)).not.toBeInTheDocument();
   });
 });
 

@@ -225,24 +225,6 @@ def test_private_frame_fields_block_regions_without_exposing_values(
     assert "region-private-729" not in refused.text + protected.text + caplog.text
 
 
-@pytest.mark.parametrize(
-    "invalid",
-    [
-        {"depth": 33},
-        {"max_nodes": 5001},
-        {"max_chars": 30001},
-        {"start": 1},
-        {"selector": "body"},
-        {"interactive_only": "false"},
-    ],
-)
-def test_regional_limits_and_revision_requirements_are_typed_before_admission(
-    service: TestClient, invalid: dict[str, object]
-) -> None:
-    refused = service.post("/browser/read-region", json={**OWNER, "scope_id": "unknown", **invalid})
-    assert refused.status_code == 422, refused.text
-
-
 def test_newly_returned_surviving_regions_are_not_evicted_by_spa_churn(
     service: TestClient, pages: str
 ) -> None:

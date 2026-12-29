@@ -74,7 +74,7 @@ def problem(files: dict[str, bytes], *, origin: str, digest: str | None = None) 
         if origin == "bundled" and key[1] in (kept := _kept_results()):
             refused = kept[key[1]]
         else:
-            refused = _inspect(files)
+            refused = _inspect(files, shipped=origin == "bundled")
             _scanned_bundled = _scanned_bundled or origin == "bundled"
         _admitted[key] = refused
         if len(_admitted) > _ADMITTED_AT_MOST:
@@ -278,7 +278,7 @@ def _scanner() -> str:
 _SCANNER = _scanner()
 
 
-def _inspect(files: dict[str, bytes]) -> str | None:
+def _inspect(files: dict[str, bytes], *, shipped: bool) -> str | None:
     for name, content in files.items():
         path = PurePosixPath(name)
         if path.parts[0] in {"assets", "templates"} and path.suffix.lower() in _DATA_SUFFIXES:
@@ -289,6 +289,6 @@ def _inspect(files: dict[str, bytes]) -> str | None:
             return "Security scan incomplete: unsupported instruction or helper encoding."
         if len(text) > MAX_INSTRUCTION_SCAN_CHARS:
             return "Security scan incomplete: instruction or helper exceeds the scan limit."
-        if refused := instruction_problem(text):
+        if refused := instruction_problem(text, shipped=shipped):
             return refused
     return None

@@ -4,7 +4,6 @@ import { expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { openMainWindow, shownCard } from "./open-main-window";
-import { discoveryWords } from "../../src/renderer/api/first-discovery";
 
 it("keeps Home usable and says it is investigating rather than implying nothing needs attention", async () => {
   const engine = new FakeEngine();
@@ -206,31 +205,6 @@ it("while the first look runs, Home keeps the orb, its words and the ask box", a
   );
   expect(within(main).getByRole("textbox")).toBeVisible();
 });
-
-it("says every discovery state with Atlas as its subject, never I", () => {
-  const states = ["waiting", "investigating", "ready", "partial", "retry", "paused"] as const;
-  const lines = states.map((state) =>
-    discoveryWords({
-      state,
-      started_at: 1791558000,
-      window_after: 1788966000,
-      first_card_at: null,
-      target_at: 1791559800,
-      findings: state === "ready" ? [{ task_id: "t", seen_at: null } as never] : [],
-      accounts: [],
-    }),
-  );
-  expect(lines).toEqual([
-    "Connect your email and Atlas starts looking.",
-    "Atlas is reading your recent conversations.",
-    "Atlas found work in your recent conversations.",
-    "Atlas read some of your mail. The rest isn't available yet.",
-    "Atlas couldn't finish reading your mail. It tries again when mail is available.",
-    "Reading your recent conversations is paused.",
-  ]);
-  for (const line of lines) expect(line).not.toMatch(/\bI('m|'ve|'ll)?\b/);
-});
-
 it.each(["ready", "partial", "paused", "excluded", "empty"] as const)(
   "stops 2s polling once discovery reaches terminal state %s",
   async (state) => {

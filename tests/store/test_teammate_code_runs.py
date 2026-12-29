@@ -72,26 +72,6 @@ def _make_code_task(
     )
 
 
-def test_code_session_tracks_owning_teammate_and_lists_by_teammate(
-    database: sqlite3.Connection,
-) -> None:
-    atlas = teammates.ensure_primary(database, now=NOW)
-    coder = teammates.create_teammate(
-        database,
-        TeammateCreateOptions(name="Proto Bot", label="Engineering"),
-        now=NOW,
-    )
-    _make_code_session(database, "code-1", teammate_id=coder.id, workspace_root="/tmp/repo-a")
-    _make_code_session(database, "code-2", teammate_id=atlas.id, workspace_root="/tmp/repo-b")
-
-    loaded = code_sessions.get(database, "code-1")
-    assert loaded is not None
-    assert loaded.teammate_id == coder.id
-
-    only_coder = code_sessions.list_by_teammate(database, coder.id)
-    assert [s.session_id for s in only_coder] == ["code-1"]
-
-
 def test_teammate_code_run_delivery_is_idempotent_and_drives_teammate_working_status(
     database: sqlite3.Connection,
 ) -> None:

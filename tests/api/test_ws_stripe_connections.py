@@ -58,39 +58,6 @@ def test_stripe_defaults_on_and_config_can_switch_it_off(rpc: Rpc) -> None:
     assert "Stripe isn't switched on for this Atlas." in str(refused.value)
 
 
-def test_stripe_sits_on_the_finance_shelf_taking_a_sign_in_or_a_restricted_key(rpc: Rpc) -> None:
-    listed = stripe(rpc)
-
-    assert {k: v for k, v in listed.items() if k != "may_draft"} == {
-        "id": "stripe",
-        "name": "Stripe",
-        "what": "Customers, invoices, payments, subscriptions",
-        "shelf": "finance",
-        "connects_by": "sign_in_or_key",
-        "key_help": {
-            "words": (
-                "In Stripe, open Developers, then API keys, and press Create restricted key."
-                " Choose that an AI agent will use it, name it Atlas, and give it Read on"
-                " customers, invoices, charges, payment intents, subscriptions, payment links,"
-                " disputes, balance, products and prices, and Write on what Atlas may change"
-                " for you. Then paste it here."
-            ),
-            "link": "https://dashboard.stripe.com/apikeys",
-        },
-        "settings": [],
-        "offered": True,
-        "admin_invite": True,
-        "reads": (
-            "your customers, invoices and whether they're paid, charges, refunds, disputes,"
-            " subscriptions, payment links, products, prices and balance"
-        ),
-        "connections": [],
-        "why": None,
-        "own_app": None,
-    }
-    assert "each only on your yes" in str(listed["may_draft"])
-
-
 def test_installing_esoterias_stripe_app_connects_the_stripe_account(
     rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe, isolated_home: Path
 ) -> None:

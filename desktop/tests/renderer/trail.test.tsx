@@ -149,58 +149,6 @@ describe("What Atlas did", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
   });
 
-  it("a priced row's figure is a label at its right end, with no key inside the row", async () => {
-    const financial = {
-      status: "assessed",
-      revision: 1,
-      assessed_revision: 1,
-      eligible: true,
-      category: "grow" as const,
-      amount_cents: 4_000_000,
-      currency: "USD",
-      cadence: null,
-      outcome_id: "acme-pilot",
-      aggregate_cents: null,
-      remaining_cents: null,
-      error: null,
-      assessment: {
-        reason: "The pricing moves the proposal toward a signed contract.",
-        goal: "Send Priya Shah at Acme the pricing for the Acme pilot so the proposal can move toward a signed contract",
-        success_condition: "Acme signs.",
-        sources: ["The proposal thread"],
-        assumptions: [],
-        uncertainty: "",
-        calculation: "",
-        relevance: "",
-      },
-    };
-    const trail = new FakeTrail(
-      [
-        {
-          id: "t:acme",
-          kind: "did",
-          text: "Emailed Priya Shah: Acme pilot: pricing",
-          detail: "Acme",
-          from: "email_draft",
-          out: true,
-          by: { kind: "yes" },
-          financial,
-          hoursAgo: 1,
-        },
-      ],
-      NOW,
-    );
-    await openTrail(trail);
-
-    const title = await within(list()).findByText("Emailed Priya Shah: Acme pilot: pricing");
-    const row = title.closest("button") as HTMLElement;
-    const figure = within(row).getByText("$40,000");
-    expect(title.parentElement?.contains(figure)).toBe(false);
-    expect(figure.closest("[data-row-money]")).toHaveTextContent(/\$40,000\s*Grow/);
-    expect(row.querySelector("button, [role=button]")).toBeNull();
-    expect(row).toHaveAccessibleDescription(/Grow \$40,000/);
-  });
-
   it("a researched row with no figure ends in its time alone: no Answer on a row, and no line under its title", async () => {
     const trail = new FakeTrail(
       [

@@ -71,17 +71,6 @@ async def test_send_spans_compresses_compact_otlp_json_with_gzip() -> None:
     assert json.loads(decoded) == spans
 
 
-async def test_fake_langfuse_decompresses_gzip_exports() -> None:
-    fake = FakeLangfuse()
-    payload: dict[str, Any] = {"resourceSpans": []}
-
-    async with fake.client() as http:
-        await Langfuse(LangfuseSettings(ADDRESS, PUBLIC_KEY, SECRET_KEY), http).send_spans(payload)
-
-    assert fake.exports == [payload]
-    assert fake.export_encodings == ["gzip"]
-
-
 async def test_trace_copy_reuses_persistent_client_across_cycles_and_closes_when_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

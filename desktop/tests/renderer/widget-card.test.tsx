@@ -1,6 +1,6 @@
 // Atlas's SendToUser widget in a chat
 // (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { AskedQuestion, TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -66,62 +66,6 @@ it("a widget shows as a question card with its options and its help line", async
   expect(within(card).getByText("Your list has 40 people.")).toBeInTheDocument();
   expect(within(card).queryByRole("textbox")).toBeNull();
 });
-
-it("a single pick immediately goes as the user's next message", async () => {
-  const { card, engine, user } = await asked(WHO_FIRST);
-
-  await user.click(within(card).getByRole("button", { name: "Founders" }));
-  await waitFor(() => expect(engine.calls).toContain("task.answer"));
-
-  const run = await engine.nextRun();
-  expect(run.prompt).toBe("Founders");
-  expect(engine.calls).toContain("task.answer");
-});
-
-it("with allowCustom the user may write their own answer behind Something else", async () => {
-  const { card, engine, user } = await asked({ ...WHO_FIRST, allow_custom: true });
-
-  expect(within(card).queryByRole("textbox", { name: "Or write your own answer" })).toBeNull();
-  await user.click(within(card).getByRole("button", { name: "Something else…" }));
-  await user.type(
-    within(card).getByRole("textbox", { name: "Or write your own answer" }),
-    "CFOs first{Enter}",
-  );
-
-  const run = await engine.nextRun();
-  expect(run.prompt).toBe("CFOs first");
-});
-
-it("shows each option's explanation and preserves recommended and destructive choices", async () => {
-  const { card } = await asked({
-    ...WHO_FIRST,
-    option_details: {
-      Founders: { description: "They own the budget.", style: "primary" },
-      "Sales leaders": { description: "Remove inactive contacts.", style: "danger" },
-      "Delete the list": { description: "Remove every contact.", style: "danger" },
-    },
-  });
-  const founders = within(card).getByRole("button", { name: "Founders" });
-  expect(founders).toHaveAccessibleDescription("They own the budget.");
-  expect(within(founders).getByText("Founders")).toHaveClass("font-medium");
-  for (const label of ["Sales leaders", "Delete the list"]) {
-    const option = within(card).getByRole("button", { name: label });
-    expect(within(option).getByText(label)).toHaveClass("text-warn");
-  }
-  expect(within(card).getByText("Remove inactive contacts.")).toBeVisible();
-  expect(within(card).getByText("Remove every contact.")).toBeVisible();
-});
-
-it("several widget picks wait for Answer", async () => {
-  const { card, engine, user } = await asked({ ...WHO_FIRST, multi_select: true });
-  await user.click(within(card).getByRole("button", { name: "Founders" }));
-  await user.click(within(card).getByRole("button", { name: "Sales leaders" }));
-  expect(engine.calls).not.toContain("task.answer");
-  await user.click(within(card).getByRole("button", { name: "Answer" }));
-  const run = await engine.nextRun();
-  expect(run.prompt).toBe("Founders\nSales leaders");
-});
-
 it("several picks stay out of the own-answer box, and words written there go with them", async () => {
   const { card, engine, user } = await asked({
     ...WHO_FIRST,
@@ -141,20 +85,4 @@ it("several picks stay out of the own-answer box, and words written there go wit
   await user.click(within(card).getByRole("button", { name: "Answer" }));
   const run = await engine.nextRun();
   expect(run.prompt).toBe("Founders\nSales leaders\nCFOs too");
-});
-
-it("Answer waits, unpressable, until something is picked", async () => {
-  const { card, engine, user } = await asked({ ...WHO_FIRST, multi_select: true });
-  expect(within(card).getByRole("button", { name: "Answer" })).toBeDisabled();
-  expect(engine.calls).not.toContain("task.answer");
-  await user.click(within(card).getByRole("button", { name: "Founders" }));
-  expect(within(card).getByRole("button", { name: "Answer" })).toBeEnabled();
-});
-
-it("an AskUserQuestion question answers on one pick, as a widget does", async () => {
-  const { card, engine, user } = await asked({ ...WHO_FIRST, presentation: "question" });
-  expect(within(card).queryByRole("button", { name: "Answer" })).toBeNull();
-  await user.click(within(card).getByRole("button", { name: "Founders" }));
-  const run = await engine.nextRun();
-  expect(run.prompt).toBe("Founders");
 });

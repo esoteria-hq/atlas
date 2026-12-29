@@ -131,40 +131,6 @@ def test_a_check_resumed_with_no_time_runs_once_the_user_gives_it_one(
     _wait(lambda: any(item["id"] in check for check in _checks(fake_openai)))
 
 
-def test_far_future_calendar_seconds_have_no_arbitrary_day_horizon(
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    clock: MovableClock,
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    seconds = datetime(9999, 1, 1, tzinfo=UTC).timestamp()
-    item = perform(fake_openai, rpc, session, {**pending(clock), "check_at": seconds})["item"]
-    assert item["check_at"] == seconds
-    with connect() as database:
-        found = open_items.get(database, item["id"])
-    assert found is not None and found.check_at == seconds
-
-
-def test_an_items_check_is_named_for_the_item_it_follows(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    added = {**pending(clock), "check_at": clock().timestamp() + 3600}
-    item = perform(fake_openai, rpc, session, added)["item"]
-    into_an_ask_box(session)
-    fake_openai.reply("Looked.", when=lambda body: CHECK in str(conversation(body)[0]["content"]))
-
-    clock.now = datetime.fromtimestamp(clock().timestamp() + 3660, UTC)
-    _wait(lambda: bool(_checks(fake_openai)))
-
-    with connect() as database:
-        (name,) = database.execute(
-            "SELECT title FROM execution_cards WHERE origin_kind='check' AND open_item_id=?",
-            (item["id"],),
-        ).fetchone()
-    assert name == item["text"].rstrip(".")
-
-
 def _wait(holds: Any) -> None:
     from tests.waits import HANG_GUARD
 

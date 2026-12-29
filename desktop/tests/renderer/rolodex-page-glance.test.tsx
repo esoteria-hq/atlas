@@ -343,3 +343,37 @@ it("two sections with one heading render cleanly with unique keys", async () => 
   expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
   errors.mockRestore();
 });
+
+it("computes relative dates on the user's local calendar day, not UTC midnight", async () => {
+  vi.setSystemTime(new Date("2026-10-23T17:00:00Z"));
+  const engine = new FakeEngine();
+  engine.rolodexPages.add(
+    priya({
+      entry: entryOf({
+        path: "people/priya-shah.md",
+        name: "Priya Shah",
+        tab: "clients",
+        emails: ["priya@northwind.com"],
+        last_touch: "2026-10-23",
+      }),
+      owes: [{ who: "user", what: "send pricing", due: "2026-10-23", lapsed: false }],
+      overview: null,
+    }),
+  );
+  const window = await openMainWindow({
+    engine,
+    sources: {
+      timeZone: async () => ({ name: "America/Los_Angeles", from: "this Mac" }),
+    },
+  });
+  await railTo(window.user, "People");
+  await window.user.click(
+    await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Priya Shah" });
+
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "Details" })).toHaveTextContent("Last touchToday"),
+  );
+  expect(screen.getByRole("region", { name: "Who owes what" })).toHaveTextContent("due today");
+});

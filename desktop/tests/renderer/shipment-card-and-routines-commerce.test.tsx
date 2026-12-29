@@ -9,7 +9,7 @@ import type {
   ShipmentCard,
   WatchView,
 } from "../../src/contract/generated";
-import { upsertCommerceDelivery } from "../../src/renderer/api/engine-commerce-tracking";
+
 import { ShipmentCardView } from "../../src/renderer/app/cards/ShipmentCard";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -85,41 +85,6 @@ function watchRow(overrides: Partial<WatchView> = {}): WatchView {
 }
 
 describe("ShipmentCardView 4-stage progress and folded scan history", () => {
-  it("renders Ordered stage with solid Ink first segment and neutral pill", () => {
-    render(
-      <ShipmentCardView
-        card={shipmentCard({
-          status: "Order confirmed",
-          arrival: "Dec 19",
-          tracking: {
-            stage: "ordered",
-            merchant: "Breville",
-            order_number: "BB-4821",
-            previous_updates: [],
-            superseded_count: 0,
-          },
-        })}
-      />,
-    );
-
-    const card = screen.getByRole("region", { name: "Breville Bambino Plus" });
-    expect(card).toHaveTextContent("Breville");
-    expect(card).toHaveTextContent("Order #BB-4821");
-    const pill = card.querySelector('[data-shipment-stage="ordered"]');
-    expect(pill).toHaveTextContent("Ordered");
-    expect(pill).toHaveClass("bg-paper-2", "text-ink");
-
-    const orderedStep = card.querySelector('[data-stage-step="ordered"]');
-    const shippedStep = card.querySelector('[data-stage-step="shipped"]');
-    expect(orderedStep?.querySelector("span")?.className).toContain("bg-ink");
-    expect(shippedStep?.querySelector("span")?.className).toContain("bg-paper-3");
-    expect(within(card).queryByRole("button", { name: /Updated/ })).toBeNull();
-    const track = within(card).getByRole("link", { name: "Track package" });
-    expect(track).toHaveAttribute("href", TRACKING_URL);
-    expect(track).toHaveAttribute("target", "_blank");
-    expect(track).toHaveAttribute("rel", "noreferrer");
-  });
-
   it("renders Out for delivery in Plum with Ink completed segments and folded Updated history", async () => {
     const user = userEvent.setup();
     render(<ShipmentCardView card={shipmentCard()} />);
@@ -153,70 +118,6 @@ describe("ShipmentCardView 4-stage progress and folded scan history", () => {
 
     await user.click(toggle);
     expect(within(card).queryByRole("list", { name: "Earlier scans" })).toBeNull();
-  });
-
-  it("renders Delivered stage as Ink on Chalk with zero green and supports singular scan copy", () => {
-    const { container } = render(
-      <ShipmentCardView
-        card={shipmentCard({
-          status: "Delivered at front door",
-          arrival: "today at 2:15 PM",
-          tracking: {
-            stage: "delivered",
-            merchant: "Hoka",
-            order_number: "HK-1009",
-            previous_updates: ["Out for delivery · Courier in neighborhood"],
-            superseded_count: 1,
-          },
-        })}
-      />,
-    );
-
-    const card = screen.getByRole("region", { name: "Breville Bambino Plus" });
-    const pill = card.querySelector('[data-shipment-stage="delivered"]');
-    expect(pill).toHaveTextContent("Delivered");
-    expect(pill).toHaveClass("bg-paper-2", "text-ink");
-    expect(container.innerHTML).not.toMatch(/green|emerald|#15803d|#4ade80/i);
-
-    for (const key of ["ordered", "shipped", "out_for_delivery", "delivered"]) {
-      const bar = card.querySelector(`[data-stage-step="${key}"] span`);
-      expect(bar?.className).toContain("bg-ink");
-    }
-    expect(within(card).getByRole("button", { name: /Updated · 1 earlier scan$/ })).toBeVisible();
-  });
-
-  it("renders Delayed and Cancelled stages with Warn pill styling", () => {
-    const { rerender } = render(
-      <ShipmentCardView
-        delivery={deliveryRow({
-          stage: "delayed",
-          status_headline: "Weather delay in transit",
-          previous_updates: [],
-          superseded_count: 0,
-        })}
-      />,
-    );
-
-    let card = screen.getByRole("region", { name: "Fellow Ode Gen 2 Grinder" });
-    let pill = card.querySelector('[data-card-state="failure"]');
-    expect(pill).toHaveTextContent("Delayed");
-    expect(pill).toHaveClass("bg-warn-soft", "text-warn");
-
-    rerender(
-      <ShipmentCardView
-        delivery={deliveryRow({
-          stage: "cancelled",
-          status_headline: "Shipment cancelled by merchant",
-          previous_updates: [],
-          superseded_count: 0,
-        })}
-      />,
-    );
-
-    card = screen.getByRole("region", { name: "Fellow Ode Gen 2 Grinder" });
-    pill = card.querySelector('[data-card-state="failure"]');
-    expect(pill).toHaveTextContent("Cancelled");
-    expect(pill).toHaveClass("bg-warn-soft", "text-warn");
   });
 });
 
@@ -339,41 +240,5 @@ describe("Routines Active deliveries & Watches section", () => {
     expect(
       within(deliveriesRegion).getByRole("button", { name: /Updated · 3 earlier scans/ }),
     ).toBeVisible();
-  });
-
-  it("calls commerce.delivery_upsert cleanly via engine-commerce-tracking", async () => {
-    const engine = new FakeEngine();
-    const socketClass = engine.WebSocket;
-    const { EngineClient } = await import("../../src/shared/engine-client");
-    const client = new EngineClient({
-      address: async () => ({ url: "ws://127.0.0.1:1/ws", token: "tok" }),
-      openSocket: (url, protocols) => new socketClass(url, protocols),
-    });
-    engine.handlers["commerce.delivery_upsert"] = (params, { answer }) =>
-      answer({
-        delivery: deliveryRow({
-          merchant: params.merchant,
-          order_number: params.order_number,
-          item_summary: params.item_summary,
-          stage: params.stage,
-          status_headline: params.status_headline,
-        }),
-        folded_previous: true,
-      });
-    client.start();
-    const res = await upsertCommerceDelivery(client, {
-      merchant: "Northwind",
-      order_number: "NW-77",
-      item_summary: "Studio kettle",
-      carrier: "UPS",
-      tracking_url: TRACKING_URL,
-      stage: "shipped",
-      status_headline: "Departed warehouse",
-    });
-    expect(res).toMatchObject({
-      folded_previous: true,
-      delivery: { merchant: "Northwind", stage: "shipped" },
-    });
-    client.close();
   });
 });

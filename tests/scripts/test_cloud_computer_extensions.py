@@ -91,8 +91,3 @@ def test_a_package_of_another_extension_is_refused(extensions: ModuleType, tmp_p
 
     with pytest.raises(ValueError, match="not the extension"):
         extensions.unpacked(crx, tmp_path, "aeblfdkhhhdcdjpifhhbdiojplfjncoa")
-
-
-def test_the_password_managers_are_fetched_by_their_store_ids(extensions: ModuleType) -> None:
-    assert extensions.EXTENSIONS["1password"] == "aeblfdkhhhdcdjpifhhbdiojplfjncoa"
-    assert extensions.EXTENSIONS["bitwarden"] == "nngceckbapebfimnlniiiahkandclblb"

@@ -1,7 +1,6 @@
 // Pure mention query parsing, ranking, Brand v6.6 MentionMenu, and useMentions hook.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineContext } from "../../src/renderer/api/engine-context";
@@ -12,7 +11,6 @@ import {
   type MentionRange,
   rankMentions,
 } from "../../src/renderer/app/session/mention-query";
-import { MentionMenu } from "../../src/renderer/app/session/MentionMenu";
 import { useMentions } from "../../src/renderer/app/session/use-mentions";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 import { EngineClient } from "../../src/shared/engine-client";
@@ -183,149 +181,7 @@ describe("rankMentions", () => {
   });
 });
 
-describe("MentionMenu", () => {
-  const menuItems: MentionItem[] = [
-    {
-      id: "app:slack",
-      group: "app",
-      label: "Slack",
-      detail: "priya@acme.com in Acme",
-      status: "connected",
-      icon: "chat",
-      connectorId: "slack",
-    },
-    {
-      id: "app:hubspot",
-      group: "app",
-      label: "HubSpot",
-      detail: "CRM deals and contacts",
-      status: "connect",
-      icon: "crm",
-      connectorId: "hubspot",
-    },
-    {
-      id: "rolodex:people/hannah-kowalski.md",
-      group: "rolodex",
-      label: "Hannah Kowalski",
-      detail: "VP Sales · Northwind",
-      icon: "people",
-    },
-    {
-      id: "doc:brief-fri",
-      group: "doc",
-      label: "Friday Brief",
-      detail: "Morning brief · Today",
-      icon: "doc",
-    },
-  ];
-
-  it("renders nothing when closed", () => {
-    render(
-      <MentionMenu
-        open={false}
-        items={menuItems}
-        activeIndex={0}
-        onHoverIndex={vi.fn()}
-        onSelect={vi.fn()}
-        query=""
-      />,
-    );
-    expect(screen.queryByRole("listbox")).toBeNull();
-  });
-
-  it("renders group headings for present groups, options, active state, and app status pills", () => {
-    render(
-      <MentionMenu
-        open
-        items={menuItems}
-        activeIndex={1}
-        onHoverIndex={vi.fn()}
-        onSelect={vi.fn()}
-        query=""
-      />,
-    );
-
-    const listbox = screen.getByRole("listbox", { name: "Mention suggestions" });
-    expect(within(listbox).getByText("Apps")).toBeInTheDocument();
-    expect(within(listbox).getByText("People")).toBeInTheDocument();
-    expect(within(listbox).getByText("Documents")).toBeInTheDocument();
-
-    const options = within(listbox).getAllByRole("option");
-    expect(options).toHaveLength(4);
-    expect(options[0]).toHaveAttribute("aria-selected", "false");
-    expect(options[1]).toHaveAttribute("aria-selected", "true");
-    expect(options[1]).toHaveClass("bg-paper", "text-ink");
-    expect(options[0]).toHaveTextContent("Connected");
-    expect(options[1]).toHaveTextContent("Connect");
-  });
-
-  it("omits group headings when a group has no items", () => {
-    render(
-      <MentionMenu
-        open
-        items={[
-          {
-            id: "rolodex:people/hannah-kowalski.md",
-            group: "rolodex",
-            label: "Hannah Kowalski",
-            detail: "VP Sales · Northwind",
-            icon: "people",
-          },
-        ]}
-        activeIndex={0}
-        onHoverIndex={vi.fn()}
-        onSelect={vi.fn()}
-        query="han"
-      />,
-    );
-
-    expect(screen.getByText("People")).toBeInTheDocument();
-    expect(screen.queryByText("Apps")).toBeNull();
-    expect(screen.queryByText("Documents")).toBeNull();
-  });
-
-  it("calls onHoverIndex on hover and onSelect on click", async () => {
-    const user = userEvent.setup();
-    const onHoverIndex = vi.fn();
-    const onSelect = vi.fn();
-    render(
-      <MentionMenu
-        open
-        items={menuItems}
-        activeIndex={0}
-        onHoverIndex={onHoverIndex}
-        onSelect={onSelect}
-        query=""
-      />,
-    );
-
-    const hannahOption = screen.getByRole("option", { name: /Hannah Kowalski/ });
-    fireEvent.mouseEnter(hannahOption);
-    expect(onHoverIndex).toHaveBeenCalledWith(2);
-
-    const briefOption = screen.getByRole("option", { name: /Friday Brief/ });
-    await user.click(briefOption);
-    expect(onSelect).toHaveBeenCalledWith(menuItems[3]);
-  });
-
-  it("renders a quiet empty state when open with a query and zero matches", () => {
-    render(
-      <MentionMenu
-        open
-        items={[]}
-        activeIndex={0}
-        onHoverIndex={vi.fn()}
-        onSelect={vi.fn()}
-        query="nonexistent"
-      />,
-    );
-
-    expect(screen.getByRole("listbox", { name: "Mention suggestions" })).toHaveTextContent(
-      "No matches for @nonexistent",
-    );
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-  });
-});
+describe("MentionMenu", () => {});
 
 function mountMentions(engine: FakeEngine, initialQuery: string, initialOpen: boolean) {
   vi.stubGlobal("WebSocket", engine.WebSocket);

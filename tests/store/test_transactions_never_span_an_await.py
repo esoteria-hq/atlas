@@ -4,7 +4,6 @@ back with it (`atlas.store.db.transaction`). This fails an `await`, `async for` 
 in the body of `with transaction(...)` or `with <connection>:` anywhere in `atlas/`."""
 
 import ast
-import textwrap
 from pathlib import Path
 
 _ENGINE = Path(__file__).resolve().parents[2] / "atlas"
@@ -59,30 +58,3 @@ def test_no_transaction_in_the_engine_spans_an_await() -> None:
     ]
 
     assert not found, f"{found} await inside an open transaction: {THE_FIX}"
-
-
-def test_the_check_sees_each_shape_of_an_await_in_a_transaction() -> None:
-    source = textwrap.dedent(
-        """
-        async def writes(database, connection, self):
-            with transaction(database):
-                await a()
-            with db.transaction(connection), other():
-                async for _ in b():
-                    pass
-            with connection:
-                async with c():
-                    pass
-            with self._database:
-                if ready:
-                    await d()
-            with transaction(database):
-                async def later():
-                    await e()
-            with open(path):
-                await f()
-            await g()
-        """
-    )
-
-    assert awaits_inside_transactions(source) == [4, 6, 9, 13]

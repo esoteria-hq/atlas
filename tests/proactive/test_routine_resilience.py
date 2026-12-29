@@ -417,3 +417,39 @@ def test_self_delete_routine_cleanly_retires_and_clears_state(
     )
     assert not second.deleted
     assert second.already_deleted
+
+
+def test_transient_outcome_after_auto_pause_threshold_matches_persisted_health(
+    database: sqlite3.Connection,
+) -> None:
+    _save_routine(database, "r-blocked-then-transient")
+    for attempt in range(1, 6):
+        record_source_outcome(
+            database,
+            "r-blocked-then-transient",
+            "https://shop.example.com",
+            SourceOutcomeEvent(outcome="blocked", now=NOW + attempt, error="Cloudflare challenge"),
+        )
+
+    at = NOW + 10.0
+    result = record_source_outcome(
+        database,
+        "r-blocked-then-transient",
+        "https://shop.example.com",
+        SourceOutcomeEvent(outcome="transient", now=at, status_code=503, error="HTTP 503"),
+    )
+    [persisted] = list_source_health(database, "r-blocked-then-transient", now=at)
+
+    assert result.status == persisted.status == "paused_recommended"
+    assert result.auto_pause_recommended
+    assert result.pause_notice == AUTO_PAUSE_NOTICE
+    assert persisted.isolated_reason == "auto_paused_blocked"
+
+    recovered = record_source_outcome(
+        database,
+        "r-blocked-then-transient",
+        "https://shop.example.com",
+        SourceOutcomeEvent(outcome="ok", now=at + 10.0),
+    )
+    [after_ok] = list_source_health(database, "r-blocked-then-transient", now=at + 10.0)
+    assert recovered.status == after_ok.status == "healthy"

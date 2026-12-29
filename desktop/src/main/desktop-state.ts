@@ -119,23 +119,27 @@ async function savedFields(path: string): Promise<Record<string, unknown>> {
  * fields the file keeps as the save reads them. */
 function writeRaw(
   path: string,
-  change: Record<string, unknown> | ((kept: Record<string, unknown>) => Record<string, unknown>),
+  change:
+    Record<string, unknown> | ((kept: Record<string, unknown>) => Record<string, unknown> | null),
 ): void {
   const changeOf = typeof change === "function" ? change : () => change;
-  mkdirSync(dirname(path), { recursive: true });
   const next = `${path}.${process.pid}.tmp`;
   try {
     whileHeld(() => {
       const kept = fieldsToKeep(path);
-      const fields = { ...kept, ...changeOf(kept) };
+      const patch = changeOf(kept);
+      if (patch === null) return;
+      mkdirSync(dirname(path), { recursive: true });
+      const fields = { ...kept, ...patch };
       writeFileSync(next, JSON.stringify(fields, null, 2), { mode: 0o600 });
       renameSync(next, path);
       lastKnown.set(path, fields);
     });
   } catch (error) {
     rmSync(next, { force: true });
+    const attempted = changeOf({});
     console.warn(
-      `[desktop-state] couldn't save ${Object.keys(changeOf({})).join(", ")}; the file is unchanged: ${String(error)}`,
+      `[desktop-state] couldn't save ${attempted ? Object.keys(attempted).join(", ") : "state"}; the file is unchanged: ${String(error)}`,
     );
     throw error;
   }
@@ -388,7 +392,7 @@ export function writeUpdateChannel(channel: ReleaseChannel, path = PATH): Releas
 
 /** Spellings belong to one sign-in. An unreadable file leaves Dictate literal. */
 export function readWriting(owner: string, path = PATH): unknown {
-  const saved = fieldsToKeep(path)["writing"];
+  const saved = knownFields(path)?.["writing"];
   return isRecord(saved) && saved.owner === owner ? saved.draft : undefined;
 }
 
@@ -397,5 +401,5 @@ export function writeWriting(owner: string, draft: WritingDraft, path = PATH): v
 }
 
 export function forgetWriting(path = PATH): void {
-  if (fieldsToKeep(path)["writing"]) writeRaw(path, { writing: null });
+  writeRaw(path, (kept) => (kept["writing"] ? { writing: null } : null));
 }

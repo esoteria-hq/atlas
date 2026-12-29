@@ -5,6 +5,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.integrations.public_address import is_public
+
 
 class _Enclosure(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -62,6 +64,6 @@ def public_url(value: str) -> str:
         address = ipaddress.ip_address(parsed.hostname)
     except ValueError:
         return value
-    if not address.is_global or address.is_multicast or address.is_reserved:
+    if not is_public(str(address)):
         raise ValueError("Private and metadata feed destinations are unavailable.")
     return value

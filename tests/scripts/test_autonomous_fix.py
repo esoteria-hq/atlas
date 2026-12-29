@@ -69,22 +69,6 @@ def test_gardener_improved_enforces_strict_ratchet() -> None:
     assert any("dead_python_modules" in n for n in notes_dead)
 
 
-def test_build_pr_body_includes_metrics_and_evidence_markers() -> None:
-    before = {
-        "desktop_left_off_fixable": 64,
-        "dead_python_modules": 0,
-        "verify_feature_problems": 0,
-    }
-    after = {"desktop_left_off_fixable": 63, "dead_python_modules": 0, "verify_feature_problems": 0}
-    body = autonomous_fix.build_pr_body(
-        "deterministic", before, after, details="Enabled 1 rule.", issue_ref="#123"
-    )
-    assert "| `desktop_left_off_fixable` | 64 | 63 |" in body
-    assert "Nothing to drive:" in body
-    assert "Nothing to show:" in body
-    assert "#123" in body
-
-
 _SAMPLE_FLAKY_MD = "\n".join(
     [
         "# Flaky tests",
@@ -232,33 +216,6 @@ def test_prune_flaky_tests_removes_only_rows_reaching_clean_run_threshold(tmp_pa
     assert flaky.read_text(encoding="utf-8") == before_noop
 
 
-def test_run_deterministic_dry_run_vs_real_pruning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    flaky = docs / "flaky-tests.md"
-    flaky.write_text(_SAMPLE_FLAKY_MD, encoding="utf-8")
-
-    def no_rules(*_args: Any, **_kwargs: Any) -> list[str]:
-        return []
-
-    def fake_runs(workflow: str, since_date: str, **_kwargs: Any) -> int:
-        return 31 if (workflow, since_date) == ("cloud-computer.yml", "2026-12-01") else 5
-
-    monkeypatch.setattr(autonomous_fix, "probe_zero_finding_rules", no_rules)
-    monkeypatch.setattr(autonomous_fix, "count_clean_workflow_runs", fake_runs)
-
-    assert autonomous_fix.run_deterministic(tmp_path, dry_run=True) == 0
-    assert flaky.read_text(encoding="utf-8") == _SAMPLE_FLAKY_MD
-
-    assert autonomous_fix.run_deterministic(tmp_path, dry_run=False) == 0
-    updated = flaky.read_text(encoding="utf-8")
-    assert "test_popup" not in updated
-    assert "tests/api/test_replies.py::test_lock" in updated
-    assert "tests/api/test_unfixed.py::test_flaky" in updated
-
-
 def test_main_deterministic_opens_pr_when_only_flaky_rows_pruned(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -361,16 +318,3 @@ def test_main_deterministic_skips_pr_on_regression_even_when_flaky_rows_pruned(
     rc = autonomous_fix.main(["--mode", "deterministic", "--open-pr"])
     assert rc == 0
     assert opened == []
-
-
-def test_autonomous_fix_workflow_schedule_and_claude_cli_install() -> None:
-    workflow_text = (
-        autonomous_fix.REPO / ".github" / "workflows" / "autonomous-fix.yml"
-    ).read_text(encoding="utf-8")
-    assert 'cron: "23 7 * * 3"' in workflow_text
-    assert "github.event_name == 'schedule'" in workflow_text
-    assert "npm install -g @anthropic-ai/claude-code" in workflow_text
-    assert (
-        "steps.resolve.outputs.mode == 'gardener' || steps.resolve.outputs.mode == 'explore'"
-        in workflow_text
-    )

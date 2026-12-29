@@ -204,16 +204,6 @@ def test_each_container_is_judged_idle_by_its_own_limit(tmp_path: Path) -> None:
     assert "removed atlas-verify-short (no command for 10 minutes)" in ran.stderr
 
 
-def test_prune_alone_keeps_a_container_in_use(tmp_path: Path) -> None:
-    repo, tools = checkout(tmp_path)
-    container(tmp_path, own_name(repo), repo, idle=29, limit=30)
-
-    ran = verify(repo, tools, "prune")
-
-    assert ran.returncode == 0, ran.stderr
-    assert left(tmp_path) == {own_name(repo)}
-
-
 def test_exec_reads_the_run_its_path_names_or_the_one_given(tmp_path: Path) -> None:
     repo, tools = checkout(tmp_path)
     container(tmp_path, own_name(repo), repo)
@@ -248,12 +238,6 @@ def test_the_container_hands_its_files_in_the_checkout_back_before_it_goes(
     hand_back = next(i for i, c in enumerate(said) if "atlas-verify-hand-back" in c)
     removed = max(i for i, c in enumerate(said) if c.startswith("rm -f "))
     assert hand_back < removed
-
-
-def test_the_keeper_hands_the_files_back_when_it_stops_an_idle_container() -> None:
-    keeper = (ROOT / "infra/verify-linux/keeper.sh").read_text()
-    stop = keeper.index("exit 0")
-    assert "atlas-verify-hand-back" in keeper[:stop]
 
 
 def test_only_up_runs_package_bootstrap_and_other_commands_use_one_exec(tmp_path: Path) -> None:

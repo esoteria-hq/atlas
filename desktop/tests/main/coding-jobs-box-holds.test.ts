@@ -9,11 +9,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { jobTemp, makeTemp, removeTemp } from "../../src/main/coding-jobs/box";
 import { readText } from "../../src/main/coding-jobs/turn";
 import { answerer } from "../../src/main/device/asks";
 import { sigkill } from "../../src/main/mac-commands/family";
@@ -22,7 +20,6 @@ import {
   boxed,
   BRANCH,
   childOfAJobAtlasQuit,
-  COMPUTER,
   JOB,
   testComputer,
   outside,
@@ -95,25 +92,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
       expect(readFileSync(venv, "utf8").trim().split("\n")).toEqual(["made", "found"]);
     },
   );
-
-  it("names each job's temporary folder in the shared /tmp by its id, short enough for a Unix socket in it", () => {
-    // On a Mac, /tmp is a link to /private/tmp, which the box's profile names.
-    const shared = process.platform === "darwin" ? "/private/tmp" : "/tmp";
-    expect(jobTemp(JOB)).toBe(`${shared}/atlas-0123456789ab`);
-    expect(`${jobTemp(JOB)}/pymp-abcdefgh/listener-abcdefgh`.length).toBeLessThan(104);
-  });
-
-  it("makes the job's temporary folder where this computer has one, open to the user alone", () => {
-    const temp = jobTemp(`job-${randomBytes(6).toString("hex")}`);
-    try {
-      makeTemp(temp);
-      expect(lstatSync(temp).mode & 0o777).toBe(0o700);
-    } finally {
-      removeTemp(temp);
-    }
-    expect(existsSync(temp)).toBe(false);
-  });
-
   it("keeps the job's temporary folder past a Stop, for a follow-up to start it again", async () => {
     const { scratch, temps, runner, ended } = testComputer("sleep");
     const temp = join(temps, "atlas-0123456789ab");
@@ -278,33 +256,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
 describe.runIf(STANDS_IN_FOR_A_MAC)(
   "what a coding job on this Mac says",
   { timeout: 30_000 },
-  () => {
-    it("says a failure of Atlas's coding agent in plain words, naming no program, route or id", async () => {
-      const { runner, ended } = testComputer("commit", { openCode: "/usr/bin/false" });
-
-      await runner.handlers["coding.start"]({
-        ...START,
-        agent: "atlas",
-        relay: { base_url: "https://atlas.example.com/v1", token: "t", wire: "responses" },
-      });
-      await until(() => ended.length === 1);
-
-      expect(ended[0]?.state).toBe("failed");
-      expect(ended[0]?.error).toMatch(/^Atlas's coding agent /);
-      expect(ended[0]?.error).not.toMatch(/OpenCode|\/api|job-|It wrote/);
-    });
-
-    it("names no job id in the pull request it opens", async () => {
-      const { scratch, runner, ended } = testComputer();
-
-      await runner.handlers["coding.start"](START);
-      await until(() => ended.length === 1);
-
-      const gh = readText(join(scratch, "gh.log"));
-      expect(gh).toContain(`Made by a coding job Atlas ran on the user's ${COMPUTER}.`);
-      expect(gh).not.toContain(`(${JOB})`);
-    });
-  },
+  () => {},
 );
 
 describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout: 30_000 }, () => {

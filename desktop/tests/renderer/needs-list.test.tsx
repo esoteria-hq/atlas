@@ -2,9 +2,9 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard, ArtifactView } from "../../src/contract/generated";
-import { routineRun } from "./fake-atlas-work";
+import { atlasWork, routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, rowOf } from "./open-main-window";
+import { openMainWindow, railTo, rowOf, statuses } from "./open-main-window";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 
@@ -57,25 +57,6 @@ const EMAIL: ApprovalCard = {
   },
   proposed_at: NOW - 600,
 };
-
-it("neither rows nor unpriced open cards carry an Answer badge; a row still says its kind", async () => {
-  const engine = new FakeEngine();
-  for (const card of [INVITE, EMAIL]) engine.cards.set(card.id, structuredClone(card));
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Needs you/);
-  const open = await screen.findByRole("region", { name: INVITE.summary });
-  expect(open.querySelector("[data-card-top]")).not.toHaveTextContent("Answer");
-
-  act(() => open.focus());
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull());
-  const list = screen.getByRole("region", { name: "What needs you" });
-  const rows = within(list).getAllByRole("button", { name: /^(Invite|Email)/ });
-  expect(rows).toHaveLength(2);
-  for (const row of rows) expect(row).not.toHaveTextContent("Answer");
-  const invite = within(list).getByRole("button", { name: rowOf(INVITE.summary) });
-  expect(invite).toHaveAccessibleName(/, needs your yes$/);
-});
 
 it.each(["pending", "failed"] as const)(
   "shows engine detail for unresolved %s twins under the short row title",
@@ -169,4 +150,67 @@ it("shows Source Canvas chip and Open in Make on an approval card backed by an e
   await user.click(within(open).getByRole("button", { name: "Open in Make" }));
   await screen.findByRole("heading", { level: 1, name: "Renewal plan" });
   expect(document.querySelector('[data-piece-open="of:canvas-need"]')).not.toBeNull();
+});
+
+it("collapsed-row Try again surfaces a failure toast and keeps the row when task.continue fails", async () => {
+  const engine = new FakeEngine();
+  atlasWork(
+    engine,
+    "missed-morning",
+    {
+      routine_id: "brief:morning",
+      origin: { kind: "routine", id: "brief:morning" },
+      title: "Morning brief",
+      needs_you: true,
+      stuck: { fix: "try_again", reason: "Atlas wasn't running then." },
+    },
+    { status: "waiting", wait_reason: "routine-pause", result: "Atlas wasn't running then." },
+  );
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+
+  const open = await screen.findByRole("region", { name: "Morning brief" });
+  act(() => open.focus());
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Morning brief" })).toBeNull());
+
+  engine.handlers["task.continue"] = (_params, { refuse }) =>
+    refuse({ code: -32000, message: "Resume the routine first." });
+  engine.handlers["execution.list"] = (_params, { refuse }) =>
+    refuse({ code: -32000, message: "offline" });
+
+  const list = screen.getByRole("region", { name: "What needs you" });
+  await user.click(within(list).getByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(statuses()).toContain("Resume the routine first."));
+  expect(within(list).getByRole("button", { name: /^Morning brief,/ })).toBeVisible();
+});
+
+it("collapsed-row Try again tells the user when task.continue returns accepted: false", async () => {
+  const engine = new FakeEngine();
+  atlasWork(
+    engine,
+    "stale-job",
+    {
+      routine_id: "brief:morning",
+      origin: { kind: "routine", id: "brief:morning" },
+      title: "Stale job",
+      needs_you: true,
+      stuck: { fix: "try_again", reason: "Stopped earlier." },
+    },
+    { status: "waiting", wait_reason: "try-again", result: "Stopped earlier." },
+  );
+  engine.tasks.delete("stale-job");
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+
+  const open = await screen.findByRole("region", { name: "Stale job" });
+  act(() => open.focus());
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Stale job" })).toBeNull());
+
+  const list = screen.getByRole("region", { name: "What needs you" });
+  await user.click(within(list).getByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(statuses()).toContain("It changed in the meantime. Look again."));
 });

@@ -447,8 +447,8 @@ def test_update_without_systemd_stops_only_engine_and_leaves_chrome_running(
     linux.env["NO_SYSTEMD"] = "1"
     try:
         assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
-        chrome_pids_before = linux.running("chrome")
-        engine_pids_before = linux.running("engine")
+        chrome_pids_before = until(lambda: linux.running("chrome"))
+        engine_pids_before = until(lambda: linux.running("engine"))
         assert len(chrome_pids_before) == 1
         assert len(engine_pids_before) == 1
 
@@ -457,7 +457,7 @@ def test_update_without_systemd_stops_only_engine_and_leaves_chrome_running(
 
         assert updated.returncode == 0, updated.stdout + updated.stderr
         assert linux.running("chrome") == chrome_pids_before
-        engine_pids_after = linux.running("engine")
+        engine_pids_after = until(lambda: linux.running("engine"))
         assert len(engine_pids_after) == 1
         assert engine_pids_after != engine_pids_before
     finally:

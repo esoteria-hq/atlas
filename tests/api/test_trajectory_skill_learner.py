@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import sqlite3
+import threading
 from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
@@ -18,12 +19,13 @@ from atlas.api import skill_review as skill_review_api
 from atlas.api import trajectory_skill_learner as learner
 from atlas.approvals import skill_suggestions
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
-from atlas.skills import catalog, management
+from atlas.skills import catalog, first_scan, management
 from atlas.store import forget_hold, rolodex_forgotten, runs, sessions, tasks, vault
 from atlas.store.db import connect, transaction
 from atlas.store.sessions import Message
 from atlas.store.usage import Usage
 from atlas.store.vault import ContactDetails
+from tests.waits import HANG_GUARD, HOLD_GIVES_UP
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 VAULT_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
@@ -193,6 +195,34 @@ def _seed_auto_skills(database: sqlite3.Connection, count: int, *, now: float) -
         assert card.status == "sent"
         names.append(name)
     return names
+
+
+def test_a_first_scan_of_the_shipped_skills_does_not_hold_up_the_event_loop(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    begun, release = threading.Event(), threading.Event()
+
+    def slow_catalog() -> list[catalog.Skill]:
+        begun.set()
+        assert release.wait(HOLD_GIVES_UP)
+        return []
+
+    monkeypatch.setattr(first_scan, "_scanned", set[Path]())
+    monkeypatch.setattr(catalog, "catalog", slow_catalog)
+    transport = _FakeTransport({"proposals": []})
+
+    async def run() -> learner.TrajectoryLearningOutcome:
+        learning = asyncio.create_task(
+            learner.run_trajectory_skill_learning(
+                database, cast(OpenAITransport, transport), now=NOW.timestamp()
+            )
+        )
+        assert await asyncio.to_thread(begun.wait, HANG_GUARD)
+        assert not learning.done()
+        release.set()
+        return await learning
+
+    assert asyncio.run(run()).skipped_reason == "no_repeated_trajectories"
 
 
 def test_single_occurrence_never_calls_model_or_creates_skill(

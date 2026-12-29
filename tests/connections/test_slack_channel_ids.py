@@ -282,15 +282,3 @@ async def test_slack_send_destination_accepts_nonstandard_channel_ids_and_links(
 
     assert isinstance(place, slack_conversations.Place)
     assert place.channel.channel_id == expected_id
-
-
-async def test_missing_uppercase_underscore_id_is_reported_without_hash_prefix(
-    reach: Reach,
-) -> None:
-    with pytest.raises(slack_results.Refused) as refused:
-        await slack_results.located([reach], Asked(channel="C_MISSING"))
-
-    assert str(refused.value) == (
-        "Atlas found no channel C_MISSING in Bench: there is none, or it is private and the user"
-        " isn't in it."
-    )

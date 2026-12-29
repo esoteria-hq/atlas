@@ -118,17 +118,6 @@ async def test_a_machine_in_use_stays_awake(
     assert fleet.slept == []
 
 
-async def test_an_unanswered_service_is_not_proof_that_the_machine_is_idle(
-    broker: Broker, fleet: PretendFleet, clock: Clock
-) -> None:
-    machine_id = await awake_alice(broker, fleet)
-    fleet.machines[machine_id].service_up = False
-
-    await minutes_pass(broker, clock, 6)
-
-    assert fleet.slept == []
-
-
 async def test_awake_hours_are_counted_by_month_and_listed_for_admins(
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:

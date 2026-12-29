@@ -32,18 +32,35 @@ def prefix_messages(
     return projected
 
 
+_OMITTED_BANNER = "[Some records omitted; original message IDs remain searchable]\n"
+
+
 def sample(records: Sequence[str], budget: int) -> str:
+    if not records or budget <= 0:
+        return ""
     if sum(len(record) + 2 for record in records) <= budget:
         return "\n\n".join(records)
-    allowance = max(1, (budget - 2 * len(records)) // max(1, len(records)))
-    if allowance < 200:
-        stride = max(1, (len(records) * 200 + budget - 1) // budget)
-        selected = [records[index] for index in range(0, len(records), stride)]
-        if records and selected[-1] != records[-1]:
-            selected.append(records[-1])
-        return "[Some records omitted; original message IDs remain searchable]\n" + sample(
-            selected, budget - 100
-        )
+    allowance = max(1, (budget - 2 * len(records)) // len(records))
+    if allowance >= 200:
+        return "\n\n".join(_pieces(record, allowance) for record in records)
+    remaining = budget - len(_OMITTED_BANNER)
+    target = max(1, remaining // 202)
+    if len(records) <= target or remaining <= 0:
+        return "\n\n".join(_pieces(record, allowance) for record in records)
+    return _OMITTED_BANNER + _render_records(_select(records, target), remaining)
+
+
+def _select(records: Sequence[str], target: int) -> list[str]:
+    if target <= 1:
+        return [records[-1]]
+    indices = [i * (len(records) - 1) // (target - 1) for i in range(target)]
+    return [records[index] for index in indices]
+
+
+def _render_records(records: Sequence[str], budget: int) -> str:
+    if sum(len(record) + 2 for record in records) <= budget:
+        return "\n\n".join(records)
+    allowance = max(1, (budget - 2 * len(records)) // len(records))
     return "\n\n".join(_pieces(record, allowance) for record in records)
 
 
@@ -51,7 +68,9 @@ def _pieces(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     marker = "\n[Sections omitted; recover original source with ReadTranscript]\n"
-    room = max(0, limit - 3 * len(marker))
+    if limit < 3 * len(marker) + 4:
+        return text[: max(0, limit)]
+    room = limit - 3 * len(marker)
     width = room // 4
     positions = (0, len(text) // 3, len(text) * 2 // 3, max(0, len(text) - width))
     return marker.join(text[position : position + width] for position in positions)

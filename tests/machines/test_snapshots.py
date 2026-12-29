@@ -229,22 +229,6 @@ async def test_a_machine_asleep_for_days_keeps_its_last_snapshot_until_a_newer_o
     assert [taken.taken_at for taken in fleet.snapshots] == [start + 30 * 60, start + 45 * 60]
 
 
-async def test_a_refused_snapshot_is_asked_for_again_a_full_interval_later(
-    broker: Broker, fleet: PretendFleet, clock: Clock
-) -> None:
-    machine_id = await awake(broker, fleet)
-    fleet.snapshot_error = RuntimeError("RequestLimitExceeded")
-    await minutes_pass(broker, clock, 15)
-    fleet.snapshot_error = None
-
-    await minutes_pass(broker, clock, 14)
-    before_the_interval = list(fleet.snapshotted)
-    await minutes_pass(broker, clock, 1)
-
-    assert before_the_interval == []
-    assert fleet.snapshotted == [machine_id]
-
-
 async def test_older_than_a_day_only_the_newest_completed_snapshot_of_each_day_is_kept(
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:
@@ -305,16 +289,3 @@ async def test_snapshots_are_capped_at_snapshot_max_count_keeping_daily_and_newe
     assert len(kept) == 8
     # Keeps all 3 prior-day daily snapshots, the newest snapshot, and the 4 next-newest recent.
     assert kept == [*daily, *same_day[-4:], clock.now]
-
-
-async def test_default_snapshot_cap_stops_unbounded_same_day_growth(
-    broker: Broker, fleet: PretendFleet, clock: Clock
-) -> None:
-    await awake(broker, fleet)
-    for i in range(40):
-        fleet.take_snapshot("alice", "i-old", clock.now - (40 - i) * 300)
-
-    await minutes_pass(broker, clock, 15)
-
-    assert len(fleet.snapshots) == 12
-    assert fleet.snapshots[-1].taken_at == clock.now

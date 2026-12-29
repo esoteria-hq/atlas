@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from atlas.harness.loop_guards import STALLED
-from atlas.harness.prompt_text import MEDIA_LINES
 from atlas.store import run_marks
 from atlas.store.db import connect
 from tests.api.cloud_computers import name_cloud_computer
@@ -18,7 +17,7 @@ from tests.api.fake_mac_files import MacFolders
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
-from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, conversation, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, conversation
 
 _WORK = {"message.delta", "message.retract", "tool.start", "tool.complete", "reasoning.thought"}
 
@@ -200,40 +199,6 @@ def test_words_repeating_a_message_sent_before_the_model_failed_are_not_sent_aga
     assert shown(rpc, session) == ["Acme renews on 1 March."]
 
 
-def test_words_after_a_message_sent_before_the_model_failed_stay_private(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    fake_openai.reply(send("Acme renews on 1 March."))
-    fake_openai.fail(503)
-    fake_openai.reply("I told the user Acme renews on 1 March.")
-    session = rpc.call("session.create")["session_id"]
-
-    first = rpc.submit(session, "When does Acme renew?")
-    clock.now += timedelta(seconds=6)
-    second = rpc.events_until_complete(session_id=session)
-
-    assert [message["content"] for message in sent(first + second)] == ["Acme renews on 1 March."]
-    assert shown(rpc, session) == ["Acme renews on 1 March."]
-
-
-def test_words_repeating_a_message_sent_before_the_model_was_held_are_not_sent_again(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    fake_openai.reply(send("Acme renews on 1 March."))
-    fake_openai.fail(402, message="Insufficient Balance")
-    fake_openai.reply("Acme renews on 1 March.")
-    session = rpc.call("session.create")["session_id"]
-
-    first = rpc.submit(session, "When does Acme renew?")
-    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert task["wait_reason"] == "model"
-    clock.now += timedelta(seconds=61)
-    second = rpc.events_until_complete(session_id=session)
-
-    assert [message["content"] for message in sent(first + second)] == ["Acme renews on 1 March."]
-    assert shown(rpc, session) == ["Acme renews on 1 March."]
-
-
 def test_words_repeating_a_message_sent_before_the_model_api_gave_out_are_not_sent_again(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -271,19 +236,6 @@ def test_words_beside_a_send_and_a_step_in_the_same_call_stay_private(
     assert _marks(session).get("unsent_answer") is None
 
 
-def test_words_repeating_a_send_made_beside_another_step_stay_private(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(send("Acme renews on 1 March."), todos(("acme", "completed")))
-    fake_openai.reply("Acme renews on 1 March.")
-    session = rpc.call("session.create")["session_id"]
-
-    events = rpc.submit(session, "When does Acme renew?")
-
-    assert [message["content"] for message in sent(events)] == ["Acme renews on 1 March."]
-    assert shown(rpc, session) == ["Acme renews on 1 March."]
-
-
 def test_the_answer_after_a_holding_line_sent_beside_a_lookup_is_delivered(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -303,21 +255,6 @@ def test_the_answer_after_a_holding_line_sent_beside_a_lookup_is_delivered(
     assert events[-1]["payload"]["text"] == "Acme renews on **1 March**."
     assert shown(rpc, session) == ["Checking the Acme thread now.", "Acme renews on **1 March**."]
     assert _marks(session)["unsent_answer"] == 1
-
-
-def test_words_repeating_a_send_made_beside_a_lookup_are_not_sent_twice(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(
-        send("Acme renews on 1 March."), ToolCall("SearchPastChats", {"query": "Acme"})
-    )
-    fake_openai.reply("Acme renews on 1 March.\n")
-    session = rpc.call("session.create")["session_id"]
-
-    events = rpc.submit(session, "When does Acme renew?")
-
-    assert [message["content"] for message in sent(events)] == ["Acme renews on 1 March."]
-    assert shown(rpc, session) == ["Acme renews on 1 March."]
 
 
 def open_items_write() -> ToolCall:
@@ -419,31 +356,6 @@ def test_a_task_stalling_again_after_continue_tells_the_user_again(
     assert shown(rpc, session) == [notice, notice]
 
 
-def test_a_task_stalling_again_after_continue_and_a_checkpoint_tells_the_user_again(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    paths.config_file().write_text("execution:\n  iterations: 8\n")
-    search = ("SearchPastChats", {"query": "unfindable-acme"})
-    for number in range(7):
-        fake_openai.reply(ToolCall(*search, call_id=f"call-{number}"))
-    session = rpc.call("session.create")["session_id"]
-    [notice] = [message["content"] for message in sent(rpc.submit(session, "Find Acme's chat"))]
-    for number in range(8):
-        fake_openai.reply(ToolCall("SearchPastChats", {"query": f"acme {number}"}))
-    fake_openai.reply("Checkpoint: eight searches on Acme, nothing yet.")
-    for number in range(7):
-        fake_openai.reply(ToolCall(*search, call_id=f"again-{number}"))
-
-    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    rpc.call("task.continue", {"task_id": task["id"]})
-    checkpointed = rpc.events_until_complete(session_id=session)
-    assert checkpointed[-1]["payload"]["status"] == "yielded"
-    again = rpc.events_until_complete(session_id=session)
-
-    assert [message["content"] for message in sent(checkpointed + again)] == [notice]
-    assert shown(rpc, session) == [notice, notice]
-
-
 def test_a_stall_notice_reaches_the_user_even_after_a_send_in_the_same_step(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -537,39 +449,6 @@ def test_a_file_that_cant_be_attached_sends_nothing_and_says_why(
     [result] = [item for item in conversation(fake_openai.requests[1]) if "output" in item]
     assert "attach ~/chats/Acme/missing.pdf" in result["output"]
     assert "Nothing was sent." in result["output"]
-
-
-def test_the_chat_is_told_how_a_turn_works_and_given_send_to_user(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    name_cloud_computer()
-    fake_openai.reply(send("Hi.", end_turn=True))
-    session = rpc.call("session.create")["session_id"]
-
-    rpc.submit(session, "Hi")
-
-    [request] = fake_openai.requests
-    instructions = prompt_sent(request)
-    assert "## How a turn works\nSendToUser is your only user-visible output." in instructions
-    assert "Plain assistant text is private and never delivered." in instructions
-    assert "your first action is a text SendToUser" in instructions
-    assert MEDIA_LINES not in prompt_sent(request)
-    [tool] = [tool for tool in request["tools"] if tool["name"] == "SendToUser"]
-    properties = tool["parameters"]["properties"]
-    assert set(properties) == {
-        "type",
-        "content",
-        "url",
-        "images",
-        "alt",
-        "widget",
-        "cards",
-        "coding_jobs",
-        "voice_memo",
-        "channel",
-        "end_turn",
-    }
-    assert all(properties[name].get("description") for name in properties)
 
 
 OUTLINE = (

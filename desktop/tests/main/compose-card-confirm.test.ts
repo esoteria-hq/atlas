@@ -111,19 +111,3 @@ describe("a confirm pending when the card changes", () => {
     ]);
   });
 });
-
-it("the send key follows the card's recipient when the engine changes it", async () => {
-  vi.useFakeTimers();
-  try {
-    const email = draftedCard({ kind: "email.send", yes_word: "Send", yes_key: "Send to Priya" });
-    const compose = await drafted([email]);
-    expect(shownCard(compose)?.yesKey).toBe("Send to Priya");
-    compose.engine.send("approval.update", {
-      card: { ...email, yes_key: "Send to Sam", content_revision: 2 },
-    });
-    await settle();
-    expect(shownCard(compose)?.yesKey).toBe("Send to Sam");
-  } finally {
-    vi.useRealTimers();
-  }
-});

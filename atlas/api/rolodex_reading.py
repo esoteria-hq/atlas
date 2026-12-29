@@ -380,7 +380,7 @@ class RolodexReadings:
             and when_due.fill_may_start(
                 database,
                 now,
-                _owed_as_begun(owed, to_read.waiting(database)),
+                lambda: _owed_as_begun(owed, to_read.waiting(database)),
                 mac_on_line=self._mac_on_line(),
             )
         )

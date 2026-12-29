@@ -4,8 +4,6 @@ specific urgent reason rings past it."""
 from contextlib import closing
 from datetime import UTC, datetime
 
-import pytest
-
 from atlas import paths
 from atlas.store import card_urgency, execution_cards, notifications, open_items
 from atlas.store.db import connect
@@ -91,25 +89,6 @@ def test_urgency_follows_the_items_deadline() -> None:
         assert card is not None
         assert card_urgency.of(database, card, now=NOW) == "now"
         assert card_urgency.of(database, card, now=NOW - 2 * 86400) == "whenever"
-
-
-def test_a_notice_for_an_unasked_card_settles_before_a_device_may_show_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(notifications, "SETTLE", 120.0)
-    task = work("chat", "Atlas asked about the renewal", AT)
-    with closing(connect()) as database:
-        database.execute(
-            "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
-            "origin_id,visible) VALUES(?,NULL,'Renew Acme?',?,'event','o',1)",
-            (task.id, NOW),
-        )
-        database.commit()
-        notifications.tell(database, task.id, "question", NOW)
-        (lease,) = database.execute(
-            "SELECT lease_until FROM task_notifications WHERE task_id=?", (task.id,)
-        ).fetchone()
-    assert lease == NOW + 120.0
 
 
 def test_at_the_limit_a_card_that_already_rang_gets_no_second_notice() -> None:

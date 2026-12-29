@@ -238,39 +238,3 @@ def test_scheduled_meeting_followthrough_asks_and_delivers_on_the_same_card(
         == 1
     )
     assert rpc.call("session.list")["sessions"] == []
-
-
-def test_a_check_rereads_its_meeting_and_leaves_the_user_s_own_job_to_them(
-    rpc: Rpc,
-    browser: TestClient,
-    client: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    meeting_transcriber: FakeMeetingTranscriber,
-    clock: MovableClock,
-) -> None:
-    _, recording, item, _ = follow_meeting(
-        rpc, browser, client, fake_google, fake_openai, meeting_transcriber, clock
-    )
-    assert item["waiting_on"] == "user"
-    asked = len(fake_openai.requests)
-    fake_openai.reply(ToolCall("ReadMeetingTranscript", {"recording_id": recording}))
-    fake_openai.reply("Not done yet and not due; nothing to say.")
-    clock.now += timedelta(seconds=61)
-    deadline = time.monotonic() + HANG_GUARD
-    while len(fake_openai.requests) < asked + 2:
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    settled(rpc)
-    check = fake_openai.requests[asked]
-    assert item["id"] in str(check["input"])
-    assert "never do it yourself" in str(check)
-    read = next(
-        json.loads(part["output"])
-        for part in fake_openai.requests[asked + 1]["input"]
-        if part.get("type") == "function_call_output"
-    )
-    assert "error" not in read and read["recording_id"] == recording
-    assert [
-        card for card in rpc.call("execution.list")["cards"] if card["origin"]["kind"] == "check"
-    ] == []

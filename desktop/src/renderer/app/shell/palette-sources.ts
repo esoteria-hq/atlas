@@ -6,7 +6,7 @@ import { useCodeGitRepos, useCodeSessionCreate, useCodeSessionList } from "../..
 import { useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { useMeetings } from "../../api/meetings";
-import { KIND_WORDS, needWords, useNeeds } from "../../api/needs";
+import { kindWords, needWords, useNeeds } from "../../api/needs";
 import { allPublishedQuery } from "../../api/published-files";
 import { useRolodexFind } from "../../api/rolodex-pages";
 import { useRoutines } from "../../api/routines";
@@ -51,7 +51,7 @@ function useNeedRows(): PaletteRow[] {
     .filter((need) => !need.heldBy && !need.leaving)
     .map((need): PaletteRow => {
       const words = needWords(need);
-      const sub = words.line || KIND_WORDS[need.kind];
+      const sub = words.line || kindWords(need);
       return {
         key: `need:${need.key}`,
         group: "Needs you",

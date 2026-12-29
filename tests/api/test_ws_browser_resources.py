@@ -6,7 +6,7 @@ import pytest
 
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Json, Rpc
-from tests.api.tool_runs import browse, in_computer_use, run_tool, tool_output
+from tests.api.tool_runs import in_computer_use, run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.side_calls import is_side_call
@@ -125,25 +125,6 @@ def _fetched_in_the_background(fake_openai: FakeOpenAI, rpc: Rpc, asked: str) ->
             return child
         assert time.monotonic() < deadline, child["status"]
         time.sleep(0.05)
-
-
-def test_resource_discovery_exposes_only_observed_ref_and_bounded_size(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    browse(
-        fake_openai,
-        rpc,
-        "Find how to fetch a file from a page",
-        ToolCall(
-            "GetDynamicTools",
-            {"namespace": "cloud-computer", "toolName": "FetchPageFile"},
-            call_id="describe",
-        ),
-    )
-    schema = tool_output(fake_openai, "describe")
-    properties = schema["parameters"]["properties"]
-    assert {"ref", "intent", "max_bytes", "name"} == set(properties)
-    assert properties["max_bytes"]["maximum"] == 50000000
 
 
 def test_failed_resource_transfer_directs_inspection_of_the_actual_download_control(

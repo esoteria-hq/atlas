@@ -28,6 +28,7 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections import custom_mcp as live
 from atlas.hosted_mcp_catalog import presets, problem
+from atlas.integrations import mcp_stdio
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import OAuthError
 from atlas.store import custom_mcp, lost_access
@@ -171,12 +172,14 @@ async def update(connection: Any, params: McpUpdateParams) -> McpConnectionResul
 
 async def refresh(connection: Any, params: McpConnectionParams) -> McpConnectionResult:
     try:
-        saved = await live.refresh(
-            connection.database,
-            _service(connection).providers,
-            params.connection_id,
-            connection.accounts.clock().timestamp(),
-        )
+        providers = _service(connection).providers
+        with mcp_stdio.keeping(providers.local_mcp, None):
+            saved = await live.refresh(
+                connection.database,
+                providers,
+                params.connection_id,
+                connection.accounts.clock().timestamp(),
+            )
         return McpConnectionResult(connection=view(saved))
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

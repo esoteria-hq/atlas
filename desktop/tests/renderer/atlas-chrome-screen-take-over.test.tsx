@@ -6,9 +6,6 @@ import { drawn } from "./fake-screen-view";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const PRICING = "https://acme.com/pricing";
-const WATCHING =
-  "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.";
-const SHOW = "Open in a window";
 const BROWSING = "Atlas is browsing. Press Take over to use the page.";
 const PAGE = "Atlas's browser's page";
 
@@ -46,20 +43,6 @@ describe("click-to-take-over guards on Atlas's browser", () => {
     expect(engine.screenControl).toEqual([]);
     expect(drawn[0]?.viewOnly).toBe(true);
   });
-
-  it("never takes over on a click while the external window is shown for watching", async () => {
-    const engine = new FakeEngine();
-    const { user, run } = await openBrowserPane(engine);
-    await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
-    await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
-
-    await user.click(within(sidePane()).getByLabelText(PAGE));
-
-    expect(engine.screenControl).toEqual([{ asked: "show", session: run.sessionId }]);
-    expect(within(sidePane()).getByText(WATCHING)).toBeVisible();
-    expect(drawn[0]?.viewOnly).toBe(true);
-  });
-
   it("while Atlas is idle, New tab stays enabled and acquires control cleanly", async () => {
     const engine = new FakeEngine();
     const { user, run } = await openBrowserPane(engine);

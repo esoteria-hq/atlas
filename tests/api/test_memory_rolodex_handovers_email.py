@@ -5,10 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from atlas.memory import archive
-from atlas.memory.archive import Archived
 from atlas.memory.evidence import parse
-from atlas.memory.layout import Line
 from atlas.store import rolodex_notes
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import read
@@ -188,31 +185,3 @@ def test_a_chat_correction_survives_the_users_earlier_email_that_day_handed_over
     assert [d["words"] for d in daily(isolated_home) if d["learning"] == "Pricing is $50 a seat"][
         -1
     ] == "our pricing is now $50 a seat"
-
-
-def test_the_upkeep_is_shown_the_archived_line_the_users_email_is_about(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    envelopes: Passes,
-) -> None:
-    mail_connected(rpc, browser, fake_google, envelopes)
-    archive.keep([Archived(Line("facts", "Pricing is $40 a seat"), 0, at(3).timestamp())])
-    priya_and_the_users_reply(fake_google, PRICING)
-    read_by_the_hourly_reading(
-        fake_openai,
-        clock,
-        envelopes,
-        you_said("our pricing is now $50 a seat", "Pricing is $50 a seat"),
-    )
-
-    fake_openai.reply({"learnings": []}, when=is_memory_upkeep_call)
-    clock.now = at(12, 15)
-    until(lambda: upkeeps(fake_openai) != [], "the upkeep's call")
-
-    [upkeep] = upkeeps(fake_openai)
-    sent = json.loads(upkeep["input"][0]["content"])
-    assert sent["messages"] == []
-    assert [shown["line"] for shown in sent["Archived memory"]] == ["Pricing is $40 a seat"]

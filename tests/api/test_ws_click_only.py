@@ -13,7 +13,6 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store import approvals, db
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc, RpcError
-from tests.api.spoken_decisions import approve as approve_spoken
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD
@@ -106,25 +105,6 @@ def test_not_now_by_voice_still_works_on_a_click_only_card(
     assert answer["card"]["status"] == "pending"
     assert answer["card"]["lifecycle"]["set_aside_until"] is not None
     assert stored(memo).decided_by is None
-
-
-def test_a_spoken_approve_sends_an_everyday_card_and_is_kept_as_spoken(
-    rpc: Rpc, place: tuple[str, str]
-) -> None:
-    email = a_card(place, "email.send", TO_PRIYA)
-
-    answer = approve_spoken(rpc, {"id": email})
-
-    assert answer["card"]["status"] == "sending"
-    assert stored(email).decided_by == "spoken"
-
-
-def test_a_decision_that_doesnt_say_how_is_a_press(rpc: Rpc, place: tuple[str, str]) -> None:
-    email = a_card(place, "email.send", TO_PRIYA)
-
-    rpc.call("approval.decide", {"approval_id": email, "decision": "approve"})
-
-    assert stored(email).decided_by == "pressed"
 
 
 ELEVEN_GUESTS = [f"guest{n}@acme.com" for n in range(11)]

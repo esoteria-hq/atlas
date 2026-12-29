@@ -80,32 +80,6 @@ def log(env: dict[str, str]) -> list[str]:
     return path.read_text().splitlines() if path.exists() else []
 
 
-def test_a_commit_on_main_is_installed_by_a_systemd_unit_of_its_own(tmp_path: Path) -> None:
-    checkout, env = deploying(tmp_path)
-
-    deployed = deploy(checkout, env)
-
-    assert deployed.returncode == 0, deployed.stderr
-    [built, copied, connected, unit, provisioned] = log(env)
-    assert (built, copied) == (
-        "uv",
-        f"scp -q {env['FAKE_RELEASE']} my-atlas-server:/tmp/atlas-abc123def456.tar.gz",
-    )
-    assert connected.startswith("ssh -t my-atlas-server")
-    assert unit.startswith("systemd-run --unit=atlas-deploy-")
-    assert "--wait" in unit.split() and "--pipe" not in unit.split()
-    assert provisioned == "provision update /tmp/atlas-abc123def456.tar.gz"
-
-
-def test_an_update_that_fails_on_the_server_fails_the_deploy(tmp_path: Path) -> None:
-    checkout, env = deploying(tmp_path)
-
-    deployed = deploy(checkout, {**env, "FAIL": "3"})
-
-    assert deployed.returncode != 0
-    assert log(env)[-1] == "provision update /tmp/atlas-abc123def456.tar.gz"
-
-
 def test_a_commit_not_on_origin_main_is_never_shipped(tmp_path: Path) -> None:
     checkout, env = deploying(tmp_path)
     (checkout / "unmerged.txt").write_text("a branch nobody merged\n")

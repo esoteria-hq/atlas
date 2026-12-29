@@ -521,3 +521,5 @@ def test_mac_release_notarizes_once_staples_both_and_packs_updater_zip_from_stap
     assert '["stapler", "staple", appPath]' in packaging
     assert "prepackaged: appPath" in packaging
     assert 'Platform.MAC.createTarget(["zip"], Arch[arch])' in packaging
+    assert "config: structuredClone(config)" in packaging
+    assert packaging.count("structuredClone(config)") >= 2

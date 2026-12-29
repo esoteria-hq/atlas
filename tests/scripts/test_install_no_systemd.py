@@ -4,6 +4,7 @@ Chrome itself."""
 import os
 import shlex
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -121,6 +122,8 @@ def test_a_desktop_login_starts_them_once_with_the_command_the_next_steps_name(
     assert shlex.split(next(line for line in entry if line.startswith("Exec="))[5:]) == (
         start_command(linux)
     )
+    started(linux, "engine")
+    started(linux, "chrome")
     linux.stop_what_it_started()
 
     said = [
@@ -146,6 +149,8 @@ def test_a_process_id_left_from_before_a_restart_is_never_taken_for_atlas(
     linux: Computer,
 ) -> None:
     assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    started(linux, "engine")
+    started(linux, "chrome")
     linux.stop_what_it_started()
     stranger = subprocess.Popen(["sleep", "600"], start_new_session=True)
     try:
@@ -161,6 +166,41 @@ def test_a_process_id_left_from_before_a_restart_is_never_taken_for_atlas(
     finally:
         stranger.kill()
         stranger.wait()
+
+
+NOT_YET_IN_ITS_OWN_GROUP = """sleep 0.5
+exec {setsid} "$@"
+"""
+# Linux shows no command line while one program replaces another in a process; this makes it last.
+NAMING_NO_SERVICE_YET = """WORDS=$(printf '%s\\n' "$@") exec {setsid} {python} -c '
+import os, time
+time.sleep(0.5)
+words = os.environ.pop("WORDS").splitlines()
+os.execvp(words[0], words)'
+"""
+
+
+@pytest.mark.parametrize(
+    "at_first",
+    [NOT_YET_IN_ITS_OWN_GROUP, NAMING_NO_SERVICE_YET],
+    ids=["not-yet-in-its-own-group", "naming-no-service-yet"],
+)
+def test_a_stop_right_after_a_start_leaves_nothing_running(
+    at_first: str, linux: Computer, tmp_path: Path
+) -> None:
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    service = start_command(linux)[0]
+    subprocess.run([service, "stop"], env=linux.env, check=True, timeout=HANG_GUARD)
+    setsid = tmp_path / "host-tools" / "setsid"
+    slow = at_first.format(setsid=setsid.resolve(), python=sys.executable)
+    setsid.unlink()
+    setsid.write_text("#!/bin/sh\n" + slow)
+    setsid.chmod(0o755)
+
+    subprocess.run([service, "start"], env=linux.env, check=True, timeout=HANG_GUARD)
+    subprocess.run([service, "stop"], env=linux.env, check=True, timeout=HANG_GUARD)
+
+    assert quiet_for(2, lambda: linux.running("engine") or linux.running("chrome"))
 
 
 def test_no_browser_stops_atlas_chrome_and_keeps_the_engine(linux: Computer) -> None:

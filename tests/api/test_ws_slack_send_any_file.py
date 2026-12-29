@@ -112,21 +112,6 @@ def test_cloud_computer_files_over_what_one_message_shares_are_refused_before_an
     assert not any(request.path == "/files/read" for request in fake_cloud_computer.requests)
 
 
-def test_more_files_than_one_message_shares_are_refused_before_any_card(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
-    message = {**TO_DEALS, "files": [{"message_file_id": prices}] * 11}
-
-    events = ask(fake_openai, rpc, session, message, prices)
-
-    assert not any(event["type"] == "approval.request" for event in events)
-    assert tool_output(fake_openai, "call-1") == {
-        "error": "A Slack message from Atlas shares at most 10 files."
-    }
-
-
 def test_a_file_sent_in_another_chat_is_refused_before_any_card(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

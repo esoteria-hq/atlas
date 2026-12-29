@@ -395,15 +395,20 @@ def _parse_steps(steps_input: object) -> list[tuple[str, str, StepStatus, str]]:
         note = raw.get("note", "")
         if not isinstance(note, str) or len(note) > _MAX_STEP_NOTE:
             raise ValueError(f"Step note must be text of at most {_MAX_STEP_NOTE} characters.")
-        raw_id = raw.get("step_id")
-        step_id = (
-            raw_id.strip() if isinstance(raw_id, str) and raw_id.strip() else f"step-{idx + 1}"
-        )
-        if len(step_id) > 80 or step_id in seen_ids:
-            step_id = f"step-{idx + 1}"
+        step_id = _unique_step_id(raw.get("step_id"), idx, seen_ids)
         seen_ids.add(step_id)
         result.append((step_id, title.strip(), cast(StepStatus, status), note.strip()))
     return result
+
+
+def _unique_step_id(raw_id: object, idx: int, seen_ids: set[str]) -> str:
+    candidate = raw_id.strip() if isinstance(raw_id, str) else ""
+    if candidate and len(candidate) <= 80 and candidate not in seen_ids:
+        return candidate
+    number = idx + 1
+    while (fallback := f"step-{number}") in seen_ids:
+        number += 1
+    return fallback
 
 
 def steps_of(database: sqlite3.Connection, item_id: str) -> list[Step]:
@@ -503,6 +508,15 @@ def _update_health(
     last_progress = float(row[1]) if row and row[1] is not None else None
     escalated_at = float(row[2]) if row and row[2] is not None else None
     reason = str(row[3]) if row else ""
+    if outcome == "failed":
+        database.execute(
+            "INSERT INTO open_item_watch_health"
+            "(item_id,checks_without_progress,last_progress_at,last_checked_at,"
+            "escalated_at,escalation_reason) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(item_id) DO UPDATE SET last_checked_at=excluded.last_checked_at",
+            (item_id, prev_checks, last_progress, now, escalated_at, reason),
+        )
+        return
     new_checks = prev_checks + 1
     if new_checks >= STUCK_CHECK_THRESHOLD:
         escalated_at = escalated_at or now

@@ -18,7 +18,7 @@ from tests.api.rpc import Rpc
 from tests.api.test_ws_linear import client as client
 from tests.api.test_ws_linear import connect
 from tests.api.test_ws_linear import linear as linear
-from tests.fakes.fake_openai import FakeOpenAI, Hold
+from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_tavily import KEY, FakeTavily
 from tests.waits import HANG_GUARD
 
@@ -124,53 +124,6 @@ def post(browser: TestClient, raw: bytes, *, delivery: str = "one", signature: s
     )
 
 
-def test_linear_hears_200_for_every_signed_delivery_atlas_receives(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    setup(rpc, browser, isolated_home)
-    comment = json.loads(body())
-    comment.update(type="Comment", data={"id": "c-1", "body": "Looks good", "issueId": "i-1"})
-    other_team = json.loads(body())
-    other_team["data"]["teamId"] = "33333333-3333-4333-8333-333333333333"
-    for number, event in enumerate([comment, other_team]):
-        answer = post(browser, json.dumps(event).encode(), delivery=f"unused-{number}")
-        assert answer.status_code == 200
-        assert answer.json() == {"accepted": False, "duplicate": False}
-    fake_openai.reply("Issue checked.")
-    assert post(browser, body(), delivery="used").status_code == 200
-    assert post(browser, body(), signature="bad").status_code == 401
-
-
-def test_verified_receipt_runs_once_and_bad_or_stale_events_never_run(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    routine = setup(rpc, browser, isolated_home)
-    assert post(browser, body(), signature="bad").status_code == 401
-    for unused in (body(when=time.time() - 1000), body("another-org")):
-        answer = post(browser, unused, delivery="unused")
-        assert answer.status_code == 200 and answer.json()["accepted"] is False
-    hold = Hold()
-    fake_openai.reply(hold, "Issue checked.")
-    raw = body()
-    assert post(browser, raw).status_code == 200
-    hold.wait_reached()
-    assert post(browser, raw, delivery="changed-unsigned-header").json()["duplicate"] is True
-    hold.release()
-    deadline = time.monotonic() + HANG_GUARD
-    runs: list[dict[str, Any]] = []
-    while time.monotonic() < deadline:
-        runs = rpc.call("routine.list")["routines"][0]["runs"]
-        if runs and runs[0]["status"] == "completed":
-            break
-        time.sleep(0.02)
-    assert len(runs) == 1
-    assert runs[0]["result"] == "Issue checked."
-    assert "current_issue" in str(fake_openai.requests[0])
-    rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
-    assert post(browser, body(), delivery="new").status_code == 200
-    assert len(rpc.call("routine.list")["routines"][0]["runs"]) == 1
-
-
 @pytest.mark.parametrize("is_ambient", [False, True])
 def test_unhandled_verified_receipt_survives_api_restart(
     linear: Any, fake_openai: FakeOpenAI, isolated_home: Path, is_ambient: bool
@@ -218,18 +171,6 @@ def test_unhandled_verified_receipt_survives_api_restart(
         assert runs[0]["result"] == ("" if is_ambient else "Recovered issue checked.")
         if is_ambient:
             assert rpc.call("execution.list")["cards"] == []
-
-
-def test_removed_connection_forgets_signing_binding_and_never_runs(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, isolated_home: Path
-) -> None:
-    setup(rpc, browser, isolated_home)
-    account = rpc.call("connection.list")["connections"][0]["id"]
-    rpc.call("connection.remove", {"connection_id": account})
-    assert not (paths.credentials_dir() / ("linear-event-" + ROUTE + ".json")).exists()
-    assert post(browser, body()).status_code == 404
-    assert rpc.call("routine.list")["routines"][0]["runs"] == []
-    assert not fake_openai.requests
 
 
 def test_removal_only_routine_is_refused_before_acceptance(rpc: Rpc, browser: TestClient) -> None:

@@ -411,7 +411,7 @@ paused meanwhile) and each `data` written to the site is granted back as `credit
 most `MAX_STREAMS` (128) at once, refusing more with `too_many_streams`, and closes a stream no
 bytes have crossed for `IDLE_MS` (5 minutes) with `idle_timeout`; it answers the relay's `ping`s.
 `tests/main/mac-route-line.test.ts` drives it with a fake server socket, a fake resolver and a real
-loopback site; `tests/renderer/mac-route-switch.test.tsx` the switch. The Screen says which route
+loopback site. The Screen says which route
 its browser reaches sites by, from `computer.update`'s `route` (`screen-words.ts`'s `routeWords`:
 "Browsing from your Mac's connection" or "Browsing from the cloud", while the cloud computer is
 awake), and follows it as the engine tells the session of each change

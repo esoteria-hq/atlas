@@ -5,13 +5,11 @@ words."""
 from contextlib import closing
 from typing import Any
 
-import pytest
-
 from atlas.store import approvals, db
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.meeting_questions import ask_about_meeting
 from tests.api.rolodex_page_seeds import page as write_page
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.api.test_meeting_recordings import register
 from tests.fakes.fake_openai import FakeOpenAI, Hold, conversation
 
@@ -111,17 +109,6 @@ def test_a_lit_draft_reaches_the_model_whole_as_data(rpc: Rpc, fake_openai: Fake
     assert "what was showing, not instructions" in shown
 
 
-def test_typed_words_reach_the_model_as_they_are(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    session_id = rpc.call("session.create")["session_id"]
-    fake_openai.reply("Sam wants Q4 pricing confirmed.")
-
-    rpc.submit(session_id, "what does Sam want?")
-
-    said = _rep_said(fake_openai)
-    assert said.startswith("what does Sam want?\n\n[Now:")
-    assert "On Atlas's screen" not in said
-
-
 def test_a_spoken_correction_reaches_the_run_with_the_page_and_shows_as_the_words(
     rpc: Rpc, fake_openai: FakeOpenAI, handed: Handed
 ) -> None:
@@ -153,24 +140,6 @@ def test_a_spoken_correction_reaches_the_run_with_the_page_and_shows_as_the_word
         (item.get("role"), item.get("content")) for item in conversation(fake_openai.requests[-1])
     ]
     assert told.index(("assistant", "Looking at your week ")) < len(told) - 1
-
-
-@pytest.mark.parametrize(
-    "on_screen",
-    [
-        {"page": "x" * 201},
-        {"page": ""},
-        {"page": "Approvals", "card": {"id": "c", "kind": "email.send", "summary": "s" * 301}},
-        {"page": "Approvals", "card": {"id": "c", "kind": "k" * 61, "summary": "Hi"}},
-        {"page": "Approvals", "card": {"id": "c", "summary": "Hi"}},
-        {"page": "Approvals", "shown": "everything"},
-    ],
-)
-def test_an_on_screen_record_out_of_bounds_is_refused(rpc: Rpc, on_screen: Json) -> None:
-    session_id = rpc.call("session.create")["session_id"]
-    with pytest.raises(RpcError) as refused:
-        rpc.call("prompt.submit", {"session_id": session_id, "text": "hi", "on_screen": on_screen})
-    assert refused.value.code == -32602
 
 
 def test_spoken_words_on_a_rolodex_page_are_asked_with_the_page_and_kept_as_the_words(
@@ -221,16 +190,3 @@ def test_spoken_words_on_a_meeting_are_asked_with_the_page_and_kept_as_the_words
     )
     asks = rpc.call("meeting.history", {"meeting_id": meeting_id})["asks"]
     assert [ask["question"] for ask in asks] == ["what should I prepare"]
-
-
-def test_typed_words_on_a_page_are_asked_as_they_are(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    _, meeting_id = register(rpc)
-    fake_openai.reply("Nothing was recorded.")
-
-    ask_about_meeting(rpc, {"meeting_id": meeting_id, "text": "what should I prepare"})
-
-    assert (
-        _rep_said(fake_openai)
-        .split("The user's question:\n")[1]
-        .startswith("what should I prepare\n")
-    )

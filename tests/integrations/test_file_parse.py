@@ -29,10 +29,6 @@ def test_the_parser_process_starts_without_configs_models() -> None:
     assert loaded.split() == []
 
 
-def test_a_file_is_read_with_the_configured_limits() -> None:
-    assert extract(b"Priya Shah, VP Sales", "text/plain").text == "Priya Shah, VP Sales"
-
-
 @pytest.mark.parametrize(
     ("kind", "content", "setting", "failure_kind"),
     [

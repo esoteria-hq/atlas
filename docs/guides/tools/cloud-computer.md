@@ -26,9 +26,10 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   back as its start and end, saved whole; Stop also kills the session's commands there). A
   command still running when its block runs out, or started with `block_until_ms` 0 (which
   answers its first output), answers its `shell_id` and carries on in the background, followed
-  from then on (`store/background_commands.py`, read by `api/command_notices.py` on the cloud
-  upkeep pass only while the machine is awake, never waking it; one whose start went unanswered
-  is followed too, as it may have started): its run is told, from the command's saved receipt,
+  from then on (`store/background_commands.py`, read by `api/command_notices.py` only
+  while the machine is awake, never waking it: again once it has run 2% longer, at least 0.5 s
+  and at most 10 s later, and 10 s after a read that failed; one whose start went unanswered is
+  followed too, as it may have started): its run is told, from the command's saved receipt,
   when it ends and the first line holding its `watch` (plain text in any case, `|` between
   alternatives; never a pattern, so no output can make the service's matching slow), as news on
   the newest tool result while the run works, or in the Task note of the run woken for it

@@ -38,6 +38,27 @@ _FAMILY_CTE = (
     "SELECT t.id, t.session_id FROM tasks t JOIN family f ON t.parent_id = f.id) "
 )
 
+# Every card `_collect_pending` could find waiting on the user, read from what waits up to the cards
+# whose family it is in. What makes a card wait there must also be here, or its run goes unheard.
+# The teammates' chats are here because a pass moves the approvals it delivers into them. A turn
+# that is no card, follow-up or Subagent is in no card's family, and long chats hold thousands.
+_WAITING_CARDS = (
+    "WITH RECURSIVE up(id) AS ("
+    "SELECT id FROM tasks WHERE status = 'waiting' AND wait_reason = 'answer' "
+    "UNION SELECT task_id FROM action_reviews "
+    "WHERE card_id IN (SELECT id FROM approvals WHERE status = 'pending') "
+    "UNION SELECT task_id FROM connect_cards WHERE state = 'waiting' AND task_id IS NOT NULL "
+    "UNION SELECT id FROM tasks WHERE session_id IN ("
+    "SELECT session_id FROM approvals WHERE status = 'pending' "
+    "UNION SELECT session_id FROM connect_cards WHERE state = 'waiting' "
+    "UNION SELECT session_id FROM teammates) "
+    "AND (parent_id IS NOT NULL OR id IN (SELECT task_id FROM execution_followups) "
+    "OR id IN (SELECT task_id FROM execution_cards)) "
+    "UNION SELECT t.parent_id FROM tasks t JOIN up ON t.id = up.id WHERE t.parent_id IS NOT NULL) "
+    "SELECT id FROM up "
+    "UNION SELECT f.execution_id FROM execution_followups f JOIN up ON f.task_id = up.id"
+)
+
 
 @dataclass(frozen=True)
 class _StuckInfo:
@@ -168,6 +189,8 @@ def deliver(
 
 
 def _candidates(database: sqlite3.Connection) -> list[_Candidate]:
+    """The runs to look at, oldest first. A finished quiet or muted run with nothing waiting on the
+    user has nothing to say, and a month of them is kept, so the query leaves those out."""
     rows = database.execute(
         "SELECT c.task_id, c.routine_id, r.name, r.teammate_id, COALESCE(r.muted, 0), "
         "t.status, t.result, c.title, c.communication, c.your_move, "
@@ -175,6 +198,7 @@ def _candidates(database: sqlite3.Connection) -> list[_Candidate]:
         "FROM execution_cards c "
         "JOIN tasks t ON t.id = c.task_id "
         "JOIN routines r ON r.id = c.routine_id "
+        "LEFT JOIN routine_progress p ON p.task_id = c.task_id "
         "LEFT JOIN routine_stuck rs ON rs.routine_id = c.routine_id "
         "AND (rs.task_id = c.task_id OR rs.task_id IS NULL) "
         "WHERE c.origin_kind = 'routine' "
@@ -184,6 +208,11 @@ def _candidates(database: sqlite3.Connection) -> list[_Candidate]:
         "AND r.id NOT LIKE 'brief:%' "
         "AND t.toolset != 'routine_dry_run' "
         "AND t.status IN ('completed', 'waiting', 'failed') "
+        "AND (t.status != 'completed' "
+        "OR (COALESCE(p.quiet, 0) = 0 AND COALESCE(r.muted, 0) = 0) "
+        "OR rs.routine_id IS NOT NULL "
+        "OR c.routine_id IN (SELECT routine FROM login_cards WHERE signed_in_at IS NULL) "
+        f"OR c.task_id IN ({_WAITING_CARDS})) "
         "ORDER BY c.scheduled_at ASC, c.rowid ASC"
     ).fetchall()
     out: list[_Candidate] = []

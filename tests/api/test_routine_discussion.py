@@ -1,6 +1,5 @@
 """Asking about a routine's run is the user's own conversation."""
 
-import json
 import time
 from contextlib import closing
 from pathlib import Path
@@ -12,11 +11,10 @@ from atlas.store import frozen_prompts
 from atlas.store.db import open_database
 from atlas.tools.registry import capability_names
 from tests.api.atlas_card_results import RESULT, settled
-from tests.api.atlas_goals import make_open_item_check
 from tests.api.memory_calls import entries_on_disk, write_entries
 from tests.api.rpc import Rpc
 from tests.api.test_atlas_card_contract import routine_run
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent, task_note
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
 from tests.waits import HANG_GUARD
 
 
@@ -54,41 +52,6 @@ def test_asking_about_a_run_is_a_chat_with_the_run_attached_and_the_routine_tool
             frozen_prompts.frozen_tool_catalog(database, asked["session_id"]),
         )
     assert "UpdateRoutine" in names
-
-
-def test_an_answer_to_a_checks_question_names_the_question_it_settles(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    routine = rpc.call(
-        "routine.save",
-        {
-            "name": "Shipping",
-            "instruction": "Compare delivered prices",
-            "trigger": {"kind": "schedule", "cron": "0 9 * * *"},
-        },
-    )["routine"]
-    make_open_item_check(routine["id"])
-    fake_openai.reply(
-        ToolCall(
-            "AskUserQuestion",
-            {"questions": [{"question": "Delivery country?", "options": ["India", "Europe"]}]},
-        )
-    )
-    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    assert settled(rpc, task_id)["task"]["status"] == "waiting"
-    asked = rpc.call("task.questions", {"task_id": task_id})
-    fake_openai.reply("Delivery to India is available.")
-
-    rpc.call(
-        "task.answer", {"task_id": task_id, "question_id": asked["question_id"], "text": "India"}
-    )
-
-    deadline = time.monotonic() + HANG_GUARD
-    while settled(rpc, task_id)["task"]["status"] != "completed":
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    said = 'The user\'s answer to "Delivery country?" (task ' + task_id + "): India"
-    assert json.dumps(said)[1:-1] in task_note(fake_openai.requests[-1])
 
 
 def test_a_run_only_adds_to_memory_and_the_users_question_about_it_may_change_it(

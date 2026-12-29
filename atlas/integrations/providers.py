@@ -28,6 +28,7 @@ from atlas.integrations import (
     hubspot,
     linear,
     link,
+    mcp_stdio,
     microsoft,
     notion,
     oauth,
@@ -378,8 +379,7 @@ class Providers:
             if kept is not None:
                 self._use(kept)
         self.take_built_ins()
-        # Perplexity's monitors, which a routine's web watch reads through; None where the server
-        # has no key, and then a web watch can't be saved.
+        # Perplexity's monitors, for a routine's web watch; None without a key, so none is saved.
         self.web_monitors = web_monitors
         self._public_http = public_http
         self._custom_http = without_cookies(custom_http) if custom_http is not None else None
@@ -388,6 +388,7 @@ class Providers:
         # How Atlas waits before trying a busy provider again, and for another process to finish
         # refreshing a connection's tokens; tests record instead of sleeping.
         self.wait = wait
+        self.local_mcp = mcp_stdio.KeptServers()
         self._operations: dict[str, asyncio.Lock] = {}
         self._sent: dict[str, Sent] = {}
         self._at_once: dict[str, asyncio.Semaphore] = {}
@@ -590,9 +591,8 @@ class Providers:
 
     @property
     def custom_http(self) -> httpx.AsyncClient:
-        """The client for user-supplied MCP and authorization endpoints: allows localhost and LAN
-        HTTP/HTTPS on self-hosted Atlas (still blocking link-local metadata), and pins public HTTPS
-        only on hosted Atlas."""
+        """The client for user-supplied MCP and authorization endpoints: localhost and LAN too on
+        self-hosted Atlas (never link-local metadata), only pinned public HTTPS on hosted Atlas."""
         if self._custom_http is None:
             self._custom_http = without_cookies(
                 httpx.AsyncClient(
@@ -605,10 +605,10 @@ class Providers:
         return self._custom_http
 
     async def aclose(self) -> None:
-        if self._custom_http is not None:
-            await self._custom_http.aclose()
-        if self._public_http is not None:
-            await self._public_http.aclose()
+        await self.local_mcp.close()
+        for http in (self._custom_http, self._public_http):
+            if http is not None:
+                await http.aclose()
         for provider in self._set_up.values():
             await provider.http.aclose()
         if self.web_monitors is not None:

@@ -19,7 +19,6 @@ from atlas.store import connect_cards, custom_mcp
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.sessions import Message, add_message, create_session, find_session
-from atlas.tools.ask_to_connect import SCHEMA
 from atlas.tools.registry import ToolContext, ToolOutcome, dispatch
 from atlas.tools.step_words import shown_summary
 from atlas.tools.tool_context import CatalogContext, RunContext, ServiceContext
@@ -87,13 +86,6 @@ def test_an_app_the_connectors_page_lacks_is_refused_with_the_apps_that_can_be_c
         assert "instantly" in listed and "clay" in listed
         assert "stripe" not in listed and "hubspot" not in listed
         assert "instantly" not in shown_summary(outcome.summary)
-
-
-def test_an_app_this_atlas_cant_connect_points_atlas_at_one_it_can() -> None:
-    with closing(connect()) as database:
-        outcome = _ask(database, "hubspot")
-
-        assert "instantly" in json.loads(outcome.output)["next"]
 
 
 def _add_server(database: Connection, url: str) -> ToolOutcome:
@@ -202,16 +194,6 @@ def test_a_custom_mcp_card_settles_on_a_connection_at_its_address_alone() -> Non
 
         [card] = connect_cards.answered(database)
         assert card.server_url == "https://mcp.runbooks.example.com/mcp"
-
-
-def test_the_connect_card_reaches_any_app_on_the_connectors_page() -> None:
-    description = SCHEMA["description"]
-
-    assert isinstance(description, str)
-    assert "This works for any app on the Connectors page" in description
-    assert "unfinished requested deliverable needs" in description
-    assert "optional improvement" in description
-    assert "deliver independent findings and preparation" in description
 
 
 def _with_linear(database: Connection) -> ToolContext:

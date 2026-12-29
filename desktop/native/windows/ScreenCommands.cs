@@ -484,12 +484,11 @@ internal static class ScreenCommands
 internal static class ScreenInputWatch
 {
     private static readonly object Gate = new();
+    // Pinned: a hook's delegate must outlive the hook.
+    private static readonly ScreenNative.LowLevelProc MouseProc = OnMouse;
+    private static readonly ScreenNative.LowLevelProc KeyProc = OnKey;
     private static Thread? _thread;
     private static uint _threadId;
-    private static IntPtr _mouseHook;
-    private static IntPtr _keyHook;
-    private static ScreenNative.LowLevelProc? _mouseProc;
-    private static ScreenNative.LowLevelProc? _keyProc;
 
     public static JsonObject Turn(bool on)
     {
@@ -497,41 +496,69 @@ internal static class ScreenInputWatch
         {
             if (!on)
             {
-                if (_threadId != 0) ScreenNative.PostThreadMessage(_threadId, ScreenNative.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
-                _thread = null;
-                _threadId = 0;
+                if (_thread is { } active)
+                {
+                    ScreenNative.PostThreadMessage(_threadId, ScreenNative.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+                    active.Join();
+                    _thread = null;
+                    _threadId = 0;
+                }
                 return new JsonObject { ["ok"] = true };
             }
-            if (_thread is not null && _thread.IsAlive) return new JsonObject { ["ok"] = true };
-            _thread = new Thread(RunLoop) { IsBackground = true };
-            _thread.Start();
-            return new JsonObject { ["ok"] = true };
+            if (_thread is not null) return new JsonObject { ["ok"] = true };
+            return Start();
         }
     }
 
-    private static void RunLoop()
+    private static JsonObject Start()
     {
-        _threadId = ScreenNative.GetCurrentThreadId();
-        _mouseProc = OnMouse;
-        _keyProc = OnKey;
-        var module = ScreenNative.GetModuleHandle(null);
-        _mouseHook = ScreenNative.SetWindowsHookEx(ScreenNative.WH_MOUSE_LL, _mouseProc, module, 0);
-        _keyHook = ScreenNative.SetWindowsHookEx(ScreenNative.WH_KEYBOARD_LL, _keyProc, module, 0);
-        try
+        using var ready = new ManualResetEventSlim();
+        var armed = false;
+        var thread = new Thread(() =>
         {
-            while (ScreenNative.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+            var mouseHook = IntPtr.Zero;
+            var keyHook = IntPtr.Zero;
+            try
             {
-                ScreenNative.TranslateMessage(ref msg);
-                ScreenNative.DispatchMessage(ref msg);
+                try
+                {
+                    _threadId = ScreenNative.GetCurrentThreadId();
+                    // Force Win32 message queue creation before releasing Start() so an immediate
+                    // Turn(false) PostThreadMessage(WM_QUIT) is never dropped before GetMessage.
+                    ScreenNative.PeekMessage(out _, IntPtr.Zero, 0, 0, ScreenNative.PM_NOREMOVE);
+                    var module = ScreenNative.GetModuleHandle(null);
+                    mouseHook = ScreenNative.SetWindowsHookEx(ScreenNative.WH_MOUSE_LL, MouseProc, module, 0);
+                    keyHook = ScreenNative.SetWindowsHookEx(ScreenNative.WH_KEYBOARD_LL, KeyProc, module, 0);
+                    armed = mouseHook != IntPtr.Zero && keyHook != IntPtr.Zero;
+                }
+                finally
+                {
+                    ready.Set();
+                }
+                if (!armed) return;
+                while (ScreenNative.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+                {
+                    ScreenNative.TranslateMessage(ref msg);
+                    ScreenNative.DispatchMessage(ref msg);
+                }
             }
-        }
-        finally
+            finally
+            {
+                if (mouseHook != IntPtr.Zero) ScreenNative.UnhookWindowsHookEx(mouseHook);
+                if (keyHook != IntPtr.Zero) ScreenNative.UnhookWindowsHookEx(keyHook);
+            }
+        }) { IsBackground = true, Name = "screen input watch" };
+        _thread = thread;
+        thread.Start();
+        ready.Wait();
+        if (!armed)
         {
-            if (_mouseHook != IntPtr.Zero) ScreenNative.UnhookWindowsHookEx(_mouseHook);
-            if (_keyHook != IntPtr.Zero) ScreenNative.UnhookWindowsHookEx(_keyHook);
-            _mouseHook = IntPtr.Zero;
-            _keyHook = IntPtr.Zero;
+            thread.Join();
+            _thread = null;
+            _threadId = 0;
+            return new JsonObject { ["ok"] = false, ["error"] = "tap_refused" };
         }
+        return new JsonObject { ["ok"] = true };
     }
 
     private const int WmMouseMove = 0x0200;
@@ -564,7 +591,7 @@ internal static class ScreenInputWatch
                 });
             }
         }
-        return ScreenNative.CallNextHookEx(_mouseHook, code, wParam, lParam);
+        return ScreenNative.CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
 
     private static IntPtr OnKey(int code, IntPtr wParam, IntPtr lParam)
@@ -580,7 +607,7 @@ internal static class ScreenInputWatch
                 ["synthetic"] = synthetic,
             });
         }
-        return ScreenNative.CallNextHookEx(_keyHook, code, wParam, lParam);
+        return ScreenNative.CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
 }
 
@@ -609,6 +636,7 @@ internal static class ScreenNative
     public const int WH_KEYBOARD_LL = 13;
     public const int WH_MOUSE_LL = 14;
     public const uint WM_QUIT = 0x0012;
+    public const uint PM_NOREMOVE = 0x0000;
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_LAYERED = 0x00080000;
     public const uint LWA_ALPHA = 0x00000002;
@@ -644,6 +672,7 @@ internal static class ScreenNative
     [DllImport("user32.dll")] public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelProc lpfn, IntPtr hMod, uint dwThreadId);
     [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hhk);
     [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
     [DllImport("user32.dll")] public static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
     [DllImport("user32.dll")] public static extern bool TranslateMessage(ref MSG lpMsg);
     [DllImport("user32.dll")] public static extern IntPtr DispatchMessage(ref MSG lpMsg);

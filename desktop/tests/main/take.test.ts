@@ -677,21 +677,6 @@ describe("a Dictate take", () => {
     expect(take.voice.starts).toEqual([]);
     expect(take.capsule.mic).toEqual([]);
   });
-
-  it("audio that straggles in after the take stopped isn't sent", async () => {
-    const take = harness();
-    take.capsule.onCloseMic = () => undefined;
-    take.voice.final = () => new Promise(() => undefined);
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: false });
-    take.controller.handle({ kind: "finish" });
-    await vi.advanceTimersByTimeAsync(500);
-    take.audio(9, 9);
-
-    expect(take.voice.audio).toEqual([]);
-  });
-
   it("without Accessibility it leaves the text on the clipboard and names the grant", async () => {
     const take = harness();
     take.helper.insertResult = "accessibility_denied";

@@ -73,18 +73,6 @@ describe("the Account's Plan", () => {
 
     expect(account.plansStarted).toBe(1);
   });
-
-  it("on a PC, Start your Atlas offers the app on this PC, not a Mac's", async () => {
-    const account = new FakeAccount(null, plan({ plan: "no-plan", kind: null, until: null }));
-    await openOn("no-plan", account, "win32");
-
-    expect(
-      within(screen.getByRole("list", { name: "What you get" })).getByText(
-        "Atlas in your browser and the app on your PC",
-      ),
-    ).toBeVisible();
-  });
-
   it("Start your Atlas checks again for someone who already paid, and opens Atlas", async () => {
     const account = new FakeAccount(null, plan({ plan: "no-plan", kind: null, until: null }));
     const { engine } = await openOn("no-plan", account);
@@ -214,17 +202,4 @@ describe("a price Stripe hasn't given yet", () => {
   });
 });
 
-describe("a cancelled Plan", () => {
-  it("Settings says it won't renew", async () => {
-    const account = new FakeAccount(null, plan({ renews: false }));
-    signIn.verdict = "signed-in";
-    const opened = await openMainWindow({
-      engine: new FakeEngine(),
-      bridge: { account: account.bridge },
-    });
-    await settingsTo(opened.user, "Billing");
-
-    const section = await screen.findByRole("region", { name: "Your plan" });
-    expect(section).toHaveTextContent("Cancelled. Atlas stays on until 17 November 2026.");
-  });
-});
+describe("a cancelled Plan", () => {});

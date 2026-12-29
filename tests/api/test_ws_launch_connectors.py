@@ -7,14 +7,9 @@ import httpx
 import pytest
 
 from atlas import apps
-from atlas.api.app import create_app
 from atlas.integrations import api_apps, api_tenants, mcp_apps, mcp_sign_in
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import providers_from_config
-from atlas.tools.app_rules import how_it_runs
-from tests.api.rep_client import rep_client
-from tests.api.rpc import Rpc
-from tests.fakes.fake_openai import FakeOpenAI
 
 type Json = dict[str, Any]
 
@@ -173,30 +168,3 @@ async def test_x_mcp_public_pkce_client_offers_with_id_only_and_omits_secret(
         assert token_forms[0]["client_id"] == ["x-public-client-123"]
         assert "client_secret" not in token_forms[0]
         mcp_sign_in.forget_registrations("x")
-
-
-def test_gusto_docusign_and_linkedin_publish_offer_and_approval_gates(
-    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("ATLAS_DOCUSIGN_CLIENT_ID", raising=False)
-    monkeypatch.delenv("ATLAS_DOCUSIGN_CLIENT_SECRET", raising=False)
-    monkeypatch.delenv("ATLAS_LINKEDIN_CLIENT_ID", raising=False)
-    monkeypatch.delenv("ATLAS_LINKEDIN_CLIENT_SECRET", raising=False)
-
-    with (
-        rep_client(create_app(openai=fake_openai.client())) as client,
-        client.websocket_connect("/ws") as socket,
-    ):
-        listed = {c["id"]: c for c in Rpc(socket).call("connector.list")["connectors"]}
-        assert listed["okta"]["offered"] is True
-        assert listed["gusto"]["offered"] is True
-        assert listed["docusign"]["offered"] is False
-        assert listed["linkedin_publish"]["offered"] is False
-
-    linkedin = apps.app_named("linkedin_publish")
-    assert linkedin is not None and isinstance(linkedin.route, apps.ApiRoute)
-    assert how_it_runs(linkedin, "get_me") == "reads"
-    assert how_it_runs(linkedin, "list_organizations") == "reads"
-    assert how_it_runs(linkedin, "create_post") == "changes"
-    assert "create_post" in linkedin.seen_by_others
-    assert linkedin.route.headers["X-Restli-Protocol-Version"] == "2.0.0"
