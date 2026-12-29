@@ -15,7 +15,7 @@ user pressing Take over and Hand back, opening and closing the Screen pane, resi
 switching tabs, aiming `PageLens` and bumping `stream_gen`, streaming JPEG frames, starting and
 settling `CrispFrame` PNG captures, queuing and dispatching viewer input, and tearing down a coding
 job while `LocalTerminal.stop_task` fires (two tabs, `MaxGen = 3`, `MaxView = 2`, input queue and
-coding-job teardown enabled; 136,080 distinct states, ~4 seconds).
+coding-job teardown enabled; 131,880 distinct states, ~4 seconds).
 
 The properties, in the user's words:
 
@@ -25,6 +25,10 @@ The properties, in the user's words:
 - **InputOnlyWhileUserHoldsTask**: viewer clicks, keys, and tab commands reach Chrome only while
   the user holds control (`Control._holder == "rep"`) and any in-flight Atlas browser step has
   drained (`Control._active == 0`).
+- **PressNeverMeetsAScaledPage**: the user's press never reaches a page Chrome has scaled for a
+  crisp picture, where it would land away from where they pressed.
+- **LayoutOutlastsPicture**: a new layout is never set on a page while its crisp picture is under
+  way, because Chrome then puts back the layout from before the picture.
 - **AuthClearedBeforeTerminalReceipt**: a Codex coding job that failed because its login expired
   (`trouble == "not_signed_in"`) never writes a terminal receipt before its `auth.json` clear step
   has run.
@@ -101,11 +105,11 @@ and the state after each one.
 | `ViewerConnects`, `ViewerDisconnects` | `PageScreens.serve` joining `_PageScreen` and stopping `_PageScreen` when the last viewer leaves |
 | `ViewerResizes` | `_PageScreen.viewed` updating `_view` and clearing cached crisp frames |
 | `UserSwitchesTab` | `_PageScreen._do` (`TabAction`) or `_PageScreen._opened` updating `_user_tab` |
-| `LookAim` | `_PageScreen._look` calling `PageLens.aim`, stopping the old screencast, updating `tab`/`fit`, and incrementing `stream_gen` |
+| `LookAim` | `_PageScreen._look` calling `PageLens.aim`, stopping the old screencast, updating `tab`/`fit`, and incrementing `stream_gen`; a new layout for the same tab waits for `PageLens._picturing` |
 | `ScreencastFrame` | `_PageScreen._framed` receiving a JPEG frame for the current `(lens.tab, lens.stream_gen)` and bumping `_seq` |
 | `StartCrispCapture`, `FinishCrispCapture` | `_PageScreen._capture_settled` snapshotting `(lens.tab, lens.stream_gen)` and `_view`, awaiting `lens.capture_crisp()`, and dropping stale PNGs |
 | `ViewerSendsInput` | `PageScreens.serve` gating viewer input on `Control.may_input` before `_PageScreen.put` |
-| `WorkDispatchesInput` | `_PageScreen._work` re-checking `Control.may_input` before `_PageScreen._do` |
+| `WorkDispatchesInput` | `_PageScreen._work` waiting for `PageLens.picture_taken`, then re-checking `Control.may_input` before `_PageScreen._do` |
 | `StartCodingJob`, `JobEntersTeardown` | `OwnAgentJobs._started` and `OwnAgentJobs._looked` / `OwnAgentJobs.cancel` entering `_ended` |
 | `StartAuthClear`, `SkipAuthClear`, `FinishAuthClear` | `OwnAgentJobs._ended` awaiting `LocalTerminal.run("rm -f ...auth.json", ...)` for Codex `not_signed_in` |
 | `WriteTerminalReceipt` | `OwnAgentJobs._ended` awaiting `self._receipts.end(...)` |
@@ -137,7 +141,8 @@ and follow it.
 
 - Multiple simultaneous viewers and `_kept` / `resume_after` reconnect handoffs (tested in Python).
 - `DownloadRequest` bypass (intentional read-only download of already-completed files while Atlas
-  holds control), JS dialogs, file choosers, media playback controls, and clipboard/paste JS.
+  holds control), JS dialogs (one that opens during a picture ends the wait for it), file choosers,
+  media playback controls, and clipboard/paste JS.
 - Multiple tasks sharing `Browsers` display capacity, freezing/thawing, and `show`/`hide` native
   window reopening.
 - Non-Codex coding-job retry loops (`_starts_again`) and transcript scrubbing (`scrub_file`).

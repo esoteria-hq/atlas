@@ -26,8 +26,8 @@
     "code": "_PageScreen._work dispatching queued input without re-checking Control.may_input: input queued just before Hand back is delivered to Atlas's page",
     "edits": [
       [
-        "    /\\ IF MayInput\n       THEN inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)\n       ELSE UNCHANGED inputWhileNotHeld",
-        "    /\\ inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)"
+        "    /\\ IF MayInput\n       THEN /\\ inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)\n            /\\ pressWhilePictured' = (pressWhilePictured \\/ BeingPictured)\n       ELSE UNCHANGED <<inputWhileNotHeld, pressWhilePictured>>",
+        "    /\\ inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)\n    /\\ UNCHANGED pressWhilePictured"
       ]
     ],
     "fails": "InputOnlyWhileUserHoldsTask"
@@ -41,11 +41,33 @@
         "ViewerSendsInput ==\n    /\\ WithInput\n    /\\ viewerConnected\n    /\\ ~inputQueued\n    /\\ holder = \"user\""
       ],
       [
-        "    /\\ IF MayInput\n       THEN inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)",
-        "    /\\ IF holder = \"user\"\n       THEN inputWhileNotHeld' = (inputWhileNotHeld \\/ ~MayInput)"
+        "    /\\ IF MayInput\n       THEN /\\ inputWhileNotHeld' =",
+        "    /\\ IF holder = \"user\"\n       THEN /\\ inputWhileNotHeld' ="
       ]
     ],
     "fails": "InputOnlyWhileUserHoldsTask"
+  },
+  {
+    "name": "a press reaches the page while Chrome has it scaled for a crisp picture",
+    "code": "_PageScreen._work and PageLens.point without PageLens.picture_taken: the press lands 1.5 times as far from the page's corner on a screen of 1.5 pixels a point",
+    "edits": [
+      [
+        "    /\\ inputQueued\n    /\\ ~BeingPictured\n",
+        "    /\\ inputQueued\n"
+      ]
+    ],
+    "fails": "PressNeverMeetsAScaledPage"
+  },
+  {
+    "name": "a new layout is set while a crisp picture is under way",
+    "code": "PageLens.aim applying Emulation.setDeviceMetricsOverride without holding PageLens._picturing: Chrome puts back the layout from before the picture, so the new one is lost",
+    "edits": [
+      [
+        "    /\\ ~(lensTab = DesiredTab /\\ BeingPictured)\n",
+        ""
+      ]
+    ],
+    "fails": "LayoutOutlastsPicture"
   },
   {
     "name": "terminal receipt is written before expired Codex auth.json is cleared",
