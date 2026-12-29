@@ -3,12 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ApprovalStatus, ExecutionListResult } from "../../../contract/generated";
 import { setAside } from "../../../shared/card-outcome";
+import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { EXECUTIONS, isUrgentAlert } from "../../api/executions";
 import type { Need } from "../../api/needs";
 import { aboutWords } from "../../components/card-frame";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { attempt } from "../../lib/attempt";
 import { useApprovals } from "../../store/approvals";
 import { hasOwnEdits } from "../../store/group-press";
 import { $heard, finishOffScreen, press } from "../../store/voice";
@@ -132,9 +134,26 @@ export function RowQuickActions({ need, asked }: { need: Need; asked: AskedRow }
   }
 
   if (work?.stuck?.fix === "try_again") {
-    const retry = () => {
+    const retry = async () => {
       if (busy) return;
       setBusy(true);
+      const went = await attempt(
+        engine.once("task.continue", { task_id: work.task.id }).then(answerOf),
+      );
+      setBusy(false);
+      if (!went.ok) {
+        toast(
+          went.error instanceof Error && went.error.message
+            ? went.error.message
+            : "Atlas couldn't carry the work on.",
+        );
+        return;
+      }
+      if (!went.value.accepted) {
+        toast("It changed in the meantime. Look again.");
+        void queries.invalidateQueries({ queryKey: EXECUTIONS });
+        return;
+      }
       queries.setQueryData<ExecutionListResult>(EXECUTIONS, (prev) =>
         prev
           ? {
@@ -145,13 +164,7 @@ export function RowQuickActions({ need, asked }: { need: Need; asked: AskedRow }
             }
           : prev,
       );
-      void engine
-        .once("task.continue", { task_id: work.task.id })
-        .catch(() => undefined)
-        .finally(() => {
-          void queries.invalidateQueries({ queryKey: EXECUTIONS });
-          setBusy(false);
-        });
+      void queries.invalidateQueries({ queryKey: EXECUTIONS });
     };
     return (
       <>
@@ -169,7 +182,7 @@ export function RowQuickActions({ need, asked }: { need: Need; asked: AskedRow }
           variant="primary"
           tabIndex={-1}
           disabled={busy || attention.busy}
-          onClick={retry}
+          onClick={() => void retry()}
         >
           Try again
         </Button>

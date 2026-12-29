@@ -19,6 +19,7 @@ from atlas.integrations.cloud_computer_answers import (
     Unreachable,
     action_answer,
     answered,
+    asleep,
     response_object,
     stop_answered,
 )
@@ -56,6 +57,7 @@ from atlas.integrations.cloud_computer_http import (
     UNWOKEN_TIMEOUT,
     http_client,
     send_request,
+    without_unknown_fields,
 )
 from atlas.integrations.cloud_computer_parked import SEND_TIMEOUT, ParkedPages
 from atlas.integrations.cloud_computer_password_managers import PasswordManagers
@@ -512,17 +514,22 @@ class CloudComputer:
             raise Asleep(pending)
         wakes = self._wakes
         try:
-            return await asyncio.wait_for(
+            response = await asyncio.wait_for(
                 self._http.post(path, json=body, timeout=waits_for), timeout=waits_for.read
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
             if self.wake_recovery.enabled:
-                if self._wakes == wakes:
-                    self._known_asleep = True
+                self._mark_asleep(wakes)
                 raise Asleep(pending) from error
             raise Unreachable(pending) from error
         except (httpx.HTTPError, TimeoutError) as error:
             raise CloudComputerError(pending) from error
+        if asleep(response):
+            if self.wake_recovery.enabled:
+                self._mark_asleep(wakes)
+                raise Asleep(pending)
+            raise Unreachable(pending)
+        return response
 
     def _woken(self) -> None:
         self._wakes += 1
@@ -559,9 +566,11 @@ class CloudComputer:
     async def command_status_if_awake(self, command_id: str, asker: Asker) -> dict[str, Any]:
         """`command_status`, read only while the cloud computer is awake: it never wakes the
         machine or waits for it (CloudComputerError while it sleeps), so following commands keeps
-        no machine up."""
-        response = await self.wake_recovery.read_awake(
-            "/terminal/status", {"command_id": command_id, **asker.identity_fields()}
+        no machine up. One still running answers without its output."""
+        response = await without_unknown_fields(
+            self._http,
+            {"command_id": command_id, **asker.identity_fields(), "include_output": False},
+            lambda body: self.wake_recovery.read_awake("/terminal/status", body),
         )
         return action_answer("/terminal/status", response, response_object(response))
 

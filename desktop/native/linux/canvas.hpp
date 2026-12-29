@@ -40,6 +40,17 @@ struct CanvasTransform {
            cy < static_cast<double>(drawn_height);
   }
 
+  bool resolve_element_point(bool has_frame, const Rect& frame, double& cx, double& cy) const {
+    if (has_frame) {
+      cx = static_cast<double>(frame.x) + static_cast<double>(frame.width) / 2.0;
+      cy = static_cast<double>(frame.y) + static_cast<double>(frame.height) / 2.0;
+    } else {
+      cx = static_cast<double>(drawn_width) / 2.0;
+      cy = static_cast<double>(drawn_height) / 2.0;
+    }
+    return is_inside_drawn(cx, cy);
+  }
+
   void canvas_to_window_local(double cx, double cy, int& wx, int& wy) const {
     wx = static_cast<int>(std::floor(cx / scale));
     wy = static_cast<int>(std::floor(cy / scale));

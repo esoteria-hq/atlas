@@ -172,7 +172,7 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     assert all(tool["type"] == "function" for tool in codex.thread["dynamicTools"])
     assert _switched_off(codex.argv) >= {"shell_tool", "unified_exec", "code_mode_host", "apps"}
     assert _switched_off(codex.argv) == set(codex_program.SWITCHED_OFF)
-    assert 'web_search="disabled"' in codex.argv
+    assert 'web_search="live"' in codex.argv
     assert "notify=[]" in codex.argv
     assert 'developer_instructions=""' in codex.argv
     assert 'personality="none"' in codex.argv
@@ -188,7 +188,7 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     [model] = codex.models["models"]
     assert model["slug"] == codex_program.MODEL
     assert (model["shell_type"], model["experimental_supported_tools"]) == ("disabled", [])
-    assert model.get("tool_mode") is None and model["supports_search_tool"] is False
+    assert model.get("tool_mode") is None and model["supports_search_tool"] is True
 
 
 def test_a_tool_that_isnt_atlass_is_refused_and_never_runs(rpc: Rpc, fake_codex: FakeCodex) -> None:

@@ -621,3 +621,56 @@ async def test_external_turn_skips_fusion_advisor_when_no_diff_or_off_or_unavail
         assert "Updated app.py." in final3.text
         assert "currently unavailable" not in final3.text
         await agent.aclose()
+
+
+async def test_remote_pi_mid_turn_steering_marks_aborted_partial_segment_interrupted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "remote-pi-repo"
+    _init_git_repo(repo)
+    pi_log = tmp_path / "remote_pi_steer.jsonl"
+    cli = _write_mock_cli(tmp_path / "mock-r-pi", _steerable_pi_script(pi_log))
+    _patch_binary(monkeypatch, "pi", cli)
+    dispatcher = NodeDispatcher(root=tmp_path)
+
+    with closing(connect()) as conn:
+        devices = Devices(conn, clock=lambda: NOW)
+        devices.attach(
+            "ssh-node-pi",
+            name="Remote Pi Box",
+            platform="linux",
+            connectors=("mac_commands",),
+            line=_DirectNodeLine(dispatcher),
+            kind="node",
+        )
+        _setup_session(
+            conn,
+            "s-r-pi-steer",
+            repo,
+            harness="pi",
+            approval_mode="auto",
+            device_id="ssh-node-pi",
+        )
+        agent = Agent(
+            conn,
+            None,
+            language_model=_model_config(),
+            profile="test",
+            clock=lambda: NOW,
+            devices=devices,
+        )
+
+        seen = await _run_and_steer(
+            agent, "s-r-pi-steer", "Check app", "Checking...", "Actually check tests"
+        )
+        assert next(e for e in seen if isinstance(e, MessageComplete)).status == "complete"
+        history = [m for m in display_history(conn, "s-r-pi-steer") if m.role == "assistant"]
+        await agent.aclose()
+        await dispatcher.close_all()
+
+    aborted = next(m for m in history if "Checking..." in m.content)
+    completed = next(m for m in history if "Checked tests." in m.content)
+    assert aborted.display_metadata is not None and aborted.display_metadata.interrupted is True
+    assert (
+        completed.display_metadata is not None and completed.display_metadata.interrupted is False
+    )

@@ -8,7 +8,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import re
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -51,8 +53,31 @@ FIRST_CHARACTERS = 280
 LATER_CHARACTERS = 1_500
 MOST_SEGMENTS = 5
 
+
+@dataclass
+class _InFlight:
+    lock: asyncio.Lock
+    waiters: int = 0
+
+
 _WORD = re.compile(r"\S+\s*")
-_making: dict[tuple[str, str, int, str], asyncio.Lock] = {}
+_making: dict[tuple[str, str, int, str], _InFlight] = {}
+
+
+@asynccontextmanager
+async def _making_lock(key: tuple[str, str, int, str]) -> AsyncGenerator[None]:
+    entry = _making.get(key)
+    if entry is None:
+        entry = _InFlight(asyncio.Lock())
+        _making[key] = entry
+    entry.waiters += 1
+    try:
+        async with entry.lock:
+            yield
+    finally:
+        entry.waiters -= 1
+        if entry.waiters == 0:
+            _making.pop(key, None)
 
 
 def segments(text: str) -> tuple[list[str], bool]:
@@ -101,7 +126,7 @@ async def memo_audio(
     choice = config_voice.tts_choice()
     cache_key = cache_voice_key(choice)
     key = (params.session_id, params.tool_call_id, params.segment, cache_key)
-    async with _making.setdefault(key, asyncio.Lock()):
+    async with _making_lock(key):
         audio = voice_memo_audio.kept(database, *key)
         if audio is None:
             audio, media_type = await _speak(
@@ -114,7 +139,6 @@ async def memo_audio(
             voice_memo_audio.keep(database, *key, audio, now=connection.now())
         else:
             media_type = media_type_of(audio)
-    _making.pop(key, None)
     return VoiceMemoAudioResult(data=base64.b64encode(audio).decode(), media_type=media_type)
 
 

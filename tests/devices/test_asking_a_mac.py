@@ -343,3 +343,39 @@ async def test_a_press_holds_the_very_line_it_was_made_on() -> None:
         _bind(devices, "again", "work", told)
         assert devices.compose_device("at-work") is None and devices.compose_device("again")
         assert told[1:] == [("at-work", PRESS_REPLACED)]
+
+
+@pytest.mark.parametrize(
+    ("next_device", "next_signed_in", "expected_why"),
+    [
+        (None, None, PRESS_REPLACED),
+        ("missing", None, LINE_CHANGED),
+        ("linux-box", None, LINE_CHANGED),
+        ("work", None, LINE_CHANGED),
+        ("home", "other-account", LINE_CHANGED),
+    ],
+)
+async def test_rebinding_same_task_when_guard_rejects_notifies_previous_press_window(
+    next_device: str | None, next_signed_in: str | None, expected_why: str
+) -> None:
+    told: list[tuple[str, str]] = []
+    other_told: list[tuple[str, str]] = []
+    with closing(connect()) as database:
+        devices = Devices(database)
+        _two_macs(devices, _Line(), _Line())
+        devices.attach("linux-box", name="Linux", platform="linux", connectors=[], line=_Line())
+        _bind(devices, "resumed", "home", told)
+        _bind(devices, "at-work", "work", other_told)
+
+        devices.bind_press(
+            "resumed",
+            device_id=next_device,
+            signed_in_as=next_signed_in,
+            blocked_apps=("vault",),
+            window=PressWindow(None, lambda g, _t, w: told.append((g, w))),
+        )
+
+        assert devices.compose_device("resumed") is None
+        assert told == [("resumed", expected_why)]
+        assert devices.compose_device("at-work") is not None
+        assert other_told == []

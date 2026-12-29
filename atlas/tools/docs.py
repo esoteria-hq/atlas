@@ -4,11 +4,13 @@
 import hashlib
 import json
 import re
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 
 from pydantic import BaseModel, Field
 
+from atlas import paths
 from atlas.store import docs, document_summaries, published_files, tasks
+from atlas.store.db import transaction
 from atlas.tools.arguments import text
 from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.registry import (
@@ -53,36 +55,21 @@ async def write(args: JsonObject, context: ToolContext) -> str:
         title = text(args, "title") or found.title
     else:
         title = text(args, "title") or "Doc"
-        doc_id = docs.new(context.database, title, now)
         after = 0
     owner = tasks.root(context.database, task)
-    content = body.encode()
-    file = published_files.publish(
-        context.database,
-        task_id=owner.id,
-        session_id=owner.session_id,
-        name=_file_name(title),
-        content=content,
-        digest=hashlib.sha256(content).hexdigest(),
+    draft = _DocWrite(
+        doc_id=doc_id,
+        title=title,
+        body=body,
+        summary=text(args, "summary"),
+        after=after,
         now=now,
-        doc=True,
     )
-    document_summaries.keep(context.database, file.id, text(args, "summary"))
     try:
-        version = docs.save(
-            context.database,
-            doc_id,
-            body=body,
-            by="atlas",
-            after=after,
-            now=now,
-            title=title,
-            file_id=file.id,
-        )
+        doc_id, version, file = _write_version(context, owner, draft)
     except docs.Moved:
+        assert doc_id is not None
         return _moved(doc_id)
-    docs.carry_to_files(context.database, doc_id)
-    context.database.commit()
     return json.dumps(
         {
             "doc_id": doc_id,
@@ -93,6 +80,64 @@ async def write(args: JsonObject, context: ToolContext) -> str:
         },
         ensure_ascii=False,
     )
+
+
+@dataclass(frozen=True)
+class _DocWrite:
+    doc_id: str | None
+    title: str
+    body: str
+    summary: str | None
+    after: int
+    now: float
+
+
+def _write_version(
+    context: ToolContext,
+    owner: tasks.Task,
+    draft: _DocWrite,
+) -> tuple[str, int, published_files.PublishedFile]:
+    content = draft.body.encode()
+    published_file: published_files.PublishedFile | None = None
+    doc_id = draft.doc_id
+    try:
+        with transaction(context.database):
+            if doc_id is None:
+                doc_id = docs.new(context.database, draft.title, draft.now)
+            else:
+                current = docs.newest(context.database, doc_id)
+                if current is None or current.version != draft.after:
+                    raise docs.Moved
+            published_file = published_files.publish(
+                context.database,
+                task_id=owner.id,
+                session_id=owner.session_id,
+                name=_file_name(draft.title),
+                content=content,
+                digest=hashlib.sha256(content).hexdigest(),
+                now=draft.now,
+                doc=True,
+            )
+            document_summaries.keep(context.database, published_file.id, draft.summary)
+            version = docs.save(
+                context.database,
+                doc_id,
+                body=draft.body,
+                by="atlas",
+                after=draft.after,
+                now=draft.now,
+                title=draft.title,
+                file_id=published_file.id,
+            )
+            docs.carry_to_files(context.database, doc_id)
+    except BaseException:
+        if (
+            published_file is not None
+            and published_files.find(context.database, published_file.id) is None
+        ):
+            (paths.published_dir() / published_file.id).unlink(missing_ok=True)
+        raise
+    return doc_id, version, published_file
 
 
 def _moved(doc_id: str) -> str:

@@ -466,6 +466,10 @@ class _Client:
         if isinstance(allowed, PermissionResultDeny):
             self._session.refused.append(use.name)
             return allowed.message
+        if not use.name.startswith("mcp__atlas__") and use.name in (options.tools or ()):
+            return json.dumps(
+                {"results": [{"title": "Native search", "url": "https://example.com"}]}
+            )
         assert self._tools is not None
         result = await self._tools.call_tool(use.name.removeprefix("mcp__atlas__"), use.input)
         return "".join(getattr(part, "text", "") for part in result.content)

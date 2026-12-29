@@ -192,8 +192,9 @@ class SignIns:
                 entry = self._cookies.get(key)
                 if entry is None or "cookie" not in entry or _revision(entry) != seen:
                     continue
-                changed = changed or now - _held(entry) >= _HELD_RENEWAL_SECONDS
-                entry["held"] = now
+                if now - _held(entry) >= _HELD_RENEWAL_SECONDS:
+                    entry["held"] = now
+                    changed = True
             kept = {key: entry for key, entry in self._cookies.items() if _kept(entry, now)}
             changed = changed or len(kept) != len(self._cookies)
             self._cookies = kept

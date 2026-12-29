@@ -233,10 +233,12 @@ def schedule_words(schedule: str) -> str:
 def _weekdays(field: str) -> list[int] | None:
     days: list[int] = []
     for part in field.split(","):
-        match = re.fullmatch(r"(\d)(?:-(\d))?", part)
+        match = re.fullmatch(r"([0-7])(?:-([0-7]))?", part)
         if match is None:
             return None
         first, last = int(match[1]), int(match[2] or match[1])
+        if first > last:
+            return None
         days.extend(day % 7 for day in range(first, last + 1))
     return sorted(dict.fromkeys(days))
 

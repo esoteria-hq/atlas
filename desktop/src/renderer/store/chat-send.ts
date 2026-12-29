@@ -567,7 +567,7 @@ async function submit(
   const about: About = { onScreen, selection, reviewComments };
   const dropDeleted = () => {
     queue.removeByLocalId(message.id);
-    if (fromQueue) transcript.removeEmptyStreamingReply();
+    if (current()) transcript.removeEmptyStreamingReply();
     giveBack?.();
     return "done" as const;
   };
@@ -597,6 +597,7 @@ async function submit(
       const resolved = await resolveSessionAndFiles(context, message, rawFiles, current);
       current = resolved.current;
       targetSessionId = resolved.sessionId;
+      if (deletedIds.has(message.id)) return dropDeleted();
       const stateNow = transcript.$chat.get();
       const sent = promptParams(resolved.sessionId, message, resolved.files, {
         ...(replacement ? { replacement } : {}),
@@ -632,6 +633,7 @@ async function submit(
       return "done";
     } catch (error) {
       lastError = error;
+      if (deletedIds.has(message.id)) return dropDeleted();
       if (error instanceof StoppedOpening) {
         transcript.endReply("interrupted", null);
         return "failed";
@@ -649,7 +651,7 @@ async function submit(
   }
 
   queue.removeByLocalId(message.id);
-  if (deletedIds.has(message.id)) return "done";
+  if (deletedIds.has(message.id)) return dropDeleted();
   if (!current()) {
     if (!fromQueue) toast(`${failedWith(lastError)} It was “${clipped(message.text)}”.`);
     return "switched";

@@ -10,8 +10,9 @@ import re
 import sqlite3
 from collections import defaultdict
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, cast, get_args
 
 from atlas import config, paths
@@ -679,10 +680,10 @@ def _owed(owed: Mapping[str, Any], top: Mapping[str, Any], today: date) -> PageO
 
 
 def _lapsed(top: Mapping[str, Any], due: str | None, today: date) -> bool:
-    """A step has lapsed after `_LAPSED_DAYS` with nothing between them, unless its due date is
-    still ahead: no longer pushed as next, only picking the thread back up."""
-    quiet = _days_quiet(top, today)
-    ahead = due is not None and date.fromisoformat(due) >= today
+    """Lapsed after `_LAPSED_DAYS` quiet unless its due date is still ahead."""
+    quiet, ahead = _days_quiet(top, today), False
+    with suppress(ValueError):
+        ahead = due is not None and datetime.fromisoformat(due).date() >= today
     return quiet is not None and quiet >= _LAPSED_DAYS and not ahead
 
 
