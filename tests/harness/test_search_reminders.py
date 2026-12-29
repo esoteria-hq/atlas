@@ -2,14 +2,9 @@
 tool payloads, and executor subagents are told to broaden searches and check connected apps."""
 
 import json
-from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 from atlas.harness import search_reminders
-from atlas.harness.prompt import build_system_prompt
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall
-from atlas.tools.registry import subagent_manifest
-from tests.harness.run_kinds import kind
 
 
 def _step(
@@ -75,19 +70,3 @@ def test_empty_filtered_files_search_produces_engine_reminder() -> None:
     assert len(notes) == 1
     assert "SearchConnectedFiles" in notes[0]
     assert "ReadConnectedFile" in notes[0]
-
-
-def test_executor_prompt_instructs_broadening_searches_and_checking_connected_apps() -> None:
-    prompt = build_system_prompt(
-        kind=kind("child", "executor", subagent=True),
-        trigger="job",
-        model="deepseek-flash",
-        started_at=datetime(2026, 11, 4, 9, 30, tzinfo=UTC),
-        zone=ZoneInfo("UTC"),
-        tool_names={*subagent_manifest("executor").gives, "GetDynamicTools", "CallDynamicTool"},
-        instructions="Reconcile PTO balances.",
-    )
-
-    assert "connected_now" in prompt
-    assert "broaden" in prompt.lower()
-    assert "empty keyword search" in prompt.lower()

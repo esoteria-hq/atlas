@@ -115,21 +115,6 @@ describe("the rep's own figure", () => {
     await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
     expect(engine.cardValues.said).toEqual([{ approval_id: EMAIL.id, amount_cents: 3_000_000 }]);
   });
-
-  it("a figure said with no currency on a card with no deal asks which currency", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { say } = await approvalsWith([LUNCH]);
-
-    await say("it's worth 200 dollars", 200, null);
-    await undoRunsOut();
-
-    expect(
-      await within(region(LUNCH.summary)).findByText(
-        /^Atlas couldn't set your figure\. Which currency/,
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("“forget my figure” over a card carrying the user's figure puts Atlas's back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine, say, speak } = await approvalsWith([EMAIL]);

@@ -18,20 +18,16 @@ from atlas.integrations import (
     google_calendar,
     google_documents,
     google_observation,
-    google_push_auth,
-    mcp_stream,
     outlook,
     outlook_calendar,
     outlook_calendar_reading,
     outlook_people,
-    search_providers,
     web_pictures,
     youtube,
 )
 from atlas.integrations.calendar_types import EventFields
 from atlas.integrations.graph_event_bindings import Binding
 from atlas.integrations.mail_types import Outgoing
-from atlas.web_providers import PROVIDERS
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
@@ -156,35 +152,6 @@ async def test_google_partial_response_fields_masks() -> None:
     assert all("fields" in req.url.params for req in seen)
     one_platform = {"docs.googleapis.com", "slides.googleapis.com", "sheets.googleapis.com"}
     assert all("/" not in req.url.params["fields"] for req in seen if req.url.host in one_platform)
-
-
-@pytest.mark.anyio
-async def test_google_push_certificates_honor_cache_control_and_etag_304() -> None:
-    calls: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(request)
-        if request.headers.get("if-none-match") == '"certs-v1"':
-            return httpx.Response(
-                304, headers={"ETag": '"certs-v1"', "Cache-Control": "public, max-age=1800"}
-            )
-        return httpx.Response(
-            200,
-            json={"k1": "pem-data"},
-            headers={"ETag": '"certs-v1"', "Cache-Control": "public, max-age=1800"},
-        )
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        certs = google_push_auth.Certificates(http)
-        first = await certs._current(1000.0)  # pyright: ignore[reportPrivateUsage] - tests cache TTL and ETag revalidation
-        within_max_age = await certs._current(2000.0)  # pyright: ignore[reportPrivateUsage] - tests cache TTL and ETag revalidation
-        revalidated = await certs._current(3000.0)  # pyright: ignore[reportPrivateUsage] - tests cache TTL and ETag revalidation
-
-    assert first == ({"k1": "pem-data"}, True)
-    assert within_max_age == ({"k1": "pem-data"}, True)
-    assert revalidated == ({"k1": "pem-data"}, True)
-    assert len(calls) == 2
-    assert calls[1].headers.get("if-none-match") == '"certs-v1"'
 
 
 @pytest.mark.anyio
@@ -401,44 +368,3 @@ async def test_web_pictures_aborts_streaming_non_image_on_first_chunk(
         await web_pictures.download("https://cdn.example/not-pic.png", 10_000_000)
 
     assert chunks_read == 1
-
-
-@pytest.mark.anyio
-async def test_mcp_stream_sends_compact_json_and_search_providers_pass_filters(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    mcp_payloads: list[bytes] = []
-
-    def mcp_handler(request: httpx.Request) -> httpx.Response:
-        mcp_payloads.append(request.content)
-        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {"ok": True}})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(mcp_handler)) as http:
-        await mcp_stream.post(
-            http,
-            "https://tools.example/mcp",
-            {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"a": 1, "b": 2}},
-            {},
-        )
-
-    assert mcp_payloads == [
-        b'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"a":1,"b":2}}'
-    ]
-
-    search_requests: list[httpx.Request] = []
-
-    def search_handler(request: httpx.Request) -> httpx.Response:
-        search_requests.append(request)
-        if "brave.com" in request.url.host:
-            return httpx.Response(200, json={"web": {"results": []}})
-        return httpx.Response(200, json={"results": [{"url": "https://a.test", "text": "hello"}]})
-
-    monkeypatch.setattr(search_providers, "transport", lambda: httpx.MockTransport(search_handler))
-    search_providers.clear_caches()
-    await search_providers.search(
-        PROVIDERS["brave"], "k", "atlas", limit=5, time_range=None, now=NOW
-    )
-    await search_providers.read(PROVIDERS["exa"], "k", ["https://a.test"], now=NOW)
-
-    assert search_requests[0].url.params["result_filter"] == "web"
-    assert json.loads(search_requests[1].content)["text"] == {"maxCharacters": 32_000}

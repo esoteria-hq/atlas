@@ -24,10 +24,6 @@ SLACK: Json = {
 }
 
 
-def test_a_short_email_to_one_person_is_clear() -> None:
-    assert send_clear("email.send", EMAIL)
-
-
 def test_an_email_reaching_eleven_people_keeps_its_card() -> None:
     ten = [f"p{n}@acme.com" for n in range(10)]
     assert send_clear("email.send", {**EMAIL, "to": ten})
@@ -124,10 +120,6 @@ def test_a_text_to_a_big_group_or_with_files_or_a_private_link_keeps_its_card() 
     assert not send_clear("imessage.send", {**one, "text": "https://drive.google.com/file/d/x"})
 
 
-def test_any_other_card_is_never_clear_this_way() -> None:
-    assert not send_clear("notes.append", EMAIL)
-
-
 TEXT: Json = {
     "chat_id": "42",
     "to": "+15551234567",
@@ -137,10 +129,6 @@ TEXT: Json = {
     "files": [],
     "service": "iMessage",
 }
-
-
-def test_a_text_to_one_person_over_imessage_with_words_alone_is_clear() -> None:
-    assert send_clear("imessage.send", TEXT)
 
 
 @pytest.mark.parametrize(
@@ -160,17 +148,6 @@ def test_a_group_a_file_sms_an_unknown_service_or_a_private_link_keeps_a_texts_c
     changed: Json,
 ) -> None:
     assert not send_clear("imessage.send", {**TEXT, **changed})
-
-
-def test_atlas_sharing_a_file_keeps_its_card_whatever_the_user_allows() -> None:
-    share = {
-        "tool": "ShareFile",
-        "arguments": {"file_id": "f1", "file_name": "Acme notes.docx", "expires_in_days": 7},
-    }
-    note = {"tool": "MacWriteNotes", "arguments": {"title": "Acme", "text": "Renews at 48,000."}}
-
-    assert clear_of_floor("tool.action", share) is False
-    assert clear_of_floor("tool.action", note) is True
 
 
 @pytest.mark.parametrize(

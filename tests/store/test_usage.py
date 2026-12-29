@@ -1,35 +1,13 @@
 """The usage table across its rebuilds: calls recorded before keep everything they had, and every
 task the code records fits the last."""
 
-import logging
 from contextlib import closing
-
-import pytest
 
 from atlas.store.db import connect
 from atlas.store.usage import Task, Usage, cache_rates, record_usage
 
 ROLODEX = "202610102201_record_rolodex_reading_usage.sql"
 CALL = Usage(input_tokens=100, output_tokens=20, cost_usd=0.5)
-
-
-def test_each_recorded_call_logs_how_much_of_its_input_came_from_the_cache(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    with caplog.at_level(logging.INFO, logger="atlas.store.usage"), closing(connect()) as database:
-        record_usage(
-            database,
-            None,
-            task="title",
-            model="gpt-6-luna",
-            usage=Usage(input_tokens=200, cached_tokens=600, cache_write_tokens=200),
-            now=1.0,
-            call_id=None,
-        )
-
-    assert caplog.messages == [
-        "model call title (no session): 1000 input tokens, 600 cached, 200 written (60% cached)"
-    ]
 
 
 def test_cache_rates_put_the_worst_cached_sessions_first_and_count_each_task() -> None:

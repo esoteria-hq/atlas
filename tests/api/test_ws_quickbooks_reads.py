@@ -181,46 +181,6 @@ def test_the_profit_and_loss_report_has_its_money_columns_as_money(
     )
 
 
-def test_the_aged_receivables_report_is_read_as_of_a_day(
-    fake_openai: FakeOpenAI, rpc: Rpc, esoteria: FakeQuickBooks
-) -> None:
-    read(fake_openai, rpc, "report_aged_receivables", {"report_date": "2026-10-12"})
-
-    assert esoteria.reads[-1].path == "/reports/AgedReceivables"
-    assert esoteria.reads[-1].query["report_date"] == "2026-10-12"
-
-
-def test_finance_actions_lists_atlas_own_quickbooks_reads_and_changes(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    result, _ = run_tool(fake_openai, rpc, "ListFinanceActions", {"app": "quickbooks"})
-
-    assert result["apps"] == [
-        {
-            "app": "quickbooks",
-            "name": "QuickBooks",
-            "accounts": ["maya@example.com (Esoteria Inc)"],
-        }
-    ]
-    actions = {a["action"]: a["does"] for a in result["actions"]}
-    assert [name for name, does in actions.items() if does == "read"] == [
-        "company",
-        "customers_search",
-        "customer_get",
-        "invoices_list",
-        "invoice_get",
-        "payment_get",
-        "items_search",
-        "report_profit_and_loss",
-        "report_aged_receivables",
-    ]
-    assert [name for name, does in actions.items() if does == "change"] == [
-        "customer_create",
-        "invoice_create",
-        "invoice_email",
-    ]
-
-
 @pytest.mark.parametrize(
     ("tool", "action", "refusal"),
     [

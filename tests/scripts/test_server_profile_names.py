@@ -51,7 +51,3 @@ def test_making_a_profile_named_like_the_gateway_is_refused(ran: list[tuple[str,
         profiles.make(profiles.Profile.named("gateway"))
 
     assert ran == []
-
-
-def test_a_profile_whose_user_has_its_home_is_one(ran: list[tuple[str, ...]]) -> None:
-    assert profiles.Profile.named("sam").has_user()

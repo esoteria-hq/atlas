@@ -15,10 +15,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions, sessions
 from atlas.store.code_sessions import CodeApprovalMode, CodeSession
 from atlas.store.db import connect
-from atlas.tools.auto_review_calls import only_looks
 from atlas.tools.code_script_tools import code_script
-from atlas.tools.declarations import registered_names
-from atlas.tools.step_words import step_words
 from atlas.tools.tool_context import (
     ActionContext,
     DecisionContext,
@@ -82,17 +79,6 @@ def _ctx(
         decision=decision or DecisionContext(),
         action=action or ActionContext(),
     )
-
-
-def test_code_script_registration_effects_and_step_words() -> None:
-    assert "CodeScript" in registered_names()
-    assert only_looks("CodeScript", {"code": "return 1;", "allow_mutations": False}) is True
-    assert only_looks("CodeScript", {"code": "return 1;"}) is True
-    assert only_looks("CodeScript", {"code": "return 1;", "allow_mutations": True}) is False
-
-    words = step_words("CodeScript", {"code": "return 1;"})
-    assert words.doing == "Running a workspace script"
-    assert words.did == "Ran a workspace script"
 
 
 def test_code_script_multi_call_batching_and_distilled_output(

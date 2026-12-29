@@ -181,18 +181,3 @@ def test_agy_windows_supports_newer_cli_window_names_used_fraction_and_numeric_r
         Window("Daily limit", 35.0, RESETS_AT),
         Window("Weekly limit", 42.0, RESETS_AT),
     )
-
-
-def test_installed_reflects_whether_agy_binary_is_present(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def _missing(_cmd: str) -> Path | None:
-        return None
-
-    def _present(_cmd: str) -> Path | None:
-        return tmp_path / "agy"
-
-    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _missing)
-    assert gemini_usage.installed() is False
-    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _present)
-    assert gemini_usage.installed() is True

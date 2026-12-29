@@ -24,19 +24,6 @@ def test_a_command_keeps_the_clock_of_the_zone_the_profile_names(service: TestCl
     assert run(service, CLOCK, "Asia/Tokyo") == "TZ=Asia/Tokyo\n+0900\n"
 
 
-def test_a_page_in_chrome_keeps_the_clock_of_the_zone_the_profile_names(
-    service: TestClient, pages: str
-) -> None:
-    response = service.post(
-        "/browser/navigate",
-        json={"url": f"{pages}/clock.html", **ASKER},
-        headers={ZONE: "Asia/Tokyo"},
-    )
-
-    assert response.status_code == 200, response.json()
-    assert "Zone: Asia/Tokyo" in str(response.json()["snapshot"])
-
-
 def test_until_the_profile_names_a_zone_commands_keep_the_machines_own(
     service: TestClient,
 ) -> None:

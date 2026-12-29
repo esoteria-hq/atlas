@@ -18,6 +18,8 @@ from dataclasses import dataclass
 logger = logging.getLogger(__name__)
 
 _CACHE_SECONDS = 2.0
+WAKE_SETTLE_SECONDS = 30.0
+SLEEP_JUMP_SECONDS = 15.0
 _CF_STRING_ENCODING_UTF8 = 0x08000100
 _BATTERY_POWER = "Battery Power"
 
@@ -144,7 +146,10 @@ class _DarwinIOKit:
 _iokit_reader: _DarwinIOKit | None = None
 _iokit_failed: bool = False
 _cached_at: float = 0.0
+_cached_wall: float = 0.0
+_cached_state: PowerState = _UNKNOWN_STATE
 _cached_paused: bool = False
+_wake_settle_until: float = 0.0
 
 
 def read_power_state() -> PowerState:
@@ -160,25 +165,59 @@ def read_power_state() -> PowerState:
     return _UNKNOWN_STATE
 
 
-def power_paused(*, now: float | None = None) -> bool:
-    """Cached check for whether background work should pause for macOS battery DarkWake."""
-    global _cached_at, _cached_paused
+def power_paused(*, now: float | None = None, wall_now: float | None = None) -> bool:
+    """Cached check for whether background work should pause for macOS battery DarkWake or the
+    brief post-wake window while networking reconnects after system sleep."""
+    global _cached_at, _cached_wall, _cached_state, _cached_paused, _wake_settle_until
     at = time.monotonic() if now is None else now  # real clock: cache freshness
-    if _cached_at and at - _cached_at < _CACHE_SECONDS:
-        return _cached_paused
-    paused = should_defer_for_power(read_power_state())
-    if _cached_at and paused != _cached_paused:
-        if paused:
+    real_wall = (
+        time.time()  # noqa: TID251 - real wall clock vs monotonic to detect host sleep
+        if now is None
+        else at
+    )
+    wall = real_wall if wall_now is None else wall_now
+    sleep_jump = bool(
+        _cached_at
+        and _cached_wall
+        and (wall - _cached_wall) - (at - _cached_at) >= SLEEP_JUMP_SECONDS
+    )
+    if sleep_jump:
+        _wake_settle_until = max(_wake_settle_until, at + WAKE_SETTLE_SECONDS)
+    if not sleep_jump and _cached_at and at - _cached_at < _CACHE_SECONDS:
+        return _cached_paused or at < _wake_settle_until
+    prev_state = _cached_state
+    had_sample = bool(_cached_at)
+    state = read_power_state()
+    darkwake = should_defer_for_power(state)
+    if (
+        had_sample
+        and should_defer_for_power(prev_state)
+        and not darkwake
+        and state.user_full_wake is True
+        and state.clamshell_closed is not True
+    ):
+        _wake_settle_until = max(_wake_settle_until, at + WAKE_SETTLE_SECONDS)
+    settling = at < _wake_settle_until
+    paused = darkwake or settling
+    if had_sample and paused != _cached_paused:
+        if darkwake:
             logger.info("Deferring background runs while Mac is in battery DarkWake")
+        elif settling:
+            logger.info("Deferring background runs while networking settles after system wake")
         else:
-            logger.info("Resuming background runs after battery DarkWake ended")
+            logger.info("Resuming background runs after power pause ended")
     _cached_paused = paused
+    _cached_state = state
     _cached_at = at
+    _cached_wall = wall
     return paused
 
 
 def reset_cache() -> None:
     """Clear the cached power-state sample (for tests)."""
-    global _cached_at, _cached_paused
+    global _cached_at, _cached_wall, _cached_state, _cached_paused, _wake_settle_until
     _cached_at = 0.0
+    _cached_wall = 0.0
+    _cached_state = _UNKNOWN_STATE
     _cached_paused = False
+    _wake_settle_until = 0.0

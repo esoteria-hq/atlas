@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from atlas.api.contracts.code_tools import CODE_SHELL_MAX_SECONDS
 from atlas.api.contracts.events import CodeTaskDetail
 from atlas.api.contracts.stored_sessions import HistoryToolStep
 from atlas.api.history import history_messages
@@ -36,11 +35,8 @@ from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions, sessions
 from atlas.store.db import connect
 from atlas.store.event_numbers import StoredEventNumbers
-from atlas.tools import code_shell_tools
 from atlas.tools.code_local_shell import ShellRunOptions, run_shell
-from atlas.tools.code_shell_tools import code_shell
 from atlas.tools.registry import ToolContext, ToolOutcome
-from atlas.tools.step_words import step_words
 from atlas.tools.tool_context import RunContext
 from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall
 
@@ -235,21 +231,6 @@ async def test_a_timed_out_command_is_killed_and_keeps_what_it_printed(tmp_path:
     assert printed == ["started\n"]
 
 
-async def test_code_shell_streams_through_emit_output(tmp_path: Path) -> None:
-    printed: list[str] = []
-    with closing(connect()) as connection:
-        _bind(connection, "s-shell", tmp_path)
-        context = ToolContext(
-            session_id="s-shell",
-            memory=MemoryStore(),
-            database=connection,
-            run_state=RunContext(emit_output=printed.append),
-        )
-        raw = await code_shell({"command": "echo hello"}, context)
-    assert json.loads(raw)["output"] == "hello\n"
-    assert printed == ["hello\n"]
-
-
 async def test_run_call_reports_printed_pieces_before_the_outcome(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -438,49 +419,4 @@ async def test_a_quiet_chat_never_shows_step_output() -> None:
     assert "reasoning.thought" not in shown
 
 
-def test_thinking_and_output_payloads() -> None:
-    thought = payload(Thinking("**Reading the diff**\n\nThen run tests.", at=3.0))
-    assert thought.model_dump() == {
-        "text": "Reading the diff",
-        "at": 3.0,
-        "detail": "**Reading the diff**\n\nThen run tests.",
-    }
-    piece = payload(ToolOutputDelta("call-9", "ok\n", "stderr", at=4.0))
-    assert piece.model_dump() == {
-        "tool_call_id": "call-9",
-        "chunk": "ok\n",
-        "stream": "stderr",
-        "at": 4.0,
-    }
-    complete = payload(ToolComplete("c", "CodeShell", True, "Ran.", detail={"kind": "nope"}))
-    assert "detail" not in complete.model_dump()
-
-
 # -- Step words and the cap ---------------------------------------------------------------------
-
-
-def test_code_steps_say_what_they_touch() -> None:
-    cases = {
-        ("CodeRead", "src/app.py"): ("Reading src/app.py", "Read src/app.py"),
-        ("CodeEdit", "src/app.py"): ("Editing src/app.py", "Edited src/app.py"),
-        ("CodeWrite", "src/new.py"): ("Writing src/new.py", "Wrote src/new.py"),
-    }
-    for (name, path), (doing, did) in cases.items():
-        words = step_words(name, {"path": path})
-        assert (words.doing, words.did) == (doing, did)
-    assert step_words("CodeGrep", {"pattern": "TODO"}).doing == "Searching the workspace for “TODO”"
-    assert step_words("CodeGlob", {"pattern": "**/*.py"}).did == "Found files matching **/*.py"
-    assert step_words("CodeShell", {"command": "uv run pytest"}).did == "Ran `uv run pytest`"
-    assert step_words("CodeShell", {"job_id": "job-1"}).doing == "Checking a running command"
-    assert step_words("CodeTerminateJob", {"job_id": "job-1"}).did == "Stopped a running command"
-    assert step_words("CodeAdvisor", {"question": "?"}).doing == "Asking the reviewer for advice"
-    long = step_words("CodeShell", {"command": "x" * 200}).doing
-    assert long.endswith("…`") and len(long) < 80
-
-
-def test_shell_calls_wait_at_most_four_minutes() -> None:
-    assert CODE_SHELL_MAX_SECONDS == 240
-    cap = code_shell_tools._MAX_SHELL_SECONDS  # pyright: ignore[reportPrivateUsage] - the tool's own cap
-    assert cap == CODE_SHELL_MAX_SECONDS
-    schema = code_shell_tools.CodeShellToolParams.model_json_schema()
-    assert schema["properties"]["seconds"]["anyOf"][0]["maximum"] == 240

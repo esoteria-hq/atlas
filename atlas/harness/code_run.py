@@ -2,6 +2,7 @@
 advisor wiring, step-budget warning, clean limit closing, single empty/truncated retries,
 automatic advisor loop-breaker escalation, and pre-compaction transcript archiving."""
 
+import asyncio
 import json
 import logging
 import re
@@ -123,15 +124,19 @@ def _checkpoint_label(instruction: str) -> str:
     return ""
 
 
-def _capture_turn_checkpoint(
-    connection: sqlite3.Connection,
-    session_id: str,
-    *,
-    label: str = "",
-    now: float,
+def starts_a_turn(task: tasks.Task) -> bool:
+    """Whether `task` is a top-level turn that has not taken a step yet."""
+    return task.parent_id is None and task.subagent_type is None and task.iterations == 0
+
+
+async def capture_local_turn_checkpoint(
+    connection: sqlite3.Connection, task: tasks.Task
 ) -> CodeTurnCheckpoint | None:
-    """Snapshot a local non-plan Atlas Code workspace before a turn and record the tree SHA."""
-    session = code_sessions.get(connection, session_id)
+    """Snapshot a local non-plan Atlas Code workspace before a fresh top-level turn. Git runs in a
+    thread, so the engine keeps answering; the turn must await this before it changes a file."""
+    if not starts_a_turn(task):
+        return None
+    session = code_sessions.get(connection, task.session_id)
     if (
         session is None
         or session.device_id is not None
@@ -140,18 +145,24 @@ def _capture_turn_checkpoint(
     ):
         return None
     try:
-        tree_sha = _code_checkpoints.snapshot_workspace(session.workspace_root)
+        tree_sha = await asyncio.to_thread(
+            _code_checkpoints.snapshot_workspace, session.workspace_root
+        )
         if tree_sha is None:
             return None
-        turn_index = code_checkpoints.next_turn_index(connection, session_id)
+        turn_index = code_checkpoints.next_turn_index(connection, task.session_id)
         return code_checkpoints.record(
             connection,
-            session_id,
-            NewCheckpoint(turn_index=turn_index, tree_sha=tree_sha, label=label),
-            now=now,
+            task.session_id,
+            NewCheckpoint(
+                turn_index=turn_index,
+                tree_sha=tree_sha,
+                label=_checkpoint_label(task.instruction),
+            ),
+            now=task.updated_at,
         )
     except Exception:
-        logger.warning("code turn checkpoint failed session=%s", session_id, exc_info=True)
+        logger.warning("code turn checkpoint failed session=%s", task.session_id, exc_info=True)
         return None
 
 
@@ -161,12 +172,7 @@ async def capture_remote_turn_checkpoint(
     task: tasks.Task,
 ) -> CodeTurnCheckpoint | None:
     """Snapshot a remote non-plan Atlas Code workspace before a fresh top-level turn."""
-    if (
-        devices is None
-        or task.parent_id is not None
-        or task.subagent_type is not None
-        or task.iterations != 0
-    ):
+    if devices is None or not starts_a_turn(task):
         return None
     session = code_sessions.get(connection, task.session_id)
     if (
@@ -214,18 +220,6 @@ def turn_settings(
 ) -> tuple[ReasoningSummary, int | None]:
     """Return `(reasoning_summary, max_iterations)` for `task`."""
     session = code_sessions.get(connection, task.session_id)
-    if (
-        session is not None
-        and task.parent_id is None
-        and task.subagent_type is None
-        and task.iterations == 0
-    ):
-        _capture_turn_checkpoint(
-            connection,
-            task.session_id,
-            label=_checkpoint_label(task.instruction),
-            now=task.updated_at,
-        )
     summary: ReasoningSummary = (
         "auto" if task.toolset == "code" or session is not None else default_summary
     )

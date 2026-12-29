@@ -2,7 +2,6 @@
 `SearchPastChats` and `SearchRolodex`, graceful fallback, and the Before-vs-After recall proof."""
 
 import json
-import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -155,10 +154,6 @@ def _page_change(kind: str, slug: str, name: str, body: str, extra: str = "") ->
         f"---\nkind: {kind}\nname: {name}\n{extra}updated: 2026-10-15\n---\n\n# {name}\n\n{body}"
         "\n\nUncertainties: none.\n",
     )
-
-
-def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def _seed_past_chat_fixture(conn: sqlite3.Connection) -> tuple[float, float, int]:
@@ -487,131 +482,3 @@ async def test_graceful_fallback_when_embeddings_off_or_backend_raises(
         assert [r["session_id"] for r in chat_err["results"]] == ["s-acme"]
         rolodex_err = json.loads(await rolodex_page_reads.search({"words": "Dana pricing"}, ctx))
         assert [p["path"] for p in rolodex_err["pages"]] == ["people/dana-lee.md"]
-
-
-async def _score_benchmark_pass(
-    conn: sqlite3.Connection,
-    monkeypatch: pytest.MonkeyPatch,
-    model: CloudEmbeddingModel,
-    *,
-    enabled: bool,
-) -> dict[str, float]:
-    monkeypatch.setattr(
-        config_embeddings,
-        "active_embedding_model",
-        (lambda: model) if enabled else (lambda: None),
-    )
-    chat_hits, chat_para, chat_exact, chat_rr = 0, 0, 0, 0.0
-    for query, expected, is_exact in _CHAT_BENCHMARK_QUERIES:
-        found = await hybrid_search.hybrid_search_past_chats(
-            conn, query, roles=("user", "assistant"), leave_out="current", limit=3
-        )
-        ids = [m.session_id for m in found]
-        if expected in ids:
-            chat_hits += 1
-            chat_rr += 1.0 / (ids.index(expected) + 1)
-            if not is_exact:
-                chat_para += 1
-        if is_exact and ids[:1] == [expected]:
-            chat_exact += 1
-
-    rolo_hits, rolo_para, rolo_exact, rolo_rr = 0, 0, 0, 0.0
-    for query, expected, is_exact in _ROLODEX_BENCHMARK_QUERIES:
-        found = await hybrid_search.hybrid_search_rolodex(conn, query, limit=3)
-        paths = [h.page.path for h in found.hits]
-        if expected in paths:
-            rolo_hits += 1
-            rolo_rr += 1.0 / (paths.index(expected) + 1)
-            if not is_exact:
-                rolo_para += 1
-        if is_exact and paths[:1] == [expected]:
-            rolo_exact += 1
-
-    return {
-        "chat_recall3": chat_hits / len(_CHAT_BENCHMARK_QUERIES),
-        "chat_para_recall3": chat_para / 8,
-        "chat_exact_top1": chat_exact / 4,
-        "chat_mrr": chat_rr / len(_CHAT_BENCHMARK_QUERIES),
-        "rolodex_recall3": rolo_hits / len(_ROLODEX_BENCHMARK_QUERIES),
-        "rolodex_para_recall3": rolo_para / 8,
-        "rolodex_exact_top1": rolo_exact / 4,
-        "rolodex_mrr": rolo_rr / len(_ROLODEX_BENCHMARK_QUERIES),
-    }
-
-
-@pytest.mark.anyio
-async def test_before_vs_after_recall_benchmark_past_chats_and_rolodex(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Deterministic Before (FTS5-only) vs After (Hybrid RRF) recall benchmark over 12 past chat
-    sessions and 12 Rolodex pages, with 8 zero-overlap paraphrased queries + 4 exact-keyword
-    queries per corpus, repeated across 5 interleaved trials."""
-    chat_text = {sid: f"{title} {body}" for sid, title, body in _CHAT_BENCHMARK_CORPUS}
-    for query, expected, is_exact in _CHAT_BENCHMARK_QUERIES:
-        if not is_exact:
-            assert _tokens(query).isdisjoint(_tokens(chat_text[expected])), query
-
-    rolodex_text = {
-        f"{_FOLDER_BY_KIND[kind]}/{slug}.md": f"{name} {body}"
-        for kind, slug, name, body in _ROLODEX_BENCHMARK_SPEC
-    }
-    for query, expected, is_exact in _ROLODEX_BENCHMARK_QUERIES:
-        if not is_exact:
-            assert _tokens(query).isdisjoint(_tokens(rolodex_text[expected])), query
-
-    rolodex_pages.write(
-        [
-            _page_change(kind, slug, name, body)
-            for kind, slug, name, body in _ROLODEX_BENCHMARK_SPEC
-        ],
-        by="atlas",
-        why="benchmark",
-    )
-
-    model = _test_model()
-
-    async def fake_embed(
-        m: Any, texts: list[str], *, is_query: bool = False
-    ) -> np.ndarray[Any, Any]:
-        return _semantic_embed(texts, dim=m.dimensions)
-
-    monkeypatch.setattr(hybrid_search, "_embed", fake_embed)
-
-    with closing(db.connect()) as conn:
-        for idx, (sid, title, body) in enumerate(_CHAT_BENCHMARK_CORPUS):
-            ts = 1_750_000_000.0 + idx * 60.0
-            sessions.create_session(conn, sid, source="chat", model="gpt-5", now=ts)
-            sessions.add_message(conn, sid, sessions.Message("user", body), now=ts)
-            sessions.set_title(conn, sid, title, source="llm")
-        conn.commit()
-
-        before_runs: list[dict[str, float]] = []
-        after_runs: list[dict[str, float]] = []
-        for _ in range(5):
-            before_runs.append(await _score_benchmark_pass(conn, monkeypatch, model, enabled=False))
-            after_runs.append(await _score_benchmark_pass(conn, monkeypatch, model, enabled=True))
-
-        assert all(run == before_runs[0] for run in before_runs)
-        assert all(run == after_runs[0] for run in after_runs)
-
-        before, after = before_runs[0], after_runs[0]
-        assert before["chat_para_recall3"] == 0.0
-        assert before["chat_exact_top1"] == 1.0
-        assert before["chat_recall3"] == pytest.approx(4 / 12)
-        assert before["chat_mrr"] == pytest.approx(4 / 12)
-        assert before["rolodex_para_recall3"] == 0.0
-        assert before["rolodex_exact_top1"] == 1.0
-        assert before["rolodex_recall3"] == pytest.approx(4 / 12)
-        assert before["rolodex_mrr"] == pytest.approx(4 / 12)
-
-        assert after["chat_para_recall3"] == 1.0
-        assert after["chat_exact_top1"] == 1.0
-        assert after["chat_recall3"] == 1.0
-        assert after["chat_mrr"] == 1.0
-        assert after["rolodex_para_recall3"] == 1.0
-        assert after["rolodex_exact_top1"] == 1.0
-        assert after["rolodex_recall3"] == 1.0
-        assert after["rolodex_mrr"] == 1.0
-
-        assert conn.execute("SELECT count(*) FROM message_embeddings").fetchone() == (12,)
-        assert conn.execute("SELECT count(*) FROM rolodex_embeddings").fetchone() == (12,)

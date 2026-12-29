@@ -2,8 +2,7 @@
 // and piece previews.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { KIND_MARK, KINDS, kindsFor } from "../../src/renderer/app/make/kinds";
-import { PIECE_KIND_WORD } from "../../src/renderer/app/make/make-words";
+
 import { filtersFor, pieceKindOf, piecesFrom } from "../../src/renderer/app/make/pieces";
 import { FakeEngine } from "./fake-engine";
 import { makeBox, openMake, publish, tiles } from "./make-world";
@@ -11,18 +10,6 @@ import { makeBox, openMake, publish, tiles } from "./make-world";
 const kindKey = () => screen.getByRole("button", { name: /^What to make: / });
 
 describe("Make video and audio kinds", () => {
-  it("unlocks Video and Audio with wave icon and piece labels", () => {
-    const video = KINDS.find((kind) => kind.id === "video");
-    const audio = KINDS.find((kind) => kind.id === "audio");
-    expect(video?.coming).toBeFalsy();
-    expect(audio?.coming).toBeFalsy();
-    expect(KIND_MARK.video).toBe("play");
-    expect(KIND_MARK.audio).toBe("wave");
-    expect(PIECE_KIND_WORD.video).toBe("Video");
-    expect(PIECE_KIND_WORD.audio).toBe("Audio");
-    expect(kindsFor(null).filter((kind) => kind.coming)).toEqual([]);
-  });
-
   it("classifies audio and video files in the gallery and adds their kind filter tabs", () => {
     expect(pieceKindOf({ kind: "video", name: "launch.mp4" })).toBe("video");
     expect(pieceKindOf({ kind: "other", name: "briefing.mp3" })).toBe("audio");

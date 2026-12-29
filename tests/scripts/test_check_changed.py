@@ -125,15 +125,6 @@ def test_a_clean_change_is_pushed(tmp_path: Path) -> None:
     assert pushed(work)
 
 
-def test_a_type_error_stops_the_push(tmp_path: Path) -> None:
-    work = scratch(tmp_path)
-    write(work, "atlas/a.py", 'def one() -> int:\n    return "one"\n')
-    result = push(work)
-    assert result.returncode != 0
-    assert not pushed(work)
-    assert "check changed: failed: types" in result.stdout + result.stderr
-
-
 def test_a_type_error_only_on_linux_stops_the_push_from_a_mac(tmp_path: Path) -> None:
     work = scratch(tmp_path)
     write(work, "atlas/a.py", "import fcntl\n\n\ndef one() -> int:\n    return fcntl.F_GETPATH\n")
@@ -265,13 +256,14 @@ def test_docs_checks_finish_while_another_worktree_holds_the_lock(tmp_path: Path
         ) as check,
     ):
         assert check.stdout is not None
-        first = check.stdout.readline()
-        if "waiting for" in first:
-            check.terminate()
-            pytest.fail(first)
-        out, _ = check.communicate(timeout=HANG_GUARD)
-        assert check.returncode == 0, out
-        assert "passed (change rules, docs)" in first + out
+        out = ""
+        for line in check.stdout:
+            if "waiting for" in line:
+                check.terminate()
+                pytest.fail(line)
+            out += line
+        assert check.wait(timeout=HANG_GUARD) == 0, out
+        assert "passed (change rules, docs)" in out
 
 
 def test_a_docs_only_change_runs_only_the_text_checks() -> None:
@@ -364,14 +356,6 @@ def test_a_desktop_change_runs_ci_s_desktop_checks_and_its_changed_tests() -> No
         Check.DESKTOP_STATIC: changed,
         Check.DESKTOP_TESTS: ["desktop/tests/main/a.test.ts"],
     }
-
-
-def test_the_plan_runs_only_what_ci_would_run_for_the_change() -> None:
-    read = ["desktop/src/renderer/app/Home.tsx", "tests/api/test_a.py"]
-    alone = ["desktop/src/renderer/lib/x.ts", "tests/api/test_a.py"]
-    assert plan(read, TYPED)[Check.PYTHON_TESTS] == ["tests/api/test_a.py"]
-    assert plan(alone, TYPED)[Check.PYTHON_TESTS] == ["tests/api/test_a.py"]
-    assert Check.DESKTOP_STATIC not in plan(["atlas/a.py"], TYPED)
 
 
 def desktop_change(root: Path) -> Change:

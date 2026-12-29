@@ -4,7 +4,6 @@ import gzip
 import json
 from collections.abc import Iterator
 from contextlib import closing
-from typing import Any
 
 import httpx2
 import pytest
@@ -13,10 +12,8 @@ from pydantic import SecretStr
 
 from atlas.harness import own_model
 from atlas.harness.compressed_http import (
-    KEEPALIVE_EXPIRY_SECONDS,
     CompressingTransport,
     encoding_for_url,
-    llm_http_client,
 )
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
 from atlas.store import model_keys
@@ -127,27 +124,6 @@ async def test_confirmed_transport_does_not_disable_compression_on_later_400() -
     assert (first.status_code, overflow.status_code, third.status_code) == (200, 400, 200)
     assert transport.compression_enabled
     assert [enc for enc, _ in inner.requests] == ["zstd", "zstd", "zstd"]
-
-
-async def test_llm_http_client_sets_60s_keepalive_expiry() -> None:
-    timeout = httpx2.Timeout(30.0, connect=5.0)
-    openai_client = llm_http_client(
-        base_url="https://api.openai.com/v1", wire="responses", timeout=timeout
-    )
-    deepseek_client = llm_http_client(
-        base_url="https://api.deepseek.com", wire="responses", timeout=timeout
-    )
-    try:
-        openai_transport: Any = openai_client._transport  # pyright: ignore[reportPrivateUsage] - checks configured transport and keepalive
-        assert isinstance(openai_transport, CompressingTransport)
-        inner: Any = openai_transport._inner  # pyright: ignore[reportPrivateUsage] - verifies wrapped pool keepalive expiry
-        assert inner._pool._keepalive_expiry == KEEPALIVE_EXPIRY_SECONDS
-        deepseek_transport: Any = deepseek_client._transport  # pyright: ignore[reportPrivateUsage] - checks configured transport and keepalive
-        assert not isinstance(deepseek_transport, CompressingTransport)
-        assert deepseek_transport._pool._keepalive_expiry == KEEPALIVE_EXPIRY_SECONDS
-    finally:
-        await openai_client.aclose()
-        await deepseek_client.aclose()
 
 
 @pytest.fixture

@@ -67,10 +67,11 @@ def _lines(
     if not handles:
         return []
     marks = ", ".join("?" for _ in handles)
+    # Looked up by rowid, items come in the order they were indexed, which settles ties in time.
     on = (
-        "FROM rolodex_items i WHERE EXISTS (SELECT 1 FROM rolodex_item_people p WHERE"
-        " p.connection_id = i.connection_id AND p.kind = i.kind AND p.item_id = i.item_id"
-        f" AND p.address IN ({marks}))"
+        "FROM rolodex_items i WHERE i.rowid IN (SELECT o.rowid FROM rolodex_item_people p"
+        " CROSS JOIN rolodex_items o ON o.connection_id = p.connection_id AND o.kind = p.kind"
+        f" AND o.item_id = p.item_id WHERE p.address IN ({marks}))"
     )
     dated: list[tuple[float, str]] = []
     for connection_id, _thread, subject, last_at, count, sender, from_user in database.execute(

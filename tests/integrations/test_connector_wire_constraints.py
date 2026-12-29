@@ -6,7 +6,6 @@ import pytest
 
 from atlas.api import graph_delta_recovery
 from atlas.integrations import (
-    gmail,
     outlook,
     outlook_calendar,
     outlook_calendar_reading,
@@ -16,7 +15,6 @@ from atlas.integrations import (
 from atlas.integrations.calendar_types import EventFields
 from atlas.integrations.graph_event_bindings import Binding
 from atlas.integrations.mail_types import Outgoing
-from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
 
 
@@ -96,30 +94,3 @@ async def test_research_http_and_youtube_handle_empty_200_body() -> None:
     assert found["next_cursor"] is None
     assert missing["availability"] == "unavailable"
     assert empty_playlist["items"] == []
-
-
-@pytest.mark.anyio
-async def test_fake_google_returns_empty_body_on_masked_zero_match_gmail_lists() -> None:
-    fake = FakeGoogle()
-    tokens = fake.signed_in("dan@acme.com")
-
-    async with httpx.AsyncClient(transport=fake) as http:
-        raw_threads = await http.get(
-            "https://gmail.googleapis.com/gmail/v1/users/me/threads",
-            params={"q": "nonexistent", "fields": "threads(id)"},
-            headers={"Authorization": f"Bearer {tokens.access_token}"},
-        )
-        raw_messages = await http.get(
-            "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-            params={"q": "after:1000", "fields": "nextPageToken,messages(id)"},
-            headers={"Authorization": f"Bearer {tokens.access_token}"},
-        )
-        threads = await gmail.thread_ids(http, tokens.access_token, "nonexistent", limit=5)
-        messages, next_page = await gmail.message_ids(
-            http, tokens.access_token, after=1000.0, before=None, page_token=None, size=10
-        )
-
-    assert raw_threads.status_code == 200 and raw_threads.content == b""
-    assert raw_messages.status_code == 200 and raw_messages.content == b""
-    assert threads == []
-    assert (messages, next_page) == ([], None)

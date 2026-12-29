@@ -106,3 +106,37 @@ def test_create_task_worktree_rejects_non_git_folder(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="not inside a git repository"):
         create_task_worktree(plain, "Edit", "deadbeef")
+
+
+def test_finalize_preserves_worktree_when_git_status_fails(tmp_path: Path) -> None:
+    repo = tmp_path / "widget"
+    _init_repo(repo)
+    wt = create_task_worktree(repo, "Corrupt index", "deadbeef1234")
+    wt_path = Path(wt.worktree_path)
+    (wt_path / "app.py").write_text("VALUE = 777\n", encoding="utf-8")
+    gitdir_line = (wt_path / ".git").read_text(encoding="utf-8").strip()
+    gitdir = Path(gitdir_line.removeprefix("gitdir:").strip())
+    (gitdir / "index").write_bytes(b"corrupt-index-bytes")
+
+    outcome = finalize_task_worktree(wt.parent_workspace, wt.worktree_path, wt.branch, wt.base_head)
+
+    assert outcome.changed is True
+    assert outcome.cleaned is False
+    assert "Could not verify worktree status" in outcome.summary
+    assert wt_path.exists()
+    assert (wt_path / "app.py").read_text(encoding="utf-8") == "VALUE = 777\n"
+    assert _branch_exists(repo, wt.branch)
+
+
+def test_finalize_keeps_branch_and_reports_uncleaned_when_remove_fails(tmp_path: Path) -> None:
+    repo = tmp_path / "widget"
+    _init_repo(repo)
+    wt = create_task_worktree(repo, "Locked worktree", "cafebabe5678")
+    wt_path = Path(wt.worktree_path)
+    subprocess.run(["git", "worktree", "lock", str(wt_path)], cwd=repo, check=True)
+
+    outcome = finalize_task_worktree(wt.parent_workspace, wt.worktree_path, wt.branch, wt.base_head)
+
+    assert outcome.cleaned is False
+    assert wt_path.exists()
+    assert _branch_exists(repo, wt.branch)

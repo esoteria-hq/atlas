@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from browser_use import BrowserProfile, BrowserSession
+from browser_use.actor.page import Page as TargetPage
 from browser_use.browser._cdp_timeout import TimeoutWrappedCDPClient
 from browser_use.browser.session import CDPSession
 from browser_use.browser.session_manager import SessionManager
@@ -44,6 +45,22 @@ def _interactive_or_draggable(node: EnhancedDOMTreeNode) -> bool:
 ClickableElementDetector.is_interactive = staticmethod(_interactive_or_draggable)
 
 
+class TabPage(TargetPage):
+    """A page object on its tab's one session for page calls. browser-use attaches a session for
+    every page object and never detaches it, and Chrome sends each page event to all of them."""
+
+    def __init__(self, session: "ReadySession", target_id: TargetID) -> None:
+        super().__init__(session, target_id)
+        self._tab = session
+
+    async def _ensure_session(self) -> str:
+        if self._session_id is None:
+            self._session_id = await self._tab.page_session(self._target_id)
+            if self._session_id is None:
+                self._tab.keep_page_session(self._target_id, await super()._ensure_session())
+        return await super()._ensure_session()
+
+
 class ReadySession(BrowserSession):
     """Keep the driver's focus and monitoring checks; never retry a page action."""
 
@@ -52,6 +69,7 @@ class ReadySession(BrowserSession):
     _held_fills: HeldFills = PrivateAttr(default_factory=HeldFills)
     _previous_page: str | None = PrivateAttr(default=None)
     _window_closed: Callable[[], None] | None = PrivateAttr(default=None)
+    _page_sessions: dict[TargetID, str] = PrivateAttr(default_factory=dict[TargetID, str])
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """On the user's own computer, while they hold the shown Chrome: tell `told` once its last
@@ -167,6 +185,26 @@ class ReadySession(BrowserSession):
                 raise
             finally:
                 self._intentional_stop = intentional
+
+    async def get_current_page(self) -> TargetPage | None:
+        page = await super().get_current_page()
+        return page and TabPage(self, page._target_id)  # pyright: ignore[reportPrivateUsage] - browser_use's page keeps its target id private
+
+    async def page_session(self, target_id: TargetID) -> str | None:
+        """The tab's session for page calls, while Chrome still has it attached to that tab. The
+        driver learns a tab's title only as a session attaches, so it is told here instead."""
+        kept, manager = self._page_sessions.get(target_id), self.session_manager
+        if kept is None or manager is None:
+            return None
+        tab = manager.get_target(target_id)
+        if tab is None or manager.get_target_id_from_session_id(kept) != target_id:
+            return None
+        info = await self.cdp_client.send.Target.getTargetInfo(params={"targetId": target_id})
+        tab.url, tab.title = info["targetInfo"]["url"], info["targetInfo"]["title"]
+        return kept
+
+    def keep_page_session(self, target_id: TargetID, session_id: str) -> None:
+        self._page_sessions[target_id] = session_id
 
     async def _clear_connection(self) -> None:
         client, manager = self._cdp_client_root, self.session_manager

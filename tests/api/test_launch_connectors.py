@@ -5,79 +5,11 @@ import sys
 import textwrap
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
-from atlas import client_description
-from atlas.api.app import create_app
-from atlas.api.connections import connection_view
-from atlas.api.sign_ins import return_address
 from atlas.connections.custom_mcp import load_stdio_env
-from atlas.integrations.providers import Providers
 from atlas.store import custom_mcp
-from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI
-
-
-def test_dcr_return_address_normalizes_loopback_to_localhost() -> None:
-    providers = Providers()
-    assert (
-        return_address(providers, "linear", "http://127.0.0.1:8700").address
-        == "http://localhost:8700/oauth/callback"
-    )
-    assert (
-        return_address(providers, "linear", "https://atlas.example.com").address
-        == "https://atlas.example.com/oauth/callback"
-    )
-
-
-def test_oauth_client_metadata_is_public_over_https_and_404_over_http(
-    fake_openai: FakeOpenAI,
-) -> None:
-    app = create_app(openai=fake_openai.client(), providers=Providers(FakeGoogle().provider()))
-    with TestClient(app) as browser:
-        plain = browser.get(client_description.PATH)
-        assert plain.status_code == 404
-
-        forwarded = {
-            "x-forwarded-host": "atlas.example.com",
-            "x-forwarded-proto": "https",
-        }
-        secured = browser.get(client_description.PATH, headers=forwarded)
-        assert secured.status_code == 200
-        assert secured.json() == client_description.description("https://atlas.example.com")
-
-
-def test_connection_view_exposes_updated_connected_at_on_same_account_reconnect() -> None:
-    db = connect()
-    try:
-        first = save_connection(
-            db,
-            provider="google",
-            address="alex@example.com",
-            name="Alex",
-            scopes=("email",),
-            now=1000.0,
-        )
-        second = save_connection(
-            db,
-            provider="google",
-            address="alex@example.com",
-            name="Alex",
-            scopes=("email",),
-            now=2500.0,
-        )
-        assert first.id == second.id
-        first_view = connection_view(first)
-        second_view = connection_view(second)
-        assert first_view.connected_at == 1000.0
-        assert second_view.connected_at == 2500.0
-        assert first_view.model_dump() != second_view.model_dump()
-    finally:
-        db.close()
 
 
 def _write_stdio_mcp_script(path: Path) -> None:

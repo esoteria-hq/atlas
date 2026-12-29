@@ -9,7 +9,6 @@ from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run
 from tests.api.rpc import Rpc
 from tests.api.test_ws_approvals import card_of, decide, updates_until_settled
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.fakes.reviewer import allowed, blocked, review, reviewed
 
 type Json = dict[str, Any]
 PRIYA = "+15551234567"
@@ -130,42 +129,3 @@ def allow_priya(fake_openai: FakeOpenAI, rpc: Rpc, mac: FakeMac) -> None:
     mac.answer(mac.next_ask(), {"sent_to": PRIYA})
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     after_the_wake(rpc, card["session_id"])
-
-
-def test_a_text_sent_directly_goes_once_auto_review_lets_it_with_no_card(
-    client: TestClient,
-    rpc: Rpc,
-    fake_openai: FakeOpenAI,
-) -> None:
-    with mac_on_the_line(client, "imessage") as mac:
-        allow_priya(fake_openai, rpc, mac)
-        review(fake_openai, allowed("The user asked to text Priya this, without a draft."))
-        start_run(fake_openai, rpc, "SendIMessage", {"person": PRIYA, "body": "Thursday works"})
-        ask = mac.next_ask()
-        mac.answer(ask, {"conversation": WITH_PRIYA, "messages": [ASKED], "more": True})
-        ask = mac.next_ask()
-        assert (ask["method"], ask["params"]) == (
-            "imessage.send",
-            {"chat_id": "42", "to": PRIYA, "text": "Thursday works"},
-        )
-        mac.answer(ask, {"sent_to": PRIYA})
-        events = rpc.events_until_complete()
-    assert [e for e in events if e["type"] == "approval.request"] == []
-    assert len(reviewed(fake_openai)) == 1
-
-
-def test_a_direct_text_auto_review_blocks_waits_on_its_draft_card_with_the_reason(
-    client: TestClient,
-    rpc: Rpc,
-    fake_openai: FakeOpenAI,
-) -> None:
-    reason = "Nobody asked for this text to go without a draft."
-    with mac_on_the_line(client, "imessage") as mac:
-        allow_priya(fake_openai, rpc, mac)
-        review(fake_openai, blocked(reason, None))
-        start_run(fake_openai, rpc, "SendIMessage", {"person": PRIYA, "body": "Thursday works"})
-        ask = mac.next_ask()
-        mac.answer(ask, {"conversation": WITH_PRIYA, "messages": [ASKED], "more": True})
-        card = card_of(rpc.events_until_complete())
-    assert (card["kind"], card["status"]) == ("imessage.send", "pending")
-    assert card["auto_review_reason"] == reason

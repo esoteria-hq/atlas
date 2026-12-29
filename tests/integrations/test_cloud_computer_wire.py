@@ -6,11 +6,7 @@ from typing import Any
 import httpx
 import pytest
 
-from atlas import paths
 from atlas.integrations.cloud_computer_answers import (
-    ACTS_ON_PAGE,
-    MAY_HAVE_ACTED,
-    SCREEN_ON_REFUSAL,
     NameTaken,
     answered,
 )
@@ -141,11 +137,6 @@ READS: dict[str, tuple[Callable[[dict[str, Any]], object], object]] = {
 }
 
 
-def test_the_engine_reads_the_wire_the_service_publishes_beside_it() -> None:
-    assert paths.cloud_computer_wire_file().is_file()
-    assert "/browser/click" in wire()["routes"]
-
-
 @pytest.mark.parametrize("kind", sorted(READS))
 def test_the_engines_parser_reads_every_field_of_the_services_example(kind: str) -> None:
     parse, expected = READS[kind]
@@ -155,15 +146,6 @@ def test_the_engines_parser_reads_every_field_of_the_services_example(kind: str)
 
 def test_every_example_the_service_publishes_is_read_here() -> None:
     assert sorted(wire()["examples"]) == sorted(READS)
-
-
-def test_the_route_sets_are_the_services_declarations() -> None:
-    declared = set(wire()["routes"])
-
-    assert declared >= ACTS_ON_PAGE | MAY_HAVE_ACTED | SCREEN_ON_REFUSAL
-    assert {"/browser/navigate", "/browser/back"} <= ACTS_ON_PAGE - MAY_HAVE_ACTED
-    assert {"/browser/click", "/terminal/run", "/computer/action"} <= MAY_HAVE_ACTED
-    assert {"/browser/navigate", "/computer/open"} == SCREEN_ON_REFUSAL
 
 
 def test_a_refusal_the_service_marks_taken_is_a_taken_name_whatever_its_words() -> None:

@@ -68,6 +68,8 @@ def test_validate_control_url_accepts_official_and_custom_https() -> None:
         validate_control_url("https://headscale.acme.internal:8443/ts/")
         == "https://headscale.acme.internal:8443/ts"
     )
+    assert validate_control_url("https://10.0.0.5:8443") == "https://10.0.0.5:8443"
+    assert validate_control_url("https://[64:ff9b::8.8.8.8]") == "https://[64:ff9b::8.8.8.8]"
 
 
 @pytest.mark.parametrize(
@@ -80,6 +82,15 @@ def test_validate_control_url_accepts_official_and_custom_https() -> None:
         "https://127.0.0.1:8443",
         "https://[::1]:8443",
         "https://169.254.169.254",
+        "https://[64:ff9b::169.254.169.254]",
+        "https://[64:ff9b::127.0.0.1]",
+        "https://[64:ff9b:1::169.254.169.254]",
+        "https://[::ffff:127.0.0.1]",
+        "https://[::ffff:169.254.169.254]",
+        "https://[::169.254.169.254]",
+        "https://[::127.0.0.1]",
+        "https://240.0.0.1",
+        "https://[2002:a9fe:a9fe::1]",
         "https://user:pass@headscale.acme.internal",
         "https://headscale.acme.internal?foo=bar",
         "https://headscale.acme.internal#frag",

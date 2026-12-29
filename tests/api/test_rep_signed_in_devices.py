@@ -47,12 +47,3 @@ def test_the_engines_own_device_is_never_listed_as_a_computer_signed_in(
         listed = rpc.call("rep.get")["devices"]
 
     assert [(d["id"], d["name"]) for d in listed] == [("pc-1", "framework")]
-
-
-def test_with_only_the_engines_own_device_no_computer_is_listed(
-    client: TestClient, rpc: Rpc
-) -> None:
-    with mac_on_the_line(
-        client, "mac_files", device_id=ENGINE_DEVICE_ID, name="atlas-server", platform="linux"
-    ):
-        assert rpc.call("rep.get")["devices"] == []

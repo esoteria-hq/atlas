@@ -479,6 +479,7 @@ def drive(session: Session, report: Report, pid: int, anchor_pid: int) -> None:
     click_and_action_checks(session, report, pid, target)
     value_and_scroll_checks(session, report, pid, target)
     screenshot_check(session, report, target)
+    screen_hit_test_check(session, report, pid, state)
     refusal_checks(session, report, pid, target, state)
     stuck_window_checks(session, report, cast(Fixture, session.watch), pid, target)
 
@@ -690,6 +691,27 @@ def screenshot_check(session: Session, report: Report, target: dict[str, Any]) -
             "window": shot.get("window"),
             "scale": shot.get("scale"),
         },
+    )
+
+
+def screen_hit_test_check(
+    session: Session, report: Report, pid: int, state: dict[str, Any]
+) -> None:
+    window = state["window"]
+    scale = float(state["scale"])
+    button = find(state, "push button", title="Count")
+    frame = button["frame"]
+    # Sample near the button's bottom edge so the point lies below the anchor window (y < 220).
+    gx = window["x"] + (frame["x"] + frame["width"] / 2) / scale
+    gy = window["y"] + (frame["y"] + frame["height"] - 3) / scale
+    hit = session.ask({"cmd": "screen-hit-test", "x": gx, "y": gy})
+    report.check(
+        "screen-hit-test resolves the AT-SPI2 button at global screen coordinates",
+        hit.get("ok") is True
+        and hit.get("pid") == pid
+        and hit.get("role") == "push button"
+        and hit.get("title") == "Count",
+        {"point": (gx, gy), "hit": hit},
     )
 
 

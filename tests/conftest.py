@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 # No engine import here: xdist's controller loads this file alone and starts workers at once.
-from shard_parts import deal, record, recorded, test_files
+from shard_parts import deal_shards, record, recorded, test_files
 
 SUITE_PLUGINS = ("tests.suite_fixtures", "tests.fakes.provider_fixtures")
 
@@ -57,8 +57,8 @@ _SHARD_FILES = pytest.StashKey[frozenset[Path]]()
 def shard_files(tests: Path, part: int, parts: int) -> frozenset[Path]:
     """The test files of part `part` of `parts`, dealt by their recorded times as
     `scripts/shard_parts.py` deals them."""
-    dealt = deal(test_files(tests), recorded(), parts)[part]
-    return frozenset(tests.parent / name for name in dealt)
+    dealt, _ = deal_shards(test_files(tests), recorded(), parts, root=tests.parent)
+    return frozenset(tests.parent / name for name in dealt[part])
 
 
 def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:

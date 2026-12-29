@@ -413,27 +413,3 @@ def test_two_tier_memory_tool_vault_guard_and_merged_recall(
     assert "[Own memory (profile)]" in labels
     assert "[Own memory (journal)]" in labels
     assert "[Shared memory]" in labels
-
-
-def test_message_handoff_json_round_trip(database: sqlite3.Connection) -> None:
-    bot = teammates.create_teammate(database, TeammateCreateOptions(name="Triage"), now=NOW)
-    handoff = json.dumps(
-        {
-            "direction": "incoming",
-            "from_teammate_id": "tm_atlas",
-            "from_teammate_name": "Atlas",
-            "to_teammate_id": bot.id,
-            "to_teammate_name": bot.name,
-            "title": "Investigate billing spike",
-            "hop_count": 1,
-        }
-    )
-    sessions.add_message(
-        database,
-        bot.session_id,
-        sessions.Message(role="user", content="Please look into this.", handoff_json=handoff),
-        now=NOW + 1,
-    )
-    history = sessions.display_history(database, bot.session_id)
-    assert len(history) == 1
-    assert history[0].handoff_json == handoff

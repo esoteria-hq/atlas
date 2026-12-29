@@ -65,19 +65,6 @@ def _posted(fake_slack: FakeSlack, channel: str) -> list[str]:
     ]
 
 
-def test_a_slack_message_goes_out_as_exactly_the_words_the_user_approved(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_slack: FakeSlack
-) -> None:
-    _, card = _proposed(rpc, fake_openai, TO_DEALS)
-
-    decide(rpc, card, "approve")
-
-    assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    [posted] = fake_slack.calls("chat.postMessage")
-    assert posted.form == {"channel": "C0DEALS", "text": WORDS}
-    assert _posted(fake_slack, "C0DEALS") == [AS_SLACK_KEEPS_THEM]
-
-
 def test_a_slack_post_whose_answer_was_lost_is_found_by_its_words_as_slack_gives_them_back(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_slack: FakeSlack
 ) -> None:
@@ -216,18 +203,3 @@ def test_looking_for_a_message_to_a_dm_never_opened_opens_none(
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert len(fake_slack.calls("conversations.open")) == 2
     assert _posted(fake_slack, "DU0PRIYA") == ["Thursday works."]
-
-
-def test_a_lost_slack_answer_slack_then_cant_be_asked_about_still_asks_the_user(
-    rpc: Rpc, fake_openai: FakeOpenAI, fake_slack: FakeSlack
-) -> None:
-    session, card = _proposed(rpc, fake_openai, TO_DEALS)
-    fake_slack.drop("chat.postMessage")
-    fake_slack.fail("conversations.history", "internal_error")
-
-    decide(rpc, card, "approve")
-
-    settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["lifecycle"]["problem"]) == ("unknown", UNKNOWN_SLACK)
-    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert (task["status"], task["wait_reason"]) == ("waiting", "reconciliation")

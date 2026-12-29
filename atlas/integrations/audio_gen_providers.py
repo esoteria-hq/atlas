@@ -5,10 +5,12 @@ leaks API keys in logs or error messages."""
 import asyncio
 import io
 import logging
+import re
 import wave
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, cast
+from urllib.parse import quote
 
 import httpx2
 
@@ -29,6 +31,7 @@ OPENAI_TTS_MODEL = "gpt-4o-mini-tts"
 OPENAI_DEFAULT_VOICE = "alloy"
 ELEVENLABS_MODEL = "eleven_multilingual_v2"
 ELEVENLABS_DEFAULT_VOICE = "21m00Tcm4TlvDq8ikWAM"
+_ELEVENLABS_VOICE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 _ELEVENLABS_VOICES: Mapping[str, str] = {
     "rachel": "21m00Tcm4TlvDq8ikWAM",
@@ -280,10 +283,15 @@ async def _generate_deepgram(key: str, request: AudioRequest) -> GeneratedAudio:
 async def _generate_elevenlabs(key: str, request: AudioRequest) -> GeneratedAudio:
     asked = (request.voice or "").strip()
     voice_id = _ELEVENLABS_VOICES.get(asked.lower(), asked) if asked else ELEVENLABS_DEFAULT_VOICE
+    if not _ELEVENLABS_VOICE_ID.fullmatch(voice_id):
+        raise AudioNotGenerated(
+            "ElevenLabs voice must be a known voice name or a valid voice ID.",
+            0.0,
+        )
     output_format = "mp3_44100_128" if request.format == "mp3" else "pcm_24000"
     accept = "audio/mpeg" if request.format == "mp3" else "application/octet-stream"
     raw = await _post_audio(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+        f"https://api.elevenlabs.io/v1/text-to-speech/{quote(voice_id, safe='')}",
         provider_name="ElevenLabs",
         headers={"xi-api-key": key, "Accept": accept},
         params={"output_format": output_format},

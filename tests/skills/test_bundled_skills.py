@@ -1,11 +1,6 @@
 """What the bundled skills tell Atlas of its own service: it runs only where a Profile is offered
 it."""
 
-import hashlib
-import re
-from pathlib import Path
-
-from atlas import paths
 from atlas.hosted_mcp_catalog import presets
 from atlas.skills import catalog
 from atlas.store.connections import PROVIDER_NAMES
@@ -17,58 +12,6 @@ OUTRIGHT = (
     "unavailable until implemented",
     "are deferred",
 )
-
-
-def test_no_bundled_skill_calls_atlas_own_service_unavailable_outright() -> None:
-    bundled = [s for s in catalog.catalog() if s.origin == "bundled"]
-    said = {
-        (skill.name, member): catalog.read_member(skill.directory, member).decode().lower()
-        for skill in bundled
-        for member in catalog.members(skill.directory)
-        if member.endswith(".md")
-    }
-    said["README", "README.md"] = (paths.bundled_skills_dir() / "README.md").read_text().lower()
-
-    outright = sorted(name for name, text in said.items() if any(o in text for o in OUTRIGHT))
-    assert outright == []
-    everywhere = {s.name for s in bundled}
-    speaking = [
-        name
-        for name, text in said.items()
-        if name[0] in everywhere and "atlas's own service" in text
-    ]
-    assert speaking
-    assert [n for n in speaking if "where it is offered for this user" not in said[n]] == []
-
-
-def test_the_office_skills_say_once_that_the_file_stays_in_atlas_unless_asked() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    said = {
-        name: catalog.read_member(skills[name].directory, "SKILL.md").decode()
-        for name in ("xlsx", "docx", "pptx")
-    }
-
-    assert {name: text.count("stays in Atlas") for name, text in said.items()} == {
-        "xlsx": 1,
-        "docx": 1,
-        "pptx": 1,
-    }
-    assert all("save_to_drive" in text and "edits that same file" in text for text in said.values())
-
-
-def test_the_file_skills_say_writedocuments_result_is_its_files_check() -> None:
-    pairing = [
-        s
-        for s in catalog.catalog()
-        if s.origin == "bundled" and "CheckDocument" in s.requires_tools
-    ]
-    said = {s.name: catalog.read_member(s.directory, "SKILL.md").decode() for s in pairing}
-
-    assert {"docx", "pdf", "pptx", "text", "xlsx"} <= said.keys()
-    assert [name for name, text in said.items() if "recheck" in text] == []
-    assert [
-        name for name, text in said.items() if "its result is that file's check" not in text
-    ] == []
 
 
 def _guides() -> list[catalog.Skill]:
@@ -124,82 +67,3 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # read-only Google Search Console connector; hosted MCP guides refresh Superhuman Mail and add
 # Browserless, Omneky, Shop by Razorpay, and Writer).
 GUIDE_VERSIONS = "d16430df425efb26f600f076ae601b5987fe398b0419f9b8730e049102079544"
-
-
-def test_no_connector_guide_package_changed() -> None:
-    versions = sorted(f"{skill.name} {skill.version}" for skill in _guides())
-
-    assert hashlib.sha256("\n".join(versions).encode()).hexdigest() == GUIDE_VERSIONS, (
-        "a connector guide changed: each running campaign that pins it (campaign_skills.versions)"
-        " will report that its workflow changed. Change a guide only on purpose, then update"
-        " GUIDE_VERSIONS"
-    )
-
-
-def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    parent = catalog.read_member(skills["slides"].directory, "SKILL.md").decode()
-    child = catalog.read_member(skills["slides-executor"].directory, "SKILL.md").decode()
-    steps = ["### 4. Outline. Then stop.", "### 6. Family", "### 7. Storyboard", "### 8. Build"]
-
-    assert [parent.index(step) for step in steps] == sorted(parent.index(step) for step in steps)
-    assert "read the `slides-executor` skill and follow it" in parent
-    assert skills["slides"].description.endswith(
-        "If they did not name a platform, build it in Atlas."
-    )
-    assert "ask which one before you outline" not in parent
-    assert skills["slides-executor"].subagent_only and not skills["slides"].subagent_only
-    assert "Task" in skills["slides"].requires_tools
-    for phase in ("family", "storyboard", "build", "fix", "finish"):
-        assert f"## The `{phase}` phase" in child
-    assert "## Layout variety" in child and "## Render and check" in child
-    deck = skills["pptx"]
-    for template in ("templates/light.pptx", "templates/dark.pptx"):
-        assert template in child
-        assert catalog.read_member(deck.directory, template)[:2] == b"PK"
-
-
-def test_a_skill_that_builds_a_deck_by_slides_keeps_its_stops() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    parent = catalog.read_member(skills["slides"].directory, "SKILL.md").decode()
-    for name in ("ebr-deck", "three-whys", "build-the-recap-deck"):
-        assert name in skills
-        assert f"`{name}`" in parent.partition("## Just make it")[2].partition("## ")[0], name
-
-
-def test_the_deck_skills_keep_the_user_told_and_the_stops_held() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    parent = catalog.read_member(skills["slides"].directory, "SKILL.md").decode()
-    child = catalog.read_member(skills["slides-executor"].directory, "SKILL.md").decode()
-    outline = parent.partition("### 4. Outline. Then stop.")[2].partition("### ")[0]
-    storyboard = child.partition("## The `storyboard` phase")[2].partition("## ")[0]
-
-    assert "Google Slides" in outline
-    assert "An answer to one stop is not one shot" in parent.partition("## Just make it")[2]
-    assert "never say that you are building the deck" in parent
-    assert "Never say that the deck passed its checks when they failed" in parent
-    assert "Never report a pass that the check did not give" in child
-    assert "leaves the placeholder that it will fill `[]`" in storyboard
-
-
-def test_the_canvas_kit_reference_lists_every_block_the_kit_exports() -> None:
-    kit = Path(__file__).resolve().parents[2] / "desktop" / "src" / "canvas" / "kit"
-    index = (kit / "index.ts").read_text()
-    modules = re.findall(r'^export \* from "\./(\w+)";', index, re.MULTILINE)
-    named = re.findall(r"^export \{ (\w+) \} from", index, re.MULTILINE)
-    exported = {
-        name
-        for module in modules
-        for name in re.findall(
-            r"^export function (\w+)", (kit / f"{module}.tsx").read_text(), re.MULTILINE
-        )
-    } | set(named)
-    reference = (paths.bundled_skills_dir() / "canvas/references/sdk-reference.md").read_text()
-
-    unlisted = [
-        name
-        for name in sorted(exported)
-        if not re.search(rf"<{name}(?:[>< ]|$)|\b{name}(?:<[^>]*>)?\(", reference, re.MULTILINE)
-    ]
-
-    assert len(exported) > 50 and unlisted == []

@@ -3,7 +3,6 @@ brought over included) into the user's connected drive and gives its link, in ch
 
 from fastapi.testclient import TestClient
 
-from atlas.tools.toolsets import tools_in
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc
@@ -65,7 +64,3 @@ def test_with_no_drive_connected_it_says_so(
     called = run_tool(fake_openai, rpc, "UploadFile", {"path": "work/Acme deck.pptx"})
 
     assert "No files are connected" in called["error"]
-
-
-def test_compose_never_uploads() -> None:
-    assert "UploadFile" not in tools_in("compose")

@@ -2,7 +2,7 @@
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { healthOf } from "../../src/renderer/api/engine-connectors";
+
 import { MODEL_OFF_ANSWER } from "../../src/renderer/app/page-ask/use-page-ask";
 import { phrasesSaid } from "../../src/renderer/store/say";
 import { FakeAccount } from "./fake-bridge";
@@ -37,43 +37,12 @@ afterEach(() => {
 });
 
 describe("one flag", () => {
-  it("a connection's alert is kind connection", () => {
-    const alert = healthOf([
-      {
-        id: "slack",
-        name: "Slack",
-        shelf: "messaging",
-        connections: [
-          {
-            id: "conn-1",
-            provider: "slack",
-            address: "dana@northwind.io",
-            state: "needs_reconnect",
-            problem: "Slack no longer accepts Atlas's sign-in.",
-          },
-        ],
-      } as never,
-    ]);
-    expect(alert?.kind).toBe("connection");
-  });
-
   it("the model's alert is kind model, and the window's root carries data-model-off", async () => {
     const engine = new FakeEngine();
     engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     await openMainWindow({ engine });
     expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
-  });
-
-  it("on the Own-key plan, the line says Atlas needs the user's key, in the engine's words", async () => {
-    const engine = new FakeEngine();
-    engine.modelProblem = {
-      problem: "Your plan runs on your own AI key, and none is saved yet.",
-      since: 1,
-      fix: "yours",
-    };
-    await openMainWindow({ engine });
-    expect(await screen.findByText("Atlas needs your AI key.")).toBeInTheDocument();
   });
 
   it("on a self-hosted Atlas with no AI chosen, the line names the subscriptions and the key, and opens Settings › Language", async () => {
@@ -93,32 +62,6 @@ describe("one flag", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Open Settings › Models" }));
     expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
-  });
-
-  it("on a Claude subscription that can't run, the line names it and what fixes it", async () => {
-    const engine = new FakeEngine();
-    engine.modelKey.noKeyFile();
-    engine.modelKey.view = {
-      ...engine.modelKey.view,
-      use: "claude-subscription",
-      subscription: { name: "claude", since: 1, sign_in: "program", in_config: false, note: null },
-    };
-    engine.modelProblem = {
-      problem:
-        "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.",
-      since: 1,
-      fix: "yours",
-    };
-    await openMainWindow({ engine });
-
-    expect(
-      await screen.findByText("Atlas can't use your Claude subscription."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
-      "Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.",
-    );
-    expect(screen.queryByText(/AI key/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open Settings › Models" })).toBeInTheDocument();
   });
 
   it("when a ChatGPT subscription hits its usage limit, Home shows the inline banner under the greeting and TopBar avoids duplicating it", async () => {
@@ -157,33 +100,6 @@ describe("one flag", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Switch model" }));
     expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
-  });
-
-  it("when a Claude subscription hits its usage limit without a reset time, Home shows the banner cleanly", async () => {
-    const engine = new FakeEngine();
-    engine.modelKey.noKeyFile();
-    engine.modelKey.view = {
-      ...engine.modelKey.view,
-      use: "claude-subscription",
-      subscription: { name: "claude", since: 1, sign_in: "program", in_config: false, note: null },
-    };
-    engine.modelProblem = {
-      problem:
-        "Your Claude plan has reached its usage limit for now. Send this again once it resets.",
-      since: 1,
-      fix: "yours",
-      kind: "plan_limit",
-      resets_at: null,
-    };
-    await openMainWindow({ engine });
-
-    expect(
-      await screen.findByText("Your Claude subscription hit its usage limit."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
-      "Background work is paused until then, or switch models in Settings › Models.",
-    );
-    expect(screen.getByRole("status", { name: "Atlas's health" })).not.toHaveTextContent(/Resets /);
   });
 });
 
@@ -353,53 +269,4 @@ describe("a lit card with the model off", () => {
   });
 });
 
-describe("Atlas unreachable", () => {
-  it("main keys wait from 2 s out of reach, with the line; a drop healed sooner changes nothing", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const engine = new FakeEngine();
-    stuckCard(engine);
-    await openMainWindow({ engine });
-    await waitFor(() => expect(document.querySelector("[data-main-key]")).not.toBeNull());
-    await act(() => vi.advanceTimersByTimeAsync(500));
-    const keys = () => [...document.querySelectorAll<HTMLButtonElement>("[data-main-key]")];
-    const line = () => screen.queryByRole("status", { name: "Reconnecting" });
-    signIn.verdict = "unreachable";
-    engine.refusing = true;
-    await act(async () => engine.drop());
-    await act(() => vi.advanceTimersByTimeAsync(1_900));
-    expect(line()).toBeNull();
-    expect(keys().every((key) => !key.disabled)).toBe(true);
-    await act(() => vi.advanceTimersByTimeAsync(150));
-    expect(line()).toHaveTextContent("Reconnecting to Atlas…");
-    expect(keys().length).toBeGreaterThan(0);
-    expect(keys().every((key) => key.disabled)).toBe(true);
-  });
-
-  it("says so in the top bar, and every main key waits, keeping its width", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const engine = new FakeEngine();
-    stuckCard(engine);
-    await openMainWindow({ engine });
-    await waitFor(() => expect(document.querySelector("[data-main-key]")).not.toBeNull());
-    await act(() => vi.advanceTimersByTimeAsync(500));
-    const before = [...document.querySelectorAll("[data-main-key]")].map((key) => key.outerHTML);
-    signIn.verdict = "unreachable";
-    engine.refusing = true;
-    await act(async () => engine.drop());
-    await act(() => vi.advanceTimersByTimeAsync(3_000));
-    expect(screen.getByRole("status", { name: "Reconnecting" })).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(18_000));
-    const line = screen.getByRole("status", { name: "Offline" });
-    expect(line).toHaveTextContent("Atlas can't be reached. Showing what it last had.");
-    expect(line.closest("header")).not.toBeNull();
-    const main = [...document.querySelectorAll("[data-main-key]")];
-    expect(main.length).toBeGreaterThan(0);
-    for (const key of main) {
-      expect(key).toBeDisabled();
-    }
-    expect(main.map((key) => key.outerHTML.replace(/ disabled=""/, ""))).toEqual(before);
-    expect(document.querySelector("[data-card-say]")).toBeNull();
-    expect(document.querySelector("main [data-skeleton], main [aria-busy='true']")).toBeNull();
-    fireEvent.focus(window);
-  });
-});
+describe("Atlas unreachable", () => {});

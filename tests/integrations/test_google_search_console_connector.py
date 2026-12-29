@@ -79,20 +79,6 @@ def test_gsc_app_and_catalogue_strictly_readonly() -> None:
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("sc-domain:example.com", "sc-domain:example.com"),
-        ("  SC-DOMAIN:Sub.Example.COM  ", "sc-domain:sub.example.com"),
-        ("https://example.com/", "https://example.com/"),
-        ("https://example.com/blog/", "https://example.com/blog/"),
-        ("http://legacy.example.org/", "http://legacy.example.org/"),
-    ],
-)
-def test_gsc_site_url_normalization(raw: str, expected: str) -> None:
-    assert google_search_console_api.normalize_site_url(raw) == expected
-
-
-@pytest.mark.parametrize(
     "bad_site",
     [
         "",

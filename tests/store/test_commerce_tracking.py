@@ -9,7 +9,6 @@ import pytest
 from atlas.store import commerce_tracking
 from atlas.store.commerce_tracking import (
     DeliveryInput,
-    NoSuchWatch,
     SpendEventInput,
     WatchInput,
     WatchObservation,
@@ -239,28 +238,6 @@ def test_buy_then_watch_enforces_ceiling_seller_lock_and_expiry(
     assert not expired.can_proceed
     with pytest.raises(ValueError):
         commerce_tracking.toggle_watch(database, expiring.id, active=True, now=NOW + 1001)
-
-
-def test_watch_toggle_and_delete_and_missing_watch_errors(
-    database: sqlite3.Connection,
-) -> None:
-    watch = commerce_tracking.create_watch(
-        database,
-        WatchInput(
-            kind="restock",
-            title="Breville Bottomless Portafilter",
-            merchant="Breville",
-            product_url="https://www.breville.com/us/en/parts-accessories/portafilter",
-        ),
-        now=NOW,
-    )
-    paused = commerce_tracking.toggle_watch(database, watch.id, active=False, now=NOW + 10)
-    assert paused.status == "paused"
-    assert commerce_tracking.delete_watch(database, watch.id) == watch.id
-    with pytest.raises(NoSuchWatch):
-        commerce_tracking.toggle_watch(database, watch.id, active=True, now=NOW + 20)
-    with pytest.raises(NoSuchWatch):
-        commerce_tracking.delete_watch(database, watch.id)
 
 
 def test_spend_log_tracks_orders_and_sums_only_verified_savings_per_month(

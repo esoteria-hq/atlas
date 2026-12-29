@@ -2,13 +2,13 @@
 model."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 from typing import Literal, cast
 
 from atlas.store import rolodex_history, rolodex_pages, rolodex_people
-from atlas.store.rolodex_people import Deal
+from atlas.store.rolodex_people import Deal, Listing
 
 type Book = Literal["grow", "save"]
 
@@ -65,22 +65,26 @@ def book_of_deal(deal: Deal, every: Sequence[Deal]) -> Book:
     return book_of(deal.name, deal.crm_stage, customer=customer)
 
 
-def worth_of_people(person_paths: Sequence[str], *, zone: tzinfo = UTC) -> Worth | None:
+def worth_of_people(
+    person_paths: Sequence[str],
+    *,
+    zone: tzinfo = UTC,
+    listing: Listing | None = None,
+) -> Worth | None:
     """The largest open deal with an amount any of these people is on; None when none is.
-    Amounts compare only within one currency: USD when any deal is in it, else the newest deal's."""
-    every = rolodex_people.deals()
-    reached = {deal.key: deal for path in person_paths for deal in rolodex_people.deals_of(path)}
-    priced = [deal for deal in reached.values() if _in_play(deal)]
-    if not priced:
-        return None
-    newest = _newest_first(priced, every)
-    currencies = {deal.currency for deal in priced}
-    currency = _MAIN_CURRENCY if _MAIN_CURRENCY in currencies else newest[0].currency
-    largest = max(
-        (deal for deal in newest if deal.currency == currency),
-        key=lambda deal: deal.amount or 0,
+    Amounts compare only within one currency: USD when any deal is in it, else the newest deal's.
+    `listing` is the caller's own, when it has read one."""
+    listing = listing or Listing()
+    every = listing.deals
+    reached = rolodex_people.deals_of(person_paths, every)
+    updated = {page.path: page.updated for page in listing.companies}
+    order = {deal.key: i for i, deal in enumerate(every)}
+    newest = sorted(
+        reached,
+        key=lambda deal: (updated.get(deal.company, ""), order.get(deal.key, 0)),
+        reverse=True,
     )
-    return _worth(largest, every, zone)
+    return largest_worth(newest, every, zone=zone)
 
 
 def worth_of_deal(key: str, *, zone: tzinfo = UTC) -> Worth | None:
@@ -88,6 +92,23 @@ def worth_of_deal(key: str, *, zone: tzinfo = UTC) -> Worth | None:
     every = rolodex_people.deals()
     deal = next((deal for deal in every if deal.key == key), None)
     return _worth(deal, every, zone) if deal is not None and _in_play(deal) else None
+
+
+def largest_worth(
+    deals: Iterable[Deal], every: Sequence[Deal], *, zone: tzinfo = UTC
+) -> Worth | None:
+    """The worth of the largest of `deals` that is open with an amount, among `every` deal; None
+    when none is. Amounts compare only within one currency: USD when any is in it, else the
+    first's."""
+    priced = [deal for deal in deals if _in_play(deal)]
+    if not priced:
+        return None
+    currencies = {deal.currency for deal in priced}
+    currency = _MAIN_CURRENCY if _MAIN_CURRENCY in currencies else priced[0].currency
+    largest = max(
+        (deal for deal in priced if deal.currency == currency), key=lambda deal: deal.amount or 0
+    )
+    return _worth(largest, every, zone)
 
 
 def people_reached(handles: Sequence[str]) -> list[str]:
@@ -113,17 +134,7 @@ def _in_play(deal: Deal) -> bool:
     return deal.open and deal.amount is not None and deal.amount > 0 and deal.currency is not None
 
 
-def _newest_first(chosen: list[Deal], every: list[Deal]) -> list[Deal]:
-    updated = {page.path: page.updated for page in rolodex_pages.listed("company")}
-    order = {deal.key: i for i, deal in enumerate(every)}
-    return sorted(
-        chosen,
-        key=lambda deal: (updated.get(deal.company, ""), order.get(deal.key, 0)),
-        reverse=True,
-    )
-
-
-def _worth(deal: Deal, every: list[Deal], zone: tzinfo) -> Worth:
+def _worth(deal: Deal, every: Sequence[Deal], zone: tzinfo) -> Worth:
     code = (deal.currency or _MAIN_CURRENCY).upper()
     cents = round((deal.amount or 0) * 100)
     at = deal.crm_stage or deal.stage.capitalize()

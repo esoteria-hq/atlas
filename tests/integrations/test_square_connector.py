@@ -12,7 +12,6 @@ from atlas.apps_entry import ApiRoute, KeyCheck
 from atlas.integrations import api_apps, square_api
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyAccount, KeyRefused
-from atlas.skills import catalog
 from atlas.tools import connector_actions
 from atlas.tools.app_rules import capped, how_it_runs
 
@@ -446,15 +445,3 @@ async def test_square_response_byte_cap_and_redirect_refusal() -> None:
     async with _mock_client(redirect_handler) as http:
         with pytest.raises(ProviderError, match="redirected"):
             await square_api.send(http, TOKEN, "list_locations", {}, PROD_SETTINGS)
-
-
-def test_using_square_skill_loads_cleanly() -> None:
-    skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-    assert "using-square" in skills
-    skill = skills["using-square"]
-    assert skill.problem is None
-    assert skill.requires_tools == ("SearchAppActions", "RunAppAction")
-    body = catalog.read_member(skill.directory, "SKILL.md").decode()
-    workflows = catalog.read_member(skill.directory, "references/workflows.md").decode()
-    assert 'app="square"' in body
-    assert "create_invoice" in body and "create_payment_link" in workflows

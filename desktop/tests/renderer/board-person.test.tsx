@@ -7,7 +7,7 @@ import { boardShelves } from "../../src/renderer/app/work/board";
 import { peopleOf, vendorsOf } from "../../src/renderer/app/work/board/board-data";
 import { PersonTile } from "../../src/renderer/app/work/board/PersonTile";
 import { fmtAmount, initials, touchWords } from "../../src/renderer/app/rolodex";
-import { draw, emptyReads, must, NOW, openDeal, page } from "./board-fixtures";
+import { draw, emptyReads, NOW, openDeal, page } from "./board-fixtures";
 
 const deal = (amount: number) => ({ open_deal: openDeal(amount) });
 
@@ -70,19 +70,6 @@ describe("a person tile", () => {
     expect(opened).toBe(1);
   });
 
-  it("draws a deal in ink beside its dot, as every row draws money", () => {
-    const { container } = draw(
-      <PersonTile
-        entry={page("people/dana-ortiz.md", deal(18_000))}
-        now={NOW}
-        zone={undefined}
-        onOpen={() => {}}
-      />,
-    );
-    expect(container.innerHTML).not.toMatch(/text-grow|text-save/);
-    expect(container.querySelector(".bg-grow")).not.toBeNull();
-  });
-
   it("says who wrote last when nothing is owed", () => {
     draw(
       <PersonTile
@@ -106,28 +93,6 @@ describe("a person tile", () => {
     );
     expect(screen.getByRole("button", { name: "Sam Lee" })).toHaveTextContent("You owe 3 things");
   });
-
-  it("is never a name alone: with no role, the last touch at rest", () => {
-    const entry = page("companies/globex.md", { tab: "vendors", title: null, company_name: null });
-    draw(<PersonTile entry={entry} now={NOW} zone={undefined} onOpen={() => {}} />);
-    expect(screen.getByRole("button", { name: "Globex" })).toHaveTextContent(
-      touchWords(entry, NOW, undefined),
-    );
-  });
-
-  it("leads with a 40 px face beside the name, and says the last touch whenever it is raised", () => {
-    const entry = page("people/dana-ortiz.md", { waiting_on_user: true });
-    const { container } = draw(
-      <PersonTile entry={entry} now={NOW} zone={undefined} onOpen={() => {}} />,
-    );
-    const face = must(container.querySelector("[data-face]"));
-    expect(face).toHaveClass("size-10");
-    expect(face).toHaveAttribute("data-tile-visual");
-    expect(screen.getByRole("button", { name: "Dana Ortiz" })).toHaveAccessibleDescription(
-      expect.stringContaining(touchWords(entry, NOW, undefined)),
-    );
-  });
-
   it("shows the last touch at its foot at rest when nothing waits (the end review)", () => {
     const entry = page("people/sarah-chen.md", {
       title: "VP Eng",

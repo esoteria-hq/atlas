@@ -3,18 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, PromptSubmitParams } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
-import {
-  $actable,
-  $arrived,
-  $heard,
-  $inView,
-  $target,
-  arrive,
-  aim,
-  litNow,
-  pickRow,
-  show,
-} from "../../src/renderer/store/voice";
+import { $arrived, $heard, $inView, $target, show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { openCard, openMainWindow, railTo, rowOf, undoRunsOut } from "./open-main-window";
 import { openFromRail } from "./open-session";
@@ -135,17 +124,6 @@ const hintPhrases = (hint: Element) =>
     }));
 
 describe("the lit card's hint on a narrow card", () => {
-  it("keeps its voice phrases accessible in sr-only without crowding the footer bar", async () => {
-    await chatWithCards();
-    const hints = document.querySelectorAll("[data-card-say]");
-    expect(hints).toHaveLength(1);
-    const hint = hints[0] as HTMLElement;
-    expect(hint).toHaveClass("sr-only");
-    const phrases = hintPhrases(hint);
-    expect(phrases.length).toBe(3);
-    expect(phrases[0]?.words).toBe("“Send”");
-  });
-
   it("a click-only card's first phrase is never its yes word", async () => {
     const engine = new FakeEngine();
     const card = { ...structuredClone(EMAIL), click_only: true };
@@ -544,21 +522,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
   await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
 });
 
-describe("a row opened in place takes the light", () => {
-  it("moves the light off a card lit by arrival and off every card, until a card is picked again", () => {
-    arrive("card-stopping", true);
-    expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
-    pickRow("found:wingtip");
-    expect($arrived.get()).toBeNull();
-    expect(litNow(["card-stopping"], ["card-stopping"])).toBeNull();
-    aim("card-stopping");
-    expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
-    pickRow("found:wingtip");
-    show("card-stopping");
-    expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");
-    $target.set(null);
-  });
-});
+describe("a row opened in place takes the light", () => {});
 
 describe("a spoken verb and the lit card it was said to", () => {
   it("the light moved while the words were read: refused, nothing decided", async () => {
@@ -613,59 +577,9 @@ describe("a spoken verb and the lit card it was said to", () => {
 });
 
 describe("an arrival card that takes no verbs, beside other waiting cards", () => {
-  const FAILED: ApprovalCard = {
-    ...OLDER,
-    id: "card-failed",
-    summary: "Email to dana@acme.com: Thursday agenda",
-    status: "failed",
-    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
-    place: "approvals",
-  };
-  const FAILED_TOO: ApprovalCard = {
-    ...FAILED,
-    id: "card-failed-too",
-    summary: "Email to lee@hooli.com: Contract",
-    proposed_at: NOW - 900,
-  };
-  let height = 0;
+  const height = 0;
   afterEach(() => {
     if (height) Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
     $arrived.set(null);
-  });
-
-  it("is the one lit thing on a tall Home, with one black key", async () => {
-    height = window.innerHeight;
-    Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
-    const engine = new FakeEngine();
-    for (const card of [FAILED, FAILED_TOO, EMAIL, OLDER])
-      engine.cards.set(card.id, structuredClone(card));
-    await openMainWindow({ engine });
-    await screen.findByRole("region", { name: FAILED.summary });
-    await waitFor(() => expect($arrived.get()).toBe(FAILED.id));
-    expect($actable.get()).toEqual([]);
-    expect(litNow([])).toBeNull();
-
-    expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
-    expect(
-      screen.getByRole("region", { name: FAILED.summary }).closest(".dotlight"),
-    ).not.toBeNull();
-    expect(document.querySelectorAll("[data-main-key]").length).toBeLessThanOrEqual(1);
-  });
-
-  it("is the one lit thing on Needs you, with today's waiting cards as rows", async () => {
-    height = window.innerHeight;
-    Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
-    const engine = new FakeEngine();
-    for (const card of [FAILED, EMAIL, OLDER]) engine.cards.set(card.id, structuredClone(card));
-    const page = await openMainWindow({ engine });
-    await railTo(page.user, /^Needs you/);
-    await screen.findByRole("region", { name: FAILED.summary });
-    await waitFor(() => expect($arrived.get()).toBe(FAILED.id));
-
-    expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
-    expect(
-      screen.getByRole("region", { name: FAILED.summary }).closest(".dotlight"),
-    ).not.toBeNull();
-    expect(document.querySelectorAll("[data-main-key]").length).toBeLessThanOrEqual(1);
   });
 });

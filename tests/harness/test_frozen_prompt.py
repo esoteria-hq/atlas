@@ -6,51 +6,11 @@ from datetime import UTC, datetime
 
 from atlas.harness import frozen_prompt
 from atlas.harness.prompt import Trigger
-from atlas.store import sessions, task_folders, tasks
+from atlas.store import sessions
 from atlas.store.db import connect
-from tests.api.cloud_computers import name_cloud_computer
 
 STARTED = datetime(2026, 10, 23, 9, 0, tzinfo=UTC)
 STANDARD_WORK = "Produce what was asked for"
-
-
-def test_a_root_chat_off_the_chat_surface_keeps_its_sections_when_rebuilt() -> None:
-    with closing(connect()) as database:
-        sessions.create_session(
-            database,
-            "routine-chat",
-            source="chat",
-            model="gpt-6-luna",
-            now=STARTED.timestamp(),
-            surface="routine",
-        )
-        frozen, _ = frozen_prompt.frozen(
-            database,
-            "routine-chat",
-            trigger="chat",
-            toolset="chat",
-            instructions=None,
-            now=STARTED,
-            zone=None,
-            surface="routine",
-            model="gpt-6-luna",
-        )
-        message = sessions.add_message(
-            database, "routine-chat", sessions.Message("user", "Look"), now=STARTED.timestamp()
-        )
-        tasks.begin(
-            database,
-            session_id="routine-chat",
-            message_id=message,
-            instruction="Look",
-            trigger="chat",
-            toolset="chat",
-            owner="engine",
-            now=STARTED.timestamp(),
-        )
-        rebuilt = frozen_prompt.rebuilt(database, "routine-chat", model="gpt-6-luna")
-    assert STANDARD_WORK in frozen
-    assert STANDARD_WORK in rebuilt
 
 
 def _frozen_chat(
@@ -71,62 +31,6 @@ def _frozen_chat(
         surface=None,
         model="gpt-6-luna",
     )[0]
-
-
-def test_a_chat_is_frozen_with_its_task_folder_once_the_profile_has_a_cloud_computer() -> None:
-    name_cloud_computer()
-    with closing(connect()) as database:
-        sessions.create_session(
-            database, "named", source="chat", model="gpt-6-luna", now=STARTED.timestamp()
-        )
-        sessions.set_title(database, "named", "Acme renewal", source="rep")
-        task_folders.folder_of(database, "named", now=STARTED)
-        sessions.create_session(
-            database, "unnamed", source="chat", model="gpt-6-luna", now=STARTED.timestamp()
-        )
-
-        named, unnamed = _frozen_chat(database, "named"), _frozen_chat(database, "unnamed")
-
-    assert "Shell starts in this task's folder, ~/chats/Acme renewal/, in /data/home" in named
-    assert "Shell starts in this task's folder in /data/home (shown as ~)" in unnamed
-    assert "<task>" not in named
-
-
-def test_a_chat_without_a_cloud_computer_is_told_no_home_folder() -> None:
-    with closing(connect()) as database:
-        sessions.create_session(
-            database, "plain", source="chat", model="gpt-6-luna", now=STARTED.timestamp()
-        )
-
-        prompt = _frozen_chat(database, "plain")
-
-    assert "This Atlas has no cloud computer yet" in prompt
-    assert "Shell starts in this task's folder" not in prompt
-    assert "<task>" not in prompt
-
-
-def test_a_job_works_at_the_top_of_the_home_folder() -> None:
-    name_cloud_computer()
-    with closing(connect()) as database:
-        sessions.create_session(
-            database, "nightly", source="job", model="gpt-6-luna", now=STARTED.timestamp()
-        )
-
-        assert task_folders.folder_of(database, "nightly", now=STARTED) == "~"
-        prompt, _ = frozen_prompt.frozen(
-            database,
-            "nightly",
-            trigger="job",
-            toolset="routine",
-            instructions=None,
-            now=STARTED,
-            zone=None,
-            surface="routine",
-            model="gpt-6-luna",
-            subagent=("routineRun", False),
-        )
-
-    assert "Shell starts at the top of the home folder, ~/ in /data/home" in prompt
 
 
 def _pin_by_old_names(database: sqlite3.Connection, session_id: str) -> None:

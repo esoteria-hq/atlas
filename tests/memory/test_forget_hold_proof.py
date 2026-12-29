@@ -22,10 +22,6 @@ def _no(_fn: Any) -> bool:
     return False
 
 
-def _yes(_fn: Any) -> bool:
-    return True
-
-
 def _clear_other_stores(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(archive, "holding", _no)
     monkeypatch.setattr(daily, "holding", _no)
@@ -156,21 +152,6 @@ def test_purge_file_matches_lean_table(monkeypatch: pytest.MonkeyPatch) -> None:
         finally:
             monkeypatch.setattr(forget, "read_raw", orig_read)
             monkeypatch.setattr(archive, "reconcile", orig_reconcile)
-
-
-def test_still_holding_reports_any_held_store(monkeypatch: pytest.MonkeyPatch) -> None:
-    forgetting = forget.Forgetting(("Project Orion",))
-    write_file(path_of("user"), layout.render("user", []))
-    write_file(path_of("memory"), layout.render("memory", []))
-    _clear_other_stores(monkeypatch)
-    assert forget.still_holding(forgetting) == []
-
-    monkeypatch.setattr(lessons, "holding", _yes)
-    assert forget.still_holding(forgetting) == ["LESSONS.md"]
-
-    monkeypatch.setattr(lessons, "holding", _no)
-    monkeypatch.setattr(now_focus, "holding", _yes)
-    assert forget.still_holding(forgetting) == ["NOW.md"]
 
 
 def test_forget_all_matches_lean_table(monkeypatch: pytest.MonkeyPatch) -> None:

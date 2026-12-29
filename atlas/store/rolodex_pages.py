@@ -313,6 +313,14 @@ def listed(kind: str | None = None) -> list[IndexedPage]:
         return page_index.indexed_pages(index, kind)
 
 
+def latest_first() -> Generator[IndexedPage]:
+    """Every page's top block from the index, the most recently updated first and then by name."""
+    if not _readable():
+        return
+    with _index() as index:
+        yield from page_index.latest_first(index)
+
+
 def documents(limit: int = 500) -> list[page_index.PageDocument]:
     """Up to `limit` most recently updated Rolodex pages with their indexed body text."""
     if not _readable():

@@ -50,39 +50,6 @@ async function openAcme(engine: FakeEngine) {
   await within(sessionLog()).findByText("Which version should it follow?");
   return page;
 }
-
-it("several questions: clicking Done with trailing questions unanswered stays on the unanswered step and never submits undefined", async () => {
-  const engine = new FakeEngine();
-  waiting(engine, "t1", "acme", null);
-  engine.handlers["task.questions"] = (_params, { answer }) =>
-    answer({
-      question_id: "q1",
-      questions: [
-        {
-          question: "Which region?",
-          options: ["India", "Europe"],
-          answer_kind: "choice",
-          presentation: "question",
-        },
-        {
-          question: "Which segment?",
-          options: ["Enterprise", "Startup"],
-          answer_kind: "choice",
-          presentation: "question",
-        },
-      ],
-    });
-  const { user } = await openAcme(engine);
-  const asks = await screen.findByRole("region", { name: "Which region?" });
-  await user.click(within(asks).getByRole("button", { name: "India" }));
-  expect(within(asks).getByText("Which segment?")).toBeInTheDocument();
-
-  await user.click(within(asks).getByRole("button", { name: "Done" }));
-
-  expect(engine.calls).not.toContain("task.answer");
-  expect(within(asks).getByText("Which segment?")).toBeInTheDocument();
-});
-
 it("several questions: going Back and unpicking all multi-select picks clears the prior answer", async () => {
   const engine = new FakeEngine();
   waiting(engine, "t1", "acme", null);

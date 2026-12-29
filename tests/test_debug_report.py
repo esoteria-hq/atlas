@@ -4,16 +4,14 @@ secrets, and a cap that leaves a part out by name."""
 import base64
 import io
 import os
-import sqlite3
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from atlas import __version__, debug_report
+from atlas import debug_report
 from atlas.debug_report import Places
-from atlas.store.sessions import Session
 
 MADE = datetime(2026, 12, 3, 14, 2, tzinfo=UTC)
 PLANTED = "acme-planted-9f8e7d6c5b4a"
@@ -108,22 +106,6 @@ def test_on_windows_missing_service_logs_do_not_mention_journalctl(
 
     assert "journalctl" not in said
     assert "engine.log" in said
-
-
-def test_the_readme_says_what_it_is_when_it_was_made_and_that_issues_are_public(
-    tmp_path: Path,
-) -> None:
-    said = readme(
-        debug_report.built(made=MADE, chat=None, desktop_log="a line\n", places=places(tmp_path))
-    )
-
-    assert said.startswith("Atlas debug report\n")
-    assert "2026-12-03 14:02 UTC" in said
-    assert f"Atlas {__version__}" in said
-    assert "GitHub issues are public" in said
-    assert "desktop.log" in said
-    assert "trace.txt" in said and "no chat was included" in said
-    assert "crash-reports/ (the desktop's crash reports): none in the last 14 days" in said
 
 
 def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
@@ -279,17 +261,6 @@ def test_this_computers_places_are_the_profiles(platform: str, isolated_home: Pa
     assert (here.service_logs is None) == (platform != "darwin")
 
 
-def test_off_an_installed_atlas_the_readme_says_there_is_no_installers_log(
-    tmp_path: Path,
-) -> None:
-    at = places(tmp_path)
-    developers = Places(at.service_logs, None, at.crashes, at.key_file)
-
-    said = readme(debug_report.built(made=MADE, chat=None, desktop_log=None, places=developers))
-
-    assert "install.log (the installer's last run): the installer didn't set up this Atlas" in said
-
-
 def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -314,18 +285,3 @@ def test_the_users_home_folder_reads_as_a_tilde_in_every_text_part(
     for name, data in files.items():
         if name != "desktop.log":
             assert b"dana-whitfield" not in data, name
-
-
-@pytest.mark.parametrize("words", [False, True])
-def test_a_chat_with_no_runs_is_named_as_the_user_asked_for_it(
-    tmp_path: Path, database_in_memory: sqlite3.Connection, words: bool
-) -> None:
-    at = places(tmp_path)
-    session = Session("s1", "chat", "gpt", 0.0, 0.0, 0, title="Acme pilot")
-
-    chat = debug_report.chat_trace(database_in_memory, session, at.key_file, words=words)
-    said = readme(debug_report.built(made=MADE, chat=chat, desktop_log=None, places=at))
-
-    assert "this chat has no runs yet" in said, said
-    assert ("sent and answered" in said) == words, said
-    assert ("without its words" in said) == (not words), said

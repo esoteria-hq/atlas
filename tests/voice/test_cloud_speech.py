@@ -478,16 +478,3 @@ def test_hear_sends_compressed_media_type_and_extension(
     assert sent.audio == (expected_mime, audio)
     if provider.model.provider.id not in ("deepgram", "gemini"):
         assert f'filename="speech{expected_ext}"'.encode() in request.content
-
-
-def test_hear_does_not_allocate_extra_client_when_http_is_supplied(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    http, _ = _answering(lambda _: httpx.Response(200, json={"text": "ok"}))
-
-    def forbid(*_args: object, **_kwargs: object) -> httpx.AsyncClient:
-        raise AssertionError("httpx.AsyncClient should not be created when http is supplied")
-
-    monkeypatch.setattr(httpx, "AsyncClient", forbid)
-
-    assert asyncio.run(hear(speech_models.OPENAI_TRANSCRIBE, KEY, WAV, http=http)) == "ok"

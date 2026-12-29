@@ -1,5 +1,11 @@
 """Changes to an owned provider sequence keep its personalized drafts and progress."""
 
+from contextlib import closing
+from typing import Any
+
+import pytest
+
+from atlas.store.db import connect
 from atlas.store.prospects import Prospect
 from tests.api.campaign_sending_cases import requested
 from tests.api.owned_campaign import buyers
@@ -282,3 +288,84 @@ def test_confirmed_recipient_additions_survive_a_later_settings_failure(
     assert synced["status"] == "completed", synced
     assert len([r for r in fake_instantly.requests if r.path.endswith("/leads/add")]) == 2
     assert len([r for r in fake_instantly.requests if r.path.endswith("/activate")]) == 1
+
+
+def test_stale_campaign_after_begin_does_not_leave_correction_stuck_started(
+    owned_campaign: tuple[str, str],
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_instantly: FakeInstantly,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.tools import campaign_sync
+
+    campaign_id, _external_id = owned_campaign
+    corrected = requested(
+        fake_openai,
+        rpc,
+        "UpdateCampaign",
+        {
+            "action": "revise",
+            "campaign_id": campaign_id,
+            "expected_revision": 1,
+            "changes": {"tone": "short and warm"},
+        },
+    )
+    person_id = corrected["campaign"]["plan"]["prospect_list_id"] + ":1"
+    requested(
+        fake_openai,
+        rpc,
+        "UpdateCampaignPerson",
+        {
+            "action": "draft",
+            "campaign_id": campaign_id,
+            "expected_revision": 2,
+            "person_id": person_id,
+            "sequence_step_id": "intro",
+            "subject": "A short question",
+            "body": "Hi Priya, could Atlas help your team?",
+        },
+    )
+
+    real_begin = campaign_sync.campaign_operations.begin
+    bumped = False
+
+    def begin_then_bump(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        nonlocal bumped
+        receipt = real_begin(*args, **kwargs)
+        if not bumped:
+            bumped = True
+            database = args[0]
+            database.execute(
+                "UPDATE campaigns SET revision = revision + 1 WHERE id = ?",
+                (campaign_id,),
+            )
+            database.commit()
+        return receipt
+
+    monkeypatch.setattr(campaign_sync.campaign_operations, "begin", begin_then_bump)
+    synced = requested(
+        fake_openai,
+        rpc,
+        "EditInstantlyCampaignQueue",
+        {
+            "campaign_id": campaign_id,
+            "expected_revision": 2,
+        },
+    )
+
+    assert synced.get("status") == "failed", synced
+    assert synced.get("uncertain") is False, synced
+    assert not [r for r in fake_instantly.requests if "/leads/" in r.path and r.method == "PATCH"]
+    with closing(connect()) as database:
+        started_ops = database.execute(
+            "SELECT id, status FROM campaign_operations"
+            " WHERE campaign_id = ? AND status = 'started'",
+            (campaign_id,),
+        ).fetchall()
+        started_steps = database.execute(
+            "SELECT call_id, status FROM task_steps WHERE name = 'EditInstantlyCampaignQueue'"
+            " AND status = 'started'"
+        ).fetchall()
+    assert started_ops == []
+    assert started_steps == []

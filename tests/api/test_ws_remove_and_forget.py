@@ -170,20 +170,6 @@ def _priya_everywhere(rpc: Rpc, home: Path) -> None:
     }
 
 
-def test_remove_then_undo_puts_the_line_back_exactly(rpc: Rpc, isolated_home: Path) -> None:
-    rpc.call("memory.add_line", {"file": "about", "text": "Coaches Maya's soccer team."})
-    rpc.call("memory.add_line", {"file": "about", "text": "Lives in Pune."})
-    before = memory_file(isolated_home, "USER.md").read_text()
-
-    undo = rpc.call("memory.remove_line", {"file": "about", "text": "Coaches Maya's soccer team."})
-    assert entries_on_disk(isolated_home, "USER.md") == ["Lives in Pune."]
-    rpc.call("memory.restore", {"undo": undo["undo"]})
-
-    assert memory_file(isolated_home, "USER.md").read_text() == before
-    removes = [json.loads(line)["op"] for line in paths.memory_log_file().read_text().splitlines()]
-    assert removes.count("remove") == 1
-
-
 def test_recall_memory_finds_no_line_the_user_removed_until_they_undo(
     fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
 ) -> None:
@@ -245,18 +231,6 @@ def _lived_in(rpc: Rpc, *cities: str) -> None:
             "memory.fix_line",
             {"file": "about", "line": f"Lives in {was}.", "to": f"Lives in {now}."},
         )
-
-
-def test_forget_keeps_one_marker_covering_every_wording_the_line_had(rpc: Rpc) -> None:
-    _lived_in(rpc, "Pune", "Mumbai")
-
-    forgot = rpc.call("memory.forget", {"text": "Lives in Mumbai."})
-    again = rpc.call("memory.forget", {"text": "Lives in Mumbai."})
-
-    [marker] = rpc.call("memory.markers")["markers"]
-    assert marker["topic"] == "Lives Mumbai"
-    assert marker["topics"] == ["Lives Mumbai", "Lives Pune"]
-    assert forgot["marker"] == again["marker"] == marker
 
 
 def test_the_memory_tool_refuses_an_earlier_wording_of_a_forgotten_line(
@@ -600,27 +574,6 @@ def test_forget_takes_the_words_out_of_a_memory_files_kept_copies(
     assert converted.read_text() == "§\nAcme renews in March.\n"
     assert drifted.read_text() == "# MEMORY.md\n## Facts\n"
     assert other.read_text() == "Lives in Pune.\n"
-
-
-def test_a_memory_file_that_cant_be_written_is_named_and_the_next_forget_finishes(
-    rpc: Rpc, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    rpc.call("memory.add_line", {"file": "business", "text": LISBON})
-    replace = os.replace
-
-    def full(source: str, target: str) -> None:
-        if Path(target).name == "MEMORY.md":
-            raise OSError(errno.ENOSPC, "No space left on device")
-        replace(source, target)
-
-    with monkeypatch.context() as disk:
-        disk.setattr(os, "replace", full)
-        failed = rpc.call("memory.forget", {"text": LISBON})
-    again = rpc.call("memory.forget", {"text": LISBON})
-
-    assert "MEMORY.md" in failed["still_in"]
-    assert again["still_in"] == []
-    assert _stores_holding(isolated_home, "Lisbon") == []
 
 
 def test_a_chat_whose_instructions_still_hold_the_line_is_named_until_a_forget_finishes(

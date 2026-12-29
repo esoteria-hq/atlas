@@ -270,6 +270,9 @@ class RunContext:
     instruction_revision: str | None = None
     stopped: asyncio.Event | None = None
     waiting: StepWaiting | None = None
+    # Returns once the calls before this one in its step have ended; only for a call that may run
+    # beside others of its app (`side_by_side.saved_in_order`).
+    turn: Callable[[], Awaitable[object]] | None = None
     evidence_sources: tuple[SourceRef, ...] = ()
     # Streams the next piece of what the call prints to its step, live (a CodeShell command's
     # output); called on the run's event loop. None where nothing shows it.

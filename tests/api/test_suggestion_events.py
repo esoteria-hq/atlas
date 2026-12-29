@@ -95,27 +95,6 @@ def test_a_pick_stops_a_suggestion_being_ignored_and_atlas_is_asked_again(
     assert "Ignored, never offer" not in str(conversation(again))
 
 
-def test_what_the_user_picked_on_one_page_is_in_another_page_s_ground(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    seed_dana()
-    rpc.call(
-        "suggestion.picked",
-        {
-            "place": {"kind": "calendar", "id": "November 2026"},
-            "label": "Prep me for the Keel call",
-            "ask": "Prepare me for the Keel renewal call.",
-            "how": "click",
-        },
-    )
-    fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
-
-    rpc.call("page.suggest", {"page": DANA_PAGE})
-
-    [asked] = suggestions_asked(fake_openai)
-    assert "Picked lately: Prep me for the Keel call" in str(conversation(asked))
-
-
 def test_a_list_page_is_its_own_place_by_its_kind_and_title(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

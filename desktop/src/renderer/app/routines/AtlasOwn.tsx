@@ -29,6 +29,7 @@ export function AtlasOwn({
   lastOf,
   onSet,
   onLatest,
+  onAhead,
   onConnect,
 }: {
   rows: readonly Routine[];
@@ -36,6 +37,7 @@ export function AtlasOwn({
   lastOf: (r: Routine) => string | null;
   onSet: (r: Routine, on: boolean) => void;
   onLatest: (r: Routine) => void;
+  onAhead: (r: Routine) => void;
   onConnect: (r: Routine) => void;
 }) {
   const heading = useId();
@@ -127,6 +129,8 @@ export function AtlasOwn({
                           {...ROVING_ROW}
                           aria-label={`${PAGE_WORDS.latest}: ${r.name}`}
                           onClick={() => onLatest(r)}
+                          onPointerEnter={() => onAhead(r)}
+                          onFocus={() => onAhead(r)}
                         >
                           {PAGE_WORDS.latest}
                         </Button>

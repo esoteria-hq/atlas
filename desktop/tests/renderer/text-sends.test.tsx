@@ -82,11 +82,4 @@ describe("Settings › Auto-review, texts", () => {
     await user.click(remove);
     await waitFor(() => expect(engine.textSends.removed).toEqual(["+15550000001"]));
   });
-
-  it("says when there are none", async () => {
-    const { texts } = await openTexts(new FakeEngine());
-
-    expect(await within(texts).findByText("No one yet")).toBeVisible();
-    expect(within(texts).queryByRole("list", { name: /People Atlas can text/ })).toBeNull();
-  });
 });

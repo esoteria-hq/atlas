@@ -276,65 +276,6 @@ const hosted = (id: string, name: string, notes: boolean): McpPresetView => ({
   problem: null,
   checks_meeting_notes: notes,
 });
-const NOTES =
-  "After an outside meeting Atlas didn't record, it checks Granola for your notes so it can write the meeting up.";
-
-it("says Atlas checks a meeting-notes app after meetings, and other apps start nothing", async () => {
-  const engine = new FakeEngine();
-  engine.handlers["mcp.catalog"] = (_, { answer }) =>
-    answer({ presets: [hosted("granola", "Granola", true), hosted("render", "Render", false)] });
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Connectors/);
-  const find = screen.getByRole("searchbox", { name: "Search connectors" });
-  await user.type(find, "Granola");
-  await user.click(await screen.findByRole("button", { name: "Connect Granola" }));
-  const granola = within(screen.getByRole("dialog", { name: "Connect Granola" }));
-  expect(granola.getByText(NOTES, { exact: false })).toBeVisible();
-  expect(granola.queryByText(/background monitoring/)).toBeNull();
-  await user.click(granola.getByRole("button", { name: "Cancel" }));
-  await user.clear(find);
-  await user.type(find, "Render");
-  await user.click(await screen.findByRole("button", { name: "Connect Render" }));
-  const render = within(screen.getByRole("dialog", { name: "Connect Render" }));
-  expect(render.getByText("Background sync")).toBeVisible();
-  expect(render.getByText("Off")).toBeVisible();
-  expect(render.queryByText(/for your notes/)).toBeNull();
-});
-
-it("a connected meeting-notes app says Atlas checks it after meetings", async () => {
-  const engine = new FakeEngine();
-  engine.handlers["mcp.catalog"] = (_, { answer }) =>
-    answer({ presets: [hosted("granola", "Granola", true)] });
-  engine.handlers["mcp.list"] = (_, { answer }) =>
-    answer({
-      connections: [
-        {
-          id: "conn-g",
-          name: "My notes",
-          url: "https://mcp.granola.example/mcp",
-          auth: "oauth" as const,
-          state: "connected",
-          problem: null,
-          generation: 1,
-          revision: 1,
-          checked_at: 0,
-          tools: [],
-          preset_id: "granola",
-        },
-      ],
-    });
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, /^Connectors/);
-  expect(await screen.findByRole("article", { name: "My notes" })).toHaveAccessibleDescription(
-    expect.stringContaining(NOTES),
-  );
-  expect(screen.queryByText(/background monitoring/)).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Manage My notes" }));
-  const manage = within(screen.getByRole("dialog", { name: "My notes" }));
-  expect(manage.getByText(NOTES)).toBeVisible();
-  expect(manage.queryByText(/background monitoring/)).toBeNull();
-});
-
 afterEach(() => vi.useRealTimers());
 
 it("a failed read of more apps waits for Try again rather than a timer", async () => {

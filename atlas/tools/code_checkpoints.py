@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,14 @@ _GIT_TIMEOUT_S = 20.0
 _TREE_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 _MAX_UNTRACKED_PREVIEW_BYTES = 12_000
 _MAX_UNTRACKED_PREVIEW_FILES = 6
+_reading_or_restoring = threading.Lock()
+
+
+def wait_for_checkpoint() -> None:
+    """Called before Atlas itself changes a project's files, so no change starts halfway through a
+    checkpoint or an undo, in this chat or another."""
+    with _reading_or_restoring:
+        pass
 
 
 @dataclass(frozen=True)
@@ -95,6 +104,11 @@ def snapshot_workspace(workspace: str | Path) -> str | None:
     Returns the 40-character hex `tree_sha`, or `None` when `workspace` is not a git repository or
     git cannot produce a tree. Never modifies `.git/index` or `HEAD`.
     """
+    with _reading_or_restoring:
+        return _snapshot(workspace)
+
+
+def _snapshot(workspace: str | Path) -> str | None:
     repo_root = _repo_root(workspace)
     if repo_root is None:
         return None
@@ -174,6 +188,11 @@ def restore_workspace(workspace: str | Path, tree_sha: str) -> str:
     Removes non-ignored files absent from `tree_sha`, then checks out every entry of `tree_sha`
     using a temporary `GIT_INDEX_FILE`.
     """
+    with _reading_or_restoring:
+        return _restore(workspace, tree_sha)
+
+
+def _restore(workspace: str | Path, tree_sha: str) -> str:
     if not _TREE_SHA_RE.fullmatch(tree_sha):
         raise ValueError(f"Invalid checkpoint tree SHA: {tree_sha!r}")
     repo_root = _repo_root(workspace)

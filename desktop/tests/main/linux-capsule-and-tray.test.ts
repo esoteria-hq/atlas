@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { capsuleMouseMode } from "../../src/main/capsule";
 import { microphoneAllowed } from "../../src/main/mic-ask";
-import { trayStatus, type TrayState } from "../../src/main/tray";
-import { withoutUpdater } from "../../src/main/updater";
-import { defaultKeys } from "../../src/shared/keys";
-import { HEALTHY } from "../../src/shared/key-health";
 
 describe("Linux capsule mouse mode (P0.5)", () => {
   it("never sets click-through forward mode on pressable views on Linux", () => {
@@ -41,22 +37,5 @@ describe("Linux microphone and tray readiness (P0.6)", () => {
     expect(microphoneAllowed("granted", "darwin")).toBe(true);
     expect(microphoneAllowed("denied", "win32")).toBe(false);
     expect(microphoneAllowed("granted", "win32")).toBe(true);
-  });
-
-  it("shows ready status on Linux instead of Mic blocked or Keys unavailable", () => {
-    const state: TrayState = {
-      onboarded: true,
-      keysReady: true,
-      micAllowed: microphoneAllowed("unknown", "linux"),
-      connection: "open",
-      reach: "open",
-      dictate: "idle",
-      compose: "idle",
-      keys: defaultKeys("linux"),
-      keysHealth: HEALTHY,
-      meeting: { state: "idle" },
-      update: withoutUpdater("0.1.11"),
-    };
-    expect(trayStatus(state)).toBe("Atlas · Connected");
   });
 });

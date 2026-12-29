@@ -513,10 +513,12 @@ def _build_launch_config(
 async def _run_program(
     target: _LaunchTarget, cfg: TurnLaunchConfig, ctx: _PumpContext
 ) -> AsyncGenerator[RunEvent]:
-    """Start the program on the turn and stream what it does into `ctx`; ends with one
-    MessageComplete."""
+    """Stream the program's turn into `ctx`, unless it was stopped; ends with a MessageComplete."""
     spec, parser = drv.build_driver(cfg)
     ctx.keep_stdin_open = spec.keep_stdin_open
+    if ctx.control.stop_requested:
+        yield _final_event(target.descriptor, ctx, None)
+        return
     options = process_families.SpawnOptions(
         stdin=asyncio.subprocess.PIPE
         if spec.keep_stdin_open or spec.told is not None
@@ -758,7 +760,7 @@ async def _stream_local_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
     if isinstance(validated, str):
         yield MessageComplete("error", "", error=validated)
         return
-    code_run.turn_settings(req.connection, req.task, "auto")
+    await code_run.capture_local_turn_checkpoint(req.connection, req.task)
     mcp_servers = (
         await ext_remote.load_acp_mcp_servers(
             req.connection, deps=req.deps, now=req.clock().timestamp(), include_stdio=True

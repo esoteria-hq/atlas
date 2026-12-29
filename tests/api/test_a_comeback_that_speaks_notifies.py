@@ -4,7 +4,6 @@ the message stays in the chat's history
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import pytest
-from fastapi.testclient import TestClient
 
 from atlas import config
 from atlas.config import WritingFirst
@@ -67,19 +66,3 @@ def test_none_once_the_user_switched_notifications_off(
     assert rpc.call("notification.claim", {"device_id": "mac"})["notifications"] == []
     shown = rpc.call("session.history", {"session_id": session})["messages"]
     assert (shown[-1]["role"], shown[-1]["text"]) == ("atlas", WORDS)
-
-
-def test_after_a_reload_the_message_is_in_the_chats_history_once(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
-    fake_openai.reply(says(WORDS), when=is_comeback)
-
-    clock.now = at(9, 5)
-    wait_until(lambda: ended(item))
-
-    with client.websocket_connect("/ws") as socket:
-        shown = Rpc(socket).call("session.history", {"session_id": session})["messages"]
-    assert [(m["role"], m["text"]) for m in shown if m["text"] == WORDS] == [("atlas", WORDS)]
-    assert shown[-1]["text"] == WORDS

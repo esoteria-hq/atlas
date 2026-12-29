@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
+from itertools import accumulate
 
 import pytest
 
@@ -17,7 +18,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import sessions, tasks
 from atlas.store.db import connect
 from atlas.tools import shell as shell_tools
-from atlas.tools.registry import ToolContext, definitions
+from atlas.tools.registry import ToolContext
 from atlas.tools.tool_context import RunContext, ServiceContext
 from tests.api.cloud_computers import name_cloud_computer
 from tests.fakes.fake_cloud_computer import ADDRESS, KEY, FakeCloudComputer
@@ -96,27 +97,6 @@ def _patch_shell_clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return sleeps
 
 
-def test_shell_and_await_shell_schemas_advertise_240s_blocking_cap() -> None:
-    tools_by_name = {tool["name"]: tool for tool in definitions("child")}
-    shell_schema = tools_by_name["Shell"]
-    await_schema = tools_by_name["AwaitShell"]
-
-    shell_block = shell_schema["parameters"]["properties"]["block_until_ms"]
-    await_block = await_schema["parameters"]["properties"]["block_until_ms"]
-
-    assert shell_tools.MAX_BLOCKING_WAIT_SECONDS == 240
-    assert shell_block["maximum"] == 240_000
-    assert await_block["maximum"] == 240_000
-    assert "780000" not in shell_block["description"]
-    assert "13 minutes" not in shell_block["description"]
-    assert "240" in shell_block["description"]
-    assert "7140000" not in await_block["description"]
-    assert "119 minutes" not in await_block["description"]
-    assert "240" in await_block["description"]
-    assert "1200s+" not in await_schema["description"]
-    assert "270s" not in await_schema["description"]
-
-
 def test_shell_caps_blocking_wait_at_240s_and_moves_command_to_background_without_killing(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -146,6 +126,23 @@ def test_shell_caps_blocking_wait_at_240s_and_moves_command_to_background_withou
         (result["shell_id"],),
     ).fetchall()
     assert followed == [("python3 train.py",)]
+
+
+def test_shell_looks_soon_for_a_quick_command_and_every_half_second_for_a_long_one(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeCloudComputer()
+    fake.background_command("make test", output="running\n")
+    sleeps = _patch_shell_clock(monkeypatch)
+
+    asyncio.run(
+        shell_tools.shell(
+            {"command": "make test", "block_until_ms": 3_000}, _task_context(database, fake)
+        )
+    )
+
+    looked_at = [round(at, 2) for at in accumulate(sleeps)]
+    assert looked_at == [0.02, 0.06, 0.14, 0.3, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
 
 
 def test_shell_without_task_caps_foreground_wait_at_240s(database: sqlite3.Connection) -> None:

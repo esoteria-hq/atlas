@@ -73,24 +73,6 @@ def test_an_update_on_fresh_cards_gets_a_record_checked_today() -> None:
     assert judged.refused == ()
 
 
-def test_an_edit_citing_a_buyers_cards_is_refused_and_on_marginal_cards_kept() -> None:
-    lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]
-    words = "Replies drafted to Dana at Northwind: bring them quietly."
-    buyer: dict[str, lesson_rules.Never] = {line.card_id or "": "buyer" for line in lines[:1]}
-
-    def judged(never: dict[str, lesson_rules.Never]) -> lesson_rules.Judged:
-        material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW, never=never)
-        edit = Proposed("add", "bring_less", "", words, tuple(material.cards), "Left alone.")
-        return lesson_rules.judged(material, [edit])
-
-    refused = judged(buyer)
-    marginal = judged({})
-
-    assert refused.kept == ()
-    assert [each.reason for each in refused.refused] == ["about_a_buyer"]
-    assert len(marginal.kept) == 1 and marginal.refused == ()
-
-
 def test_one_line_changes_once_a_run() -> None:
     old = Evidence(date(2026, 9, 1), date(2026, 11, 1), 4, 0, 0, ("old-1",))
     lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]

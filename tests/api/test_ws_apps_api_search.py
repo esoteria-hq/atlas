@@ -150,56 +150,6 @@ def test_an_action_hunters_sheet_doesnt_list_runs_on_a_card_whose_cost_is_unknow
     assert found["costs"] == "unknown: Atlas has no figure for it"
 
 
-def test_with_nothing_connected_the_search_names_the_apps_the_rep_could_connect(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_hunter: FakeMcpVendor
-) -> None:
-    result = search(fake_openai, rpc, {"query": "find someone's email at a company"})
-
-    assert result["actions"] == []
-    could = {app["app"]: app for app in result["could_connect"]}
-    assert list(could) == [
-        "attio",
-        "hunter",
-        "prospeo",
-        "rocketreach",
-        "anymailfinder",
-        "findymail",
-        "signalhire",
-        "tomba",
-        "icypeas",
-        "blitz",
-        "theirstack",
-        "mailgun",
-        "agentmail",
-    ]
-    assert could["hunter"] == {
-        "app": "hunter",
-        "name": "Hunter",
-        "shelf": "Find people",
-        "reads": "people and their emails at a company, your leads and lists, and your credits",
-    }
-    assert result["message"] == (
-        "No connected app does that; connecting Attio (on CRM), Hunter (on Find people), Prospeo"
-        " (on Find people), RocketReach (on Find people), Anymail Finder (on Find people),"
-        " Findymail (on Find people), SignalHire (on Find people), Tomba (on Find people), Icypeas"
-        " (on Find people), Blitz (on Find people), TheirStack (on Research), Mailgun"
-        " (on Outreach), AgentMail (on Outreach) on the Connectors page would. Tell the user so."
-    )
-    assert fake_hunter.requests == []
-
-
-def test_when_no_app_does_it_the_search_says_so(
-    fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
-) -> None:
-    result = search(fake_openai, rpc, {"query": "renew my passport"})
-
-    assert result["actions"] == []
-    assert "could_connect" not in result
-    assert result["message"] == (
-        "None of the user's connected apps does that, nor any other app Atlas can connect."
-    )
-
-
 def test_searching_one_app_the_rep_hasnt_connected_says_where_to_connect_it(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

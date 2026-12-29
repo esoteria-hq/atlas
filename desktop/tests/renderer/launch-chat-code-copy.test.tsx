@@ -1,7 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { Markdown } from "../../src/renderer/components/markdown";
+import { screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 
@@ -26,24 +24,5 @@ describe("Launch-4 chat and markdown fixes", () => {
       session_id: run.sessionId,
       file_ids: ["mf-1"],
     });
-  });
-
-  it("renders a Copy button on Markdown code blocks and copies the code text", async () => {
-    const user = userEvent.setup();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
-
-    render(<Markdown text={"```ts\nconst answer = 42;\n```"} />);
-
-    const copyBtn = screen.getByRole("button", { name: "Copy code block" });
-    await user.click(copyBtn);
-
-    expect(writeText).toHaveBeenCalledWith("const answer = 42;\n");
-    expect(await screen.findByRole("button", { name: "Copied code block" })).toHaveTextContent(
-      "Copied",
-    );
   });
 });

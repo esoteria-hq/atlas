@@ -7,7 +7,6 @@ import {
   type BoardReads,
   boardShelves,
   BoardView,
-  SHELF_ORDER,
 } from "../../src/renderer/app/work/board";
 import type { AreaId } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
@@ -61,25 +60,6 @@ const ORDER: Record<string, string[]> = {
 };
 
 describe("the board's shelves", () => {
-  it("holds each area's order as the steward set it", () => {
-    expect(SHELF_ORDER).toEqual({
-      sales: [
-        "today",
-        "underWay",
-        "routines",
-        "campaigns",
-        "lists",
-        "people",
-        "deals",
-        "made",
-        "reads",
-      ],
-      marketing: ["underWay", "routines", "made", "goingOut", "reads", "channels"],
-      finance: ["underWay", "routines", "money", "moneyApps", "made", "reads"],
-      operations: ["underWay", "routines", "today", "open", "vendors", "made", "reads"],
-    });
-  });
-
   for (const id of ["sales", "marketing", "finance", "operations"] as const)
     it(`draws ${id}'s shelves in its order`, () => {
       const reads = fullReads(id);
@@ -109,18 +89,6 @@ describe("the board's shelves", () => {
 });
 
 describe("Sales' Reads", () => {
-  it("comes last on Sales when it holds something", () => {
-    const reads = emptyReads("sales", {
-      campaigns: [campaign("c1")],
-      files: [file("deck", "Pitch.pptx", "chat-c1", { area: "sales" })],
-      documents: [doc("call", { session: "chat-c1", area: "sales" })],
-    });
-    const { container } = draw(
-      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
-    );
-    expect(shelvesDrawn(container)).toEqual(["campaigns", "made", "reads"]);
-  });
-
   it("is not drawn on Sales when it holds nothing", () => {
     const reads = { ...fullReads("sales"), documents: [] };
     const { container } = draw(

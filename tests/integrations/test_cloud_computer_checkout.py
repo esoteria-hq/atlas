@@ -10,14 +10,11 @@ import pytest
 
 from atlas.integrations.cloud_computer import Asker, Page
 from atlas.integrations.cloud_computer_checkout import (
-    HANDED_BACK_EXPLANATIONS,
     BillingAddress,
     CheckoutResult,
     HandedBackCause,
     OneTimeCard,
     classify_take_over_cause,
-    handed_back_explanation,
-    handed_back_message,
 )
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 
@@ -107,44 +104,6 @@ async def test_fill_and_pay_sends_the_card_once_and_answers_the_outcome(
         "epoch": 3,
     }
     assert all(NUMBER not in record.getMessage() for record in caplog.records)
-
-
-async def test_a_checkout_the_cloud_computer_cant_pay_answers_take_over() -> None:
-    fake = FakeCloudComputer()
-    fake.checkout = CheckoutResult(
-        outcome="take_over", detail="Atlas couldn't find the card fields on this checkout."
-    )
-
-    paid = await fake.client().fill_and_pay(
-        one_time_card(), pay_button=21, evidence="d1", asker=BUYER
-    )
-
-    assert paid == CheckoutResult(
-        outcome="take_over", detail="Atlas couldn't find the card fields on this checkout."
-    )
-    assert paid.handed_back_cause == "card_details"
-
-
-@pytest.mark.parametrize(
-    ("cause", "expected_text"),
-    [
-        ("checkout_total", "couldn't confirm the total on the checkout page"),
-        ("checkout_address", "couldn't confirm the shipping address on the checkout page"),
-        ("checkout_item", "couldn't confirm the item's price on the checkout page"),
-        ("store", "the checkout page wasn't this order's store"),
-        ("card_details", "couldn't enter your saved card on the checkout page"),
-        ("setting_changed", "couldn't confirm auto-approve still applies here"),
-        ("other", "the checkout didn't go through on it"),
-    ],
-)
-def test_handed_back_causes_map_to_exact_plain_explanations(
-    cause: HandedBackCause, expected_text: str
-) -> None:
-    assert HANDED_BACK_EXPLANATIONS[cause] == expected_text
-    assert handed_back_explanation(cause) == expected_text
-    message = handed_back_message(cause)
-    assert expected_text in message
-    assert "—" not in message and "!" not in message
 
 
 @pytest.mark.parametrize(

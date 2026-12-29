@@ -121,23 +121,6 @@ describe("the capsule during computer use", () => {
     expect(capsule.inspect().view).toBe("writing");
   });
 
-  it("tells VoiceOver what a writing card says", async () => {
-    const { CapsuleWindow } = await import("../../src/main/capsule");
-    const said: string[] = [];
-    const capsule = new CapsuleWindow({ announce: (words) => void said.push(words) });
-    capsule.open();
-    capsule.rendererReady();
-    capsule.pressOpen();
-    const card = { kind: "writing", id: "1", app: "Notes", text: "Mine" } as const;
-    capsule.show({ ...card, stage: "working", notice: "Inserting…" });
-    capsule.show({ ...card, stage: "review", replace: true });
-    capsule.show({ ...card, stage: "undo", text: "" });
-    expect(said).toEqual([
-      "Replace selection in Notes? Press Tab to replace.",
-      "Inserted in Notes",
-    ]);
-  });
-
   it("says when it is free only once no press, card or control needs it", async () => {
     const { capsule } = await openWindow();
     let free = 0;

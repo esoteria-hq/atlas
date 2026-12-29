@@ -258,38 +258,45 @@ async def _perform(
     def guard() -> None:
         if prior:
             prior()
-        campaign_operations.current(
-            context.database,
-            campaign,
-            task,
-            context.run_state.instruction_revision,
-            context.clock().timestamp(),
-            historical=True,
-        )
-        current = campaigns.find(context.database, campaign.id)
-        if current is None or current.status != "paused":
-            raise AuthorityChanged("The current owned queue must remain paused during correction.")
-        unchanged(campaign, context)
-        current_leads, _ = provider_preparation(
-            campaign,
-            campaign_progress.people(context.database, campaign.plan, campaign.id),
-            context,
-        )
+        try:
+            campaign_operations.current(
+                context.database,
+                campaign,
+                task,
+                context.run_state.instruction_revision,
+                context.clock().timestamp(),
+                historical=True,
+            )
+            current = campaigns.find(context.database, campaign.id)
+            if current is None or current.status != "paused":
+                raise AuthorityChanged(
+                    "The current owned queue must remain paused during correction."
+                )
+            unchanged(campaign, context)
+            current_leads, _ = provider_preparation(
+                campaign,
+                campaign_progress.people(context.database, campaign.plan, campaign.id),
+                context,
+            )
+        except ValueError as error:
+            raise AuthorityChanged(str(error)) from error
         if current_leads != context.action.campaign_leads:
             raise AuthorityChanged("Recipients or drafts changed during paused queue correction.")
 
     from atlas.authority import guarded
 
     result: JsonObject
+    dispatched = False
     try:
         with guarded(guard):
             guard()
+            dispatched = True
             result = await campaign_updates.call(reach, method, item_id, body)
     except (ProviderError, httpx.HTTPError, AuthorityChanged) as error:
         result = {
             "error": str(error),
-            "uncertain": isinstance(error, (httpx.HTTPError, AuthorityChanged))
-            or may_have_done(error),
+            "uncertain": (dispatched and isinstance(error, (httpx.HTTPError, AuthorityChanged)))
+            or (isinstance(error, ProviderError) and may_have_done(error)),
         }
     tasks.complete_step(context.database, task, receipt["call_id"], json.dumps(result))
     status = campaign_operations.finish(

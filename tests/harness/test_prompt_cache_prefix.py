@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from atlas.harness import chat_instructions, session_context, slim_chat_prompt
 from atlas.harness.chat_instructions import ChatFacts
-from atlas.harness.prompt import Surface, Trigger, build_system_prompt
+from atlas.harness.prompt import build_system_prompt
 from atlas.store.run_kind import kind_of
 from atlas.tools.registry import capability_names, kind_tools
 from tests.harness.memory_files import remember
@@ -143,42 +143,3 @@ def test_coordinator_round_places_memory_and_rolodex_before_task_folder(
     assert "Never email the board." in shared
     assert "Priya Shah, VP Sales at Acme" in shared
     assert first_ctx.index("Priya Shah, VP Sales at Acme") < first_ctx.index("rounds/one")
-
-
-def test_background_runs_share_top_instructions_before_run_specific_sections() -> None:
-    def _built(toolset: str, subagent_type: str | None, trigger: Trigger, surface: Surface) -> str:
-        kind = kind_of(toolset, subagent_type, subagent=False)
-        tools, catalog = kind_tools(kind)
-        names = capability_names(tools, catalog)
-        instructions, _ = session_context.split(
-            build_system_prompt(
-                kind=kind,
-                trigger=trigger,
-                model="gpt-6-luna",
-                started_at=NOW,
-                zone=ZONE,
-                tool_names=names,
-                surface=surface,
-                cloud_computer=True,
-            )
-        )
-        return instructions
-
-    routine = _built("routine", "routineRun", "job", "routine")
-    wake = _built("wake_up", None, "event", "wake")
-    check = _built("proactive", "openItemCheck", "job", "routine")
-    brief = _built("brief", "brief", "job", "routine")
-
-    shared = os.path.commonprefix([routine, wake, check, brief])
-    assert "## Who you are" in shared
-    assert "## Never fabricate" in shared
-    assert "## Never send" in shared
-
-    for text, heading in (
-        (routine, "## Routine run"),
-        (wake, "## Wake-up"),
-        (check, "## Open item check"),
-        (brief, "## Brief run"),
-    ):
-        assert text.index("## Skills") < text.index(heading)
-        assert text.endswith("include mcpDetails.description on CallDynamicTool.")

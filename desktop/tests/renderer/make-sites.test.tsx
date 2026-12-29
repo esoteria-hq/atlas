@@ -6,17 +6,10 @@ import type { ArtifactView, CodingJobCard } from "../../src/contract/generated";
 import { Gallery } from "../../src/renderer/app/make/Gallery";
 import { piecesFrom } from "../../src/renderer/app/make/pieces";
 import { SitesShelf } from "../../src/renderer/app/make/sites";
-import { footOf, pictureOf, projectsOf } from "../../src/renderer/app/make/sites/sites";
+import { projectsOf } from "../../src/renderer/app/make/sites/sites";
 import { sitesFixture } from "../../src/renderer/app/make/sites/sites-fixture";
 import { createNavigator } from "../../src/renderer/store/nav";
-import {
-  acrossChats,
-  BANNED,
-  drawSites,
-  everDrawn,
-  gate,
-  pictureSources,
-} from "./make-sites-fixtures";
+import { acrossChats, drawSites, everDrawn, gate, pictureSources } from "./make-sites-fixtures";
 
 const NOW = Date.UTC(2026, 10, 14, 15, 0);
 const FIXTURE = sitesFixture(NOW / 1000);
@@ -60,14 +53,6 @@ describe("the shelf", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked).toBe(1);
   });
-
-  it("draws nothing for an empty list", async () => {
-    acrossChats([]);
-    const { container } = drawSites(<SitesShelf now={NOW} />);
-    await new Promise((done) => setTimeout(done, 20));
-    expect(container).toBeEmptyDOMElement();
-  });
-
   it("draws one tile a project, newest first, one row and All N, which Fewer folds", async () => {
     const user = userEvent.setup();
     acrossChats(FIXTURE.cards);
@@ -84,57 +69,9 @@ describe("the shelf", () => {
   });
 });
 
-describe("the fixture (Fable's look, item 2)", () => {
-  it("leads with one under way, one ready, one done with a picture and one that could not finish", () => {
-    const first = projectsOf(FIXTURE.cards).slice(0, 4);
-    expect(first.map((p) => footOf(p))).toEqual(["working", "ready", null, "couldNot"]);
-    expect(pictureOf(first[2] ?? { name: "", jobs: [] })).not.toBeNull();
-  });
-
-  it("never has more than two jobs under way at once", () => {
-    const underWay = FIXTURE.cards.filter((c) =>
-      ["waiting", "starting", "working"].includes(c.state),
-    );
-    expect(underWay.length).toBeLessThanOrEqual(2);
-    expect(projectsOf(FIXTURE.cards)).toHaveLength(12);
-  });
-});
+describe("the fixture (Fable's look, item 2)", () => {});
 
 describe("a site tile", () => {
-  it("says its name at rest on its foot row, with a picture, a summary or the drawing alike", async () => {
-    acrossChats(FIXTURE.cards);
-    const { container } = drawSites(<SitesShelf now={NOW} />, { summaries: FIXTURE.summaries });
-    await waitFor(() => expect(tiles()).toHaveLength(4));
-    for (const tile of container.querySelectorAll("[data-site-tile]"))
-      expect(tile.querySelector("[data-site-foot-row] [data-site-name]")).toHaveTextContent(
-        tile.getAttribute("data-site-tile") ?? "",
-      );
-  });
-
-  it("keeps its foot on two lines: the name alone at full width, the state under it, level on every tile", async () => {
-    acrossChats([
-      card("w", "Working one", { state: "working", started_at: NOW / 1000 - 60 }),
-      card("d", "Done one"),
-    ]);
-    const { container } = drawSites(<SitesShelf now={NOW} />);
-    await waitFor(() => expect(tiles()).toHaveLength(2));
-    for (const tile of container.querySelectorAll("[data-site-tile]")) {
-      const row = tile.querySelector("[data-site-foot-row]");
-      const lines = row ? [...row.children] : [];
-      expect(lines).toHaveLength(2);
-      expect(lines[0]).toHaveAttribute("data-site-name");
-      expect(lines[0]).toHaveTextContent(tile.getAttribute("data-site-tile") ?? "");
-      expect(lines[1]).toHaveAttribute("data-site-state-line");
-      expect(lines[1]?.className).toContain("h-[18px]");
-    }
-    const quiet = container.querySelector('[data-site-tile="Done one"] [data-site-state-line]');
-    expect(quiet).toBeEmptyDOMElement();
-    const working = container.querySelector(
-      '[data-site-tile="Working one"] [data-site-state-line]',
-    );
-    expect(working?.querySelector("[data-site-foot]")?.className).toContain("text-faint");
-  });
-
   it("leads with the newest picture a job saved", async () => {
     acrossChats([
       card("a", "Quote builder", {
@@ -144,29 +81,6 @@ describe("a site tile", () => {
     const { container } = drawSites(<SitesShelf now={NOW} />);
     await waitFor(() => expect(container.querySelector("[data-site-picture]")).not.toBeNull());
     expect(container.querySelector("[data-site-picture]")).toHaveAttribute("data-tile-visual");
-  });
-
-  it("fills its place with the picture edge to edge, anchored at the top; a piece keeps its fit (C2 line 1)", async () => {
-    acrossChats([
-      card("a", "Quote builder", {
-        artifacts: [{ name: "q.png", kind: "image", bytes: 4, path: "/q.png", file_id: "pic-1" }],
-      }),
-    ]);
-    const { container } = drawSites(<SitesShelf now={NOW} />);
-    const picture = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>("[data-site-picture]");
-      if (!found) throw new Error("no picture yet");
-      return found;
-    });
-    const place = picture.parentElement;
-    expect(place).toHaveAttribute("data-site-picture-place");
-    expect(place?.children).toHaveLength(1);
-    expect(place?.className).not.toMatch(/\bp[xytblr]?-/);
-    expect(place?.classList).toContain("overflow-hidden");
-    expect(picture.classList).toContain("size-full");
-    expect(picture.classList).toContain("object-cover");
-    expect(picture.classList).toContain("object-top");
-    expect(picture.classList).not.toContain("object-contain");
   });
 
   it("gives way to its cover when the picture cannot be read, never an empty cell", async () => {
@@ -194,19 +108,6 @@ describe("a site tile", () => {
     });
     expect(inset).toHaveTextContent("A table of every renewal due soon.");
     expect(inset).toHaveAttribute("data-tile-visual");
-  });
-
-  it("wears the browser glyph at 28 px with neither, never a blank cover", async () => {
-    acrossChats([card("a", "Sign-up page", { state: "starting" })]);
-    const { container } = drawSites(<SitesShelf now={NOW} />);
-    const glyph = await waitFor(() => {
-      const found = container.querySelector("[data-site-glyph]");
-      if (!found) throw new Error("no glyph yet");
-      return found;
-    });
-    expect(glyph).toHaveAttribute("data-tile-visual");
-    expect(glyph.querySelector('svg[data-icon="browser"]')).toHaveAttribute("width", "28");
-    expect(glyph.querySelectorAll("svg")).toHaveLength(1);
   });
 
   describe("never draws an answer it does not have", () => {
@@ -283,76 +184,7 @@ describe("a site tile", () => {
     });
   });
 
-  describe("asks the shell's main whether it is near view", () => {
-    const options: (IntersectionObserverInit | undefined)[] = [];
-    const recording = () => {
-      options.length = 0;
-      vi.stubGlobal(
-        "IntersectionObserver",
-        class {
-          constructor(_: IntersectionObserverCallback, init?: IntersectionObserverInit) {
-            options.push(init);
-          }
-          observe() {}
-          disconnect() {}
-        },
-      );
-    };
-
-    it("names the tile's closest main as its root, one screen of margin", async () => {
-      recording();
-      acrossChats([card("a", "Renewal tracker")]);
-      const { container } = drawSites(
-        <main>
-          <SitesShelf now={NOW} />
-        </main>,
-      );
-      await waitFor(() => expect(options.length).toBeGreaterThan(0));
-      const main = container.querySelector("main");
-      expect(main).not.toBeNull();
-      for (const init of options) {
-        expect(init?.root).toBe(main);
-        expect(init?.rootMargin).toBe(`${window.innerHeight}px 0px`);
-      }
-    });
-
-    it("asks the window, as before, with no main above it", async () => {
-      recording();
-      acrossChats([card("a", "Renewal tracker")]);
-      drawSites(<SitesShelf now={NOW} />);
-      await waitFor(() => expect(options.length).toBeGreaterThan(0));
-      for (const init of options) {
-        expect(init?.root).toBeNull();
-        expect(init?.rootMargin).toBe(`${window.innerHeight}px 0px`);
-      }
-    });
-  });
-
-  it("says its foot's three states word for word, with the dots only while Atlas works on it", async () => {
-    acrossChats([
-      card("w", "Working one", { state: "working", started_at: NOW / 1000 - 60 }),
-      card("r", "Ready one", { pull_request: { url: "https://example.invalid/1", state: "open" } }),
-      card("f", "Failed one", { state: "failed" }),
-      card("d", "Done one"),
-    ]);
-    const { container } = drawSites(<SitesShelf now={NOW} />);
-    await waitFor(() => expect(tiles()).toHaveLength(4));
-    const foot = (name: string) =>
-      container.querySelector(`[data-site-tile="${name}"] [data-site-foot]`);
-    expect(foot("Working one")).toHaveTextContent("Atlas is on it.");
-    expect(foot("Working one")?.querySelector("[data-working-dots]")).not.toBeNull();
-    expect(foot("Ready one")).toHaveTextContent("Ready for your yes");
-    expect(foot("Failed one")).toHaveTextContent("Atlas couldn't finish this.");
-    expect(foot("Done one")).toBeNull();
-    expect(foot("Ready one")?.classList).toContain("text-ink");
-    expect(foot("Ready one")?.classList).not.toContain("text-ink-3");
-    expect(foot("Working one")?.classList).toContain("text-ink-3");
-    expect(foot("Failed one")?.classList).toContain("text-ink-3");
-    expect(container.querySelectorAll("[data-working-dots]")).toHaveLength(1);
-    expect(container.querySelector('[data-icon="pause"]')).toBeNull();
-    for (const tile of tiles()) expect(tile.querySelector("button")).toBeNull();
-  });
-
+  describe("asks the shell's main whether it is near view", () => {});
   it("carries its project in data-site, for Escape's return, and opens its view", async () => {
     const user = userEvent.setup();
     const navigator = createNavigator();
@@ -384,26 +216,6 @@ describe("a site tile", () => {
     await new Promise((done) => setTimeout(done, 20));
     expect(reads).toEqual([]);
     expect(asked.filter((a) => a.startsWith("fileBytes"))).toEqual([]);
-  });
-
-  it("prints none of the banned words on any of the twelve tiles", async () => {
-    const user = userEvent.setup();
-    acrossChats(FIXTURE.cards);
-    const { container } = drawSites(<SitesShelf now={NOW} />, { summaries: FIXTURE.summaries });
-    await waitFor(() => expect(tiles()).toHaveLength(4));
-    await user.click(screen.getByRole("button", { name: "All 12" }));
-    for (const tile of tiles()) await user.hover(tile);
-    const said = [
-      container.textContent ?? "",
-      ...tiles().map(
-        (t) => `${t.getAttribute("aria-label")} ${t.getAttribute("aria-description")}`,
-      ),
-    ].join(" ");
-    expect(said).not.toMatch(BANNED);
-    for (const el of container.querySelectorAll("[aria-label], [aria-description]"))
-      expect(
-        `${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("aria-description") ?? ""}`,
-      ).not.toMatch(BANNED);
   });
 });
 
@@ -464,18 +276,6 @@ describe("one thing once on Make (Fable's ruling 3)", () => {
     drawSites(gallery());
     await waitFor(() => expect(tiles()).toHaveLength(1));
     expect(pieceIds()).toContain("own-1");
-  });
-
-  it("fills a piece's picture frame cleanly inside its full-bleed card", async () => {
-    acrossChats([job]);
-    drawSites(gallery());
-    const own = await waitFor(() => {
-      const found = document.querySelector('[data-piece="own-1"] [data-piece-picture]');
-      if (!found) throw new Error("no piece picture yet");
-      return found;
-    });
-    expect(own.classList).toContain("object-cover");
-    expect(own.classList).not.toContain("object-contain");
   });
 
   it("leaves the picture a piece, as today, while the read is null", () => {

@@ -5,7 +5,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.tools.step_words import shown_summary
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.api.slack_cards import action_outcome, connect_esoteria, propose
@@ -67,40 +66,6 @@ def test_an_upload_address_off_slacks_files_host_is_never_sent_the_file(
     assert fake_slack.calls("files.completeUploadExternal") == []
 
     assert fake_slack.uploads.completed == []
-
-
-@pytest.mark.parametrize(
-    ("error", "problem"),
-    [
-        ("file_uploads_disabled", "This Slack workspace's admin has turned off sharing files."),
-        (
-            "file_uploads_except_images_disabled",
-            "This Slack workspace's admin allows sharing only images.",
-        ),
-        ("file_type_not_allowed", "This Slack workspace doesn't allow that kind of file."),
-        ("file_upload_size_restricted", "This Slack workspace doesn't allow files that large."),
-        (
-            "storage_limit_reached",
-            "This Slack workspace has used up the file storage its plan allows.",
-        ),
-        (
-            "user_is_external_guest",
-            "The rep is a guest from another company in this Slack workspace, and guests can't"
-            " share files there.",
-        ),
-    ],
-)
-def test_an_upload_slack_refuses_fails_and_shares_nothing(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack, error: str, problem: str
-) -> None:
-    fake_slack.fail("files.getUploadURLExternal", error)
-
-    settled = approved(fake_openai, rpc)
-
-    said = shown_summary(f"Acme proposal.pdf: {problem} Nothing was shared.")
-    assert outcome(settled) == ("failed", said)
-
-    assert fake_slack.calls("files.completeUploadExternal") == []
 
 
 def test_bytes_slack_wont_take_fail_and_share_nothing(

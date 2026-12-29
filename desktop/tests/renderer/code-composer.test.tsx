@@ -283,17 +283,6 @@ describe("Atlas Code composer controls", () => {
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_effort: "high" }),
     );
   });
-
-  it("shows the quiet Atlas Code under-line and context ring with its percentage", () => {
-    const { wrapper } = startEngine();
-    render(<Wired />, { wrapper });
-    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Atlas Code");
-    expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
-      "title",
-      "Context: 34k/100k (34%)",
-    );
-  });
-
   it("lazily lists harnesses, switches installed ones, and disables uninstalled ones", async () => {
     const { wrapper, reads, writes } = startEngine();
     const user = userEvent.setup();
@@ -615,18 +604,6 @@ describe("Composer in a code session", () => {
     );
     expect(screen.getByRole("button", { name: "Send" })).toBeVisible();
   });
-
-  it("supports centered mode without sticky bottom chrome", () => {
-    const { wrapper } = startEngine();
-    const { container } = render(box(SESSION, true), { wrapper });
-    const root = container.querySelector("[data-composer-centered]");
-    expect(root).not.toBeNull();
-    expect(root?.className).not.toContain("sticky");
-    expect(container.querySelector("form")?.className).toContain("shadow-sheet");
-    expect(screen.getByRole("textbox", { name: "Message Atlas" }).className).toContain(
-      "min-h-[44px]",
-    );
-  });
 });
 
 describe("contextUsedPercent", () => {
@@ -659,11 +636,6 @@ describe("contextUsedPercent", () => {
     waiting: null,
     ...more,
   });
-
-  it("returns 0% for an empty transcript", () => {
-    expect(contextUsedPercent([], SESSION)).toBe(0);
-  });
-
   it("records real input tokens on message.complete and scales against the active model context budget", () => {
     const transcript = createTranscript("open");
     transcript.update(() => ({

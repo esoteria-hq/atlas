@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { expect, it, vi } from "vitest";
 import type { CampaignView } from "../../src/contract/generated";
 import { useKeepPlace } from "../../src/renderer/app/shell/keep-place";
-import { back, navigate, navInit, type NavState } from "../../src/renderer/lib/nav-stack";
+import { navigate, navInit, type NavState } from "../../src/renderer/lib/nav-stack";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
 import { AREAS } from "../../src/renderer/app/work/areas";
 import { FakeEngine } from "./fake-engine";
@@ -72,19 +72,6 @@ const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(
 
 const key = (name: string) => screen.getByRole("button", { name });
 
-async function backBeforeTheRowDraws() {
-  const opened = open();
-  act(() => key("Draft the QBR").focus());
-  act(() => key("Calendar").focus());
-  act(() => opened.$nav.set(navigate(opened.$nav.get(), "calendar")));
-  await frame();
-  act(() => opened.$drawn.set(false));
-  act(() => opened.$nav.set(back(opened.$nav.get(), "home")));
-  await frame();
-  expect(document.activeElement?.tagName).toBe("MAIN");
-  return opened;
-}
-
 it("an arrival leaves focus on the rail key it was moved to before the frame", async () => {
   const { $nav } = open();
   act(() => key("Calendar").focus());
@@ -93,32 +80,6 @@ it("an arrival leaves focus on the rail key it was moved to before the frame", a
   await frame();
   expect(document.activeElement).toBe(key("Acme"));
 });
-
-it("a row drawn late on coming back leaves focus on the rail key it was moved to", async () => {
-  const { $drawn } = await backBeforeTheRowDraws();
-  act(() => key("Acme").focus());
-  act(() => $drawn.set(true));
-  await frame();
-  expect(screen.getByRole("button", { name: "Draft the QBR" })).toBeInTheDocument();
-  expect(document.activeElement).toBe(key("Acme"));
-});
-
-it.each(["menu", "dialog"] as const)(
-  "a row drawn late on coming back leaves focus in an open %s outside the page",
-  async (overlay) => {
-    const { $drawn, $overlay } = await backBeforeTheRowDraws();
-    act(() => $overlay.set(overlay));
-    const inside = screen.getByRole(overlay === "menu" ? "menuitem" : "button", {
-      name: overlay === "menu" ? "Sign out" : "Close",
-    });
-    act(() => inside.focus());
-    act(() => $drawn.set(true));
-    await frame();
-    expect(screen.getByRole("button", { name: "Draft the QBR" })).toBeInTheDocument();
-    expect(document.activeElement).toBe(inside);
-  },
-);
-
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   return {

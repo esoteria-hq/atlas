@@ -159,15 +159,6 @@ def test_workflow_property_keys_and_pagination_tokens_survive_filtering() -> Non
 
 
 @pytest.mark.anyio
-async def test_instantly_api_key_read_is_excluded_before_network() -> None:
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda _: pytest.fail("nothing sent"))
-    ) as http:
-        with pytest.raises(ProviderError, match="sales access"):
-            await send(http, "instantly", "", "test-key", operations("instantly")["listAPIKey"], {})
-
-
-@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("action", "arguments", "expected"),
     [

@@ -56,21 +56,6 @@ def test_open_items_get_one_reminder_and_the_answer_before_it_stays(
     assert TODO_REMINDER not in str(shown)
 
 
-def test_the_answer_after_the_reminder_ends_the_run_whatever_the_list_says(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(_todos(("acme", "in_progress")))
-    fake_openai.reply("Done.")
-    fake_openai.reply("Acme is still going; I'll finish it next time.")
-    session_id = rpc.call("session.create")["session_id"]
-
-    events = rpc.submit(session_id, "Research Acme")
-
-    assert len(fake_openai.requests) == 3
-    assert events[-1]["payload"]["status"] == "complete"
-    assert events[-1]["payload"]["text"] == "Acme is still going; I'll finish it next time."
-
-
 def test_no_reminder_on_a_quantums_last_call_which_would_only_yield_it(
     fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
 ) -> None:

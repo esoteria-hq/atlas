@@ -33,6 +33,7 @@ const routine = (over: Partial<Routine>): Routine => ({
   next: null,
   running: false,
   hasRuns: true,
+  runsLeftOut: false,
   runs: [],
   ...over,
 });

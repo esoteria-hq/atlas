@@ -247,6 +247,9 @@ _CLAUDE_SEES = frozenset(
 _CLAUDE_SEES_ALL_OF = ("LC_", "XDG_")
 # Either would bill the turn to an API account instead of the user's plan.
 _NEVER = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# Claude Code would name each session with a model call of its own, on the user's plan, and Atlas
+# never shows that name.
+_UNNAMED = {"CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1"}
 
 
 def chosen(database: sqlite3.Connection | None) -> bool:
@@ -502,4 +505,4 @@ def environment(sign_in: ClaudeSignIn = "program") -> dict[str, str]:
         for name in os.environ
         if name not in sees and not name.startswith(_CLAUDE_SEES_ALL_OF)
     }
-    return {**hidden, **dict.fromkeys(_NEVER, ""), **_signed(sign_in)}
+    return {**hidden, **dict.fromkeys(_NEVER, ""), **_UNNAMED, **_signed(sign_in)}

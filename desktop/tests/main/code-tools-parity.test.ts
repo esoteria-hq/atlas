@@ -232,4 +232,56 @@ describe("Atlas Code desktop remote-parity handlers", () => {
       }),
     ).rejects.toMatchObject({ code: "bad_request" });
   });
+
+  it("preserves the worktree and branch when git status fails during finalize", async () => {
+    const { handlers } = makeRunner();
+
+    const wt = await handlers["code.worktree_create"]({
+      workspace: repo,
+      description: "Corrupt index",
+      token: "deadbeef1234",
+    });
+    writeFileSync(join(wt.worktree_path, "app.ts"), "export const value = 777;\n", "utf8");
+    const gitdirLine = readFileSync(join(wt.worktree_path, ".git"), "utf8").trim();
+    const gitdir = gitdirLine.replace(/^gitdir:\s*/, "");
+    writeFileSync(join(gitdir, "index"), "corrupt-index-bytes", "utf8");
+
+    const finalized = await handlers["code.worktree_finalize"]({
+      parent_workspace: wt.parent_workspace,
+      worktree_path: wt.worktree_path,
+      branch: wt.branch,
+      base_head: wt.base_head,
+    });
+
+    expect(finalized.changed).toBe(true);
+    expect(finalized.cleaned).toBe(false);
+    expect(finalized.summary).toContain("Could not verify worktree status");
+    expect(existsSync(wt.worktree_path)).toBe(true);
+    expect(readFileSync(join(wt.worktree_path, "app.ts"), "utf8")).toBe(
+      "export const value = 777;\n",
+    );
+    expect(git(repo, ["rev-parse", "--verify", `refs/heads/${wt.branch}`])).toBe(wt.base_head);
+  });
+
+  it("reports cleaned false and keeps the branch when worktree remove fails", async () => {
+    const { handlers } = makeRunner();
+
+    const wt = await handlers["code.worktree_create"]({
+      workspace: repo,
+      description: "Locked worktree",
+      token: "cafebabe5678",
+    });
+    git(repo, ["worktree", "lock", wt.worktree_path]);
+
+    const finalized = await handlers["code.worktree_finalize"]({
+      parent_workspace: wt.parent_workspace,
+      worktree_path: wt.worktree_path,
+      branch: wt.branch,
+      base_head: wt.base_head,
+    });
+
+    expect(finalized.cleaned).toBe(false);
+    expect(existsSync(wt.worktree_path)).toBe(true);
+    expect(git(repo, ["rev-parse", "--verify", `refs/heads/${wt.branch}`])).toBe(wt.base_head);
+  });
 });

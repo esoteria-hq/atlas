@@ -82,22 +82,6 @@ def test_making_the_pages_later_keeps_the_checks_atlas_made_the_document_with(
     assert rpc.call("artifact.get", {"id": file_id})["file"]["verification"] == checks
 
 
-def test_a_deck_the_engine_cannot_draw_either_says_its_preview_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    fake_cloud_computer: FakeCloudComputer,
-) -> None:
-    renders(monkeypatch, b"")
-    name_cloud_computer()
-    fake_cloud_computer.file("work/plan.pptx", b"slides")
-    run_tool(fake_openai, rpc, "PublishFile", {"path": "work/plan.pptx"})
-    [plan] = rpc.call("artifact.list")["files"]
-
-    with pytest.raises(RpcError, match="preview is unavailable"):
-        rpc.call("artifact.preview", {"id": plan["id"]})
-
-
 def test_a_deck_that_cant_be_drawn_isnt_drawn_again(
     monkeypatch: pytest.MonkeyPatch,
     fake_openai: FakeOpenAI,

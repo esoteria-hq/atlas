@@ -1916,12 +1916,17 @@
       "files": ["src/renderer/components/orb/atlas-orb.js"],
       "globals": {
         "cancelAnimationFrame": "readonly",
+        "clearTimeout": "readonly",
         "devicePixelRatio": "readonly",
-        "document": "readonly",
         "matchMedia": "readonly",
         "performance": "readonly",
-        "requestAnimationFrame": "readonly"
+        "requestAnimationFrame": "readonly",
+        "setTimeout": "readonly"
       }
+    },
+    {
+      "files": ["src/renderer/components/orb/orb-figure.js"],
+      "globals": { "document": "readonly" }
     },
     {
       "files": ["src/renderer/public/pcm-capture.js"],

@@ -196,6 +196,8 @@ class Reach:
     provider: Provider
     using: Using
     clients: Clients
+    # Returns once the calls before this one in its step have ended, when they run side by side.
+    turn: Callable[[], Awaitable[object]] | None = None
     _waits: list[float] = field(default_factory=list[float], init=False, repr=False, compare=False)
 
     @property
@@ -232,6 +234,13 @@ class Reach:
     @property
     def waited(self) -> float:
         return sum(self._waits)
+
+    @property
+    def busy_lately(self) -> bool:
+        """Whether a request on this connection had to wait on a busy provider in the last two
+        minutes, in any run of this process."""
+        busy_at = self.using.providers.sent(self.connection.id).busy_at
+        return busy_at is not None and self.now() - busy_at < _LONGEST_WAIT
 
     def slack(self) -> Slack:
         return needed(self.clients.slack, self)
@@ -408,6 +417,13 @@ class Reach:
             now = self.using.clock().timestamp()
         sent.note(kind, now, max(limit.seconds for limit in limits), units=units)
 
+    async def beside_others(self, *, a_minute: int) -> None:
+        """Past `a_minute` large reads on this connection in a minute, a call running beside others
+        waits for its turn."""
+        large = self.using.providers.sent(self.connection.id).note_large(self.now())
+        if large > a_minute and self.turn:
+            await self.turn()
+
     def at_once(self, most: int) -> asyncio.Semaphore:
         """A hold on one of `most` places in flight for this connection, across this process."""
         return self.using.providers.at_once(self.connection.id, most)
@@ -459,6 +475,15 @@ class Reach:
             self.using.before_request()
 
     async def _wait(self, seconds: float, busy: ProviderError) -> None:
+        """Of calls running side by side, only the earliest asks a busy provider again; each later
+        one waits for its turn, and then only for what is left of `seconds`."""
+        refused_at = self.now()
+        self.using.providers.sent(self.connection.id).busy_at = refused_at
+        if self.turn:
+            await self.turn()
+            seconds = max(0.0, seconds - (self.now() - refused_at))
+            if not seconds and not (self.using.stopped and self.using.stopped.is_set()):
+                return
         waiting = self.using.waiting
         told = waiting(self.named, busy.wait_reason, seconds) if waiting else nullcontext()
         with told:

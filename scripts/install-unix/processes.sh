@@ -72,6 +72,17 @@ start() {
   setsid "$python" -I "$here/log-writer" "$here/logs/$1.log" "$here/services/$1" \
     </dev/null >>"$here/logs/$1.log" 2>&1 &
   echo "$!" >"$here/run/$1.pid"
+  until settled "$!" "$1"; do sleep 0.1; done
+}
+
+# Whether process $1 has become service $2 for good, or has ended. Until then stop would leave it
+# running: it has no group of its own to signal yet, or its command line is blank, as Linux shows
+# it while one program replaces another.
+settled() {
+  [ "$(tr '\0' ' ' 2>/dev/null <"/proc/$1/cmdline")" = "/bin/sh $here/services/$2 " ] && return 0
+  read -r line 2>/dev/null <"/proc/$1/stat" || return 0
+  set -- ${line##*")"}
+  [ "$1" = Z ]
 }
 
 # Whether a process of group $1 still runs. A zombie doesn't: where the first process never reaps

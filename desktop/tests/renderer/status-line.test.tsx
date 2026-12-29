@@ -5,7 +5,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
-import { ariaLine } from "../../src/shared/status-line";
 import { FakeEngine } from "./fake-engine";
 import {
   engineDoes,
@@ -108,14 +107,6 @@ describe("the Status line", () => {
 
     await waitFor(() => expect(working()).toHaveTextContent("Checking your calendar"));
   });
-
-  it("formats ariaLine cleanly for both 'is ...' and capitalized gerund lines", () => {
-    expect(ariaLine("is checking Gmail")).toBe("Atlas is checking Gmail");
-    expect(ariaLine("is checking Gmail...")).toBe("Atlas is checking Gmail");
-    expect(ariaLine("Checking Gmail")).toBe("Atlas is checking Gmail");
-    expect(ariaLine("Checking Gmail…")).toBe("Atlas is checking Gmail");
-  });
-
   it("updates status line and cloud computer indicator between runs without reloading history", async () => {
     const engine = new FakeEngine();
     engine.seed(

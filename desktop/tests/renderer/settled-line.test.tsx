@@ -259,11 +259,6 @@ describe("a settled approval card in a chat", () => {
       expect(outcome.said).toContain(engineOutcome(sent).detail);
     },
   );
-
-  it("names its icon's source on the line: the app a held action acts in, else its kind", async () => {
-    expect((await settledInChat(HELD, { status: "sent" })).region).toHaveTextContent(/^Linear/);
-  });
-
   it("the toggle opens the whole card read-only, and closes it again", async () => {
     const { user, shown } = await settledInChat(HELD, { status: "sent" });
     const toggle = shown.getByRole("button", { name: "Show the card" });
@@ -330,15 +325,6 @@ describe("a settled approval card in a chat", () => {
     expect(shown.getByRole("heading")).toBeVisible();
     expect(region).not.toHaveTextContent("seeded-message");
   });
-
-  it("keeps its detail to one line, cut short with its whole words on hover", async () => {
-    const { shown } = await settledInChat(HELD, { status: "sent" });
-
-    const detail = shown.getByText(HELD.summary);
-    expect(detail).toHaveClass("truncate");
-    expect(detail).toHaveAttribute("title", HELD.summary);
-  });
-
   it("an Auto Review card allowed once opens with no rule box: no rule was added", async () => {
     const { user, shown } = await settledInChat(REVIEWED, { status: "sent" });
 

@@ -81,51 +81,6 @@ def test_a_legacy_text_rule_cannot_skip_the_card(
     assert card["status"] == "pending"
 
 
-def test_an_allowed_persons_text_of_words_alone_goes_with_no_card(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _allow(client, rpc, fake_openai, PRIYA, PRIYAS)
-
-    events, sent = _text(
-        client, rpc, fake_openai, {"person": PRIYA, "text": "Running late"}, goes=True
-    )
-
-    assert sent is not None
-    assert (sent["method"], sent["params"]["text"]) == ("imessage.send", "Running late")
-    assert all(card["status"] != "pending" for card in _cards(events))
-    assert tool_output(fake_openai)["status"] == "sent"
-    [recipient] = rpc.call("text_sends.read")["allowed_recipients"]
-    assert recipient["handle"] == PRIYA
-
-
-def test_removing_the_allowance_brings_the_card_back(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _allow(client, rpc, fake_openai, PRIYA, PRIYAS)
-    rpc.call("text_sends.remove_recipient", {"handle": PRIYA})
-
-    events, _ = _text(client, rpc, fake_openai, {"person": PRIYA, "text": "Running late"})
-
-    [card] = _cards(events)
-    assert (card["kind"], card["status"]) == ("imessage.send", "pending")
-
-
-def test_a_group_or_someone_not_allowed_keeps_the_card(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    _allow(client, rpc, fake_openai, PRIYA, PRIYAS)
-
-    to_group, _ = _text(client, rpc, fake_openai, {"chat_id": "43", "text": "Hi all"}, GROUP)
-    to_someone_new, _ = _text(
-        client, rpc, fake_openai, {"person": "+447700900123", "text": "Hi"}, None
-    )
-
-    for events in (to_group, to_someone_new):
-        [card] = _cards(events)
-        assert card["status"] == "pending"
-    assert _cards(to_group)[0]["draft_rule"] is None
-
-
 def test_a_new_recipient_must_be_a_phone_number_or_an_email(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

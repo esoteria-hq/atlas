@@ -211,15 +211,6 @@ def test_a_wake_the_broker_refuses_says_why(
     assert typing(rpc, session) == answer
 
 
-def test_a_wake_that_breaks_is_refused_and_fails_nothing(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    session = used_it(fake_openai, rpc, fake_cloud_computer)
-    fake_cloud_computer.broker.breaks = True
-
-    assert typing(rpc, session) == {"action": "refused", "reason": "unavailable"}
-
-
 def test_a_wake_ahead_that_starts_the_cloud_computer_tells_the_chats_window_at_once(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:

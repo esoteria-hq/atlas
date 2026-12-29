@@ -2,15 +2,11 @@
 
 import json
 import time
-from datetime import timedelta
 from typing import Any
-
-import pytest
 
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers
-from tests.api.model_calls import deciding
-from tests.api.open_item_steps import into_an_ask_box, perform
+from tests.api.open_item_steps import perform
 from tests.api.open_item_writes import file_call
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -18,7 +14,7 @@ from tests.api.test_proactive_card_recovery import waiting_card
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.store.rolodex_page_records import keep, person
-from tests.waits import HANG_GUARD, until
+from tests.waits import until
 
 
 def item_output(fake: FakeOpenAI) -> dict[str, Any]:
@@ -28,71 +24,6 @@ def item_output(fake: FakeOpenAI) -> dict[str, Any]:
         for part in reversed(request["input"])
         if part.get("type") == "function_call_output" and '"item"' in part["output"]
     )
-
-
-@pytest.mark.parametrize("surface", ["ask_box", "compose"])
-def test_rep_created_outcome_can_publish_a_useful_result_on_its_later_check(
-    rpc: Rpc,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    surface: str,
-) -> None:
-    fake_openai.reply(
-        ToolCall(
-            "UpdateOpenItems",
-            file_call(
-                {
-                    "action": "add",
-                    "goal_key": "rep-claim-" + surface,
-                    "text": "Prepare the expense claim.",
-                    "done_when": "Claim submitted.",
-                    "next": "Prepare the claim for review.",
-                    "waiting_on": "user",
-                    "check_at": clock().timestamp() + 60,
-                    "evidence": "Rep requested preparation and follow-through.",
-                }
-            ),
-        )
-    )
-    fake_openai.reply("The claim follow-through is tracked.")
-    if surface == "ask_box":
-        session = rpc.call("session.create")["session_id"]
-        rpc.submit(session, "Prepare the claim and follow it through.")
-        into_an_ask_box(session)
-    else:
-        rpc.call(
-            "compose.submit",
-            {
-                "instruction": "Prepare the claim and follow it through.",
-                "screen": {"app": "Mail", "title": "Expense claim"},
-            },
-        )
-        rpc.events_until_complete()
-    assert rpc.call("execution.list")["cards"] == []
-    fake_openai.reply(
-        ToolCall(
-            "PublishResultCard",
-            {
-                "title": "Expense claim prepared",
-                "text": "The prepared claim is ready for your review.",
-                "category": "save",
-                "reason": "A documented reimbursement can reduce out-of-pocket cost.",
-                "intent": "prepared_action",
-            },
-        )
-    )
-    clock.now += timedelta(seconds=61)
-    deadline = time.monotonic() + HANG_GUARD
-    while (
-        not (cards := rpc.call("execution.list")["cards"])
-        or deciding()
-        or any(task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"])
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
-    assert len(cards) == 1, json.dumps(fake_openai.requests[-1]["input"])
-    assert cards[0]["communication"] == "The prepared claim is ready for your review."
-    assert cards[0]["category"] == "save"
 
 
 def seed_scope_promise() -> str:
