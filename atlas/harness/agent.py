@@ -65,7 +65,15 @@ from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
-from atlas.store import review_sources, run_kind, runs, sessions, task_directions, tasks
+from atlas.store import (
+    code_sessions,
+    review_sources,
+    run_kind,
+    runs,
+    sessions,
+    task_directions,
+    tasks,
+)
 from atlas.store.allowances import ExecutionAllowance, execution_allowance
 from atlas.store.approvals import take_outcomes, tell_again_from, told_in
 from atlas.store.db import transaction
@@ -174,7 +182,13 @@ class Agent:
             one_offs=self.one_offs,
             transport_for=self._transport_for,
         )
-        status_rt = status_lines.StatusLineRuntime(eff.status_line, clock, self.one_offs, on_status)
+        status_rt = status_lines.StatusLineRuntime(
+            eff.status_line,
+            clock,
+            self.one_offs,
+            on_status,
+            session_transport=lambda sid: self._side_transport_for(sid, side),
+        )
         self.status_lines = status_lines.StatusLineDirector(connection, side, status_rt)
         self._looker = Looker(connection, self._transport, effort=eff.vision, clock=clock)
         self._web_extractor = web_extract.WebExtractor(
@@ -770,6 +784,10 @@ class Agent:
 
     def _model_of(self, subagent_type: str | None) -> str:
         return model_transports.model_of(self._language_model.model, subagent_type)
+
+    def _side_transport_for(self, session_id: str, default: OpenAITransport) -> OpenAITransport:
+        override = code_sessions.atlas_model_override(self._connection, session_id)
+        return self._transport_for(override) if override else default
 
     def _transport_for(self, model: str, *, model_override: str | None = None) -> OpenAITransport:
         key = (model, model_override)
