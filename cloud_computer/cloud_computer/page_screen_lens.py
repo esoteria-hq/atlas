@@ -102,6 +102,10 @@ class PageLens:
         self._sight: Sight | None = None
         self._applied_fit: Fit | None = None
         self._needs_layout_restore = False
+        # Held while Chrome takes a picture: a page with a pixel ratio of its own is scaled by it
+        # until the picture is done, and is then laid out as it was before.
+        self._picturing = asyncio.Lock()
+        self._picture: asyncio.Timeout | None = None
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
         self._ack_failed = False
@@ -209,6 +213,7 @@ class PageLens:
                 "Target.attachToTarget", {"targetId": sight.tab, "flatten": True}
             )
             self.tab, self._session, self._sight = sight.tab, attached["sessionId"], None
+            self._picturing = asyncio.Lock()
             self.dialog_open = False
             with contextlib.suppress(Exception):
                 await self._send("Page.enable", {}, self._session)
@@ -225,7 +230,8 @@ class PageLens:
             if needs_restart and before is not None:
                 await self._on_page("Page.stopScreencast", {})
             if sight.fit != self._applied_fit:
-                await self._fit(sight.fit, self._session)
+                async with self._picturing:
+                    await self._fit(sight.fit, self._session)
             if before is None or sight.focused != before.focused:
                 await self._on_page(
                     "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
@@ -411,15 +417,24 @@ class PageLens:
         if self._session is None or self.dialog_open:
             return None
         try:
-            answer = await self._on_page(
-                "Page.captureScreenshot", {"format": "png", "fromSurface": True}
-            )
+            async with self._picturing, asyncio.timeout(None) as self._picture:
+                try:
+                    answer = await self._on_page(
+                        "Page.captureScreenshot", {"format": "png", "fromSurface": True}
+                    )
+                finally:
+                    self._picture = None
             encoded = answer.get("data")
             if not isinstance(encoded, str) or not encoded:
                 return None
             return await asyncio.to_thread(_optimize_crisp_png, base64.b64decode(encoded))
         except Exception:  # noqa: BLE001 - crisp refresh is best-effort; JPEG stream continues
             return None
+
+    async def picture_taken(self) -> None:
+        """Wait until the page is no longer scaled for a picture."""
+        async with self._picturing:
+            pass
 
     async def cursor_at(self, x: float, y: float) -> str:
         """Resolve the effective CSS cursor keyword at CSS viewport point `(x, y)`."""
@@ -463,6 +478,7 @@ class PageLens:
         self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
     ) -> None:
         pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
+        await self.picture_taken()
         await self._on_page(
             "Input.dispatchMouseEvent",
             {
@@ -591,10 +607,12 @@ class PageLens:
         self._acks.add(ack)
         ack.add_done_callback(self._acked)
         metadata = event["metadata"]
-        self._on_frame(
-            base64.b64decode(event["data"]),
-            (float(metadata["deviceWidth"]), float(metadata["deviceHeight"])),
-        )
+        width, height = float(metadata["deviceWidth"]), float(metadata["deviceHeight"])
+        if (fit := self._applied_fit) is not None and fit.scale != 1:
+            scaled_for_a_picture = abs(width - fit.width * fit.scale) <= 1
+            if scaled_for_a_picture:
+                return
+        self._on_frame(base64.b64decode(event["data"]), (width, height))
 
     def _acked(self, ack: asyncio.Task[Any]) -> None:
         self._acks.discard(ack)
@@ -607,6 +625,10 @@ class PageLens:
         if session_id is None or session_id != self._session:
             return
         self.dialog_open = True
+        if self._picture is not None:
+            # Chrome finishes the picture only after the user answers.
+            self._picture.reschedule(0)
+            self._picture = None
         if self._on_dialog is not None:
             self._on_dialog(
                 str(event.get("type", "alert")),

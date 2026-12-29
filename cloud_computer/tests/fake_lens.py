@@ -331,16 +331,18 @@ class FakeLens(PageLens):
         self.crisp.called.set()
         if self.crisp.on_start is not None:
             self.crisp.on_start()
-        if self.crisp.started is not None:
-            self.crisp.started.set()
-        if self.crisp.release is not None:
-            await self.crisp.release.wait()
+        async with self._picturing:
+            if self.crisp.started is not None:
+                self.crisp.started.set()
+            if self.crisp.release is not None:
+                await self.crisp.release.wait()
         return self.crisp.next_png()
 
     async def point(
         self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
     ) -> None:
         del modifiers
+        await self.picture_taken()
         self.points.append((pointer, x, y))
 
     async def press(self, key: ChromeKey) -> None:

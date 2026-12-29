@@ -706,6 +706,8 @@ class _PageScreen:
             self._has_input.clear()
             while self._input:
                 said, viewer = self._input.popleft()
+                if isinstance(said, Pointer) and self._lens is not None:
+                    await self._lens.picture_taken()
                 if (
                     not isinstance(said, DownloadRequest)
                     and not self._browsers.control(self._task_id).may_input
