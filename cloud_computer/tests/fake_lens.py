@@ -342,8 +342,7 @@ class FakeLens(PageLens):
         self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
     ) -> None:
         del modifiers
-        async with self._picturing:
-            pass
+        await self.picture_taken()
         self.points.append((pointer, x, y))
 
     async def press(self, key: ChromeKey) -> None:

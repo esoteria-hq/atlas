@@ -427,6 +427,11 @@ class PageLens:
         except Exception:  # noqa: BLE001 - crisp refresh is best-effort; JPEG stream continues
             return None
 
+    async def picture_taken(self) -> None:
+        """Wait until the page is no longer scaled for a picture."""
+        async with self._picturing:
+            pass
+
     async def cursor_at(self, x: float, y: float) -> str:
         """Resolve the effective CSS cursor keyword at CSS viewport point `(x, y)`."""
         if self._session is None or self.dialog_open:
@@ -469,8 +474,7 @@ class PageLens:
         self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
     ) -> None:
         pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
-        async with self._picturing:
-            pass
+        await self.picture_taken()
         await self._on_page(
             "Input.dispatchMouseEvent",
             {
