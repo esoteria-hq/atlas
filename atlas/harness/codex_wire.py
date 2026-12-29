@@ -220,16 +220,17 @@ def note_meta(
     *,
     now: float,
     usage_out: list[Usage],
-    current_resets_at: float | None,
-    error: str | None,
+    state: tuple[float | None, str | None],
+    read_resets: Callable[[JsonObject], float | None] = resets_at,
 ) -> tuple[float | None, str | None]:
     """Update usage, rate-limit reset, and error state from a Codex turn notification."""
+    current_resets_at, error = state
     match message:
         case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
             usage_out.append(usage_of(cast(JsonObject, usage.get("last") or {})))
         case {"method": "account/rateLimits/updated", "params": {**params}}:
             current_resets_at = (
-                rate_limit_reset(cast(JsonObject, params), now=now, read_resets=resets_at)
+                rate_limit_reset(cast(JsonObject, params), now=now, read_resets=read_resets)
                 or current_resets_at
             )
         case {"method": "error", "params": {"error": {**err}, "willRetry": False}}:

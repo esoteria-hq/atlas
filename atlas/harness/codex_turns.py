@@ -616,8 +616,8 @@ class _Turn:
                     message,
                     now=self._run.now(),
                     usage_out=self._usage,
-                    current_resets_at=self._resets_at,
-                    error=self._error,
+                    state=(self._resets_at, self._error),
+                    read_resets=resets_at,
                 )
             case {"method": "turn/completed", "params": {"turn": {**turn}}}:
                 self._completed = True

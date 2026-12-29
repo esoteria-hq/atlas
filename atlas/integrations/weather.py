@@ -148,7 +148,7 @@ def transport() -> httpx.AsyncBaseTransport:
     return PublicOnly()
 
 
-def condition_name(code: object) -> str:
+def _condition_name(code: object) -> str:
     if isinstance(code, bool) or not isinstance(code, int | float):
         return "Unknown"
     return _WMO_CONDITIONS.get(int(code), f"Weather code {int(code)}")
@@ -271,7 +271,7 @@ def _parse_forecast(location: WeatherLocation, data: dict[str, Any]) -> WeatherF
     is_day_raw = cur.get("is_day")
     current = CurrentWeather(
         observed_at=_str(cur.get("time")) or "",
-        condition=condition_name(cur.get("weather_code")),
+        condition=_condition_name(cur.get("weather_code")),
         temperature_c=temp_c,
         temperature_f=_c_to_f(temp_c),
         feels_like_c=feels_c,
@@ -292,7 +292,7 @@ def _parse_forecast(location: WeatherLocation, data: dict[str, Any]) -> WeatherF
         days.append(
             DailyForecast(
                 date=date,
-                condition=condition_name(_item(daily_map.get("weather_code"), idx)),
+                condition=_condition_name(_item(daily_map.get("weather_code"), idx)),
                 high_c=high_c,
                 low_c=low_c,
                 high_f=_c_to_f(high_c),

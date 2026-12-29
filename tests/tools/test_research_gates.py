@@ -16,7 +16,7 @@ from atlas.tools.registry import ToolContext, namespace_of, registered_names
 from atlas.tools.research_and_lookups import RESEARCH_SOURCES
 from atlas.tools.research_authority import check_dispatch
 
-_UNGATED = frozenset({"ReadFeed", "WebSearch", "WebFetch"})
+_UNGATED = frozenset({"ReadFeed", "WebSearch", "WebFetch", "GetWeather"})
 _REACHED = {
     "youtube": ("youtube", None),
     "youtube_transcripts": ("scrapecreators", "youtube_transcripts"),

@@ -501,7 +501,7 @@ _WORK = frozenset(
             "GetConnectorStatus",
             "GetDynamicTools",
         ),
-        *("GetOneNotePage", "GetOneNotePageHtml", "GetUserVoice", "LeaveLoginCard"),
+        *("GetOneNotePage", "GetOneNotePageHtml", "GetUserVoice", "GetWeather", "LeaveLoginCard"),
         *("LeaveRolodexNote", "ListCalendarEvents", "ListFigmaFileItems", "ListFinanceActions"),
         *("ListGitHubRepositories", "ListHackerNewsStories", "ListInstantlyCampaigns"),
         *("ListInstantlyReplies", "ListLinearComments", "ListLinkedInCompanyPosts"),
