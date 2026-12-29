@@ -66,7 +66,7 @@ export class ComposeController extends ComposeBase {
       capsule: {
         show: (view) => this.showListening(view),
         pressed: (at) => ports.capsule.pressed?.(at),
-        pressOpen: () => ports.capsule.pressOpen?.("compose"),
+        pressOpen: () => ports.capsule.pressOpen?.(),
         frontWindow: (window) => ports.capsule.frontWindow?.(window),
         get soundsOn() {
           return ports.capsule.soundsOn;
@@ -189,7 +189,7 @@ export class ComposeController extends ComposeBase {
     }
     this.pressTime.start();
     this.releasedAt = Date.now();
-    this.ports.capsule.pressOpen?.("compose");
+    this.ports.capsule.pressOpen?.();
     const refusal = this.ports.refusal();
     if (refusal) return this.failWith(refusal.text, refusal.act);
     this.latch(expectedApp === undefined && this.ports.atlasWindow.takesKey());
@@ -354,7 +354,6 @@ export class ComposeController extends ComposeBase {
     const working = this.working({ app, context, heard: text, ...(pointed && { pointed }) });
     working.follow = follow;
     const workingAt = Date.now();
-    if (inAtlas) this.ports.capsule.dockReply?.();
     const there = inAtlas ? await this.toAtlasWindow(working, text) : null;
     if (there) return there;
     if (!this.currentRun(working)) return STOPPED;

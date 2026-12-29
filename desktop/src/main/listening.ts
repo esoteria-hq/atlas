@@ -34,7 +34,7 @@ export interface CapsulePort {
    * clock when the helper said when the key went down. */
   pressed?(at?: number): void;
   /** A press the user started: the capsule may open until `pressOver`. */
-  pressOpen?(source?: "compose"): void;
+  pressOpen?(): void;
   /** The press is over (its phase back to idle): its token lingers for its aftermath. */
   pressOver?(): void;
   /** The window the user works in, once the helper says: the capsule this press opened goes to

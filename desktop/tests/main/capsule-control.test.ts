@@ -24,44 +24,30 @@ describe("the capsule during computer use", () => {
     vi.unstubAllEnvs();
   });
 
-  it("anchors Compose near the pointer without putting the answer under it", async () => {
+  it("docks Compose and Dictate at the foot of the display", async () => {
     const { capsule, window } = await openWindow();
-    capsule.pressOpen("compose");
-    capsule.show({ kind: "listening", bead: true });
+    capsule.pressOpen();
+    capsule.show({ kind: "listening", bead: true, mode: "ask" });
     const bead = window.bounds;
-    expect(Math.abs(bead.x + bead.width / 2 - 700)).toBeLessThan(68);
-    expect(Math.abs(bead.y + bead.height - 56 - 400)).toBeLessThan(64);
+    expect(bead).toEqual({ x: 420, y: foot - 114, width: 600, height: 114 });
     capsule.show({ kind: "answer", text: "Thursday works.", insertable: false, line: null });
     capsule.fitHeight(300);
-    expect(window.bounds.y + 300 - 38).toBeLessThan(400);
-    expect(window.bounds.x).toBe(bead.x);
-    expect(window.bounds.y + 300).toBe(bead.y + bead.height);
+    expect(window.bounds).toEqual({ x: 420, y: foot - 300, width: 600, height: 300 });
     expect(window.focusable).toBe(false);
     capsule.pressOver();
     capsule.show({ kind: "hidden" });
     capsule.pressOpen();
-    capsule.show({ kind: "listening" });
+    capsule.show({ kind: "listening", mode: "dictate", app: "Mail" });
     capsule.fitHeight(114);
-    expect(window.bounds.y + 114).toBe(foot);
-  });
-
-  it("docks the in-Atlas reply after listening so the chat stays readable", async () => {
-    const { capsule, window } = await openWindow();
-    capsule.pressOpen("compose");
-    capsule.show({ kind: "listening", bead: true });
-    expect(window.bounds.y + 114).toBeLessThan(foot);
-    capsule.dockReply();
-    capsule.show({ kind: "answer", text: "Thursday.", insertable: false, line: null });
-    capsule.fitHeight(230);
-    expect(window.bounds.y + 230).toBe(foot);
+    expect(window.bounds).toEqual({ x: 420, y: foot - 114, width: 600, height: 114 });
   });
 
   it("keeps Compose on the active app's display if the pointer is elsewhere", async () => {
     screens.areas = [WORK_AREA, EXTERNAL];
     try {
       const { capsule, window } = await openWindow();
-      capsule.pressOpen("compose");
-      capsule.show({ kind: "listening", bead: true });
+      capsule.pressOpen();
+      capsule.show({ kind: "listening", bead: true, mode: "ask" });
       capsule.frontWindow(EXTERNAL);
       expect(window.bounds.x).toBe(EXTERNAL.x + (EXTERNAL.width - 600) / 2);
       expect(window.bounds.y + 114).toBe(EXTERNAL.y + EXTERNAL.height);
