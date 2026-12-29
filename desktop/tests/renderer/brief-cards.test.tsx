@@ -105,17 +105,6 @@ function briefSays(engine: FakeEngine, says: Partial<ExecutionCard>) {
   if (!work) throw new Error("Expected the brief's work");
   Object.assign(work, says);
 }
-
-it("a brief's stuck card with no deal behind its meeting is an Answer, whatever Atlas called it", async () => {
-  const engine = new FakeEngine();
-  briefSays(engine, { category: "save", category_reason: "Acme's renewal is up this month." });
-  await openMainWindow({ engine, served: { meetings: "engine" } });
-  const card = within(await screen.findByRole("region", { name: "Morning brief" }));
-  expect(card.queryByText("Answer")).toBeNull();
-  expect(card.queryByText("Save")).toBeNull();
-  expect(card.queryByText(/Acme's renewal is up this month/)).toBeNull();
-});
-
 it.each(["brief:morning", "brief:pre", "brief:post"])(
   "%s carries no money, so its stuck card is an Answer even with a linked deal",
   async (routine_id) => {

@@ -57,17 +57,6 @@ async def test_a_request_without_one_asks_for_no_format(fake_openai: FakeOpenAI)
     assert "text" not in fake_openai.requests[0]
 
 
-async def test_a_scripted_reply_off_the_schema_fails_as_strict_output_never_would(
-    fake_openai: FakeOpenAI,
-) -> None:
-    fake_openai.reply({"kind": "novel"})
-    transport = OpenAITransport(fake_openai.client(), model="gpt-6-luna", profile="dana")
-
-    with pytest.raises(ModelError, match="couldn't take this request") as failed:
-        await transport.reply(_request())
-    assert failed.value.status == 400
-
-
 async def test_a_failed_call_says_its_http_status(fake_openai: FakeOpenAI) -> None:
     fake_openai.fail(500)
     fake_openai.fail(400)

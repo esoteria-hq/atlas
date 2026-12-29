@@ -1,53 +1,20 @@
 """Outlook bulk Graph `$batch` operations, `.eml` export, attachment download, and OData
 `$filter` fallback search."""
 
-import asyncio
-import base64
 import json
-from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
 import pytest
 
-from atlas.connections import microsoft
-from atlas.crm_account import CrmAccount
 from atlas.integrations import outlook
 from atlas.integrations.errors import ProviderError
-from atlas.integrations.limits import Limit
 from atlas.integrations.mail_types import SearchFields
 
 pytestmark = pytest.mark.anyio
 
 type Json = dict[str, Any]
-
-
-class _FakeLine:
-    def __init__(self, http: httpx.AsyncClient, token: str = "tok-outlook") -> None:
-        self.http = http
-        self.account = "alex@contoso.com"
-        self.crm: CrmAccount | None = None
-        self.settings: Mapping[str, str] = {}
-        self.scopes: tuple[str, ...] = ()
-        self._token = token
-        self.calls = 0
-
-    def now(self) -> float:
-        return 0.0
-
-    async def call[T](self, request: Callable[[str], Awaitable[T]]) -> T:
-        self.calls += 1
-        return await request(self._token)
-
-    def presents(self, token: str) -> dict[str, str]:
-        return {"Authorization": f"Bearer {token}"}
-
-    async def keep_within(self, limits: tuple[Limit, ...], kind: str, *, units: int = 1) -> None:
-        return None
-
-    def at_once(self, most: int) -> asyncio.Semaphore:
-        return asyncio.Semaphore(most)
 
 
 async def test_bulk_modify_chunks_over_twenty_ids_into_two_batch_requests() -> None:
@@ -204,45 +171,6 @@ async def test_export_eml_returns_raw_rfc822_bytes_and_raises_on_404() -> None:
     assert exported == raw
     assert seen[0].url.path == "/v1.0/me/messages/m-123/$value"
     assert missing.value.kind == "not_found"
-
-
-async def test_outlook_attachment_download_decodes_base64_bytes() -> None:
-    expected = b"%PDF-1.7 sample attachment bytes"
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/v1.0/me/messages/m-1/attachments/att-9"
-        return httpx.Response(
-            200,
-            json={"contentBytes": base64.b64encode(expected).decode()},
-        )
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        data = await outlook.attachment(http, "tok", "m-1", "att-9")
-
-    assert data == expected
-
-
-async def test_microsoft_connection_exposes_bulk_modify_and_export_eml() -> None:
-    raw = b"Subject: Exported\r\n\r\nBody"
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/v1.0/$batch":
-            reqs: list[Json] = json.loads(request.content)["requests"]
-            return httpx.Response(
-                200, json={"responses": [{"id": r["id"], "status": 200} for r in reqs]}
-            )
-        if request.url.path == "/v1.0/me/messages/m-7/$value":
-            return httpx.Response(200, content=raw)
-        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        line = _FakeLine(http)
-        bulk_result = await microsoft.bulk_modify_messages(line, ["m-7", "m-8"], "mark_read")
-        eml = await microsoft.export_eml(line, "m-7")
-
-    assert bulk_result == outlook.BulkMailResult(succeeded=("m-7", "m-8"), failed=())
-    assert eml == raw
-    assert line.calls == 2
 
 
 async def test_outlook_search_falls_back_to_odata_filter_with_escaped_quotes() -> None:

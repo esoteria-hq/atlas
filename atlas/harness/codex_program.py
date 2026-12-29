@@ -281,6 +281,11 @@ def arguments(
     return argv
 
 
+def with_web_search(argv: list[str]) -> list[str]:
+    """Enable Codex's native live web search on `argv` while keeping every local tool off."""
+    return ['web_search="live"' if item == 'web_search="disabled"' else item for item in argv]
+
+
 # Model-capability fields copied from Codex's own `models_cache.json` onto Atlas's isolated
 # `MODEL_ENTRY` so new models keep their real context window, reasoning levels, and display name
 # without ever pulling Codex's `tool_mode`, `model_messages`, or built-in tool flags into Atlas.
@@ -384,8 +389,7 @@ def _search_arguments(
     sign_in: SignInFolder = "program",
 ) -> list[str]:
     """`codex app-server` with every local tool off and only Codex's live web search enabled."""
-    argv = arguments(codex, models, chosen_model, "low", sign_in=sign_in)
-    return ['web_search="live"' if item == 'web_search="disabled"' else item for item in argv]
+    return with_web_search(arguments(codex, models, chosen_model, "low", sign_in=sign_in))
 
 
 def _picture_arguments(

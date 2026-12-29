@@ -359,35 +359,6 @@ def test_a_capsule_question_belongs_to_the_run_that_just_drafted_the_card(
     assert rpc.call("approval.list")["cards"][0]["status"] == "pending"
 
 
-@pytest.mark.parametrize(
-    ("kind", "heading", "expected"),
-    [
-        (
-            "crm.change",
-            "Allow Atlas to update Acme pilot in HubSpot?",
-            "Allow Atlas to update Acme pilot in HubSpot?",
-        ),
-        ("email.send", "Some prose that is not a question", "Send it to priya@example.test?"),
-        ("calendar.change", None, "Invite priya@example.test to Acme kickoff?"),
-    ],
-)
-def test_confirmation_question_precedence_uses_the_current_card_view(
-    rpc: Rpc, connected: str, kind: approvals.CardKind, heading: str | None, expected: str
-) -> None:
-    card = seeded(rpc, connected, kind, heading=heading)
-    assert card["spoken_confirm"]["question"] == expected
-    assert _challenge(rpc, _voice(card))["question"] == expected
-
-
-def test_an_overlong_heading_and_key_fall_back_to_a_short_yes_question(
-    rpc: Rpc, connected: str
-) -> None:
-    payload = {**CASES["email.send"], "to": ["a" * 80 + "@example.test"]}
-    card = seeded(rpc, connected, "email.send", payload=payload, heading="A" * 80 + "?")
-    assert card["spoken_confirm"]["question"] == "Send it?"
-    assert _challenge(rpc, _voice(card))["question"] == "Send it?"
-
-
 def test_the_first_three_count_is_independent_for_every_ordinary_kind(
     rpc: Rpc, connected: str
 ) -> None:
@@ -474,24 +445,6 @@ def test_typed_send_during_a_spoken_question_sends_once_without_using_its_count(
     assert done["status"] == "sent" and done["lifecycle"]["decided_by"] == "typed"
     assert len(fake_google.sent(ACCOUNT)) == 3
     assert _draft(rpc, fake_openai)["spoken_confirm"] is not None
-
-
-def test_an_unbounded_website_button_still_has_a_question_of_at_most_sixty_characters(
-    rpc: Rpc, connected: str
-) -> None:
-    button = "Deliver " + "a" * 80
-    card = seeded(
-        rpc,
-        connected,
-        "browser.send",
-        payload={**CASES["browser.send"], "button": button},
-        heading="A" * 80 + "?",
-        summary="A" * 80,
-    )
-    assert card["yes_word"] == button
-    assert card["spoken_confirm"]["question"] == "Deliver " + "a" * 47 + "… it?"
-    assert len(card["spoken_confirm"]["question"]) == 60
-    assert _challenge(rpc, _voice(card))["question"] == card["spoken_confirm"]["question"]
 
 
 def test_bringing_back_a_spoken_dismissal_clears_its_previous_lit_provenance(

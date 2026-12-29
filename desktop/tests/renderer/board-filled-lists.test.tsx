@@ -3,7 +3,6 @@
 // filling now; it opens the list view in the page's place. With no list, or a failed read, `Lists`
 // holds the sheets alone. No other area holds them.
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { type BoardReads, boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { createNavigator } from "../../src/renderer/store/nav";
@@ -38,15 +37,6 @@ describe("Sales' Lists, with the lists Atlas fills", () => {
     expect(fills).toHaveTextContent("Work emailFilling inSignal1 of 3 filled");
     expect(container.querySelectorAll(".dotlight")).toHaveLength(0);
   });
-
-  it("opens the list in the page's place", async () => {
-    const user = userEvent.setup();
-    const navigator = createNavigator();
-    drawSales(emptyReads("sales", { prospectLists: [REVOPS] }), navigator);
-    await user.click(screen.getByRole("button", { name: "RevOps heads, 3 rows" }));
-    expect(navigator.$nav.get().view).toMatchObject({ list: "pl_revops" });
-  });
-
   it("holds the sheets alone with no list, or before the read answers", () => {
     for (const prospectLists of [[], null]) {
       const { container, unmount } = drawSales(

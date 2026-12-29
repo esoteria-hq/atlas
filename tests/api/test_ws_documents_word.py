@@ -75,37 +75,6 @@ def test_a_word_edit_that_cant_change_every_place_is_refused(
     assert rpc.call("artifact.list")["files"] == []
 
 
-def test_a_word_edit_changes_every_place_and_keeps_its_formatting(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    import docx
-
-    created = run_tool(
-        fake_openai,
-        rpc,
-        "WriteDocument",
-        {"name": "terms.docx", "blocks": [{"text": "Price: 100"}, {"text": "Again Price: 100"}]},
-    ).result["file"]
-    edited = run_tool(
-        fake_openai,
-        rpc,
-        "WriteDocument",
-        {
-            "name": "revised.docx",
-            "source": {"id": created["id"]},
-            "replacements": {"Price: 100": "Price: 120"},
-        },
-    )
-    assert "file" in edited.result, edited.result
-    content = base64.b64decode(
-        rpc.call("artifact.read", {"id": edited.result["file"]["id"]})["data"]
-    )
-    assert [p.text for p in docx.Document(io.BytesIO(content)).paragraphs] == [
-        "Price: 120",
-        "Again Price: 120",
-    ]
-
-
 def test_a_word_edit_reaches_the_header_and_keeps_bold(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:

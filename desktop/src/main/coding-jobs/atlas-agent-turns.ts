@@ -122,10 +122,13 @@ async function servedThrough(
         await pause(AGAIN_MS);
         continue;
       }
-      settled = news;
       state.ending = true;
       await state.telling;
-      if ((await server.settled(session).catch(() => news)) !== null) break;
+      const done = await server.settled(session).catch(() => news);
+      if (done !== null) {
+        settled = done;
+        break;
+      }
       state.ending = false;
     }
     messages = await server.messages(session).catch(() => []);

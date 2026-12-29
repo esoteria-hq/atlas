@@ -48,17 +48,19 @@ class _Engine:
         self.ended = 0
         self.now = 0.0
         self.owner: str | None = None
-        self.follows_started = 0
-        self.follows_ended = 0
+        self.looks_ended = 0
+        self.reads_started: Counter[str] = Counter()
+        self.reads_ended: Counter[str] = Counter()
         self.brought: Counter[str] = Counter()
         self.bringing = 0
         self._wakes: list[Any] = []
         self._want_target = 0
         self._changed = threading.Condition()
-        take_up, run_passes, follow, heartbeat, prepare = (
+        take_up, run_passes, look, read, heartbeat, prepare = (
             task_recovery.TaskRecovery.take_up_ready,
             engine_work.run_passes,
-            command_notices.follow,
+            command_notices.CommandFollower.look,
+            command_notices.CommandFollower.read,
             tasks.heartbeat,
             task_recovery._prepare_monitor,  # pyright: ignore[reportPrivateUsage] - the one step that prepares a task
         )
@@ -90,14 +92,24 @@ class _Engine:
                         self._wakes.remove(wake)
                     self._changed.notify_all()
 
-        async def followed(*args: object) -> None:
+        async def looking(*args: Any, **options: Any) -> None:
+            await look(*args, **options)
             with self._changed:
-                self.follows_started += 1
+                self.looks_ended += 1
+                self._changed.notify_all()
+
+        async def reading(
+            follower: command_notices.CommandFollower,
+            followed: background_commands.Followed,
+            *args: Any,
+        ) -> None:
+            with self._changed:
+                self.reads_started[followed.task_id] += 1
             try:
-                await follow(*args)  # pyright: ignore[reportArgumentType] - passed on as given
+                await read(follower, followed, *args)
             finally:
                 with self._changed:
-                    self.follows_ended += 1
+                    self.reads_ended[followed.task_id] += 1
                     self._changed.notify_all()
 
         def renewed(database: sqlite3.Connection, owner: str, **options: Any) -> None:
@@ -113,7 +125,8 @@ class _Engine:
         monkeypatch.setattr(task_recovery.TaskRecovery, "take_up_ready", counted)
         monkeypatch.setattr(tasks, "heartbeat", renewed)
         monkeypatch.setattr(engine_work, "run_passes", looping)
-        monkeypatch.setattr(command_notices, "follow", followed)
+        monkeypatch.setattr(command_notices.CommandFollower, "look", looking)
+        monkeypatch.setattr(command_notices.CommandFollower, "read", reading)
         monkeypatch.setattr(task_recovery, "_prepare_monitor", preparing)
         self._count_bringing(monkeypatch)
 
@@ -208,14 +221,14 @@ class Settle:
             return
         if not engine.passes(2):
             return
-        follows_from = engine.follows_started
+        reads_from = engine.reads_started.copy()
         deadline = time.monotonic() + HANG_GUARD
         seen: dict[str, int] = {}
         coming_seen: dict[str, tuple[int, ...]] = {}
         busy = engine.ended
         while True:
             at = (engine.ended, _version(database))
-            running, queued = _due(database, engine, read_since=follows_from)
+            running, queued = _due(database, engine, read_since=reads_from)
             if running:
                 busy = engine.ended
                 coming_seen.clear()
@@ -286,7 +299,7 @@ def _coming(database: sqlite3.Connection) -> list[tuple[str, str]]:
 
 
 def _due(
-    database: sqlite3.Connection, engine: _Engine, *, read_since: int
+    database: sqlite3.Connection, engine: _Engine, *, read_since: Counter[str]
 ) -> tuple[list[str], list[tuple[str, str]]]:
     holding = held()
     rows = database.execute(
@@ -294,11 +307,11 @@ def _due(
         "WHERE status IN ('ready','running')"
     ).fetchall()
     woken = {task_id for kind in _WOKEN.values() for task_id in kind(database, engine.now)}
-    unread: set[str] = (
-        {each.task_id for each in background_commands.following(database)}
-        if engine.follows_ended <= read_since
-        else set()
-    )
+    unread = {
+        each.task_id
+        for each in background_commands.following(database)
+        if engine.reads_ended[each.task_id] <= read_since[each.task_id]
+    }
     waiting = database.execute(
         "SELECT id, status, trigger, session_id, wait_reason FROM tasks WHERE status='waiting'"
     ).fetchall()

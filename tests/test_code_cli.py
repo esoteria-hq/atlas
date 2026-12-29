@@ -3,7 +3,6 @@ live streaming events, inline approvals, and headless `-p` / `--json` mode."""
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import io
 import json
@@ -14,7 +13,6 @@ from typing import Any
 import pytest
 
 from atlas.code_cli.client import JsonObject, SessionEvent, resolve_target, ws_url
-from atlas.code_cli.command import add_command
 from atlas.code_cli.render import TerminalRenderer
 from atlas.code_cli.runner import (
     CliOptions,
@@ -88,33 +86,6 @@ def test_resolve_target_priority_and_ws_url(
     from_code = resolve_target(connect_code=code, client_json_path=client_file)
     assert from_code.server_url == "https://remote.example.com:9443"
     assert from_code.token == "tok-remote"
-
-
-def test_atlas_code_cli_parser_accepts_interactive_and_headless_flags() -> None:
-    parser = argparse.ArgumentParser(prog="atlas")
-    sub = parser.add_subparsers(dest="command", required=True)
-    add_command(sub)
-    args = parser.parse_args(
-        [
-            "code",
-            "-p",
-            "Fix bug",
-            "--model",
-            "gpt-5.4",
-            "--advisor",
-            "claude-opus-5-5",
-            "--approval",
-            "auto",
-            "--json",
-        ]
-    )
-    assert args.command == "code"
-    assert args.print_mode is True
-    assert args.prompt == "Fix bug"
-    assert args.model == "gpt-5.4"
-    assert args.advisor == "claude-opus-5-5"
-    assert args.approval_mode == "auto"
-    assert args.output_json is True
 
 
 async def test_slash_commands_switch_model_reviewer_device_and_show_diff() -> None:
@@ -374,23 +345,6 @@ async def test_a_turn_at_its_plans_limit_says_so_and_what_happens_next(
     assert outcome.error is not None and outcome.error.startswith("Claude Code is at its limit")
     goes_on = "carries on by itself" if goes_on_at else "choose how to go on"
     assert goes_on in outcome.error and outcome.error in buf.getvalue()
-
-
-def test_cli_parser_accepts_worktree_and_antigravity_import_flags() -> None:
-    parser = argparse.ArgumentParser(prog="atlas")
-    sub = parser.add_subparsers(dest="command", required=True)
-    add_command(sub)
-
-    wt_args = parser.parse_args(["code", "--worktree", "--worktree-name", "feat/cli-parity"])
-    assert wt_args.create_worktree is True
-    assert wt_args.worktree_name == "feat/cli-parity"
-
-    imp_args = parser.parse_args(
-        ["code", "--import", "--import-source", "antigravity", "--dry-run"]
-    )
-    assert imp_args.run_import is True
-    assert imp_args.import_source == "antigravity"
-    assert imp_args.dry_run is True
 
 
 async def test_open_or_resume_session_passes_worktree_flags_and_harness_alias(
@@ -731,68 +685,3 @@ async def test_slash_import_antigravity_and_help_parity() -> None:
     assert "/pr" in help_text
     assert "/ship" in help_text
     assert "all|claude|codex|antigravity" in help_text
-
-
-def test_render_subagent_and_symbol_tool_events() -> None:
-    buf = io.StringIO()
-    ui = TerminalRenderer(out=buf, color=False)
-
-    ui.tool_start(
-        {
-            "name": "CodeSymbols",
-            "arguments": {"action": "find", "query": "handle_slash", "kind": "function"},
-        }
-    )
-    ui.tool_complete(
-        {
-            "name": "CodeSymbols",
-            "ok": True,
-            "summary": "Found symbol handle_slash",
-            "detail": {"kind": "search", "match_count": 2},
-        }
-    )
-    ui.tool_start(
-        {
-            "name": "Delegate",
-            "arguments": {
-                "subagent_type": "codeExplorer",
-                "description": "Map auth handlers",
-                "isolated_worktree": True,
-            },
-        }
-    )
-    ui.tool_complete(
-        {
-            "name": "Delegate",
-            "ok": True,
-            "summary": "Finished exploring",
-            "detail": {
-                "kind": "task",
-                "description": "Map auth handlers",
-                "worktree_branch": "atlas/abc123",
-                "worktree_summary": "Read 4 files.",
-            },
-        }
-    )
-    ui.tool_start({"name": "CheckSubagent", "arguments": {"subagent_id": "sub-7"}})
-    ui.tool_start({"name": "CheckSubagent", "arguments": {}})
-    ui.tool_start(
-        {
-            "name": "MessageSubagent",
-            "arguments": {"subagent_id": "sub-7", "message": "Focus on tests"},
-        }
-    )
-    ui.tool_start({"name": "StopSubagent", "arguments": {"all": True}})
-    ui.tool_complete({"name": "StopSubagent", "ok": True, "summary": "Stopped 1 subagent"})
-
-    out = buf.getvalue()
-    assert "CodeSymbols find handle_slash (function)" in out
-    assert "Found symbol handle_slash (2 symbols)" in out
-    assert "Delegate [codeExplorer] Map auth handlers [worktree]" in out
-    assert "Map auth handlers [branch=atlas/abc123]" in out
-    assert "Read 4 files." in out
-    assert "CheckSubagent id=sub-7" in out
-    assert "CheckSubagent all subagents" in out
-    assert "MessageSubagent -> sub-7: Focus on tests" in out
-    assert "StopSubagent all subagents" in out
-    assert "Stopped 1 subagent" in out

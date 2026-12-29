@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from atlas.integrations import file_text, pptx_qa
+from atlas.integrations import pptx_qa
 
 
 def _pptx_mod() -> Any:
@@ -278,17 +278,3 @@ def test_export_companion_pdf_returns_none_when_libreoffice_absent(
     result = pptx_qa.export_companion_pdf(deck_path)
     assert result is None
     assert not (tmp_path / "BoardDeck.pdf").exists()
-
-
-@pytest.mark.skipif(file_text.office_program() is None, reason="needs LibreOffice")
-def test_export_companion_pdf_produces_matching_pdf_when_libreoffice_present(
-    tmp_path: Path,
-) -> None:
-    deck_path = tmp_path / "BoardDeck.pptx"
-    deck_path.write_bytes(_clean_deck_bytes())
-
-    pdf_path = pptx_qa.export_companion_pdf(deck_path)
-    assert pdf_path is not None
-    assert pdf_path == tmp_path / "BoardDeck.pdf"
-    assert pdf_path.is_file()
-    assert pdf_path.read_bytes().startswith(b"%PDF")

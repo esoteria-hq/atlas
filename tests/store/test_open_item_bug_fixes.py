@@ -274,6 +274,77 @@ def test_check_completion_and_failure_record_attempts_and_clear_stale_overdue() 
         assert len(open_item_health.attempts_of(database, item.id)) == 3
 
 
+def test_failed_check_attempts_do_not_count_as_no_progress_stuck_checks() -> None:
+    from atlas.store import open_item_stuck
+
+    with closing(connect()) as database:
+        item = _seed(database, "infra-flaky", "Watch nightly workflow", check_at=FUTURE)
+        for idx in range(open_item_health.STUCK_CHECK_THRESHOLD + 2):
+            chk = asked(database, f"Failed check {idx}", now=NOW + 10 + idx)
+            database.execute(
+                "INSERT INTO execution_cards(task_id,title,scheduled_at,origin_kind,open_item_id) "
+                "VALUES(?,'Watch',?,'check',?)",
+                (chk.id, NOW + 10 + idx, item.id),
+            )
+            next_checks.failed(database, chk.id, NOW + 15 + idx)
+
+        health = open_item_health.health_of(database, item.id)
+        assert health is not None
+        assert health.checks_without_progress == 0
+        assert health.escalated_at is None
+        assert len(open_item_health.attempts_of(database, item.id, limit=10)) == 5
+        assert open_item_stuck.surface_stuck(database, NOW + 100) == []
+
+
+def test_completed_round_breaks_consecutive_check_failure_streak_and_releases_stuck_card() -> None:
+    from atlas.store import observations, round_wake_ups, stuck_cards
+
+    with closing(connect()) as database:
+        item = _seed(database, "round-breaks-streak", "Restore nightly UI", check_at=NOW + 10)
+
+        first = asked(database, "Check 1", now=NOW + 10)
+        database.execute("UPDATE tasks SET status='failed' WHERE id=?", (first.id,))
+        obs1 = observations.receive(database, next_checks.observation(item, NOW + 10), NOW + 10)
+        observations.admit(database, obs1.id, first.id)
+        next_checks.failed(database, first.id, NOW + 12)
+
+        round_task = asked(database, "Round check", now=NOW + 100)
+        database.execute("UPDATE tasks SET status='completed' WHERE id=?", (round_task.id,))
+        round_obs = observations.receive(
+            database,
+            round_wake_ups.observation(
+                item, "Follow up", [], round_wake_ups.Starter("r1", "round"), NOW + 100
+            ),
+            NOW + 100,
+        )
+        observations.admit(database, round_obs.id, round_task.id)
+
+        stuck_cards.raise_card(
+            database,
+            key=next_checks.STUCK + item.id,
+            title="A check that keeps failing",
+            reason="Atlas couldn't check on this item twice in a row.",
+            now=NOW + 105,
+            open_item_id=item.id,
+        )
+        next_checks.completed(database, round_task.id, NOW + 110)
+        assert stuck_cards.raised(database, next_checks.STUCK + item.id) is None
+
+        second = asked(database, "Check 2", now=NOW + 200)
+        database.execute("UPDATE tasks SET status='failed' WHERE id=?", (second.id,))
+        item_reloaded = open_items.get(database, item.id)
+        assert item_reloaded is not None and item_reloaded.check_at is not None
+        obs2 = observations.receive(
+            database, next_checks.observation(item_reloaded, NOW + 200), NOW + 200
+        )
+        observations.admit(database, obs2.id, second.id)
+        next_checks.failed(database, second.id, NOW + 202)
+        next_checks.failed_again(
+            database, second.id, "Codex stopped before it finished.", NOW + 202
+        )
+        assert stuck_cards.raised(database, next_checks.STUCK + item.id) is None
+
+
 def test_repair_migration_canonicalizes_email_aliases_and_cleans_junk_sources() -> None:
     import json
     from pathlib import Path
@@ -307,3 +378,58 @@ def test_repair_migration_canonicalizes_email_aliases_and_cleans_junk_sources() 
             {"source": "mail.thread", "connection_id": "conn-gmail-1", "resource": "th-1"},
             {"source": "rolodex", "connection_id": "atlas", "resource": "people/rohan.md"},
         ]
+
+
+def test_merge_open_items_keeps_steps_when_target_has_step_id_gap() -> None:
+    with closing(connect()) as database:
+        target = _seed(database, "merge-target", "Primary vendor thread")
+        source = _seed(database, "merge-source", "Duplicate vendor thread")
+        open_item_health.replace_steps(
+            database,
+            target.id,
+            [{"step_id": "step-2", "title": "Confirm pricing", "status": "open"}],
+            now=NOW,
+        )
+        open_item_health.replace_steps(
+            database,
+            source.id,
+            [{"step_id": "step-2", "title": "Collect signed W-9", "status": "open"}],
+            now=NOW,
+        )
+        open_items.change(
+            database,
+            source.id,
+            source.revision,
+            {"inactive_reason": f"merged into {target.id}"},
+            evidence="Duplicate of primary vendor thread.",
+            task_id="",
+            now=NOW + 10,
+            resolution="dropped",
+        )
+
+        steps = open_item_health.steps_of(database, target.id)
+        assert [step.title for step in steps] == ["Confirm pricing", "Collect signed W-9"]
+        assert len({step.step_id for step in steps}) == 2
+
+
+def test_replace_steps_assigns_unique_ids_when_fallback_collides_with_kept_step_id() -> None:
+    with closing(connect()) as database:
+        item = _seed(database, "steps-collision", "Checklist after deleting step-1")
+        saved = open_item_health.replace_steps(
+            database,
+            item.id,
+            [
+                {"step_id": "step-2", "title": "Review redlines", "status": "done"},
+                {"title": "Send final copy", "status": "open"},
+                {"step_id": "step-2", "title": "Confirm receipt", "status": "open"},
+                {"step_id": "x" * 81, "title": "Archive signed PDF", "status": "open"},
+            ],
+            now=NOW,
+        )
+        assert [step.title for step in saved] == [
+            "Review redlines",
+            "Send final copy",
+            "Confirm receipt",
+            "Archive signed PDF",
+        ]
+        assert len({step.step_id for step in saved}) == 4

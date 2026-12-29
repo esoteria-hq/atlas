@@ -11,6 +11,7 @@ PAID_ACTIONS: frozenset[str] = frozenset({"call", "call_media"})
 ALLOWED_METHODS: frozenset[str] = frozenset({"GET", "POST", "HEAD"})
 
 _ENDPOINT_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+$")
+_SEGMENT_SPLIT = re.compile(r"[-_]+")
 
 BLOCKED_PROVIDERS: frozenset[str] = frozenset(
     {
@@ -120,12 +121,12 @@ def _normalize_endpoint(raw: object) -> str:
         )
     parts = endpoint_id.split(".")
     provider = parts[0]
-    if provider in BLOCKED_PROVIDERS:
+    if provider.replace("_", "-") in BLOCKED_PROVIDERS:
         raise ProviderError(
             "not_allowed",
             f"Treg blocks outbound or account-mutating provider '{provider}'.",
         )
-    tokens = {tok for part in parts[1:] for tok in part.split("-") if tok}
+    tokens = {tok for part in parts[1:] for tok in _SEGMENT_SPLIT.split(part) if tok}
     if blocked := sorted(tokens & BLOCKED_SEGMENTS):
         raise ProviderError(
             "not_allowed",

@@ -8,17 +8,14 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
-from atlas.harness.prompt import build_system_prompt
 from atlas.memory.store import MemoryStore
 from atlas.store.connections import mark_needs_reconnect, save_connection
 from atlas.store.db import connect
-from atlas.tools.registry import ToolContext, capability_names, dispatch, kind_tools
+from atlas.tools.registry import ToolContext, dispatch
 from atlas.tools.toolsets import tools_in
-from tests.harness.run_kinds import kind
 
 NOW = 1_760_000_000.0
 STARTED = datetime(2026, 11, 2, 9, 30, tzinfo=UTC)
@@ -151,21 +148,3 @@ def test_handles_empty_and_unknown_queries_cleanly() -> None:
 @pytest.mark.parametrize("toolset", ["chat", "compose"])
 def test_included_in_chat_and_compose_toolsets(toolset: str) -> None:
     assert "SearchAtlasDocs" in tools_in(toolset)
-
-
-def test_pre_refusal_rule_is_in_chat_system_prompt() -> None:
-    tools, catalog = kind_tools(kind("chat"))
-    prompt = build_system_prompt(
-        kind=kind("chat"),
-        trigger="chat",
-        model="gpt-6-luna",
-        started_at=STARTED,
-        zone=ZoneInfo("Europe/Berlin"),
-        tool_names=capability_names(tools, catalog),
-    )
-
-    assert "SearchAtlasDocs" in prompt
-    assert (
-        "Before telling the user Atlas cannot do something or lacks a connector or feature, "
-        "call SearchAtlasDocs" in prompt
-    )

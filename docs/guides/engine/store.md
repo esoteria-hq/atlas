@@ -39,6 +39,11 @@ The profile database: `connect()`, auto-vacuum and compaction, what of Atlas's f
   NULL for one state (a run's `ending` while it goes) names that state `unset`. A topic may have
   its own sibling (`store/*_lifecycles.py`), listed in the same `DECLARED`.
 
+- SQLite keeps no statistics here, so it takes `tasks.status='completed'` for a rare value and
+  starts a join from every finished task. A read the engine repeats after each saved change starts
+  from its own small table instead, with `CROSS JOIN tasks` (SQLite keeps that order) or `EXISTS`;
+  `tests/store/test_finished_work_read_costs.py` fails one whose cost grows with finished work.
+
 - `messages_fts` (FTS5) indexes message content, tool names and tool calls, tool output only in
   its first 8,192 characters, and the title of the message's chat; triggers keep it in step,
   cascaded deletes and a chat's new title or rename included. The model's `SearchPastChats`

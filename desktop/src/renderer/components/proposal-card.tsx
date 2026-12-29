@@ -82,24 +82,32 @@ export function useSpokenAfterUndo(
   run: (verb: SpokenVerb, by: DecisionBy, heard: Heard) => void,
   offScreen?: (heard: Heard) => void,
 ) {
+  const runRef = useRef(run);
+  const offScreenRef = useRef(offScreen);
+  useEffect(() => {
+    runRef.current = run;
+    offScreenRef.current = offScreen;
+  });
+  const hasOffScreen = offScreen !== undefined;
   useEffect(() => {
     if (!heard) return;
     const by = heard.pressed ? "pressed" : "spoken";
     if (heard.verb === "revise") {
-      run("revise", by, heard);
+      runRef.current("revise", by, heard);
       undoHeard(heard.target);
       return;
     }
     countOnScreen(heard.target);
     const wait = after(Math.max(0, heard.at + undoFor(heard) - Date.now()), () => {
       undoHeard(heard.target);
-      run(heard.verb, by, heard);
+      runRef.current(heard.verb, by, heard);
     });
+    const finish = hasOffScreen ? (done: Heard) => offScreenRef.current?.(done) : undefined;
     return () => {
       wait();
-      if ($heard.get()[heard.target] === heard) finishOffScreen(heard, offScreen);
+      if ($heard.get()[heard.target] === heard) finishOffScreen(heard, finish);
     };
-  }, [heard, run, offScreen]);
+  }, [heard, hasOffScreen]);
 }
 
 function useOnScreen({

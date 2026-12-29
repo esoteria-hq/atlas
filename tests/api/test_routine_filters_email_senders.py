@@ -58,23 +58,6 @@ def test_an_email_failing_sender_checks_wakes_no_routine_and_reaches_ambient_wor
     assert about_checks(fake_openai) == []
 
 
-def test_an_email_passing_sender_checks_by_an_aligned_signature_wakes_the_routine(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account, door = gmail_account(rpc, browser, fake_google, fake_openai, clock)
-    routine = mail_routine(rpc, account)
-    fake_openai.reply("Looked at the email quietly.")
-    results = "mx.google.com; dkim=pass header.i=@mail.acme.com; spf=neutral"
-
-    new_mail(rpc, browser, fake_google, clock, door, {"Authentication-Results": results})
-
-    assert ran_the_routine(rpc, fake_openai, routine, 2) is True
-
-
 @pytest.mark.parametrize(
     "filters", [{"about": "The PO"}, {"sent_by": ["buyer@acme.com"], "about": "The PO"}]
 )

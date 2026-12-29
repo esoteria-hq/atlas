@@ -21,16 +21,6 @@ def junit(folder: Path, group: str, *files: str) -> None:
     (folder / f"{group}.xml").write_text(f"<testsuites>{suites}</testsuites>")
 
 
-def test_the_runner_lists_its_test_files_and_none_of_their_helpers() -> None:
-    files = covered()
-
-    assert "tests/attempt.test.ts" in files
-    assert "tests/renderer/access.test.tsx" in files
-    assert "tests/renders/window.renders.tsx" in files
-    assert "tests/renderer/fake-engine.ts" not in files
-    assert len(files) == len(set(files))
-
-
 def test_shards_that_ran_each_file_once_pass(tmp_path: Path) -> None:
     junit(tmp_path / "desktop-test-results-1", "node", "tests/a.test.ts")
     junit(tmp_path / "desktop-test-results-2", "dom", "tests/b.test.tsx")

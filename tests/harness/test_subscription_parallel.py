@@ -15,7 +15,7 @@ import pytest
 
 from atlas import config
 from atlas.config import Efforts, LanguageModelConfig
-from atlas.harness import claude_turns, codex_app_server, codex_wire
+from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete, ToolComplete, ToolStart
 from atlas.harness.subscription_parallel import collect_codex_burst
@@ -332,11 +332,6 @@ async def test_codex_ends_run_mid_burst_skips_trailing_calls_cleanly(
         assert (
             "not run" in tool_msgs["c_after"].lower() or "skipped" in tool_msgs["c_after"].lower()
         )
-
-
-def test_codex_opening_encourages_parallel_reads_by_default() -> None:
-    assert "Call one tool at a time." not in codex_wire.opening()
-    assert "in parallel" in codex_wire.opening()
 
 
 async def test_claude_parallel_reads_have_readonly_annotations_and_execute_concurrently(

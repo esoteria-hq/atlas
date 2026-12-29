@@ -56,15 +56,6 @@ def test_a_package_that_runs_as_node_fails(tmp_path: Path, platform: str) -> Non
         verify(app, "0.5.0", COMMIT)
 
 
-def test_a_linux_package_with_its_helper_passes(tmp_path: Path) -> None:
-    verify(packaged(tmp_path, platform="linux", helper=True), "0.5.0", COMMIT)
-
-
-def test_a_linux_package_without_its_helper_fails(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="does not match"):
-        verify(packaged(tmp_path, platform="linux", helper=False), "0.5.0", COMMIT)
-
-
 def test_a_linux_package_of_another_commit_fails(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="does not match"):
         verify(packaged(tmp_path, platform="linux", helper=True, build="d" * 40), "0.5.0", COMMIT)

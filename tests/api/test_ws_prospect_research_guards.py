@@ -1,6 +1,9 @@
 """A research spends only on what its card showed."""
 
 from contextlib import closing
+from typing import Any
+
+import pytest
 
 from atlas.store.db import connect
 from atlas.store.left_out import leave_out
@@ -135,3 +138,20 @@ def test_excluding_a_person_while_clay_starts_the_first_batch_prevents_the_next_
     assert len(asked_domains(fake_clay)) == 100
     assert updates[-1]["status"] == "sent"
     assert "1 person you left out since" in updates[-1]["body"]["spend"]["outcome"]["said"]
+
+
+@pytest.mark.parametrize("bad_rows", [[], [0], [-1], ["1"], [True], "1"])
+def test_invalid_or_empty_rows_argument_is_refused_without_proposing_whole_list(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_clay: FakeClay,
+    bad_rows: Any,
+) -> None:
+    found_list(3, each=1)
+    connect_clay(rpc, fake_clay)
+
+    _, events = propose(fake_openai, rpc, {"list": LIST, "question": QUESTION, "rows": bad_rows})
+
+    out = tool_output(fake_openai)
+    assert "error" in out
+    assert not any(event.get("type") == "approval.created" for event in events)

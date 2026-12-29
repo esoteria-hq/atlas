@@ -8,10 +8,11 @@ import tempfile
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from atlas import paths
 from atlas.memory.credentials import holds_a_credential
+from atlas.memory.files import read_raw
 from atlas.memory.sections import voice_line, voice_mark
 from atlas.memory.store import KeptOut, MemoryRefused, file_lock
 from atlas.memory.threats import first_threat_message
@@ -36,6 +37,14 @@ def prompt_block() -> str | None:
 def text() -> str | None:
     """The voice as learned, without its heading; None until it is."""
     return _read() or None
+
+
+def read_strict() -> str:
+    """The voice on disk ("" when missing); raises MemoryRefused("unreadable") when unreadable."""
+    raw = read_raw(paths.your_voice_file())
+    if raw is None:
+        raise MemoryRefused("unreadable")
+    return raw.strip()
 
 
 def forget() -> bool:
@@ -113,8 +122,8 @@ def learned_at() -> float | None:
 def save(text: str, *, at: float) -> None:
     """Replace the voice at once, learned at `at`, with the user's word on it: a line they said
     isn't them left out, the lines they wrote kept at the end."""
-    with file_lock(paths.your_voice_file()):
-        word = _read_word()
+    with file_lock(paths.your_voice_file()), file_lock(paths.your_voice_word_file()):
+        word = _read_word_for_write()
         not_me = {line.casefold() for line in word["not_me"]}
         lines = [
             raw for raw in text.strip().splitlines() if voice_line(raw).casefold() not in not_me
@@ -136,16 +145,16 @@ def add(line: str, *, at: float) -> bool:
     """Keep a writing rule the user added themselves in YOUR_VOICE.md and preserve it across future
     voice refreshes. False when the voice already has that line (case-insensitively)."""
     validate(line)
-    path = paths.your_voice_file()
-    with file_lock(path):
+    with file_lock(paths.your_voice_file()), file_lock(paths.your_voice_word_file()):
         lines = _lines()
+        word = _read_word_for_write()
         shown = {voice_line(raw).casefold() for raw in lines}
         if line.casefold() in shown:
-            _keep_word(kept=[line], unsaid=[line])
+            _write_word(word, kept=[line], unsaid=[line])
             return False
         lines.append(line)
         _write(lines, learned_at() or at)
-        _keep_word(kept=[line], unsaid=[line])
+        _write_word(word, kept=[line], unsaid=[line])
         return True
 
 
@@ -168,7 +177,9 @@ def correct(
         return lines[at]
 
     return _change_line(
-        line, change, lambda: _keep_word(kept=[to], not_me=[line], let_go=[line], unsaid=[to])
+        line,
+        change,
+        lambda word: _write_word(word, kept=[to], not_me=[line], let_go=[line], unsaid=[to]),
     )
 
 
@@ -179,7 +190,7 @@ def take_off(line: str) -> tuple[int, str] | None:
     def change(lines: list[str], at: int) -> str:
         return lines.pop(at)
 
-    done = _change_line(line, change, lambda: _keep_word(not_me=[line], let_go=[line]))
+    done = _change_line(line, change, lambda word: _write_word(word, not_me=[line], let_go=[line]))
     return None if done is None else (done[0], done[1])
 
 
@@ -187,9 +198,9 @@ def put_back(raw: str, at: int, *, instead_of: str | None) -> bool:
     """Undo: the line as the file held it back where it stood (`at`), in place of `instead_of`
     when a correction wrote that, and the user's word on it as before. False when `instead_of`
     isn't there any more."""
-    path = paths.your_voice_file()
-    with file_lock(path):
+    with file_lock(paths.your_voice_file()), file_lock(paths.your_voice_word_file()):
         lines = _lines()
+        word = _read_word_for_write()
         if instead_of is not None:
             if instead_of not in lines:
                 return False
@@ -197,39 +208,45 @@ def put_back(raw: str, at: int, *, instead_of: str | None) -> bool:
         elif raw not in lines:
             lines.insert(min(at, len(lines)), raw)
         _write(lines, learned_at() or 0.0)
-        _keep_word(let_go=[voice_line(instead_of)] if instead_of else [], unsaid=[voice_line(raw)])
+        _write_word(
+            word,
+            let_go=[voice_line(instead_of)] if instead_of else [],
+            unsaid=[voice_line(raw)],
+        )
     return True
 
 
 def _change_line(
-    line: str, change: Callable[[list[str], int], str], keep_word: Callable[[], None]
+    line: str,
+    change: Callable[[list[str], int], str],
+    keep_word: Callable[[_Word], None],
 ) -> tuple[int, str, str] | None:
-    path = paths.your_voice_file()
-    with file_lock(path):
+    with file_lock(paths.your_voice_file()), file_lock(paths.your_voice_word_file()):
         lines = _lines()
+        word = _read_word_for_write()
         at = next((i for i, raw in enumerate(lines) if voice_line(raw) == line), None)
         if at is None:
             return None
         was = lines[at]
         now = change(lines, at)
         _write(lines, learned_at() or 0.0)
-        keep_word()
+        keep_word(word)
         return at, was, now
 
 
-def _keep_word(
+def _write_word(
+    word: _Word,
     *,
     kept: Sequence[str] = (),
     not_me: Sequence[str] = (),
     let_go: Sequence[str] = (),
     unsaid: Sequence[str] = (),
 ) -> None:
-    path = paths.your_voice_word_file()
-    with file_lock(path):
-        word = _read_word()
-        word["kept"] = _merged(word["kept"], kept, let_go)
-        word["not_me"] = _merged(word["not_me"], not_me, unsaid)
-        _write_at_once(path, json.dumps(word, ensure_ascii=False))
+    updated: _Word = {
+        "kept": _merged(word["kept"], kept, let_go),
+        "not_me": _merged(word["not_me"], not_me, unsaid),
+    }
+    _write_at_once(paths.your_voice_word_file(), json.dumps(updated, ensure_ascii=False))
 
 
 def _merged(lines: list[str], more: Sequence[str], less: Sequence[str]) -> list[str]:
@@ -239,19 +256,37 @@ def _merged(lines: list[str], more: Sequence[str], less: Sequence[str]) -> list[
 
 
 def _read_word_strict() -> _Word:
-    word = json.loads(paths.your_voice_word_file().read_text(encoding="utf-8"))
-    return {"kept": list(word["kept"]), "not_me": list(word["not_me"])}
+    parsed: object = json.loads(paths.your_voice_word_file().read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError("Voice word file must hold a JSON object.")
+    word = cast(dict[str, object], parsed)
+    kept = word["kept"]
+    not_me = word["not_me"]
+    if not isinstance(kept, list) or not isinstance(not_me, list):
+        raise ValueError("Voice word lists must be JSON arrays.")
+    kept_items = cast(list[object], kept)
+    not_me_items = cast(list[object], not_me)
+    if not all(isinstance(item, str) for item in kept_items) or not all(
+        isinstance(item, str) for item in not_me_items
+    ):
+        raise ValueError("Voice word entries must be strings.")
+    return {
+        "kept": [cast(str, item) for item in kept_items],
+        "not_me": [cast(str, item) for item in not_me_items],
+    }
 
 
-def _read_word() -> _Word:
+def _read_word_for_write() -> _Word:
     try:
         return _read_word_strict()
-    except (OSError, ValueError, KeyError, TypeError):
+    except FileNotFoundError:
         return {"kept": [], "not_me": []}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise MemoryRefused("unreadable") from error
 
 
 def _lines() -> list[str]:
-    return _read().splitlines()
+    return read_strict().splitlines()
 
 
 def _write(lines: list[str], at: float) -> None:

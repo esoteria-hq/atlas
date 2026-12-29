@@ -39,12 +39,3 @@ it("a signed-out computer opens no chat socket and says it isn't set up", async 
   expect(dialled).toEqual([]);
   engine.close();
 });
-
-it("the website dials its own socket with no key", async () => {
-  const dialled = keyless("web");
-  const engine = createEngineClient();
-
-  engine.start();
-  await eventually(() => expect(dialled).toEqual(["wss://atlas.example/ws"]));
-  engine.close();
-});

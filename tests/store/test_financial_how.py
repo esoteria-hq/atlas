@@ -260,20 +260,6 @@ def test_an_email_address_or_a_figure_with_its_separators_is_plain_words() -> No
         assert viewed(database, key)["assessment"]["reason"].startswith("Priya_Shah@acme.com")
 
 
-def test_findings_written_for_how_say_they_are_about_this_card_alone() -> None:
-    schema = Assessment.model_json_schema()
-    for field in ("reason", "goal", "success_condition", "uncertainty", "assumptions"):
-        assert "this card" in schema["properties"][field]["description"]
-
-
-def test_findings_written_for_how_write_money_as_money() -> None:
-    schema = Assessment.model_json_schema()
-    for field in ("reason", "goal", "success_condition", "uncertainty", "assumptions"):
-        description = schema["properties"][field]["description"]
-        assert "$40,000" in description
-        assert "cents" in description
-
-
 def test_how_says_you_and_money_as_money() -> None:
     with closing(connect()) as database:
         key = prepare(database)

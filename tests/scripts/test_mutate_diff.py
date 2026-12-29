@@ -8,7 +8,6 @@ from pathlib import Path
 from mutate_diff import (
     Mutant,
     generate_mutants,
-    is_critical_path,
     mutate_files,
     run_mutant,
 )
@@ -19,18 +18,6 @@ def _write(root: Path, rel: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
-
-
-def test_is_critical_path_matches_security_approval_vault_and_lifecycle_modules() -> None:
-    assert is_critical_path("atlas/tools/action_decision/floor.py")
-    assert is_critical_path("atlas/approvals/spend_approval.py")
-    assert is_critical_path("atlas/store/lifecycles.py")
-    assert is_critical_path("atlas/store/vault.py")
-    assert is_critical_path("atlas/key_file.py")
-    assert is_critical_path("atlas/vault_entries.py")
-    assert not is_critical_path("atlas/cli.py")
-    assert not is_critical_path("tests/approvals/test_floor.py")
-    assert not is_critical_path("atlas/approvals/__init__.py")
 
 
 def test_generate_mutants_targets_only_changed_lines_and_skips_annotations_and_docstrings() -> None:

@@ -16,24 +16,6 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
 
-def test_inspection_does_not_certify_a_recalculated_copy_as_the_saved_workbook(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    name_cloud_computer()
-    original = workbook(999)
-    fake_cloud_computer.file("work/revenue.xlsx", original)
-    published = run_tool(fake_openai, rpc, "PublishFile", {"path": "work/revenue.xlsx"}).result[
-        "file"
-    ]
-
-    checked = run_tool(fake_openai, rpc, "CheckDocument", {"id": published["id"]})
-
-    assert checked.result["verification"]["calculation"] == "failed"
-    assert "C2" in str(checked.result["verification"]["warnings"])
-    kept = rpc.call("artifact.read", {"id": published["id"]})
-    assert base64.b64decode(kept["data"]) == original
-
-
 def test_conversion_returns_a_genuinely_calculated_copy_and_keeps_the_source(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:

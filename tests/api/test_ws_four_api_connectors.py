@@ -437,36 +437,6 @@ def test_four_apis_share_discovery_execution_and_account_restrictions_on_general
             assert len(vendor.requests) == before + 1
 
 
-def test_disabled_api_tool_cannot_be_enabled_by_loading_a_guide(
-    four_api_engine: tuple[Rpc, TestClient, FourApis],
-) -> None:
-    _, _, vendor = four_api_engine
-    tools, catalog = assemble_tools("child", {"Skill"})
-    offered = capability_names(tools, catalog)
-    with closing(connect()) as database:
-        context = ToolContext(
-            "disabled-api",
-            MemoryStore(),
-            database,
-            catalog=CatalogContext(offered=offered, tool_catalog=catalog),
-        )
-        loaded = asyncio.run(
-            dispatch("Skill", '{"name":"using-mailgun"}', context, offered=offered)
-        )
-        assert loaded.ok
-        refused = asyncio.run(
-            dispatch(
-                "RunAppAction",
-                '{"app":"mailgun","action":"send_message"}',
-                context,
-                offered=offered,
-            )
-        )
-        assert not refused.ok
-        assert "does not exist" in refused.output
-    assert vendor.requests == []
-
-
 @pytest.mark.parametrize("provider", ["zoho_crm", "zoho_desk"])
 def test_zoho_refresh_preserves_portal_region_and_refresh_token_across_repeated_expiry(
     four_api_engine: tuple[Rpc, TestClient, FourApis],

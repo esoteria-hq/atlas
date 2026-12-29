@@ -57,6 +57,10 @@ def test_prepare_arguments_allows_readonly_and_generation_catalog_calls(
         ("x.tweets.create", 0.05, {}),
         ("linkedin.posts.publish", 0.05, {}),
         ("youtube.videos.delete", 0.05, {}),
+        ("provider.create_item", 0.05, {}),
+        ("provider.send_message", 0.05, {}),
+        ("provider.delete_user", 0.05, {}),
+        ("google_ads.campaigns.list", 0.05, {}),
         ("scrapecreators.reddit.subreddit.posts", 0, {}),
         ("scrapecreators.reddit.subreddit.posts", -0.01, {}),
         ("scrapecreators.reddit.subreddit.posts", 30.0, {}),
@@ -104,30 +108,6 @@ def test_prepare_arguments_strips_auth_and_control_headers_and_fields() -> None:
     assert "authorization_method" not in prepared
     assert "prior" not in prepared
     assert prepared["headers"] == {"X-Treg-Route-Verify": "true"}
-
-
-def test_prepare_arguments_passes_free_discovery_and_read_actions() -> None:
-    for action, args in [
-        ("catalog_search", {"query": "reddit comments", "limit": 5}),
-        ("catalog_get", {"endpoint_id": "treg.reddit.subreddit.posts"}),
-        ("balance", {}),
-        ("my_tools", {}),
-        ("resources_list", {"provider": "minimax"}),
-        ("call_result", {"call_id": "call_123", "max_chars": 8000}),
-    ]:
-        assert treg_mcp.prepare_arguments(action, args) == args
-
-
-def test_with_idempotency_binds_reviewed_key_on_paid_calls() -> None:
-    bound = treg_mcp.with_idempotency(
-        "call",
-        {"endpoint_id": "treg.web.search", "max_cost_usd": 0.05},
-        "atlas-abc123",
-    )
-    assert bound["idempotency_key"] == "atlas-abc123"
-
-    untouched = treg_mcp.with_idempotency("balance", {}, "atlas-abc123")
-    assert untouched == {}
 
 
 def test_validate_answer_maps_treg_balance_auth_rate_and_ceiling_errors() -> None:

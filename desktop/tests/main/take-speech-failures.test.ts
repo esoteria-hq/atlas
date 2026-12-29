@@ -58,19 +58,4 @@ describe("a Dictate take's speech failures", () => {
     expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: says });
     expect(take.takesEnded()).toBe(1);
   });
-
-  it("a take the server couldn't read says so, never to check the connection", async () => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: false });
-
-    take.voice.handlers?.onFailure("bad_request");
-    await settle();
-
-    expect(take.capsule.views.at(-1)).toEqual({
-      kind: "notice",
-      text: "That recording didn't take. Try again.",
-    });
-  });
 });

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from atlas import config
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
 from atlas.proactive import routine_dispatch
@@ -46,19 +47,27 @@ def _agent(database: sqlite3.Connection, fake_openai: FakeOpenAI) -> Agent:
 
 
 def _saved_routine(
-    database: sqlite3.Connection, routine_id: str, *, next_at: float = NOW
+    database: sqlite3.Connection,
+    routine_id: str,
+    *,
+    next_at: float = NOW,
+    schedule: str = "*/5 * * * *",
+    timezone: str = "UTC",
+    follows_rep: bool = True,
 ) -> routines.Routine:
+    tz_value = "null" if follows_rep else f'"{timezone}"'
     return routines.save(
         database,
         routine_id=routine_id,
         name=f"Routine {routine_id}",
         instruction="Check updates",
-        schedule="*/5 * * * *",
-        timezone="UTC",
+        schedule=schedule,
+        timezone=timezone,
         enabled=True,
         next_at=next_at,
         now=NOW - 600,
-        trigger_json='{"kind": "schedule", "cron": "*/5 * * * *", "timezone": null}',
+        follows_rep=follows_rep,
+        trigger_json=f'{{"kind": "schedule", "cron": "{schedule}", "timezone": {tz_value}}}',
     )
 
 
@@ -131,3 +140,64 @@ def test_routine_dispatch_tick_enforces_hourly_cap_across_due_burst(
     assert not status.allowed
     routine_dispatch.tick(agent, database, NOW + 5)
     assert routine_rate_limit.check(database, now=NOW + 5).runs_last_hour == 2
+
+
+def test_routine_dispatch_tick_syncs_follows_rep_clocks_before_due_filtering(
+    database: sqlite3.Connection, fake_openai: FakeOpenAI
+) -> None:
+    config.save_rep_timezone("America/New_York")
+    agent = _agent(database, fake_openai)
+    for i in range(3):
+        _saved_routine(
+            database,
+            f"fixed-{i}",
+            next_at=NOW - (30 - i * 10),
+            schedule="0 9 * * *",
+            timezone="UTC",
+            follows_rep=False,
+        )
+    shifted_ids = ["shifted-0", "shifted-1", "shifted-post-cap", "shifted-future"]
+    _saved_routine(database, "shifted-0", next_at=NOW - 60, schedule="0 9 * * *", follows_rep=True)
+    _saved_routine(database, "shifted-1", next_at=NOW - 50, schedule="0 9 * * *", follows_rep=True)
+    _saved_routine(
+        database, "shifted-post-cap", next_at=NOW - 5, schedule="0 9 * * *", follows_rep=True
+    )
+    _saved_routine(
+        database, "shifted-future", next_at=NOW + 3600, schedule="0 10 * * *", follows_rep=True
+    )
+
+    routine_dispatch.tick(agent, database, NOW, limit=2)
+
+    assert routine_rate_limit.check(database, now=NOW, limit=2).runs_last_hour == 2
+    for routine_id in shifted_ids:
+        updated = routines.find(database, routine_id)
+        assert updated is not None
+        assert updated.timezone == "America/New_York"
+        assert updated.next_at is not None and updated.next_at > NOW
+
+
+def test_routine_dispatch_tick_recovers_overdue_routines_when_prior_runs_expired(
+    database: sqlite3.Connection, fake_openai: FakeOpenAI
+) -> None:
+    limit = 2
+    agent = _agent(database, fake_openai)
+    for i in range(limit):
+        old = _saved_routine(database, f"old-{i}", next_at=NOW - 4500)
+        admitted = routine_dispatch.enqueue(
+            agent,
+            database,
+            old,
+            NOW - 4500,
+            routine_dispatch.EnqueueOptions(limit=limit),
+        )
+        assert admitted.status == "started"
+    assert routine_rate_limit.check(database, now=NOW, limit=limit).runs_last_hour == 0
+
+    for i in range(limit + 1):
+        _saved_routine(database, f"overdue-{i}", next_at=NOW - 1800)
+
+    routine_dispatch.tick(agent, database, NOW, limit=limit)
+
+    status = routine_rate_limit.check(database, now=NOW, limit=limit)
+    assert status.runs_last_hour == limit
+    assert not status.allowed

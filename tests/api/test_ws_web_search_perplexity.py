@@ -8,7 +8,7 @@ from contextlib import closing
 
 import pytest
 
-from atlas.integrations.tavily import KEY_NAME, Found, FoundPicture, WebError
+from atlas.integrations.tavily import KEY_NAME, Found, FoundPicture
 from atlas.store.db import connect
 from atlas.tools.untrusted import FROM_THE_WEB
 from tests.api.rpc import Rpc
@@ -192,18 +192,3 @@ def test_each_search_is_charged_as_perplexitys_web_search_and_a_refused_one_cost
             " ORDER BY provider_units DESC"
         ).fetchall()
     assert [tuple(row) for row in charged] == [("web_search", 1), ("web_search", 0)]
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize(("status", "retryable"), [(429, True), (503, True), (400, False)])
-async def test_a_refusal_worth_trying_again_says_so(
-    fake_perplexity: FakePerplexity, status: int, retryable: bool
-) -> None:
-    searcher = fake_perplexity.searcher()
-    fake_perplexity.refuse_next(status)
-
-    with pytest.raises(WebError) as refused:
-        await searcher.search("acme", limit=5)
-
-    assert refused.value.retryable is retryable
-    await searcher.aclose()

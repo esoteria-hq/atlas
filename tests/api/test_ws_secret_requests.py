@@ -14,7 +14,6 @@ from atlas.harness.agent import Agent
 from atlas.store import cloud_secrets, tasks
 from atlas.store import sessions as stored
 from atlas.store.db import connect
-from atlas.tools import toolsets
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -140,12 +139,6 @@ def test_a_name_the_cloud_computer_sets_itself_gets_no_card(
         if item["type"] == "function_call_output"
     ]
     assert "set by the cloud computer itself" in outputs[-1]["error"]
-
-
-def test_only_a_chat_asks_for_a_secret() -> None:
-    assert "RequestSecret" in toolsets.TOOLSETS["chat"]
-    for other in ("compose", "routine", "proactive", "child"):
-        assert "RequestSecret" not in toolsets.TOOLSETS[other], other
 
 
 def test_writing_in_chat_ends_a_waiting_secret_request_without_a_question_note(

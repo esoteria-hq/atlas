@@ -30,3 +30,9 @@ def secret_refusal(url: str) -> str:
         "Refused: the address carries what looks like a key or token. Atlas never sends one "
         "to a website. Use the address without it."
     )
+
+
+SECRET_QUERY_REFUSAL = (
+    "Refused: the search query carries what looks like a key or token. Atlas never sends one "
+    "to web search. Search without it."
+)

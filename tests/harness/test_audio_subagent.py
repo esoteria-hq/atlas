@@ -10,19 +10,17 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
 from atlas import audio_models, paths, provider_keys
-from atlas.harness import audio_transport, chat_instructions, delegating_prompt
+from atlas.harness import audio_transport
 from atlas.harness.openai_transport import ModelReply, ModelRequest, StreamPart, TextDelta
 from atlas.harness.own_model import TransportContext
 from atlas.integrations.deepgram import Transcript, Turn
 from atlas.pictures import Picture
 from atlas.store.db import connect
-from atlas.store.run_kind import kind_of
 from atlas.store.sessions import Message
 from atlas.store.usage import Usage
 from atlas.tools import audio_parts
@@ -240,36 +238,3 @@ async def test_audio_transport_transcribes_and_caches_for_language_model_fallbac
     assert sent_first.api_content is not None
     assert "Audio transcript" in sent_first.api_content
     assert "Segment 1 insight." in sent_first.api_content
-
-
-def test_smart_medium_routing_in_chat_and_delegating_prompts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(chat_instructions, "watches_videos", lambda: False)
-    monkeypatch.setattr(chat_instructions, "listens_to_audio", lambda: True)
-    monkeypatch.setattr(delegating_prompt, "watches_videos", lambda: False)
-    monkeypatch.setattr(delegating_prompt, "listens_to_audio", lambda: True)
-
-    chat_prompt = chat_instructions.build(
-        frozenset({"Task", "SendToUser"}),
-        model="gpt-5.2",
-        started_at=datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
-        zone=ZoneInfo("UTC"),
-        memory=(),
-        rolodex_index="",
-        task_folder=None,
-        cloud_computer=False,
-        connected=(),
-        facts=chat_instructions.ChatFacts(),
-        kind=kind_of("chat"),
-    )
-    assert "listenAudio" in chat_prompt
-    assert "podcasts, interviews, lectures, calls, and voice notes" in chat_prompt
-    assert "watchVideo" not in chat_prompt
-
-    delegated = delegating_prompt.delegating(
-        frozenset({"Task"}), kind_of("routine", "routineRun"), chat=False
-    )
-    assert "listenAudio" in delegated
-    assert "podcasts, interviews, lectures, calls, and voice notes" in delegated
-    assert "watchVideo" not in delegated

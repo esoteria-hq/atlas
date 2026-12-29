@@ -12,6 +12,7 @@ import random
 from contextlib import closing
 from datetime import UTC, datetime
 from itertools import pairwise
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -19,6 +20,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import config, local_tts, log_lines, paths, trace_view
+from atlas.api import voice_memos
+from atlas.api.contracts.voice_memos import VoiceMemoAudioParams
+from atlas.api.rpc_errors import RpcError as ApiRpcError
 from atlas.api.voice_memos import segments, stretches
 from atlas.integrations import deepgram_speak, tts_server
 from atlas.integrations.providers import Providers
@@ -473,3 +477,80 @@ def test_playing_a_memo_through_local_tts_server_returns_server_audio(
         "voice": "narrator",
         "response_format": "mp3",
     }
+
+
+def test_failed_memo_audio_cleans_up_lock_and_serializes_concurrent_waiters(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    fake_openai.reply(memo())
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Send me a voice note summarising my day")
+    params = VoiceMemoAudioParams(session_id=session, tool_call_id="memo", segment=0)
+
+    async def scenario() -> None:
+        first_in = asyncio.Event()
+        release_first = asyncio.Event()
+        second_in = asyncio.Event()
+        release_second = asyncio.Event()
+        calls = 0
+
+        async def scripted_speak(*_args: Any, **_kwargs: Any) -> tuple[bytes, str]:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                first_in.set()
+                await release_first.wait()
+                raise ApiRpcError(voice_memos.RpcErrorCode.UNAVAILABLE, "temporary outage")
+            if calls == 2:
+                second_in.set()
+                await release_second.wait()
+                return b"ID3-cached-audio", "audio/mpeg"
+            return b"ID3-duplicate-audio", "audio/mpeg"
+
+        monkeypatch.setattr(voice_memos, "_speak", scripted_speak)
+        with closing(connect()) as database:
+            accounts = SimpleNamespace(
+                tts_downloads=local_tts.LocalTtsDownloads(),
+                clock=lambda: datetime(2026, 10, 9, 15, 0, tzinfo=UTC),
+            )
+            conn: Any = SimpleNamespace(
+                database=database,
+                accounts=accounts,
+                now=lambda: 1_791_558_000.0,
+            )
+
+            t0 = asyncio.create_task(voice_memos.memo_audio(conn, params))
+            await first_in.wait()
+            release_first.set()
+            with pytest.raises(ApiRpcError):
+                await t0
+            assert (
+                voice_memos._making == {}  # pyright: ignore[reportPrivateUsage] - test verifies lock cleanup
+            )
+
+            calls = 0
+            first_in.clear()
+            release_first.clear()
+            t1 = asyncio.create_task(voice_memos.memo_audio(conn, params))
+            await first_in.wait()
+            t2 = asyncio.create_task(voice_memos.memo_audio(conn, params))
+            await asyncio.sleep(0)
+            release_first.set()
+            with pytest.raises(ApiRpcError):
+                await t1
+
+            await second_in.wait()
+            t3 = asyncio.create_task(voice_memos.memo_audio(conn, params))
+            await asyncio.sleep(0)
+            release_second.set()
+            r2, r3 = await asyncio.gather(t2, t3)
+
+        assert calls == 2
+        assert base64.b64decode(r2.data) == b"ID3-cached-audio"
+        assert base64.b64decode(r3.data) == b"ID3-cached-audio"
+        assert (
+            voice_memos._making == {}  # pyright: ignore[reportPrivateUsage] - test verifies lock cleanup
+        )
+
+    asyncio.run(scenario())

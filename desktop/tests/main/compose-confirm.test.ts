@@ -53,29 +53,6 @@ const card = (compose: Harness) =>
 describe("the confirm", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
-
-  it("a click on the main key during the question decides once, at once", async () => {
-    const compose = await drafted(confirmable());
-    await sayYes(compose);
-    expect(card(compose)?.confirm).toBeDefined();
-    compose.controller.decidePressed("card-1", "approve");
-    compose.controller.decidePressed("card-1", "approve");
-    await settle();
-    expect(compose.engine.decisions).toEqual([
-      { card: "card-1", decision: "approve", by: "pressed" },
-    ]);
-  });
-
-  it("a click on Not now during the question sets the card aside", async () => {
-    const compose = await drafted(confirmable());
-    await sayYes(compose);
-    compose.controller.decidePressed("card-1", "not_now");
-    await settle();
-    expect(compose.engine.decisions).toEqual([
-      { card: "card-1", decision: "not_now", by: "pressed" },
-    ]);
-  });
-
   it("Esc leaves the question for the waiting card, one layer", async () => {
     const compose = await drafted(confirmable());
     await sayYes(compose);

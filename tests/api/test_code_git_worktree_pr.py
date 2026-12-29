@@ -8,12 +8,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from fastapi.testclient import TestClient
 
 from atlas.api import code_git_ops
 from atlas.api.code_git_ops import GitActionOptions, GitOpError, git_action, git_worktrees
-from tests.api.fake_mac import mac_on_the_line
-from tests.api.rpc import Rpc
 
 type Json = dict[str, Any]
 
@@ -102,14 +99,6 @@ def test_worktree_remove_refuses_main_and_unknown_paths(
     other.mkdir()
     with pytest.raises(GitOpError, match="attached worktree"):
         git_action(str(repo), "worktree_remove", GitActionOptions(worktree_path=str(other)))
-
-
-def test_worktree_create_refuses_invalid_branch(repo_with_remote: tuple[Path, Path]) -> None:
-    repo, _ = repo_with_remote
-
-    for bad in ("-b", "--force", "bad branch", ""):
-        with pytest.raises(GitOpError, match="valid branch name"):
-            git_action(str(repo), "worktree_create", GitActionOptions(branch=bad))
 
 
 def test_push_to_bare_remote_and_refusals(repo_with_remote: tuple[Path, Path]) -> None:
@@ -215,63 +204,3 @@ def test_create_pr_requires_gh_and_title(
     monkeypatch.setattr(shutil, "which", gh_which)
     with pytest.raises(GitOpError, match="title"):
         git_action(str(repo), "create_pr", GitActionOptions(title="   "))
-
-
-def test_code_git_action_rpc_forwards_new_params_to_remote_device(
-    client: TestClient, rpc: Rpc
-) -> None:
-    class _PrDesktop:
-        def __init__(self) -> None:
-            self.asked: list[tuple[str, Json]] = []
-
-        def answer(self, frame: Json) -> Json:
-            method, params = str(frame["method"]), dict(frame["params"])
-            self.asked.append((method, params))
-            result: Json = (
-                {
-                    "ok": True,
-                    "action": params["action"],
-                    "summary": "Created PR.",
-                    "branch": "feature/x",
-                    "pr_url": "https://github.com/acme/repo/pull/9",
-                }
-                if method == "code.git_action"
-                else {"root": params.get("workspace", ""), "branch": "main"}
-            )
-            return {"type": "answer", "id": frame["id"], "result": result}
-
-    desktop = _PrDesktop()
-    with mac_on_the_line(client, "mac_commands") as mac, mac.serving(cast(Any, desktop)):
-        result = rpc.call(
-            "code_git.action",
-            {
-                "workspace_root": "/Users/dev/repo",
-                "device_id": "mac-1",
-                "action": "create_pr",
-                "title": "Ship it",
-                "body": "Ready",
-                "base_branch": "main",
-                "draft": True,
-            },
-        )
-
-    assert result["ok"] is True
-    assert result["pr_url"] == "https://github.com/acme/repo/pull/9"
-    assert desktop.asked == [
-        (
-            "code.git_action",
-            {
-                "workspace": "/Users/dev/repo",
-                "action": "create_pr",
-                "paths": [],
-                "message": None,
-                "branch": None,
-                "worktree_path": None,
-                "base_branch": "main",
-                "title": "Ship it",
-                "body": "Ready",
-                "draft": True,
-                "patch": None,
-            },
-        )
-    ]

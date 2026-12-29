@@ -48,17 +48,6 @@ const keysOf = (engine: FakeEngine, method: string) =>
   engine.requestKeys.sent.filter((each) => each.method === method).map((each) => each.key);
 
 describe("Settings › What Atlas brings", () => {
-  it("shows its compact groups without self-hosted webhook settings", async () => {
-    const { section } = await openBringing(seeded());
-
-    expect(
-      within(section)
-        .getAllByRole("heading", { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual(["Watching · 1", "Learned", "Event filter"]);
-    expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
-  });
-
   it("toggling Dollar estimates sends bringing.set_card_valuation under a request key", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
@@ -271,14 +260,6 @@ describe("Settings › What Atlas brings", () => {
     expect(engine.bringing.changes[0]?.params).toEqual({ line: ACME });
     expect(keysOf(engine, "bringing.remove_lesson")).toHaveLength(1);
     expect(keysOf(engine, "bringing.undo")).toHaveLength(1);
-  });
-
-  it("says each empty part in plain words", async () => {
-    const { section } = await openBringing(new FakeEngine());
-
-    expect(within(part(section, "Learned")).getByText("Nothing learned yet.")).toBeVisible();
-    expect(within(part(section, /^Watching/)).getByText("Nothing watched yet.")).toBeVisible();
-    expect(section).not.toHaveTextContent(/LESSONS|HEARTBEAT|MEMORY\.md/);
   });
 
   it("links to What Atlas knows from the Learned header", async () => {

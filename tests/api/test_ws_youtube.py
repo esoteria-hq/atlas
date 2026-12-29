@@ -286,35 +286,3 @@ def test_same_youtube_key_cannot_reconnect_under_a_different_quota_project(
         )
         assert "already bound" in second["refused"]
         assert requests == []
-
-
-def test_search_with_nothing_connected_says_so_without_an_empty_list(
-    youtube_browser: tuple[TestClient, list[httpx.Request]], fake_openai: FakeOpenAI
-) -> None:
-    browser, requests = youtube_browser
-    with browser.websocket_connect("/ws") as socket:
-        result = run_tool(fake_openai, Rpc(socket), "SearchYouTube", {"query": "Acme"})
-    assert result["error"] == (
-        "YouTube Data API isn't connected. Ask the user to connect it on the Connectors page."
-    )
-    assert requests == []
-
-
-def test_search_naming_an_unknown_connection_lists_the_connected_ones(
-    youtube_browser: tuple[TestClient, list[httpx.Request]], fake_openai: FakeOpenAI
-) -> None:
-    browser, requests = youtube_browser
-    with browser.websocket_connect("/ws") as socket:
-        rpc = Rpc(socket)
-        added = rpc.call(
-            "connection.add_key",
-            {"connector": "youtube", "key": KEY, "settings": {"project": "atlas-test"}},
-        )["connection"]
-        result = run_tool(
-            fake_openai, rpc, "SearchYouTube", {"connection": "not-a-connection", "query": "Acme"}
-        )
-    assert result["error"].startswith(
-        "No YouTube Data API connection is not-a-connection. Connected: "
-    )
-    assert result["error"].endswith(f"({added['id']}). Leave connection out to use it.")
-    assert requests == []

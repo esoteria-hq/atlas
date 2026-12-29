@@ -87,7 +87,8 @@ def test_a_lookup_then_the_answer_runs_on_claude_through_atlass_tools(
     assert [sent["content"] for sent in _events(events, "message.sent")] == [ANSWER]
     [claude] = fake_claude.sessions
     options = claude.options
-    assert options.tools == [] and options.setting_sources == [] and options.strict_mcp_config
+    assert options.tools == ["WebSearch"]
+    assert options.setting_sources == [] and options.strict_mcp_config
     assert options.env["ANTHROPIC_API_KEY"] == ""
     assert "## Who you are" in claude.instructions and "Who is Dana?" not in claude.instructions
     assert "Who is Dana?" in claude.prompt
@@ -451,6 +452,9 @@ def test_claude_code_gets_no_key_of_the_engines(
     ), "behind a company proxy, Claude Code reaches Anthropic only through it"
     assert sees["CLAUDE_SECURESTORAGE_CONFIG_DIR"] == sees["CLAUDE_CONFIG_DIR"], (
         "the Keychain entry Claude Code reads is the one its own sign-in names"
+    )
+    assert sees["CLAUDE_CODE_DISABLE_TERMINAL_TITLE"] == "1", (
+        "Claude Code spends no model call of the user's plan on naming a session"
     )
 
 

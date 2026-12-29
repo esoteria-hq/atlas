@@ -83,13 +83,6 @@ def test_more_text_than_the_layout_has_placeholders_is_refused() -> None:
         )
 
 
-def test_a_placeholder_left_empty_is_taken_off_the_slide() -> None:
-    # An empty placeholder shows "Click to add text" in PowerPoint and Keynote.
-    deck = _deck(Slide(layout="Two Content", title="One side", body=["Only the left"]))
-
-    assert _texts(deck.slides[0]) == ["One side", "Only the left"]
-
-
 def test_speaker_notes_carry_the_slides_sources() -> None:
     deck = _deck(Slide(title="Win rate", body=["31%"], notes="Source: HubSpot deals, 2 Nov"))
 

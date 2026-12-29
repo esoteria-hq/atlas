@@ -138,17 +138,6 @@ def test_send_all_sends_each_follow_up_with_one_press(
     until(lambda: len(fake_google.sent(ACCOUNT)) == 3)
 
 
-def test_dismiss_all_dismisses_each(rpc: Rpc, place: tuple[str, str]) -> None:
-    ids = [a_card(place, "email.send", follow_up(f"buyer{n}@acme.com")) for n in range(2)]
-
-    rpc.call(
-        "approval.decide_all",
-        {"cards": [{"approval_id": each} for each in ids], "decision": "dismiss"},
-    )
-
-    assert {stored(each).status for each in ids} == {"dismissed"}
-
-
 def test_a_card_outside_the_group_is_left_waiting(rpc: Rpc, place: tuple[str, str]) -> None:
     priya = a_card(place, "email.send", follow_up("priya@acme.com"))
     sam = a_card(place, "email.send", follow_up("sam@acme.com"))

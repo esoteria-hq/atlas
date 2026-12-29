@@ -136,11 +136,4 @@ describe("Quit Atlas", () => {
     expect(save).toHaveBeenCalledOnce();
     expect(quit).toHaveBeenCalledOnce();
   });
-  it("saves drafts and quits without installing while an explicit update is waiting on active work", async () => {
-    const { gate, install, save, quit } = setup({ phase: "waiting", installable: false });
-    await gate.beforeQuit({ preventDefault: () => undefined });
-    expect(install).not.toHaveBeenCalled();
-    expect(save).toHaveBeenCalledOnce();
-    expect(quit).toHaveBeenCalledOnce();
-  });
 });

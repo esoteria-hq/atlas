@@ -15,6 +15,7 @@ from atlas.harness.gemini_transport import (
     chapter_segments,
     video_segment,
 )
+from atlas.harness.model_errors import ModelError
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.pictures import YOUTUBE_LINK, Picture, VideoSegment
 from atlas.store.sessions import Message
@@ -280,3 +281,56 @@ def test_video_segment_and_chapter_segments_validate_bounds() -> None:
             total_seconds=1200,
             options=ChapterOptions(chapter_seconds=600, overlap_seconds=600),
         )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status_code", [500, 404])
+async def test_failed_files_api_poll_raises_instead_of_treating_file_as_active(
+    monkeypatch: pytest.MonkeyPatch, status_code: int
+) -> None:
+    monkeypatch.setattr(gemini_transport, "INLINE_MAX_BYTES", 32)
+    monkeypatch.setattr(gemini_transport, "POLL_SECONDS", 0.0)
+    generate_called = False
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal generate_called
+        if request.url.path.endswith("/upload/v1beta/files"):
+            return httpx.Response(
+                200,
+                headers={"x-goog-upload-url": "https://upload.example/resumable/err"},
+            )
+        if str(request.url) == "https://upload.example/resumable/err":
+            return httpx.Response(
+                200,
+                json={
+                    "file": {
+                        "name": "files/err123",
+                        "uri": "https://generativelanguage.googleapis.com/v1beta/files/err123",
+                        "state": "PROCESSING",
+                    }
+                },
+            )
+        if request.method == "GET" and request.url.path.endswith("/files/err123"):
+            return httpx.Response(status_code, json={"error": {"message": "poll failed"}})
+        if request.method == "POST" and ":generateContent" in request.url.path:
+            generate_called = True
+            return httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": "Should not happen."}]}}]},
+            )
+        if request.method == "DELETE":
+            return httpx.Response(200, json={})
+        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(gemini_transport, "client", lambda: httpx.AsyncClient(transport=transport))
+
+    big_video = b"0" * 64
+    gemini = GeminiTransport("gem-key", model="gemini-3.8-flash", profile="test")
+    request = _request_with(Picture("video/mp4", base64.b64encode(big_video).decode()))
+
+    with pytest.raises(ModelError) as raised:
+        await _run(gemini, request)
+
+    assert raised.value.status == status_code
+    assert generate_called is False

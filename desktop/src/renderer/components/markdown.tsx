@@ -1,12 +1,13 @@
 // Markdown Atlas wrote, as GitHub-flavoured markdown with syntax-highlighted code blocks,
 // supercharged tables, and KaTeX math: no raw HTML, no images, links open outside the app.
 import "katex/dist/katex.min.css";
-import { memo, type ReactNode } from "react";
-import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
+import { memo, type ReactNode, useState } from "react";
+import { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { parseSkillHref } from "../lib/skill-links";
 import { mathRehypePlugin, mathRemarkPlugin, prepareMathMarkdown } from "../lib/markdown-math";
 import { Icon } from "./icon";
+import { replyDrawing } from "./markdown-blocks";
 import { MarkdownCodeBlock, MarkdownStreamingContext } from "./markdown-code";
 import { MarkdownTable } from "./markdown-table";
 
@@ -130,6 +131,28 @@ const STEPPED: Components = {
   h5: ({ children }) => <h6 data-level="5">{children}</h6>,
 };
 
+/** Its own component, so React's compiler keeps `components` from one update to the next: the
+ * blocks already drawn hold only while it does. */
+function Drawn({
+  text,
+  components,
+  streaming,
+}: {
+  text: string;
+  components: Components;
+  streaming: boolean;
+}) {
+  const [draw] = useState(replyDrawing);
+  const options = {
+    remarkPlugins: REMARK_PLUGINS,
+    rehypePlugins: REHYPE_PLUGINS,
+    urlTransform: transformMarkdownUrl,
+    components,
+    skipHtml: true,
+  };
+  return draw(text, options, streaming);
+}
+
 /** Memoized: an earlier answer is not re-parsed while a later one streams. */
 export const Markdown = memo(function Markdown({
   text,
@@ -196,15 +219,7 @@ export const Markdown = memo(function Markdown({
   return (
     <div className={variant === "document" ? "markdown markdown-document" : "markdown"}>
       <MarkdownStreamingContext value={streaming}>
-        <ReactMarkdown
-          remarkPlugins={REMARK_PLUGINS}
-          rehypePlugins={REHYPE_PLUGINS}
-          urlTransform={transformMarkdownUrl}
-          components={components}
-          skipHtml
-        >
-          {prepareMathMarkdown(text)}
-        </ReactMarkdown>
+        <Drawn text={prepareMathMarkdown(text)} components={components} streaming={streaming} />
       </MarkdownStreamingContext>
     </div>
   );

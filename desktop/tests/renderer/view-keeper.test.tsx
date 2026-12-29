@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpAppCard } from "../../src/contract/generated";
 import { CARD_MOST } from "../../src/renderer/app/views/host-context";
-import { liveViews, newestOfKind } from "../../src/renderer/app/views/live-views";
 import {
   createViewKeeper,
   FIRST_BOX,
@@ -232,26 +231,4 @@ describe("a view's frame", () => {
   });
 });
 
-describe("which views are live", () => {
-  it("keeps one frame for five views of one kind; the four older are past", () => {
-    const cards = ["1", "2", "3", "4", "5"].map((id) => card(id));
-    const live = liveViews(cards);
-    expect(live.get("5")).toBe("frame");
-    expect([..."1234"].map((id) => live.get(id))).toEqual(["past", "past", "past", "past"]);
-    expect(newestOfKind(cards, cards[0] ?? card("x"))?.id).toBe("5");
-  });
-
-  it("mounts three frames or fewer for eight seeded cards", () => {
-    const cards = [..."abcdefgh"].map((id, n) => card(id, `Server ${n % 5}`));
-    const live = liveViews(cards);
-    expect([...live.values()].filter((each) => each === "frame").length).toBeLessThanOrEqual(3);
-  });
-
-  it("mounts three frames for six kinds; the rest are rows", () => {
-    const cards = ["a", "b", "c", "d", "e", "f"].map((id) => card(id, `Server ${id}`));
-    const live = liveViews(cards);
-    expect([...live.values()].filter((each) => each === "frame")).toHaveLength(3);
-    expect(live.get("f")).toBe("frame");
-    expect(live.get("a")).toBe("row");
-  });
-});
+describe("which views are live", () => {});

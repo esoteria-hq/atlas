@@ -254,6 +254,14 @@ async def dump(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+def _cancel_failed(stopped: str) -> bool:
+    try:
+        payload: object = json.loads(stopped)
+    except json.JSONDecodeError:
+        return True
+    return isinstance(payload, dict) and "error" in payload and "job_id" not in payload
+
+
 async def delete(args: JsonObject, context: ToolContext) -> str:
     """Delete, only after the user said yes in a question card: a job still working is stopped
     first, its folder and files removed where it ran; its pull request and, for a Project folder's
@@ -269,7 +277,7 @@ async def delete(args: JsonObject, context: ToolContext) -> str:
         )
     if not job.ended:
         stopped = await cancel({"job_id": job.job_id, "confirm": True}, context)
-        if '"error"' in stopped and coding_jobs.find(context.database, job.job_id) is None:
+        if _cancel_failed(stopped):
             return stopped
     if job.place == MAC:
         if (refused := await coding_on_the_mac.remove(job, context)) is not None:

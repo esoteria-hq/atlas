@@ -409,7 +409,7 @@ def _voice_take_off(line: str) -> _Undo | None:
 
 
 def _voice_line(point: str) -> str:
-    for line in voice_lines(your_voice.text() or ""):
+    for line in voice_lines(your_voice.read_strict()):
         if point_id("voice", line) == point:
             return line
     raise MemoryRefused("changed")

@@ -38,8 +38,8 @@ function filesOn(draft: TextDraft, off: FilesOff): number {
   return (draft.attached ?? []).length - off.takenOff.length;
 }
 
-function keepingOne(draft: TextDraft, off: FilesOff): FilesOff {
-  return !draft.text.trim() && filesOn(draft, off) <= 1 ? { ...off, takeOff: null } : off;
+function keepingOne(text: string, files: number, off: FilesOff): FilesOff {
+  return !text.trim() && files <= 1 ? { ...off, takeOff: null } : off;
 }
 
 function Bubbles({ words, files }: { words: boolean; files: number }) {
@@ -53,7 +53,8 @@ function Bubbles({ words, files }: { words: boolean; files: number }) {
 }
 
 export function TextShown({ card, draft, off }: TextFaceProps) {
-  const kept = keepingOne(draft, off);
+  const files = filesOn(draft, off);
+  const kept = keepingOne(draft.text, files, off);
   return (
     <div className="flex flex-col gap-2.5">
       <Where draft={draft} />
@@ -62,10 +63,8 @@ export function TextShown({ card, draft, off }: TextFaceProps) {
           {draft.text}
         </p>
       )}
-      {filesOn(draft, off) > 0 && (
-        <CardFiles card={card} files={draft.attached ?? []} label="Files" off={kept} />
-      )}
-      <Bubbles words={!!draft.text.trim()} files={filesOn(draft, off)} />
+      {files > 0 && <CardFiles card={card} files={draft.attached ?? []} label="Files" off={kept} />}
+      <Bubbles words={!!draft.text.trim()} files={files} />
     </div>
   );
 }
@@ -100,7 +99,7 @@ export function TextInPlace({
           card={card}
           files={draft.attached ?? []}
           label="Files"
-          off={keepingOne(draft, off)}
+          off={keepingOne(text, files, off)}
         />
       )}
       <Bubbles words={!!text.trim()} files={files} />

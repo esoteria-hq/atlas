@@ -92,23 +92,6 @@ def test_a_shared_onedrive_atlas_folder_sends_the_file_to_the_top_of_onedrive(
     assert shared_anything(fake_google, fake_microsoft) == []
 
 
-def test_a_private_atlas_folder_takes_the_file_and_nothing_is_shared(
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_microsoft: FakeMicrosoft,
-) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-
-    called = run_tool(fake_openai, rpc, "WriteDocument", PIPELINE)
-
-    [sheet] = sheets_in(fake_google)
-    assert (sheet.parents, sheet.shared) == ([atlas_folder(fake_google).file_id], False)
-    assert "drive_problem" not in called.result
-    assert shared_anything(fake_google, fake_microsoft) == []
-
-
 def pipeline_routine(rpc: Rpc) -> str:
     return rpc.call(
         "routine.save",

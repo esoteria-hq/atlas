@@ -79,6 +79,29 @@ def test_a_session_cookie_no_running_browser_has_held_for_a_week_is_dropped(
     assert _values(SignIns(tmp_path)) == {"held": "v", "new": "v"}
 
 
+def test_repeated_sub_hourly_held_heartbeats_still_persist_renewal_to_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    current = 1_800_000_000.0
+    monkeypatch.setattr(time, "time", lambda: current)
+    cookie = _cookie("active_session", "keep-me", session=True)
+    key = cookie_key(cookie)
+    store = SignIns(tmp_path)
+
+    async def heartbeats() -> None:
+        nonlocal current
+        written = await store.write_back(Changes(cookies={key: CookieAt(cookie, 0)}))
+        revision = written.cookie_revisions[key]
+        for step in range(1, 5):
+            current = 1_800_000_000.0 + step * 1800.0
+            await store.write_back(Changes(held={key: revision}))
+
+    asyncio.run(heartbeats())
+    current = 1_800_000_000.0 + 7 * DAY + 1800.0
+
+    assert _values(SignIns(tmp_path)) == {"active_session": "keep-me"}
+
+
 def test_sign_ins_are_sealed_with_vault_key_and_never_clobbered_by_wrong_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

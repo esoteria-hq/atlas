@@ -9,8 +9,6 @@ const DARK_BACKGROUND = "#121117";
 const OBSIDIAN_BACKGROUND = "#0d0d0f";
 
 const CSS_VAR_PATTERN = /var\(\s*(--[a-zA-Z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)/g;
-const HEX_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-const RGB_COLOR_PATTERN = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/;
 
 const LIGHT_FALLBACK_TOKENS: Record<string, string> = {
   "--color-paper": "#f3f2f4",
@@ -194,104 +192,6 @@ function serializeSvgForExport(
   return clone.outerHTML;
 }
 
-function parseRgb(color: string): [number, number, number] {
-  const trimmed = color.trim();
-  const hexMatch = HEX_COLOR_PATTERN.exec(trimmed);
-  if (hexMatch?.[1]) {
-    const raw = hexMatch[1];
-    const full = raw.length === 3 ? `${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}` : raw;
-    return [
-      Number.parseInt(full.slice(0, 2), 16),
-      Number.parseInt(full.slice(2, 4), 16),
-      Number.parseInt(full.slice(4, 6), 16),
-    ];
-  }
-  const rgbMatch = RGB_COLOR_PATTERN.exec(trimmed);
-  if (rgbMatch) {
-    return [
-      Math.min(255, Number(rgbMatch[1])),
-      Math.min(255, Number(rgbMatch[2])),
-      Math.min(255, Number(rgbMatch[3])),
-    ];
-  }
-  return [255, 255, 255];
-}
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function adler32(bytes: Uint8Array): number {
-  let s1 = 1;
-  let s2 = 0;
-  for (const byte of bytes) {
-    s1 = (s1 + byte) % 65521;
-    s2 = (s2 + s1) % 65521;
-  }
-  return ((s2 << 16) | s1) >>> 0;
-}
-
-function pngChunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
-  const chunk = new Uint8Array(12 + data.length);
-  const view = new DataView(chunk.buffer);
-  view.setUint32(0, data.length);
-  for (let i = 0; i < 4; i += 1) chunk[4 + i] = type.charCodeAt(i);
-  chunk.set(data, 8);
-  view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
-  return chunk;
-}
-
-/** Deterministic valid 1x1 RGB PNG fallback for environments without Canvas 2D/Image
- * rasterization. */
-function fallbackPngBytes(background: string): Uint8Array<ArrayBuffer> {
-  const [r, g, b] = parseRgb(background);
-  const signature = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-  const ihdr = new Uint8Array(13);
-  const ihdrView = new DataView(ihdr.buffer);
-  ihdrView.setUint32(0, 1);
-  ihdrView.setUint32(4, 1);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // RGB color type
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  const rawScanline = new Uint8Array([0, r, g, b]);
-  const zlib = new Uint8Array(2 + 5 + rawScanline.length + 4);
-  zlib[0] = 0x78;
-  zlib[1] = 0x01;
-  zlib[2] = 0x01; // final uncompressed block
-  zlib[3] = rawScanline.length;
-  zlib[4] = 0x00;
-  zlib[5] = ~rawScanline.length & 0xff;
-  zlib[6] = 0xff;
-  zlib.set(rawScanline, 7);
-  new DataView(zlib.buffer).setUint32(7 + rawScanline.length, adler32(rawScanline));
-
-  const chunks = [
-    signature,
-    pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", zlib),
-    pngChunk("IEND", new Uint8Array(0)),
-  ];
-  const totalLength = chunks.reduce((sum, part) => sum + part.length, 0);
-  const out = new Uint8Array(totalLength);
-  let offset = 0;
-  for (const part of chunks) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
-}
-
 async function decodeCanvasToPng(
   canvas: HTMLCanvasElement,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
@@ -386,7 +286,8 @@ export async function svgToPngBytes(
     scale,
     background,
   );
-  return rendered ?? fallbackPngBytes(background);
+  if (!rendered) throw new Error("Could not rasterize SVG to PNG.");
+  return rendered;
 }
 
 /** Copies an SVG element as a PNG image onto the system clipboard. */

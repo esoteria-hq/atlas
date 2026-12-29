@@ -149,19 +149,26 @@ def origin_of(address: str) -> str:
         port = parts.port
     except ValueError:
         return ""
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username:
+    if (
+        parts.scheme not in ("http", "https")
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+    ):
         return ""
     if parts.path not in ("", "/") or parts.query or parts.fragment:
         return ""
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     default = {"http": 80, "https": 443}[parts.scheme]
-    return f"{parts.scheme}://{parts.hostname}" + (
-        f":{port}" if port not in (None, default) else ""
-    )
+    return f"{parts.scheme}://{host}" + (f":{port}" if port not in (None, default) else "")
 
 
 def page_origin(url: str) -> str:
     """The web origin of the page at `url`, or "" for a page with none (about:blank)."""
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return ""
     return origin_of(f"{parts.scheme}://{parts.netloc}")
 
 

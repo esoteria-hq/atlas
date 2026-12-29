@@ -123,6 +123,67 @@ def test_power_paused_caches_and_refreshes_on_transition(monkeypatch: pytest.Mon
         host_power.reset_cache()
 
 
+def test_power_paused_settles_after_system_sleep_jump_even_on_ac(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host_power.reset_cache()
+    ac_awake = PowerState(on_battery=False, user_full_wake=True, clamshell_closed=False)
+    monkeypatch.setattr(host_power, "read_power_state", lambda: ac_awake)
+    try:
+        assert host_power.power_paused(now=100.0, wall_now=1_000.0) is False
+        assert host_power.power_paused(now=100.5, wall_now=1_000.5 + 3600.0) is True
+        assert (
+            host_power.power_paused(
+                now=100.5 + host_power.WAKE_SETTLE_SECONDS - 1.0,
+                wall_now=1_000.5 + 3600.0 + host_power.WAKE_SETTLE_SECONDS - 1.0,
+            )
+            is True
+        )
+        assert (
+            host_power.power_paused(
+                now=100.5 + host_power.WAKE_SETTLE_SECONDS + 1.0,
+                wall_now=1_000.5 + 3600.0 + host_power.WAKE_SETTLE_SECONDS + 1.0,
+            )
+            is False
+        )
+    finally:
+        host_power.reset_cache()
+
+
+def test_power_paused_settles_after_darkwake_to_full_wake_transition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host_power.reset_cache()
+    samples = iter(
+        [
+            PowerState(on_battery=True, user_full_wake=False, clamshell_closed=True),
+            PowerState(on_battery=True, user_full_wake=True, clamshell_closed=False),
+            PowerState(on_battery=True, user_full_wake=True, clamshell_closed=False),
+            PowerState(on_battery=True, user_full_wake=True, clamshell_closed=False),
+        ]
+    )
+    monkeypatch.setattr(host_power, "read_power_state", lambda: next(samples))
+    try:
+        assert host_power.power_paused(now=100.0, wall_now=100.0) is True
+        assert host_power.power_paused(now=103.0, wall_now=103.0) is True
+        assert (
+            host_power.power_paused(
+                now=103.0 + host_power.WAKE_SETTLE_SECONDS - 1.0,
+                wall_now=103.0 + host_power.WAKE_SETTLE_SECONDS - 1.0,
+            )
+            is True
+        )
+        assert (
+            host_power.power_paused(
+                now=103.0 + host_power.WAKE_SETTLE_SECONDS + 1.0,
+                wall_now=103.0 + host_power.WAKE_SETTLE_SECONDS + 1.0,
+            )
+            is False
+        )
+    finally:
+        host_power.reset_cache()
+
+
 def test_task_recovery_holds_all_tasks_during_battery_darkwake_but_interactive_admits(
     database: sqlite3.Connection, agent: Agent, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -152,17 +152,22 @@ const config = {
   // The static AppImage runtime: the legacy one needs libfuse2, which Ubuntu 22.04 and later lack.
   toolsets: { appimage: "1.0.3" },
 };
-await build({ projectDir: desktop, targets: made.builder.createTarget(undefined, Arch[arch]), config, publish: "never" });
+// electron-builder's normalizeFiles mutates config.files in place with null slots, so clone before
+// each build() call so pass 2 (prepackaged zip) receives a clean config.
+await build({ projectDir: desktop, targets: made.builder.createTarget(undefined, Arch[arch]), config: structuredClone(config), publish: "never" });
 let installer;
 if (platform === "darwin" && !smoke) {
   const appPath = join(output, `mac-${arch}`, `${identity.productName}.app`);
   installer = await notarizeMacRelease(output, appPath);
   // Package the signed and stapled app bundle into the auto-updater zip, blockmap, and latest-mac.yml.
+  const zipConfig = structuredClone(config);
+  zipConfig.forceCodeSigning = false;
+  zipConfig.mac = { ...zipConfig.mac, target: ["zip"], notarize: false, identity: null };
   await build({
     projectDir: desktop,
     prepackaged: appPath,
     targets: Platform.MAC.createTarget(["zip"], Arch[arch]),
-    config: { ...config, forceCodeSigning: false, mac: { ...config.mac, target: ["zip"], notarize: false, identity: null } },
+    config: zipConfig,
     publish: "never",
   });
 }

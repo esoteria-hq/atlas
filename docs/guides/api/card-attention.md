@@ -49,7 +49,10 @@ newest exchange (the user's last message and what came after it) and `discussion
 many earlier messages `execution.get` carries; without it (0.1.4) the whole discussion.
 `routine.list` with `run_results: false`, as the desktop asks, empties each run's `result`: its
 words come once, in `run_words`; with `run_words: "start"` a finished run's words are cut to
-their start (`cut`), and `routine.run_words` reads one run's whole when its row opens.
+their start (`cut`), and `routine.run_words` reads one run's whole when its row opens; with
+`runs: "newest"` each routine carries only its newest run and any still going, marked
+`runs_left_out`, and `routine.list` with that `routine_id` reads all of its latest runs when it
+opens. The page-change watcher still compares every run, so an older one's change is told.
 `execution.list` with `followups: "live"` lists only the follow-ups still going and the newest
 (`followups_left_out`). The page-change watcher reads the cards as the desktop does, without the
 wake (`executions.cards_listed`), on the step's own thread. The
@@ -279,7 +282,7 @@ card is bound to (`execution_cards.reviews`), oldest first, as the same `Approva
 lists (same id, payload and state; a helper's withdrawn draft is left out). It is computed by the
 engine, never linked by the model, and an approval appears on at most one card. The card's
 `needs_you` holds while any of its reviews is pending, whatever its tasks are doing, so a finished
-result whose review still waits needs the user (`tests/api/test_execution_needs_you.py`). Home/Approvals
+result whose review still waits needs the user. Home/Approvals
 render each review inside its card with the ordinary approval component and decide it through
 `approval.decide`; the file opens on What Atlas did. Notifications
 (`store/notifications.py`) are for a card that

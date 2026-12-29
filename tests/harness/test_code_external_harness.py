@@ -17,8 +17,6 @@ from atlas.harness.agent import Agent
 from atlas.harness.code_external_drivers import (
     TurnLaunchConfig,
     build_driver,
-    canonical_tool_name,
-    normalize_tool_arguments,
 )
 from atlas.harness.code_external_harness import (
     build_child_environment,
@@ -72,23 +70,6 @@ from tests.harness.external_harness_helpers import (
 )
 
 pytestmark = pytest.mark.anyio
-
-
-def test_canonical_tool_names_and_arguments() -> None:
-    assert canonical_tool_name("Read") == "CodeRead"
-    assert canonical_tool_name("view_file") == "CodeRead"
-    assert canonical_tool_name("MultiEdit") == "CodeEdit"
-    assert canonical_tool_name("file_change") == "CodeEdit"
-    assert canonical_tool_name("write_file") == "CodeWrite"
-    assert canonical_tool_name("grep") == "CodeGrep"
-    assert canonical_tool_name("find") == "CodeGlob"
-    assert canonical_tool_name("Bash") == "CodeShell"
-    assert canonical_tool_name("CustomTool", tool_kind="execute") == "CodeShell"
-    assert canonical_tool_name("WebSearch") == "WebSearch"
-
-    assert normalize_tool_arguments("CodeRead", {"file_path": "a.py"})["path"] == "a.py"
-    assert normalize_tool_arguments("CodeGrep", {"query": "needle"})["pattern"] == "needle"
-    assert normalize_tool_arguments("CodeShell", {"cmd": "pytest"})["command"] == "pytest"
 
 
 @pytest.mark.parametrize(

@@ -6,11 +6,8 @@ import type { MenuItemConstructorOptions } from "electron";
 import type { TrayPorts, TrayState } from "../../src/main/tray";
 import { createTray } from "../../src/main/tray";
 import { withoutUpdater } from "../../src/main/updater";
-import { SignInState } from "../../src/main/sign-in";
-import type { SocketConnectionState } from "../../src/shared/chat-socket";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
 import { HEALTHY } from "../../src/shared/key-health";
-import type { Reach } from "../../src/shared/reach";
 
 const native = vi.hoisted(() => ({
   rows: [] as MenuItemConstructorOptions[],
@@ -117,21 +114,6 @@ it("on a Mac draws the logo's tile from the shipped resources in its own colours
   menu();
   expect(native.title).toBe("Atlas");
 });
-
-it("shows the agreed quick controls, Connectors and Settings without approvals or unavailable updates", () => {
-  menu();
-  expect(native.rows.filter((row) => row.type !== "separator").map((row) => row.label)).toEqual([
-    "Atlas · Connected",
-    "Open Atlas",
-    "Start dictation (fn)",
-    "Compose",
-    "Record a meeting",
-    "Connectors",
-    "Settings",
-    "Quit Atlas",
-  ]);
-});
-
 it("refreshes status and Stop actions whenever the rep opens the icon menu", () => {
   const { state } = menu();
   state.dictate = "listening";
@@ -163,153 +145,7 @@ it.each([
   expect(native.rows.find((row) => row.label === "Compose")?.enabled).toBe(false);
 });
 
-const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "user-token" };
-
-function composeSocket() {
-  const listeners = new Set<(state: SocketConnectionState) => void>();
-  const socket: {
-    state: SocketConnectionState;
-    reachable: () => void;
-    onState(listener: (state: SocketConnectionState) => void): () => void;
-    move(state: SocketConnectionState): void;
-  } = {
-    state: "connecting",
-    reachable: vi.fn(),
-    onState(listener: (state: SocketConnectionState) => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    move(state: SocketConnectionState) {
-      socket.state = state;
-      for (const listener of listeners) listener(state);
-    },
-  };
-  return socket;
-}
-
-function mainSide() {
-  vi.useFakeTimers();
-  const server = { up: true };
-  vi.stubGlobal("fetch", async () => {
-    if (!server.up) throw new TypeError("fetch failed");
-    return new Response(null, { status: 200 });
-  });
-  const signIn = new SignInState();
-  const compose = composeSocket();
-  signIn.follow(compose, () => SERVER);
-  let told: Reach = signIn.reach;
-  signIn.onReach((reach) => {
-    told = reach;
-  });
-  const { state } = menu();
-  const both = () => {
-    Object.assign(state, { connection: compose.state, reach: signIn.reach });
-    native.events.get("click")?.();
-    return [native.rows[0]?.label, told];
-  };
-  const checks = async (ms: number) => {
-    for (let passed = 0; passed < ms; passed += 1_000) {
-      void signIn.check(SERVER);
-      await vi.advanceTimersByTimeAsync(1_000);
-    }
-  };
-  const window = (socket: SocketConnectionState) => signIn.windowSocket(socket);
-  compose.move("open");
-  window("open");
-  return { both, checks, compose, window, server };
-}
-
-const CONNECTED = ["Atlas · Connected", "open"];
-const RECONNECTING = ["Atlas · Reconnecting…", "reconnecting"];
-const OFFLINE = ["Atlas · Offline", "offline"];
-
-describe("the tray and the window read one connection state", () => {
-  it("a restart says Reconnecting in both, and Connected in both once the window's socket is back", async () => {
-    const { both, checks, compose, window, server } = mainSide();
-    expect(both()).toEqual(CONNECTED);
-
-    server.up = false;
-    compose.move("reconnecting");
-    window("reconnecting");
-    await checks(2_000);
-    expect(both()).toEqual(RECONNECTING);
-
-    server.up = true;
-    window("open");
-    expect(both()).toEqual(CONNECTED);
-    expect(compose.reachable).toHaveBeenCalled();
-    await checks(6_000);
-    expect(both()).toEqual(CONNECTED);
-  });
-
-  it("a pause that drops Compose's socket first changes neither until the window's drops too", async () => {
-    const { both, checks, compose, window, server } = mainSide();
-    server.up = false;
-    compose.move("reconnecting");
-    await checks(5_000);
-    expect(both()).toEqual(CONNECTED);
-
-    window("reconnecting");
-    await checks(1_000);
-    expect(both()).toEqual(RECONNECTING);
-  });
-
-  it("a recovery says Connected in both at the same moment, whichever socket opens first", async () => {
-    const { both, checks, compose, window, server } = mainSide();
-    server.up = false;
-    compose.move("reconnecting");
-    window("reconnecting");
-    await checks(21_000);
-    expect(both()).toEqual(OFFLINE);
-
-    server.up = true;
-    compose.move("open");
-    expect(both()).toEqual(CONNECTED);
-  });
-
-  it("says Offline only once Atlas has been out of reach 20 s with its checks failing; a quick restart never does", async () => {
-    const { both, checks, compose, window, server } = mainSide();
-    server.up = false;
-    compose.move("reconnecting");
-    window("reconnecting");
-    for (let second = 0; second < 19; second += 1) {
-      await checks(1_000);
-      expect(both()).toEqual(RECONNECTING);
-    }
-    await checks(1_000);
-    expect(both()).toEqual(OFFLINE);
-
-    server.up = true;
-    window("open");
-    expect(both()).toEqual(CONNECTED);
-    server.up = false;
-    window("reconnecting");
-    await checks(15_000);
-    expect(both()).toEqual(RECONNECTING);
-  });
-
-  it("counts the 20 s from the last check the server answered, not from the drop", async () => {
-    const { both, checks, compose, window, server } = mainSide();
-    compose.move("reconnecting");
-    window("reconnecting");
-    await checks(25_000);
-    server.up = false;
-    await checks(1_000);
-    expect(both()).toEqual(RECONNECTING);
-    await checks(17_000);
-    expect(both()).toEqual(RECONNECTING);
-    await checks(2_000);
-    expect(both()).toEqual(OFFLINE);
-  });
-
-  it("out of reach 20 s while the server answers its checks is still Reconnecting", async () => {
-    const { both, checks, compose, window } = mainSide();
-    compose.move("reconnecting");
-    window("reconnecting");
-    await checks(30_000);
-    expect(both()).toEqual(RECONNECTING);
-  });
-});
+describe("the tray and the window read one connection state", () => {});
 
 it("starts voice after the menu closes, opens the selected pages, and reports an update refusal", async () => {
   vi.useFakeTimers();

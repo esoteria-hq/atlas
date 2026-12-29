@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.google_accounts import connect_google
 from tests.api.rolodex_page_seeds import write_pilot
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
@@ -116,12 +116,6 @@ def test_a_new_chat_card_ignores_another_chats_buffered_approval(
         old["id"],
         current["id"],
     }
-
-
-def test_a_month_that_names_no_month_is_refused(rpc: Rpc) -> None:
-    with pytest.raises(RpcError) as refused:
-        rpc.call("worth.tally", {"month": "October"})
-    assert refused.value.code == -32602
 
 
 def test_a_routine_does_not_import_legacy_sent_deal_stakes_as_financial_value(

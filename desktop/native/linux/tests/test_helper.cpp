@@ -78,6 +78,15 @@ void test_keys() {
   check(plus.has_value() && plus->keysym == '+' && plus->modifiers == kControlMask,
         "keys maps ctrl++");
 
+  auto f12 = parse_key_combo("F12");
+  check(f12.has_value() && f12->keysym == 0xffc9 && f12->modifiers == 0, "keys maps F12");
+
+  check(!parse_key_combo("f0").has_value(), "keys rejects f0");
+  check(!parse_key_combo("f13").has_value(), "keys rejects f13");
+  check(!parse_key_combo("f999999999999").has_value(),
+        "keys rejects oversized function key without throwing");
+  check(!parse_key_combo("ctrl+f999999999999").has_value(),
+        "keys rejects oversized function key combo without throwing");
   check(!parse_key_combo("cmd+nosuchkey").has_value(), "keys rejects unknown key");
   check(!parse_key_combo("hyper+a").has_value(), "keys rejects unknown modifier");
   check(!parse_key_combo("").has_value(), "keys rejects empty key");
@@ -97,6 +106,16 @@ void test_canvas_and_jpeg() {
   check(t.is_inside_drawn(0, 0) && t.is_inside_drawn(1066, 799), "canvas accepts inside points");
   check(!t.is_inside_drawn(1067, 400) && !t.is_inside_drawn(1279, 799),
         "canvas rejects letterbox points");
+
+  double cx = 0.0, cy = 0.0;
+  check(t.resolve_element_point(false, Rect{}, cx, cy) && std::abs(cx - 533.5) < 1e-6 &&
+            std::abs(cy - 400.0) < 1e-6,
+        "frameless element resolves to drawn window centre");
+  check(t.resolve_element_point(true, Rect{100, 200, 40, 20}, cx, cy) &&
+            std::abs(cx - 120.0) < 1e-6 && std::abs(cy - 210.0) < 1e-6,
+        "framed element resolves to frame centre");
+  check(!t.resolve_element_point(true, Rect{1100, 100, 20, 20}, cx, cy),
+        "offscreen element fails resolve_element_point");
 
   // Fill source with solid red (255, 0, 0), verify canvas has red inside and black in letterbox.
   std::vector<uint8_t> src(800 * 600 * 3, 0);
@@ -130,6 +149,36 @@ void test_canvas_and_jpeg() {
   }
   check(w == kCanvasWidth && h == kCanvasHeight, "jpeg SOF0 header matches 1280x800");
   check(!atlas::base64_encode(jpg).empty(), "base64 encodes jpeg");
+}
+
+void test_request_budget() {
+  using namespace std::chrono;
+  auto before = steady_clock::now();
+  atlas::RequestBudget def;
+  auto after = steady_clock::now();
+  check(def.cancelled != nullptr, "default RequestBudget initializes cancelled flag");
+  check(def.started >= before && def.started <= after,
+        "default RequestBudget initializes started to now");
+  check(def.expired(), "default RequestBudget reports expired without crashing");
+  check(def.remaining_ms() == 0, "default RequestBudget reports zero remaining_ms");
+
+  atlas::RequestBudget nulled;
+  nulled.deadline = steady_clock::now() + milliseconds(500);
+  nulled.cancelled.reset();
+  check(!nulled.expired() && nulled.remaining_ms() > 0,
+        "RequestBudget tolerates null cancelled pointer");
+
+  auto timed = atlas::RequestBudget::for_duration(milliseconds(500));
+  check(timed.cancelled != nullptr && !timed.expired() && timed.remaining_ms() > 0 &&
+            timed.deadline - timed.started == milliseconds(500),
+        "RequestBudget::for_duration sets started, deadline, and cancel flag");
+  timed.cancelled->store(true, std::memory_order_release);
+  check(timed.expired() && timed.remaining_ms() == 0,
+        "RequestBudget::for_duration honors cancellation");
+
+  auto with_null = atlas::RequestBudget::for_duration(milliseconds(500), nullptr);
+  check(with_null.cancelled != nullptr && !with_null.expired(),
+        "RequestBudget::for_duration replaces null cancel flag");
 }
 
 void test_pid_worker_timeouts() {
@@ -219,6 +268,7 @@ int main() {
   test_json();
   test_keys();
   test_canvas_and_jpeg();
+  test_request_budget();
   test_pid_worker_timeouts();
   test_exposed_atlas_rects();
   std::cout << "All " << g_passed << " Linux helper unit tests passed.\n";

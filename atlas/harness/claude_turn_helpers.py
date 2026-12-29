@@ -29,7 +29,13 @@ from atlas.harness.subscription_turn_common import (
     should_redirect_on_finish,
     steps_left,
 )
-from atlas.harness.warm_chat_sessions import ClaudeSessionBridge
+from atlas.harness.warm_chat_sessions import (
+    ClaudeSessionBridge,
+    ClaudeWarmKey,
+    json_digest,
+    sign_in_digest,
+    text_digest,
+)
 from atlas.store import model_holds
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.plan_limit_waits import PlanLimit
@@ -82,15 +88,46 @@ class ClaudeClient(Protocol):
     def receive_response(self) -> AsyncIterator[Message]: ...
 
 
+def claude_warm_key(
+    run: RunContext,
+    spec: ClaudeOptionsSpec,
+    body: dict[str, object],
+) -> ClaudeWarmKey:
+    """Identity key for pooling warm Claude Code sessions across interactive turns."""
+    return ClaudeWarmKey(
+        claude=spec.claude,
+        sign_in_key=sign_in_digest(spec.sign_in),
+        model=spec.chosen_model,
+        effort=claude_effort(run.effort),
+        instructions_sha256=text_digest(str(body["instructions"])),
+        tools_sha256=json_digest(function_tools(run.tools)),
+        cwd=paths.atlas_home(),
+        native_web_search=spec.native_web_search,
+    )
+
+
+def offered_tool_names(raw_tools: object, *, native_web_search: bool) -> set[str]:
+    """Tool names exposed on Atlas's MCP server for a Claude subscription turn."""
+    return {
+        str(tool["name"])
+        for tool in function_tools(raw_tools)
+        if not (native_web_search and tool.get("name") == "WebSearch")
+    }
+
+
 def _claude_mcp_tools(
     raw_tools: object,
     handler_for: Callable[[str], Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]],
+    *,
+    exclude: frozenset[str] = frozenset(),
 ) -> list[SdkMcpTool[Any]]:
     """Build Atlas's in-process MCP tools for Claude Code, marking unconditionally read-only tools
     with `readOnlyHint=True` so Claude Code schedules them concurrently."""
     built: list[SdkMcpTool[Any]] = []
     for tool in function_tools(raw_tools):
         name = str(tool["name"])
+        if name in exclude:
+            continue
         annotations = ToolAnnotations(read_only_hint=True) if parallel_safe(name, {}) else None
         built.append(
             SdkMcpTool(
@@ -112,6 +149,7 @@ class ClaudeOptionsSpec:
     step_cap: int
     sign_in: claude_subscription.ClaudeSignIn
     claude: Path
+    native_web_search: bool = False
 
 
 def build_agent_options(
@@ -121,13 +159,15 @@ def build_agent_options(
     spec: ClaudeOptionsSpec,
 ) -> ClaudeAgentOptions:
     """Build `ClaudeAgentOptions` with read-only MCP annotations enabled."""
-    tools = _claude_mcp_tools(run.tools, bridge.handler)
+    excluded: frozenset[str] = frozenset({"WebSearch"}) if spec.native_web_search else frozenset()
+    tools = _claude_mcp_tools(run.tools, bridge.handler, exclude=excluded)
+    builtin_tools = ["WebSearch"] if spec.native_web_search else []
     return ClaudeAgentOptions(
         model=spec.chosen_model,
         effort=claude_effort(run.effort),
         system_prompt={"type": "file", "path": str(instructions)},
         mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
-        tools=[],
+        tools=builtin_tools,
         strict_mcp_config=True,
         setting_sources=[],
         can_use_tool=bridge.may_use,

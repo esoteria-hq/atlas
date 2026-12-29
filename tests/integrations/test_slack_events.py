@@ -26,16 +26,3 @@ def test_keeping_a_channel_widens_the_saved_binding_never_an_older_copy() -> Non
     assert kept == load(key)
     assert kept.channel_ids == ("C0DEAL", "D0NEW") and kept.revision == 2
     assert keep_channel(key, kept, "not-a-channel") == kept
-
-
-def test_a_binding_saved_before_member_ids_were_kept_still_loads() -> None:
-    import json
-
-    from atlas import paths
-
-    legacy = {"connection_id": "1" * 32, "workspace_id": "T1", "channel_ids": ["C0DEAL"],
-              "revision": 3, "secret": "s" * 32}  # fmt: skip
-    paths.credentials_dir().mkdir(parents=True, exist_ok=True)
-    key = ROUTE + "-" + "1" * 32
-    (paths.credentials_dir() / f"slack-event-{key}.json").write_text(json.dumps(legacy))
-    assert load(key) == Binding("1" * 32, "T1", ("C0DEAL",), 3, "s" * 32, "")

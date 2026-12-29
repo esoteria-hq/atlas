@@ -75,15 +75,19 @@ std::optional<ParsedKeyCombo> parse_key_name(const std::string& raw, unsigned in
   if (norm == "pageup") return ParsedKeyCombo{0xff55, mods};
   if (norm == "pagedown") return ParsedKeyCombo{0xff56, mods};
   if (norm.size() >= 2 && norm[0] == 'f') {
+    int n = 0;
     bool digits = true;
     for (size_t i = 1; i < norm.size(); ++i) {
-      if (norm[i] < '0' || norm[i] > '9') digits = false;
-    }
-    if (digits) {
-      int n = std::stoi(norm.substr(1));
-      if (n >= 1 && n <= 12) {
-        return ParsedKeyCombo{static_cast<unsigned long>(0xffbe + (n - 1)), mods};
+      if (norm[i] < '0' || norm[i] > '9') {
+        digits = false;
+        break;
       }
+      if (n <= 12) {
+        n = n * 10 + (norm[i] - '0');
+      }
+    }
+    if (digits && n >= 1 && n <= 12) {
+      return ParsedKeyCombo{static_cast<unsigned long>(0xffbe + (n - 1)), mods};
     }
   }
 

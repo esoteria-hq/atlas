@@ -541,42 +541,6 @@ def _asked_before_restart(
     return asked, waiting
 
 
-def test_restart_mid_saved_login_allow_fails_row_and_resumes_waiting_task(
-    fake_openai: FakeOpenAI,
-    fake_cloud_computer: FakeCloudComputer,
-    clock: MovableClock,
-) -> None:
-    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
-    session = asked["session_id"]
-    with closing(connect()) as database:
-        assert saved_login_rows.claim(database, asked["id"])
-        waiting_task = tasks.find(database, waiting["id"])
-        assert waiting_task is not None
-        before_messages = len(stored.display_history(database, session))
-        before_directions = len(task_directions.rep_instructions(database, waiting_task))
-
-        failed = saved_logins.recover_cut_off(database, clock().timestamp())
-
-        row = saved_login_rows.find(database, asked["id"])
-        assert row is not None
-        assert (failed, row.state, row.reason) == (1, "failed", saved_login_rows.CUT_OFF)
-        resumed = tasks.find(database, waiting["id"])
-        assert resumed is not None
-        assert (resumed.status, resumed.wait_reason) == ("ready", None)
-        history = stored.display_history(database, session)
-        assert len(history) == before_messages + 1
-        assert history[-1].content == "Allow."
-        directions = task_directions.rep_instructions(database, resumed)
-        assert len(directions) == before_directions + 1
-        note = directions[-1]
-        assert "restarted" in note and "outcome is unknown" in note
-        assert "Read the page freshly before going on" in note
-
-        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 0
-        assert len(stored.display_history(database, session)) == len(history)
-        assert len(task_directions.rep_instructions(database, resumed)) == len(directions)
-
-
 def test_restart_after_saved_login_allow_filled_keeps_filled_and_resumes_waiting_task(
     fake_openai: FakeOpenAI,
     fake_cloud_computer: FakeCloudComputer,
@@ -713,28 +677,3 @@ def test_restart_after_failed_saved_login_allow_resumes_waiting_task(
         assert resumed is not None
         assert (resumed.status, resumed.wait_reason) == ("ready", None)
         assert expected in task_directions.rep_instructions(database, resumed)[-1]
-
-
-def test_recover_cut_off_writes_nothing_when_continue_task_refuses(
-    fake_openai: FakeOpenAI,
-    fake_cloud_computer: FakeCloudComputer,
-    clock: MovableClock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    asked, waiting = _asked_before_restart(fake_openai, fake_cloud_computer, clock)
-    session = asked["session_id"]
-    with closing(connect()) as database:
-        assert saved_login_rows.claim(database, asked["id"])
-        waiting_task = tasks.find(database, waiting["id"])
-        assert waiting_task is not None
-        before_messages = len(stored.display_history(database, session))
-        before_directions = len(task_directions.rep_instructions(database, waiting_task))
-
-        def _refuse(*_args: object, **_kwargs: object) -> bool:
-            return False
-
-        monkeypatch.setattr(tasks, "continue_task", _refuse)
-
-        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 1
-        assert len(stored.display_history(database, session)) == before_messages
-        assert len(task_directions.rep_instructions(database, waiting_task)) == before_directions

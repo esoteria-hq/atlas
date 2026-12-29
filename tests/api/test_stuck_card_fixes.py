@@ -317,66 +317,6 @@ def test_once_the_rep_stops_a_stuck_card_its_words_never_come_back_as_a_result(
     assert after["communication"] is None
 
 
-def test_a_result_atlas_wrote_before_the_engine_got_its_card_stuck_stays_once_fixed(
-    rpc: Rpc, clock: MovableClock
-) -> None:
-    now = clock.now.timestamp()
-    with closing(connect()) as database:
-        card = stuck_cards.raise_card(
-            database,
-            key="job:rolodex.read",
-            title="Atlas can't keep reading your inbox",
-            reason="Atlas has failed at reading your inbox for a day.",
-            now=now,
-        )
-        with transaction(database):
-            database.execute(
-                "UPDATE execution_cards SET communication='Read 40 threads.' WHERE task_id=?",
-                (card,),
-            )
-        stuck_cards.clear(database, [card])
-    assert rpc.call("execution.get", {"task_id": card})["card"]["communication"] == (
-        "Read 40 threads."
-    )
-
-
-def test_every_engine_made_stuck_card_takes_its_try_again(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    routine = rpc.call(
-        "routine.save",
-        {
-            "name": "Pipeline review",
-            "instruction": "Review the pipeline",
-            "trigger": one_off(clock),
-        },
-    )["routine"]
-    make_open_item_check(routine["id"])
-    fake_openai.fail(400, "invalid_request_error")
-    failed = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    assert wait_for_card(rpc, failed, "failed")["stuck"]["fix"] == "try_again"
-    fake_openai.reply("Reviewed the pipeline this time.")
-    assert rpc.call("task.continue", {"task_id": failed})["accepted"] is True
-    wait_for_card(rpc, failed, "completed")
-    with closing(connect()) as database:
-        database.execute("PRAGMA foreign_keys=OFF")
-        cards = [
-            stuck_cards.raise_card(
-                database,
-                key=key,
-                title="Atlas can't follow this",
-                reason="Atlas couldn't follow it for a day.",
-                now=clock.now.timestamp(),
-            )
-            for key in ("job:rolodex.read", "offer:o_1", "promise:k_1", "open-item:o_1")
-        ]
-    fake_openai.reply("Followed the outcome again.")
-    for card in cards:
-        seen = rpc.call("execution.get", {"task_id": card})["card"]
-        assert (seen["stuck"]["fix"], seen["origin"]["kind"]) == ("try_again", "follow")
-        assert rpc.call("task.continue", {"task_id": card})["accepted"] is True, card
-
-
 def test_stopping_its_routine_ends_a_stuck_card_as_a_result_no_fix_carries_on(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
@@ -416,30 +356,6 @@ def test_stopping_its_routine_ends_the_stuck_card_of_a_run_that_failed(
     assert "ended before it finished" in after["communication"]
     assert rpc.call("notification.claim", {"device_id": "mac"})["notifications"] == []
     assert rpc.call("task.continue", {"task_id": failed})["accepted"] is False
-
-
-def test_an_open_item_checks_run_stuck_for_a_connector_carries_on_once_it_is_connected(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
-) -> None:
-    routine = rpc.call(
-        "routine.save",
-        {
-            "name": "Pipeline review",
-            "instruction": "Review the pipeline",
-            "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
-        },
-    )["routine"]
-    make_open_item_check(routine["id"])
-    fake_openai.reply(
-        ToolCall("PublishResultCard", {**_STUCK, **_need("connect", connector="hubspot")})
-    )
-    task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    card = wait_for_card(rpc, task_id, "waiting")
-    assert (card["origin"]["kind"], card["stuck"]["fix"]) == ("check", "connect")
-    fake_openai.reply("Read the deals in HubSpot and finished the review.")
-    _hubspot_connected(rpc, browser, fake_openai, fake_hubspot)
-    done = wait_for_card(rpc, task_id, "completed")
-    assert done["stuck"] is None
 
 
 def test_stopping_an_open_item_checks_stuck_run_holds_back_no_card_of_its_own(

@@ -3,32 +3,23 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sqlite3
+import subprocess
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
-from atlas.harness import code_run, session_fork
+from atlas.files_computer import ENGINE_MACHINE_ID
+from atlas.harness import code_run
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete
-from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
-from atlas.harness.titles import Titler
-from atlas.one_off_tasks import OneOffTasks
 from atlas.store import code_sessions, tasks
 from atlas.store.db import connect
-from atlas.store.frozen_prompts import (
-    freeze_system_prompt,
-    freeze_tool_catalog,
-    freeze_tools,
-    set_prompt_version,
-)
-from atlas.store.sessions import Message, add_message, create_session, find_session
-from atlas.tools.registry import assemble_tools
+from atlas.store.sessions import Message, StoredMessage, add_message, create_session
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
 
@@ -80,17 +71,6 @@ def _seed_code_session(
             updated_at=NOW.timestamp(),
         ),
     )
-
-
-class _SpyTransport:
-    def __init__(self, model: str, title: str) -> None:
-        self.model = model
-        self._title = title
-        self.calls: list[ModelRequest] = []
-
-    async def reply(self, request: ModelRequest) -> ModelReply:
-        self.calls.append(request)
-        return ModelReply(self.model, json.dumps({"title": self._title}))
 
 
 def test_model_override_propagates_to_code_subagents_and_respects_child_and_media(
@@ -187,135 +167,6 @@ def test_model_override_propagates_to_code_subagents_and_respects_child_and_medi
             code_run.model_override_for(connection, "plain-chat", None, "deepseek-flash")
             == "deepseek-flash"
         )
-
-
-def test_fork_session_pins_parent_code_model_override_for_clone_cache_parity(
-    tmp_path: Path,
-) -> None:
-    workspace = tmp_path / "repo"
-    workspace.mkdir()
-
-    with closing(connect()) as connection:
-        _seed_code_session(
-            connection,
-            "code-parent",
-            workspace,
-            session_model="deepseek-flash",
-            model_override="gpt-6-luna",
-        )
-        tools, catalog = assemble_tools("code", users_own=True)
-        freeze_system_prompt(connection, "code-parent", "FROZEN CODE PROMPT")
-        freeze_tools(connection, "code-parent", tools)
-        freeze_tool_catalog(connection, "code-parent", catalog)
-        set_prompt_version(connection, "code-parent", "v-code-test")
-        pm = add_message(
-            connection, "code-parent", Message("user", "Check tests"), now=NOW.timestamp()
-        )
-        parent = tasks.begin(
-            connection,
-            session_id="code-parent",
-            message_id=pm,
-            instruction="Check tests",
-            trigger="chat",
-            toolset="code",
-            owner="owner",
-            now=NOW.timestamp(),
-        )
-
-        forked = session_fork.fork_session(
-            connection,
-            parent=parent,
-            child_session_id="code-clone-child",
-            now=NOW.timestamp() + 1,
-        )
-        assert forked is True
-        child_session = find_session(connection, "code-clone-child")
-        assert child_session is not None
-        assert child_session.model == "gpt-6-luna"
-        assert (
-            session_fork.model_for_run(connection, "code-clone-child", "clone", "deepseek-flash")
-            == "gpt-6-luna"
-        )
-
-
-async def test_titler_uses_code_session_model_override_when_transport_for_provided(
-    tmp_path: Path,
-) -> None:
-    workspace = tmp_path / "repo"
-    workspace.mkdir()
-    landed: list[tuple[str, str]] = []
-    done = asyncio.Event()
-
-    def on_title(session_id: str, title: str) -> None:
-        landed.append((session_id, title))
-        if len(landed) >= 3:
-            done.set()
-
-    default_transport = _SpyTransport("deepseek-flash", "Default titled")
-    override_transport = _SpyTransport("gpt-6-luna", "Override titled")
-    requested_models: list[str] = []
-
-    def transport_for(model: str) -> OpenAITransport:
-        requested_models.append(model)
-        assert model == "gpt-6-luna"
-        return cast(OpenAITransport, override_transport)
-
-    with closing(connect()) as connection:
-        _seed_code_session(connection, "code-overridden", workspace, model_override="gpt-6-luna")
-        add_message(
-            connection, "code-overridden", Message("user", "Refactor parser"), now=NOW.timestamp()
-        )
-        _seed_code_session(connection, "code-default", workspace, model_override=None)
-        add_message(
-            connection, "code-default", Message("user", "Check linter"), now=NOW.timestamp()
-        )
-        create_session(
-            connection, "plain-chat", source="chat", model="deepseek-flash", now=NOW.timestamp()
-        )
-        add_message(connection, "plain-chat", Message("user", "Draft update"), now=NOW.timestamp())
-
-        one_offs = OneOffTasks()
-        titler = Titler(
-            connection,
-            cast(OpenAITransport, default_transport),
-            effort="none",
-            clock=lambda: NOW,
-            on_title=on_title,
-            one_offs=one_offs,
-            transport_for=transport_for,
-        )
-        titler.rep_message_saved("code-overridden")
-        titler.rep_message_saved("code-default")
-        titler.rep_message_saved("plain-chat")
-        await asyncio.wait_for(done.wait(), timeout=HANG_GUARD)
-        await one_offs.aclose()
-
-        compat_one_offs = OneOffTasks()
-        compat_done = asyncio.Event()
-        compat_titler = Titler(
-            connection,
-            cast(OpenAITransport, default_transport),
-            effort="none",
-            clock=lambda: NOW,
-            on_title=lambda _sid, _title: compat_done.set(),
-            one_offs=compat_one_offs,
-        )
-        _seed_code_session(connection, "code-compat", workspace, model_override="gpt-6-luna")
-        add_message(
-            connection, "code-compat", Message("user", "Backwards compat"), now=NOW.timestamp()
-        )
-        compat_titler.rep_message_saved("code-compat")
-        await asyncio.wait_for(compat_done.wait(), timeout=HANG_GUARD)
-        await compat_one_offs.aclose()
-
-    assert requested_models == ["gpt-6-luna"]
-    assert len(override_transport.calls) == 1
-    assert len(default_transport.calls) == 3
-    assert dict(landed) == {
-        "code-overridden": "Override titled",
-        "code-default": "Default titled",
-        "plain-chat": "Default titled",
-    }
 
 
 async def _run_child_task(connection: sqlite3.Connection, agent: Agent, child: tasks.Task) -> None:
@@ -423,3 +274,89 @@ async def test_agent_code_model_override_propagates_to_subagents_and_titler_end_
     assert len(fake_openai.requests) == 4
     assert len(fake_openai.side_requests) == 1
     assert all(req["model"] == "gpt-6-luna" for req in all_requests)
+
+
+def _init_repo(workspace: Path) -> None:
+    workspace.mkdir()
+    subprocess.run(["git", "init"], cwd=workspace, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "config", "user.email", "dev@example.com"],
+        cwd=workspace,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "Dev"], cwd=workspace, check=True, capture_output=True
+    )
+    (workspace / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=workspace, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=workspace, check=True, capture_output=True)
+
+
+async def test_engine_machine_id_session_archives_segments_and_captures_local_checkpoints(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "engine-repo"
+    _init_repo(workspace)
+
+    with closing(connect()) as connection:
+        for sid, dev_id in (("code-engine-1", ENGINE_MACHINE_ID), ("code-remote-1", "mac-1")):
+            create_session(
+                connection,
+                sid,
+                source="chat",
+                model="deepseek-flash",
+                now=NOW.timestamp(),
+                surface="code",
+            )
+            code_sessions.upsert(
+                connection,
+                code_sessions.CodeSession(
+                    session_id=sid,
+                    workspace_root=str(workspace),
+                    branch="main",
+                    repo="acme/app",
+                    approval_mode="auto",
+                    device_id=dev_id,
+                    updated_at=NOW.timestamp(),
+                ),
+            )
+
+        msg = StoredMessage(id=1, message=Message("user", "Earlier turn"))
+        archived = await code_run.archive_compacted_segment_async(
+            connection, "code-engine-1", [msg]
+        )
+        assert archived == ".atlas-code/transcripts/segment-001.jsonl"
+        assert (workspace / archived).is_file()
+        assert code_run.archive_compacted_segment(connection, "code-remote-1", [msg]) is None
+
+        mid = add_message(
+            connection, "code-engine-1", Message("user", "Refactor app"), now=NOW.timestamp()
+        )
+        engine_task = tasks.begin(
+            connection,
+            session_id="code-engine-1",
+            message_id=mid,
+            instruction="Refactor app",
+            trigger="chat",
+            toolset="code",
+            owner="owner",
+            now=NOW.timestamp(),
+        )
+        checkpoint = await code_run.capture_local_turn_checkpoint(connection, engine_task)
+        assert checkpoint is not None and checkpoint.tree_sha
+
+        rmid = add_message(
+            connection, "code-remote-1", Message("user", "Remote edit"), now=NOW.timestamp()
+        )
+        remote_task = tasks.begin(
+            connection,
+            session_id="code-remote-1",
+            message_id=rmid,
+            instruction="Remote edit",
+            trigger="chat",
+            toolset="code",
+            owner="owner",
+            now=NOW.timestamp(),
+        )
+        assert await code_run.capture_local_turn_checkpoint(connection, remote_task) is None

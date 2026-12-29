@@ -235,14 +235,14 @@ describe("one lost connection is one blocker", () => {
       "card:b",
     ]);
     expect(items[1]?.heldBy).toBe("work:slack-lost");
-    expect(needCounts(items)).toEqual({ stops: 1, all: items.length - 1 });
+    expect(needCounts(items)).toEqual({ stops: 1, now: 1, all: items.length - 1 });
     expect([...blockedConnections(items)]).toEqual(["conn-slack"]);
   });
 
   it("with no blocker in the list, the failed card is a Now item of its own", () => {
     const items = needsOf({ waiting: [], stuck: [post], works: [], connectors: [slack], now: NOW });
     expect(items[0]?.heldBy).toBeUndefined();
-    expect(needCounts(items)).toEqual({ stops: 1, all: 1 });
+    expect(needCounts(items)).toEqual({ stops: 1, now: 1, all: 1 });
   });
 
   it("two losses of different connectors are two stops, each failed card under its own", () => {
@@ -256,7 +256,7 @@ describe("one lost connection is one blocker", () => {
       connectors: [slack, google],
       now: NOW,
     });
-    expect(needCounts(items)).toEqual({ stops: 2, all: 2 });
+    expect(needCounts(items)).toEqual({ stops: 2, now: 2, all: 2 });
     const held = Object.fromEntries(items.map((need) => [need.key, need.heldBy]));
     expect(held["card:post"]).toBe("work:slack-lost");
     expect(held["card:mail"]).toBe("work:google-lost");
@@ -319,7 +319,7 @@ describe("one lost connection is one blocker", () => {
       ["card:waits", "now"],
     ]);
     expect(items.every((need) => need.from !== "approval" || !need.group)).toBe(true);
-    expect(needCounts(items)).toEqual({ stops: 1, all: 2 });
+    expect(needCounts(items)).toEqual({ stops: 1, now: 1, all: 2 });
     const returned = items.find((need) => need.key === "card:returned");
     expect(returned && needWords(returned).line).toBe("This didn't post.");
   });
@@ -333,7 +333,7 @@ describe("one lost connection is one blocker", () => {
       now: NOW,
     });
     expect(items.every((need) => !need.heldBy)).toBe(true);
-    expect(needCounts(items)).toEqual({ stops: 2, all: 2 });
+    expect(needCounts(items)).toEqual({ stops: 2, now: 2, all: 2 });
   });
 });
 

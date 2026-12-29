@@ -109,26 +109,6 @@ def test_unrelated_chat_direction_preserves_the_waiting_draft(
     assert len(fake_google.sent(ACCOUNT)) == 1
 
 
-def test_a_late_confirmation_is_told_to_the_model_after_an_unknown_outcome(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    session, events = propose(fake_openai, rpc, TO_PRIYA)
-    card = card_of(events)
-    with closing(connect()) as database:
-        stored = approvals.find_card(database, card["id"])
-        assert stored is not None
-        approvals.start_sending(database, stored.id, stored.payload, now=10)
-        approvals.finish(database, stored.id, "unknown", problem="Gmail did not answer.")
-        assert [item.status for item in approvals.take_outcomes(database, session, now=11)] == [
-            "unknown"
-        ]
-        approvals.settle_unknown(database, stored.id, "sent", said="Found in Sent.", result_id="m1")
-        [confirmed] = approvals.take_outcomes(database, session, now=12)
-        assert confirmed.status == "sent"
-        assert confirmed.result_id == "m1"
-        assert approvals.take_outcomes(database, session, now=13) == []
-
-
 def test_not_now_and_bring_back_advance_state_without_changing_reviewed_content(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

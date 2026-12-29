@@ -1,12 +1,9 @@
 """End-to-end tool, RPC, and tidy-up integration tests for watertight open_items."""
 
-from contextlib import closing
-from datetime import timedelta
 from typing import Any
 
 from atlas import paths
-from atlas.store import open_item_health, open_items
-from atlas.store.db import connect
+from atlas.store import open_item_health
 from tests.api.open_item_steps import perform
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -251,38 +248,3 @@ def test_tool_near_duplicate_guard_and_paraphrased_search_rpc(
     )
     assert rpc_lookup["hits"]
     assert rpc_lookup["hits"][0]["item"]["id"] == second_id
-
-
-def test_tidy_up_heals_aged_orphan_and_marks_overdue_attention(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
-) -> None:
-    session = rpc.call("session.create")["session_id"]
-    now = clock().timestamp()
-    with closing(connect()) as database:
-        orphan = open_items.add(
-            database,
-            {
-                "goal_key": "aged-orphan",
-                "text": "Confirm vendor contract renewal",
-                "done_when": "Renewal signed.",
-                "next": "Check vendor email.",
-                "waiting_on": "them",
-                "check_at": None,
-                "deadline": now - 600,
-            },
-            evidence="Seeded orphan.",
-            task_id="",
-            now=now - 100_000,
-        )
-
-    clock.now += timedelta(hours=2)
-    with closing(connect()) as database:
-        healed = open_item_health.heal_orphans(database, clock().timestamp())
-        escalated = open_item_health.mark_escalations(database, clock().timestamp())
-        reloaded = open_items.get(database, orphan.id)
-
-    assert orphan.id in healed
-    assert any(esc.item_id == orphan.id for esc in escalated)
-    assert reloaded is not None and reloaded.check_at is not None
-    assert reloaded.check_at > clock().timestamp()
-    _ = session

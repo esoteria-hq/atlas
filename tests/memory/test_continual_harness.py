@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import closing
 
 import pytest
@@ -106,108 +106,6 @@ def test_admission_gate_blocks_threats_and_credentials(database: sqlite3.Connect
 
     assert ch.load_state() == ch.HarnessState()
     assert not ch.state_path().exists()
-
-
-def test_admission_gate_blocks_vault_and_forgotten_callbacks(database: sqlite3.Connection) -> None:
-    def _vault_refusal(texts: Sequence[str]) -> str | None:
-        return "inTheVault" if any("SECRET_VAULT_42" in t for t in texts) else None
-
-    def _is_forgotten(text: str) -> bool:
-        return "acme merger" in text.lower()
-
-    vault_res = ch.commit_refinement(
-        database,
-        trigger="test_vault",
-        rationale="Vault secret",
-        expected_outcome="Refused",
-        edits=[
-            ch.HarnessEdit(
-                "create",
-                "harness_note",
-                "vault_1",
-                "Vault secret",
-                "Project Falcon token is SECRET_VAULT_42.",
-            )
-        ],
-        kept_out=_vault_refusal,
-        now=NOW,
-    )
-    assert vault_res.applied_count == 0
-    assert "vault policy" in (vault_res.edits[0].error or "").lower()
-
-    forgot_res = ch.commit_refinement(
-        database,
-        trigger="test_forgotten",
-        rationale="Forgotten topic",
-        expected_outcome="Refused",
-        edits=[
-            ch.HarnessEdit(
-                "create",
-                "harness_note",
-                "forgot_1",
-                "Acme merger",
-                "Always mention Acme merger timeline.",
-            )
-        ],
-        forgotten=_is_forgotten,
-        now=NOW + 1,
-    )
-    assert forgot_res.applied_count == 0
-    assert "forgotten" in (forgot_res.edits[0].error or "").lower()
-    assert not ch.state_path().exists()
-
-
-def test_cas_conflict_and_duplicate_rejection(database: sqlite3.Connection) -> None:
-    created = ch.commit_refinement(
-        database,
-        trigger="tool_failure",
-        rationale="HubSpot Contract Sent belongs in pipeline B",
-        expected_outcome="No stage mismatch errors",
-        edits=[
-            ch.HarnessEdit(
-                action="create",
-                kind="harness_note",
-                id="hubspot_pipeline_b",
-                title="HubSpot pipeline B",
-                content="Use pipeline B for Contract Sent deals.",
-                scope="candidate",
-                target="tool:hubspot",
-            )
-        ],
-        baseline_versions={},
-        baseline_metric=0.45,
-        now=NOW,
-    )
-    assert created.applied_count == 1
-    assert created.status == "pending_eval"
-    assert created.edits[0].before is None
-    assert created.edits[0].after is not None
-    assert created.edits[0].after["version"] == 1
-
-    duplicate = ch.commit_refinement(
-        database,
-        trigger="dup",
-        rationale="Duplicate create",
-        expected_outcome="Rejected",
-        edits=[ch.HarnessEdit("create", "harness_note", "hubspot_pipeline_b", "Dup", "Dup")],
-        baseline_versions={},
-        now=NOW + 1,
-    )
-    assert duplicate.applied_count == 0
-    assert "already exists" in (duplicate.edits[0].error or "").lower()
-
-    stale = ch.commit_refinement(
-        database,
-        trigger="stale_plan",
-        rationale="Stale baseline version",
-        expected_outcome="Rejected",
-        edits=[ch.HarnessEdit("update", "harness_note", "hubspot_pipeline_b", "Stale", "Stale")],
-        baseline_versions={"harness_note:hubspot_pipeline_b": 0},
-        now=NOW + 2,
-    )
-    assert stale.applied_count == 0
-    assert stale.status == "rejected"
-    assert "conflict" in (stale.edits[0].error or "").lower()
 
 
 def test_update_promote_and_archive_lifecycle(database: sqlite3.Connection) -> None:

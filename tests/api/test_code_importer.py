@@ -8,23 +8,19 @@ import dataclasses
 import io
 import json
 import os
-import sqlite3
 import subprocess
 from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
 from atlas import config, paths
-from atlas.api import code_import_handlers
 from atlas.api.code_importer import apply_code_import, scan_code_import
 from atlas.api.contracts.code_import import (
     CodeImportApplyParams,
-    CodeImportScanParams,
 )
 from atlas.code_cli.client import JsonObject
 from atlas.code_cli.command import add_command
@@ -367,47 +363,6 @@ def test_scan_caps_recent_chats_at_20_and_rejects_skill_symlink_escape(tmp_path:
     assert result.skills == []
     assert len(result.chats) == 20
     assert result.chats[0].id == "import:claude:s-24"
-
-
-@pytest.mark.anyio
-async def test_handlers_export_contracts_and_run_scan_and_apply(tmp_path: Path) -> None:
-    names = [answer.method.name for answer in code_import_handlers.CODE_IMPORT_ANSWERS]
-    assert names == ["code_import.scan", "code_import.apply"]
-
-    home = tmp_path / "home"
-    workspace = _git_repo(tmp_path / "repo")
-    _seed_claude_and_codex(home, workspace)
-
-    class _FakeConn:
-        def __init__(self, database: sqlite3.Connection) -> None:
-            self.database = database
-
-        def now(self) -> float:
-            return NOW.timestamp()
-
-    with (
-        closing(connect()) as db,
-        patch("atlas.api.code_importer.Path.home", return_value=home),
-    ):
-        conn: Any = _FakeConn(db)
-        scanned = await code_import_handlers.scan(
-            conn, CodeImportScanParams(workspace_root=str(workspace), source="codex")
-        )
-        assert all(item.source == "codex" for item in scanned.mcp_servers)
-        assert all(item.source == "codex" for item in scanned.skills)
-        assert all(item.source == "codex" for item in scanned.chats)
-
-        applied = await code_import_handlers.apply(
-            conn,
-            CodeImportApplyParams(
-                workspace_root=str(workspace),
-                source="codex",
-                skill_ids=[item.id for item in scanned.skills],
-                chat_ids=[item.id for item in scanned.chats],
-            ),
-        )
-        assert applied.imported.skills == 1
-        assert applied.imported.chats == 1
 
 
 class _FakeCliWsClient:

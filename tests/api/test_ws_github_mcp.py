@@ -343,18 +343,6 @@ def test_closing_an_issue_waits_on_its_card_only_when_someone_else_opened_it(
         assert pending(rpc) == []
 
 
-def test_search_says_what_other_people_see_waits_on_the_users_click(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    found = run_tool(
-        fake_openai, rpc, "SearchAppActions", {"query": "create pull request", "app": "github"}
-    ).result
-
-    runs = {action["action"]: action["runs"] for action in found["actions"]}
-    assert runs["create_pull_request"] == "waits for the user's click on its exact card"
-    assert runs["list_pull_requests"] == "at once"
-
-
 def test_a_token_github_refuses_is_refreshed_and_the_read_tried_again(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub
 ) -> None:

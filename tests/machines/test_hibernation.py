@@ -171,3 +171,28 @@ async def test_idle_watch_preserves_unadopted_cold_recovery_authority(tmp_path: 
     assert answer["state"] == "recovering", answer
     assert answer["recovery_id"] == "d" * 32
     assert fleet.slept == [] and fleet.hibernated == []
+
+
+async def test_deleting_a_hibernated_profile_clears_sleep_confirmed_for_recreated_machine(
+    tmp_path: Path,
+) -> None:
+    fleet = HibernationPeer()
+    file = tmp_path / "records.json"
+    records = Records(file)
+    broker = Broker(fleet, records, fleet.probe, idle=fleet)
+    root = Caller(None)
+    await broker.answer(root, {"op": "create", "profile": "alice"})
+    fleet.boot("i-0001")
+    fleet.machines["i-0001"].idle_for = 300
+    await broker.watch()
+    assert records.sleep_confirmed("alice") is True
+
+    assert await broker.answer(root, {"op": "delete", "profile": "alice"}) == {"deleted": True}
+    assert records.sleep_confirmed("alice") is False
+    assert Records(file).sleep_confirmed("alice") is False
+
+    await broker.answer(root, {"op": "create", "profile": "alice"})
+    fleet.boot("i-0002")
+    fleet.machines["i-0002"].idle_for = 300
+    await broker.watch()
+    assert fleet.hibernated == ["i-0001", "i-0002"]

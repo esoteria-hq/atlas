@@ -1,5 +1,7 @@
-/* global matchMedia, document, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame */
+/* global matchMedia, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame */
+/* global setTimeout, clearTimeout */
 /* The Atlas orb (brand v6.6): one dot engine for the logo mark, the app orb and the website. */
+import { figureTargets } from "./orb-figure.js";
 
 const TAU = Math.PI * 2,
   GOLD = Math.PI * (3 - Math.sqrt(5)),
@@ -211,21 +213,37 @@ const reduced = () => {
 const orbs = new Set();
 const ticking = new Set();
 let tick = 0;
+let rest = 0;
+/** While every orb only drifts (about 4 px a second at 30 px), this long passes before the next
+ * frame is asked for: about 20 drawings a second, on a display of any speed. */
+const DRIFT_MS = 45;
 function loop(now) {
   tick = 0;
-  for (const o of Array.from(ticking)) o.frame(now);
-  if (ticking.size) tick = requestAnimationFrame(loop);
+  let drifting = true;
+  for (const o of Array.from(ticking)) {
+    o.frame(now);
+    drifting &&= o.drifting();
+  }
+  if (!ticking.size) return;
+  if (drifting) rest = setTimeout(nextFrame, DRIFT_MS);
+  else nextFrame();
+}
+function nextFrame() {
+  clearTimeout(rest);
+  rest = 0;
+  if (!tick) tick = requestAnimationFrame(loop);
 }
 function startTicking(o) {
   ticking.add(o);
-  if (!tick) tick = requestAnimationFrame(loop);
+  nextFrame();
 }
 function stopTicking(o) {
   ticking.delete(o);
-  if (!ticking.size && tick) {
-    cancelAnimationFrame(tick);
-    tick = 0;
-  }
+  if (ticking.size) return;
+  cancelAnimationFrame(tick);
+  clearTimeout(rest);
+  tick = 0;
+  rest = 0;
 }
 let watching = false;
 function watchScreen() {
@@ -249,54 +267,6 @@ function watchScreen() {
     );
   };
   armRatio();
-}
-
-function figureTargets(text, W, H, count, R, family) {
-  const oc = document.createElement("canvas");
-  oc.width = W;
-  oc.height = H;
-  const x = oc.getContext("2d");
-  let fs = H * 0.52;
-  x.font = `500 ${fs}px ${family}`;
-  const tw = x.measureText(text).width;
-  fs *= Math.min(1, Math.min(W * 0.86, R * 2.9) / tw);
-  x.font = `500 ${fs}px ${family}`;
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillStyle = "#000";
-  x.fillText(text, W / 2, H / 2);
-  const img = x.getImageData(0, 0, W, H).data,
-    at = (a, b) => a >= 0 && b >= 0 && a < W && b < H && img[((b | 0) * W + (a | 0)) * 4 + 3] > 128;
-  let ink = 0;
-  for (let i = 3; i < img.length; i += 16) if (img[i] > 128) ink++;
-  ink *= 4;
-  let g = Math.max(2, Math.sqrt(ink / count));
-  const T = [];
-  for (let k = 0; k < 8; k++) {
-    T.length = 0;
-    for (let yy = g / 2; yy < H; yy += g * 0.866)
-      for (let xx = ((Math.round(yy / (g * 0.866)) % 2) * g) / 2 + g / 2; xx < W; xx += g)
-        if (at(xx, yy)) T.push([xx, yy]);
-    if (T.length > count * 1.03) g *= 1.05;
-    else if (T.length < count * 0.93) g *= 0.96;
-    else break;
-  }
-  const maxR = g * 3.2;
-  for (const t of T) {
-    let m = maxR;
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      for (let s = g * 0.5; s < maxR; s += g * 0.5)
-        if (!at(t[0] + Math.cos(a) * s, t[1] + Math.sin(a) * s)) {
-          m = Math.min(m, s);
-          break;
-        }
-    }
-    t.push(m);
-  }
-  const mx = Math.max(...T.map((t) => t[2]), 1e-6);
-  for (const t of T) t[2] = Math.min(1, t[2] / (mx * 0.75));
-  return { T: T.sort((a, b) => a[0] - b[0]), g };
 }
 
 export function createAtlasOrb(canvas, opts = {}) {
@@ -729,17 +699,36 @@ export function createAtlasOrb(canvas, opts = {}) {
     }
   }
 
+  let drifting = false;
+  /** Whether only the slow turn is left: no blend, gather, settling, arrival or figure. */
+  const onlyDrifts = () =>
+    small &&
+    (state === "idle" || gatherFor(state, st) === 1) &&
+    fade >= 1 &&
+    !settling &&
+    !fig &&
+    !hideAt &&
+    performance.now() - born >= 1200;
+  /** Back to every frame, from where the drift has got to by now. */
+  function wake() {
+    if (!drifting) return;
+    self.frame(performance.now());
+    drifting = false;
+    nextFrame();
+  }
   const self = {
     frame(now) {
       if (!running) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = clamp((now - last) / 1000, 0, drifting ? 0.1 : 0.05);
       last = now;
       draw(dt);
+      drifting = onlyDrifts();
       if (settling && performance.now() - settling.from >= settling.ms && fade >= 1) {
         settling = null;
         stop();
       }
     },
+    drifting: () => drifting,
     motionChanged() {
       if (reduced()) {
         stop();
@@ -760,6 +749,7 @@ export function createAtlasOrb(canvas, opts = {}) {
   }
   function stop() {
     running = false;
+    drifting = false;
     stopTicking(self);
   }
   function resume() {
@@ -780,6 +770,7 @@ export function createAtlasOrb(canvas, opts = {}) {
   function settle(ms = SETTLE_MS) {
     wanted = false;
     if (!running) return;
+    wake();
     if (!settling) settling = { from: performance.now(), ms };
   }
   orbs.add(self);
@@ -789,6 +780,7 @@ export function createAtlasOrb(canvas, opts = {}) {
   return {
     setState(s) {
       if (s === state || !(s in YAW)) return;
+      wake();
       prev = state;
       pst = st;
       state = s;

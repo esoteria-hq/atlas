@@ -63,7 +63,12 @@ export function readConnection(path = CLIENT_FILE): Connection | null {
   ) {
     return cached.value ? { ...cached.value } : null;
   }
-  const value = parseConnection(readClientFile(path));
+  const read = readClientFile(path);
+  if (!read.ok) {
+    connectionCache.delete(path);
+    return null;
+  }
+  const value = parseConnection(read.raw);
   if (connectionCache.size >= MAX_CONNECTION_CACHE) connectionCache.clear();
   connectionCache.set(path, {
     mtimeNs: info.mtimeNs,
@@ -75,14 +80,17 @@ export function readConnection(path = CLIENT_FILE): Connection | null {
   return value ? { ...value } : null;
 }
 
-function readClientFile(path: string): Record<string, unknown> | null {
-  let raw: unknown;
+type ClientFileRead = { ok: true; raw: Record<string, unknown> | null } | { ok: false };
+
+function readClientFile(path: string): ClientFileRead {
+  let text: string;
   try {
-    raw = readJson(readFileSync(path, "utf8"));
+    text = readFileSync(path, "utf8");
   } catch {
-    return null;
+    return { ok: false };
   }
-  return isRecord(raw) ? raw : null;
+  const raw = readJson(text);
+  return { ok: true, raw: isRecord(raw) ? raw : null };
 }
 
 export const clientFileIn = (dir: string): string => join(dir, "client.json");
@@ -252,8 +260,9 @@ export function replaceConnectionFile(next: Connection, path = CLIENT_FILE): voi
 /** Sign this computer out: client.json keeps its server but loses its token, so every request
  * after this is refused as signed out. A computer that isn't set up stays as it is. */
 export function forgetToken(path = CLIENT_FILE): void {
-  const raw = readClientFile(path);
-  if (!raw) return;
+  const read = readClientFile(path);
+  if (!read.ok || !read.raw) return;
+  const raw = read.raw;
   delete raw["token"];
   writeFileSync(path + ".next", JSON.stringify(raw, null, 2), { mode: 0o600 });
   renameSync(path + ".next", path);

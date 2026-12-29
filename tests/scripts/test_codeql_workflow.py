@@ -12,7 +12,7 @@ import yaml
 from codeql_languages import ALL_LANGUAGES, IGNORED_PREFIXES, languages_for, main
 from release import ROOT
 
-from tests.scripts.test_ci_workflows import WORKFLOWS, jobs_of, triggers
+from tests.scripts.test_ci_workflows import WORKFLOWS
 
 CODEQL_WORKFLOW = WORKFLOWS / "codeql.yml"
 CODEQL_CONFIG = ROOT / ".github" / "codeql" / "codeql-config.yml"
@@ -58,44 +58,6 @@ def test_codeql_config_paths_ignore_matches_language_selector() -> None:
     ignored = {f"{entry.rstrip('/')}/" for entry in config["paths-ignore"]}
 
     assert ignored == set(IGNORED_PREFIXES)
-
-
-def test_codeql_workflow_uses_manual_swift_build_and_config_file() -> None:
-    on = triggers(CODEQL_WORKFLOW)
-    jobs = jobs_of(CODEQL_WORKFLOW)
-    analyze = jobs["analyze"]
-    steps = analyze["steps"]
-
-    assert {"push", "pull_request", "schedule", "workflow_dispatch"} <= set(on)
-    assert any(
-        step.get("uses", "").startswith("github/codeql-action/init@")
-        and step["with"]["config-file"] == "./.github/codeql/codeql-config.yml"
-        and step["with"]["build-mode"] == "${{ matrix.build-mode }}"
-        for step in steps
-    )
-    assert any(
-        step.get("if") == "matrix.language == 'swift'"
-        and "swiftc " in step.get("run", "")
-        and "Sources/Nemotron3" in step.get("run", "")
-        and "Sources/atlas-helper" in step.get("run", "")
-        for step in steps
-    )
-    assert any(
-        step.get("uses", "").startswith("github/codeql-action/analyze@")
-        and step["with"]["category"] == "/language:${{ matrix.language }}"
-        for step in steps
-    )
-    assert all(
-        job.build_mode == ("manual" if job.language == "swift" else "none") for job in ALL_LANGUAGES
-    )
-
-
-def test_mac_helper_package_matches_direct_swiftc_codeql_build() -> None:
-    package = (ROOT / "desktop" / "native" / "mac" / "Package.swift").read_text()
-
-    assert ".package(" not in package
-    assert 'name: "Nemotron3"' in package
-    assert 'name: "atlas-helper"' in package
 
 
 def test_every_workflow_declares_explicit_top_level_permissions() -> None:

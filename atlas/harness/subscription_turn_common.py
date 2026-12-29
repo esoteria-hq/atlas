@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
+from atlas import web_providers
 from atlas.config import execution_policy
 from atlas.harness import (
     claude_history,
@@ -313,6 +314,24 @@ def should_redirect_on_finish(
     if run.control.has_corrections and not run.control.stop_requested:
         return True
     return _maybe_empty_code_retry(run, words, state)
+
+
+def uses_native_web_search(run: RunContext, offered: frozenset[str]) -> bool:
+    """True when a subscription run should execute web searches natively inside its active
+    session instead of booting an isolated subprocess per `WebSearch` tool call."""
+    if "WebSearch" not in offered or run.tool_context.run.kind.sealed:
+        return False
+    subscription_web = run.tool_context.services.subscription_web
+    available = subscription_web is not None and subscription_web.available()
+    return web_providers.uses_subscription_search(subscription_available=available)
+
+
+def profile_uses_native_web_search(database: sqlite3.Connection, *, now: float) -> bool:
+    """Whether the profile's default web search route is a connected subscription."""
+    from atlas.harness import subscription_waterfall
+
+    available = bool(subscription_waterfall.ordered_subscriptions(database, now=now))
+    return web_providers.uses_subscription_search(subscription_available=available)
 
 
 def steps_left(run: RunContext) -> int:

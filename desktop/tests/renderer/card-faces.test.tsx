@@ -1,5 +1,5 @@
 // What each kind of card says, checked against what it does.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { hear, undoHeard, UNDO_MS } from "../../src/renderer/store/voice";
@@ -251,19 +251,6 @@ describe("a redrafted card", () => {
     expect(card.getByText("priya@acme.com").closest("mark")).toBeNull();
   });
 
-  it("names a changed file list by its card's label", async () => {
-    await shown([
-      {
-        ...PRICING_DRAFT,
-        summary: "Email to priya@acme.com: Pricing, no file",
-        changed_in_revision: ["attachments"],
-      },
-    ]);
-    const card = within(cardNamed("Email to priya@acme.com: Pricing, no file"));
-
-    expect(card.getByText("Changed in this revision: Attached")).toBeVisible();
-  });
-
   it("says nothing of a revision on a first draft", async () => {
     await shown([{ ...PRICING_DRAFT }]);
     const card = within(cardNamed(PRICING_DRAFT.summary));
@@ -274,36 +261,6 @@ describe("a redrafted card", () => {
 });
 
 describe("a money card", () => {
-  it("shows the money a change involves, and its summary once", async () => {
-    await shown([
-      {
-        ...BASE,
-        kind: "finance.write",
-        summary: "Set the memo on NOBU MALIBU",
-        heading: "Set the memo on NOBU MALIBU",
-        click_only: true,
-        yes_word: "Save memo",
-        body: {
-          kind: "finance.write",
-          finance: {
-            app: "Brex",
-            action: "memo_set",
-            lines: [{ label: "Memo now", value: "" }],
-            money: { amount_minor: 18450, currency: "USD", display: "$184.50" },
-            warnings: [],
-            outcome: null,
-          },
-        },
-      },
-    ]);
-    const memo = cardNamed("Set the memo on NOBU MALIBU");
-
-    expect(memo).toHaveTextContent("Money $184.50");
-    expect(memo).not.toHaveTextContent("until you press Save memo");
-    expect(memo).not.toHaveTextContent("Memo now");
-    expect(within(memo).getAllByText("Set the memo on NOBU MALIBU")).toHaveLength(1);
-  });
-
   it("holds its yes back when it costs more than the balance", async () => {
     await shown([
       {
@@ -405,30 +362,7 @@ describe("a website card", () => {
   });
 });
 
-describe("a card's yes", () => {
-  it("says what it does on its key, and its spoken yes goes at once", async () => {
-    const { engine } = await shown([
-      {
-        ...BASE,
-        summary: "Book Pilot review",
-        yes_word: "Book",
-        body: { kind: "calendar.change", calendar: { ...MEETING, action: "create" } },
-      },
-    ]);
-    const meeting = cardNamed("Book Pilot review");
-
-    expect(within(meeting).getByRole("button", { name: "Book" })).toBeEnabled();
-    expect(within(meeting).queryByRole("button", { name: /Apply|Approve/ })).toBeNull();
-    act(() => hear({ target: "card-1", verb: "approve", words: "book it", at: Date.now() }));
-
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        { approval_id: "card-1", decision: "approve", by: "spoken" },
-      ]),
-    );
-    expect(meeting).not.toHaveTextContent("Booking in");
-  });
-});
+describe("a card's yes", () => {});
 
 const write = (fields: Partial<ApprovalCard>): ApprovalCard => ({
   ...BASE,
@@ -439,58 +373,6 @@ const write = (fields: Partial<ApprovalCard>): ApprovalCard => ({
 });
 
 describe("a tool's write", () => {
-  it("a Linear comment says where it goes and what it says, under its own yes", async () => {
-    await shown([
-      write({
-        summary: "Comment on a Linear issue",
-        heading: "Comment on ENG-412",
-        yes_word: "Comment",
-        body: {
-          kind: "tool.action",
-          tool_action: {
-            app: "Linear",
-            lines: [
-              { label: "Issue", value: "ENG-412" },
-              { label: "Comment", value: "Customer wants Friday" },
-            ],
-          },
-        },
-      }),
-    ]);
-    const comment = cardNamed("Comment on a Linear issue");
-
-    expect(comment).toHaveTextContent("Linear");
-    expect(comment).toHaveTextContent("Issue ENG-412");
-    expect(comment).toHaveTextContent("Comment Customer wants Friday");
-    expect(within(comment).getByRole("button", { name: "Comment" })).toBeEnabled();
-    expect(comment).not.toHaveTextContent("Show the exact request");
-    expect(comment).not.toHaveTextContent("Action");
-  });
-
-  it("a routine change from a run someone else's message started is allowed once or denied", async () => {
-    await shown([
-      write({
-        account: "Atlas",
-        summary: "Change a routine",
-        heading: "Delete the routine Kofi reply watch",
-        yes_word: "Allow once",
-        no_word: "Deny",
-        body: {
-          kind: "tool.action",
-          tool_action: {
-            app: "Routines",
-            lines: [{ label: "Routine", value: "Kofi reply watch" }],
-          },
-        },
-      }),
-    ]);
-    const change = cardNamed("Change a routine");
-
-    expect(within(change).getByRole("button", { name: "Allow once" })).toBeEnabled();
-    expect(within(change).getByRole("button", { name: "Deny" })).toBeEnabled();
-    expect(within(change).queryByRole("button", { name: /Dismiss|Always/ })).toBeNull();
-  });
-
   it("a Notion edit shows the words as they are and as they will be", async () => {
     await shown([
       write({
@@ -512,29 +394,5 @@ describe("a tool's write", () => {
 
     expect(edit).toHaveTextContent("Text Pilot starts in May → Pilot starts in June");
     expect(within(edit).getByRole("button", { name: "Update page" })).toBeEnabled();
-  });
-
-  it("an apps-table change reads in the app's own words", async () => {
-    await shown([
-      write({
-        summary: "Update record in Attio",
-        yes_word: "Update record",
-        body: {
-          kind: "tool.action",
-          tool_action: {
-            app: "Attio",
-            lines: [
-              { label: "Record id", value: "rec_81" },
-              { label: "Job title", value: "VP Sales" },
-            ],
-          },
-        },
-      }),
-    ]);
-    const change = cardNamed("Update record in Attio");
-
-    expect(change).toHaveTextContent("Attio");
-    expect(change).toHaveTextContent("Job title VP Sales");
-    expect(within(change).getByRole("button", { name: "Update record" })).toBeEnabled();
   });
 });

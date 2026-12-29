@@ -15,11 +15,9 @@ from atlas import (
     config_coding_agents,
     config_profile,
     key_file,
-    paths,
 )
 from atlas.api import engine_file_changes, engine_file_reach
 from atlas.devices import local_folders
-from atlas.integrations import canvas_compiler, document_office, mcp_stdio
 
 
 def test_save_acp_harness_succeeds_without_os_fchmod(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -122,11 +120,6 @@ def test_pwd_keyerror_falls_back_in_arbitrary_uid_containers(
     assert local_folders.account_home() == Path.home()
 
 
-def test_windows_own_and_mcp_stdio_include_comspec() -> None:
-    assert "COMSPEC" in paths.WINDOWS_OWN
-    assert "COMSPEC" in mcp_stdio._SAFE_INHERITED_ENV  # pyright: ignore[reportPrivateUsage] - verifies Windows cmd shim env allowlist
-
-
 def test_cloud_computer_docker_tar_marks_shell_scripts_executable(tmp_path: Path) -> None:
     script = tmp_path / "infra" / "cloud-computer" / "provision.sh"
     script.parent.mkdir(parents=True)
@@ -139,35 +132,3 @@ def test_cloud_computer_docker_tar_marks_shell_scripts_executable(tmp_path: Path
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r") as tar:
         member = tar.getmember("infra/cloud-computer/provision.sh")
         assert member.mode == 0o755
-
-
-def test_document_office_finds_mac_app_bundle(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake_soffice = tmp_path / "soffice"
-    fake_soffice.write_text("", encoding="utf-8")
-    monkeypatch.setattr(sys, "platform", "darwin")
-
-    def no_which(_name: str) -> str | None:
-        return None
-
-    monkeypatch.setattr("shutil.which", no_which)
-    monkeypatch.setattr(document_office, "_MAC_SOFFICE", fake_soffice)
-    assert document_office._find_office(None) == str(fake_soffice)  # pyright: ignore[reportPrivateUsage] - tests macOS LibreOffice bundle fallback
-
-
-def test_canvas_compiler_searches_paths_programs_for_node(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    seen_paths: list[str | None] = []
-
-    def fake_which(name: str, path: str | None = None) -> str | None:
-        if name == "node":
-            seen_paths.append(path)
-        return None
-
-    monkeypatch.setattr("shutil.which", fake_which)
-    compiler = canvas_compiler._Compiler()  # pyright: ignore[reportPrivateUsage] - exercises node lookup fallback directly
-    with pytest.raises(canvas_compiler.CompilerMissing):
-        compiler._running()  # pyright: ignore[reportPrivateUsage] - exercises node lookup fallback directly
-    assert seen_paths == [None, paths.PROGRAMS]

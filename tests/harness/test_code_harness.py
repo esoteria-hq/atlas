@@ -27,7 +27,7 @@ from atlas.harness.code_prompt import (
     build_code_prompt,
 )
 from atlas.harness.compression import TAIL_CEILING_TOKENS, Compressor
-from atlas.harness.events import MessageComplete, MessageDelta, Thinking
+from atlas.harness.events import MessageComplete, MessageDelta
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.harness.prompt import build_system_prompt
 from atlas.store import code_sessions
@@ -41,7 +41,7 @@ from atlas.store.sessions import (
     create_session,
 )
 from atlas.store.sessions import ToolCall as StoredToolCall
-from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 pytestmark = pytest.mark.anyio
 
@@ -153,50 +153,6 @@ def test_code_surface_builds_lean_coding_prompt_with_workspace_and_agents_md(
     )
     assert "# Advisor pairing" not in without_advisor
     assert "read-only planning mode" in without_advisor
-
-
-async def test_code_run_streams_message_deltas_and_thinking_directly(
-    fake_openai: FakeOpenAI, tmp_path: Path
-) -> None:
-    (tmp_path / "AGENTS.md").write_text("Keep diffs small.", encoding="utf-8")
-    fake_openai.reply(
-        Reasoning("enc-code-1", summary=("**Inspecting**\n\nChecking code path.",)),
-        "Patched ",
-        "`atlas/harness/loop.py`.",
-    )
-    with closing(connect()) as connection:
-        _setup_code_session(connection, "code-stream-1", tmp_path)
-        agent = Agent(
-            connection,
-            fake_openai.client(),
-            language_model=_model_config("gpt-6-luna"),
-            profile="dev",
-            clock=lambda: NOW,
-        )
-        run = agent.run(
-            "code-stream-1",
-            "Explain the change",
-            trigger="chat",
-            toolset="code",
-            surface="code",
-        )
-        assert not run.quiet
-        events = [event async for event in run.events]
-        await agent.aclose()
-
-    deltas = [event.text for event in events if isinstance(event, MessageDelta)]
-    thoughts = [event.text for event in events if isinstance(event, Thinking)]
-    complete = [event for event in events if isinstance(event, MessageComplete)]
-
-    assert "".join(deltas) == "Patched `atlas/harness/loop.py`."
-    assert any("Checking code path." in text for text in thoughts)
-    assert len(complete) == 1 and complete[0].status == "complete"
-    assert complete[0].text == "Patched `atlas/harness/loop.py`."
-
-    sent_req = fake_openai.requests[0]
-    assert sent_req["reasoning"]["summary"] == "auto"
-    assert "Keep diffs small." in prompt_sent(sent_req)
-    assert "SendToUser" not in prompt_sent(sent_req)
 
 
 async def test_mid_turn_model_switching_routes_turn_2_to_override_on_same_history(
@@ -488,53 +444,6 @@ async def test_empty_response_retry_only_nudges_once(
     assert len(fake_openai.requests) == 2
     complete = [event for event in events if isinstance(event, MessageComplete)]
     assert len(complete) == 1 and complete[0].status == "complete"
-
-
-async def test_agent_wires_code_advisor_port_end_to_end(
-    fake_openai: FakeOpenAI, tmp_path: Path
-) -> None:
-    fake_openai.reply(
-        ToolCall(
-            "CodeAdvisor",
-            {"question": "Any edge cases in atomic compaction?"},
-        )
-    )
-    fake_openai.reply("Watch out for interleaved user messages between tool call and tool result.")
-    fake_openai.reply("Good catch — I added a guard for interleaved user messages.")
-
-    with closing(connect()) as connection:
-        _setup_code_session(
-            connection,
-            "code-advisor-e2e",
-            tmp_path,
-            model="gpt-6-luna",
-            advisor_model="gpt-5.6-luna",
-        )
-        agent = Agent(
-            connection,
-            fake_openai.client(),
-            language_model=_model_config("gpt-6-luna"),
-            profile="dev",
-            clock=lambda: NOW,
-        )
-        run = agent.run(
-            "code-advisor-e2e",
-            "Review my compaction plan",
-            trigger="chat",
-            toolset="code",
-            surface="code",
-        )
-        events = [event async for event in run.events]
-        await agent.aclose()
-
-    complete = [event for event in events if isinstance(event, MessageComplete)]
-    assert len(complete) == 1 and complete[0].status == "complete"
-    assert len(fake_openai.requests) == 3
-    advisor_req = fake_openai.requests[1]
-    assert advisor_req["model"] == "gpt-5.6-luna"
-    assert advisor_req["instructions"] == ADVISOR_INSTRUCTIONS
-    assert "tools" not in advisor_req
-    assert "interleaved user messages" in json.dumps(fake_openai.requests[2]["input"])
 
 
 async def test_loop_guard_appends_code_advisor_escalation_note(

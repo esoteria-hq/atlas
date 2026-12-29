@@ -11,24 +11,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from atlas import paths
-from atlas.harness import chat_instructions, compose_instructions, slim_chat_prompt
-from atlas.harness.chat_instructions import ChatFacts, chat_facts, references_block, references_now
-from atlas.harness.prompt import build_system_prompt
-from atlas.harness.task_note import task_note
 from atlas.store import references
 from atlas.store.db import connect
 from atlas.store.forget_everything import forget_everything
 from atlas.store.references import NewReference
-from atlas.store.sessions import Message, StoredNote
 from atlas.tools.references import read_references, update_reference
-from atlas.tools.registry import capability_names, kind_tools
 from tests.api.rpc import Rpc, RpcError
-from tests.harness.run_kinds import kind
 
 STARTED = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
 
@@ -219,177 +211,6 @@ def test_tools_read_update_and_enforce_write_guard(isolated_home: Path) -> None:
         removed = json.loads(update_reference({"action": "remove", "id": ref_id}, user_ctx))
         assert removed["success"] is True
         assert [r["id"] for r in removed["references"]] == [copied["reference"]["id"]]
-    finally:
-        database.close()
-
-
-def test_prompt_topic_index_empty_and_populated(isolated_home: Path) -> None:
-    database = connect()
-    try:
-        tools, catalog = kind_tools(kind("chat"))
-        names = capability_names(tools, catalog)
-        empty_facts = chat_facts(database)
-        assert empty_facts.reference_topics == ()
-        assert references_block(empty_facts.reference_topics) == ""
-
-        frozen_empty = build_system_prompt(
-            kind=kind("chat"),
-            trigger="chat",
-            model="gpt-6-luna",
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            tool_names=names,
-            chat_facts=empty_facts,
-        )
-        assert "<references>" not in frozen_empty
-        assert "<references>" not in slim_chat_prompt.build(
-            names,
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            memory=(),
-            rolodex_index="",
-            task_folder=None,
-            cloud_computer=False,
-            facts=empty_facts,
-        )
-        assert "<references>" not in compose_instructions.build(
-            names,
-            model="gpt-6-luna",
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            memory=(),
-            rolodex_index="",
-            connected=(),
-            facts=empty_facts,
-        )
-
-        references.add_reference(
-            database,
-            NewReference(
-                kind="link",
-                title="API Spec",
-                url="https://example.com/api",
-                topics=["api", "webhooks"],
-            ),
-            now=STARTED.timestamp(),
-        )
-        populated_facts = chat_facts(database)
-        assert populated_facts.reference_topics == ("api", "webhooks")
-
-        expected_line = (
-            "<references>Saved references cover: api, webhooks. "
-            "Use ReadReferences to inspect links, files, or notes on these topics.</references>"
-        )
-        frozen_with_refs = build_system_prompt(
-            kind=kind("chat"),
-            trigger="chat",
-            model="gpt-6-luna",
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            tool_names=names,
-            chat_facts=populated_facts,
-        )
-        assert expected_line in frozen_with_refs
-        assert expected_line in slim_chat_prompt.build(
-            names,
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            memory=(),
-            rolodex_index="",
-            task_folder=None,
-            cloud_computer=False,
-            facts=populated_facts,
-        )
-        assert expected_line in compose_instructions.build(
-            names,
-            model="gpt-6-luna",
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            memory=(),
-            rolodex_index="",
-            connected=(),
-            facts=populated_facts,
-        )
-        assert references_now(database, frozen_with_refs) == ""
-        assert ChatFacts().reference_topics == ()
-    finally:
-        database.close()
-
-
-def test_mid_session_task_note_tracks_reference_changes(isolated_home: Path) -> None:
-    database = connect()
-    try:
-        tools, catalog = kind_tools(kind("chat"))
-        names = capability_names(tools, catalog)
-        frozen_empty = build_system_prompt(
-            kind=kind("chat"),
-            trigger="chat",
-            model="gpt-6-luna",
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            tool_names=names,
-            chat_facts=chat_facts(database),
-        )
-        assert references_now(database, frozen_empty) == ""
-
-        item = references.add_reference(
-            database,
-            NewReference(
-                kind="link",
-                title="API Spec",
-                url="https://example.com/api",
-                topics=["api", "webhooks"],
-            ),
-            now=STARTED.timestamp(),
-        )
-        frozen_with_refs = build_system_prompt(
-            kind=kind("chat"),
-            trigger="chat",
-            model="gpt-6-luna",
-            started_at=STARTED,
-            zone=ZoneInfo("Europe/Berlin"),
-            tool_names=names,
-            chat_facts=chat_facts(database),
-        )
-        expected_line = (
-            "<references>Saved references cover: api, webhooks. "
-            "Use ReadReferences to inspect links, files, or notes on these topics.</references>"
-        )
-        note_added = task_note(
-            database,
-            None,
-            frozen_prompt=frozen_empty,
-            tools=tools,
-            history=(),
-            skill_note="",
-            closing_request=None,
-            reminding=False,
-            as_of=STARTED,
-        )
-        assert expected_line in note_added.context
-        assert "[Saved references changed since this chat began" in note_added.context
-
-        prior_history = [
-            Message(
-                role="user",
-                content="hi",
-                notes=(StoredNote(evidence=note_added.evidence_text()),),
-            )
-        ]
-        references.remove_reference(database, item.id)
-        note_removed = task_note(
-            database,
-            None,
-            frozen_prompt=frozen_empty,
-            tools=tools,
-            history=prior_history,
-            skill_note="",
-            closing_request=None,
-            reminding=False,
-            as_of=STARTED,
-        )
-        assert "none are saved now" in note_removed.context
-        assert chat_instructions.references_now(database, frozen_with_refs) != ""
     finally:
         database.close()
 

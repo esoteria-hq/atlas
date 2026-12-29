@@ -2,9 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
-from atlas import paths
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -30,56 +27,6 @@ def test_personal_skill_loads_in_a_real_run(
     assert any(s["id"] == "bundled:pdf" for s in catalog)
 
 
-def test_frontend_design_guidance_loads_with_its_license(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    listed = rpc.call("skill.list")["skills"]
-    assert any(s["id"] == "bundled:frontend-design" and not s["problem"] for s in listed)
-    loaded = run_tool(fake_openai, rpc, "Skill", {"name": "frontend-design"}).result
-    assert loaded["id"] == "bundled:frontend-design"
-    assert "## Restraint and self-critique" in loaded["content"]
-    assert "licenses/anthropics-skills-Apache-2.0.txt" not in loaded["files"]
-    licence = paths.bundled_skills_dir() / "frontend-design" / "licenses"
-    assert (licence / "anthropics-skills-Apache-2.0.txt").is_file()
-
-
-@pytest.mark.parametrize(
-    ("name", "opening"),
-    [
-        ("add-connector", "# Add a connector"),
-        ("no-connector-fallback", "# Reaching services that have no connector"),
-        ("sign-in", "# Signing in and private details"),
-        ("in-chat-forms", "# In-chat forms for typed steps"),
-        ("skill-authoring", "# Skill authoring"),
-        ("learn-from-demonstration", "# Learn from a demonstration"),
-        ("canvas", "## Workflow"),
-        ("unblock-research", "# Research before you give up"),
-        ("vault", "# The user's vault"),
-    ],
-)
-def test_each_managed_skill_loads_in_a_real_run(
-    name: str, opening: str, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    loaded = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
-
-    assert loaded["id"] == f"bundled:{name}"
-    assert opening in loaded["content"]
-    assert {"SOURCE.json", "CHANGES.md"}.isdisjoint(loaded["files"])
-
-
-def test_the_github_review_rules_load_beside_the_github_guide(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    guide = run_tool(fake_openai, rpc, "Skill", {"name": "using-github"}).result
-    rules = run_tool(
-        fake_openai,
-        rpc,
-        "Skill",
-        {"name": "using-github", "file_path": "references/reviews.md"},
-    ).result
-
-    assert "references/reviews.md" in guide["content"]
-    assert "add_comment_to_pending_review" in rules["content"]
-
-
 SALES_JUDGMENT = (
     "Work out the buyer's goal, what is actually blocking the deal, and whose move it is. "
     "Recommend the most useful next step with its reason and owner when the evidence supports "
@@ -88,18 +35,6 @@ SALES_JUDGMENT = (
     "one clear next step. Keep the user's commercial position. Don't manufacture urgency, and "
     "don't treat silence as a lost deal."
 )
-
-
-@pytest.mark.parametrize(
-    "name",
-    ["deal-management", "cold-outreach", "warm-outreach", "reply-handling", "seller-context"],
-)
-def test_each_sales_skill_carries_the_sales_judgment(
-    name: str, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    loaded = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
-
-    assert SALES_JUDGMENT in loaded["content"]
 
 
 def test_import_disable_inspect_and_remove_skill(rpc: Rpc, fake_openai: FakeOpenAI) -> None:

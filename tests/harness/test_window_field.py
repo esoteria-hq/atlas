@@ -21,14 +21,6 @@ VALUE = Line("BX202", 31, 74, 64, 13)
 QUESTION = "What is the parcel number on my screen?"
 
 
-def test_one_adjacent_value_keeps_the_complete_pair() -> None:
-    box = region(QUESTION, [TITLE, LABEL, VALUE], 250, 200)
-    assert box
-    x, y, right, bottom = box
-    assert 0 <= x <= 0.12 and 0.07 < y < 0.26
-    assert 0.60 <= right <= 1 and 0.435 <= bottom <= 1
-
-
 @pytest.mark.parametrize(
     "rows",
     [

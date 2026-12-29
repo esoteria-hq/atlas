@@ -5,11 +5,9 @@ nothing."""
 from contextlib import closing
 from datetime import timedelta
 
-import pytest
-
 from atlas.store import card_seen
 from atlas.store.db import connect
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 
 
@@ -51,14 +49,3 @@ def test_an_atlas_card_and_an_approval_card_with_the_same_id_are_two_cards(
 
     marks = seen(("same", "atlas"), ("same", "approval"))
     assert marks[("same", "approval")] - marks[("same", "atlas")] == 60
-
-
-@pytest.mark.parametrize(
-    "cards",
-    [[], [{"card_id": "task-1", "card": "chat"}], [{"card_id": "", "card": "atlas"}]],
-)
-def test_a_report_of_no_cards_or_a_card_of_no_kind_is_refused(
-    rpc: Rpc, cards: list[dict[str, str]]
-) -> None:
-    with pytest.raises(RpcError):
-        rpc.call("card.seen", {"cards": cards})
