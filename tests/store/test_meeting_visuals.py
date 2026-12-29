@@ -88,17 +88,21 @@ def test_deleting_recording_cascades_meeting_visuals() -> None:
         assert meeting_visuals.count_of(db, rid) == 0
 
 
+# Fixed id: xdist's workers must collect one name.
+_VALID_RECORDING_ID = "00000000-0000-4000-8000-000000000001"
+
+
 @pytest.mark.parametrize(
     ("recording_id", "tag", "media_type"),
     [
         ("../escape", "S1", "image/png"),
         ("not-a-uuid", "S1", "image/png"),
-        (str(uuid.uuid4()), "S0", "image/png"),
-        (str(uuid.uuid4()), "s1", "image/png"),
-        (str(uuid.uuid4()), "../S1", "image/png"),
-        (str(uuid.uuid4()), "S100000", "image/png"),
-        (str(uuid.uuid4()), "S1", "image/gif"),
-        (str(uuid.uuid4()), "S1", "application/octet-stream"),
+        (_VALID_RECORDING_ID, "S0", "image/png"),
+        (_VALID_RECORDING_ID, "s1", "image/png"),
+        (_VALID_RECORDING_ID, "../S1", "image/png"),
+        (_VALID_RECORDING_ID, "S100000", "image/png"),
+        (_VALID_RECORDING_ID, "S1", "image/gif"),
+        (_VALID_RECORDING_ID, "S1", "application/octet-stream"),
     ],
 )
 def test_visual_path_rejects_invalid_inputs(recording_id: str, tag: str, media_type: str) -> None:
