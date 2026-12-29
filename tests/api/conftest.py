@@ -19,6 +19,7 @@ from atlas.api.app import create_app
 from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Clock, utc_now
 from atlas.integrations import plain_pages
+from atlas.integrations import weather as weather_api
 from atlas.integrations.providers import Provider, Providers
 from atlas.skills import catalog, first_scan
 from atlas.voice.meeting_stt import MeetingTranscript
@@ -48,6 +49,10 @@ def no_plain_web(monkeypatch: pytest.MonkeyPatch) -> None:
         plain_pages, "transport", lambda: httpx.MockTransport(lambda _: httpx.Response(503))
     )
     monkeypatch.setattr(plain_pages, "_robots", {})
+    monkeypatch.setattr(
+        weather_api, "transport", lambda: httpx.MockTransport(lambda _: httpx.Response(503))
+    )
+    weather_api.clear_cache()
 
 
 @pytest.fixture(autouse=True)

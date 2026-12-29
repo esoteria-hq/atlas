@@ -58,6 +58,7 @@ class CodexStandbyKey:
     model: str | None
     effort: Effort
     codex_home: str
+    native_web_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,6 +130,7 @@ def maybe_recycle(
         model=handle.key.model,
         effort=handle.key.effort,
         codex_home=handle.key.codex_home,
+        native_web_search=handle.key.native_web_search,
     )
     entry = StandbyCodex(key, handle.server, handle.opened, handle.disabled, handle.folder)
     return run.warm_chats.recycle_codex_standby(entry)
@@ -171,14 +173,20 @@ async def start_codex_process(
     *,
     chosen_model: str | None,
     effort: Effort,
+    web_search: bool = False,
 ) -> CodexProcess:
     """Start `codex app-server`, run `initialize` + `account/read` (+ `config/read` on ChatGPT),
     and return raw handles owned by the caller."""
     folder = codex_subscription.work_folder()
     work = Path(folder.name) / "work"
     work.mkdir(exist_ok=True)
-    models = codex_program.write_models(Path(folder.name), chosen_model, effort, sign_in=sign_in)
+    but: JsonObject | None = {"supports_search_tool": True} if web_search else None
+    models = codex_program.write_models(
+        Path(folder.name), chosen_model, effort, sign_in=sign_in, but=but
+    )
     argv = codex_program.arguments(codex, models, chosen_model, effort, sign_in=sign_in)
+    if web_search:
+        argv = codex_program.with_web_search(argv)
     server: AppServer | None = None
     try:
         server = await codex_app_server.start(argv, codex_program.environment(sign_in), work)
@@ -263,13 +271,17 @@ class CodexStandbyPool:
             return
         chosen_sub = waterfall_store.subscription_for(database, "chatgpt")
         chosen_model = chosen_sub.model if chosen_sub else None
+        from atlas.harness.subscription_turn_common import profile_uses_native_web_search
+
         effort = model_keys.effort(database) or config.language_model().effort.run
+        native_search = profile_uses_native_web_search(database, now=self._clock().timestamp())
         key = CodexStandbyKey(
             codex=codex,
             sign_in=sign_in,
             model=chosen_model,
             effort=effort,
             codex_home=os.environ.get("CODEX_HOME", ""),
+            native_web_search=native_search,
         )
         if key in self._warming or any(
             entry.key == key and self._fresh(entry.parked_at) for entry in self._idle
@@ -283,7 +295,11 @@ class CodexStandbyPool:
             if self._closed or generation != self._generation:
                 return
             started = await start_codex_process(
-                key.codex, key.sign_in, chosen_model=key.model, effort=key.effort
+                key.codex,
+                key.sign_in,
+                chosen_model=key.model,
+                effort=key.effort,
+                web_search=key.native_web_search,
             )
             if (
                 self._closed

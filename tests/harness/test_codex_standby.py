@@ -225,6 +225,7 @@ def test_standby_warm_for_prewarms_on_chatgpt_and_discards_non_chatgpt(
                 model=None,
                 effort=config.language_model().effort.run,
                 codex_home="",
+                native_web_search=True,
             )
             taken = pool.take_codex_standby(key)
             assert taken is not None

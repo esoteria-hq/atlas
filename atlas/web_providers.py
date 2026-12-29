@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from atlas import config, provider_keys
+from atlas.browsing_place import where_atlas_browses
+from atlas.config_profile import capabilities
 
 type ProviderId = Literal["free", "tavily", "perplexity", "exa", "brave", "firecrawl"]
 type SearchChoice = ProviderId | Literal["subscription"]
@@ -126,3 +128,23 @@ def key(provider: WebProvider) -> str | None:
     """The user's key for `provider` (`provider_keys.value`); None for the free one or without
     one."""
     return provider_keys.value(provider.key_name) if provider.key_name else None
+
+
+def uses_subscription_search(*, subscription_available: bool) -> bool:
+    """Whether web search currently routes through the connected Claude/ChatGPT subscription rather
+    than an explicit free browser search, a user-provided key, or the server's Tavily key."""
+    picked = picked_choice()
+    if (
+        picked is not None
+        and picked != SUBSCRIPTION
+        and capabilities().own_web_search_keys
+        and key(PROVIDERS[picked]) is not None
+    ):
+        return False
+    if picked == FREE.id and where_atlas_browses() == "atlas_chrome":
+        return False
+    if picked == SUBSCRIPTION and capabilities().own_web_search_keys and subscription_available:
+        return True
+    if config.secret("TAVILY_API_KEY") is not None:
+        return False
+    return picked != FREE.id and subscription_available

@@ -75,6 +75,7 @@ CORE = frozenset(
         "EditFile",
         "WebSearch",
         "WebFetch",
+        "GetWeather",
         "PublishFile",
         "OpenUrl",
         "ReadPageElements",
@@ -115,6 +116,7 @@ CHAT_ALWAYS_SENT = frozenset(
         "DraftExternalMessage",
         "WebSearch",
         "WebFetch",
+        "GetWeather",
         *NEWS_TOOLS,
     }
 )
