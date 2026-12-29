@@ -160,8 +160,9 @@ line: icon, heading and app, Open in its app once it went, its state pill and th
 still needing a decision remain full cards.
 The waiting count excludes receipts. `api/needs.ts` owns the shared waiting list and count for
 Home, Needs you, the rail and the command palette. Approval cards and work-owned asks appear
-once, grouped Now, Today and Whenever; a chat's cards, questions and waits never do: chat is the
-reactive part, and what it waits on is in the chat and bold in the rail (the user, 2026-11-06), with one item open at a time
+once, grouped Now, Today and Whenever (`Need.stops` marks what Atlas's work waits on, the only
+things any place says Atlas is stopped on; the rest of Now is only urgent); a chat's cards,
+questions and waits never do: chat is the reactive part, and what it waits on is in the chat and bold in the rail (the user, 2026-11-06), with one item open at a time
 (`app/needs/NeedsList.tsx`). The Done today footer counts the day's actions across every Trail
 page of the user's day (`api/today-activity.ts`). See `docs/specs/2026-10-31-needs-you.md`.
 
