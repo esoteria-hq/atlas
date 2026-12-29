@@ -179,6 +179,11 @@ def indexed_pages(index: sqlite3.Connection, kind: str | None = None) -> list[In
     return [_page(row) for row in rows]
 
 
+def page_names(index: sqlite3.Connection, kind: str) -> dict[str, str]:
+    rows = index.execute("SELECT path, name FROM pages WHERE kind = ?", (kind,))
+    return {str(path): str(name) for path, name in rows}
+
+
 def latest_first(index: sqlite3.Connection) -> Iterator[IndexedPage]:
     """Every page, the most recently updated first and then by name, each read as it is reached."""
     paths = index.execute(

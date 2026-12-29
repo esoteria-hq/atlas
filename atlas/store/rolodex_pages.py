@@ -21,6 +21,7 @@ from atlas.store import rolodex_forgotten as forgotten
 from atlas.store import rolodex_page_checks as page_checks
 from atlas.store import rolodex_page_index as page_index
 from atlas.store import rolodex_touch_section as touch_section
+from atlas.store.rolodex_head_files import Stat, read_for_head
 from atlas.store.rolodex_index_lines import index_lines
 from atlas.store.rolodex_lock import one_change_at_a_time
 from atlas.store.rolodex_page_index import IndexedPage
@@ -311,6 +312,14 @@ def listed(kind: str | None = None) -> list[IndexedPage]:
         return []
     with _index() as index:
         return page_index.indexed_pages(index, kind)
+
+
+def names(kind: str) -> dict[str, str]:
+    """Every page of `kind` and its name, by path."""
+    if not _readable():
+        return {}
+    with _index() as index:
+        return page_index.page_names(index, kind)
 
 
 def latest_first() -> Generator[IndexedPage]:
@@ -721,7 +730,7 @@ def _commit_time(folder: Path, commit_id: str) -> str:
 
 
 def _head(folder: Path) -> str | None:
-    seen = _what_git_reads_for_head(folder)
+    seen = read_for_head(folder)
     kept = _HEADS.get(folder)
     if seen is not None and kept is not None and kept[0] == seen:
         return kept[1]
@@ -734,32 +743,7 @@ def _head(folder: Path) -> str | None:
     return head
 
 
-type _Stat = tuple[int, int, int] | None
-_HEADS: dict[Path, tuple[tuple[_Stat, _Stat, _Stat], str | None]] = {}
-
-
-def _what_git_reads_for_head(folder: Path) -> tuple[_Stat, _Stat, _Stat] | None:
-    """The files `git rev-parse HEAD` reads, as they stand; None when HEAD names no branch here.
-
-    Taken before git runs, so a commit landing meanwhile makes the next ask run git again."""
-    dot_git = folder / ".git"
-    try:
-        named_at = _stat(dot_git / "HEAD")
-        named = (dot_git / "HEAD").read_text(encoding="utf-8")
-        if named_at is None or not named.startswith("ref: refs/"):
-            return None
-        branch = _stat(dot_git / named.removeprefix("ref: ").strip())
-        return named_at, branch, _stat(dot_git / "packed-refs")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
-def _stat(file: Path) -> _Stat:
-    try:
-        at = file.stat()
-    except FileNotFoundError:
-        return None
-    return at.st_ino, at.st_mtime_ns, at.st_size
+_HEADS: dict[Path, tuple[tuple[Stat, Stat, Stat], str | None]] = {}
 
 
 def git(folder: Path, *args: str) -> str:
