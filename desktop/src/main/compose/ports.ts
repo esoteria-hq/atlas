@@ -79,7 +79,6 @@ export interface ComposeEngine {
 }
 
 export interface ComposeCapsule extends CapsulePort {
-  dockReply?(): void;
   /** Whether a point on screen (global points) falls on the capsule. */
   contains(x: number, y: number): boolean;
 }

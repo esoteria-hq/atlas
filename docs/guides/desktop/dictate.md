@@ -25,9 +25,9 @@ them on this Mac for the current sign-in, and clears them on sign-out and profil
 
 ## Writing on Mac
 
-Dictate treats even “click Send” as words. A fresh listening pill names the mode beside the
-starting pointer. The sheet docks for a decision. Onboarding, an existing sheet or a pointed
-selection can keep it docked from the start. Talk to Atlas handles requests separately.
+Dictate treats even “click Send” as words. The capsule opens at the foot of the active display
+while listening and stays docked there for decision and review sheets. Talk to Atlas handles
+requests separately.
 
 The helper must report secure input off before either key starts recording. Dictate then asks
 for one opaque field reference while the microphone opens. This asks for no picture and returns
