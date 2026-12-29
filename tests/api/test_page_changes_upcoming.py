@@ -46,12 +46,14 @@ def test_a_routine_saved_names_coming_up(rpc: Rpc) -> None:
 def test_coming_up_named_after_a_meeting_moved_shows_its_brief_at_the_new_time(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock, looks_often: None
 ) -> None:
+    with_calendar(rpc, browser, fake_google)
     rpc.call("brief.configure", {"morning": False, "pre_lead": "30_minutes"})
+    assert until(named_since(rpc, "upcoming"))
     start = clock.now + timedelta(days=1)
     call = Event("buyer-call", "Buyer call", start, start + timedelta(hours=1))
     call.attendees = [("priya@acme.com", "accepted")]
     fake_google.calendar(ADDRESS).add(call)
-    with_calendar(rpc, browser, fake_google)
+    assert until(named_since(rpc, "upcoming"))
     assert briefs_at(rpc) == [(start - timedelta(minutes=30)).timestamp()]
     settled(rpc)
 
