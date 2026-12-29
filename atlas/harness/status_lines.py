@@ -185,6 +185,7 @@ class StatusLineRuntime:
     one_offs: OneOffTasks
     on_status: StatusListener = no_status_listener
     schedule: Schedule = _schedule_on_loop
+    session_transport: Callable[[str], _ReplyTransport] | None = None
 
 
 class StatusLineDirector:
@@ -204,6 +205,7 @@ class StatusLineDirector:
         self._on_status = runtime.on_status
         self._one_offs = runtime.one_offs
         self._schedule = runtime.schedule
+        self._for_session = runtime.session_transport
         self._sessions: dict[str, _SessionState] = {}
         self._root_cache: dict[str, tuple[str, str] | None] = {}
 
@@ -646,10 +648,11 @@ class StatusLineDirector:
             state.quiet_timer = self._schedule(remaining, _fire)
 
     def _request_side_call(self, state: _SessionState, *, urgent: bool = False) -> None:
+        transport = self._for_session(state.session_id) if self._for_session else self._transport
         if (
             state.mode != "chat"
             or state.side_calls_this_turn >= MAX_SIDE_CALLS_PER_TURN
-            or _skips_side_calls(self._connection, self._transport)
+            or _skips_side_calls(self._connection, transport)
         ):
             return
         if state.inflight_call is not None and not state.inflight_call.done():
@@ -672,7 +675,7 @@ class StatusLineDirector:
         gen = state.generation
         prompt_text = build_status_input(state)
         state.inflight_call = self._one_offs.spawn(
-            "status_line", self._run_side_call(state, gen, prompt_text)
+            "status_line", self._run_side_call(state, gen, prompt_text, transport)
         )
 
     def _flush_dirty(self, state: _SessionState, gen: int) -> None:
@@ -684,13 +687,15 @@ class StatusLineDirector:
         ):
             self._request_side_call(state, urgent=False)
 
-    async def _run_side_call(self, state: _SessionState, gen: int, prompt_text: str) -> None:
+    async def _run_side_call(
+        self, state: _SessionState, gen: int, prompt_text: str, transport: _ReplyTransport
+    ) -> None:
         cancelled = False
         try:
             try:
                 async with asyncio.timeout(SIDE_CALL_TIMEOUT_SECONDS):
                     req = status_line_request(prompt_text, self._effort)
-                    reply = await self._transport.reply(req)
+                    reply = await transport.reply(req)
             except (TimeoutError, ModelError, ModelNotSetUp):
                 return
             except Exception:

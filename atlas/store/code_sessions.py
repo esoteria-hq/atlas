@@ -300,3 +300,11 @@ def has_session_allow(
         (session_id, scope, cleaned),
     ).fetchone()
     return row is not None
+
+
+def atlas_model_override(connection: sqlite3.Connection, session_id: str) -> str | None:
+    """The trimmed model override when `session_id` runs Atlas's own Code harness."""
+    session = get(connection, session_id)
+    if session is None or session.harness != DEFAULT_CODE_HARNESS or not session.model_override:
+        return None
+    return session.model_override.strip() or None
