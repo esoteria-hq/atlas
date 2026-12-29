@@ -4,6 +4,7 @@ background command's news, a round still writing its note, the Wake-up of an app
 being read or admitted, a new connection's first review among them) would otherwise take the
 reply meant for the request the test makes next (`FakeOpenAI.settle`)."""
 
+import asyncio
 import sqlite3
 import threading
 import time
@@ -17,7 +18,6 @@ from atlas.api import (
     background_loops,
     command_notices,
     engine_work,
-    source_observers,
     task_recovery,
 )
 from atlas.store import (
@@ -45,6 +45,7 @@ _PASSES_TO_BRING = 2
 class _Engine:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.loops = 0
+        self._starting = 0
         self.ended = 0
         self.now = 0.0
         self.owner: str | None = None
@@ -83,6 +84,8 @@ class _Engine:
                 self.loops += 1
                 if wake is not None:
                     self._wakes.append(wake)
+                    if self.ended < self._want_target:
+                        wake.force_pass()
             try:
                 await run_passes(*args, **kwargs)
             finally:
@@ -129,6 +132,11 @@ class _Engine:
         monkeypatch.setattr(command_notices.CommandFollower, "read", reading)
         monkeypatch.setattr(task_recovery, "_prepare_monitor", preparing)
         self._count_bringing(monkeypatch)
+        self._count_started(monkeypatch)
+
+    @property
+    def active(self) -> bool:
+        return bool(self.loops or self._starting)
 
     def _count_bringing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         passed = background_loops.passed
@@ -141,22 +149,40 @@ class _Engine:
                     self.brought[loop.name] += 1
                     self._changed.notify_all()
 
-        def going(run: Callable[..., Awaitable[None]]) -> Callable[..., Awaitable[None]]:
-            async def counted(*args: object, **options: object) -> None:
-                with self._changed:
-                    self.bringing += 1
-                try:
-                    await run(*args, **options)
-                finally:
-                    with self._changed:
-                        self.bringing -= 1
-                        self._changed.notify_all()
-
-            return counted
-
         monkeypatch.setattr(background_loops, "passed", pass_ended)
-        for name in ("_produce", "_admit"):
-            monkeypatch.setattr(source_observers, name, going(getattr(source_observers, name)))
+
+    def _count_started(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        start_loop = background_loops.BackgroundLoops.start
+
+        def started(
+            loops: background_loops.BackgroundLoops,
+            name: str,
+            run: Callable[[], Awaitable[None]],
+            **options: Any,
+        ) -> asyncio.Task[None]:
+            is_pass = getattr(run, "__func__", None) is engine_work.EngineWork._passes  # pyright: ignore[reportPrivateUsage] - tracks supervised pass loop before first_scan ends
+            is_bringing = name in _BRINGING
+            task = start_loop(loops, name, run, **options)
+            if not (is_pass or is_bringing):
+                return task
+            with self._changed:
+                if is_pass:
+                    self._starting += 1
+                if is_bringing:
+                    self.bringing += 1
+
+            def finished(_: asyncio.Task[None]) -> None:
+                with self._changed:
+                    if is_pass:
+                        self._starting -= 1
+                    if is_bringing:
+                        self.bringing -= 1
+                    self._changed.notify_all()
+
+            task.add_done_callback(finished)
+            return task
+
+        monkeypatch.setattr(background_loops.BackgroundLoops, "start", started)
 
     def bringing_since(self, seen: tuple[int, ...]) -> bool:
         """Whether a change seen when the loops had ended `seen` passes may still be on its way:
@@ -192,7 +218,7 @@ class _Engine:
             for wake in list(self._wakes):
                 wake.force_pass()
             assert self._changed.wait_for(
-                lambda: not self.loops or self.ended >= target, HANG_GUARD
+                lambda: not self.active or self.ended >= target, HANG_GUARD
             ), "the engine made no pass in the hang guard"
             return self.ended >= target
 
@@ -212,7 +238,7 @@ class Settle:
         test holds. Fails after `HANG_GUARD` for a run that never ends, or an engine that can
         make no pass (a test scripting inside a transaction of its own, which stops its writes)."""
         engine = self.engine
-        if not engine.loops or not engine.ended:
+        if not engine.active or not engine.ended:
             return
         if self._database is None:
             self._database = connect()
