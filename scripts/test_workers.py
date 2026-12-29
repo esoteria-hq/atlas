@@ -25,7 +25,7 @@ MOST = 4
 AS_ASKED = re.compile(
     r"-n.*|--(numprocesses|dist|maxprocesses|shard|record-durations|pdb|trace|capture=no"
     r"|collect-only|co|lf|last-failed|sw|stepwise|fixtures|help|version)(=.*)?"
-    r"|-[qvxl]*s|-[kmh].*|(-p)?no:xdist|.*::.*"
+    r"|-[qvxl]*s[qvxl]*|-[kmh].*|(-p)?no:xdist|.*::.*"
 )
 
 
@@ -40,7 +40,10 @@ def seconds(paths: Sequence[str], known: dict[str, float]) -> float:
 
 
 def _under(folder: Path) -> list[str]:
-    inside = folder.resolve().relative_to(ROOT).as_posix()
+    resolved = folder.resolve()
+    if not resolved.is_relative_to(ROOT):
+        return []
+    inside = resolved.relative_to(ROOT).as_posix()
     return [name for name in test_files(ROOT / "tests") if name.startswith(f"{inside}/")]
 
 

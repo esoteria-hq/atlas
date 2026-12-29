@@ -7,7 +7,7 @@
 # Without --all at least one named test path must exist, so a file list the shell dropped or
 # mangled stops here instead of falling through to the whole suite.
 #
-# Files whose recorded times add up run in several processes (scripts/test_workers.py); -n 1 keeps
+# Files whose recorded times add up run in several processes (scripts/test_workers.py); -n 0 keeps
 # them in one, and -n <number> chooses.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,9 +38,13 @@ if ! $all && [ "$paths" -eq 0 ]; then
   exit 2
 fi
 
-workers=$(python3 scripts/test_workers.py ${args[@]+"${args[@]}"})
+worker_args=(${args[@]+"${args[@]}"})
+if $all && [ "$paths" -eq 0 ]; then
+  worker_args=(tests ${worker_args[@]+"${worker_args[@]}"})
+fi
+workers=$(python3 scripts/test_workers.py ${worker_args[@]+"${worker_args[@]}"})
 if [ "$workers" -gt 1 ]; then
-  echo "test.sh: $workers processes (-n 1 for one)" >&2
+  echo "test.sh: $workers processes (-n 0 for one)" >&2
   args+=(-n "$workers")
 fi
 

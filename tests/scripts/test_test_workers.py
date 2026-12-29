@@ -1,6 +1,8 @@
 """`scripts/test.sh` runs files whose recorded times add up in several processes, and leaves a run
 that is short, or that says how it wants to run, in one."""
 
+from pathlib import Path
+
 import pytest
 import test_workers
 from test_workers import MOST, workers
@@ -29,7 +31,18 @@ def test_a_small_machine_gets_fewer_processes() -> None:
 
 @pytest.mark.parametrize(
     "option",
-    ["-n4", "--numprocesses=2", "-s", "-qs", "--pdb", "--shard=1/8", "--record-durations", "--co"],
+    [
+        "-n0",
+        "-n4",
+        "--numprocesses=2",
+        "-s",
+        "-qs",
+        "-sv",
+        "--pdb",
+        "--shard=1/8",
+        "--record-durations",
+        "--co",
+    ],
 )
 def test_a_run_that_says_how_it_runs_stays_as_asked(option: str) -> None:
     assert asked("tests/api/test_slow.py", option) == 1
@@ -38,7 +51,12 @@ def test_a_run_that_says_how_it_runs_stays_as_asked(option: str) -> None:
 def test_a_run_that_picks_tests_stays_in_one_process() -> None:
     assert asked("tests/api/test_slow.py::test_one") == 1
     assert asked("tests/api/test_slow.py", "-k", "one") == 1
+    assert asked("tests/api/test_slow.py", "-n", "0") == 1
     assert asked("tests/api/test_slow.py", "-n", "4") == 1
+
+
+def test_an_outside_folder_option_value_does_not_crash_or_stop_splitting(tmp_path: Path) -> None:
+    assert asked("tests/api/test_slow.py", "--basetemp", str(tmp_path)) == MOST
 
 
 def test_plugins_turned_off_leave_a_run_split_unless_the_plugin_is_what_splits_it() -> None:
