@@ -149,6 +149,7 @@ class _PumpContext:
     pending_followup: str | None = None
     steer_events: list[RunEvent] = field(default_factory=list[RunEvent])
     on_steer: ext_remote.SteerHandler | None = None
+    remote_state: ext_remote.RemoteRunState | None = None
 
     def approval_target(self) -> ext_remote.ApprovalTarget:
         return ext_remote.ApprovalTarget(
@@ -561,6 +562,7 @@ async def _run_remote_attempt(
 ) -> AsyncGenerator[RunEvent]:
     assert req.deps.devices is not None and req.session.device_id is not None
     state = ext_remote.RemoteRunState(reply_text=lambda: ctx.recorder.reply_text)
+    ctx.remote_state = state
 
     async def _on_line(writer: JsonWriter, parser: DriverParser, text: str) -> list[RunEvent]:
         events_out = await _handle_decoded_line(writer, parser, ctx, text)
@@ -572,14 +574,6 @@ async def _run_remote_attempt(
         ctx.steered = ctx.steered or state.steered
         return _final_event(desc, ctx, code)
 
-    async def _on_remote_steer(
-        parser: DriverParser, writer: JsonWriter
-    ) -> tuple[list[RunEvent], bool]:
-        ctx.awaiting_steer_cancel = ctx.awaiting_steer_cancel or state.awaiting_steer_cancel
-        ctx.steered = ctx.steered or state.steered
-        assert ctx.on_steer is not None
-        return await ctx.on_steer(parser, writer)
-
     remote_req = ext_remote.RemoteRunRequest(
         descriptor=descriptor,
         device_id=req.session.device_id,
@@ -589,7 +583,7 @@ async def _run_remote_attempt(
         state=state,
         handle_line=_on_line,
         build_final=_finish,
-        on_steer=_on_remote_steer if ctx.on_steer is not None else None,
+        on_steer=ctx.on_steer,
     )
     async for event in ext_remote.run_remote_program(remote_req):
         yield event
@@ -626,15 +620,12 @@ def _persist_segment(req: _TurnRequest, ctx: _PumpContext, *, interrupted: bool)
 def _make_steer_handler(req: _TurnRequest, ctx: _PumpContext) -> ext_remote.SteerHandler:
     async def _on_steer(parser: DriverParser, writer: JsonWriter) -> tuple[list[RunEvent], bool]:
         if ctx.recorder.has_content:
-            was_cancelled = ctx.awaiting_steer_cancel or bool(ctx.done and ctx.done.cancelled)
-            _persist_segment(req, ctx, interrupted=was_cancelled)
+            rs, done = ctx.remote_state, ctx.done
+            cancelled = ctx.awaiting_steer_cancel or bool(rs and rs.awaiting_steer_cancel)
+            _persist_segment(req, ctx, interrupted=cancelled or bool(done and done.cancelled))
             ctx.recorder = TurnRecorder()
         taken, prompt = await ext_remote.drain_external_corrections(
-            req.connection,
-            req.session.session_id,
-            req.task.id,
-            req.control,
-            now=req.clock(),
+            req.connection, req.session.session_id, req.task.id, req.control, now=req.clock()
         )
         if not taken:
             return [], False
