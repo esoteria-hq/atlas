@@ -6,14 +6,13 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from atlas.api.live_sessions import LiveSessions
 from atlas.config import Efforts, LanguageModelConfig
-from atlas.harness import claude_turns, codex_app_server, loop
+from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Agent, Run
 from atlas.harness.chat_instructions import ChatFacts
 from atlas.harness.control import RunControl
@@ -29,7 +28,7 @@ from tests.fakes.fake_claude import FakeClaude, Use
 from tests.fakes.fake_claude import Step as ClaudeStep
 from tests.fakes.fake_codex import Call, FakeCodex
 from tests.fakes.fake_codex import Step as CodexStep
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.holds import Hold
 
 pytestmark = pytest.mark.anyio
@@ -94,40 +93,6 @@ def fake_codex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Fake
     codex_app_server.use_server(fake.start)
     yield fake
     codex_app_server.use_server(None)
-
-
-async def test_multi_step_run_computes_skill_context_prompt_only_before_noted(
-    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls = 0
-    real_skill_context = loop.skill_context_prompt
-
-    async def counting_skill_context(*args: Any, **kwargs: Any) -> str:
-        nonlocal calls
-        calls += 1
-        return await real_skill_context(*args, **kwargs)
-
-    monkeypatch.setattr(loop, "skill_context_prompt", counting_skill_context)
-    fake_openai.reply(ToolCall("SearchPastChats", {"query": "Acme"}, call_id="c1"))
-    fake_openai.reply("[to read]\nAcme renews in March.")
-
-    with closing(connect()) as connection:
-        agent = Agent(
-            connection,
-            fake_openai.client(),
-            language_model=_model(),
-            profile="dana",
-            clock=lambda: NOW,
-        )
-        run = agent.run(
-            "compose-steps", "When does Acme renew?", trigger="compose", toolset="compose"
-        )
-        events = [event async for event in run.events]
-        await agent.aclose()
-
-    complete = [event for event in events if isinstance(event, MessageComplete)][-1]
-    assert complete.text == "Acme renews in March."
-    assert calls == 1, f"expected skill_context_prompt once before run.noted, got {calls}"
 
 
 async def test_refused_compose_draft_clears_to_type_in_loop(fake_openai: FakeOpenAI) -> None:

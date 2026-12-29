@@ -728,3 +728,46 @@ def test_subscription_with_background_key_routes_titles_over_http(
         asyncio.run(scenario())
     finally:
         claude_turns.use_client(None)
+
+
+def test_codex_process_send_converts_broken_pipe_to_codex_broke(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class BrokenStdin:
+        def write(self, _data: bytes) -> None:
+            pass
+
+        async def drain(self) -> None:
+            raise BrokenPipeError("broken pipe")
+
+        def is_closing(self) -> bool:
+            return True
+
+        def close(self) -> None:
+            pass
+
+    class FakeProcess:
+        stdin = BrokenStdin()
+        stdout = None
+
+        def terminate(self) -> None:
+            pass
+
+        def kill(self) -> None:
+            pass
+
+        async def wait(self) -> int:
+            return 1
+
+    async def fake_spawn(*_args: Any, **_kwargs: Any) -> FakeProcess:
+        return FakeProcess()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
+    codex_app_server.use_server(None)
+
+    async def scenario() -> None:
+        server = await codex_app_server.start(["codex", "app-server"], {}, tmp_path)
+        with pytest.raises(codex_app_server.CodexBroke):
+            await server.send({"jsonrpc": "2.0", "method": "initialized"})
+
+    asyncio.run(scenario())

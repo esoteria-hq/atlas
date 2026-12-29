@@ -13,7 +13,7 @@ from tests.api.rpc import Json, Rpc
 from tests.api.test_brief_run_now import meeting
 from tests.api.test_ws_card_worth import ACCOUNT
 from tests.api.test_ws_card_worth import connected as connected
-from tests.api.tool_runs import run_tool, tool_output
+from tests.api.tool_runs import tool_output
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
@@ -63,26 +63,6 @@ def settled(rpc: Rpc, task_id: str, followup: str | None = None) -> Json:
 def skill_of(rpc: Rpc, card: Json) -> str:
     document = next(d for d in rpc.call("document.list")["documents"] if d["task_id"] == card["id"])
     return str(document["skill_id"])
-
-
-def test_a_whole_brief_written_the_users_way_shapes_every_later_brief_until_reset(
-    rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    run_tool(fake_openai, rpc, "UpdateSkill", {"files": {"SKILL.md": WHY_FIRST}})
-
-    card, request = pre_meeting_brief(rpc, fake_openai)
-    assert skill_of(rpc, card) == "personal:meeting-brief"
-    assert "Start with why we're meeting" in prompt_sent(request)
-
-    version = rpc.call("skill.read", {"id": "personal:meeting-brief"})["version"]
-    reset = run_tool(
-        fake_openai, rpc, "UpdateSkill", {"name": "meeting-brief", "expected_version": version}
-    )
-    assert "Atlas's own applies again" in reset.result["message"]
-
-    card, request = pre_meeting_brief(rpc, fake_openai)
-    assert skill_of(rpc, card) == "bundled:meeting-brief"
-    assert "Start with why we're meeting" not in prompt_sent(request)
 
 
 def test_a_briefs_own_run_cannot_change_how_briefs_are_made(

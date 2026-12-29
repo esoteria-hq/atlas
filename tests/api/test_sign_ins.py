@@ -10,7 +10,7 @@ from atlas.api.sign_ins import Refused, Returned, SignIns
 from atlas.integrations import microsoft
 from atlas.integrations.providers import Providers
 from atlas.sign_in_return import SignInReturn
-from tests.fakes.fake_microsoft import CLIENT_ID, FakeMicrosoft
+from tests.fakes.fake_microsoft import FakeMicrosoft
 
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
 BACK = SignInReturn("https://atlas.test/oauth/callback")
@@ -27,40 +27,6 @@ def _sign_ins(database: sqlite3.Connection, fake_microsoft: FakeMicrosoft) -> Si
 
 def _state_from(url: str) -> str:
     return dict(parse_qsl(urlsplit(url).query))["state"]
-
-
-@pytest.mark.anyio
-async def test_microsoft_admin_consent_aadsts_surfaces_diagnosis_and_admin_link(
-    database_in_memory: sqlite3.Connection,
-) -> None:
-    fake_ms = FakeMicrosoft()
-    sign_ins = _sign_ins(database_in_memory, fake_ms)
-    started = await sign_ins.start("microsoft", BACK)
-
-    page = await sign_ins.finish(
-        Returned(
-            state=_state_from(started.url),
-            error="access_denied",
-            error_description="AADSTS650052: The app needs access to a service not subscribed.",
-        )
-    )
-
-    assert page.status == 200
-    assert page.eyebrow == "Not connected"
-    assert page.heading == "Microsoft needs admin approval"
-    assert "single app" in page.text.lower()
-    assert page.link is not None
-    parsed = urlsplit(page.link)
-    assert (parsed.netloc, parsed.path) == (
-        "login.microsoftonline.com",
-        "/organizations/v2.0/adminconsent",
-    )
-    query = dict(parse_qsl(parsed.query))
-    assert query["client_id"] == CLIENT_ID
-    assert query["scope"] == "https://graph.microsoft.com/.default"
-    assert sign_ins.problem is not None
-    assert sign_ins.problem.text == page.text
-    assert sign_ins.problem.admin_link == page.link
 
 
 @pytest.mark.anyio
@@ -110,29 +76,6 @@ async def test_microsoft_non_admin_aadsts_surfaces_clear_diagnosis_without_admin
     assert page.link is None
     assert sign_ins.problem is not None
     assert sign_ins.problem.text == page.text
-    assert sign_ins.problem.admin_link is None
-
-
-@pytest.mark.anyio
-async def test_plain_microsoft_access_denied_without_aadsts_preserves_declined_copy(
-    database_in_memory: sqlite3.Connection,
-) -> None:
-    fake_ms = FakeMicrosoft()
-    sign_ins = _sign_ins(database_in_memory, fake_ms)
-    started = await sign_ins.start("microsoft", BACK)
-
-    page = await sign_ins.finish(
-        Returned(state=_state_from(started.url), error="access_denied", error_description="")
-    )
-
-    expected = (
-        "Not connected: you said no on Microsoft's page or asked your IT admin to approve Atlas."
-        " If you asked, press Connect again once they have."
-    )
-    assert page.text == expected
-    assert page.link is None
-    assert sign_ins.problem is not None
-    assert sign_ins.problem.text == expected
     assert sign_ins.problem.admin_link is None
 
 

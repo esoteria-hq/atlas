@@ -92,13 +92,21 @@ def is_public(address: str) -> bool:
 def is_local_or_public(address: str) -> bool:
     """Whether the IP address `address` is safe for a self-hosted local or LAN connection:
     allows public, loopback, RFC1918 private, and Tailscale/CGNAT addresses, while always
-    refusing link-local metadata (169.254.0.0/16, fe80::/10), multicast, and unspecified IPs."""
+    refusing link-local metadata (169.254.0.0/16, fe80::/10), multicast, unspecified, and
+    reserved IPs."""
     ip = ipaddress.ip_address(address)
     if isinstance(ip, ipaddress.IPv6Address):
-        carried = ip.ipv4_mapped or ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
+        if ip in _NAT64:
+            return is_local_or_public(str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)))
+        if ip.ipv4_mapped is not None:
+            return is_local_or_public(str(ip.ipv4_mapped))
+        carried = ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
         if carried is not None and not is_local_or_public(str(carried)):
             return False
-    return not (ip.is_link_local or ip.is_multicast or ip.is_unspecified)
+    # Python marks ::1 as reserved alongside loopback, so check loopback before reserved.
+    if ip.is_loopback:
+        return True
+    return not (ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved)
 
 
 def local_or_public_address_refusal(address: str) -> str | None:

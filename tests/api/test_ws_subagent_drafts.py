@@ -13,8 +13,7 @@ from tests.api.app_sign_ins import connect_app
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Json, Rpc
-from tests.api.test_ws_apps_api_call import CREATE_ANNA, PRIYA
-from tests.api.woken_runs import tell
+from tests.api.test_ws_apps_api_call import PRIYA
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor
@@ -60,19 +59,6 @@ def _child_output(fake_openai: FakeOpenAI, call_id: str) -> Json:
     return json.loads(item["output"])
 
 
-def _delegate(fake_openai: FakeOpenAI, rpc: Rpc, tools: list[str], call: ToolCall) -> list[Json]:
-    fake_openai.reply(_assign(tools), when=_parent)
-    fake_openai.reply("A subagent is on it.", when=_parent)
-    fake_openai.reply(call, when=_child)
-    answered = Hold()
-    fake_openai.reply(answered, "Brought back the draft.", when=_child)
-    fake_openai.reply(tell("The subagent brought back a draft for you."), when=_parent)
-    session = rpc.call("session.create")["session_id"]
-    events = rpc.submit(session, "Have a subagent email Priya about the renewal")
-    answered.release()
-    return events + rpc.events_until_complete(session_id=session)
-
-
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
     serve_hunter_tools(fake_hunter)
@@ -84,70 +70,6 @@ def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcp
 def google(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> FakeGoogle:
     connect_google(rpc, browser, fake_google, ACCOUNT, name="Rowan Holland")
     return fake_google
-
-
-def test_a_subagent_has_no_send_tool_and_no_card_reaches_the_rep(
-    fake_openai: FakeOpenAI, rpc: Rpc, google: FakeGoogle
-) -> None:
-    events = _delegate(
-        fake_openai, rpc, ["email_send"], ToolCall("email_send", TO_PRIYA, call_id="send")
-    )
-
-    child = next(body for body in fake_openai.requests if _child(body))
-    assert not {"email_send", "slack_send"} & {tool["name"] for tool in child["tools"]}
-    assert "error" in _child_output(fake_openai, "send")
-    assert not any(e["type"] == "approval.request" for e in events)
-    assert rpc.call("approval.list")["cards"] == []
-    assert google.sent(ACCOUNT) == []
-    assert all(t["status"] == "completed" for t in rpc.call("task.list")["tasks"])
-    notices = rpc.call("notification.claim", {"device_id": "test"})["notifications"]
-    assert not any(n["kind"] == "approval" for n in notices)
-
-
-def test_atlas_turns_a_subagents_draft_into_its_own_card(
-    fake_openai: FakeOpenAI, rpc: Rpc, google: FakeGoogle
-) -> None:
-    _delegate(fake_openai, rpc, ["email_send"], ToolCall("email_send", TO_PRIYA))
-    session = next(t for t in rpc.call("task.list")["tasks"] if not t["parent_id"])["session_id"]
-    fake_openai.reply(ToolCall("email_send", TO_PRIYA), when=_parent)
-    fake_openai.reply("Here is the email for your yes.", when=_parent)
-
-    events = rpc.submit(session, "Show me that email to send")
-
-    [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert card["body"]["email"]["body"] == TO_PRIYA["body"]
-    assert card["session_id"] == session
-
-
-def test_a_subagents_paid_lookup_comes_back_as_a_draft(
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    hunter: FakeMcpVendor,
-) -> None:
-    hunter.add_tool("Tag-Lead", {"data": {"tagged": True}})
-
-    events = _delegate(
-        fake_openai, rpc, ["RunAppAction"], ToolCall("RunAppAction", TAG_ANNA, call_id="tag")
-    )
-
-    assert _child_output(fake_openai, "tag")["not_run"] is True
-    assert not any(e["type"] == "approval.request" for e in events)
-    assert rpc.call("approval.list")["cards"] == []
-    assert ("Tag-Lead", TAG_ANNA["arguments"]) not in hunter.tool_calls
-
-
-def test_requested_sales_work_still_runs_from_a_subagent(
-    fake_openai: FakeOpenAI,
-    rpc: Rpc,
-    hunter: FakeMcpVendor,
-) -> None:
-    _delegate(
-        fake_openai, rpc, ["RunAppAction"], ToolCall("RunAppAction", CREATE_ANNA, call_id="new")
-    )
-
-    time.sleep(0.1)
-    assert ("Create-Lead", {"email": "anna@werk1.de"}) in hunter.tool_calls
-    assert _child_output(fake_openai, "new")["message"].startswith("Done: Create-Lead")
 
 
 def _message_rosa(

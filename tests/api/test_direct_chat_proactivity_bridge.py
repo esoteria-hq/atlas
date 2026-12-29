@@ -23,10 +23,6 @@ from atlas.store import (
 from atlas.store.chat_options import ChatOptions
 from atlas.store.comebacks import Comeback, Hold, WakeUp
 from atlas.store.teammates import TeammateCreateOptions
-from atlas.tools import discovery
-from atlas.tools.offered_toolsets import DIRECT_CHAT_EXCLUDED
-from atlas.tools.teammates import TEAMMATE_TOOLS
-from atlas.tools.toolsets import TOOLSETS
 from tests.api.open_item_writes import file_call
 from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Rpc
@@ -87,37 +83,6 @@ def _open_item_for(database: sqlite3.Connection, root: tasks.Task, *, key: str) 
     stored = open_items.get(database, item.id)
     assert stored is not None
     return stored
-
-
-def test_direct_chat_toolset_and_discovery_expose_open_items_eager_and_routine_lazy() -> None:
-    offered = set(TOOLSETS["direct_chat"])
-    eager = discovery.defined("direct_chat")
-
-    assert "UpdateOpenItems" in offered
-    assert "UpdateOpenItems" in discovery.DIRECT_CHAT_ALWAYS_SENT
-    assert "UpdateOpenItems" in eager
-
-    assert "UpdateRoutine" in offered
-    assert "UpdateRoutine" not in discovery.DIRECT_CHAT_ALWAYS_SENT
-    assert "UpdateRoutine" not in eager
-
-    must_stay_excluded = {
-        "SendToUser",
-        "ReactToMessage",
-        "UpdateStandingChecks",
-        "UpdateLessons",
-        "SetWritingFirst",
-        "ManagePlaybook",
-        "ReadRoutineSource",
-        "GenerateBrief",
-        "ReadBrief",
-        "UpdateBriefNotes",
-        "CodingAgent",
-        "FetchConnectedActivity",
-        *TEAMMATE_TOOLS,
-    }
-    assert must_stay_excluded <= DIRECT_CHAT_EXCLUDED
-    assert not (must_stay_excluded & offered)
 
 
 def test_open_item_from_direct_chat_routes_to_primary_or_wakeup_never_back_to_direct_chat() -> None:

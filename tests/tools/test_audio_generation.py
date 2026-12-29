@@ -218,6 +218,62 @@ def test_elevenlabs_generates_mp3_and_wraps_pcm_as_wav(monkeypatch: pytest.Monke
     assert seen_paths[1] == ("/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM", "pcm_24000")
 
 
+@pytest.mark.parametrize(
+    "bad_voice",
+    [
+        "../user",
+        "foo/bar",
+        "abc?output_format=x",
+        "abc#frag",
+        r"abc\def",
+        "abc def",
+    ],
+)
+def test_elevenlabs_rejects_malicious_voice_id_before_http(
+    monkeypatch: pytest.MonkeyPatch, bad_voice: str
+) -> None:
+    _isolate_audio_env(monkeypatch, ELEVENLABS_API_KEY="el-secret-key-5555")
+    requests_made: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests_made.append(str(request.url))
+        return httpx2.Response(200, content=FAKE_MP3, headers={"content-type": "audio/mpeg"})
+
+    monkeypatch.setattr(audio_gen_providers, "http_client", _mock_client(handler))
+
+    with closing(connect()) as database:
+        context, _session_id = _make_context(database)
+        result = _run_generate_audio(
+            context,
+            {"script": "Hello.", "voice": bad_voice, "format": "mp3"},
+        )
+
+    assert "error" in result
+    assert requests_made == []
+
+
+def test_elevenlabs_accepts_valid_custom_voice_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    _isolate_audio_env(monkeypatch, ELEVENLABS_API_KEY="el-secret-key-5555")
+    seen_paths: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen_paths.append(request.url.path)
+        return httpx2.Response(200, content=FAKE_MP3, headers={"content-type": "audio/mpeg"})
+
+    monkeypatch.setattr(audio_gen_providers, "http_client", _mock_client(handler))
+
+    with closing(connect()) as database:
+        context, _session_id = _make_context(database)
+        result = _run_generate_audio(
+            context,
+            {"script": "Custom voice.", "voice": "21m00Tcm4TlvDq8ikWAM", "format": "mp3"},
+        )
+
+    assert "error" not in result
+    assert result["provider"] == "ElevenLabs"
+    assert seen_paths == ["/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM"]
+
+
 def test_local_kokoro_is_preferred_when_installed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

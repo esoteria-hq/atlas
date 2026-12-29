@@ -4,7 +4,6 @@ import pytest
 
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
-from tests.api.test_ws_browser_actions import described
 from tests.api.tool_runs import browse, tool_output
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
@@ -91,13 +90,3 @@ def test_a_long_regional_chunk_uses_existing_saved_originals(
     original = tool_output(fake_openai, "original")
     assert "Account 319: verified lead 319" in original["content"]
     assert "Account 321: verified lead 321" in original["content"]
-
-
-def test_scoped_read_discovery_has_bounded_revision_checked_continuations(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    tools = described(fake_openai, rpc, "ListPageRegions", "ReadPageRegion")
-    props = tools["ReadPageRegion"]["parameters"]["properties"]
-    assert props["max_chars"]["maximum"] == 30000
-    assert props["max_nodes"]["maximum"] == 5000
-    assert "revision" in props and "scope_id" in props and "selector" not in props

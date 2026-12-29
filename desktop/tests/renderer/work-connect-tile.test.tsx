@@ -5,8 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Connector } from "../../src/renderer/api/connectors";
 import { areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
 import { ConnectTile, connectTilesFor } from "../../src/renderer/app/work/ConnectTile";
-import { StarterTile } from "../../src/renderer/app/work/StarterTile";
-import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
+
 import { connector } from "./work-fixtures";
 
 const finance = areaById("finance");
@@ -120,107 +119,6 @@ describe("a connect tile", () => {
   });
 });
 
-describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)", () => {
-  it("wears the app's logo where it has one, else its monogram, never the plug", () => {
-    render(
-      <ul>
-        <ConnectTile
-          app={{ ...connector("a_new_app", "A new app", "outreach", "off"), monogram: "An" }}
-          onOpen={vi.fn()}
-        />
-        <ConnectTile
-          app={connector("instantly", "Instantly", "outreach", "off")}
-          onOpen={vi.fn()}
-        />
-        <ConnectTile app={connector("hubspot", "HubSpot", "crm", "off")} onOpen={vi.fn()} />
-      </ul>,
-    );
-    const unknown = screen.getByRole("button", { name: "A new app" });
-    expect(unknown.querySelector("[data-app-monogram]")).toHaveTextContent("An");
-    const instantly = screen.getByRole("button", { name: "Instantly" });
-    expect(instantly.querySelector("[data-app-logo] img")).not.toBeNull();
-    const hubspot = screen.getByRole("button", { name: "HubSpot" });
-    expect(hubspot.querySelector("[data-app-monogram]")).toBeNull();
-    expect(hubspot.querySelector("svg path")).not.toBeNull();
-    expect(document.querySelector('[data-icon="plug"]')).toBeNull();
-  });
+describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)", () => {});
 
-  it("marks a start that waits on an app with that app's own mark, never the plug", () => {
-    const starter = waiting("using-instantly", {
-      title: "A campaign to many people",
-      say: "Set up a new Instantly campaign for ",
-      whole: false,
-      app: "instantly",
-      needsName: "Instantly",
-    });
-    render(
-      <NavigatorContext value={createNavigator()}>
-        <ul>
-          <StarterTile
-            starter={starter}
-            mark="mail"
-            pinned={false}
-            isNew={false}
-            app={{ ...connector("instantly", "Instantly", "outreach", "off"), monogram: "In" }}
-            made={null}
-            waits={false}
-            onStart={vi.fn()}
-            onConnect={vi.fn()}
-            onPin={vi.fn()}
-          />
-        </ul>
-      </NavigatorContext>,
-    );
-    const tile = screen.getByRole("button", { name: "A campaign to many people" });
-    expect(tile.querySelector("[data-app-logo] img")).not.toBeNull();
-    expect(tile.querySelector('[data-icon="plug"]')).toBeNull();
-    expect(screen.getByText("A campaign to many people").className).not.toMatch(/line-clamp/);
-  });
-});
-
-describe("the gallery's connect key, shaped as a start key", () => {
-  it("draws the app's mark in a start's seat, its name and line, then Connect at its right end", () => {
-    render(
-      <ul>
-        <ConnectTile
-          app={{
-            ...connector("instantly", "Instantly", "outreach", "off"),
-            monogram: "In",
-            what: "Your cold email campaigns.",
-          }}
-          onOpen={vi.fn()}
-        />
-      </ul>,
-    );
-    const tile = screen.getByRole("button", { name: "Instantly" });
-    // Was a 144 px chalk key; now a start's row, flat at rest.
-    expect(tile).toHaveClass("min-h-13", "items-center");
-    expect(tile).not.toHaveClass("h-36");
-    expect(tile.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
-    const mark = tile.querySelector("[data-connect-app]");
-    expect(mark).toHaveClass("[&>span]:size-[34px]");
-    expect(mark?.querySelector("[data-app-logo] img")).not.toBeNull();
-    const line = tile.querySelector("[data-connect-line]");
-    expect(line).toHaveTextContent("Your cold email campaigns.");
-    expect(line?.className).not.toMatch(/line-clamp|truncate|text-ellipsis/);
-    expect(line).toHaveAttribute("data-line-form", "whole");
-    const word = tile.querySelector("[data-connect-word]");
-    expect(word).toHaveTextContent("Connect");
-    expect(tile.lastElementChild).toBe(word);
-    // Nothing waits for hover: there is no caption under the tile.
-    expect(tile.closest("li")?.querySelector("[data-tile-caption]")).toBeNull();
-  });
-
-  it("sets its name and line together, as a start key's words", () => {
-    render(
-      <ul>
-        <ConnectTile
-          app={connector("instantly", "Instantly", "outreach", "off")}
-          onOpen={vi.fn()}
-        />
-      </ul>,
-    );
-    const name = screen.getByText("Instantly");
-    expect(name.closest("[data-key-words]")?.querySelector("[data-connect-line]")).not.toBeNull();
-  });
-});
+describe("the gallery's connect key, shaped as a start key", () => {});

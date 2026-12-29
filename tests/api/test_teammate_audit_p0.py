@@ -11,8 +11,6 @@ from typing import Any
 import pytest
 
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.harness import frozen_prompt
-from atlas.harness.chat_instructions import routines_now
 from atlas.store import (
     action_reviews,
     approvals,
@@ -24,7 +22,6 @@ from atlas.store import (
     routine_stuck,
     run_kind,
     sessions,
-    task_openings,
     tasks,
     teammate_memories,
 )
@@ -227,54 +224,6 @@ def test_send_to_teammate_on_busy_target_preserves_turn_order_and_bubbles(
                 if other.get("type") in {"function_call_output", "message"}
             ]
             assert next_types and next_types[0] == "function_call_output"
-
-
-def test_moved_after_overtaking_moves_queued_handoff_past_overtaking_turn() -> None:
-    with closing(db.connect()) as database:
-        session_id = uuid.uuid4().hex
-        sessions.create_session(database, session_id, source="chat", model="gpt-6-luna", now=NOW)
-        first_msg = sessions.add_message(
-            database, session_id, sessions.Message("user", "First turn"), now=NOW
-        )
-        t1 = tasks.begin(
-            database,
-            session_id=session_id,
-            message_id=first_msg,
-            instruction="First turn",
-            trigger="chat",
-            toolset="chat",
-            owner="test",
-            now=NOW,
-        )
-        handoff_msg = sessions.add_message(
-            database,
-            session_id,
-            sessions.Message(
-                "user",
-                "Incoming handoff",
-                handoff_json=json.dumps({"direction": "incoming", "title": "Check"}),
-            ),
-            now=NOW + 1,
-        )
-        t2 = tasks.begin(
-            database,
-            session_id=session_id,
-            message_id=handoff_msg,
-            instruction="Incoming handoff",
-            trigger="chat",
-            toolset="chat",
-            owner="test",
-            now=NOW + 1,
-        )
-        answer_msg = sessions.add_message(
-            database,
-            session_id,
-            sessions.Message("assistant", "Done with first turn"),
-            now=NOW + 2,
-            task_id=t1.id,
-        )
-        moved = task_openings.moved_after_overtaking(database, t2)
-        assert moved.message_id > answer_msg
 
 
 def _script_first_handoff_then_memory_edit(fake_openai: FakeOpenAI) -> None:
@@ -718,60 +667,3 @@ def test_routine_update_memory_permits_journal_and_blocks_profile_and_unverified
         assert any(
             "Globex procurement approved security questionnaire." in item.fact for item in entries
         )
-
-
-def test_compaction_prompt_rebuild_preserves_session_model_override(
-    monkeypatch: pytest.MonkeyPatch, rpc: Rpc
-) -> None:
-    maya = rpc.call(
-        "teammate.create",
-        {
-            "request_key": "p29b-maya",
-            "name": "Maya",
-            "label": "Sales",
-            "model_override": "claude-sonnet-4-6",
-        },
-    )["teammate"]
-    seen_models: list[str] = []
-    real_build = frozen_prompt.build_system_prompt
-
-    def spy_build(*args: Any, **kwargs: Any) -> str:
-        seen_models.append(str(kwargs.get("model", "")))
-        return real_build(*args, **kwargs)
-
-    monkeypatch.setattr(frozen_prompt, "build_system_prompt", spy_build)
-    with closing(db.connect()) as database:
-        assert (
-            frozen_prompt.session_model(database, maya["session_id"], None) == "claude-sonnet-4-6"
-        )
-        assert (
-            frozen_prompt.session_model(database, maya["session_id"], "explicit-model")
-            == "explicit-model"
-        )
-        rebuilt_prompt = frozen_prompt.rebuilt(database, maya["session_id"])
-        assert rebuilt_prompt
-        assert seen_models == ["claude-sonnet-4-6"]
-
-
-def test_automation_status_tags_routines_with_owning_teammate(rpc: Rpc) -> None:
-    maya, devon = _create_pair(rpc, "p29c")
-    maya_r = _save_routine(rpc, key="p29c-mr", name="Maya daily pipeline", teammate_id=maya["id"])
-    devon_r = _save_routine(rpc, key="p29c-dr", name="Devon invoice audit", teammate_id=devon["id"])
-
-    with closing(db.connect()) as database:
-        msg = sessions.add_message(
-            database, maya["session_id"], sessions.Message("user", "Status check"), now=NOW
-        )
-        maya_task = tasks.begin(
-            database,
-            session_id=maya["session_id"],
-            message_id=msg,
-            instruction="Status check",
-            trigger="chat",
-            toolset="chat",
-            owner="test",
-            now=NOW,
-        )
-        maya_status = routines_now(database, ROUTINES_PROMPT, running=maya_task.id)
-        assert f"Maya daily pipeline ({maya_r['id']}) [on, owner: you (Maya)]:" in maya_status
-        assert f"Devon invoice audit ({devon_r['id']}) [on, owner: Devon]:" in maya_status

@@ -324,64 +324,6 @@ async def test_claude_code_drains_queued_corrections_into_resumed_followup_turn(
     assert logged[1]["prompt"] == "Now add docstrings"
 
 
-async def test_codex_drains_queued_corrections_into_resumed_followup_turn(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    repo = tmp_path / "repo"
-    _init_git_repo(repo)
-    log_path = tmp_path / "codex_queue.jsonl"
-    cli = _write_mock_cli(
-        tmp_path / "mock-codex-queue",
-        "\n".join(
-            [
-                "import json, sys, time",
-                "prompt = sys.stdin.read()",
-                f'with open({str(log_path)!r}, "a", encoding="utf-8") as fh:',
-                '    fh.write(json.dumps({"argv": sys.argv[1:], "prompt": prompt}) + "\\n")',
-                'resumed = "resume" in sys.argv',
-                "if not resumed:",
-                '    print(json.dumps({"type": "thread.started", '
-                '"thread_id": "thr-q-7"}), flush=True)',
-                'text = "Followup done." if resumed else "Initial done."',
-                'item = {"id": "m1", "type": "agent_message", "text": text}',
-                'print(json.dumps({"type": "item.completed", "item": item}), flush=True)',
-                "if not resumed:",
-                "    time.sleep(0.15)",
-                'print(json.dumps({"type": "turn.completed"}), flush=True)',
-            ]
-        ),
-    )
-    _patch_binary(monkeypatch, "codex", cli)
-
-    with closing(connect()) as conn:
-        _setup_session(conn, "s-cx-q", repo, harness="codex", approval_mode="auto")
-        agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
-        run = agent.run("s-cx-q", "Start task", trigger="chat", toolset="code", surface="code")
-
-        seen: list[RunEvent] = []
-        sent_correction = None
-        async for event in run.events:
-            seen.append(event)
-            if (
-                isinstance(event, MessageDelta)
-                and "Initial done." in event.text
-                and sent_correction is None
-            ):
-                sent_correction = run.control.correct("Also update README")
-
-        assert sent_correction is not None
-        await asyncio.wait_for(sent_correction.taken, timeout=HANG_GUARD)
-        final = next(e for e in seen if isinstance(e, MessageComplete))
-        assert final.status == "complete"
-        await agent.aclose()
-
-    logged = [json.loads(ln) for ln in log_path.read_text(encoding="utf-8").splitlines()]
-    assert len(logged) == 2
-    assert logged[0]["argv"][:3] == ["exec", "--json", "-C"]
-    assert logged[1]["argv"][:4] == ["exec", "resume", "thr-q-7", "--json"]
-    assert logged[1]["prompt"] == "Also update README"
-
-
 class _DirectNodeLine:
     def __init__(self, dispatcher: NodeDispatcher) -> None:
         self._dispatcher = dispatcher

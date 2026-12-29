@@ -225,6 +225,7 @@ class Broker:
             if token and self._fleet is not None:
                 await self._fleet.cancel_creation(profile, token)
                 self._records.remove(profile)
+                self._clear_profile_state(profile)
             return {"deleted": False}
         if self._fleet is None:
             return _not_set_up()
@@ -240,7 +241,14 @@ class Broker:
                 }
         await self._fleet.delete(record.machine_id)
         self._records.remove(profile)
+        self._clear_profile_state(profile)
         return {"deleted": True}
+
+    def _clear_profile_state(self, profile: str) -> None:
+        self._silences.pop(profile, None)
+        self._ceiling_since.pop(profile, None)
+        self._snapshot_refused.pop(profile, None)
+        self._decisions.pop(profile, None)
 
     async def _sleep(self, profile: str) -> Json:
         """A Locked profile's machine stopped now, its disks kept

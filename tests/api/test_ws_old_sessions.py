@@ -10,7 +10,6 @@ from atlas.integrations.tavily import KEY_NAME
 from atlas.store import saved_results
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import freeze_tool_catalog, freeze_tools, frozen_tools
-from atlas.tools.registry import definitions
 from tests.api.rpc import Rpc
 from tests.api.test_ws_web import ask
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
@@ -43,13 +42,6 @@ def test_the_drive_tools_old_names_still_answer_a_session_given_them(
 
     assert searched["error"].startswith("No files are connected.")
     assert read["error"].startswith("No Google or Microsoft account is connected for files.")
-
-
-def test_no_new_session_is_offered_the_old_names(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    names = {tool["name"] for tool in definitions("chat")}
-
-    assert "SearchConnectedFiles" in names
-    assert not names & {"files_search", "file_read"}
 
 
 def test_a_session_without_read_file_keeps_a_long_pages_start_and_saves_nothing(

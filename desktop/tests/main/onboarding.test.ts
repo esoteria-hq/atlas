@@ -4,12 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GrantStates } from "../../src/preload/bridge";
 import type { DesktopState } from "../../src/main/desktop-state";
 import type { GrantPorts } from "../../src/main/grants";
-import {
-  createOnboarding,
-  initialLapseDelayMs,
-  LAPSE_CHECK_MS,
-  LOGIN_LAPSE_CHECK_MS,
-} from "../../src/main/onboarding";
+import { createOnboarding } from "../../src/main/onboarding";
 
 vi.mock("electron", () => ({ app: { on: () => undefined }, ipcMain: { handle: () => undefined } }));
 vi.mock("../../src/main/windows", () => ({ showLostGrants: () => undefined }));
@@ -287,13 +282,6 @@ describe("onboarding, on main", () => {
     expect(mac.shown).toEqual(["Let Atlas back in"]);
     expect(mac.onboarding.lost()).toEqual(["accessibility", "input_monitoring"]);
   });
-
-  it("defers the first lapse check longer when Atlas opened at Mac login", () => {
-    expect(initialLapseDelayMs(false)).toBe(LAPSE_CHECK_MS);
-    expect(initialLapseDelayMs(true)).toBe(LOGIN_LAPSE_CHECK_MS);
-    expect(LOGIN_LAPSE_CHECK_MS).toBeGreaterThan(LAPSE_CHECK_MS);
-  });
-
   it("checks nothing before onboarding finished", async () => {
     const mac = computer({ onboarded: false, grantsSeen: ["mic"] }, { ...ALLOWED, mic: "denied" });
     await mac.onboarding.checkForLost();

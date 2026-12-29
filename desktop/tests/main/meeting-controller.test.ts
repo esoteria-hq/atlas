@@ -1,6 +1,10 @@
 // A calendar reminder or detected call offers recording; only the user's positive choice captures.
 import { describe, expect, it, vi } from "vitest";
-import { MeetingController, type MeetingPorts } from "../../src/main/meetings/controller";
+import {
+  MeetingController,
+  type MeetingPorts,
+  type MeetingTake,
+} from "../../src/main/meetings/controller";
 import { RecorderStopUnconfirmed } from "../../src/main/meetings/stop-recorder";
 import type { CaptureWarning } from "../../src/main/meetings/capture";
 import type { Meeting } from "../../src/contract/generated";
@@ -562,5 +566,110 @@ describe("what a check-in shows the rep", () => {
     expect(ports.rest).toHaveBeenLastCalledWith(
       expect.objectContaining({ stopsAt: started + 2 * 60 * 60_000 + 5 * 60_000 + 60_000 }),
     );
+  });
+});
+
+describe("stale start and open races", () => {
+  it("ignores a superseded start resolving mic true without clobbering the newer start or its beginning promise", async () => {
+    const { controller, ports } = rig();
+    let resolveMic1: ((ok: boolean) => void) | undefined;
+    let micCalls = 0;
+    ports.microphone = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          micCalls += 1;
+          if (micCalls === 1) resolveMic1 = resolve;
+          else resolve(true);
+        }),
+    );
+
+    let resolveCap2: ((take: MeetingTake) => void) | undefined;
+    const stopTake2 = vi.fn(async (): Promise<"saved"> => "saved");
+    ports.capture = vi.fn(
+      () =>
+        new Promise<MeetingTake>((resolve) => {
+          resolveCap2 = resolve;
+        }),
+    );
+
+    const start1 = controller.start(null);
+    await controller.stop();
+    const start2 = controller.start(null);
+    await vi.waitFor(() => expect(ports.capture).toHaveBeenCalledTimes(1));
+
+    resolveMic1?.(true);
+    await start1;
+    expect(controller.state.state).toBe("starting");
+
+    const stopping = controller.stop();
+    resolveCap2?.({ stop: stopTake2, ended: new Promise<void>(() => undefined) });
+    await start2;
+    await stopping;
+
+    expect(ports.capture).toHaveBeenCalledTimes(1);
+    expect(stopTake2).toHaveBeenCalledTimes(1);
+    expect(controller.state.state).toBe("idle");
+  });
+
+  it("ignores a superseded start whose mic prompt resolves false or rejects without disturbing the active recording", async () => {
+    for (const outcome of ["false", "reject"] as const) {
+      const { controller, ports } = rig();
+      let resolveMic1: ((ok: boolean) => void) | undefined;
+      let rejectMic1: ((error: Error) => void) | undefined;
+      let micCalls = 0;
+      ports.microphone = vi.fn(
+        () =>
+          new Promise<boolean>((resolve, reject) => {
+            micCalls += 1;
+            if (micCalls === 1) {
+              resolveMic1 = resolve;
+              rejectMic1 = reject;
+            } else {
+              resolve(true);
+            }
+          }),
+      );
+
+      const start1 = controller.start(null);
+      await controller.stop();
+      await controller.start(null);
+      expect(controller.state.state).toBe("recording");
+
+      if (outcome === "false") resolveMic1?.(false);
+      else rejectMic1?.(new Error("mic dialog failed"));
+      await expect(start1).resolves.toBeUndefined();
+
+      expect(controller.state.state).toBe("recording");
+      expect(controller.state.problem).toBeNull();
+      expect(controller.state.needs_mic).toBe(false);
+      expect(ports.micSettings).not.toHaveBeenCalled();
+      expect(ports.cue).not.toHaveBeenCalledWith("error");
+      const shownNotices = vi
+        .mocked(ports.show)
+        .mock.calls.flatMap(([view]) => (view.kind === "notice" ? [view.text] : []));
+      expect(shownNotices).toEqual([RECORDING]);
+    }
+  });
+
+  it("does not overwrite an active recording when a stale answer() open() rejects", async () => {
+    const { controller, ports } = rig();
+    let rejectOpen: ((error: Error) => void) | undefined;
+    ports.open = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectOpen = reject;
+        }),
+    );
+
+    controller.tick([call], null);
+    const answering = controller.answer(true);
+    await controller.start(null);
+    expect(controller.state.state).toBe("recording");
+
+    rejectOpen?.(new Error("browser failed"));
+    await answering;
+
+    expect(controller.state.state).toBe("recording");
+    expect(controller.state.problem).toBeNull();
   });
 });

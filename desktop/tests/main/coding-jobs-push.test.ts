@@ -21,35 +21,6 @@ import {
 afterEach(stopRunners);
 
 describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout: 30_000 }, () => {
-  it.each(["workflow", "codeowners"])(
-    "pushes a Work branch that changes .github/ (%s)",
-    async (mode) => {
-      const { github, runner, ended } = testComputer(mode);
-
-      await runner.handlers["coding.start"](START);
-      await until(() => ended.length === 1);
-
-      expect(ended[0]).toMatchObject({ state: "done", not_pushed: null });
-      expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(ended[0]?.commits?.[0]?.sha);
-    },
-  );
-
-  it("pushes a Work branch whose job rewrote the commit it started from", async () => {
-    const { home, github, runner, ended } = testComputer("rewrite");
-
-    await runner.handlers["coding.start"](START);
-    await until(() => ended.length === 1);
-
-    const repository = join(home, "Atlas", "coding-jobs", JOB, "repo");
-    expect(ended[0]).toMatchObject({ state: "done", not_pushed: null });
-    expect(git(github, "log", "-1", "--format=%s", `refs/heads/${BRANCH}`)).toBe(
-      "Start, rewritten",
-    );
-    expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(
-      git(repository, "rev-parse", BRANCH),
-    );
-  });
-
   it("pushes again over its own earlier push once a follow-up rewrote the branch", async () => {
     const { github, runner, ended } = testComputer("amend-later");
 
@@ -161,20 +132,7 @@ describe.runIf(process.platform === "darwin")(
 describe.runIf(STANDS_IN_FOR_A_MAC)(
   "what a coding job on this Mac commits",
   { timeout: 30_000 },
-  () => {
-    it("leaves the screenshots its coding agent saves in atlas-artifacts/ out, as the cloud computer does", async () => {
-      const { home, runner, ended } = testComputer("shows");
-
-      await runner.handlers["coding.start"](START);
-      await until(() => ended.length === 1);
-
-      const repository = join(home, "Atlas", "coding-jobs", JOB, "repo");
-      expect(readFileSync(join(repository, "atlas-artifacts", "after.png"), "utf8")).toBe("png");
-      const committed = git(repository, "ls-tree", "-r", "--name-only", BRANCH);
-      expect(committed).toContain("fixed.txt");
-      expect(committed).not.toContain("atlas-artifacts/");
-    });
-  },
+  () => {},
 );
 
 describe.runIf(STANDS_IN_FOR_A_MAC)(

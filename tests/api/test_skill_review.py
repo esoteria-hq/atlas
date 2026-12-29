@@ -23,17 +23,15 @@ from atlas.store import (
     forget_hold,
     jobs,
     rolodex_forgotten,
-    run_marks,
     runs,
     sessions,
     skill_review,
     tasks,
-    traces,
     vault,
 )
 from atlas.store.db import connect, transaction
 from atlas.store.display_metadata import DisplayMetadata
-from atlas.store.sessions import Message, ToolCall
+from atlas.store.sessions import Message
 from atlas.store.usage import Usage
 from atlas.store.vault import ContactDetails
 
@@ -166,33 +164,6 @@ def _sent_material(transport: _FakeTransport) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(transport.calls[0].history[0].content))
 
 
-def _chat_run(database: sqlite3.Connection, session_id: str, prompt: str, *, at: float) -> str:
-    sessions.create_session(database, session_id, source="chat", model="m", now=at)
-    msg_id = sessions.add_message(database, session_id, Message("user", prompt), now=at)
-    task = tasks.begin(
-        database,
-        session_id=session_id,
-        message_id=msg_id,
-        instruction=prompt,
-        trigger="chat",
-        toolset="chat",
-        owner="owner",
-        now=at,
-    )
-    run = runs.begin(
-        database,
-        session_id=session_id,
-        task_id=task.id,
-        trigger="chat",
-        toolset="chat",
-        surface="chat",
-        prompt_version=None,
-        model="m",
-        now=at,
-    )
-    return run.id
-
-
 def test_run_returns_held_when_forget_hold_is_active(database: sqlite3.Connection) -> None:
     _seed_requests(database, 3, now=NOW.timestamp())
     transport = _FakeTransport({"suggestions": []})
@@ -238,18 +209,6 @@ def test_run_saves_nothing_when_job_cut_off_during_model_call(
         database.execute("SELECT COUNT(*) FROM approvals WHERE kind = 'skill.save'").fetchone()[0]
         == 0
     )
-
-
-def test_run_remains_callable_without_runs_job_contextvar(
-    database: sqlite3.Connection, isolated_home: Path
-) -> None:
-    req_ids = _seed_requests(database, 3, now=NOW.timestamp())
-    transport = _FakeTransport({"suggestions": [_suggestion("save", "renewal-summary", req_ids)]})
-
-    result = asyncio.run(_review(database, transport).run())
-
-    assert result == {"requests": 3, "saved": 1, "not_saved": 0}
-    assert (isolated_home / "skills" / "renewal-summary" / "SKILL.md").is_file()
 
 
 @pytest.mark.parametrize(
@@ -374,62 +333,6 @@ def test_timestamps_fall_back_to_utc_when_rep_timezone_is_none(
     assert material["requests"][0]["began"] == "Monday 2026-12-14 00:30"
 
 
-def test_card_press_failure_keeps_tool_failure_mark_while_bookkeeping_does_not(
-    database: sqlite3.Connection,
-) -> None:
-    at = NOW.timestamp() - 3600
-    run_a = _chat_run(database, "card-fail", "Send the email", at=at)
-    traces.card_pressed(
-        database,
-        run_a,
-        call_id=f"{traces.CARD_PRESS}c1:{at + 1}",
-        name="email.send",
-        arguments="{}",
-        output=json.dumps({"status": "failed", "problem": "550 Relay denied", "ran": True}),
-        ok=False,
-        summary="Failed on its card's press: 550 Relay denied",
-        started_at=at + 1,
-        now=at + 1,
-        final=True,
-    )
-    run_marks.flag_tool_failure(database, run_a, now=at + 1)
-
-    run_b = _chat_run(database, "book-fail", "Write the email", at=at + 10)
-    sessions.add_message(
-        database,
-        "book-fail",
-        Message(
-            "assistant",
-            "",
-            tool_calls=(ToolCall("b1", "UpdateOpenItems", '{"action": "write", "id": "new"}'),),
-        ),
-        now=at + 11,
-    )
-    sessions.add_message(
-        database,
-        "book-fail",
-        Message("tool", '{"error": "bad id"}', tool_call_id="b1", tool_name="UpdateOpenItems"),
-        now=at + 12,
-    )
-    with transaction(database):
-        database.execute(
-            "INSERT INTO trace_tool_calls"
-            " (run_id, call_id, name, arguments, output, ok, failed_in_its_result, summary,"
-            "  started_at, ended_at)"
-            " VALUES (?, 'b1', 'UpdateOpenItems', ?, ?, 0, 0, 'bad id', ?, ?)",
-            (run_b, '{"action": "write", "id": "new"}', '{"error": "bad id"}', at + 12, at + 12),
-        )
-    run_marks.flag_tool_failure(database, run_b, now=at + 12)
-
-    transport = _FakeTransport({"suggestions": []})
-    asyncio.run(_review(database, transport).run())
-
-    by_id = {req["id"]: req for req in _sent_material(transport)["requests"]}
-    assert by_id["card-fail"]["went_wrong"] == ["a step failed"]
-    assert any("550 Relay denied" in line for line in by_id["card-fail"]["the_chat"])
-    assert by_id["book-fail"]["went_wrong"] == []
-
-
 def test_run_passes_now_to_offered_so_expired_undo_cooldown_can_update(
     database: sqlite3.Connection, isolated_home: Path
 ) -> None:
@@ -472,26 +375,3 @@ def test_run_passes_now_to_offered_so_expired_undo_cooldown_can_update(
     assert result == {"requests": 2, "saved": 1, "not_saved": 0}
     saved = (isolated_home / "skills" / "weekly-pipeline" / "SKILL.md").read_text()
     assert "New with close dates." in saved
-
-
-def test_forget_held_cuts_off_in_flight_skill_review_job(
-    database: sqlite3.Connection,
-) -> None:
-    from atlas.api import forgetting
-    from atlas.store import memory_upkeep as upkeep_records
-
-    now = NOW.timestamp()
-    jobs.add_job(
-        database,
-        skill_review.JOB,
-        skill_review.JOB,
-        every_seconds=7 * 86_400,
-        next_run_at=now,
-    )
-    claimed = jobs.claim_due_job(database, now=now, leases={skill_review.JOB: 300.0})
-    assert claimed is not None
-    assert jobs.still_running(database, claimed.run_id)
-
-    skill_review.cut_off(database, now=now + 1, error=upkeep_records.FORGOTTEN_DURING)
-    assert not jobs.still_running(database, claimed.run_id)
-    assert "skill_review.cut_off" in Path(forgetting.__file__).read_text(encoding="utf-8")

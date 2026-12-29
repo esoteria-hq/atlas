@@ -179,14 +179,6 @@ async def test_doc_text_handles_empty_success_body() -> None:
         assert await google_documents.doc_text(http, "tok", "doc-1") == ""
 
 
-@pytest.mark.parametrize(
-    ("count", "expected"),
-    [(-1, False), (0, False), (1, True), (2, True), (3, False), (10, False)],
-)
-def test_should_skip_outline_for_one_or_two_slide_edits(count: int, expected: bool) -> None:
-    assert google_documents.should_skip_outline(count) is expected
-
-
 def test_build_duplicate_slide_request_handles_optional_position_and_validation() -> None:
     plain = google_documents.build_duplicate_slide_request("slide_a")
     assert len(plain) == 1

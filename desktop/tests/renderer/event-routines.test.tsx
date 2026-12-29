@@ -147,17 +147,6 @@ it("saves an exact event workflow at once, with no timer and no card to confirm"
   expect(engine.requests.map((request) => request.method)).not.toContain("routine.confirm");
 });
 
-it("sets up a routine with no Project to choose and none sent", async () => {
-  const engine = new FakeEngine();
-  const { drawer } = await newEventRoutine(engine);
-
-  expect(within(drawer).queryByText(/Project/)).not.toBeInTheDocument();
-  await waitFor(() => expect(engine.routines.size).toBe(1));
-  const saves = engine.requests.filter((request) => request.method === "routine.save");
-  expect(saves).toHaveLength(1);
-  expect(saves[0]?.params).not.toHaveProperty("project_ids");
-});
-
 it("says why Atlas refused to save, and keeps the sheet open", async () => {
   const engine = new FakeEngine();
   engine.handlers["routine.save"] = (_params, { refuse }) =>

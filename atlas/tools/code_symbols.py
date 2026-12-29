@@ -16,18 +16,25 @@ import json
 import os
 import re
 import shutil
+import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from atlas import paths
 from atlas.tools.arguments import count, text
 from atlas.tools.code_local_exec import (
     WorkspaceBoundaryError,
     resolve_workspace_path,
     resolve_workspace_root,
+    rg_matches,
+    run_rg,
+)
+from atlas.tools.code_symbol_text import (
+    could_define,
+    searchable_parts,
+    strip_comments_and_strings,
 )
 from atlas.tools.code_tools import session_or_error
 from atlas.tools.declarations import ONLY_READS, JsonObject, Step, Words, register
@@ -328,38 +335,6 @@ def _walk_python_body(
     return symbols
 
 
-def _strip_comments_and_strings(line: str, *, in_block: bool) -> tuple[str, bool]:
-    out: list[str] = []
-    idx, length, quote = 0, len(line), None
-    while idx < length:
-        ch, nxt = line[idx], line[idx + 1] if idx + 1 < length else ""
-        if in_block:
-            if ch == "*" and nxt == "/":
-                in_block, idx = False, idx + 2
-            else:
-                idx += 1
-            continue
-        if quote is not None:
-            if ch == "\\" and idx + 1 < length:
-                idx += 2
-                continue
-            if ch == quote:
-                quote = None
-            idx += 1
-            continue
-        if ch == "/" and nxt == "/":
-            break
-        if ch == "/" and nxt == "*":
-            in_block, idx = True, idx + 2
-            continue
-        if ch in ('"', "'", "`"):
-            quote, idx = ch, idx + 1
-            continue
-        out.append(ch)
-        idx += 1
-    return "".join(out), in_block
-
-
 def _find_brace_end(cleaned_lines: list[str], start_idx: int) -> int:
     depth, opened = 0, False
     max_header_idx = min(len(cleaned_lines), start_idx + 4)
@@ -398,7 +373,7 @@ def _extract_brace_symbols(source: str, rel_path: str, language: str) -> list[Sy
     cleaned: list[str] = []
     in_block = False
     for line in lines:
-        stripped, in_block = _strip_comments_and_strings(line, in_block=in_block)
+        stripped, in_block = strip_comments_and_strings(line, in_block=in_block)
         cleaned.append(stripped)
     symbols: list[SymbolInfo] = []
     containers: list[tuple[str, int]] = []
@@ -462,27 +437,39 @@ def _resolve_scope(root: Path, raw_path: str | None) -> tuple[Path, str | None]:
     return target, None
 
 
+def _is_plain_file(path: str) -> bool:
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
 def _iter_source_files(root: Path, base: Path, glob_filter: str | None) -> list[tuple[Path, str]]:
     if base.is_file():
         rel = base.relative_to(root).as_posix()
         return [] if (glob_filter and not _glob_matches(rel, glob_filter)) else [(base, rel)]
     found: list[tuple[Path, str]] = []
     for dirpath, dirnames, filenames in os.walk(base):
+        # A folder can be swapped for a link after its parent was listed.
+        in_place = os.path.realpath(dirpath) == dirpath
         dirnames[:] = sorted(
             d
             for d in dirnames
             if d not in _SKIP_DIRS
-            and (Path(dirpath) / d).resolve(strict=False).is_relative_to(root)
+            and (in_place or (Path(dirpath) / d).resolve(strict=False).is_relative_to(root))
         )
-        current = Path(dirpath)
+        folder = Path(dirpath).relative_to(root).as_posix()
+        prefix = "" if folder == "." else f"{folder}/"
         for filename in sorted(filenames):
-            candidate = (current / filename).resolve(strict=False)
-            if not candidate.is_relative_to(root) or not candidate.is_file():
-                continue
-            rel = candidate.relative_to(root).as_posix()
+            path, rel = os.path.join(dirpath, filename), prefix + filename
+            if not (in_place and _is_plain_file(path)):
+                candidate = Path(path).resolve(strict=False)
+                if not candidate.is_relative_to(root) or not candidate.is_file():
+                    continue
+                path, rel = str(candidate), candidate.relative_to(root).as_posix()
             if glob_filter and not _glob_matches(rel, glob_filter):
                 continue
-            found.append((candidate, rel))
+            found.append((Path(path), rel))
             if len(found) >= _MAX_SCAN_FILES:
                 return found
     return found
@@ -547,10 +534,12 @@ def find_symbols(
     target, glob_filter = _resolve_scope(root, path)
     q_lower = query.lower()
     scored: list[tuple[int, int, str, int, SymbolInfo]] = []
+    parts = searchable_parts(query)
     for file_path, rel in _iter_source_files(root, target, glob_filter):
         if (
-            _language_for(rel) is None
+            (language := _language_for(rel)) is None
             or (source := _read_source(file_path, max_bytes=_MAX_SCAN_BYTES)) is None
+            or not could_define(source, parts, python=language == "python")
         ):
             continue
         scored.extend(
@@ -565,24 +554,6 @@ def find_symbols(
     return _bounded_result("find", "symbols", rows, len(scored), cap, query=query)
 
 
-def _parse_rg_ref_line(raw_line: str, root: Path) -> tuple[str, int, str] | None:
-    if not raw_line:
-        return None
-    try:
-        event = cast(JsonObject, json.loads(raw_line))
-    except json.JSONDecodeError:
-        return None
-    if event.get("type") != "match":
-        return None
-    data = cast(JsonObject, event.get("data") or {})
-    raw_path = str(cast(JsonObject, data.get("path") or {}).get("text") or "")
-    resolved = (root / raw_path).resolve(strict=False) if raw_path else None
-    if resolved is None or not resolved.is_relative_to(root):
-        return None
-    line_text = str(cast(JsonObject, data.get("lines") or {}).get("text") or "").rstrip("\r\n")
-    return resolved.relative_to(root).as_posix(), int(data.get("line_number") or 0), line_text
-
-
 async def _scan_refs_rg(
     rg_bin: str, root: Path, target: Path, query: str, glob_filter: str | None
 ) -> list[tuple[str, int, str]]:
@@ -592,18 +563,10 @@ async def _scan_refs_rg(
     if glob_filter:
         cmd.extend(["--glob", glob_filter])
     cmd.extend(["--", rf"\b{re.escape(query)}\b", str(target)])
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(root),
-        env=paths.program_environment(),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    stdout_bytes, stderr_bytes = await asyncio.wait_for(proc.communicate(), timeout=30)
-    if proc.returncode not in (0, 1):
-        raise ValueError(stderr_bytes.decode("utf-8", errors="replace").strip() or "ripgrep failed")
-    lines = stdout_bytes.decode("utf-8", errors="replace").splitlines()
-    return [hit for raw in lines if (hit := _parse_rg_ref_line(raw, root)) is not None]
+    returncode, stdout, stderr = await run_rg(cmd, root)
+    if returncode not in (0, 1):
+        raise ValueError(stderr.decode("utf-8", errors="replace").strip() or "ripgrep failed")
+    return await asyncio.to_thread(lambda: list(rg_matches(stdout, root)))
 
 
 def _scan_refs_python(
@@ -645,6 +608,12 @@ async def find_references(
         raw_hits = await _scan_refs_rg(rg_bin, root, target, query, glob_filter)
     else:
         raw_hits = await asyncio.to_thread(_scan_refs_python, root, target, query, glob_filter)
+    return await asyncio.to_thread(_marked_references, root, query, raw_hits, max_results)
+
+
+def _marked_references(
+    root: Path, query: str, raw_hits: list[tuple[str, int, str]], max_results: int
+) -> JsonObject:
     raw_hits.sort(key=lambda item: (item[0], item[1]))
     cap = max(1, min(max_results, _MAX_RESULTS))
     def_cache: dict[str, frozenset[int]] = {}

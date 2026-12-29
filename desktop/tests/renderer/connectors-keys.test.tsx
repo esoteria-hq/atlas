@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyProvider } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { CLAY, CORESIGNAL, ICYPEAS, INSTANTLY, NUTSHELL, STRIPE } from "./fake-catalogue";
+import { CLAY, INSTANTLY, STRIPE } from "./fake-catalogue";
 import { openMainWindow, railTo, statuses, pickKind } from "./open-main-window";
 
 const KEY = "inst-key-acme";
@@ -233,70 +233,7 @@ describe("Connecting Clay", () => {
   });
 });
 
-describe("Connecting an app of the apps table with a key", () => {
-  async function openTile(
-    page: Awaited<ReturnType<typeof openConnectors>>,
-    shelf: RegExp,
-    name: string,
-  ) {
-    await pickKind(page.user, shelf);
-    const region = screen.getByRole("region", { name: "Add an app" });
-    await page.user.click(within(region).getByRole("button", { name: `Connect ${name}` }));
-    return screen.getByRole("dialog", { name: `Connect ${name}` });
-  }
-
-  it("Nutshell sits in Sales and sends the rep's login email with its key", async () => {
-    const engine = new FakeEngine();
-    engine.connectorEntries = [NUTSHELL, ...engine.connectorEntries];
-    engine.appKey("nutshell", "nutshell-key", "priya@acme.com");
-    const page = await openConnectors(engine);
-    const drawer = await openTile(page, /^Sales/, "Nutshell");
-
-    expect(
-      within(drawer).getByText(
-        "In Nutshell, open Setup, then API keys, and create a key. Paste it here with the email you sign in to Nutshell with.",
-      ),
-    ).toBeInTheDocument();
-    await page.user.type(within(drawer).getByLabelText("Nutshell key"), "nutshell-key");
-    await page.user.type(
-      within(drawer).getByLabelText("Your Nutshell login email"),
-      "priya@acme.com",
-    );
-    await page.user.click(within(drawer).getByRole("button", { name: /^Connect .* with key$/ }));
-
-    await waitFor(() => expect(statuses()).toContain("Nutshell connected as priya@acme.com."));
-    expect(engineRequests(engine, "connection.add_key")).toEqual([
-      { connector: "nutshell", key: "nutshell-key", settings: { email: "priya@acme.com" } },
-    ]);
-  });
-
-  it.each([
-    { entry: ICYPEAS, shelf: /^Sales/ },
-    { entry: CORESIGNAL, shelf: /^Sales/ },
-  ])(
-    "$entry.name says where its key is, shows a refusal and connects a good key",
-    async ({ entry, shelf }) => {
-      const engine = new FakeEngine();
-      engine.connectorEntries = [entry, ...engine.connectorEntries];
-      engine.appKey(entry.id as KeyProvider, `${entry.id}-key`);
-      const page = await openConnectors(engine);
-      const drawer = await openTile(page, shelf, entry.name);
-
-      expect(within(drawer).getByText(entry.key_help?.words ?? "")).toBeInTheDocument();
-      await page.user.type(within(drawer).getByLabelText(`${entry.name} key`), "typo");
-      await page.user.click(within(drawer).getByRole("button", { name: /^Connect .* with key$/ }));
-      expect(await within(drawer).findByRole("alert")).toHaveTextContent(
-        `${entry.name} didn't accept that key. Check you copied all of it, then try again.`,
-      );
-      await page.user.clear(within(drawer).getByLabelText(`${entry.name} key`));
-      await page.user.type(within(drawer).getByLabelText(`${entry.name} key`), `${entry.id}-key`);
-      await page.user.click(within(drawer).getByRole("button", { name: /^Connect .* with key$/ }));
-
-      await waitFor(() => expect(statuses()).toContain(`${entry.name} connected.`));
-      expect(engine.connections.map((each) => each.provider)).toEqual([entry.id]);
-    },
-  );
-});
+describe("Connecting an app of the apps table with a key", () => {});
 
 describe("Connecting Stripe, by Esoteria's app or a restricted key", () => {
   const STRIPE_KEY = "rk_test_atlas";

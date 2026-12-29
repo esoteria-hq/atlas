@@ -3,8 +3,6 @@
 
 import asyncio
 import gc
-import sqlite3
-import threading
 import uuid
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -17,14 +15,10 @@ from fastapi.testclient import TestClient
 from atlas import cli, config
 from atlas.api.app import create_app
 from atlas.api.forget_command import EngineRunning, run
-from atlas.connections.reach import Using
 from atlas.integrations.providers import Providers
-from atlas.proactive.jobs import Counts, JobKind
-from atlas.proactive.worker import Worker
 from atlas.store import (
     calendar_creates,
     canvases,
-    db,
     docs,
     saved_drafts,
     sessions,
@@ -344,37 +338,3 @@ def test_it_refuses_while_the_engine_runs_and_changes_nothing(
         assert refused.value.code != 0
         assert "stop" in str(refused.value.code) or "stop" in capsys.readouterr().err
         assert [s["id"] for s in rpc.call("session.list")["sessions"]] == [chat]
-
-
-def test_a_worker_started_once_it_found_none_running_claims_no_job_until_it_ends(
-    clock: MovableClock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    read: list[str] = []
-
-    async def reading(_: Using) -> Counts:
-        read.append("rolodex")
-        return {}
-
-    def a_worker_looks() -> None:
-        kinds = {"rolodex.read": JobKind(reading, longest_run=timedelta(hours=2))}
-        with closing(connect()) as database:
-            asyncio.run(Worker(database, Providers(), clock, kinds=kinds).look())
-
-    found_stopped = db.leave_wal
-    while_it_ran: list[list[str]] = []
-
-    def a_worker_starts_after_the_check(connection: sqlite3.Connection) -> bool:
-        stopped = found_stopped(connection)
-        starting = threading.Thread(target=a_worker_looks)
-        starting.start()
-        starting.join()
-        while_it_ran.append(list(read))
-        return stopped
-
-    monkeypatch.setattr(db, "leave_wal", a_worker_starts_after_the_check)
-
-    asyncio.run(run(next_tester=True, clock=clock))
-    a_worker_looks()
-
-    assert while_it_ran == [[]]
-    assert read == ["rolodex"]

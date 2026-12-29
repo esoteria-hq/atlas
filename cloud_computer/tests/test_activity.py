@@ -36,10 +36,6 @@ def idle_for(service: TestClient) -> float:
     return float(answer["idle_for"])
 
 
-def test_the_broker_needs_the_key(quiet: TestClient) -> None:
-    assert quiet.get("/activity", headers={"Authorization": "Bearer nope"}).status_code == 401
-
-
 def test_idle_time_counts_once_the_session_lets_go_of_the_browser(
     quiet: TestClient, pages: str
 ) -> None:

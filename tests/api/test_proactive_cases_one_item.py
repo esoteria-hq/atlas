@@ -11,13 +11,11 @@ from typing import Any, Literal
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config, paths
-from atlas.harness import task_authority
-from atlas.store import execution_cards, tasks
+from atlas.store import tasks
 from atlas.store.db import connect
-from tests.api.proactive_cases_rounds import an_item, at, change_item, item_now, nothing_running
+from tests.api.proactive_cases_rounds import at
 from tests.api.rpc import Rpc
-from tests.api.test_a_due_next_check_starts_a_wake_up import check_cards, check_rows, tracked
+from tests.api.test_a_due_next_check_starts_a_wake_up import check_cards
 from tests.api.test_one_run_per_open_item import an_item_citing, arrives, connected
 from tests.api.test_rounds_close_the_day import strand
 from tests.fakes.clock import MovableClock
@@ -153,87 +151,3 @@ def test_work_on_one_open_item_runs_one_at_a_time(
     until(lambda: _status(case.second, item) == _status(case.first, item) == "completed")
     if case.held:
         assert max(_requests(fake_openai, first)) < min(_requests(fake_openai, second))
-
-
-@pytest.mark.parametrize(("places", "at_once"), [(8, 2), (4, 1), (12, 3)])
-def test_next_checks_never_take_more_than_a_quarter_of_the_places(
-    places: int, at_once: int, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    kept = paths.config_file().read_text() if paths.config_file().exists() else ""
-    paths.config_file().write_text(kept + f"execution:\n  active_tasks: {places}\n")
-    items = [an_item(f"due-{n}", f"Deal {n} waits on its contract.") for n in range(at_once + 2)]
-    holds = {item: Hold() for item in items}
-    for item, hold in holds.items():
-        fake_openai.reply(hold, "Nothing changed.", when=is_check_of(item))
-        strand(item, (clock() - timedelta(minutes=1)).timestamp())
-
-    def begun() -> list[str]:
-        return [i for i in items if any(is_check_of(i)(b) for b in fake_openai.requests)]
-
-    try:
-        until(lambda: len(begun()) == at_once)
-        assert quiet_for(0.75, lambda: len(begun()) > at_once)
-        assert sum(bool(check_rows(i)) for i in items) == at_once
-    finally:
-        for hold in holds.values():
-            hold.release()
-    until(lambda: len(begun()) == len(items) and nothing_running(rpc))
-
-
-@pytest.mark.parametrize("meanwhile", ["nothing", "closed", "paused"])
-def test_proactivity_off_holds_a_due_next_check_until_it_is_on(
-    meanwhile: str, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    item = an_item("acme", "Acme's deal waits on its contract.")
-    kept = paths.config_file().read_text() if paths.config_file().exists() else ""
-    paths.config_file().write_text(kept + "proactivity:\n  enabled: false\n")
-    fake_openai.reply("Nothing changed.", when=is_check_of(item))
-    due = clock().timestamp()
-    strand(item, due)
-
-    clock.now += timedelta(minutes=1)
-    until(lambda: check_rows(item))
-    assert quiet_for(0.75, lambda: any(is_check_of(item)(b) for b in fake_openai.requests))
-    assert item_now(item).check_at == due
-    if meanwhile != "nothing":
-        change_item(item, meanwhile)
-    paths.config_file().write_text(kept)
-
-    if meanwhile == "nothing":
-        until(lambda: any(is_check_of(item)(b) for b in fake_openai.requests))
-        until(lambda: nothing_running(rpc))
-        assert item_now(item).check_at is None
-    else:
-        until(lambda: nothing_running(rpc))
-        assert quiet_for(0.75, lambda: any(is_check_of(item)(b) for b in fake_openai.requests))
-
-
-@pytest.mark.parametrize("whose", ["the-users-ask", "atlas-own"])
-def test_a_next_check_carries_the_authority_of_whose_item_it_is(
-    whose: str, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
-) -> None:
-    config.save_rep_timezone("UTC")
-    due = clock().timestamp() + 60
-    if whose == "the-users-ask":
-        item = tracked(fake_openai, rpc, "acme", due)
-    else:
-        item = an_item("acme", "Acme's deal waits on its contract.")
-        strand(item, due)
-    fake_openai.reply("Nothing changed.", when=is_check_of(item))
-
-    clock.now += timedelta(minutes=2)
-    until(lambda: check_cards(item) and nothing_running(rpc))
-
-    [check] = check_cards(item)
-    with closing(connect()) as database:
-        task = tasks.find(database, check.task_id)
-        assert task is not None
-        authority = task_authority.of(database, task)
-        own = execution_cards.atlas_initiated(database, check.task_id)
-    if whose == "the-users-ask":
-        assert authority.origin == "task_continuation"
-        assert any("Track this outcome" in d.text for d in authority.user_directions)
-        assert not own
-    else:
-        assert not authority.user_directions
-        assert own

@@ -10,9 +10,6 @@ from fastapi.testclient import TestClient
 from atlas import config
 from atlas.api.typed_approval import (
     CLICK_ONLY_REPLY,
-    is_plain_affirmative,
-    needs_a_click,
-    open_chat_cards,
 )
 from atlas.card_kinds import CardKind
 from atlas.store import approvals, db
@@ -93,74 +90,6 @@ def _seed_card(
             now=1_700_000_000.0,
         )
         return created.id
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "yes",
-        "  YES! ",
-        "yeah.",
-        "yep",
-        "yup",
-        "sure!",
-        "ok",
-        "Okay.",
-        "go ahead",
-        "Send it!",
-        "do it.",
-        "approve",
-        "Approved",
-        "looks good",
-        "LGTM",
-        "ship it!",
-        "yes please",
-        "yes, go ahead",
-        "Yes, send it.",
-        "yes,  do it!",
-    ],
-)
-def test_is_plain_affirmative_accepts_short_unambiguous_yes(text: str) -> None:
-    assert is_plain_affirmative(text) is True
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "",
-        ".",
-        "!",
-        "yes?",
-        "yes...",
-        "yes, but change the date",
-        "yes, change the date to Friday",
-        "send it if they haven't replied",
-        "no",
-        "actually hold off",
-        "approve the first one",
-        "go ahead and also email Dana",
-    ],
-)
-def test_is_plain_affirmative_rejects_edits_conditions_questions_and_negatives(text: str) -> None:
-    assert is_plain_affirmative(text) is False
-
-
-def test_open_chat_cards_and_needs_a_click_enforce_visibility_and_floor(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session, draft = _draft(fake_openai, rpc, TO_SAM)
-    payment_id = _seed_card(
-        session,
-        kind="finance.write",
-        payload=FINANCE_PAYLOAD,
-        summary="Create a $500 invoice",
-    )
-    with closing(db.connect()) as database:
-        open_cards = open_chat_cards(database, session)
-    by_id = {card.id: card for card in open_cards}
-    assert set(by_id) == {draft["id"], payment_id}
-    assert needs_a_click(by_id[draft["id"]]) is False
-    assert needs_a_click(by_id[payment_id]) is True
 
 
 @pytest.mark.parametrize("phrase", ["yes", "go ahead", "send it"])

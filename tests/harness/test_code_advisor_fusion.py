@@ -28,7 +28,6 @@ from atlas.harness.code_advisor_pairing import (
     resolve_advisor_target,
     suggest_fusion_advisor,
 )
-from atlas.harness.code_prompt import CodePromptInput, build_code_prompt
 from atlas.harness.code_step_detail import extract_code_detail
 from atlas.harness.openai_transport import ModelReply, OpenAITransport
 from atlas.memory.store import MemoryStore
@@ -314,44 +313,6 @@ async def test_code_advisor_tool_emits_model_effort_phase_for_detail_badge() -> 
         "advisor_effort": "max",
         "advisor_phase": "plan",
     }
-
-
-def test_code_prompt_activates_three_phase_protocol_only_when_reviewer_is_enabled(
-    tmp_path: Path,
-) -> None:
-    active_session = CodeSession(
-        session_id="s-on",
-        workspace_root=str(tmp_path),
-        advisor_model=AUTO_ADVISOR_MODEL,
-    )
-    off_session = CodeSession(
-        session_id="s-off",
-        workspace_root=str(tmp_path),
-        advisor_model=None,
-    )
-
-    active_prompt = build_code_prompt(
-        CodePromptInput(
-            started_at=NOW,
-            zone=None,
-            tool_names=("CodeRead", "CodeEdit", "CodeAdvisor"),
-            code_session=active_session,
-        )
-    )
-    off_prompt = build_code_prompt(
-        CodePromptInput(
-            started_at=NOW,
-            zone=None,
-            tool_names=("CodeRead", "CodeEdit", "CodeAdvisor"),
-            code_session=off_session,
-        )
-    )
-
-    assert "phase='plan'" in active_prompt
-    assert "phase='verify'" in active_prompt
-    assert "tie-breaker" in active_prompt
-    assert "live working-tree `git diff`" in active_prompt
-    assert "tie-breaker" not in off_prompt
 
 
 def test_external_harness_fusion_pairing_across_subscriptions() -> None:

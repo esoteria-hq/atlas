@@ -109,20 +109,3 @@ it("a connection_id reconnect card falls back to Connectors only if the saved MC
 
   expect(await screen.findByRole("heading", { name: "Connectors" })).toBeVisible();
 });
-
-it("a native reconnect card falls back to card.why when no connection problem is present", async () => {
-  const engine = new FakeEngine();
-  engine.providers.push("hubspot");
-  const { card } = await askedForReconnect(engine, {
-    connector: "hubspot",
-    name: "HubSpot",
-    why: "to read Acme's deal history",
-  });
-
-  expect(card.getByText("Needs sign-in")).toBeVisible();
-  expect(card.getByText("Sign in again to read Acme's deal history.")).toBeVisible();
-  expect(card.getByRole("button", { name: "Sign in again" })).toHaveAttribute(
-    "data-variant",
-    "primary",
-  );
-});

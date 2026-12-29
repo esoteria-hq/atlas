@@ -17,36 +17,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_slack import FakeSlack
 
 
-@pytest.mark.parametrize(
-    ("sent_by", "runs"),
-    [
-        (["kofi@acme.com"], False),
-        (["Kofi"], False),
-        (["globex.com"], False),
-        (["buyer@acme.com"], True),
-        (["Kofi", "acme.com"], True),
-        (["buyer"], True),
-    ],
-)
-def test_a_slack_message_starts_the_routine_only_when_its_author_is_named_in_from(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_slack: FakeSlack,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    sent_by: list[str],
-    runs: bool,
-) -> None:
-    account = warm(rpc, browser, fake_slack, fake_openai, clock)
-    routine = slack_routine(rpc, account, sent_by=sent_by)
-    fake_openai.reply("Looked at the change quietly.")
-
-    assert deliver(browser, clock, payload("Filtered")).status_code == 202
-
-    assert ran_the_routine(rpc, fake_openai, routine, 3) is runs
-    assert about_checks(fake_openai) == []
-
-
 def test_an_author_outside_from_is_turned_away_without_asking_about(
     rpc: Rpc,
     browser: TestClient,

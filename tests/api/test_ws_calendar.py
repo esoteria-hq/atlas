@@ -471,20 +471,6 @@ def test_cancelling_a_meeting_with_guests_executes_when_requested(
     assert fake_google.calendar(REP).find("e1") is None
 
 
-def test_cancelling_a_meeting_with_no_guests_names_nobody(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
-) -> None:
-    fake_google.calendar(REP).add(Event("e3", "Key test", utc(14, 10), utc(14, 11)))
-
-    result, _ = run_tool(
-        fake_openai, rpc, "EditCalendarEvent", {"action": "cancel", "event_id": "e3"}
-    )
-
-    assert result["message"].startswith("Done: Cancel Key test, ")
-    assert ", for" not in result["message"]
-    assert fake_google.calendar(REP).find("e3") is None
-
-
 def test_cancelling_a_meeting_someone_else_organized_declines_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:

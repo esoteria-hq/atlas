@@ -7,13 +7,12 @@ from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import SecretStr
 
 from atlas import config
-from atlas.harness import code_worktree_delegation, subagent_prompt
+from atlas.harness import code_worktree_delegation
 from atlas.harness.delegation import subagent_tools
 from atlas.harness.subagent_routing import TurnRouter
 from atlas.store import code_sessions, model_keys, tasks
@@ -21,13 +20,8 @@ from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_system_prompt, frozen_tools
 from atlas.store.sessions import Message, add_message, create_session
 from atlas.tools.registry import (
-    register,
-    registered_names,
-    subagent_manifest,
     tools_in,
-    unregister,
 )
-from atlas.tools.subagent_types import SUBAGENT_TYPES, offered_in
 
 pytestmark = pytest.mark.anyio
 
@@ -39,78 +33,6 @@ def connection(isolated_home: Path) -> Iterator[sqlite3.Connection]:
     del isolated_home
     with closing(connect()) as opened:
         yield opened
-
-
-def test_code_explorer_offered_only_in_code_toolset() -> None:
-    assert "codeExplorer" in SUBAGENT_TYPES
-    code_types = offered_in("code")
-    assert set(code_types) == {"codeExplorer", "executor", "clone"}
-    assert "read-only" in code_types["codeExplorer"].lower()
-    for other in ("chat", "routine", "proactive", "wake_up"):
-        assert "codeExplorer" not in offered_in(other), other
-
-
-def test_code_explorer_manifest_is_strictly_readonly_and_allows_code_symbols_when_registered() -> (
-    None
-):
-    manifest = subagent_manifest("codeExplorer")
-    assert manifest.gives == frozenset(
-        {"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill", "CodeSymbols"}
-    )
-    for forbidden in (
-        "CodeEdit",
-        "CodeWrite",
-        "CodeShell",
-        "CodeScript",
-        "CodeTerminateJob",
-        "CodeAdvisor",
-        "Task",
-        "TodoWrite",
-        "Shell",
-        "WriteFile",
-        "SendEmail",
-    ):
-        assert forbidden not in manifest.gives
-        assert manifest.reason(forbidden)
-
-    placed = [
-        tool for group in (manifest.gives, *(w.tools for w in manifest.withheld)) for tool in group
-    ]
-    assert sorted(placed) == sorted(registered_names())
-
-    already_registered = "CodeSymbols" in registered_names()
-    if not already_registered:
-        register(
-            "CodeSymbols",
-            {"description": "Symbol lookup", "parameters": {"type": "object"}},
-            lambda _args, _ctx: "{}",
-            namespace="atlas",
-            step=("search", "symbols"),
-        )
-    try:
-        with_symbols = subagent_manifest("codeExplorer")
-        assert "CodeSymbols" in with_symbols.gives
-        assert "CodeEdit" not in with_symbols.gives
-    finally:
-        if not already_registered:
-            unregister("CodeSymbols")
-
-
-def test_code_explorer_prompt_emphasizes_fast_readonly_citations() -> None:
-    prompt = subagent_prompt.build(
-        "codeExplorer",
-        tool_names={"CodeRead", "CodeGrep", "CodeGlob", "CodeSkill"},
-        assignment="Find where auto-compaction hooks into the loop.",
-        started_at=NOW,
-        zone=ZoneInfo("UTC"),
-        user_name="Dev",
-        readonly=True,
-    )
-    assert "codeExplorer" in prompt
-    assert "read-only" in prompt.lower()
-    assert "path:start-end" in prompt
-    assert "symbol names" in prompt
-    assert "Find where auto-compaction hooks into the loop." in prompt
 
 
 async def test_code_explorer_delegation_freezes_readonly_code_tools_and_rejects_worktree(

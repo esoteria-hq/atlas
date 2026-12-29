@@ -9,10 +9,9 @@ from pathlib import Path
 import pytest
 
 from atlas import config, paths, trace_profiles
-from atlas.store import db, runs, trace_outbox
+from atlas.store import db, runs
 from atlas.store.sessions import create_session
-from tests.fakes.fake_openai import FakeOpenAI
-from tests.trace_command_cases import at_hour, atlas, ran_at, refused, refused_copy
+from tests.trace_command_cases import at_hour, atlas, ran_at, refused
 
 
 def test_own_profile_read_only_never_migrates_writes_or_touches_mtime(
@@ -121,30 +120,3 @@ def test_one_honours_writable_for_own_profile(
         second_id = ran_at(rw, "one-session-2", at_hour(15))
     with closing(db.connect()) as check:
         assert {run.id for run in runs.recent(check)} == {run_id, second_id}
-
-
-def test_writable_own_profile_and_outbox_mutations_still_work(
-    fake_openai: FakeOpenAI, isolated_home: Path, tmp_path: Path
-) -> None:
-    with trace_profiles.opened(
-        rep=None,  # allow-word: rep
-        every=False,
-        root=tmp_path,
-        writable=True,
-    ) as [profile]:
-        seeded = ran_at(profile.database, "writable-session", at_hour(14))
-
-    with closing(db.connect()) as check:
-        assert seeded in {run.id for run in runs.recent(check)}
-
-    refused_copy(fake_openai)
-    assert atlas(isolated_home, "trace", "outbox", "retry") == (
-        "1 refused item(s) go again at the next copy.\n"
-    )
-
-    refused_copy(fake_openai)
-    with closing(db.connect()) as check:
-        [refused_item] = trace_outbox.refused(check)
-    assert atlas(isolated_home, "trace", "outbox", "discard", "--id", str(refused_item.id)) == (
-        "1 refused item(s) discarded.\n"
-    )

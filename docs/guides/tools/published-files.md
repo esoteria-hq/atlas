@@ -129,8 +129,7 @@ says "Not finished", what went wrong and to fix it or tell the user, the file ca
 for their drive. A failed
 PDF copy leaves other Office files published without one and logs why; the engine then draws
 their pages when a preview first asks (`api/office_pages.py`). `pdf_copy_command` is the command,
-which the cloud computer's conformance runs on a real deck (`tests/test_published_results.py`
-keeps the two equal). The command names the file `./<name>`, never after `--`, which the cloud
+which the cloud computer's conformance runs on a real deck. The command names the file `./<name>`, never after `--`, which the cloud
 computer's LibreOffice 7.4 refuses. `artifact.sheets` reads a published workbook (`.xlsx`, `.xls`) from the kept copy with
 `file_text.extract` for the preview's grid (`api/file_reads.py`, which reads a sent workbook's
 and a card's attached one's the same): each sheet's name and rows as the cells show

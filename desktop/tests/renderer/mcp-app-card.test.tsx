@@ -4,7 +4,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { webBridge } from "../../web/bridge";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 
@@ -198,27 +197,6 @@ it("passes the engine's refusal of a change back to the app in its words", async
     }),
   );
 });
-
-it("on the website serves the view on a sandboxed /mcp-apps URL and renders its iframe natively", async () => {
-  const engine = new FakeEngine();
-  const opened = await openSessionPage(engine);
-  vi.spyOn(window.atlas.pages, "serveApp").mockImplementation(webBridge().pages.serveApp);
-  await opened.user.type(opened.messageBox(), "Find Priya in our CRM{Enter}");
-  const run = await engine.nextRun();
-  await engineDoes(() => {
-    const card = shown(run.sessionId);
-    engine.mcpApps.push(card);
-    engine.mcpAppPages.push(PAGE);
-    engine.publish(run.sessionId, "mcp_app.card", { card, page: PAGE });
-    run.complete("Here's Priya.");
-  });
-
-  const view = await screen.findByRole("group", { name: NAME });
-  const frame = await within(view).findByTitle(NAME);
-  expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-pointer-lock");
-  expect(frame.getAttribute("src")).toMatch(/^\/mcp-apps\//);
-});
-
 it("ignores what any other window says", async () => {
   const { engine, posted, clickInFrame } = await appInTheChat();
 

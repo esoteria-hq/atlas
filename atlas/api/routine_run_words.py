@@ -1,5 +1,6 @@
-"""What a routine's runs said on Routines: each run's heading and words, the start of a finished
-run's words for a list, and the whole of one run's for its row opened (`routine.run_words`)."""
+"""A routine's runs on Routines: which of them a list carries, each run's heading and words, the
+start of a finished run's words for a list, and the whole of one run's for its row opened
+(`routine.run_words`)."""
 
 from __future__ import annotations
 
@@ -7,6 +8,8 @@ import sqlite3
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.routines import (
+    RoutineCheck,
+    RoutineRunsListed,
     RoutineRunWords,
     RoutineRunWordsParams,
     RoutineRunWordsResult,
@@ -14,10 +17,25 @@ from atlas.api.contracts.routines import (
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.rpc_errors import RpcError
-from atlas.store import routines, tasks
+from atlas.store import routine_memory, routines, tasks
 
 if TYPE_CHECKING:
     from atlas.api.routines import Connection
+
+
+def runs_shown(
+    connection: sqlite3.Connection, routine_id: str, which: RoutineRunsListed
+) -> tuple[list[tasks.Task], bool, list[RoutineCheck]]:
+    """The routine's runs a list asked for, whether that left any out, and what they found."""
+    checks = [
+        RoutineCheck.model_validate(check)
+        for check in routine_memory.checks(connection, routine_id)
+    ]
+    if which == "all":
+        return routines.runs(connection, routine_id), False, checks
+    runs, left_out = routines.newest_runs(connection, routine_id)
+    kept = {task.id for task in runs}
+    return runs, left_out, [check for check in checks if check.task_id in kept]
 
 
 def documents_of(connection: sqlite3.Connection, task_ids: list[str]) -> dict[str, str]:

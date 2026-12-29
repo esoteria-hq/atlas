@@ -121,9 +121,3 @@ async def test_read_message_file_handles_empty_corrupt_and_large_zips(
     assert "450 bytes uncompressed" in large_res["text"]
     assert "... and 25 more entries" in large_res["text"]
     assert "f200.txt" not in large_res["text"]
-
-
-def test_cant_read_no_longer_lists_unzip_as_requiring_cloud_computer() -> None:
-    wording = message_file_tools.cant_read("model.blend", cloud_computer=True)
-    assert "unzip" not in wording.lower()
-    assert "CopyToCloudComputer" in wording

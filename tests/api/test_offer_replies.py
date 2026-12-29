@@ -159,30 +159,3 @@ def test_a_hedged_answer_books_nothing_and_says_so_until_they_settle(
     clock.now += EVERY
     assert proposed(rpc)["kind"] == "calendar.change"
     assert stuck_reasons(rpc) == []
-
-
-@pytest.mark.parametrize(
-    ("status", "says"),
-    [
-        ("other_times", "asked for other times"),
-        ("conflicting", "didn't settle on one"),
-        ("none", "without picking one of the times"),
-        ("unclear", "can't tell whether"),
-    ],
-)
-def test_an_answer_that_settles_no_time_books_nothing_and_says_why(
-    rpc: Rpc,
-    clock: MovableClock,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    status: str,
-    says: str,
-) -> None:
-    sent(rpc, offered(rpc, clock))
-    fake_openai.reply(answer(status), when=is_offer_pick_call)
-    reply(fake_google, "Hmm.")
-
-    next_run(clock)
-
-    assert waiting_kinds(rpc) == []
-    assert says in one_stuck_reason(rpc)

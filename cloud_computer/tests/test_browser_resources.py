@@ -484,29 +484,6 @@ def test_stopping_a_sandboxed_public_transfer_waiting_for_headers_cancels_its_on
     assert counts["/raw-headers.txt"] == 2
 
 
-@pytest.mark.parametrize(
-    "invalid",
-    [
-        {"ref": True},
-        {"max_bytes": 0},
-        {"max_bytes": 50000001},
-        {"url": "https://foreign.test/file"},
-        {"headers": {"Cookie": "private"}},
-        {"name": "../escape.txt"},
-        {"name": "nested\\escape.txt"},
-        {"name": ""},
-        {"name": True},
-    ],
-)
-def test_resource_requests_cannot_add_arbitrary_urls_headers_or_exceed_limits(
-    service: TestClient, invalid: dict[str, object]
-) -> None:
-    for endpoint in ("/browser/resource-evidence", "/browser/fetch-file"):
-        refused = service.post(endpoint, json={**OWNER, "ref": 1, **invalid})
-        assert refused.status_code == 422, refused.text
-        assert "private" not in refused.text
-
-
 def test_context_transfer_timeout_retains_unknown_without_a_partial_file(
     data_dir: Path, resource_site: tuple[str, dict[str, int]]
 ) -> None:

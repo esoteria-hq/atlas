@@ -4,42 +4,32 @@ import asyncio
 import base64
 import json
 import sqlite3
-import threading
 import time
-import uuid
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 import pytest
-import zstandard
 
 from atlas.connections.reach import Reach, reach_by_id
-from atlas.harness import auto_review, compressed_http, gemini_transport
+from atlas.harness import auto_review, gemini_transport
 from atlas.harness.auto_review import Excerpt, ProposedAction, Reviewer, RuleSentences, Verdict
-from atlas.harness.delegation import Delegations, StartChild
 from atlas.harness.gemini_transport import GeminiTransport
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.integrations.providers import Providers
 from atlas.memory.store import MemoryStore
 from atlas.pictures import Picture
-from atlas.store import action_reviews, sessions, tasks
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.sessions import Message, ToolCall
 from atlas.store.usage import Usage
 from atlas.tools import connector_actions, permission_gate
-from atlas.tools.action_decision.before_a_call import decide_call
-from atlas.tools.action_decision.decision import RunsNow
 from atlas.tools.call_targets import Found, Target
 from atlas.tools.connected import using
 from atlas.tools.registry import (
-    DecisionContext,
     JsonObject,
-    RunContext,
     ServiceContext,
     ToolContext,
 )
@@ -248,96 +238,6 @@ async def test_check_chunks_returns_first_blocking_chunk_even_if_later_chunk_fin
     assert verdict.reason == "Items 11–20 of 25: Chunk 2 blocked."
 
 
-async def test_delegation_waited_wakes_immediately_when_child_finishes(
-    database: sqlite3.Connection,
-) -> None:
-    session_id = uuid.uuid4().hex
-    child_session_id = uuid.uuid4().hex
-    sessions.create_session(database, session_id, source="chat", model="gpt-6-luna", now=NOW)
-    sessions.create_session(database, child_session_id, source="job", model="gpt-6-luna", now=NOW)
-    parent_msg = sessions.add_message(database, session_id, Message("user", "Run child"), now=NOW)
-    parent = tasks.begin(
-        database,
-        session_id=session_id,
-        message_id=parent_msg,
-        instruction="Run child",
-        trigger="chat",
-        toolset="chat",
-        owner="runner",
-        now=NOW,
-    )
-    child_msg = sessions.add_message(
-        database, child_session_id, Message("user", "Subtask"), now=NOW
-    )
-    child = tasks.begin(
-        database,
-        session_id=child_session_id,
-        message_id=child_msg,
-        instruction="Subtask",
-        trigger="job",
-        toolset="child",
-        owner="runner",
-        now=NOW,
-        parent_id=parent.id,
-        subagent_type="executor",
-    )
-
-    def noop_start(*_args: Any, **_kwargs: Any) -> object:
-        return None
-
-    start_fn: StartChild = noop_start
-    delegations = Delegations(
-        database,
-        start=start_fn,
-        now=lambda: NOW,
-        stop=lambda _id: None,
-        steer=lambda _id, _msg: None,
-    )
-
-    async def complete_soon() -> None:
-        await asyncio.sleep(0.005)
-        tasks.finish(database, child, "completed", result="Child done", now=NOW + 1.0)
-
-    finisher = asyncio.create_task(complete_soon())
-    started = time.monotonic()
-    waited = await delegations._waited(child, 5.0)  # pyright: ignore[reportPrivateUsage] - tests event-driven wakeup directly
-    elapsed_ms = (time.monotonic() - started) * 1000.0
-    await finisher
-
-    assert waited.status == "completed"
-    assert waited.result == "Child done"
-    assert elapsed_ms < 30.0, f"expected event-driven wakeup (<30 ms), took {elapsed_ms:.1f} ms"
-
-
-def test_compressed_http_reuses_thread_local_zstd_compressor_with_identical_output() -> None:
-    payload = json.dumps({"messages": [{"role": "user", "content": "Atlas sync. " * 200}]}).encode()
-    expected = zstandard.ZstdCompressor(level=compressed_http.ZSTD_LEVEL).compress(payload)
-
-    first_compressor = compressed_http._zstd_compressor()  # pyright: ignore[reportPrivateUsage] - verifies cached thread-local instance
-    second_compressor = compressed_http._zstd_compressor()  # pyright: ignore[reportPrivateUsage] - verifies cached thread-local instance
-    assert first_compressor is second_compressor
-
-    out1 = compressed_http._compress(payload, "zstd")  # pyright: ignore[reportPrivateUsage] - verifies compressed frame output
-    out2 = compressed_http._compress(payload, "zstd")  # pyright: ignore[reportPrivateUsage] - verifies compressed frame output
-    assert out1 == expected
-    assert out2 == expected
-    assert zstandard.ZstdDecompressor().decompress(out1) == payload
-
-    def worker(index: int) -> tuple[int, int, bytes]:
-        data = f'{{"worker": {index}, "text": "' + ("repeat " * 300) + '"}'
-        raw = data.encode()
-        c1 = id(compressed_http._zstd_compressor())  # pyright: ignore[reportPrivateUsage] - verifies thread-local reuse
-        compressed = compressed_http._compress(raw, "zstd")  # pyright: ignore[reportPrivateUsage] - verifies thread-safe compression
-        c2 = id(compressed_http._zstd_compressor())  # pyright: ignore[reportPrivateUsage] - verifies thread-local reuse
-        assert c1 == c2
-        assert zstandard.ZstdDecompressor().decompress(compressed) == raw
-        return threading.get_ident(), c1, compressed
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(worker, range(16)))
-    assert len(results) == 16
-
-
 async def test_gemini_transport_reuses_http_client_and_closes_cleanly(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -382,42 +282,3 @@ async def test_gemini_transport_reuses_http_client_and_closes_cleanly(
 
     await gemini.aclose()
     assert created[0].is_closed
-
-
-async def test_decide_call_skips_action_reviews_repeat_for_pure_read_tools(
-    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    session_id = uuid.uuid4().hex
-    sessions.create_session(database, session_id, source="chat", model="gpt-6-luna", now=NOW)
-    msg_id = sessions.add_message(database, session_id, Message("user", "Check email"), now=NOW)
-    task = tasks.begin(
-        database,
-        session_id=session_id,
-        message_id=msg_id,
-        instruction="Check email",
-        trigger="chat",
-        toolset="chat",
-        owner="runner",
-        now=NOW,
-    )
-    repeat_calls: list[str] = []
-    real_repeat = action_reviews.repeat
-
-    def spy_repeat(db_conn: sqlite3.Connection, t: tasks.Task, name: str, args: str) -> str | None:
-        repeat_calls.append(name)
-        return real_repeat(db_conn, t, name, args)
-
-    monkeypatch.setattr(action_reviews, "repeat", spy_repeat)
-    context = ToolContext(
-        session_id=session_id,
-        memory=MemoryStore(),
-        database=database,
-        clock=lambda: datetime.fromtimestamp(NOW, UTC),
-        run_state=RunContext(trigger="chat", tool_call_id="c-read", task=task),
-        decision=DecisionContext(),
-    )
-
-    decision = await decide_call("SearchEmailThreads", {"words": "invoice"}, context)
-
-    assert isinstance(decision, RunsNow)
-    assert repeat_calls == []

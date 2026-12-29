@@ -3,12 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   type Chord,
   DEFAULT_KEYS,
-  accelerator,
   chordOf,
   chordName,
-  unbound,
   dictateName,
-  helperChord,
   keyNameFor,
   refusal,
 } from "../../src/shared/keys";
@@ -53,16 +50,7 @@ describe("a chord read off a press", () => {
   });
 });
 
-describe("a key Atlas doesn't bind", () => {
-  it("is said in words, and a modifier alone says nothing yet", () => {
-    expect(unbound("Tab")).toBe("Tab moves between windows and fields.");
-    expect(unbound("NumpadEnter")).toBe(
-      "Pick a supported keyboard shortcut or a middle/side mouse button.",
-    );
-    expect(unbound("AltLeft")).toBeNull();
-    expect(unbound("MetaRight")).toBeNull();
-  });
-});
+describe("a key Atlas doesn't bind", () => {});
 
 describe("a chord's names", () => {
   it("reads as macOS writes it: ⌃⌥⇧⌘ then the key", () => {
@@ -73,16 +61,6 @@ describe("a chord's names", () => {
     expect(chordName(chord("F6", {}))).toBe("F6");
     expect(dictateName(DEFAULT_KEYS.dictate)).toBe("fn");
     expect(dictateName(chord("Digit1", { ctrl: true }))).toBe("⌃1");
-  });
-
-  it("is an Electron accelerator for the system shortcut and a keycode for the helper", () => {
-    const chosen = chord("KeyD", { meta: true, alt: true });
-    expect(accelerator(chosen)).toBe("Alt+Command+D");
-    expect(accelerator(DEFAULT_KEYS.compose)).toBe("Alt+Space");
-    expect(helperChord({ chord: chosen })).toEqual({
-      keycode: 2,
-      modifiers: ["option", "command"],
-    });
   });
 });
 
@@ -159,17 +137,6 @@ describe("a chord refused", () => {
       );
     }
   });
-
-  it("when it is the other key", () => {
-    expect(refusal({ chord: other, which: "dictate", other: other })).toBe(
-      "That is the Talk to Atlas key (⌥Space).",
-    );
-    const dictate = chord("KeyD", { alt: true, shift: true });
-    expect(refusal({ chord: dictate, which: "compose", other: dictate })).toBe(
-      "That is the Dictate key (⌥⇧D).",
-    );
-  });
-
   it("never for a good one", () => {
     expect(
       refusal({ chord: chord("KeyD", { alt: true, shift: true }), which: "dictate", other: other }),

@@ -52,10 +52,10 @@ export function menuItemOf(need: Need): NeedsMenuItem {
 }
 
 export function summaryOf(items: readonly Need[]): NeedsSummary {
-  const { stops, all } = needCounts(items);
+  const { now, all } = needCounts(items);
   return {
     count: all,
-    now: stops,
+    now,
     items: items.slice(0, MENU_ITEMS).map(menuItemOf),
     ringing: cardsOf(items, true),
     quiet: cardsOf(items, false),

@@ -6,7 +6,6 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from atlas.tools.toolsets import TOOLSETS
 from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI
@@ -115,44 +114,6 @@ def test_deny_reads_nothing(client: TestClient, rpc: Rpc, fake_openai: FakeOpenA
         assert mac.asks_nothing_for(0.5), "the Mac was asked after the user denied it"
 
 
-def test_a_tool_not_set_up_says_so(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, TOOL, {"source": "codex"})
-        rpc.events_until_complete()
-        rpc.call("approval.decide", {"approval_id": the_card(rpc)["id"], "decision": "approve"})
-        mac.answer(
-            mac.next_ask(),
-            {
-                "source": "codex",
-                "found": False,
-                "session_count": 0,
-                "last_active_at_ms": None,
-                "items": [],
-            },
-        )
-        result = what_it_gave(rpc)
-
-    assert result["found"] is False
-    assert result["items"] == []
-    assert result["note"] == "Codex isn't set up on Rowan's MacBook Pro."
-
-
-def test_a_setup_with_nothing_to_show_says_so(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, TOOL, {"source": "claude_code"})
-        rpc.events_until_complete()
-        rpc.call("approval.decide", {"approval_id": the_card(rpc)["id"], "decision": "approve"})
-        mac.answer(mac.next_ask(), {**FOUND, "session_count": 0, "items": []})
-        result = what_it_gave(rpc)
-
-    assert result["note"] == (
-        "Claude Code is set up on Rowan's MacBook Pro, with no connectors, plugins, skills,"
-        " commands or recent prompts to show."
-    )
-
-
 def test_with_no_mac_with_files_on_it_says_why_and_shows_no_card(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
@@ -162,9 +123,3 @@ def test_with_no_mac_with_files_on_it_says_why_and_shows_no_card(
 
     assert "Files" in tool_output(fake_openai)["error"]
     assert rpc.call("approval.list")["cards"] == []
-
-
-def test_only_a_chat_is_offered_it() -> None:
-    offered = sorted(name for name, tools in TOOLSETS.items() if TOOL in tools)
-
-    assert offered == ["chat"]

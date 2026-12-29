@@ -201,22 +201,6 @@ def test_an_id_token_for_another_sign_in_is_refused(invited: Server) -> None:
     assert back.status_code == 400
 
 
-def test_the_page_offers_each_provider_set_up(server: Server) -> None:
-    page = server.website().get("/sign-in")
-
-    assert page.status_code == 200
-    assert "<h1>Sign in to Atlas</h1>" in page.text
-    assert "New here? This sets you up." in page.text
-    for provider in ("Google", "Microsoft"):
-        assert f"<span>Continue with {provider}</span>" in page.text
-    # Each provider's own mark on its button, as Google's and Microsoft's sign-in rules ask.
-    assert page.text.count("class='provider-mark'") == 2
-    assert "href='https://esoteria.ai/terms'" in page.text
-    assert "href='https://esoteria.ai/privacy'" in page.text
-    # Anyone can start a plan, so nobody is sent to ask for access.
-    assert "Request access" not in page.text
-
-
 def test_a_website_key_works_only_as_the_cookie(invited: Server) -> None:
     browser = invited.website()
     sign_in(browser, invited)

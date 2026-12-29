@@ -3,6 +3,7 @@ the day's, the first fill's next, and a reading of Glances; and when the last da
 began, which the day's reads Slack from."""
 
 import sqlite3
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 
 from atlas.api import rolodex_batches as batches
@@ -78,10 +79,11 @@ def glances_due(database: sqlite3.Connection, local: datetime) -> glances.NewSin
 
 
 def fill_may_start(
-    database: sqlite3.Connection, now: float, owed_now: str, *, mac_on_line: bool
+    database: sqlite3.Connection, now: float, owed_now: Callable[[], str], *, mac_on_line: bool
 ) -> bool:
-    """Whether the first fill's next reading may start now, given what it would begin owed
-    (`rolodex_reading._owed_as_begun`) and whether the Mac is on the line."""
+    """Whether the first fill's next reading may start now, given whether the Mac is on the line
+    and what it would begin owed (`rolodex_reading._owed_as_begun`), asked for only when that
+    decides: it counts everyone still to read."""
     last = database.execute(
         "SELECT r.started_at, t.status, r.owed, r.mac_on_line FROM rolodex_readings r"
         " LEFT JOIN tasks t ON t.id = r.task_id WHERE r.kind = 'first_fill'"
@@ -92,7 +94,7 @@ def fill_may_start(
     started, status, owed_then, mac_then = last
     if status == "failed":
         wait = AFTER_A_FAILURE
-    elif owed_then == owed_now and bool(mac_then) == mac_on_line:
+    elif bool(mac_then) == mac_on_line and owed_then == owed_now():
         wait = _AFTER_NO_PROGRESS
     else:
         wait = _BETWEEN_FILLS

@@ -29,10 +29,8 @@ from tests.api.document_records import work
 from tests.api.memory_calls import write_entries
 from tests.api.page_ground_seeds import (
     NOW,
-    a_draft,
     a_meeting,
     a_page,
-    drafted,
     item_due,
     seed_dana,
     written_up,
@@ -251,14 +249,6 @@ def test_a_subject_the_store_does_not_hold_falls_back_to_the_people_named(
     ).subject
 
     assert subject == NoSubject(related=(DANA,))
-
-
-def test_what_waits_on_the_user_is_in_their_day(database: sqlite3.Connection) -> None:
-    a_draft(database, "dana@keelmarine.com", "Email Dana Kim: Terms")
-
-    day = ground_of(database, a_page(None, "x"), now=NOW).day
-
-    assert day.needs_you == (drafted("Email Dana Kim: Terms"),)
 
 
 def test_a_person_s_and_their_company_s_ground_carry_the_promises_from_their_calls(

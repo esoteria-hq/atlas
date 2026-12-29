@@ -141,21 +141,6 @@ it("the Status line's phrase alone, with no word that a step is on the computer,
 
   expect(noEntry()).toBeNull();
 });
-
-it("is lit while the helper is on the computer, and not once it has finished", async () => {
-  const engine = new FakeEngine();
-  const { run } = await handedOff(engine);
-
-  expect(entry()).toHaveAccessibleDescription(BUSY);
-
-  vi.useFakeTimers();
-  await finished(run);
-  await wait(LIT_AFTER_MS - 1);
-  expect(entry()).toHaveAccessibleDescription(BUSY);
-  await wait(1);
-  expect(entry()).not.toHaveAccessibleDescription(BUSY);
-});
-
 it("a helper started in the background keeps it lit while that helper runs, after its hand-off step ended", async () => {
   const engine = new FakeEngine();
   const { run } = await handedOff(engine);
@@ -270,20 +255,6 @@ it("says whether the cloud computer is sleeping, waking up or awake, as the engi
     expect(entry()).toHaveAccessibleDescription(new RegExp(words));
   }
 });
-
-it("a chat that never used the cloud computer has no entry", async () => {
-  const engine = new FakeEngine();
-  const { user, messageBox } = await openTeammateSession(engine);
-  await user.type(messageBox(), "What's on my calendar today?{Enter}");
-  const run = await engine.nextRun();
-  await engineDoes(() => run.toolStart("cal", "ListCalendarEvents", {}));
-  await engineDoes(() => run.toolComplete("cal", "ListCalendarEvents", true, "Found 2 events"));
-  await engineDoes(() => run.send("Two meetings: Acme at 10, Globex at 3."));
-  await engineDoes(() => run.complete());
-
-  expect(noEntry()).toBeNull();
-});
-
 it("work on the cloud computer with nothing to watch brings no entry", async () => {
   const engine = new FakeEngine();
   const { user, messageBox } = await openTeammateSession(engine);

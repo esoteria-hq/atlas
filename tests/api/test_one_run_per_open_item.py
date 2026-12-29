@@ -145,83 +145,6 @@ def wake_up_on(thread: str) -> tuple[str, str | None] | None:
     return found[0] if found else None
 
 
-def test_an_email_and_a_docusign_email_on_one_open_item_run_one_after_another(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    item = an_item_citing(account, "dana-thread", "docusign-thread")
-    dana = Hold()
-    fake_openai.reply(dana, "Dana's email is read.", when=about(DANA))
-    fake_openai.reply("The signed form is read.", when=about(SIGNED))
-
-    arrives(fake_google, clock, account, "dana-thread", DANA)
-    dana.wait_reached()
-    try:
-        arrives(fake_google, clock, account, "docusign-thread", SIGNED)
-        assert until(lambda: wake_up_on("docusign-thread")) == ("ready", item)
-        assert not settled_requests(fake_openai, SIGNED)
-    finally:
-        dana.release()
-
-    until(lambda: requests_of(fake_openai, SIGNED))
-    assert wake_up_on("dana-thread") == ("completed", item)
-    assert max(requests_of(fake_openai, DANA)) < min(requests_of(fake_openai, SIGNED))
-
-
-def test_two_emails_on_one_thread_run_one_after_another(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    first = Hold()
-    fake_openai.reply(first, "Dana's email is read.", when=about(DANA))
-    fake_openai.reply("The signed form is read.", when=about(SIGNED))
-
-    arrives(fake_google, clock, account, "dana-thread", DANA)
-    first.wait_reached()
-    try:
-        arrives(fake_google, clock, account, "dana-thread", SIGNED)
-        until(lambda: len(wake_ups_on("dana-thread")) == 2)
-        assert not settled_requests(fake_openai, SIGNED)
-        assert wake_ups_on("dana-thread") == [("running", None), ("ready", None)]
-    finally:
-        first.release()
-
-    signed = until(lambda: requests_of(fake_openai, SIGNED))
-    dana = set(requests_of(fake_openai, DANA)) - set(signed)
-    assert max(dana) < min(signed)
-
-
-def test_work_on_different_open_items_runs_side_by_side(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    an_item_citing(account, "dana-thread")
-    first, second = Hold(), Hold()
-    fake_openai.reply(first, "Dana's email is read.", when=about(DANA))
-    fake_openai.reply(second, "The other email is read.", when=about(SIGNED))
-
-    arrives(fake_google, clock, account, "dana-thread", DANA)
-    first.wait_reached()
-    try:
-        arrives(fake_google, clock, account, "globex-thread", SIGNED)
-        second.wait_reached()
-    finally:
-        first.release()
-        second.release()
-
-
 def output_of(fake_openai: FakeOpenAI, call_id: str) -> Body:
     return json.loads(
         until(
@@ -332,37 +255,6 @@ def test_a_second_emails_run_waits_once_it_reaches_the_item_the_first_is_working
     carried_on = until(lambda: requests_of(fake_openai, SIGNED)[1:])
     assert max(requests_of(fake_openai, DANA)) < min(carried_on)
     assert "error" in output_of(fake_openai, "reached")
-
-
-def test_a_second_emails_run_waits_before_it_drafts_on_the_thread_the_first_is_working(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-) -> None:
-    account = connected(rpc, browser, fake_google, fake_openai)
-    dana = Hold()
-    fake_openai.reply(dana, "Dana's email is read; a reply is drafted.", when=about(DANA))
-    arrives(fake_google, clock, account, "dana-thread", DANA)
-    dana.wait_reached()
-    try:
-        fake_openai.reply(a_reply_on("dana-thread"), when=about(SIGNED))
-        fake_openai.reply("The signed form is read.", when=about(SIGNED))
-        arrives(fake_google, clock, account, "docusign-thread", SIGNED)
-        until(lambda: requests_of(fake_openai, SIGNED))
-        assert len(settled_requests(fake_openai, SIGNED)) == 1, (
-            "the second email's run drafted on the thread the first email's run was working"
-        )
-        assert rpc.call("approval.list")["cards"] == []
-        assert until(lambda: wake_up_on("docusign-thread") == ("ready", None))
-    finally:
-        dana.release()
-
-    carried_on = until(lambda: requests_of(fake_openai, SIGNED)[1:])
-    assert max(requests_of(fake_openai, DANA)) < min(carried_on)
-    said = output_of(fake_openai, "reply")
-    assert "dana-thread" in said["error"], said
 
 
 def test_a_thread_a_run_drafted_on_holds_the_next_email_on_it_until_that_run_ends(

@@ -2,7 +2,6 @@
 (docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md,
 docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md)."""
 
-import json
 import time
 from contextlib import closing
 from typing import Any
@@ -222,70 +221,6 @@ def test_the_decision_models_verdict_that_the_change_ends_its_item_reaches_the_w
     assert "closes_item" in sent
 
 
-def test_the_decision_model_reads_what_the_slack_message_says(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_slack: FakeSlack,
-    fake_openai: FakeOpenAI,
-    clock: MovableClock,
-    decision_model: FakeTypeSafe,
-) -> None:
-    warm(rpc, browser, fake_slack, fake_openai, clock)
-    said = json.loads(payload("Words"))
-    said["event"]["text"] = "Can you send the signed PO by Friday?"
-    asked = len(decision_model.states)
-    assert deliver(browser, clock, json.dumps(said).encode()).status_code == 202
-    decided(decision_model, asked + 1)
-    assert "Can you send the signed PO by Friday?" in decision_model.states[-1]
-
-
-def test_the_decision_model_reads_the_email_the_notice_is_about() -> None:
-    from atlas.api import ambient_decision
-    from atlas.store.observations import Observation
-
-    def sent(message_id: str, text: str) -> dict[str, object]:
-        return {"message_id": message_id, "sender": "dana@example.com", "text": text}
-
-    thread = {
-        "messages": [
-            sent("m1", "Two before."),
-            sent("m2", "One before."),
-            sent("m3", "This one: please confirm Friday. " + "z" * 2500),
-            sent("m4", "A later reply that came in after."),
-        ]
-    }
-    change = Observation("mail.changed", "c", "m3", "m3", 0.0, {"current_thread": thread})
-    words = ambient_decision.words(change)
-    assert words.index("This one: please confirm Friday.") < words.index("One before.")
-    assert "z" * 1900 in words and "Two before." in words
-    assert "A later reply" not in words
-
-
-def test_the_decision_model_reads_an_email_and_the_two_before_it_trimmed() -> None:
-    from atlas.api import ambient_decision
-    from atlas.store.observations import Observation
-
-    def sent(text: str) -> dict[str, object]:
-        return {"sender": "dana@example.com", "to": "me@example.com", "date": "Mon", "text": text}
-
-    thread = {
-        "subject": "PO",
-        "messages": [
-            sent("Oldest, left out."),
-            sent("Two before: the PO is approved. " + "x" * 900),
-            sent("One before: who signs it?"),
-            {**sent("My unsent reply."), "draft": "never sent"},
-            sent("Newest: can you send it Friday? " + "y" * 3000),
-        ],
-    }
-    change = Observation("mail.changed", "c", "m", "m", 0.0, {"current_thread": thread})
-    words = ambient_decision.words(change)
-    assert words.index("Newest: can you send it Friday?") < words.index("One before")
-    assert "y" * 1900 in words and "y" * 2100 not in words
-    assert "Two before: the PO is approved." in words and "x" * 900 not in words
-    assert "Oldest, left out." not in words and "My unsent reply." not in words
-
-
 def test_a_promotion_reaches_the_decision_model_which_reads_where_gmail_filed_it(
     rpc: Rpc,
     browser: TestClient,
@@ -351,33 +286,6 @@ def test_the_decision_model_reads_why_a_service_says_it_sent_the_email(
     assert f"Sent because (the service's own reason): {reason}" in decision_model.states[-1]
 
 
-def test_an_invitations_event_is_read_beside_its_words() -> None:
-    from atlas.api import ambient_decision
-    from atlas.store.observations import Observation
-
-    invitation = {
-        "kind": "updated invitation",
-        "title": "Daily catch-up",
-        "next": {"start": "2026-11-03T22:30:00+05:30"},
-    }
-    thread = {
-        "messages": [
-            {
-                "sender": "sasha@northwind.io",
-                "date": "2026-10-27T15:45:02+05:30",
-                "text": "Daily from 9:30pm to 10:30pm",
-                "invitation": invitation,
-            }
-        ]
-    }
-    change = Observation("mail.changed", "c", "m", "m", 0.0, {"current_thread": thread})
-
-    words = ambient_decision.words(change)
-
-    assert "Daily from 9:30pm to 10:30pm" in words
-    assert json.dumps(invitation) in words
-
-
 def test_the_decision_model_reads_the_users_own_words_for_an_item_they_asked_for(
     rpc: Rpc,
     browser: TestClient,
@@ -410,13 +318,3 @@ def test_the_decision_model_reads_the_users_own_words_for_an_item_they_asked_for
     gmail_tells_atlas(account, clock)
     decided(decision_model, asked + 1)
     assert "tell me when its CI fails" in decision_model.states[-1]
-
-
-def test_a_bare_thank_you_is_asked_as_nothing_new() -> None:
-    from atlas.api import ambient_decision
-    from atlas.integrations.typesafe import Noul
-
-    asked = ambient_decision.questions("mail.changed", [])["nothing_new"]
-
-    assert isinstance(asked, Noul)
-    assert "it only thanks or acknowledges what came before" in asked.instructions

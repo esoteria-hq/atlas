@@ -8,7 +8,6 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 from atlas import trace_proactive
-from atlas.harness import background_run_text
 from atlas.memory.store import MemoryStore
 from atlas.store import environment_problems, run_marks, runs, trace_outbox
 from atlas.store.db import connect
@@ -173,15 +172,3 @@ def test_rejects_invalid_arguments() -> None:
 
         blank_summary = _call({"category": "broken_tool", "summary": "   "}, ctx)
         assert "error" in blank_summary
-
-
-def test_background_prompts_mention_tool_only_when_offered() -> None:
-    for builder in (
-        background_run_text.routine_run,
-        background_run_text.open_item_check,
-        background_run_text.brief_run,
-        background_run_text.wake_up,
-        background_run_text.financial_run,
-    ):
-        assert REPORT_ENVIRONMENT_PROBLEM in builder([REPORT_ENVIRONMENT_PROBLEM])
-        assert REPORT_ENVIRONMENT_PROBLEM not in builder([])

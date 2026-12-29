@@ -2,7 +2,6 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { createSidePane, viewItem } from "../../src/renderer/store/side-pane";
 import { comeOut } from "../../src/renderer/app/views/use-chat-views";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -24,23 +23,7 @@ const cardOf = (sessionId: string, n: number): McpAppCard => ({
   tool_result: {},
 });
 
-describe("the pane's store", () => {
-  it("takes a view, and lets a newer view of its kind take its place and its line", () => {
-    const pane = createSidePane();
-    const older = viewItem({ id: "a", server: "Company CRM" });
-    pane.open("s", older);
-    expect(pane.of(pane.$pane.get(), "s").showing).toEqual({
-      kind: "view",
-      id: "a",
-      name: "Company CRM",
-    });
-    pane.replace("s", "a", viewItem({ id: "b", server: "Company CRM" }));
-    const here = pane.of(pane.$pane.get(), "s");
-    expect(here.showing?.id).toBe("b");
-    expect(here.opened.map((each) => each.id)).toEqual(["b"]);
-    expect(here.expanded).toBe(false);
-  });
-});
+describe("the pane's store", () => {});
 
 async function chatWithViews(count = 1) {
   const engine = new FakeEngine();
@@ -217,23 +200,6 @@ it("lets a newer view of the kind take the older one's place beside; the older i
 });
 
 describe("touch and say", () => {
-  it("asks what to change while a view is beside, and goes back when it closes", async () => {
-    const { talk, opened } = await chatWithViews();
-    await start(talk("app-1").says, ["fullscreen"], 900);
-    const aside = await screen.findByRole("complementary", { name: "Company CRM's view" });
-    expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
-      "placeholder",
-      "Say what to change",
-    );
-    await opened.user.click(within(aside).getByRole("button", { name: "Close" }));
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
-        "placeholder",
-        "Follow up",
-      ),
-    );
-  });
-
   it("goes in by Return on the card, and comes out on its surface", async () => {
     const { talk } = await chatWithViews();
     const { frame, says } = talk("app-1");

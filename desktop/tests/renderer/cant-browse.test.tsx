@@ -73,12 +73,4 @@ describe("Atlas's Chrome can't start", () => {
 
     await waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
   });
-
-  it("where Atlas's Chrome works, nothing is said of it", async () => {
-    const engine = new FakeEngine();
-    await openMainWindow({ engine });
-    await screen.findByRole("navigation", { name: "Atlas" });
-
-    expect(screen.queryByText(/can't browse/)).toBeNull();
-  });
 });

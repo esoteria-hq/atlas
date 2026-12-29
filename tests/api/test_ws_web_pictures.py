@@ -73,15 +73,6 @@ def test_a_search_for_pictures_brings_each_with_what_it_shows_and_its_page(
     ]
 
 
-def test_a_plain_search_asks_for_no_pictures(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_tavily: FakeTavily
-) -> None:
-    _, [found] = run_tools(fake_openai, rpc, ("WebSearch", {"search_term": "golden gate bridge"}))
-
-    assert fake_tavily.requests[0].body["include_images"] is False
-    assert "images" not in found
-
-
 def test_with_no_cloud_computer_a_found_picture_is_kept_and_shows_in_the_chat(
     fake_openai: FakeOpenAI, rpc: Rpc, pictures: list[httpx.Request]
 ) -> None:

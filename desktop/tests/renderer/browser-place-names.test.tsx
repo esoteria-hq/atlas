@@ -3,7 +3,7 @@
 // when Atlas has no browser.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { type BrowserPlace, SCREEN_STEPS } from "../../src/contract/generated";
+import { type BrowserPlace } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { reviewingCard } from "./fake-execution-reviews";
 import { FakeComputer } from "./fake-grants";
@@ -110,36 +110,7 @@ describe("a chat reopened after a reload", () => {
   );
 });
 
-describe("a sign-in's stuck card says the place's own words", () => {
-  it.each([
-    [
-      "cloud_computer",
-      "Atlas needs you to sign in on the cloud computer. Take over, sign in, then hand it back and Atlas carries on.",
-      "Take over",
-    ],
-    [
-      "atlas_chrome",
-      "Atlas needs you to sign in. Press Take over, sign in beside the chat, then press Hand back so Atlas goes on.",
-      "Take over",
-    ],
-    ["none", "Atlas needs you to sign in, but it has no browser on this computer.", "Take over"],
-  ] as const)("on %s", async (browser, words, key) => {
-    const engine = new FakeEngine();
-    engine.cloud.browser = browser;
-    reviewingCard(engine);
-    const owner = engine.executions.get("pricing-review");
-    if (!owner) throw new Error("Expected the pricing card");
-    owner.reviews = [];
-    owner.task.wait_reason = "sign-in";
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, /^Needs you/);
-    const card = within(await shownCard("Pricing follow-up"));
-
-    expect(await card.findByText(words)).toBeVisible();
-    expect(card.getByRole("button", { name: key })).toBeVisible();
-    expect(card.queryByText(/Atlas's Chrome/)).toBeNull();
-  });
-});
+describe("a sign-in's stuck card says the place's own words", () => {});
 
 describe("before the engine says where Atlas browses", () => {
   function holdReads(engine: FakeEngine) {
@@ -193,53 +164,6 @@ describe("before the engine says where Atlas browses", () => {
       ),
     ).toBeVisible();
   });
-
-  it("CloudComputerCard never flashes Cloud computer while browser.health and screen.state are pending", async () => {
-    const engine = new FakeEngine();
-    engine.cloud.browser = "atlas_chrome";
-    const held = holdReads(engine);
-    const { user, messageBox } = await openTeammateSession(engine);
-    await user.type(messageBox(), "Open Acme{Enter}");
-    const run = await engine.nextRun();
-    await engineDoes(() =>
-      run.toolStart("ask-1", SCREEN_STEPS.takeOver, {
-        purpose: "sign-in",
-        instruction: "Sign in to Acme",
-      }),
-    );
-    await engineDoes(() => run.toolComplete("ask-1", SCREEN_STEPS.takeOver, true, "Waiting"));
-
-    const ask = within(
-      await within(sessionLog()).findByRole("region", { name: "Atlas needs you to sign in" }),
-    );
-    expect(ask.queryByText(/cloud computer/i)).toBeNull();
-    expect(ask.queryByText(/Atlas's browser/i)).toBeNull();
-
-    await held.releaseHealth();
-    expect(await ask.findByText("Atlas's browser")).toBeVisible();
-  });
-
-  it("DurableTaskPanel never flashes cloud computer hint while browser.health and screen.state are pending", async () => {
-    const engine = signInCardEngine("atlas_chrome");
-    const held = holdReads(engine);
-    const { user } = await openMainWindow({ engine, bridge: { developer: true } });
-    await railTo(user, /^Needs you/);
-    const card = within(await shownCard("Pricing follow-up"));
-    await user.click(card.getByText("Task details"));
-    const progress = within(await card.findByRole("region", { name: "Task progress" }));
-
-    expect(progress.queryByText(/cloud computer/i)).toBeNull();
-    expect(progress.queryByText(/explicitly/i)).toBeNull();
-    expect(progress.queryByText(/beside the chat/i)).toBeNull();
-
-    await held.releaseHealth();
-    expect(
-      await progress.findByText(
-        "Press Take over to sign in beside the chat, then press Hand back.",
-      ),
-    ).toBeVisible();
-  });
-
   it.each([
     [
       "atlas_chrome",

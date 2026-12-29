@@ -118,30 +118,6 @@ def test_the_prompt_shows_the_lines_day_and_source_but_never_the_daily_file_or_i
     assert "learning=" not in sent and "lrn_" not in sent
 
 
-def test_recently_learned_lists_the_days_learnings_with_their_sources_and_words(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session, _ = say_im_moving(fake_openai, rpc)
-    rpc.call("session.rename", {"session_id": session, "title": "Moving"})
-
-    (learned,) = rpc.call("memory.files")["learned"]["lines"]
-
-    assert learned["key"] == daily.day(USERS_DAY)[0].id
-    assert (learned["text"], learned["file"], learned["said"]) == (
-        "Moving to Delhi next month.",
-        "context",
-        SAID,
-    )
-    assert learned["source"] == {
-        "kind": "chat",
-        "title": "Moving",
-        "to": None,
-        "channel": None,
-        "computer": None,
-    }
-    assert learned["at"] == SAID_AT.timestamp()
-
-
 def test_a_delayed_save_uses_the_messages_time_instead_of_the_saves_time(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:

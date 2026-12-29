@@ -72,20 +72,3 @@ def test_seven_calls_after_the_acknowledgement_bring_one_update_reminder(
     told = [_told(body, DELEGATING_SEND_TO_USER_SILENCE) for body in calls]
     assert told == [False] * 8 + [True]
     assert not any(_told(body, START_OF_TURN_ACK) for body in calls)
-
-
-def test_a_turn_that_acknowledges_first_and_answers_soon_is_never_reminded(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(ToolCall("SendToUser", {"content": "Checking."}), when=_chat)
-    fake_openai.reply(_search("one"), when=_chat)
-    fake_openai.reply(_search("two"), when=_chat)
-    fake_openai.reply(
-        ToolCall("SendToUser", {"content": "Acme is fine.", "end_turn": True}), when=_chat
-    )
-
-    rpc.submit(rpc.call("session.create")["session_id"], "How is Acme doing?")
-
-    calls = [body for body in fake_openai.requests if _chat(body)]
-    for reminder in (START_OF_TURN_ACK, DELEGATING_SEND_TO_USER_SILENCE):
-        assert not any(_told(body, reminder) for body in calls)

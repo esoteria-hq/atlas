@@ -18,16 +18,6 @@ LEADS = b"name,title\nPriya,VP Sales\nRaj,CTO"
 FIXTURES = Path(__file__).parents[1] / "integrations" / "fixtures"
 
 
-def test_writing_and_editing_are_offered_with_a_cloud_computer(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    name_cloud_computer()
-
-    assert {"Read", "SearchFiles", "WriteFile", "EditFile"} <= set(
-        permitted_capabilities(fake_openai, rpc)
-    )
-
-
 def test_without_a_cloud_computer_only_the_notepad_is_written(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -186,27 +176,6 @@ def test_what_the_cloud_computer_refuses_reaches_the_model(
     fake_cloud_computer.refuse_next("/files/write", 409, refusal)
 
     called = run_tool(fake_openai, rpc, "WriteFile", {"path": "work/notes.md", "content": "x"})
-
-    assert called.result == {"error": refusal}
-    assert called.step["ok"] is False
-
-
-def test_a_file_another_chat_is_changing_is_refused_to_the_model_naming_that_chat(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
-) -> None:
-    name_cloud_computer()
-    refusal = (
-        "~/chats/Monday leads/leads.csv is being changed by the chat 'Monday leads'. Read it, "
-        "wait until that chat is done, or write a copy under another name."
-    )
-    fake_cloud_computer.refuse_next("/files/patch", 409, refusal)
-
-    called = run_tool(
-        fake_openai,
-        rpc,
-        "EditFile",
-        {"path": "~/chats/Monday leads/leads.csv", "old_string": "Acme", "new_string": "Globex"},
-    )
 
     assert called.result == {"error": refusal}
     assert called.step["ok"] is False

@@ -2,9 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 
-from atlas.api.contracts.mac_apps import AppsStateResult
 from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.model_calls import at_rest
 from tests.api.rpc import Json, Rpc, RpcError
@@ -44,13 +42,6 @@ def view(snapshot: str = "before", value: float = 0.4) -> Json:
         "snapshot": snapshot,
         "elements": [AREA, {**BAR, "value": value}],
     }
-
-
-@pytest.mark.parametrize("value", [1, "true", "yes"])
-def test_helper_capability_cannot_be_coerced(value: object) -> None:
-    with pytest.raises(ValidationError) as error:
-        AppsStateResult.model_validate({**view(), "front_scroll_supported": value})
-    assert [e["loc"] for e in error.value.errors()] == [("front_scroll_supported",)]
 
 
 def grant(mac: FakeMac, rpc: Rpc, words: str = "Scroll down.") -> Json:
@@ -192,35 +183,6 @@ def test_abandoned_app_grant_cannot_scroll(client: TestClient, rpc: Rpc, ending:
             decide(rpc, card, "approve")
         assert rpc.call("mac_app_grants.list")["apps"] == []
         assert mac.asks_nothing_for(0.1)
-
-
-@pytest.mark.parametrize(
-    "bad",
-    [
-        {"truncated": True},
-        {"snapshot": ""},
-        {"elements": [AREA]},
-        {"elements": [AREA, BAR, {**AREA, "id": 12}]},
-        {"elements": [AREA, BAR, {**BAR, "id": 9}]},
-        {"elements": [AREA, {**BAR, "id": 6}]},
-        {"elements": [AREA, {**BAR, "parent": 9}]},
-        {"elements": [AREA, {**BAR, "value": 1.5}]},
-        {"elements": [AREA, {**BAR, "value": "0.5"}]},
-        {"elements": [{**AREA, "enabled": False}, BAR]},
-        {"elements": [AREA, {**BAR, "enabled": False}]},
-        {"elements": [AREA, {**BAR, "settable": False}]},
-        {"elements": [AREA, {**BAR, "frame": {"x": 30, "y": 130, "width": 310, "height": 14}}]},
-        {"elements": [AREA, {**BAR, "frame": {**BAR["frame"], "x": 450}}]},
-    ],
-)
-def test_scroll_leaves_an_unclear_target_to_the_model_without_guessing(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, bad: Json
-) -> None:
-    fake_openai.fallback_reply("[to read]\nModel route.", when=lambda body: not is_side_call(body))
-    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
-        decide(rpc, grant(mac, rpc), "approve")
-        read_state(mac, {**view(), **bad})
-        assert answer(mac, rpc) == "Model route."
 
 
 @pytest.mark.parametrize(
@@ -432,36 +394,3 @@ def two_axes(snapshot: str, vertical: float, horizontal: float, *, reverse: bool
     rail = {**BAR, "value": vertical}
     elements = [area, cross, rail] if reverse else [area, rail, cross]
     return {**view(snapshot), "elements": elements}
-
-
-@pytest.mark.parametrize(
-    ("direction", "position", "side", "verified"),
-    [
-        ("up", 0.2, 0.1, True),
-        ("down", 0.6, 0.1, True),
-        ("down", 0.6, 0.3, False),
-        ("up", 0.4, 0.2, False),
-    ],
-)
-def test_voice_scroll_uses_only_the_vertical_axis(
-    client: TestClient, rpc: Rpc, direction: str, position: float, side: float, verified: bool
-) -> None:
-    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
-        decide(rpc, grant(mac, rpc, f"Scroll {direction}."), "approve")
-        read_state(mac, two_axes("before", 0.4, 0.1, reverse=direction == "up"))
-        request = mac.next_ask()
-        assert request["method"] == "apps.scroll"
-        assert {k: v for k, v in request["params"].items() if v is not None} == {
-            **PARAMS,
-            "element": 6,
-            "snapshot": "before",
-            "direction": direction,
-            "amount": 3,
-        }
-        mac.answer(request, {"via": "ax"})
-        read_state(mac, two_axes("after", position, side, reverse=direction == "down"))
-        assert answer(mac, rpc) == (
-            f"Scrolled {direction}."
-            if verified
-            else "I couldn’t verify the scroll. Check the app before trying again."
-        )

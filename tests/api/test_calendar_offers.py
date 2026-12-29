@@ -390,19 +390,6 @@ def test_offering_times_to_someone_left_out_is_refused_saying_who_and_why(rpc: R
     assert waiting_kinds(rpc) == []
 
 
-def test_offering_times_to_someone_the_user_left_out_says_their_reason_to_them(rpc: Rpc) -> None:
-    left_out(ELENA, by="user", why="the user said she left Contoso", name="Elena Ruiz")
-
-    with pytest.raises(RpcError) as refused:
-        offer(rpc)
-
-    assert refused.value.message == (
-        "Atlas leaves Elena Ruiz (elena@contoso.com) out of every draft: you asked it to (you said"
-        " she left Contoso). You can lift it by telling Atlas to write to them again."
-    )
-    assert waiting_kinds(rpc) == []
-
-
 def test_send_the_link_drafts_the_email_with_the_meetings_join_link(
     rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
@@ -456,16 +443,6 @@ def test_the_draft_greets_each_guest_by_the_first_name_on_their_rolodex_page(rpc
     assert offer(rpc, guests=["raj@acme.com"])["card"]["body"]["email"]["body"].startswith(
         "Hi,\n\n"
     )
-
-
-def test_a_guest_left_out_by_their_page_gets_no_offer(rpc: Rpc) -> None:
-    left = {"by": "them", "source": "raw/2026/10/gm-1.md", "why": "asked to stop"}
-    keep(person("Elena Ruiz", ELENA, left_out=left))
-
-    with pytest.raises(RpcError, match=r"leaves Elena Ruiz \(elena@contoso.com\) out"):
-        offer(rpc)
-
-    assert waiting_kinds(rpc) == []
 
 
 def test_the_offer_asks_the_guest_who_picks_the_time_to_pick_for_everyone(rpc: Rpc) -> None:

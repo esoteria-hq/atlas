@@ -15,18 +15,11 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Any, Literal, Protocol, cast
+from typing import Any, Literal
 
 from atlas import config_voice
 from atlas.config import rep_name, rep_timezone
 from atlas.harness.agent import Clock, utc_now
-from atlas.harness.openai_stream_events import (
-    ModelReply,
-    StreamPart,
-    TextDelta,
-    ToolCallDone,
-)
-from atlas.harness.openai_transport import ModelRequest
 from atlas.local_tts import LocalTtsDownloads
 from atlas.store.sessions import Message, ToolCall
 from atlas.tts_models import DeepgramTtsChoice, LocalTtsChoice, ServerTtsChoice, TtsChoice
@@ -46,6 +39,15 @@ from atlas.voice.call_bridge import (
     save_call_record,
     search_conversations,
 )
+from atlas.voice.call_ear import CALL_INPUT_SAMPLE_RATE, CallAudioGate
+from atlas.voice.call_model import (
+    TransportVoiceRunner,
+    VoiceTurnInput,
+    VoiceTurnRunner,
+)
+from atlas.voice.call_model import (
+    VoiceCallModel as VoiceCallModel,
+)
 from atlas.voice.call_prompt import (
     VOICE_RECEIPT_INSTRUCTION,
     CallPersona,
@@ -64,21 +66,12 @@ from atlas.voice.stt import SpeechStream, SpeechToText, SpeechToTextUnavailable,
 
 logger = logging.getLogger(__name__)
 
-CALL_INPUT_SAMPLE_RATE = 16_000
 _ENDPOINT_SILENCE_S = 0.65
 _PAUSE_MERGE_WINDOW_MS = 5_000
-_MAX_TOOL_ROUNDS = 3
 _NOISE_TAG = re.compile(r"\s*\[[^\]]*\]\s*")
 _MULTISPACE = re.compile(r"\s+")
 
 type CallStateName = Literal["connecting", "listening", "thinking", "speaking", "muted", "ended"]
-
-
-class VoiceCallModel(Protocol):
-    """Streaming LLM interface satisfied by `OpenAITransport` and unit-test fakes."""
-
-    def stream(self, request: ModelRequest) -> AsyncIterator[StreamPart]: ...
-
 
 type TtsStreamFn = Callable[[AsyncIterator[str], CallTtsConfig], AsyncIterator[bytes]]
 type EventEmit = Callable[[dict[str, Any]], Awaitable[None]]
@@ -129,6 +122,7 @@ class VoiceCallDeps:
     tts_downloads: LocalTtsDownloads
     clock: Clock = utc_now
     tts_stream: TtsStreamFn | None = None
+    turn_runner: VoiceTurnRunner | None = None
 
 
 @dataclass
@@ -176,12 +170,17 @@ class VoiceCallSession:
         self._closed = False
         self._hang_up_requested = False
 
+        self._runner: VoiceTurnRunner = deps.turn_runner or TransportVoiceRunner(
+            deps.model, options.call_id
+        )
         self._history: list[Message] = []
+        self._pending_inputs: list[str] = []
         self._turns: list[VoiceCallTurn] = []
         self._nudges: list[VoiceCallNudge] = []
         self._pending_work: list[str] = []
 
         self._stt_stream: SpeechStream | None = None
+        self._audio_gate = CallAudioGate()
         self._utterance_has_audio = False
         self._utterance_has_words = False
         self._utterance_item_id: str | None = None
@@ -213,6 +212,8 @@ class VoiceCallSession:
     async def start(self) -> None:
         """Register the call, emit `ready`, and optionally open with a spoken greeting."""
         self._deps.registry.register(self.call_id, self.session_id, self.on_work_landed)
+        if isinstance(self._tts_config.choice, LocalTtsChoice):
+            self._deps.tts_downloads.prefetch(self._tts_config.choice.model)
         await self._emit_event(
             {
                 "type": "ready",
@@ -266,15 +267,46 @@ class VoiceCallSession:
         """Accept incoming 16 kHz mono Int16 PCM audio from the caller's microphone."""
         if self._closed or self._muted or not pcm:
             return
-        if self._stt_stream is None:
-            await self._open_utterance_stream()
-        if self._stt_stream is None:
+        if self._state == "speaking":
+            self._audio_gate.reset_for_speaking()
             return
-        self._utterance_has_audio = True
-        await self._stt_stream.send(pcm)
+        if self._audio_gate.in_echo_guard():
+            return
+        if self._stt_stream is not None and self._audio_gate.should_discard_stream(
+            self._stt_stream, has_words=self._utterance_has_words
+        ):
+            await self._discard_stt_stream()
+        to_send = await self._prepare_audio_for_stt(pcm)
+        stream = self._stt_stream
+        if to_send and stream is not None:
+            self._utterance_has_audio = True
+            await stream.send(to_send)
+
+    async def _prepare_audio_for_stt(self, pcm: bytes) -> bytes | None:
+        if self._stt_stream is not None:
+            return pcm
+        if not self._audio_gate.can_open_stream():
+            return None
+        buffered = self._audio_gate.buffer_until_speech(pcm)
+        if buffered is None:
+            return None
+        await self._open_utterance_stream()
+        return buffered if self._stt_stream is not None else None
+
+    async def _discard_stt_stream(self) -> None:
+        self._cancel_endpoint_timer()
+        stream = self._stt_stream
+        self._stt_stream = None
+        self._utterance_has_audio = False
+        self._utterance_has_words = False
+        self._utterance_last_partial = ""
+        if stream is not None:
+            with contextlib.suppress(Exception):
+                await stream.close()
 
     async def handle_barge_in(self, heard_ms: int) -> None:
         """Cancel the current spoken reply at `heard_ms` and record what the caller heard."""
+        self._audio_gate.clear_echo_guard()
         if self._turn_task is None or self._turn_task.done():
             return
         attempt = self._speaking
@@ -305,7 +337,9 @@ class VoiceCallSession:
         if self._closed or not cleaned:
             return
         if not as_spoken:
-            self._append_history("user", f"[user_message] {cleaned}")
+            note = f"[user_message] {cleaned}"
+            self._append_history("user", note)
+            self._pending_inputs.append(note)
             return
         if self._state == "speaking":
             await self.handle_barge_in(0)
@@ -362,6 +396,8 @@ class VoiceCallSession:
             self._stt_stream = None
             with contextlib.suppress(Exception):
                 await stream.close()
+        with contextlib.suppress(Exception):
+            await self._runner.close()
         record = self._build_record()
         with contextlib.suppress(OSError):
             save_call_record(record)
@@ -435,7 +471,9 @@ class VoiceCallSession:
                 kind="dictation",
                 take_id=f"{self.call_id}-{self._utterance_item_id}",
             )
+            self._audio_gate.note_opened()
         except SpeechToTextUnavailable as error:
+            self._audio_gate.note_open_failed()
             await self._emit_event(
                 {"type": "error", "code": "stt_unavailable", "message": str(error)}
             )
@@ -498,11 +536,16 @@ class VoiceCallSession:
             replaced = True
             if self._history and self._history[-1].role == "user":
                 self._history[-1] = replace(self._history[-1], content=merged)
+            if self._pending_inputs:
+                self._pending_inputs[-1] = merged
+            else:
+                self._pending_inputs.append(merged)
         else:
             self._turns.append(
                 VoiceCallTurn(item_id=item_id, role="user", text=cleaned, at_ms=now_ms)
             )
             self._append_history("user", cleaned)
+            self._pending_inputs.append(cleaned)
         self._last_user_turn_ms = now_ms
         self._assistant_replied_since_user = False
         await self._emit_event(
@@ -547,6 +590,7 @@ class VoiceCallSession:
                 )
             if prompt is not None:
                 self._append_history("user", prompt)
+                self._pending_inputs.append(prompt)
             await self._run_model_turn()
             if self._hang_up_requested and not self._closed:
                 await self.close()
@@ -592,65 +636,71 @@ class VoiceCallSession:
         )
         note = f'[Interrupted mid-reply after: "{heard}". Unheard remainder: "{unheard}"]'
         self._append_history("assistant", note)
+        self._runner.note_interruption(note)
 
     async def _run_model_turn(self) -> None:
         await self._set_state("thinking")
         instructions = build_call_instructions(self._persona())
         tools = voice_call_tools()
-        for _ in range(_MAX_TOOL_ROUNDS):
-            request = ModelRequest(
-                instructions=instructions,
-                history=tuple(self._history),
-                effort="low",
-                answer_tokens=600,
-                tools=tools,
-                cache_scope=f"voice-call:{self.call_id}",
-                runs_own=True,
+        pending = tuple(self._pending_inputs)
+        self._pending_inputs.clear()
+        attempt = _SpeakingAttempt(
+            item_id=f"a_{uuid.uuid4().hex[:8]}", started_at_ms=self._elapsed_ms()
+        )
+        self._speaking = attempt
+        text_queue: asyncio.Queue[str | None] = asyncio.Queue()
+        speaker = asyncio.create_task(self._speak_queue(attempt, text_queue))
+
+        async def _on_text_delta(delta: str) -> None:
+            if not delta:
+                return
+            attempt.text += delta
+            await text_queue.put(delta)
+            await self._emit_event(
+                {
+                    "type": "transcript",
+                    "role": "assistant",
+                    "text": attempt.text,
+                    "final": False,
+                    "item_id": attempt.item_id,
+                    "replaced": False,
+                }
             )
-            outcome = await self._stream_one_round(request)
-            if outcome is None:
-                return
-            spoken_text, tool_calls = outcome
-            if not tool_calls:
-                return
-            self._append_history("assistant", spoken_text, tool_calls=tuple(tool_calls))
-            should_continue = await self._execute_tool_calls(tool_calls)
-            if not should_continue:
-                return
 
-    async def _consume_model_parts(
-        self,
-        request: ModelRequest,
-        attempt: _SpeakingAttempt,
-        text_queue: asyncio.Queue[str | None],
-        tool_calls: list[ToolCall],
-    ) -> None:
-        async for part in self._deps.model.stream(request):
-            if isinstance(part, TextDelta) and part.text:
-                attempt.text += part.text
-                await text_queue.put(part.text)
-                await self._emit_event(
-                    {
-                        "type": "transcript",
-                        "role": "assistant",
-                        "text": attempt.text,
-                        "final": False,
-                        "item_id": attempt.item_id,
-                        "replaced": False,
-                    }
+        try:
+            await self._runner.run_turn(
+                VoiceTurnInput(
+                    instructions=instructions,
+                    history=self._history,
+                    pending_inputs=pending,
+                    tools=tools,
+                    execute_tool=self._run_one_tool,
+                    on_text_delta=_on_text_delta,
                 )
-            elif isinstance(part, ToolCallDone):
-                tool_calls.append(part.call)
-            elif isinstance(part, ModelReply):
-                if part.text and not attempt.text:
-                    attempt.text = part.text
-                    await text_queue.put(part.text)
-                if part.tool_calls and not tool_calls:
-                    tool_calls.extend(part.tool_calls)
+            )
+            await text_queue.put(None)
+            await speaker
+        except asyncio.CancelledError:
+            speaker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await speaker
+            raise
+        except Exception as error:  # noqa: BLE001 - report model failure cleanly on the socket
+            speaker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await speaker
+            logger.warning("voice call %s model turn failed: %s", self.call_id, error)
+            await self._emit_event({"type": "error", "code": "model_error", "message": str(error)})
+            return
+        finally:
+            if self._speaking is attempt:
+                self._speaking = None
 
-    async def _finalize_spoken_turn(
-        self, attempt: _SpeakingAttempt, tool_calls: list[ToolCall]
-    ) -> str:
+        if attempt.audio_bytes > 0:
+            self._audio_gate.arm_echo_guard()
+        await self._finalize_spoken_turn(attempt)
+
+    async def _finalize_spoken_turn(self, attempt: _SpeakingAttempt) -> str:
         final_text = attempt.text.strip()
         if not final_text:
             return ""
@@ -663,8 +713,7 @@ class VoiceCallSession:
                 at_ms=attempt.started_at_ms,
             )
         )
-        if not tool_calls:
-            self._append_history("assistant", final_text)
+        self._append_history("assistant", final_text)
         await self._emit_event(
             {
                 "type": "transcript",
@@ -699,50 +748,10 @@ class VoiceCallSession:
                 {"type": "error", "code": "tts_unavailable", "message": str(error)}
             )
 
-    async def _stream_one_round(self, request: ModelRequest) -> tuple[str, list[ToolCall]] | None:
-        attempt = _SpeakingAttempt(
-            item_id=f"a_{uuid.uuid4().hex[:8]}", started_at_ms=self._elapsed_ms()
-        )
-        self._speaking = attempt
-        text_queue: asyncio.Queue[str | None] = asyncio.Queue()
-        tool_calls: list[ToolCall] = []
-        speaker = asyncio.create_task(self._speak_queue(attempt, text_queue))
-        try:
-            await self._consume_model_parts(request, attempt, text_queue, tool_calls)
-            await text_queue.put(None)
-            await speaker
-        except asyncio.CancelledError:
-            speaker.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await speaker
-            raise
-        except Exception as error:  # noqa: BLE001 - report model failure cleanly on the socket
-            speaker.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await speaker
-            logger.warning("voice call %s model turn failed: %s", self.call_id, error)
-            await self._emit_event({"type": "error", "code": "model_error", "message": str(error)})
-            return None
-        finally:
-            if self._speaking is attempt:
-                self._speaking = None
-
-        final_text = await self._finalize_spoken_turn(attempt, tool_calls)
-        return final_text, tool_calls
-
     def _default_tts_stream(
         self, deltas: AsyncIterator[str], config: CallTtsConfig
     ) -> AsyncIterator[bytes]:
         return stream_speech_pcm(deltas, config, downloads=self._deps.tts_downloads)
-
-    async def _execute_tool_calls(self, tool_calls: list[ToolCall]) -> bool:
-        keep_talking = True
-        for call in tool_calls:
-            args = _parse_args(call.arguments)
-            output, more = await self._run_one_tool(call.name, args)
-            self._append_history("tool", output, tool_call_id=call.call_id, tool_name=call.name)
-            keep_talking = keep_talking and more
-        return keep_talking
 
     async def _tool_send_task(self, args: dict[str, Any]) -> tuple[str, bool]:
         ok, detail = relay_task_to_main_agent(
@@ -788,11 +797,3 @@ class VoiceCallSession:
             self._hang_up_requested = True
             return json.dumps({"ok": True}), False
         return json.dumps({"error": f"Unknown voice call tool {name!r}."}), True
-
-
-def _parse_args(raw: str) -> dict[str, Any]:
-    try:
-        parsed = json.loads(raw)
-        return cast(dict[str, Any], parsed) if isinstance(parsed, dict) else {}
-    except ValueError:
-        return {}

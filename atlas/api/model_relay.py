@@ -31,6 +31,7 @@ from atlas.harness.openai_transport import (
     anonymous_id,
     placeholder_thought,
 )
+from atlas.harness.past_sdk_check import past_sdk_check
 from atlas.harness.relay_model import RelayModel
 from atlas.model_relay_route import MESSAGES_SUFFIX, PREFIX, SUFFIX
 from atlas.store import allowances, coding_job_tokens, traces
@@ -252,7 +253,7 @@ class _Relay:
             return reservation
         traced = self._begun(body, route.model, held)
         try:
-            events = await route.client.responses.create(**body, stream=True)
+            events = await route.client.responses.create(**past_sdk_check(body), stream=True)
         except openai.APIError as error:
             status = error.status_code if isinstance(error, openai.APIStatusError) else None
             return self._failed(reservation, traced, status, error.code, str(error))

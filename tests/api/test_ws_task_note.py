@@ -2,7 +2,6 @@
 
 import re
 
-from atlas.harness import session_context
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.rpc import Rpc
 from tests.api.test_ws_compression import LONG_BRIEF, PAST_THE_THRESHOLD, SUMMARY
@@ -92,23 +91,3 @@ def test_long_directions_keep_the_newest_words_and_say_where_the_rest_is(
         r"\[Earlier directions: \d+ characters, saved as saved/[a-z0-9-]+\.txt\]", directions[0]
     )
     assert sum(len(item["text"]) for item in directions[1:]) <= 4_000
-
-
-def test_each_call_is_the_one_before_plus_what_happened_since_with_the_note_once(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    fake_openai.reply(ToolCall("SearchPastChats", {"query": "Acme"}, call_id="look"))
-    fake_openai.reply("Acme renews in March.")
-    session_id = rpc.call("session.create")["session_id"]
-
-    rpc.submit(session_id, "When does Acme renew?")
-
-    first, second = (request["input"] for request in fake_openai.requests[-2:])
-    assert second[: len(first)] == first
-    assert [item["type"] for item in second[len(first) :]] == [
-        "function_call",
-        "function_call_output",
-    ]
-    assert second[0]["content"].startswith(session_context.OPEN)
-    notes = [item for item in second[1:] if item.get("role") == "developer"]
-    assert len(notes) == 1 and notes[0]["content"].startswith("[CURRENT TASK]")

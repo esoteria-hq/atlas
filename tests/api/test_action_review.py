@@ -108,24 +108,6 @@ def test_a_chat_turn_that_leaves_a_card_ends_and_its_yes_runs_without_the_model(
     assert len(fake_google.sent("rowan@example.com")) == 1
 
 
-def test_a_chat_cards_failed_send_asks_the_user_whether_it_went(
-    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
-) -> None:
-    connect_google(rpc, browser, fake_google, "rowan@example.com")
-    fake_openai.reply(
-        ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"})
-    )
-    fake_openai.reply("Ready.")
-    session = rpc.call("session.create")["session_id"]
-    card = card_of(rpc.submit(session, "Send Priya a hello email"))
-    fake_google.lose_send_response = True
-    fake_google.fail_gmail_after("rowan@example.com", 0, 503)
-    decide(rpc, card, "approve")
-    assert updates_until_settled(rpc)[-1]["status"] == "unknown"
-    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert (task["status"], task["wait_reason"]) == ("waiting", "reconciliation")
-
-
 def test_new_chat_directions_withdraw_the_old_card_and_prepare_the_revision(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:

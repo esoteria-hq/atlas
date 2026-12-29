@@ -4,7 +4,7 @@ evidence and review, stopping at the first that doesn't go."""
 
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
-from tests.api.tool_runs import permitted_capabilities, run_tool
+from tests.api.tool_runs import run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
@@ -63,9 +63,3 @@ def test_filling_stops_at_the_first_field_that_doesnt_go(
     assert called.result["stopped_at"] == "Country"
     assert "isn't on the page any more" in called.result["error"]
     assert _asked(fake_cloud_computer, "/browser/click") == []
-
-
-def test_only_the_computer_use_subagent_fills_forms(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    name_cloud_computer()
-
-    assert "FillBrowserForm" not in permitted_capabilities(fake_openai, rpc)

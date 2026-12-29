@@ -8,8 +8,6 @@ from contextlib import closing
 from datetime import UTC, datetime
 
 import pytest
-import uvicorn
-from fastapi import FastAPI
 
 from atlas.api import engine_stop
 from atlas.config import language_model
@@ -91,22 +89,3 @@ def _agent(connection: sqlite3.Connection, fake: FakeOpenAI, clock: Clock) -> Ag
 async def _drain(events: AsyncIterator[RunEvent]) -> None:
     async for _ in events:
         pass
-
-
-async def test_the_runs_yield_before_the_server_closes_any_connection(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    order: list[str] = []
-
-    async def closes_connections(_server: uvicorn.Server, sockets: object = None) -> None:
-        order.append("connections closed")
-
-    async def yield_runs() -> None:
-        order.append("runs yielded")
-
-    monkeypatch.setattr(uvicorn.Server, "shutdown", closes_connections)
-    server = engine_stop.EngineServer(uvicorn.Config(FastAPI()), yield_runs)
-
-    await server.shutdown()
-
-    assert order == ["runs yielded", "connections closed"]

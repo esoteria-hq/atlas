@@ -33,10 +33,10 @@ from atlas.local_tts import LocalTtsDownloads
 from atlas.store import sessions as stored_sessions
 from atlas.store.db import transaction
 from atlas.voice.call_bridge import VoiceCallRegistry
+from atlas.voice.call_model import VoiceCallModel, WaterfallVoiceRunner
 from atlas.voice.call_session import (
     TtsStreamFn,
     VoiceCallDeps,
-    VoiceCallModel,
     VoiceCallOptions,
     VoiceCallSession,
 )
@@ -61,6 +61,7 @@ class VoiceCallRuntime:
     tts_downloads: LocalTtsDownloads
     clock: Clock
     tts_stream: TtsStreamFn | None = None
+    use_subscription_routing: bool = True
 
 
 def add_voice_call_routes(app: FastAPI, runtime: VoiceCallRuntime) -> None:
@@ -172,6 +173,17 @@ async def _serve(socket: WebSocket, runtime: VoiceCallRuntime) -> None:
         if not _session_exists(runtime, start.session_id):
             await _send_error(socket, "session_not_found", f"No session {start.session_id!r}.")
             return
+        turn_runner = (
+            WaterfallVoiceRunner(
+                runtime.database,
+                start.session_id,
+                start.call_id,
+                runtime.model,
+                clock=runtime.clock,
+            )
+            if runtime.use_subscription_routing
+            else None
+        )
         deps = VoiceCallDeps(
             database=runtime.database,
             speech_to_text=runtime.speech_to_text,
@@ -181,6 +193,7 @@ async def _serve(socket: WebSocket, runtime: VoiceCallRuntime) -> None:
             tts_downloads=runtime.tts_downloads,
             clock=runtime.clock,
             tts_stream=runtime.tts_stream,
+            turn_runner=turn_runner,
         )
         options = VoiceCallOptions(
             call_id=start.call_id,

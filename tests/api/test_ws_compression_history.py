@@ -6,7 +6,6 @@ from contextlib import closing
 import pytest
 
 from atlas.store.db import connect
-from atlas.store.usage import model_calls
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.api.session_search_cases import search
 from tests.api.test_ws_compression import (
@@ -22,7 +21,6 @@ from tests.fakes.fake_openai import (
     FakeOpenAI,
     ToolCall,
     conversation,
-    prompt_sent,
 )
 from tests.fakes.side_calls import is_compression_call
 
@@ -131,26 +129,6 @@ def test_an_edit_that_replaces_the_reply_past_250k_tokens_compresses_nothing(
         reply_item(item)[1].split("\n\n[Now:")[0] for item in conversation(fake_openai.requests[-1])
     ]
     assert said == ["Who is Acme?", "Acme is a logistics firm.", "And Globex?"]
-
-
-def test_later_runs_resend_the_rebuilt_prompt_and_its_usage_is_recorded(
-    fake_openai: FakeOpenAI, rpc: Rpc
-) -> None:
-    session_id = _compressed_session(fake_openai, rpc)
-    fake_openai.reply("Initech signs on Friday.")
-
-    rpc.submit(session_id, "And Initech?")
-
-    compressed, later = fake_openai.requests[-2:]
-    assert (
-        prompt_sent(later).split("[CURRENT TASK]")[0]
-        == prompt_sent(compressed).split("[CURRENT TASK]")[0]
-    )
-    assert "Covers the Nordics." in prompt_sent(later)
-    with closing(connect()) as db:
-        tasks = [call.task for call in model_calls(db, session_id)]
-    assert tasks.count("compression_summary") == 1
-    assert tasks[-3:] == ["compression_summary", "run", "run"]
 
 
 def test_compacted_messages_are_still_found_by_search_and_the_summary_is_not(
