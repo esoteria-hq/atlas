@@ -16,6 +16,7 @@ from websockets.frames import Close
 from atlas.integrations import relay_broker
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.route_broker import NotRouted
+from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.anyio
 
@@ -59,7 +60,7 @@ async def _running_broker(
     )
     runner = asyncio.create_task(broker.run())
     try:
-        await asyncio.wait_for(connected.wait(), timeout=2.0)
+        await asyncio.wait_for(connected.wait(), timeout=HANG_GUARD)
         yield broker
     finally:
         await broker.close()
