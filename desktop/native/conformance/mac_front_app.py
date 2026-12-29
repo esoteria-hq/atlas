@@ -69,6 +69,27 @@ def in_front(session: Session, report: Report) -> None:
                     clicked == {"ok": True, "via": "ax_focus"},
                     clicked,
                 )
+    with fixture(front="slow") as pid:
+        if fronted(session, report, pid):
+            slow_to_draw(session, report, pid)
+
+
+def slow_to_draw(session: Session, report: Report, pid: int) -> None:
+    """The first emoji an app draws can take it longer than macOS waits for its answer."""
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aim = {"snapshot": state.get("snapshot"), "element": find(state, "AXTextArea").get("id")}
+    session.ask({"cmd": "app-set-value", "pid": pid, **aim, "value": "Meet "})
+    session.ask({"cmd": "app-key", "pid": pid, "key": "cmd+down"})
+    time.sleep(0.3)
+    caret = session.ask({"cmd": "capture-writing", "blocked": BLOCKED})
+    said = {"cmd": "write-text", "blocked": BLOCKED, "target": caret.get("target")}
+    written = session.ask({**said, "text": "\U0001f44b"})
+    after = find(session.ask({"cmd": "app-state", "pid": pid}), "AXTextArea").get("value")
+    report.check(
+        "words the app is slow to draw go in, and Atlas says so",
+        written.get("ok") is True and after == "Meet \U0001f44b",
+        [written, after],
+    )
 
 
 def fronted(session: Session, report: Report, pid: int) -> bool:
