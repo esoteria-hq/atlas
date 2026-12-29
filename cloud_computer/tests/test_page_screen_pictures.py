@@ -10,10 +10,19 @@ from typing import Any
 
 import pytest
 
-from cloud_computer.page_screen_frames import Pointer
+from cloud_computer import page_screen
+from cloud_computer.page_screen import PageScreens
+from cloud_computer.page_screen_frames import Pointer, encode
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
 from tests.conftest import local_proxy
-from tests.fake_lens import FakeBrowser, RecordingCDPClient
+from tests.fake_lens import (
+    CrispControl,
+    FakeBrowser,
+    FakeBrowsers,
+    FakeLens,
+    FakeWebSocket,
+    RecordingCDPClient,
+)
 from tests.test_atlas_chrome_screen import (
     PANE,
     layout_becomes,
@@ -89,6 +98,40 @@ async def test_a_new_layout_waits_for_the_picture_being_taken() -> None:
     assert ("Emulation.setDeviceMetricsOverride", 1.0) in [
         (method, params.get("deviceScaleFactor")) for method, params in chrome.calls
     ]
+
+
+@pytest.mark.anyio
+async def test_a_press_waiting_for_a_picture_is_dropped_once_the_user_hands_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    taking, taken, opened = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    lenses: list[FakeLens] = []
+    crisp = CrispControl(started=taking, release=taken)
+    monkeypatch.setattr(page_screen, "_SETTLE_DELAY", 0.01)
+    monkeypatch.setattr(
+        PageLens, "open", FakeLens.open_factory(crisp=crisp, created=lenses, opened=opened)
+    )
+    browsers = FakeBrowsers(browser=FakeBrowser(), task_id="task-1")
+    control = browsers.control("task-1")
+    await control.take_over_safely()
+    screens = PageScreens(browsers, hidden=lambda text: text, tick=0.01)
+    viewer = FakeWebSocket()
+    viewer.push_view(PANE)
+    serving = asyncio.create_task(screens.serve("task-1", viewer, on_input=lambda: None))
+    async with asyncio.timeout(5):
+        await opened.wait()
+        await lenses[0].wait_fit()
+        lenses[0].emit_frame(b"\xff\xd8\xffa frame")
+        await taking.wait()
+        viewer.push_bytes(encode(Pointer(1, 0.5, 0.5, "down", "left", 1, 0, 0, 0)))
+        await asyncio.sleep(0.05)
+        await control.hand_back_safely()
+        taken.set()
+        await asyncio.sleep(0.05)
+        viewer.disconnect()
+        await serving
+
+    assert lenses[0].points == []
 
 
 def test_a_press_lands_where_the_user_pressed_as_a_picture_is_taken(
