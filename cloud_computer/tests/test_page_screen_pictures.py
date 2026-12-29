@@ -93,7 +93,7 @@ async def test_a_press_does_not_wait_for_a_picture_the_page_s_dialog_holds_open(
             lens.point(Pointer(1, 0.5, 0.5, "down", "left", 1, 0, 0, 0), 450, 300)
         )
         await asyncio.sleep(0)
-        lens._dialog_opening({"type": "alert"}, "sess-1")  # pyright: ignore[reportPrivateUsage] - Chrome's event
+        lens._dialog_opening({"type": "alert"}, "sess-1")  # pyright: ignore[reportPrivateUsage] - stands in for the event Chrome sends
         await press
         assert await taking is None
 
