@@ -9,6 +9,7 @@ from atlas.store.waits import LOST_ACCESS
 from tests.api.rpc import Rpc
 from tests.api.test_failed_card_words import fail
 from tests.api.test_row_titles import draft
+from tests.fakes.clock import MovableClock
 
 
 def test_only_failed_cards_for_the_exact_provider_and_connection_count() -> None:
@@ -133,9 +134,12 @@ def test_waiting_cards_a_lost_connection_holds_count_off_chats_only() -> None:
 
 
 def test_execution_list_counts_the_failed_action_and_the_waiting_draft_it_holds(
-    rpc: Rpc,
+    rpc: Rpc, clock: MovableClock
 ) -> None:
     from atlas.store import watched_stuck_cards
+
+    # The engine ends a stuck card left from an earlier day.
+    today = clock().timestamp()
 
     with closing(db.connect()) as database:
         account = connections.save_connection(
@@ -164,7 +168,7 @@ def test_execution_list_counts_the_failed_action_and_the_waiting_draft_it_holds(
             trigger="event",
             toolset="proactive",
             owner="fixture",
-            now=1,
+            now=today,
         )
         watched_stuck_cards.opened(
             database,
@@ -175,7 +179,7 @@ def test_execution_list_counts_the_failed_action_and_the_waiting_draft_it_holds(
             origin_id=account.id,
             fix="connect",
             connector="slack",
-            now=1,
+            now=today,
         )
 
     shown = next(card for card in rpc.call("execution.list")["cards"] if card["id"] == task.id)
