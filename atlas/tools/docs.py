@@ -44,7 +44,7 @@ async def write(args: JsonObject, context: ToolContext) -> str:
     if doc_id:
         found = docs.newest(context.database, doc_id)
         if found is None:
-            return tool_error("No Doc has this doc_id. List them with doc_list.")
+            return tool_error("No Doc has this doc_id. List them with ListDocs.")
         after = args.get("version")
         if not isinstance(after, int) or isinstance(after, bool):
             return tool_error(
@@ -151,7 +151,7 @@ def _moved(doc_id: str) -> str:
 async def read(args: JsonObject, context: ToolContext) -> str:
     found = docs.newest(context.database, text(args, "doc_id") or "")
     if found is None:
-        return tool_error("No Doc has this doc_id. List them with doc_list.")
+        return tool_error("No Doc has this doc_id. List them with ListDocs.")
     return json.dumps(
         {
             "doc_id": found.doc_id,
