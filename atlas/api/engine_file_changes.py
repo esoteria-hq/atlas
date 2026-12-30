@@ -413,6 +413,19 @@ def _in_obsidian_vault(files: "EngineFiles", real: str, home: str) -> bool:
     return False
 
 
+def _line_matches(source_lines: list[str], old_lines: list[str]) -> list[int]:
+    matches: list[int] = []
+    index = 0
+    limit = len(source_lines) - len(old_lines) + 1
+    while index < limit:
+        if all(source_lines[index + j].rstrip() == old_lines[j] for j in range(len(old_lines))):
+            matches.append(index)
+            index += len(old_lines)
+        else:
+            index += 1
+    return matches
+
+
 def _apply_replacement(
     text: str, old_string: str, new_string: str, *, replace_all: bool, shown: str
 ) -> tuple[str, int]:
@@ -426,11 +439,7 @@ def _apply_replacement(
         )
     source_lines = text.split("\n")
     old_lines = [line.rstrip() for line in old_string.split("\n")]
-    matches = [
-        i
-        for i in range(len(source_lines) - len(old_lines) + 1)
-        if all(source_lines[i + j].rstrip() == old_lines[j] for j in range(len(old_lines)))
-    ]
+    matches = _line_matches(source_lines, old_lines)
     if not matches:
         raise Refused("bad_request", f"old_string wasn't found in {shown}.")
     if len(matches) > 1 and not replace_all:
@@ -443,8 +452,6 @@ def _apply_replacement(
     out: list[str] = []
     cursor = 0
     for start in matches:
-        if start < cursor:
-            continue
         out.extend(source_lines[cursor:start])
         out.extend(replacement)
         cursor = start + len(old_lines)
