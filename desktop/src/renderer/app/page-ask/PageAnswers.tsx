@@ -51,7 +51,10 @@ export function PageAskBox({
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (busy) field.current?.focus();
+    if (busy) {
+      field.current?.focus();
+      return;
+    }
     onAsk();
   };
   return (
