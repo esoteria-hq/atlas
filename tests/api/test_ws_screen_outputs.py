@@ -157,3 +157,31 @@ def test_chained_message_records_stops_and_recovers_on_its_browser_owner(
     assert record_tasks == {first["id"]}
     assert file_tasks == {first["id"]}
     assert len(rpc.call("artifact.list")["files"]) == 1
+
+
+def test_recover_without_call_id_selects_latest_recording_when_task_recorded_twice(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    import hashlib
+
+    from tests.fakes.fake_openai import ToolCall
+
+    name_cloud_computer()
+    fake_cloud_computer.file("downloads/screen-demo.mp4", b"guarded-encoded-frames")
+    fake_openai.reply(ToolCall("RecordScreen", {"seconds": 10}, call_id="record-1"))
+    fake_openai.reply(ToolCall("RecordScreen", {"seconds": 10}, call_id="record-2"))
+    fake_openai.reply("Recorded both.")
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Record two clips")
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+
+    recovered = run_tool(fake_openai, rpc, "PublishScreenRecording", {"task_id": task["id"]})
+
+    assert "error" not in recovered.result, recovered.result
+    expected_id = hashlib.sha256(f"{task['id']}\0record-2".encode()).hexdigest()
+    recover_calls = [
+        r.body["recording_id"]
+        for r in fake_cloud_computer.requests
+        if r.path in {"/computer/record/stop", "/computer/record/status"}
+    ]
+    assert recover_calls[-1] == expected_id
