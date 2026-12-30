@@ -629,8 +629,13 @@ it("offers Copy link while waiting, nudges after 10 minutes without cancelling, 
       vi.advanceTimersByTime(10 * 60_000);
     });
     expect(waiting.getByText(/Still signing in\?/)).toBeVisible();
+    expect(waiting.queryByRole("button", { name: "Reopen" })).toBeNull();
     const tryAgain = waiting.getByRole("button", { name: "Try again" });
     expect(tryAgain).toBeVisible();
+    expect(waiting.getAllByRole("button").map((key) => key.textContent)).toEqual([
+      "Try again",
+      "Copied",
+    ]);
 
     await user.click(tryAgain);
     await waitFor(() =>
@@ -639,6 +644,8 @@ it("offers Copy link while waiting, nudges after 10 minutes without cancelling, 
       ).toHaveLength(2),
     );
     expect(waiting.queryByText(/Still signing in\?/)).toBeNull();
+    expect(waiting.getByRole("button", { name: "Reopen" })).toBeVisible();
+    expect(waiting.queryByRole("button", { name: "Try again" })).toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(15 * 60_000);
