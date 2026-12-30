@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownCodeBlock } from "../../src/renderer/components/markdown-code";
@@ -312,5 +315,98 @@ describe("MarkdownCodeBlock", () => {
     expect(wrapBtn).toHaveTextContent("Wrap lines");
     expect(wrapBtn).toHaveAttribute("aria-pressed", "false");
     expect(pre).toHaveClass("whitespace-pre", "overflow-x-auto");
+  });
+
+  it("keeps active aria-pressed toggle buttons legible in dark mode at rest and on hover", () => {
+    const markdownCss = readFileSync(
+      resolve(
+        dirname(fileURLToPath(import.meta.url)),
+        "../../src/renderer/components/markdown.css",
+      ),
+      "utf8",
+    );
+    const unwrapped = markdownCss.replace(/@layer\s+components\s*\{([\s\S]*)\}\s*$/, "$1");
+    const style = document.createElement("style");
+    style.textContent = unwrapped;
+    document.head.append(style);
+
+    try {
+      act(() => {
+        setTheme("dark");
+      });
+      render(
+        <MarkdownCodeBlock>
+          <code className="language-ts">{"const x = 1;\n"}</code>
+        </MarkdownCodeBlock>,
+      );
+
+      const wrapBtn = screen.getByRole("button", { name: "Wrap lines" });
+      fireEvent.click(wrapBtn);
+      expect(wrapBtn).toHaveAttribute("aria-pressed", "true");
+
+      // Specificity (b = classes/attributes/pseudo-classes, c = elements) + source order for rules
+      // in markdown.css, optionally simulating :hover or :focus-visible on the target button.
+      const specificityOf = (selector: string): [number, number] => {
+        const classesAttrsPseudos = (
+          selector.match(/\.[a-zA-Z0-9_-]+|\[[^\]]+\]|:(?!not\(|is\()[a-zA-Z0-9_-]+/g) ?? []
+        ).length;
+        const elements = (selector.match(/(?:^|[\s>+~])[a-zA-Z][a-zA-Z0-9-]*/g) ?? []).length;
+        return [classesAttrsPseudos, elements];
+      };
+
+      const resolvedProp = (
+        el: Element,
+        prop: "background" | "color",
+        pseudo?: ":hover" | ":focus-visible",
+      ): string => {
+        let bestSpec: [number, number] = [-1, -1];
+        let bestOrder = -1;
+        let winner = "";
+        let order = 0;
+        const rules = style.sheet?.cssRules ?? [];
+        for (const rule of rules) {
+          if (!(rule instanceof CSSStyleRule)) continue;
+          const value = rule.style.getPropertyValue(prop).trim();
+          if (!value) continue;
+          for (const rawSelector of rule.selectorText.split(",")) {
+            const selector = rawSelector.trim();
+            if (!selector) continue;
+            order += 1;
+            const hasHover = selector.includes(":hover");
+            const hasFocus = selector.includes(":focus-visible");
+            if (hasHover && pseudo !== ":hover") continue;
+            if (hasFocus && pseudo !== ":focus-visible") continue;
+            const probe = pseudo ? selector.replaceAll(pseudo, "") : selector;
+            let matched: boolean;
+            try {
+              matched = el.matches(probe);
+            } catch {
+              matched = false;
+            }
+            if (!matched) continue;
+            const spec = specificityOf(selector);
+            const wins =
+              spec[0] > bestSpec[0] ||
+              (spec[0] === bestSpec[0] && spec[1] > bestSpec[1]) ||
+              (spec[0] === bestSpec[0] && spec[1] === bestSpec[1] && order > bestOrder);
+            if (wins) {
+              bestSpec = spec;
+              bestOrder = order;
+              winner = value;
+            }
+          }
+        }
+        return winner;
+      };
+
+      expect(resolvedProp(wrapBtn, "background")).toBe("var(--color-ink)");
+      expect(resolvedProp(wrapBtn, "color")).toBe("var(--color-paper-2)");
+      expect(resolvedProp(wrapBtn, "background", ":hover")).toBe("var(--color-ink)");
+      expect(resolvedProp(wrapBtn, "color", ":hover")).toBe("var(--color-paper-2)");
+      expect(resolvedProp(wrapBtn, "background", ":focus-visible")).toBe("var(--color-ink)");
+      expect(resolvedProp(wrapBtn, "color", ":focus-visible")).toBe("var(--color-paper-2)");
+    } finally {
+      style.remove();
+    }
   });
 });
