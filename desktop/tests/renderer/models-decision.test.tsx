@@ -83,4 +83,41 @@ describe("Settings › Models › Decision", () => {
       ).toBeInTheDocument(),
     );
   });
+
+  it("clicks Stop using and Remove key inside DecisionProviderForm without also submitting the form", async () => {
+    const engine = new FakeEngine();
+    const { user, section } = await openDecision(engine);
+
+    await user.click(within(section).getByRole("button", { name: /Perplexity/ }));
+    await user.type(within(section).getByLabelText("Perplexity API key"), "pplx-live-key-9999");
+    await user.click(within(section).getByRole("button", { name: "Use for decisions" }));
+    await waitFor(() =>
+      expect(within(section).getByText("Perplexity · sonar")).toBeInTheDocument(),
+    );
+
+    const beforeStop = engine.requests.length;
+    await user.click(within(section).getByRole("button", { name: /Perplexity/ }));
+    await user.click(within(section).getByRole("button", { name: "Stop using" }));
+    await waitFor(() =>
+      expect(
+        within(section).getByText("None · Triggers go straight to your Language model"),
+      ).toBeInTheDocument(),
+    );
+    const afterStop = engine.requests
+      .slice(beforeStop)
+      .filter((req) => req.method === "decision.choose");
+    expect(afterStop.map((req) => req.params)).toEqual([{ provider: "off" }]);
+
+    const beforeRemove = engine.requests.length;
+    await user.click(within(section).getByRole("button", { name: /Perplexity/ }));
+    await user.click(within(section).getByRole("button", { name: "Remove key" }));
+    await waitFor(() =>
+      expect(within(section).queryByRole("button", { name: "Remove key" })).toBeNull(),
+    );
+    const afterRemove = engine.requests.slice(beforeRemove);
+    expect(
+      afterRemove.filter((req) => req.method === "decision.remove_key").map((req) => req.params),
+    ).toEqual([{ provider: "perplexity" }]);
+    expect(afterRemove.filter((req) => req.method === "decision.choose")).toEqual([]);
+  });
 });
