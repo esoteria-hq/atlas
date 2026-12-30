@@ -176,15 +176,8 @@ class ResponseStream:
                     yield line
                 continue
             if isinstance(part, Reasoning) and part.hold is not None:
-                added, done = self._reasoning(part)
-                for event in [*self._close_message(), added]:
+                async for event in self._held_reasoning(part):
                     yield event
-                if isinstance(part.hold, Quiet):
-                    async for line in part.hold.lines():
-                        yield line
-                else:
-                    await part.hold.reach(session=self._holder)
-                yield done
                 continue
             if isinstance(part, ToolCall):
                 for event in self._close_message():
@@ -246,6 +239,18 @@ class ResponseStream:
             self._event("response.content_part.done", **at, part=_output_text(text)),
             self._done(message.output_index, done),
         ]
+
+    async def _held_reasoning(self, part: Reasoning) -> AsyncIterator[Json]:
+        added, *middle, done = self._reasoning(part)
+        for event in [*self._close_message(), added]:
+            yield event
+        if isinstance(part.hold, Quiet):
+            async for line in part.hold.lines():
+                yield line
+        elif part.hold is not None:
+            await part.hold.reach(session=self._holder)
+        for event in (*middle, done):
+            yield event
 
     def _reasoning(self, part: Reasoning) -> list[Json]:
         # The added event carries no encrypted content: only the done item is complete.
