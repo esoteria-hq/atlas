@@ -2,6 +2,7 @@
 as a model's would (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
 docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
+import asyncio
 import base64
 import hashlib
 import importlib.util
@@ -15,6 +16,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -24,9 +26,11 @@ from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
+from tests.fakes.fake_cloud_computer import ADDRESS as COMPUTER_ADDRESS
+from tests.fakes.fake_cloud_computer import KEY as COMPUTER_KEY
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
-from tests.waits import until
+from tests.waits import HANG_GUARD, until
 
 SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas"
 SEED = SKILL / "seed-question.py"
@@ -326,3 +330,46 @@ def test_the_tour_follow_ups_chat_leaves_one_card_group_sent_with_one_press(
     assert sorted(sent.message["To"] for sent in fake_google.sent(ADDRESS)) == sorted(
         to for to, _name in tour.FOLLOW_UPS
     )
+
+
+def test_sleeping_computer_holds_cleanup_again_after_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "path", [str(SKILL), *sys.path])
+    specification = importlib.util.spec_from_file_location(
+        "fixture_computer", SKILL / "fixture_computer.py"
+    )
+    assert specification and specification.loader
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+
+    def delete_request(task_id: str) -> httpx.Request:
+        return httpx.Request(
+            "POST",
+            f"{COMPUTER_ADDRESS}/tasks/delete",
+            headers={"Authorization": f"Bearer {COMPUTER_KEY}"},
+            json={"task_id": task_id, "session_id": "s-1", "trigger": "chat", "epoch": 1},
+        )
+
+    async def exercise() -> None:
+        computer = module.SleepingComputer(lambda: True)
+
+        computer.hold_cleanup("task-1")
+        first = asyncio.create_task(computer.handle_async_request(delete_request("task-1")))
+        await asyncio.sleep(0)
+        assert "task-1" in computer.cleanup_reached
+        assert not first.done()
+        computer.release_cleanup()
+        await asyncio.wait_for(first, timeout=HANG_GUARD)
+
+        computer.hold_cleanup("task-2")
+        second = asyncio.create_task(computer.handle_async_request(delete_request("task-2")))
+        await asyncio.sleep(0)
+        assert "task-2" in computer.cleanup_reached
+        try:
+            assert not second.done(), "second hold_cleanup returned immediately without waiting"
+        finally:
+            computer.release_cleanup()
+            await asyncio.wait_for(second, timeout=HANG_GUARD)
+
+    asyncio.run(exercise())
