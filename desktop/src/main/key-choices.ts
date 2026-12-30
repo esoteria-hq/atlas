@@ -159,7 +159,7 @@ export class KeyChoicesRunner {
       if (this.ports.tapArmed()) {
         const reply = await this.ports.arm(next);
         if (!reply.ok) {
-          this.rebind(previous);
+          if (this.holding) this.rebind(previous);
           await this.ports.arm(previous).catch(() => undefined);
           if (wasCapturing) this.capture(true);
           return "Couldn't apply that shortcut in the keyboard helper. Kept the current keys.";
@@ -167,7 +167,7 @@ export class KeyChoicesRunner {
       }
       this.ports.write(next);
     } catch {
-      this.rebind(previous);
+      if (this.holding) this.rebind(previous);
       await this.ports.arm(previous).catch(() => undefined);
       if (wasCapturing) this.capture(true);
       return "Couldn't save your keys. Kept the current keys.";
