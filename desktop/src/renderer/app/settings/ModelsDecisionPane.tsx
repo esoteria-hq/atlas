@@ -359,12 +359,24 @@ function DecisionProviderForm({
         </span>
         <div className="flex flex-wrap items-center gap-2">
           {provider.key_from === "key_file" && (
-            <Button size="sm" variant="quiet" disabled={locked} onClick={() => void removeKey()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              disabled={locked}
+              onClick={() => void removeKey()}
+            >
               Remove key
             </Button>
           )}
           {active && (
-            <Button size="sm" variant="quiet" disabled={locked} onClick={() => void stopUsing()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              disabled={locked}
+              onClick={() => void stopUsing()}
+            >
               Stop using
             </Button>
           )}
