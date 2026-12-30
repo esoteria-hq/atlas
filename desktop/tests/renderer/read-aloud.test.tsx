@@ -25,17 +25,15 @@ beforeEach(() => {
   $dictationActive.set(0);
 
   let made = 0;
-  vi.stubGlobal(
-    "URL",
-    Object.assign(URL, {
-      createObjectURL: (blob: Blob) => {
-        const url = `blob:read-aloud-${++made}`;
-        void blob.text().then((words) => audioOf.set(url, words));
-        return url;
-      },
-      revokeObjectURL: vi.fn(),
-    }),
-  );
+  class ReadAloudURL extends URL {
+    static override createObjectURL = (blob: Blob) => {
+      const url = `blob:read-aloud-${++made}`;
+      void blob.text().then((words) => audioOf.set(url, words));
+      return url;
+    };
+    static override revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", ReadAloudURL);
 
   class FakeAudioElement extends originalAudio {
     constructor(src?: string) {
@@ -58,7 +56,7 @@ afterEach(() => {
   resetReadAloud();
   resetVoiceCallStore();
   $dictationActive.set(0);
-  vi.stubGlobal("Audio", originalAudio);
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
