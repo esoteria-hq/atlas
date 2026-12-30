@@ -89,3 +89,37 @@ def test_the_user_says_a_lesson_is_wrong_and_the_chat_removes_it(
         ("remove", "chat", CI),
         ("update", "chat", ACME),
     ], "a corrected line's words before are the user's to keep out too"
+
+
+def test_update_lessons_treats_null_optional_fields_as_empty_not_literal_none(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    written()
+    fake_openai.reply(
+        ToolCall(
+            "UpdateLessons",
+            {"action": "correct", "line": ACME, "words": None, "why": None},
+            call_id="null-correct",
+        )
+    )
+    fake_openai.reply(
+        ToolCall(
+            "UpdateLessons",
+            {"action": "remove", "line": CI, "why": None},
+            call_id="null-remove",
+        )
+    )
+    fake_openai.reply("Done.")
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Update what you learned")
+
+    outputs = {
+        item["call_id"]: json.loads(item["output"])
+        for request in fake_openai.requests
+        for item in conversation(request)
+        if item.get("type") == "function_call_output"
+    }
+    assert "error" in outputs["null-correct"]
+    assert [line.words for line in lessons.read().lines] == [ACME]
+    [removed] = lessons.removed_by_user()
+    assert removed.why == ""
