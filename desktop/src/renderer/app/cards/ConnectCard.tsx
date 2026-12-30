@@ -258,7 +258,7 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
               {!signIn.code && (
                 <>
                   <Button size="sm" variant="quiet" onClick={signIn.reopen}>
-                    Reopen
+                    {signIn.stillWaiting ? "Try again" : "Reopen"}
                   </Button>
                   {signIn.copyLink && (
                     <Button
@@ -270,11 +270,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
                       }}
                     >
                       {copied ? "Copied" : "Copy link"}
-                    </Button>
-                  )}
-                  {signIn.stillWaiting && (
-                    <Button size="sm" variant="quiet" onClick={signIn.reopen}>
-                      Try again
                     </Button>
                   )}
                 </>
