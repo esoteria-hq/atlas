@@ -274,4 +274,98 @@ describe("the keys watched", () => {
     expect(refreshPermissions).toHaveBeenLastCalledWith("input_monitoring_denied");
     keyWatch.stop();
   });
+
+  it("does not reschedule polling or re-hold a backup when stop() runs during an in-flight check", async () => {
+    let resolveInFlight: ((reply: HelperReply) => void) | undefined;
+    let calls = 0;
+    const held: string[] = [];
+    const helper = {
+      keysArmed: false,
+      armKeys: vi.fn((): Promise<HelperReply> => {
+        calls += 1;
+        if (calls === 1) return Promise.resolve({ ok: false, error: "tap_refused" });
+        return new Promise<HelperReply>((resolve) => {
+          resolveInFlight = resolve;
+        });
+      }),
+    };
+    const keyWatch = new KeyWatch({
+      helper,
+      keys: () => DEFAULT_KEYS,
+      backup: {
+        rebind: (accelerator) => {
+          held.splice(0, held.length, accelerator);
+          return true;
+        },
+        unregister: () => held.splice(0, held.length),
+      },
+      composeAccelerator: () => "Alt+Space",
+      globeKeyAlso: async () => 0,
+      composeAlso: async () => null,
+      app: "Atlas",
+      words: () => ({ dictate: "fn", compose: "⌥Space", platform: "darwin" }),
+      changed: () => undefined,
+      log: () => undefined,
+    });
+
+    await keyWatch.start();
+    expect(held).toEqual(["Alt+Shift+Space"]);
+
+    // Fire the 5s timer so a second check() is awaiting helper.armKeys().
+    vi.advanceTimersByTime(5_000);
+    expect(helper.armKeys).toHaveBeenCalledTimes(2);
+    expect(resolveInFlight).toBeDefined();
+
+    // Stop while that second check() is still in flight, then settle it.
+    keyWatch.stop();
+    expect(held).toEqual([]);
+    resolveInFlight?.({ ok: false, error: "tap_refused" });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Neither another poll nor a re-held backup shortcut may occur after stop().
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(helper.armKeys).toHaveBeenCalledTimes(2);
+    expect(held).toEqual([]);
+  });
+
+  it("does not start polling when stop() runs while start() is awaiting armKeys", async () => {
+    let resolveStart: ((reply: HelperReply) => void) | undefined;
+    let notifyCalled: (() => void) | undefined;
+    const armKeysCalled = new Promise<void>((resolve) => {
+      notifyCalled = resolve;
+    });
+    const helper = {
+      keysArmed: false,
+      armKeys: vi.fn(() => {
+        notifyCalled?.();
+        return new Promise<HelperReply>((resolve) => {
+          resolveStart = resolve;
+        });
+      }),
+    };
+    const keyWatch = new KeyWatch({
+      helper,
+      keys: () => DEFAULT_KEYS,
+      backup: { rebind: () => true, unregister: () => undefined },
+      composeAccelerator: () => "Alt+Space",
+      globeKeyAlso: async () => 0,
+      composeAlso: async () => null,
+      app: "Atlas",
+      words: () => ({ dictate: "fn", compose: "⌥Space", platform: "darwin" }),
+      changed: () => undefined,
+      log: () => undefined,
+    });
+
+    const starting = keyWatch.start();
+    await armKeysCalled;
+    expect(helper.armKeys).toHaveBeenCalledTimes(1);
+
+    keyWatch.stop();
+    resolveStart?.({ ok: false, error: "tap_refused" });
+    await starting;
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(helper.armKeys).toHaveBeenCalledTimes(1);
+  });
 });
