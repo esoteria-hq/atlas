@@ -330,8 +330,11 @@ export function GeoMap(props: GeoMapProps): ReactNode {
   const theme = useCanvasTheme();
   const base = baseViewBox(props.region);
   const zoomable = props.zoomable !== false;
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [view, setView] = useState<{ zoom: number; x: number; y: number }>({
+    zoom: 1,
+    x: 0,
+    y: 0,
+  });
   const [selected, setSelected] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
@@ -342,34 +345,34 @@ export function GeoMap(props: GeoMapProps): ReactNode {
     panY: number;
   } | null>(null);
 
+  const zoom = view.zoom;
   const vw = base.w / zoom;
   const vh = base.h / zoom;
-  const vx = clamp(base.x + pan.x, 0, Math.max(0, MAP_W - vw));
-  const vy = clamp(base.y + pan.y, 0, Math.max(0, MAP_H - vh));
+  const vx = clamp(base.x + view.x, 0, Math.max(0, MAP_W - vw));
+  const vy = clamp(base.y + view.y, 0, Math.max(0, MAP_H - vh));
   const pins = props.pins ?? [];
   const routes = props.routes ?? [];
   const selectedPin = selected !== null ? pins[selected] : undefined;
 
   const zoomBy = (factor: number): void => {
     if (!zoomable) return;
-    setZoom((prev) => {
-      const next = clamp(Number((prev * factor).toFixed(2)), MIN_ZOOM, MAX_ZOOM);
-      if (next === prev) return prev;
-      const oldW = base.w / prev;
-      const oldH = base.h / prev;
+    setView((prev) => {
+      const next = clamp(Number((prev.zoom * factor).toFixed(2)), MIN_ZOOM, MAX_ZOOM);
+      if (next === prev.zoom) return prev;
+      const oldW = base.w / prev.zoom;
+      const oldH = base.h / prev.zoom;
       const newW = base.w / next;
       const newH = base.h / next;
-      setPan((curr) => ({
-        x: clamp(curr.x + (oldW - newW) / 2, 0, Math.max(0, MAP_W - newW)),
-        y: clamp(curr.y + (oldH - newH) / 2, 0, Math.max(0, MAP_H - newH)),
-      }));
-      return next;
+      return {
+        zoom: next,
+        x: clamp(prev.x + (oldW - newW) / 2, -base.x, Math.max(-base.x, MAP_W - base.x - newW)),
+        y: clamp(prev.y + (oldH - newH) / 2, -base.y, Math.max(-base.y, MAP_H - base.y - newH)),
+      };
     });
   };
 
   const reset = (): void => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+    setView({ zoom: 1, x: 0, y: 0 });
   };
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>): void => {
@@ -379,8 +382,8 @@ export function GeoMap(props: GeoMapProps): ReactNode {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      panX: pan.x,
-      panY: pan.y,
+      panX: view.x,
+      panY: view.y,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
@@ -393,10 +396,11 @@ export function GeoMap(props: GeoMapProps): ReactNode {
     const scaleY = box && box.height > 0 ? vh / box.height : 1;
     const dx = (event.clientX - drag.startX) * scaleX;
     const dy = (event.clientY - drag.startY) * scaleY;
-    setPan({
-      x: clamp(drag.panX - dx, -base.x, Math.max(0, MAP_W - base.x - vw)),
-      y: clamp(drag.panY - dy, -base.y, Math.max(0, MAP_H - base.y - vh)),
-    });
+    setView((prev) => ({
+      ...prev,
+      x: clamp(drag.panX - dx, -base.x, Math.max(-base.x, MAP_W - base.x - vw)),
+      y: clamp(drag.panY - dy, -base.y, Math.max(-base.y, MAP_H - base.y - vh)),
+    }));
   };
 
   const handlePointerUp = (event: PointerEvent<SVGSVGElement>): void => {
@@ -447,7 +451,7 @@ export function GeoMap(props: GeoMapProps): ReactNode {
               className="ac-button"
               aria-label="Reset map view"
               onClick={reset}
-              disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
+              disabled={zoom === 1 && view.x === 0 && view.y === 0}
             >
               Reset
             </button>
