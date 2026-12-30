@@ -245,7 +245,7 @@ class Reading:
         url, title = (
             (await page.get_url(), await page.get_title()) if page else (state.url, state.title)
         )
-        challenge = challenge_in(await evaluate(page, DETECT)) if page else None
+        challenge = await _challenge_on(page) if page else None
         return Page(
             url=url,
             title=title,
