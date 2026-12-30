@@ -141,7 +141,7 @@ export function KeyForm({
     );
     if (saved.ok) {
       let next = saved.value instanceof AlreadyDone ? null : saved.value;
-      if (next && effort !== (next.effort ?? "medium")) {
+      if (!next || effort !== (next.effort ?? "medium")) {
         const applied = await attempt(engine.once("model_key.set_effort", { effort }));
         if (applied.ok && !(applied.value instanceof AlreadyDone)) next = applied.value;
       }
