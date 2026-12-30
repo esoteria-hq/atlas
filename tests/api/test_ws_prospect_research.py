@@ -493,13 +493,14 @@ def test_a_research_whose_clay_was_removed_before_a_restart_ends_unknown_with_wh
         learn_your_voice=False,
     )
     with rep_client(restarted) as client, client.websocket_connect("/ws") as socket:
-        card: Json = {"status": "sending"}
-        for _ in range(50):
+
+        def settled() -> Json | None:
             history = Rpc(socket).call("session.history", {"session_id": session_id})
             parts = history["messages"][-1]["parts"]
             card = next(part["card"] for part in parts if part["kind"] == "approval")
-            if card["status"] != "sending":
-                break
+            return card if card["status"] != "sending" else None
+
+        card = until(settled)
 
     assert (card["status"], card["lifecycle"]["problem"]) == (
         "unknown",
