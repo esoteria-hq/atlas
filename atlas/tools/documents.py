@@ -538,13 +538,14 @@ def _replaced(source: dict[str, Any], old: str, new: str) -> dict[str, Any] | No
 
 
 async def edit(args: JsonObject, context: ToolContext) -> str:
-    source = args.get("source")
-    if not isinstance(source, dict) or not source:
+    raw_source = args.get("source")
+    if not isinstance(raw_source, dict) or not raw_source:
         return tool_error("Choose an authorized existing source file.")
+    source = cast(JsonObject, raw_source)
     before = await before_edit(context, source, text(args, "name"))
     if before.refused is not None:
         return tool_error(before.refused)
-    published = cast(JsonObject, source).get("id") or cast(JsonObject, source).get("published_id")
+    published = source.get("id") or source.get("published_id")
     kept = (
         document_sources.of(context.database, str(published))
         if isinstance(published, str) and before.replacing is None

@@ -114,9 +114,11 @@ def test_a_draft_the_mac_used_last_took_without_answering_isnt_asked_again_of_an
 
 
 def test_read_mac_mail_schema_describes_reading_a_message_not_searching() -> None:
-    import atlas.tools.apple_mail  # noqa: F401 - registers the Mac Mail tools
+    import importlib
+
     from atlas.tools.registry import declared_now
 
+    importlib.import_module("atlas.tools.apple_mail")
     tool = declared_now("ReadMacMail")
     assert tool is not None
     description = str(tool.schema["description"])
