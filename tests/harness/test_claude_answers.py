@@ -53,3 +53,24 @@ def test_thinking_and_a_tools_input_never_show_as_the_answer() -> None:
         return [message async for message in AnswerStream().heard(session())]
 
     assert asyncio.run(heard()) == [Words(MessageDelta("Hello."))]
+
+
+def test_taking_back_a_post_search_stream_restores_trimmed_trailing_whitespace() -> None:
+    from atlas.harness.subscription_turn_common import TurnText
+
+    words = TurnText()
+    words.append("Let me look. ")
+    words.break_paragraph()
+    answer = AnswerStream(words)
+
+    assert answer.changes(Words(MessageDelta("\n"))) == []
+    assert answer.changes(Words(MessageDelta("Acme "))) == [
+        MessageRetract(" "),
+        MessageDelta("\n\nAcme "),
+    ]
+    assert answer.shown(words.text) == "Let me look.\n\nAcme "
+    assert answer.changes(Words(None)) == [
+        MessageRetract("\n\nAcme "),
+        MessageDelta(" "),
+    ]
+    assert answer.shown(words.text) == "Let me look. "

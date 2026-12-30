@@ -3,11 +3,12 @@
 // It never activates, and its window joins every Space (a full-screen one too) ordered behind the
 // rest, so the checks drive an app in the background the way Atlas does, out of the user's way.
 // With --front=<field> it comes to the front instead, as the app a user speaks over is, the caret in
-// that field: AXTextField, AXTextArea, password or code.
+// that field: AXTextField, AXTextArea, password or code. With --front=slow the caret is in the text,
+// which takes longer to draw its first emoji than macOS waits for an app's answer.
 // It prints "ready" once its window is up and quits when stdin closes.
 import AppKit
 
-final class Fixture: NSObject, NSApplicationDelegate {
+final class Fixture: NSObject, NSApplicationDelegate, NSTextStorageDelegate {
     var window: NSWindow!
     let label = NSTextField(labelWithString: "Pressed 0")
     let moving = NSButton(title: "Move", target: nil, action: nil)
@@ -54,7 +55,9 @@ final class Fixture: NSObject, NSApplicationDelegate {
         }
         // A field that asks for a code looks ordinary but for its words.
         if CommandLine.arguments.contains("--front=code") { field.placeholderString = "One-time code" }
-        let first = ["--front=AXTextArea": text, "--front=password": secret] as [String: NSView]
+        if CommandLine.arguments.contains("--front=slow") { text.textStorage?.delegate = self }
+        let first = ["--front=AXTextArea": text, "--front=slow": text, "--front=password": secret]
+            as [String: NSView]
         window.makeFirstResponder(CommandLine.arguments.compactMap { first[$0] }.first ?? field)
         print("ready", ProcessInfo.processInfo.processIdentifier)
         fflush(stdout)
@@ -62,6 +65,13 @@ final class Fixture: NSObject, NSApplicationDelegate {
             while readLine() != nil {}
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
+    }
+
+    func textStorage(
+        _ storage: NSTextStorage, didProcessEditing _: NSTextStorageEditActions,
+        range _: NSRange, changeInLength _: Int
+    ) {
+        if storage.string.contains("👋") { Thread.sleep(forTimeInterval: 1.5) }
     }
 
     @objc func moveButton() { moving.frame.origin.x += 12 }

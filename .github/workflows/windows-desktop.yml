@@ -81,6 +81,8 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/desktop-packages
+      # A fresh PC's first Windows PowerShell start can outlast the 20 s of the installer's tests.
+      - run: powershell.exe -NoProfile -NonInteractive -Command exit
       - run: bun run test --shard=${{ matrix.shard }}/4
         id: tested
         working-directory: desktop

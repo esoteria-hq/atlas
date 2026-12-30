@@ -272,8 +272,72 @@ async def test_agent_code_model_override_propagates_to_subagents_and_titler_end_
     assert landed_titles == [("code-dogfood-1", "Parallel code check")]
     all_requests = [*fake_openai.requests, *fake_openai.side_requests]
     assert len(fake_openai.requests) == 4
-    assert len(fake_openai.side_requests) == 1
+    assert sum(is_title_call(req) for req in fake_openai.side_requests) == 1
     assert all(req["model"] == "gpt-6-luna" for req in all_requests)
+
+
+async def test_agent_code_model_override_propagates_to_status_lines(
+    fake_openai: FakeOpenAI, tmp_path: Path
+) -> None:
+    workspace = tmp_path / "repo"
+    workspace.mkdir()
+    statuses: list[str] = []
+    status_ready = asyncio.Event()
+
+    def is_status_call(body: dict[str, Any]) -> bool:
+        return 'Reply with JSON only: {"status":' in str(body.get("instructions", ""))
+
+    def on_status(_session_id: str, update: Any) -> None:
+        if update.text:
+            statuses.append(update.text)
+            status_ready.set()
+
+    fake_openai.fail(
+        402, "insufficient_balance", when=lambda body: body["model"] == "deepseek-flash"
+    )
+    fake_openai.reply(
+        '{"status": "is checking module state"}',
+        when=lambda body: is_status_call(body) and body["model"] == "gpt-6-luna",
+    )
+
+    with closing(connect()) as connection:
+        _seed_code_session(
+            connection,
+            "code-status-1",
+            workspace,
+            session_model="deepseek-flash",
+            model_override="gpt-6-luna",
+        )
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model_config("deepseek-flash"),
+            profile="dev",
+            clock=lambda: NOW,
+            on_status=on_status,
+        )
+        mid = add_message(
+            connection, "code-status-1", Message("user", "Check module state"), now=NOW.timestamp()
+        )
+        task = tasks.begin(
+            connection,
+            session_id="code-status-1",
+            message_id=mid,
+            instruction="Check module state",
+            trigger="chat",
+            toolset="code",
+            owner="owner",
+            now=NOW.timestamp(),
+        )
+        agent.status_lines.start(task)
+        await asyncio.wait_for(status_ready.wait(), timeout=HANG_GUARD)
+        agent.status_lines.finish(task)
+        await agent.aclose()
+
+    assert statuses == ["is checking module state"]
+    status_requests = [req for req in fake_openai.side_requests if is_status_call(req)]
+    assert len(status_requests) == 1
+    assert status_requests[0]["model"] == "gpt-6-luna"
 
 
 def _init_repo(workspace: Path) -> None:

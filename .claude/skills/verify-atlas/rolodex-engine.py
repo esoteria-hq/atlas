@@ -283,7 +283,7 @@ def app_factory() -> FastAPI:
         observe_sources=True,
         learn_your_voice=False,
         run_briefs=False,
-        own_work={"page_changes", "rolodex_readings", "rolodex_envelopes"},
+        own_work={"page_changes", "rolodex_readings", "rolodex_envelopes", "page_vectors"},
         look_every=0.1,
     )
 

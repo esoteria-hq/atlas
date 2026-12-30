@@ -208,14 +208,11 @@ passes the mouse through it to the app behind (`setIgnoreMouseEvents(true, { for
 the page says when the pointer crosses onto the sheet or the bar (`glass`), and main takes the mouse
 only there; a click outside is measured against those boxes.
 
-A Compose press samples the pointer once. The orb stays there while the user talks and the
-sheet grows above it, or below it near the top edge. The work area bounds the panel. Dictate
-and meetings keep their original position. If the front window is on another display, its
-display takes priority. A press opens on the display of the window the user works in: the press-time check
+A press opens the capsule on the display of the window the user works in: the press-time check
 asks the helper's `frontmost`, whose `window_bounds` is the window `capture` would picture
-(`Front` in `listening.ts`). A bead shown at key-down, before the helper answers, opens under the
-pointer and moves once it does (`CapsuleWindow.frontWindow`); a view that stood before the press
-stays where it is, and without bounds the pointer's display is used. The capsule hides from
+(`Front` in `listening.ts`). A bead shown at key-down, before the helper answers, opens at the
+foot of the pointer's display and moves once it does (`CapsuleWindow.frontWindow`); a view that
+stood before the press stays where it is, and without bounds the pointer's display is used. The capsule hides from
 screen recordings, screenshots and screen shares (`setContentProtection`) unless the user turned
 on Settings' Show the capsule in recordings (`main/capsule-recordings.ts`); Compose's picture is
 taken by window id and never holds it either way (`native/contract.md`, `capture`), and the ring

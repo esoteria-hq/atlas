@@ -16,6 +16,9 @@
 (* - _PageScreen._capture_settled awaits lens.capture_crisp(), so tab      *)
 (*   switches, screencast restarts (stream_gen bumps), and viewport        *)
 (*   resizes can interleave before the PNG returns (PR #457, a024d6301).   *)
+(*   While the user holds the page, Chrome scales it to take the picture,  *)
+(*   then puts back the layout from before it, so a press and a new layout *)
+(*   wait for the picture (PageLens._picturing).                           *)
 (* - PageScreens.serve enqueues viewer input into _PageScreen._input, and  *)
 (*   _PageScreen._work awaits _has_input before calling _do; Take over and *)
 (*   Hand back (Control) can interleave while input is queued or while an  *)
@@ -61,6 +64,10 @@ VARIABLES
     inputQueued,            \* whether viewer input is queued in _PageScreen._input
     staleFrameDelivered,    \* invariant latch for NoStaleFrameAfterTabOrGenSwitch
     inputWhileNotHeld,      \* invariant latch for InputOnlyWhileUserHoldsTask
+    \* The picture under way (PageLens.capture_crisp)
+    crispAttached,          \* TRUE while the lens still follows the page being pictured
+    pressWhilePictured,     \* invariant latch for PressNeverMeetsAScaledPage
+    layoutWhilePictured,    \* invariant latch for LayoutOutlastsPicture
     \* Coding job teardown & LocalTerminal.run / stop_task (OwnAgentJobs, LocalTerminal)
     jobState,               \* "idle" | "working" | "stopping_cmd" | "clearing_auth"
                             \* | "ready_to_end" | "ended" | "aborted"
@@ -70,10 +77,12 @@ VARIABLES
     stopRequested,          \* LocalTerminal.stop_task called for this task
     watcherCancelled        \* invariant latch for StopNeverCancelsWatcherReceipt
 
+pictureVars == <<crispAttached, pressWhilePictured, layoutWhilePictured>>
+
 screenVars == <<holder, autoActive, viewerConnected, atlasTab, userTab, lensTab, streamGen,
                 viewVer, lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                 shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
-                inputWhileNotHeld>>
+                inputWhileNotHeld, pictureVars>>
 
 jobVars == <<jobState, needsAuthClear, authClear, receiptTerminal, stopRequested,
              watcherCancelled>>
@@ -82,7 +91,8 @@ vars == <<holder, autoActive, viewerConnected, atlasTab, userTab, lensTab, strea
           viewVer, lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
           shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
           inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-          stopRequested, watcherCancelled>>
+          stopRequested, watcherCancelled, crispAttached, pressWhilePictured,
+          layoutWhilePictured>>
 
 \* Control.may_input: the user holds the task and Atlas's in-flight automation has drained.
 MayInput == holder = "user" /\ ~autoActive
@@ -94,6 +104,10 @@ DesiredTab ==
 \* Whether _PageScreen._look needs PageLens.aim to switch tab or restart the screencast.
 NeedsAim ==
     viewerConnected /\ (lensTab # DesiredTab \/ lensViewVer # viewVer)
+
+\* PageLens._picturing is held: Chrome has the page the lens follows scaled for a picture.
+\* Letting go of the tab ends that page's scaling, and the next one gets a lock of its own.
+BeingPictured == crispState = "capturing" /\ crispAttached
 
 TypeOK ==
     /\ holder \in {"atlas", "user"}
@@ -123,6 +137,9 @@ TypeOK ==
     /\ receiptTerminal \in BOOLEAN
     /\ stopRequested \in BOOLEAN
     /\ watcherCancelled \in BOOLEAN
+    /\ crispAttached \in BOOLEAN
+    /\ pressWhilePictured \in BOOLEAN
+    /\ layoutWhilePictured \in BOOLEAN
 
 Init ==
     /\ holder = "atlas"
@@ -151,6 +168,9 @@ Init ==
     /\ receiptTerminal = FALSE
     /\ stopRequested = FALSE
     /\ watcherCancelled = FALSE
+    /\ crispAttached = FALSE
+    /\ pressWhilePictured = FALSE
+    /\ layoutWhilePictured = FALSE
 
 \* ------------------------------------------------------------------------------------------
 \* Browser ownership & automation (Control)
@@ -164,7 +184,7 @@ AtlasStepStarts ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pictureVars>>
 
 \* Atlas's automation step switches Chrome's front_tab while running.
 AtlasSwitchesTab(t) ==
@@ -178,7 +198,7 @@ AtlasSwitchesTab(t) ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pictureVars>>
 
 \* Atlas leaves Control.automation(): sets _drained when active reaches 0.
 AtlasStepEnds ==
@@ -188,7 +208,7 @@ AtlasStepEnds ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pictureVars>>
 
 \* User presses Take over (Control.take_over_safely): flips holder to "user" immediately;
 \* MayInput becomes TRUE only once autoActive drains to FALSE.
@@ -200,7 +220,7 @@ UserTakesOver ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pictureVars>>
 
 \* User presses Hand back (Control.hand_back_safely + _PageScreen.handed_back):
 \* brings the user's last tab to front for Atlas, clears _user_tab, returns holder to "atlas".
@@ -214,7 +234,7 @@ UserHandsBack ==
                    crispState, crispTab, crispGen, crispView, seqBumped, shownTab, shownGen,
                    shownKind, inputQueued, staleFrameDelivered, inputWhileNotHeld, jobState,
                    needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, pictureVars>>
 
 \* ------------------------------------------------------------------------------------------
 \* Viewer connection, viewport resize, aiming, JPEG frames, crisp capture, and input
@@ -228,7 +248,7 @@ ViewerConnects ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pictureVars>>
 
 \* Last viewer leaves PageScreens.serve -> _PageScreen.stop closes lens.
 ViewerDisconnects ==
@@ -240,10 +260,11 @@ ViewerDisconnects ==
     /\ shownGen' = 0
     /\ shownKind' = "none"
     /\ inputQueued' = FALSE
+    /\ crispAttached' = FALSE
     /\ UNCHANGED <<holder, autoActive, atlasTab, userTab, streamGen, viewVer, crispState,
                    crispTab, crispGen, crispView, seqBumped, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pressWhilePictured, layoutWhilePictured>>
 
 \* Viewer sends a View resize (_PageScreen.viewed): updates _view and clears cached crisp frame.
 ViewerResizes ==
@@ -256,7 +277,7 @@ ViewerResizes ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, inputQueued, staleFrameDelivered, inputWhileNotHeld,
                    jobState, needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, pictureVars>>
 
 \* User switches tab in the Screen pane (_PageScreen._do TabAction("switch") or _opened popup).
 UserSwitchesTab(t) ==
@@ -270,21 +291,26 @@ UserSwitchesTab(t) ==
                    lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, inputQueued, staleFrameDelivered,
                    inputWhileNotHeld, jobState, needsAuthClear, authClear, receiptTerminal,
-                   stopRequested, watcherCancelled>>
+                   stopRequested, watcherCancelled, pictureVars>>
 
 \* _PageScreen._look + PageLens.aim: aims the lens at DesiredTab with current viewVer,
-\* stopping the old screencast, applying layout, and incrementing stream_gen.
+\* stopping the old screencast, applying layout, and incrementing stream_gen. A new layout for the
+\* page the lens already follows waits for a picture under way.
 LookAim ==
     /\ NeedsAim
     /\ streamGen < MaxGen
+    /\ ~(lensTab = DesiredTab /\ BeingPictured)
     /\ lensTab' = DesiredTab
     /\ lensViewVer' = viewVer
     /\ streamGen' = streamGen + 1
+    /\ crispAttached' = (crispAttached /\ lensTab = DesiredTab)
+    /\ layoutWhilePictured' =
+        (layoutWhilePictured \/ (lensTab = DesiredTab /\ BeingPictured))
     /\ UNCHANGED <<holder, autoActive, viewerConnected, atlasTab, userTab, viewVer,
                    crispState, crispTab, crispGen, crispView, seqBumped, shownTab, shownGen,
                    shownKind, inputQueued, staleFrameDelivered, inputWhileNotHeld, jobState,
                    needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, pressWhilePictured>>
 
 \* _PageScreen._framed: a screencast JPEG arrives from the currently aimed lens tab & stream_gen.
 ScreencastFrame ==
@@ -299,7 +325,7 @@ ScreencastFrame ==
                    viewVer, lensViewVer, crispState, crispTab, crispGen, crispView,
                    inputQueued, staleFrameDelivered, inputWhileNotHeld, jobState,
                    needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, pictureVars>>
 
 \* _PageScreen._capture_settled before `await lens.capture_crisp()`:
 \* snapshots expected_stream = (lens.tab, lens.stream_gen) and expected_view = self._view.
@@ -315,10 +341,12 @@ StartCrispCapture ==
     /\ crispGen' = streamGen
     /\ crispView' = viewVer
     /\ seqBumped' = FALSE
+    /\ crispAttached' = TRUE
     /\ UNCHANGED <<holder, autoActive, viewerConnected, atlasTab, userTab, lensTab, streamGen,
                    viewVer, lensViewVer, shownTab, shownGen, shownKind, inputQueued,
                    staleFrameDelivered, inputWhileNotHeld, jobState, needsAuthClear,
-                   authClear, receiptTerminal, stopRequested, watcherCancelled>>
+                   authClear, receiptTerminal, stopRequested, watcherCancelled,
+                   pressWhilePictured, layoutWhilePictured>>
 
 \* _PageScreen._capture_settled after `await lens.capture_crisp()` returns:
 \* drops the PNG if tab or stream_gen switched (a024d6301), view resized, or viewer left;
@@ -333,6 +361,7 @@ FinishCrispCapture ==
           /\ crispGen' = 0
           /\ crispView' = 0
           /\ seqBumped' = FALSE
+          /\ crispAttached' = FALSE
           /\ IF ~stale
              THEN /\ shownTab' = crispTab
                   /\ shownGen' = crispGen
@@ -342,7 +371,7 @@ FinishCrispCapture ==
     /\ UNCHANGED <<holder, autoActive, viewerConnected, atlasTab, userTab, lensTab, streamGen,
                    viewVer, lensViewVer, inputQueued, inputWhileNotHeld, jobState,
                    needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, pressWhilePictured, layoutWhilePictured>>
 
 \* PageScreens.serve receives a viewer pointer/key input and gates it on Control.may_input.
 ViewerSendsInput ==
@@ -355,20 +384,23 @@ ViewerSendsInput ==
                    viewVer, lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, staleFrameDelivered, inputWhileNotHeld,
                    jobState, needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, pictureVars>>
 
-\* _PageScreen._work pops queued input and re-checks Control.may_input before calling _do.
+\* _PageScreen._work pops queued input, waits for a picture under way (PageLens.picture_taken),
+\* and re-checks Control.may_input before calling _do, with no await between the two.
 WorkDispatchesInput ==
     /\ inputQueued
+    /\ ~BeingPictured
     /\ inputQueued' = FALSE
     /\ IF MayInput
-       THEN inputWhileNotHeld' = (inputWhileNotHeld \/ ~MayInput)
-       ELSE UNCHANGED inputWhileNotHeld
+       THEN /\ inputWhileNotHeld' = (inputWhileNotHeld \/ ~MayInput)
+            /\ pressWhilePictured' = (pressWhilePictured \/ BeingPictured)
+       ELSE UNCHANGED <<inputWhileNotHeld, pressWhilePictured>>
     /\ UNCHANGED <<holder, autoActive, viewerConnected, atlasTab, userTab, lensTab, streamGen,
                    viewVer, lensViewVer, crispState, crispTab, crispGen, crispView, seqBumped,
                    shownTab, shownGen, shownKind, staleFrameDelivered, jobState,
                    needsAuthClear, authClear, receiptTerminal, stopRequested,
-                   watcherCancelled>>
+                   watcherCancelled, crispAttached, layoutWhilePictured>>
 
 \* ------------------------------------------------------------------------------------------
 \* Coding job teardown & LocalTerminal.run / stop_task (OwnAgentJobs, LocalTerminal)
@@ -493,6 +525,12 @@ NoStaleFrameAfterTabOrGenSwitch == ~staleFrameDelivered
 
 \* Viewer input reaches the page only while the user holds control and Atlas automation drained.
 InputOnlyWhileUserHoldsTask == ~inputWhileNotHeld
+
+\* The user's press lands where they pressed: never on a page scaled for a picture.
+PressNeverMeetsAScaledPage == ~pressWhilePictured
+
+\* A layout is never set while a picture is under way, whose end would undo it.
+LayoutOutlastsPicture == ~layoutWhilePictured
 
 \* 73f03166c: a Codex job failing with not_signed_in never writes a terminal receipt while
 \* its expired auth.json clear is still pending.

@@ -27,17 +27,13 @@ describe("where the capsule stands", () => {
 
   it("keeps all four corners on a display left of the primary one", () => {
     const work = { x: -1366, y: -100, width: 1366, height: 768 };
-    for (const x of [-1366, -1]) {
-      for (const y of [-100, 667]) {
-        const bounds = capsuleBounds({ area: work, height: 285, pointer: { x, y } });
-        expect(bounds.x).toBeGreaterThanOrEqual(-1366);
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(0);
-        expect(bounds.y).toBeGreaterThanOrEqual(-76);
-        expect(bounds.y + bounds.height).toBeLessThanOrEqual(668);
-        expect(Math.abs(bounds.x + 300 - x)).toBeLessThanOrEqual(300);
-        if (y < 0) expect(bounds.y).toBeLessThan(0);
-      }
-    }
+    const bounds = capsuleBounds({ area: work, height: 285 });
+    expect(bounds.x).toBe(Math.round(-1366 + (1366 - 600) / 2));
+    expect(bounds.x).toBeGreaterThanOrEqual(-1366);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(0);
+    expect(bounds.y).toBe(668 - 285);
+    expect(bounds.y).toBeGreaterThanOrEqual(-76);
+    expect(bounds.y + bounds.height).toBe(668);
   });
 
   it("stops a sheet taller than the area 24 px from its top", () => {

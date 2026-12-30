@@ -170,7 +170,7 @@ export function startCompose(shared: {
     show: (view) => shared.capsule.show(view),
     inspect: () => shared.capsule.inspect(),
     pressed: () => shared.capsule.pressed(),
-    pressOpen: () => shared.capsule.pressOpen("compose"),
+    pressOpen: () => shared.capsule.pressOpen(),
     pressOver: () => shared.capsule.pressOver(),
     pressing: (down) => atlasWindow.pressing(down),
     holds: (on) => atlasWindow.capsuleHolds(on),

@@ -19,7 +19,14 @@ box=$here/containers
 case "$1" in
   info) echo aarch64 ;;
   image) exit 0 ;;
-  ps) ls "$box" ;;
+  ps)
+    for c in $(ls "$box"); do
+      case "$*" in
+        *label=atlas-verify-owner=*)
+          [[ " $* " == *" label=atlas-verify-owner=$(cat "$box/$c/owner") "* ]] || continue ;;
+      esac
+      echo "$c"
+    done ;;
   container)
     c=${@: -1}
     [ -d "$box/$c" ] && [ ! -f "$box/$c/broken" ] || exit 1
@@ -67,6 +74,7 @@ def container(
     idle: int = 0,
     limit: int = 60,
     broken: bool = False,
+    owner: int | None = None,
 ) -> None:
     box = tmp_path / "containers" / name
     box.mkdir()
@@ -74,6 +82,7 @@ def container(
     (box / "status").write_text(f"{status}\n")
     (box / "idle").write_text(f"{idle}\n")
     (box / "limit").write_text(f"{limit}\n")
+    (box / "owner").write_text(f"{os.getuid() if owner is None else owner}\n")
     if broken:
         (box / "broken").write_text("")
 
@@ -173,6 +182,23 @@ def test_up_removes_the_containers_nobody_uses(tmp_path: Path) -> None:
     assert "removed atlas-verify-gone (its checkout is gone)" in ran.stderr
     assert "removed atlas-verify-exited (stopped)" in ran.stderr
     assert "removed atlas-verify-idle (no command for 45 minutes)" in ran.stderr
+
+
+def test_up_leaves_the_containers_of_another_account_on_this_computer(tmp_path: Path) -> None:
+    repo, tools = checkout(tmp_path)
+    # Another account's home can't be looked into, so its checkout reads as gone.
+    theirs = tmp_path / "home-of-another/atlas"
+    someone_else = os.getuid() + 1
+    container(tmp_path, "atlas-verify-theirs", theirs, owner=someone_else)
+    container(tmp_path, "atlas-verify-idle", theirs, idle=90, owner=someone_else)
+    container(tmp_path, "atlas-verify-mine", tmp_path / "deleted-worktree")
+
+    ran = verify(repo, tools, "up", "--fixture", "productivity")
+
+    assert ran.returncode == 0, ran.stderr
+    assert left(tmp_path) == {"atlas-verify-theirs", "atlas-verify-idle", own_name(repo)}
+    started = next(c for c in calls(tmp_path) if c.startswith("run "))
+    assert f"--label atlas-verify-owner={os.getuid()} " in started
 
 
 def test_prune_keeps_a_container_another_up_just_created_and_one_it_cannot_read(

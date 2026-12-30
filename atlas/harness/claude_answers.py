@@ -15,6 +15,15 @@ from atlas.harness.events import (
     ToolStart,
 )
 from atlas.harness.model_errors import PlanLimitFailover
+from atlas.harness.subscription_turn_common import TurnText, join_turn_text
+
+
+def _common_prefix_len(left: str, right: str) -> int:
+    limit = min(len(left), len(right))
+    index = 0
+    while index < limit and left[index] == right[index]:
+        index += 1
+    return index
 
 
 class AnswerStream:
@@ -22,8 +31,17 @@ class AnswerStream:
     block still being written: it goes unless the block comes, or a stop or a correction keeps
     it."""
 
-    def __init__(self) -> None:
+    def __init__(self, words: TurnText | None = None) -> None:
+        self._words = words
         self.ahead = ""
+        self._trimmed = ""
+
+    def shown(self, committed: str) -> str:
+        return committed.removesuffix(self._trimmed) + self.ahead
+
+    def reset(self) -> None:
+        self.ahead = ""
+        self._trimmed = ""
 
     async def heard(self, messages: AsyncIterator[Message]) -> AsyncIterator[Message | Words]:
         """The session's messages, each raw stream event as what it changes on screen."""
@@ -46,41 +64,78 @@ class AnswerStream:
     def changes(self, words: Words) -> list[RunEvent]:
         if not isinstance(words.event, MessageDelta):
             return self.take_back()
-        self.ahead += words.event.text
+        text = words.event.text
+        if not self.ahead and self._words is not None and self._words.needs_break:
+            if not text.strip():
+                return []
+            base = self._words.text
+            kept = base.rstrip(" \t\r\n")
+            self._trimmed = base[len(kept) :]
+            added = join_turn_text(base, text)[len(kept) :]
+            self.ahead = added
+            return [
+                *([MessageRetract(self._trimmed)] if self._trimmed else []),
+                MessageDelta(added),
+            ]
+        self.ahead += text
         return [words.event]
 
-    def landed(self, message: AssistantMessage) -> list[RunEvent]:
+    def landed(self, message: AssistantMessage, before: str = "") -> list[RunEvent]:
         """What a whole block changes on screen: nothing when all its words show already."""
-        whole = "".join(block.text for block in message.content if isinstance(block, TextBlock))
-        if message.error is not None or not whole:
+        if message.error is not None:
             return []
-        if self.ahead.startswith(whole):
-            self.ahead = self.ahead.removeprefix(whole)
+        if self._words is None:
+            whole = "".join(block.text for block in message.content if isinstance(block, TextBlock))
+            return self._reconcile(self.ahead, whole) if whole else []
+        after = self._words.text
+        return [] if after == before else self._reconcile(self.shown(before), after)
+
+    def _reconcile(self, shown: str, target: str) -> list[RunEvent]:
+        if shown.startswith(target):
+            self.ahead = shown.removeprefix(target)
+            self._trimmed = ""
             return []
-        shown = "" if whole.startswith(self.ahead) else self.ahead
-        rest = whole if shown else whole.removeprefix(self.ahead)
-        self.ahead = ""
-        return [*([MessageRetract(shown)] if shown else []), MessageDelta(rest)]
+        prefix = _common_prefix_len(shown, target)
+        retract, add = shown[prefix:], target[prefix:]
+        self.reset()
+        return [
+            *([MessageRetract(retract)] if retract else []),
+            *([MessageDelta(add)] if add else []),
+        ]
 
     def take_back(self) -> list[RunEvent]:
-        taken, self.ahead = self.ahead, ""
-        return [MessageRetract(taken)] if taken else []
+        taken, trimmed = self.ahead, self._trimmed
+        self.reset()
+        return [
+            *([MessageRetract(taken)] if taken else []),
+            *([MessageDelta(trimmed)] if trimmed else []),
+        ]
+
+    def _reposition_for_step(self, step: ToolStart) -> list[RunEvent]:
+        # A step is kept above the block written after it, so it shows above it too.
+        ahead = self.ahead
+        events: list[RunEvent] = [*self.take_back(), step]
+        self.ahead = (
+            ahead.lstrip("\r\n") if self._words is not None and not self._words.text else ahead
+        )
+        if self.ahead:
+            events.append(MessageDelta(self.ahead))
+        return events
 
     async def settled(self, steps: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
         """`steps`, with the words of a block that never came taken back however they end, unless
         the ending keeps them."""
         try:
             async for event in steps:
-                if isinstance(event, ToolStart) and self.ahead:
-                    # A step is kept above the block written after it, so it shows above it too.
-                    yield MessageRetract(self.ahead)
-                    yield event
-                    yield MessageDelta(self.ahead)
+                if isinstance(event, ToolStart) and (self.ahead or self._trimmed):
+                    for moved in self._reposition_for_step(event):
+                        yield moved
                     continue
-                if isinstance(event, MessageComplete) and not event.text.endswith(self.ahead):
-                    for taken in self.take_back():
-                        yield taken
-                self.ahead = "" if isinstance(event, MessageComplete) else self.ahead
+                if isinstance(event, MessageComplete):
+                    if not event.text.endswith(self.ahead):
+                        for taken in self.take_back():
+                            yield taken
+                    self.reset()
                 yield event
         except (TimeoutError, ClaudeSDKError, PlanLimitFailover):
             for taken in self.take_back():

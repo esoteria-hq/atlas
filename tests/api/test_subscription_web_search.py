@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
 from atlas import config
 from atlas.harness import codex_program
 from tests.api.rpc import Rpc
@@ -200,3 +202,92 @@ def test_explicit_free_search_disables_native_search_on_codex(
     assert chat.models is not None and chat.models["models"][0]["supports_search_tool"] is False
     assert "WebSearch" in chat.tools
     assert "https://ddg.example/hit" in str(chat.answers["call_ws"]["contentItems"][0]["text"])
+
+
+def test_claude_direct_chat_separates_text_around_native_web_search(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    fake_claude.turn(
+        ClaudeStep("Let me look that up.", Use("WebSearch", {"query": "acme q4"}, "toolu_ws")),
+        ClaudeStep("Acme grew 40% in Q4."),
+    )
+    session = rpc.call("session.create", {"chat_mode": "direct"})["session_id"]
+
+    events = rpc.submit(session, "How did Acme do in Q4?")
+
+    completed = [e["payload"] for e in events if e["type"] == "message.complete"]
+    assert completed[-1]["text"] == "Let me look that up.\n\nAcme grew 40% in Q4."
+    history = rpc.call("session.history", {"session_id": session})["messages"]
+    assert [m["text"] for m in history if m["role"] == "atlas"] == [
+        "Let me look that up.\n\nAcme grew 40% in Q4."
+    ]
+
+
+def test_claude_direct_chat_joins_adjacent_text_and_separates_searches_before_atlas_tool(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    fake_claude.turn(
+        ClaudeStep(Use("WebSearch", {"query": "acme overview"}, "toolu_ws_0")),
+        ClaudeStep(
+            "Checking ",
+            "Acme's report.",
+            Use("WebSearch", {"query": "acme q4 revenue"}, "toolu_ws_1"),
+            Use("WebSearch", {"query": "acme q4 margin"}, "toolu_ws_2"),
+        ),
+        ClaudeStep(
+            "Revenue rose 40%.",
+            _claude_atlas("GetWeather", {}, "toolu_weather"),
+        ),
+        ClaudeStep("Forecast checked too."),
+    )
+    session = rpc.call("session.create", {"chat_mode": "direct"})["session_id"]
+
+    events = rpc.submit(session, "Check Acme and weather")
+
+    completed = [e["payload"] for e in events if e["type"] == "message.complete"]
+    assert completed[-1]["text"] == "Forecast checked too."
+    history = rpc.call("session.history", {"session_id": session})["messages"]
+    [atlas_msg] = [m for m in history if m["role"] == "atlas"]
+    assert [p["text"] for p in atlas_msg["parts"] if p["kind"] == "text"] == [
+        "Checking Acme's report.\n\nRevenue rose 40%.",
+        "Forecast checked too.",
+    ]
+    assert atlas_msg["text"] == "Forecast checked too."
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        pytest.param(
+            (
+                CodexStep(
+                    "Let me look that up.",
+                    Own("webSearch", {"query": "acme q4"}),
+                    "Acme grew 40% in Q4.",
+                ),
+            ),
+            id="single-step",
+        ),
+        pytest.param(
+            (
+                CodexStep("Let me look that up.", Own("webSearch", {"query": "acme q4"})),
+                CodexStep("Acme grew 40% in Q4."),
+            ),
+            id="multi-step",
+        ),
+    ],
+)
+def test_codex_direct_chat_separates_text_around_native_web_search(
+    rpc: Rpc, fake_codex: FakeCodex, steps: tuple[CodexStep, ...]
+) -> None:
+    fake_codex.turn(*steps)
+    session = rpc.call("session.create", {"chat_mode": "direct"})["session_id"]
+
+    events = rpc.submit(session, "How did Acme do in Q4?")
+
+    completed = [e["payload"] for e in events if e["type"] == "message.complete"]
+    assert completed[-1]["text"] == "Let me look that up.\n\nAcme grew 40% in Q4."
+    history = rpc.call("session.history", {"session_id": session})["messages"]
+    assert [m["text"] for m in history if m["role"] == "atlas"] == [
+        "Let me look that up.\n\nAcme grew 40% in Q4."
+    ]

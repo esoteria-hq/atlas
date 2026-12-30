@@ -605,7 +605,7 @@ class _Turn:
                 await self._decline(method, asked)
             case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
                 self._answered()
-                self._words += str(item.get("text") or "")
+                self._words = sub_common.join_turn_text(self._words, str(item.get("text") or ""))
             case {"method": "item/started", "params": {"item": {**item}}}:
                 for event in self._item_started(cast(JsonObject, item)):
                     yield event

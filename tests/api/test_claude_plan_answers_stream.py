@@ -95,19 +95,46 @@ def test_words_before_a_step_and_each_block_show_once_in_the_order_kept(
     assert set(fake_claude.sessions[0].answers) == {"look-1", "look-2"}
 
 
+@pytest.mark.parametrize(
+    ("before", "retracted"),
+    [
+        pytest.param(("Let me ", "look."), False, id="clean"),
+        pytest.param(("Let me ", "look. "), True, id="trailing-space"),
+    ],
+)
 def test_words_around_a_web_search_of_claudes_own_show_as_they_are_kept(
-    rpc: Rpc, fake_claude: FakeClaude
+    rpc: Rpc, fake_claude: FakeClaude, before: tuple[str, ...], retracted: bool
 ) -> None:
     fake_claude.turn(
-        Step(Said(("Let me ", "look. ")), Use("WebSearch", {"query": "acme q4"}, "search-1")),
+        Step(Said(before), Use("WebSearch", {"query": "acme q4"}, "search-1")),
         Step(Said(("Acme ", "grew."))),
     )
     session = _direct(rpc)
     events = rpc.submit(session, "How did Acme do?")
 
     assert fake_claude.sessions[0].options.tools == ["WebSearch"]
-    assert _screen(events) == ["Let me look. Acme grew."] == _kept(rpc, session)[0]
+    assert _screen(events) == ["Let me look.\n\nAcme grew."] == _kept(rpc, session)[0]
+    assert bool(_of(events, "message.retract")) is retracted
+
+
+def test_stop_mid_stream_after_a_web_search_keeps_the_paragraph_break(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    hold = Hold()
+    fake_claude.turn(
+        Step(Said(("Let me ", "look.")), Use("WebSearch", {"query": "acme q4"}, "search-1")),
+        Step(Said(("Acme ", hold, "grew."))),
+    )
+    session = _direct(rpc)
+    rpc.call("prompt.submit", {"session_id": session, "text": "How did Acme do?"})
+    hold.wait_reached()
+    rpc.call("session.interrupt", {"session_id": session})
+    events = rpc.events_until_complete(session_id=session)
+    hold.release()
+
     assert not _of(events, "message.retract")
+    assert _screen(events) == ["Let me look.\n\nAcme "] == _kept(rpc, session)[0]
+    assert events[-1]["payload"]["text"] == "Let me look.\n\nAcme "
 
 
 def test_a_message_claude_code_begins_again_shows_once(rpc: Rpc, fake_claude: FakeClaude) -> None:

@@ -67,10 +67,16 @@ class SendStreams:
             case event:
                 return [event]
 
-    def landed(self, message: AssistantMessage) -> list[RunEvent]:
+    def landed(self, message: AssistantMessage, before: str = "") -> list[RunEvent]:
         """Nothing: plain text is private in a chat that talks through SendToUser."""
-        del message
+        del message, before
         return []
+
+    def shown(self, committed: str) -> str:
+        return committed
+
+    def reset(self) -> None:
+        return None
 
     def take_back(self) -> list[RunEvent]:
         taken: list[RunEvent] = [MessageSentRetract(call_id) for call_id in self._on_screen]
