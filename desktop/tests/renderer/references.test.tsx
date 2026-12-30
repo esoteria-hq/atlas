@@ -132,4 +132,52 @@ describe("References under What Atlas knows", () => {
     expect(engine.references.items).toHaveLength(2);
     expect(engine.references.items.map((item) => item.kind)).toEqual(["text", "link"]);
   });
+
+  it("closes the preview box instead of staying stuck on Loading when reading fails", async () => {
+    const engine = new FakeEngine();
+    engine.references.seed(
+      {
+        id: "ref_text",
+        kind: "text",
+        title: "Security Answers",
+        url: null,
+        note: "Standard vendor responses.",
+        topics: ["security"],
+        file_name: null,
+        bytes: 31,
+        created_at: 1_791_000_100,
+        updated_at: 1_791_000_100,
+        preview: "SOC 2 Type II renewed annually.",
+      },
+      "SOC 2 Type II renewed annually.",
+    );
+    const baseRead = engine.handlers["references.read"];
+    let shouldFail = true;
+    engine.handlers["references.read"] = (params, exchange) => {
+      if (shouldFail) {
+        exchange.refuse({ code: -32603, message: "Reference store unavailable." });
+        return;
+      }
+      baseRead(params, exchange);
+    };
+
+    const { user } = await openMemory(engine);
+    const section = await screen.findByRole("region", { name: "References" });
+    await user.click(
+      within(section).getByRole("button", { name: "Preview reference: Security Answers" }),
+    );
+
+    expect(await within(section).findByRole("alert")).toHaveTextContent(
+      "Reference store unavailable.",
+    );
+    expect(within(section).queryByText("Loading…")).toBeNull();
+    const previewButton = within(section).getByRole("button", {
+      name: "Preview reference: Security Answers",
+    });
+    expect(previewButton).toHaveAttribute("aria-expanded", "false");
+
+    shouldFail = false;
+    await user.click(previewButton);
+    expect(await within(section).findByText("SOC 2 Type II renewed annually.")).toBeInTheDocument();
+  });
 });
