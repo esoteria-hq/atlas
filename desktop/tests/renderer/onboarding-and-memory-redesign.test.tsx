@@ -156,7 +156,7 @@ describe("Onboarding redesign", () => {
         <EngineContext value={client}>
           <ReachContext
             value={{
-              $reach: atom<Reach>("online"),
+              $reach: atom<Reach>("open"),
               $pressHeld: atom(false),
               checkNow: () => new Promise<never>(() => undefined),
             }}
