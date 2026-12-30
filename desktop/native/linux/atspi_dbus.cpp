@@ -665,10 +665,10 @@ AtspiClient::~AtspiClient() {
 bool AtspiClient::ensure_lib_locked() {
   if (impl_->lib) return true;
   const char* path = impl_->lib_name ? impl_->lib_name->c_str() : nullptr;
-  impl_->lib = dlopen(path, RTLD_LAZY | RTLD_LOCAL);
-  if (!impl_->lib) return false;
+  void* handle = dlopen(path, RTLD_LAZY | RTLD_LOCAL);
+  if (!handle) return false;
 
-  auto sym = [this](const char* name) { return dlsym(impl_->lib, name); };
+  auto sym = [handle](const char* name) { return dlsym(handle, name); };
   impl_->dbus_threads_init_default =
       reinterpret_cast<decltype(impl_->dbus_threads_init_default)>(sym("dbus_threads_init_default"));
   impl_->dbus_error_init = reinterpret_cast<decltype(impl_->dbus_error_init)>(sym("dbus_error_init"));
@@ -732,8 +732,10 @@ bool AtspiClient::ensure_lib_locked() {
       !impl_->dbus_message_iter_next || !impl_->dbus_message_iter_recurse ||
       !impl_->dbus_message_iter_get_basic || !impl_->dbus_message_iter_append_basic ||
       !impl_->dbus_message_iter_open_container || !impl_->dbus_message_iter_close_container) {
+    dlclose(handle);
     return false;
   }
+  impl_->lib = handle;
   if (impl_->dbus_threads_init_default) impl_->dbus_threads_init_default();
   return true;
 }
