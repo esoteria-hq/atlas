@@ -54,6 +54,7 @@ export class KeyWatch {
   private told = false;
   private strikes = 0;
   private capturingNow = false;
+  private stopped = false;
   private checking: Promise<KeysHealth> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private globeValue: number | null = 0;
@@ -73,15 +74,20 @@ export class KeyWatch {
   /** Checks now and every few seconds after, until `stop`; a globe key macOS also acts on is
    * logged once, when nothing worse is wrong. */
   async start(): Promise<void> {
+    this.stopped = false;
     await Promise.all([this.readGlobeKey(), this.readComposeAlso()]);
+    if (this.stopped) return;
     await this.check();
+    if (this.stopped) return;
     const globe = this.told ? null : globeCapsuleLine(this.health);
     if (globe) this.ports.log(globe);
     this.schedule();
   }
 
   stop(): void {
+    this.stopped = true;
     clearTimeout(this.timer);
+    this.timer = undefined;
     this.release();
   }
 
@@ -119,16 +125,20 @@ export class KeyWatch {
   }
 
   private schedule(): void {
+    if (this.stopped) return;
+    clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       void this.check().finally(() => this.schedule());
     }, CHECK_MS);
   }
 
   private async checkOnce(): Promise<KeysHealth> {
+    if (this.stopped) return this.health;
     if (Date.now() - this.alsoAt >= ALSO_EVERY_MS) void this.readComposeAlso();
     const chosen = this.ports.keys();
     if (this.ports.helper.keysArmed) return this.heard(chosen);
     const reply = await this.ports.helper.armKeys(chosen);
+    if (this.stopped) return this.health;
     if (reply.ok) return this.heard(chosen);
     return this.unheard(this.ports.keys(), reply.error);
   }
