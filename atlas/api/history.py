@@ -226,7 +226,7 @@ def history_messages(
                             bool(result.ok),
                             shown_summary(result.summary),
                             message.created_at,
-                            _stored_detail(shown[-1].parts, call_id, message.content),
+                            _stored_detail(target.parts, call_id, message.content),
                         ),
                     )
                     _add_cards(target.parts, call_id, cards.get(call_id, []))
