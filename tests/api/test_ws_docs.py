@@ -296,3 +296,13 @@ def test_write_doc_moved_race_leaves_no_orphaned_file_or_summary(
     assert file_ids == [initial_file_id]
     assert summaries == []
     assert [p.name for p in paths.published_dir().iterdir()] == [initial_file_id]
+
+
+def test_missing_doc_errors_reference_list_docs(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    write_missing = _write(fake_openai, rpc, {"doc_id": "missing-doc", "version": 1, "body": PLAN})
+    assert "ListDocs" in write_missing["error"]
+    assert "doc_list" not in write_missing["error"]
+
+    read_missing = run_tool(fake_openai, rpc, "ReadDoc", {"doc_id": "missing-doc"}).result
+    assert "ListDocs" in read_missing["error"]
+    assert "doc_list" not in read_missing["error"]
