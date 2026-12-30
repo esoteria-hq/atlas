@@ -63,8 +63,9 @@ async def imessage_attachment(args: JsonObject, context: ToolContext) -> str:
         try:
             picture = await prepared(bytes(content))
         except Unreadable:
-            return await _brought(context, name, bytes(content), answered.device_name)
-        return await _looked(args, context, name, picture, answered.device_name)
+            picture = None
+        if picture is not None:
+            return await _looked(args, context, name, picture, answered.device_name)
     return await _brought(context, name, bytes(content), answered.device_name)
 
 
