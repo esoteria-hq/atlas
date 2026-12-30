@@ -72,3 +72,39 @@ def test_another_file_goes_onto_the_cloud_computer_a_chunk_at_a_time(
     assert brought["path"] == "~/uploads/deck.pdf"
     assert fake_cloud_computer.content("~/uploads/deck.pdf") == first + last
     assert "instructions" in brought["untrusted"]
+
+
+def test_an_oversized_attachment_returns_an_error_without_uploading_truncated_bytes(
+    client: TestClient,
+    rpc: Rpc,
+    fake_openai: FakeOpenAI,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: object,
+) -> None:
+    import pytest
+
+    from atlas.tools import imessage_files
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    monkeypatch.setattr(imessage_files, "MOST_BYTES", 16)
+    name_cloud_computer()
+    chunk = b"x" * 20
+    with mac_on_the_line(client, "imessage") as mac:
+        start_run(fake_openai, rpc, "OpenIMessageAttachment", ASKED)
+        ask = mac.next_ask()
+        mac.answer(
+            ask,
+            {
+                "name": "huge.pdf",
+                "mime": "application/pdf",
+                "data": base64.b64encode(chunk).decode(),
+                "size": 100,
+                "end": False,
+            },
+        )
+        rpc.events_until_complete()
+
+    result = tool_output(fake_openai)
+    assert "error" in result
+    assert "path" not in result
+    assert not any(r.path == "/files/write" for r in fake_cloud_computer.requests)
