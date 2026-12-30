@@ -273,7 +273,7 @@ def workspace_diff_snapshot(
         branch_proc = _git(repo_root, "rev-parse", "--abbrev-ref", "HEAD")
         branch = branch_proc.stdout.strip() if branch_proc.returncode == 0 else ""
         status_proc = _git(repo_root, "status", "--short")
-        status_short = status_proc.stdout.strip() if status_proc.returncode == 0 else ""
+        status_short = status_proc.stdout.rstrip() if status_proc.returncode == 0 else ""
         has_head = _git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
         diff_args = (
             ("diff", "--no-ext-diff", "HEAD", "--", ".", ":!.atlas-code")
