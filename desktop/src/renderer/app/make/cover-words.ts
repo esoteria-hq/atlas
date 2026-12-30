@@ -1,5 +1,6 @@
 // What a cover shows of the thing itself, from its own words (`artifact.text`): a page's first
 // lines, a deck's first slide, a table's first cells.
+import { withoutEndDots } from "../../lib/end-dots";
 import { plainText } from "../../../shared/plain-text";
 
 /** A page's or a slide's opening: its first line, and what follows it. */
@@ -15,11 +16,11 @@ const TABLE = /\.(csv|tsv)$/i;
 const PAGE = /\.html?$/i;
 
 const tidy = (line: string) =>
-  plainText(line)
-    .replace(/^\s*(?:#+|[-*+>]|\|)\s*/, "")
-    .replace(/\s+/g, " ")
-    .replace(/(?:\s*·\s*)+$/, "")
-    .trim();
+  withoutEndDots(
+    plainText(line)
+      .replace(/^\s*(?:#+|[-*+>]|\|)\s*/, "")
+      .replace(/\s+/g, " "),
+  ).trim();
 
 const linesOf = (text: string): string[] =>
   text

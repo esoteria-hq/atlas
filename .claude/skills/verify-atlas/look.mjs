@@ -106,7 +106,7 @@ const INSIDE = {
 const WINDOWS = {
   ...(process.platform === "darwin" && {
     "Window, Polish dictation": async () => {
-      await setting("Voice & keys");
+      await setting("Voice");
       await key("Choose apps").click();
     },
   }),

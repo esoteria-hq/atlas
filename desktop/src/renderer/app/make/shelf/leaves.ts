@@ -1,6 +1,7 @@
 // What a piece's leaves say: a document's pages, a deck's slides, a sheet's rows a screen at a
 // time, each from the piece's own words, so the shelf and the quick look leaf through the same
 // ones.
+import { withoutEndDots } from "../../../lib/end-dots";
 import { plainText } from "../../../../shared/plain-text";
 
 /** One line of a leaf, by what it is on the page. */
@@ -51,11 +52,11 @@ const wordsOfPage = (html: string): string =>
     .replace(/&amp;/g, "&");
 
 const tidy = (line: string) =>
-  plainText(line.replace(HEAD, "").replace(ITEM, "").replace(PICTURE, ""))
-    .replace(/^\s*[>|]\s*/, "")
-    .replace(/\s+/g, " ")
-    .replace(/(?:\s*·\s*)+$/, "")
-    .trim();
+  withoutEndDots(
+    plainText(line.replace(HEAD, "").replace(ITEM, "").replace(PICTURE, ""))
+      .replace(/^\s*[>|]\s*/, "")
+      .replace(/\s+/g, " "),
+  ).trim();
 
 function linesOf(text: string): Line[] {
   return text.split(/\r?\n/).flatMap((raw) => {
