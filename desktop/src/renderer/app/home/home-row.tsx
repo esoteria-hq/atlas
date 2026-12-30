@@ -5,6 +5,7 @@ import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { inField } from "../../components/open-layer";
 import { useToastFloor } from "../../components/toast";
 import { useRovingList } from "../../components/use-roving-list";
+import { useStepBack } from "../../components/step-back";
 import { OPENED, putAway, SEAT, useRowHand } from "../../components/row-hand";
 import { $comingBackTo } from "../shell/keep-place";
 import { InRow } from "./home-leaf";
@@ -19,6 +20,7 @@ export function HomeLane({ hidden, children }: { hidden: boolean; children: Reac
   });
   const attach = useRef(ref);
   useRowHand(lane, $comingBackTo.get() !== null);
+  useStepBack(lane);
   useToastFloor(floor);
   return (
     <>

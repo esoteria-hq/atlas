@@ -70,7 +70,11 @@ export function HomeToday({ today }: { today: Today }) {
                   {soon(start, now) && ` · ${soon(start, now)}`}
                 </>
               }
-              end={m.brief.state === "ready" ? <span>Brief</span> : undefined}
+              end={
+                m.brief.state === "ready" ? (
+                  <span className="home-leaf-brief">Brief</span>
+                ) : undefined
+              }
               {...(doc && {
                 hoverActions: (
                   <Button size="sm" variant="quiet" onClick={() => openDoc(doc)}>

@@ -218,6 +218,7 @@ export function LeafGroup({
   name,
   anchor,
   foot,
+  more,
   said,
   children,
 }: {
@@ -226,8 +227,10 @@ export function LeafGroup({
   /** The name as it is seen. */
   said: string;
   anchor?: string | undefined;
-  /** On the first leaf's own foot: how many more there are, and the words to say. */
+  /** On the first leaf's own foot: the words to say. */
   foot?: ReactNode;
+  /** At the end of its name's line: the way to all of them. */
+  more?: ReactNode;
   children: ReactNode;
 }) {
   const [of, setOf] = useState(0);
@@ -238,7 +241,7 @@ export function LeafGroup({
       aria-labelledby={id}
       data-ui-anchor={anchor}
       data-stack-name={said}
-      data-foot={foot ? "" : undefined}
+      data-foot={foot || more ? "" : undefined}
       data-fan={open || undefined}
       className="home-group"
     >
@@ -272,6 +275,7 @@ export function LeafGroup({
         </span>
       )}
       {children}
+      {more && <div className="home-group-more">{more}</div>}
       {foot && <div className="home-group-foot">{foot}</div>}
     </section>
   );

@@ -13,7 +13,8 @@ main:has(> [data-home][data-home]) {
   --row-rise: 120px;
   overflow-x: clip;
 }
-@media (max-width: 760px) {
+/* By the sheet, not the window, whose sidebar is open or folded: wide edges once the row fits them. */
+@container (max-width: 716px) {
   [data-home] {
     --home-gutter: 16px;
   }
@@ -64,8 +65,13 @@ main:has(> [data-home][data-home]) {
   .home-row > .home-rest {
     display: none;
   }
+  /* The hour and how soon it is have the foot to themselves. */
+  .home-group:not([data-fan]) .home-leaf-brief {
+    display: none;
+  }
+  /* Never thinner than its words: past that the row is walked. */
   .home-row > .home-group:not([data-fan]) .home-leaves > li:is(li) {
-    width: calc((100cqw - 32px - 2 * var(--home-gutter)) / 3);
+    width: max(204px, calc((100cqw - 32px - 2 * var(--home-gutter)) / 3));
   }
 }
 .home-row[hidden] {
@@ -163,10 +169,14 @@ main:has(> [data-home][data-home]) {
   .line-clamp-2 {
   padding-right: 96px;
 }
-/* In a narrow one the title has all of it. */
+.home-leaf-foot > span:empty {
+  display: none;
+}
+/* In a narrow one the title has all of its line, and how it stands is on the foot. */
 @container (max-width: 1010px) {
   .home-group[data-foot]:not([data-fan]) .home-leaf-foot > .ml-auto {
-    display: none;
+    position: static;
+    margin-left: 0;
   }
   .home-group[data-foot]
     .home-leaf-key:has(.home-leaf-foot > .ml-auto > *)
@@ -176,7 +186,7 @@ main:has(> [data-home][data-home]) {
   }
 }
 
-/* Under the hand it rises by as much as it has to say. */
+/* Under the hand it rises by as much as it has to say, and by a line for its keys. */
 .home-leaf-more {
   display: grid;
   grid-template-rows: 0fr;
@@ -186,15 +196,19 @@ main:has(> [data-home][data-home]) {
     grid-template-rows 0.24s cubic-bezier(0.23, 1, 0.32, 1),
     opacity 0.16s ease-out;
 }
-/* Its keys float over it, where the pointer that brought them can't be, and are not to be pressed
-   until they have stood a moment. */
+.home-leaf-foot {
+  transition: margin-bottom 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* Its keys have the last line of it to themselves, so the hand never leaves the leaf to reach them
+   and nothing stands over them. They are not to be pressed until they have stood a moment. */
 .home-leaf-keys {
   position: absolute;
-  right: 0;
-  bottom: 100%;
+  right: 12px;
+  bottom: 11px;
+  max-width: calc(100% - 24px);
   display: flex;
+  justify-content: flex-end;
   gap: 6px;
-  padding: 10px 0 8px 40px;
   visibility: hidden;
   opacity: 0;
   translate: 0 6px;
@@ -204,21 +218,41 @@ main:has(> [data-home][data-home]) {
     translate 0.2s cubic-bezier(0.23, 1, 0.32, 1),
     visibility 0s 0.16s;
 }
+.home-leaf-keys > .btn {
+  min-width: 0;
+}
 .home-leaf-keys > .btn:not(.btn-primary, .btn-yes) {
   background: var(--color-paper-2);
-  box-shadow: var(--shadow-raise);
+  box-shadow: var(--shadow-card);
 }
 :root[data-theme="dark"] .home-leaf-keys > .btn:not(.btn-primary, .btn-yes) {
   background: var(--surface-elevated);
 }
+/* The line they stand on; a foot with nothing on it gives them its own. */
+.home-group:not([data-fan])
+  .home-leaf:has(> .home-leaf-keys):is(
+    [data-lifted],
+    :is(:root[data-keyboard] :has(:focus-visible))
+  )
+  .home-leaf-foot {
+  margin-bottom: 38px;
+}
+.home-group:not([data-fan])
+  .home-leaf:has(> .home-leaf-keys):is(
+    [data-lifted],
+    :is(:root[data-keyboard] :has(:focus-visible))
+  )
+  .home-leaf-foot:not(:has(> :not(:empty))) {
+  margin-bottom: 18px;
+}
 .home-leaf:is([data-lifted], [data-open]) {
   box-shadow: var(--shadow-raise);
 }
-.home-leaf:is([data-lifted], :has(:focus-visible)) .home-leaf-more {
+.home-leaf:is([data-lifted], :is(:root[data-keyboard] :has(:focus-visible))) .home-leaf-more {
   grid-template-rows: 1fr;
   opacity: 1;
 }
-.home-leaf:is([data-lifted], :has(:focus-visible)) .home-leaf-keys {
+.home-leaf:is([data-lifted], :is(:root[data-keyboard] :has(:focus-visible))) .home-leaf-keys {
   visibility: visible;
   opacity: 1;
   translate: none;
@@ -233,11 +267,21 @@ main:has(> [data-home][data-home]) {
   .home-leaf:hover {
     box-shadow: var(--shadow-raise);
   }
-  .home-leaf:not([data-fresh]):hover .home-leaf-more {
+  .home-leaf:not([data-fresh], [data-still]):hover .home-leaf-more {
     grid-template-rows: 1fr;
     opacity: 1;
   }
-  .home-leaf:not([data-fresh]):hover .home-leaf-keys {
+  .home-group:not([data-fan])
+    .home-leaf:not([data-fresh], [data-still]):has(> .home-leaf-keys):hover
+    .home-leaf-foot {
+    margin-bottom: 38px;
+  }
+  .home-group:not([data-fan])
+    .home-leaf:not([data-fresh], [data-still]):has(> .home-leaf-keys):hover
+    .home-leaf-foot:not(:has(> :not(:empty))) {
+    margin-bottom: 18px;
+  }
+  .home-leaf:not([data-fresh], [data-still]):hover .home-leaf-keys {
     visibility: visible;
     opacity: 1;
     translate: none;
@@ -266,20 +310,46 @@ main:has(> [data-home][data-home]) {
   pointer-events: none;
 }
 
-/* The words to say and the way to the rest, on the first leaf's own foot. */
+[data-home]:has(.home-stage, [data-need]) .home-leaf:not(#home) .home-leaf-foot {
+  margin-bottom: 0;
+}
+
+/* The words to say, on the first leaf's own foot until its keys want the line. */
 .home-group-foot {
   z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   height: 18px;
   margin: 0 14px 11px 56px;
+  transition: opacity 0.16s ease-out;
   pointer-events: none;
 }
-.home-group-foot > button {
-  margin-left: auto;
-  pointer-events: auto;
+.home-group:is(
+    :has(.home-leaf:hover > .home-leaf-keys),
+    :is(:root[data-keyboard] :has(.home-leaf :focus-visible))
+  )
+  > .home-group-foot {
+  opacity: 0;
+}
+/* The way to all of them, at the end of the name's line. */
+.home-group > .home-group-more {
+  grid-area: auto;
+  position: absolute;
+  right: 14px;
+  bottom: calc(100% + 20px);
+  z-index: 7;
+  display: flex;
+  height: 24px;
+  transition: opacity 0.2s ease-out;
+}
+/* What a card or an open stack would cut through waits (components/step-back.ts). */
+[data-home] :is([data-home-head], [data-day-rule], [data-home-words] > div > *, .home-ask) {
+  transition: opacity 0.2s ease-out;
+}
+[data-home]
+  :is([data-home-head], [data-day-rule], [data-home-words] > div > *, .home-ask)[data-under] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* The place a card was taken from stays kept. */
@@ -417,7 +487,7 @@ main:has(> [data-home][data-home]) {
   .home-leaf:is(:hover, :active) {
     transform: none;
   }
-  [data-home] :is(.home-stage, .home-leaves [data-need]) {
+  [data-home] :is(.home-stage, .home-leaves [data-need]):not(.animate-close) {
     animation: none;
   }
 }
@@ -532,11 +602,11 @@ main:has(> [data-home][data-home]) {
 }
 
 /* Small words that are pressed have room round them for the hand. */
-[data-home] :is(.home-group-foot, [data-home-words], .home-how) button,
+[data-home] :is(.home-group-more, [data-home-words], .home-how) button,
 [data-home] .home-how {
   position: relative;
 }
-[data-home] :is(.home-group-foot, [data-home-words]) button::after {
+[data-home] :is(.home-group-more, [data-home-words]) button::after {
   content: "";
   position: absolute;
   inset: -4px -6px;

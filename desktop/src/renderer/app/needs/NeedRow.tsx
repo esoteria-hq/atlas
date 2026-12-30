@@ -109,13 +109,15 @@ function NeedLine({
   ]
     .filter(Boolean)
     .join(", ");
-  if (!tile)
+  if (!tile) {
+    // Its leaf has two lines, and what is asked is what they are for: what led to it comes after.
+    const [, before, asks] = /^(.+?[.!]) ([^.!]+\?)$/.exec(seen) ?? [];
     return (
       <HomeRow
         icon={icon}
         {...(logo ? { lead: <AppRowLogo id={logo} />, className: "-mx-3" } : {})}
-        title={seen}
-        line={first ?? detail ?? undefined}
+        title={asks ?? seen}
+        line={first ?? before ?? detail ?? undefined}
         end={countdown ?? end}
         label={label}
         description={description}
@@ -125,6 +127,7 @@ function NeedLine({
         seen={seenOf(need)}
       />
     );
+  }
   if (countdown) return <div className="need-waits">{countdown}</div>;
   const about =
     first ||

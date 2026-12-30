@@ -167,6 +167,7 @@ export function RowQuickActions({ need, asked }: { need: Need; asked?: AskedRow 
               }
             : prev,
         );
+      if (went.value.accepted) toast("Atlas is trying again.");
       else toast("It changed in the meantime. Look again.");
       void queries.invalidateQueries({ queryKey: EXECUTIONS });
     };

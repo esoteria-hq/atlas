@@ -113,6 +113,7 @@ function Asked(props: AskedProps) {
   const { task, asked, from, work, meta, problem, notNow, settled = false } = props;
   const card = useRef<HTMLDivElement>(null);
   const ownWords = useRef<HTMLInputElement>(null);
+  const pressedAt = useRef(0);
   const asking = useAsking(props, { card, ownWords });
   const { quiet, questionId, files, voice, disabled, steps } = asking;
   const { step, several, last, question } = steps;
@@ -151,6 +152,11 @@ function Asked(props: AskedProps) {
     <div
       ref={card}
       data-question-card={task.id}
+      // The second press of a pair is for the question the first answered, not the one after it.
+      onClickCapture={(event) => {
+        if (event.detail < 2) pressedAt.current = step;
+        else if (pressedAt.current !== step) event.stopPropagation();
+      }}
       data-keys-on-card={asking.keysOnCard ? "" : undefined}
       data-answered={asking.gone ? "" : undefined}
     >

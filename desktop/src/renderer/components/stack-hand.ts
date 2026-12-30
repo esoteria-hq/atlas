@@ -18,6 +18,9 @@ const LEFT_MS = 10 * 60_000;
 /** An open stack's head and the space round it, and the least its rows are given. */
 const HEAD_PX = 44;
 const LEAST_FAN_PX = 180;
+/** As app/home/stack.css lays the open rows. */
+const ROW_GAP_PX = 6;
+const ROW_PAD_PX = 8;
 const OPENS_MS = 340;
 const SHUTS_MS = 240;
 const PAPER = "cubic-bezier(0.23, 1, 0.32, 1)";
@@ -32,6 +35,8 @@ let pressed: Element | null = null;
 const opened = new WeakMap<HTMLElement, { at: number; x: number; y: number }>();
 const PAIR_MS = 500;
 const PAIR_PX = 24;
+/** A hand that has gone less than this hasn't moved. */
+const STILL_PX = 4;
 let hand = { x: 0, y: 0 };
 
 /** Which leaf is in front, kept while a stack is taken hold of anew. */
@@ -172,6 +177,7 @@ export function holdStack(
     on.shut();
   };
   const walk = (event: KeyboardEvent) => {
+    node.removeAttribute("data-still");
     if (inField(event.target)) return;
     const rows = leavesOf(node).map((one) => one.querySelector<HTMLElement>(ROW));
     const at = rows.findIndex((one) => one?.parentElement?.contains(document.activeElement));
@@ -207,6 +213,7 @@ export function holdStack(
       before = null;
     }
   });
+  node.toggleAttribute("data-still", open);
   stand();
   goFrom(node, open);
   // One put back in the open list has the focus its notice took with it.
@@ -227,12 +234,31 @@ export function holdStack(
   node.addEventListener("click", again, true);
   node.addEventListener("click", press, true);
   node.addEventListener("focusin", reached);
+  const stirred = (event: PointerEvent) => {
+    if (Math.hypot(event.clientX - hand.x, event.clientY - hand.y) > STILL_PX)
+      node.removeAttribute("data-still");
+    // The row cut at the list's foot comes up whole as the hand is on it, keys and all.
+    const { target } = event;
+    const row = leavesOf(node).find((one) => target instanceof Node && one.contains(target));
+    const list = row?.parentElement;
+    if (!row || !list) return;
+    const cut =
+      row.getBoundingClientRect().bottom + ROW_GAP_PX - 1 - list.getBoundingClientRect().bottom;
+    if (cut > 1) list.scrollTop += cut;
+  };
+  // Its place in the row is as wide as the row was: in one of another width it shuts.
+  const wide = window.innerWidth;
+  const sized = () => {
+    if (window.innerWidth === wide) stand();
+    else on.shut();
+  };
   if (open) {
+    node.addEventListener("pointermove", stirred);
     window.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", gone);
     node.addEventListener("keydown", walk);
     document.addEventListener("keydown", key);
-    window.addEventListener("resize", stand);
+    window.addEventListener("resize", sized);
   }
   return () => {
     stopLifts();
@@ -240,12 +266,25 @@ export function holdStack(
     node.removeEventListener("click", again, true);
     node.removeEventListener("click", press, true);
     node.removeEventListener("focusin", reached);
+    node.removeEventListener("pointermove", stirred);
     window.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("focusin", gone);
     node.removeEventListener("keydown", walk);
     document.removeEventListener("keydown", key);
-    window.removeEventListener("resize", stand);
+    window.removeEventListener("resize", sized);
   };
+}
+
+/** With more rows than there is room for, the last one in sight is cut at its middle: a row cut at
+ * its edge reads as the end. */
+function roomFor(room: number, node: HTMLElement): number {
+  const rows = leavesOf(node);
+  const row = rows[0]?.offsetHeight ?? 0;
+  const pitch = row + ROW_GAP_PX;
+  if (!row || rows.length * pitch <= room) return Math.round(room);
+  return (
+    ROW_PAD_PX + Math.floor((room - ROW_PAD_PX - row / 2) / pitch) * pitch + Math.round(row / 2)
+  );
 }
 
 /** How tall the open stack is, and which way it has room: its name stands over it. */
@@ -261,7 +300,7 @@ function fanTall(node: HTMLElement): number {
   const short = window.innerHeight <= 760;
   const over = page.querySelector(short ? "[data-home-head]" : "[data-home-words]");
   const room = over ? at.bottom - over.getBoundingClientRect().bottom - HEAD_PX : 0;
-  node.style.setProperty("--fan-room", `${Math.max(LEAST_FAN_PX, Math.round(room))}px`);
+  node.style.setProperty("--fan-room", `${roomFor(Math.max(LEAST_FAN_PX, room), node)}px`);
   // Its own room for shadows is not part of it.
   node.style.setProperty("--fan-wide", `${list.clientWidth - 16}px`);
   return list.offsetHeight - 8;

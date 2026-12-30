@@ -189,7 +189,7 @@ export function Shell({ shown, children }: { shown?: Navigator; children: ReactN
         {menuOpen && (
           <div
             aria-hidden="true"
-            className="fixed inset-0 z-50 bg-ink/20 min-[761px]:hidden"
+            className="fixed inset-0 z-50 bg-ink/20 min-[760px]:hidden"
             onClick={closeMenu}
           />
         )}

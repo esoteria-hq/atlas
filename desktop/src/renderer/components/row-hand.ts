@@ -5,8 +5,9 @@ import { type RefObject, useEffect, useRef } from "react";
 import { atRest, overlaid } from "./use-roving-list";
 import { $boxOpen } from "../store/atlas-box";
 import { $lifted, $scrubbing } from "../store/home-day";
+import { isStill } from "../lib/is-still";
 import { prefersReducedMotion } from "../lib/reduced-motion";
-import { after, type Cancel, nextFrame } from "../lib/timers";
+import { type Cancel, nextFrame } from "../lib/timers";
 
 /** What a leaf opened to: its own card, or the needs list's (app/needs/NeedsList.tsx). */
 export const OPENED = ".home-stage, [data-need]";
@@ -22,9 +23,9 @@ const CLICK_PX = 40;
 /** How long a row come back to waits for its leaves, to stand where it was left. */
 const LATE_MS = 1_500;
 
-/** How long the box takes to unfold, and the room a card keeps round it for its shadow. */
-const BOX_MS = 320;
-const CARD_ROOM = 32;
+/** How many frames the card that takes a settled one's place has to come. */
+const CARD_FRAMES = 24;
+const LATE_FRAMES = 160;
 
 /** How far along the row was left. */
 let leftAt = 0;
@@ -32,6 +33,9 @@ let leftAt = 0;
 /** Closes what is open over the row, as Escape does. */
 export const putAway = () =>
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+/** Whether the cursor is in the box to ask in, where what closes meanwhile leaves it. */
+export const inAskBox = (): boolean => document.activeElement?.closest("[data-ask-float]") != null;
 
 /** The same, for a press that opens another thing: focus stays on what was pressed, where a card
  * that closes would take it back to its own leaf. */
@@ -180,8 +184,30 @@ export function useRowHand(lane: RefObject<HTMLDivElement | null>, comingBack: b
     const outside = (event: PointerEvent) => {
       const on = event.target instanceof Element ? event.target : null;
       if (event.button !== 0 || !on || !page.querySelector(OPENED)) return;
+      // The room a card keeps round it for its shade is the open page too.
+      const card = on.closest(OPENED);
+      if (card && !on.closest(".card-frame, [role='group'], button, a")) {
+        putAway();
+        return;
+      }
       if (on.closest(".leaf, .home-row li, button, a, [role], form")) return;
       putAway();
+    };
+    // The row moves as a leaf goes, and what comes under a hand that hasn't moved stays down until
+    // it does. An arrival doesn't tell the two apart; the move that brought a hand comes right
+    // after.
+    const leafAt = (at: EventTarget | null) =>
+      at instanceof Element ? at.closest<HTMLElement>(".home-leaf") : null;
+    const comes = (event: PointerEvent) => {
+      const leaf = leafAt(event.target);
+      if (leaf && leaf !== leafAt(event.relatedTarget)) leaf.dataset.still = "";
+    };
+    const stirs = (event: PointerEvent) => {
+      if (!isStill(event)) leafAt(event.target)?.removeAttribute("data-still");
+    };
+    const goes = (event: PointerEvent) => {
+      const leaf = leafAt(event.target);
+      if (leaf && leaf !== leafAt(event.relatedTarget)) leaf.removeAttribute("data-still");
     };
     // The clock pulled brings its leaf into view; let go, the row comes back with it.
     let home: number | null = null;
@@ -194,16 +220,14 @@ export function useRowHand(lane: RefObject<HTMLDivElement | null>, comingBack: b
       else if (home !== null) go(home);
       if (!on) home = null;
     });
-    // The box opened under a card standing over the row puts the card away, if they would meet.
-    let meets: Cancel | null = null;
+    // Reaching for Atlas puts away what stands open over the row, once the box has the cursor: it
+    // keeps it (`inAskBox`).
+    let away: Cancel | null = null;
     const stopBox = $boxOpen.listen((open) => {
-      meets?.();
-      if (!open) return;
-      meets = after(BOX_MS, () => {
-        const card = page.querySelector(OPENED)?.getBoundingClientRect();
-        const box = page.querySelector("[data-ask-float]")?.getBoundingClientRect();
-        if (card && box && box.height > 0 && card.top + CARD_ROOM < box.bottom) putAway();
-      });
+      away?.();
+      away = open
+        ? nextFrame(() => page.querySelector(`${OPENED}, [data-fan]`) && putAway())
+        : null;
     });
     // Come back to, it stands where it was left, once its leaves are drawn.
     let late: Cancel | null = null;
@@ -216,24 +240,62 @@ export function useRowHand(lane: RefObject<HTMLDivElement | null>, comingBack: b
     };
     if (back.current && leftAt > 0) stand();
     // A leaf settled goes, and what had focus with it: the leaf now in its place takes it.
-    let last: { seat: Element; at: number } | null = null;
+    interface Held {
+      seat: Element;
+      stack: Element | null;
+      at: number;
+      among: number;
+      /** It was in the open card, whose place the next card may take. */
+      card: boolean;
+    }
+    let last: Held | null = null;
+    let waits: Cancel | null = null;
     const noted = (event: FocusEvent) => {
       const seat = event.target instanceof Element ? event.target.closest(SEAT) : null;
-      const at = seats().findIndex((one) => one === seat);
-      last = seat && at >= 0 ? { seat, at } : null;
-    };
-    const gone = new MutationObserver(() => {
-      if (!last || last.seat.isConnected || !atRest() || overlaid()) return;
-      if (page.querySelector(OPENED)) return;
       const all = seats();
-      const seat = all[Math.min(last.at, all.length - 1)];
+      const at = all.findIndex((one) => one === seat);
+      const stack = seat?.closest(".home-group") ?? null;
+      const among = all.filter((one) => stack?.contains(one)).findIndex((one) => one === seat);
+      const card = event.target instanceof Element && !!event.target.closest(OPENED);
+      last = seat && at >= 0 ? { seat, stack, at, among, card } : null;
+    };
+    /** To the card that is open, once it is there; null if none has come. */
+    const toCard = (): boolean => {
+      const card = page.querySelector(OPENED)?.querySelector<HTMLElement>("section[tabindex]");
+      card?.focus({ preventScroll: true });
+      return !!card;
+    };
+    const land = (tries: number) => {
+      waits = null;
+      if (!last || !atRest() || overlaid()) return;
+      if (toCard()) {
+        last = null;
+        return;
+      }
+      // One that is open and has yet to draw what it says is waited for longer.
+      const still = tries > 0 || (tries > -LATE_FRAMES && page.querySelector(OPENED) !== null);
+      if (last.card && still) {
+        waits = nextFrame(() => land(tries - 1));
+        return;
+      }
+      const all = seats();
+      // Its own stack first: the last row gone leaves it to the one over it.
+      const { stack, at, among } = last;
+      const mates = all.filter((one) => stack?.contains(one));
+      const seat = mates[Math.min(among, mates.length - 1)] ?? all[Math.min(at, all.length - 1)];
       last = null;
       const stop =
         seat instanceof HTMLButtonElement ? seat : seat?.querySelector<HTMLElement>("button");
       stop?.focus({ preventScroll: true });
+    };
+    const gone = new MutationObserver(() => {
+      if (last && !last.seat.isConnected && !waits) land(CARD_FRAMES);
     });
     gone.observe(node, { childList: true, subtree: true });
     node.addEventListener("focusin", noted);
+    node.addEventListener("pointerover", comes);
+    node.addEventListener("pointermove", stirs);
+    node.addEventListener("pointerout", goes);
     node.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -250,10 +312,14 @@ export function useRowHand(lane: RefObject<HTMLDivElement | null>, comingBack: b
       stopLifts();
       stopScrub();
       stopBox();
-      meets?.();
+      away?.();
       gone.disconnect();
+      waits?.();
       node.removeEventListener("focusin", noted);
       $lifted.set(null);
+      node.removeEventListener("pointerover", comes);
+      node.removeEventListener("pointermove", stirs);
+      node.removeEventListener("pointerout", goes);
       node.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);

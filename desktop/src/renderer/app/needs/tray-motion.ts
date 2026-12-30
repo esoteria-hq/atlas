@@ -67,6 +67,8 @@ const SLOP_PX = 6;
 /** For this long after one card takes another's place a press on it does nothing: it was meant for
  * the one before. */
 const SWAP_MS = 400;
+/** Keys that come up under a still pointer are not to be pressed until they have been seen. */
+const KEYS_HELD_MS = 300;
 
 const HOLDS =
   "input, textarea, select, a, [contenteditable='true'], [role='textbox'], .select-text, button:not([data-need-row])";
@@ -640,9 +642,17 @@ export class Tray {
     }
     const keys = cell?.querySelector<HTMLElement>(":scope > .need-keys");
     if (!cell || !keys || this.handOn === cell) return;
+    // Lying down, a tile's keys stand where its last line does.
+    const line = cell.querySelector(".need-line")?.getBoundingClientRect();
+    const top = cell.getBoundingClientRect().top;
+    if (line) keys.style.setProperty("--line", `${line.top + line.height / 2 - top}px`);
     const box = keys.getBoundingClientRect();
     const { x, y } = this.at;
-    if (x > box.left - 8 && x < box.right + 8 && y > box.top - 8 && y < box.bottom + 8) return;
+    // Come up under the pointer, they take no press for a moment: that one is still the tile's.
+    if (x > box.left - 8 && x < box.right + 8 && y > box.top - 8 && y < box.bottom + 8) {
+      keys.dataset.held = "";
+      after(KEYS_HELD_MS, () => delete keys.dataset.held);
+    }
     cell.dataset.hand = "";
     this.handOn = cell;
   }

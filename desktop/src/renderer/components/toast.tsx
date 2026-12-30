@@ -4,7 +4,8 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 import { dropUndo, dropUndoSlot, pushUndo } from "../store/undo";
 import { Icon } from "./icon";
 import { Button } from "./ui/button";
-import { keyedTimers, useTimer } from "../lib/timers";
+import { laidIn } from "../lib/laid-out";
+import { keyedTimers, nextFrame, oneTimer, useTimer } from "../lib/timers";
 
 export interface ToastOptions {
   /** A later toast in the same slot also cancels this one's deadline. */
@@ -143,14 +144,91 @@ export function useToastFloor(ref: RefObject<HTMLElement | null>): void {
   }, [ref]);
 }
 
-const OPEN_CARD =
-  "[data-home] :is(.home-stage, .home-leaves [data-need]) :is(.card-frame, [role='group'])";
-/** The card may still be rising to its place as the notice looks for its own. */
-const CARD_GAP = 26;
+/** What stands open over Home: a card, or a stack's rows with its name over them. */
+const OPEN_CARD = "[data-home] :is(.home-stage, .home-leaves [data-need])";
+const OPEN_STACK = "[data-home] [data-fan] > :is(.home-leaves, .home-stack-name)";
+/** What a notice would lie on there, and how much worse than bare page each is. */
+const ON_HOME: readonly (readonly [string, number])[] = [
+  ["[data-home-words] :is([data-clock], [data-half], [data-day]), [data-day-rule]", 6],
+  ["[data-home-words] > div > :not([data-home-head], [data-under])", 6],
+  [".home-ask:not([data-under]) button", 5],
+  [".home-group:not([data-fan]) .home-leaf, .home-stack-name > b, .home-rest > *", 3],
+  ["[data-page-orb]", 2],
+  ["[data-top-bar] button", 8],
+];
+/** A card's room for its shade is no part of it. */
+const CARD_ROOM = 32;
+/** The least a notice can be and still say its words on two lines. */
+const NARROWEST = 248;
+const STEP_PX = 6;
+const SETTLES_MS = 80;
+/** A page has slid in (`page-in`, main-window.css) and drawn its keys. */
+const ARRIVES_MS = 460;
 const FOOT_GAP = 12;
 const FLOOR_GAP = 8;
 const TOAST_INSET = 16;
 const TOAST_WIDTH = 320;
+
+interface Place {
+  lift: number;
+  width: number;
+}
+type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+const shared = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/** On Home, the lowest place that lies on nothing, narrower beside something where it must be, or
+ * else on what matters least. */
+function placeOverHome(): Place | null {
+  const page = document.querySelector<HTMLElement>("[data-home]");
+  if (!page) return null;
+  const at = page.getBoundingClientRect();
+  const card = page.querySelector<HTMLElement>(OPEN_CARD);
+  const open: Box[] = [...document.querySelectorAll(OPEN_STACK)].map((one) =>
+    one.getBoundingClientRect(),
+  );
+  if (card) {
+    // Where it is laid: it may still be rising to its place.
+    const { left, top } = laidIn(page, card);
+    open.push({
+      left: at.left + left + CARD_ROOM,
+      right: at.left + left + card.offsetWidth - CARD_ROOM,
+      top: at.top + top + CARD_ROOM,
+      bottom: at.top + top + card.offsetHeight - CARD_ROOM,
+    });
+  }
+  const right = window.innerWidth - TOAST_INSET;
+  const things = ON_HOME.flatMap(([which, weight]) =>
+    [...document.querySelectorAll(which)]
+      .filter((one) => !one.closest("[data-under], [data-fan]"))
+      .map((one) => ({ box: one.getBoundingClientRect(), weight })),
+  );
+  const full = Math.min(TOAST_WIDTH, window.innerWidth - 2 * TOAST_INSET);
+  // As wide as it likes to be, or as the room beside something leaves it.
+  const widths = [...open, ...things.map(({ box }) => box)]
+    .map((box) => Math.floor(right - box.right - FOOT_GAP))
+    .filter((width) => width >= NARROWEST && width < full);
+  let best: (Place & { cost: number }) | null = null;
+  for (const width of [full, ...new Set(widths.sort((a, b) => b - a))]) {
+    const tall = width < full ? 2 * TOAST_HEIGHT - 32 : TOAST_HEIGHT;
+    for (let lift = FOOT_GAP; lift + tall < window.innerHeight - 8; lift += STEP_PX) {
+      const bottom = window.innerHeight - lift;
+      const box = { left: right - width, right, top: bottom - tall - 4, bottom: bottom + 4 };
+      const cost =
+        open.reduce((sum, one) => sum + shared(box, one) * 10, 0) +
+        things.reduce((sum, one) => sum + shared(box, one.box) * one.weight, 0);
+      if (!best || cost < best.cost) best = { lift, width, cost };
+      if (cost === 0) break;
+    }
+  }
+  return best && { lift: best.lift, width: best.width };
+}
+
+function toastPlace(): Place {
+  return placeOverHome() ?? { lift: toastLift(), width: TOAST_WIDTH };
+}
 
 function toastLift(): number {
   const height = window.innerHeight;
@@ -162,10 +240,6 @@ function toastLift(): number {
     const under = box.left < right && box.right > left;
     if (under && box.height > 0 && box.top >= 0 && box.top < height) top = Math.min(top, box.top);
   }
-  // A card open over Home is read and pressed whole: a notice stands over its top, never on it.
-  const card = document.querySelector(OPEN_CARD)?.getBoundingClientRect();
-  if (card && card.height > 0 && card.left < right && card.right > left)
-    return Math.min(height - card.top + CARD_GAP, height - TOAST_HEIGHT - FLOOR_GAP);
   return clearOfKeys(top < height ? height - top + FLOOR_GAP : FOOT_GAP, left, right);
 }
 
@@ -208,32 +282,60 @@ function clearOfKeys(lift: number, left: number, right: number): number {
   return best;
 }
 
-function useToastLift(showing: boolean): number {
-  const [lift, setLift] = useState(FOOT_GAP);
+function useToastPlace(showing: boolean): Place {
+  const [place, setPlace] = useState<Place>({ lift: FOOT_GAP, width: TOAST_WIDTH });
   useLayoutEffect(() => {
     if (!showing) return;
-    const measure = () => setLift(toastLift());
-    const sized = new ResizeObserver(measure);
+    const measure = () => {
+      const { lift, width } = toastPlace();
+      setPlace((was) => (was.lift === lift && was.width === width ? was : { lift, width }));
+    };
+    // What it stands over changes meanwhile. The next card is of another height, and it looks again
+    // at once. On another page it stays until that has slid in and drawn, and then moves once.
+    const soon = oneTimer();
+    const arrives = oneTimer();
+    const pageNow = () => document.querySelector("main .page-in, main > *");
+    let on = pageNow();
+    const changed = new MutationObserver(() => {
+      const now = pageNow();
+      if (now !== on) {
+        on = now;
+        soon.cancel();
+        arrives.start(ARRIVES_MS, measure);
+      } else if (!arrives.armed() && !soon.armed()) soon.start(SETTLES_MS, measure);
+    });
+    const page = document.querySelector("[data-sheet]");
+    if (page)
+      changed.observe(page, { childList: true, subtree: true, attributeFilter: ["data-fan"] });
+    const sized = new ResizeObserver(() => arrives.armed() || measure());
     const watch = () => {
       sized.disconnect();
       for (const floor of floors) sized.observe(floor);
-      measure();
     };
     watch();
-    floorChanges.add(watch);
+    measure();
+    // One page's foot goes as the next one's comes.
+    const footChanged = () => {
+      arrives.start(ARRIVES_MS, measure);
+      watch();
+    };
+    floorChanges.add(footChanged);
     window.addEventListener("resize", measure);
     return () => {
-      floorChanges.delete(watch);
+      floorChanges.delete(footChanged);
       sized.disconnect();
+      changed.disconnect();
+      soon.cancel();
+      arrives.cancel();
       window.removeEventListener("resize", measure);
     };
   }, [showing]);
-  return lift;
+  return place;
 }
 
 export function ToastHost() {
   const [item, setItem] = useState<ToastSpec | null>(null);
-  const lift = useToastLift(item !== null);
+  const { lift, width } = useToastPlace(item !== null);
   const showing = useRef<ToastSpec | null>(null);
   const press = useRef<(spec: ToastSpec) => void>(() => undefined);
   const close = useRef<(spec: ToastSpec) => void>(() => undefined);
@@ -270,6 +372,15 @@ export function ToastHost() {
       clear(spec.id);
       dismiss(spec.id);
       spec.action?.onClick();
+      // Its key goes with it: a card open over Home has the keyboard then.
+      nextFrame(() =>
+        nextFrame(() => {
+          if (document.activeElement !== document.body) return;
+          document
+            .querySelector<HTMLElement>(`${OPEN_CARD} section[tabindex]`)
+            ?.focus({ preventScroll: true });
+        }),
+      );
     };
     close.current = (spec) => {
       if (showing.current?.id !== spec.id) return;
@@ -309,7 +420,7 @@ export function ToastHost() {
       style={{
         bottom: lift,
         right: TOAST_INSET,
-        width: `min(${TOAST_WIDTH}px, calc(100vw - ${2 * TOAST_INSET}px))`,
+        width: `min(${width}px, calc(100vw - ${2 * TOAST_INSET}px))`,
       }}
       className="pointer-events-none fixed z-80 flex flex-col items-end"
     >

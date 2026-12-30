@@ -48,6 +48,7 @@ import { ReasonPlace } from "../cards/DismissReasons";
 import { SAME_SENTENCE_MS } from "../cards/use-asking";
 import { everyday } from "./RowQuickActions";
 import { InRow } from "../home/home-leaf";
+import { inAskBox } from "../../components/row-hand";
 import { HomeMore, HomeRows } from "../home/home-parts";
 import { after, nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
@@ -389,7 +390,8 @@ export function NeedsList({
     // A card "next" opened from beyond what is listed has no row to go back to: the first has.
     const listsIt = first === undefined || items.indexOf(need) < first;
     const row = listsIt ? need.key : (restsOn?.key ?? need.key);
-    if (!movedTo) watchFocus({ key: row, to: "row", wasAt }, press);
+    if (inAskBox()) focusNext.current = null;
+    else if (!movedTo) watchFocus({ key: row, to: "row", wasAt }, press);
     else
       watchFocus({
         key: movedTo,

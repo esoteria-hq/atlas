@@ -59,6 +59,8 @@ export interface JustAnswered extends AnsweredQuestions {
   target?: string;
 }
 
+/** The same letter within this is one press made twice, not the next answer. */
+const TWICE_MS = 400;
 /** Letters pressed one soon after another, which may be a sentence and no answer's own key. */
 interface Typed {
   readonly words: string;
@@ -253,8 +255,18 @@ export function useAsking(
   /** What the keys pressed just before this one spell, if it goes on with them. */
   const spelled = (event: KeyboardEvent, within: number): Typed =>
     event.timeStamp - typed.current.at < within ? typed.current : NOTHING_TYPED;
+  /** The letter that answered the question before, pressed again in a hurry: for that one still. */
+  const twice = (event: KeyboardEvent): boolean => {
+    const { words, at, from } = typed.current;
+    const again = words.at(-1) === event.key && event.timeStamp - at < TWICE_MS;
+    return again && !!from && from.step !== steps.step;
+  };
   const onKey = (event: KeyboardEvent, words: boolean) => {
     if (!isTyped(event)) return;
+    if (twice(event)) {
+      event.preventDefault();
+      return;
+    }
     const was = spelled(event, SAME_SENTENCE_MS);
     const goesOn = was.words !== "";
     const from = was.from ?? steps.progress;
@@ -291,6 +303,7 @@ export function useAsking(
       return true;
     }
     if (event.repeat) return was.words !== "";
+    if (twice(event)) return true;
     if (event.key.length !== 1 || !steps.question) return false;
     if (was.words !== "" && was.from) {
       if (going) voice.undo();

@@ -61,6 +61,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "the week's own hours as it is first drawn, a frame on: they open on now",
   ],
   ["app/cards/InteractivePlaceCard.tsx", "lane.current.scrollTo({", WITHIN],
+  ["components/stack-hand.ts", "if (cut > 1) list.scrollTop += cut;", WITHIN],
   [
     "app/cards/ProductCard.tsx",
     'child.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });',

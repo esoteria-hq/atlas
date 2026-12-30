@@ -8,6 +8,7 @@ import { ListItem, listKey } from "../../components/long-list";
 import { FoldRow, INSET_LINE, ROW_BUTTON, ROW_ITEM, ROW_TIME } from "../../components/fold-row";
 import { Icon, type IconName } from "../../components/icon";
 import { SectionLabel } from "../../components/page";
+import { inAskBox } from "../../components/row-hand";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import type { Light } from "../../lib/lights";
 import { cn } from "../../lib/utils";
@@ -57,20 +58,7 @@ export function HomeSection({
   );
   if (use(InRow))
     return (
-      <LeafGroup
-        id={id}
-        name={name}
-        said={label}
-        anchor={anchor}
-        foot={
-          (hint || goes) && (
-            <>
-              {hint}
-              {goes}
-            </>
-          )
-        }
-      >
+      <LeafGroup id={id} name={name} said={label} anchor={anchor} foot={hint} more={goes}>
         {children}
       </LeafGroup>
     );
@@ -198,7 +186,7 @@ function RowLeaf({
         onClose &&
         (() => {
           onClose();
-          row.current?.focus({ preventScroll: true });
+          if (!inAskBox()) row.current?.focus({ preventScroll: true });
         })
       }
     />

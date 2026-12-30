@@ -163,9 +163,15 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/files/ReviewCommentsTray.tsx", "cancel.current?.focus();", PRESS],
   ["app/files/SheetGrid.tsx", "gridRef.current?.focus({ preventScroll: true });", PRESS],
   ["app/home/AskBox.tsx", "field.current?.focus();", PRESS],
-  ["app/home/home-parts.tsx", "row.current?.focus({ preventScroll: true });", PRESS],
+  [
+    "app/home/home-parts.tsx",
+    "if (!inAskBox()) row.current?.focus({ preventScroll: true });",
+    PRESS,
+  ],
   ["app/home/home-row.tsx", "stop.focus({ preventScroll: true });", PRESS],
   ["components/row-hand.ts", "first.focus({ preventScroll: true });", PRESS],
+  ["components/row-hand.ts", "card?.focus({ preventScroll: true });", STATE],
+  ["components/toast.tsx", "?.focus({ preventScroll: true });", FRAME],
   ["lib/go-to.ts", "to?.focus({ preventScroll: true });", PRESS],
   ["components/row-hand.ts", "pressed.focus({ preventScroll: true });", PRESS],
   ["components/row-hand.ts", "stop?.focus({ preventScroll: true });", PRESS],
@@ -452,7 +458,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(137);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(139);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

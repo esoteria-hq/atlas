@@ -15,13 +15,11 @@ import { ROVING_ROW } from "../../../components/use-roving-list";
 import type { Light } from "../../../lib/lights";
 import { useLaneHeight } from "../../../lib/use-lane-height";
 import { useNearLane } from "../../../lib/use-near-lane";
+import { isStill } from "../../../lib/is-still";
 import { cn } from "../../../lib/utils";
 import { LeafArt } from "./LeafArt";
 import { inRows, leafAt } from "./leaves";
 import { lightOf, RATIOS, shapeOf, type Source, useLeaves } from "./use-leaves";
-
-const isStill = ({ movementX, movementY }: { movementX: number; movementY: number }) =>
-  movementX === 0 && movementY === 0;
 
 /** What each letter does on a piece or a row the keyboard is on. */
 export type Letters = Readonly<Record<string, () => void>>;

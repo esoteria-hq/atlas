@@ -252,6 +252,8 @@ account menu at the foot holds Settings, Memory, Activity and Send feedback.
 **Home** is one screen: the hour, what waits in two numbers ("1 blocked · 16 to approve", the same words
 as Needs you, `waitingWords`) and what to ask, with open paper round them, and along its foot
 three stacks: Needs you, today's meetings and what came in. A leaf opens over the row.
+A leaf's keys are inside it, on a line it rises by: a hand that has to leave a thing to reach its keys loses them. What
+opens over something never cuts through it: what it would cut steps back whole (`components/step-back.ts`).
 
 **A person's page** is what matters now, then their timeline, then what Atlas knows: no tabs.
 
