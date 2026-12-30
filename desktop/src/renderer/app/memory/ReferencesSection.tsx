@@ -78,6 +78,7 @@ export function ReferencesSection({
     setError("");
     const result = await attempt(actions.read(item.id));
     if (!result.ok) {
+      setOpenId((current) => (current === item.id ? null : current));
       setError(messageOf(result.error, "Atlas couldn't open that reference."));
       return;
     }
