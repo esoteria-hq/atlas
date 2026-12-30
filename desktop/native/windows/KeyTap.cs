@@ -218,6 +218,7 @@ internal static class KeyTap
         {
             bool composeTaken = Mouse(ComposeHeld, compose, button, down);
             bool dictateTaken = dictateChord is { } chord && Mouse(DictateHeld, chord, button, down);
+            if (dictateChord is null && down) DictateHeld.Taint();
             if (down && (composeTaken || dictateTaken)) { swallowedButtons.Add(button); consumed = true; }
         }
         return consumed;
