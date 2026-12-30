@@ -414,6 +414,34 @@ def test_a_chats_helper_is_staged_in_its_task_folder_where_its_command_starts(
     assert start["command"].endswith(" " + manifest["path"])
 
 
+def test_run_skill_helper_treats_null_arguments_and_stdin_as_empty(
+    isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    import json
+
+    from tests.api.cloud_computers import name_cloud_computer
+
+    root = isolated_home / "skills" / "staged"
+    (root / "scripts").mkdir(parents=True)
+    (root / "SKILL.md").write_text(
+        "---\nname: staged\ndescription: Helper staged for its command\n---\nRun the helper."
+    )
+    (root / "scripts" / "run.py").write_text("print('done')")
+    name_cloud_computer()
+    made = run_tool(
+        fake_openai,
+        rpc,
+        "RunSkillHelper",
+        {"name": "staged", "entrypoint": "scripts/run.py", "arguments": None, "stdin": None},
+    )
+    assert "error" not in made.result, made.result
+    writes = [r.body for r in fake_cloud_computer.requests if r.path == "/files/write"]
+    manifest_write = next(body for body in writes if body["path"].endswith("/manifest.json"))
+    manifest = json.loads(manifest_write["content"])
+    assert manifest["arguments"] == []
+    assert manifest["stdin"] == ""
+
+
 def test_skill_list_and_read_name_the_connector_each_connector_skill_belongs_to(
     rpc: Rpc,
 ) -> None:
