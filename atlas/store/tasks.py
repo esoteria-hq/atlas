@@ -139,7 +139,6 @@ def begin(
                 now,
             ),
         )
-    with transaction(database):
         database.execute("UPDATE messages SET task_id=? WHERE id=?", (task_id, message_id))
     task = find(database, task_id)
     assert task is not None
