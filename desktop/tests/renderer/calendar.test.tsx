@@ -203,6 +203,26 @@ describe("the Calendar", () => {
     ).toBeInTheDocument();
   });
 
+  it("announces the initial month when returning to it after navigating away", async () => {
+    const { user } = await openCalendar();
+    expect(statuses()).not.toContain("October 2026.");
+
+    await user.click(screen.getByRole("button", { name: "Later month" }));
+    await screen.findByRole("heading", { level: 1, name: "Calendar, November 2026" });
+    expect(statuses()).toContain("November 2026.");
+
+    await user.click(screen.getByRole("button", { name: "Earlier month" }));
+    await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" });
+    expect(statuses()).toContain("October 2026.");
+
+    await user.click(screen.getByRole("button", { name: "Later month" }));
+    await screen.findByRole("heading", { level: 1, name: "Calendar, November 2026" });
+    const [, fromLine] = screen.getAllByRole("button", { name: "Back to today" });
+    await user.click(fromLine as HTMLElement);
+    await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" });
+    expect(statuses()).toContain("October 2026.");
+  });
+
   it("under the chosen day, says what comes next, and a press opens it on its day", async () => {
     const ahead: CalendarMeeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     const { user } = await openCalendar(new FakeMeetings([KEEL, GLOBEX, ahead]));
