@@ -100,3 +100,31 @@ def test_each_report_shows_what_the_user_did_with_the_routines_last_card(
     assert "the user dismissed it" in later
     first_message = str(conversation(_coordinator_runs(fake_openai)[0])[0]["content"])
     assert "What became of" not in first_message
+
+
+def test_show_report_accepts_null_your_move_and_keeps_drafted_value(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(
+        ToolCall(
+            "PublishResultCard",
+            {
+                "title": "Acme renewal update",
+                "text": _DRAFTED,
+                "your_move": "Follow up with Dana.",
+                "category": "answer",
+                "reason": "Renewal is waiting.",
+            },
+        )
+    )
+    fake_openai.reply(
+        ToolCall("ShowReport", {"report": 1, "your_move": None}),
+        when=is_coordinator_call,
+    )
+    fake_openai.reply("Shown.", when=is_coordinator_call)
+    task_id = rpc.call("routine.run", {"routine_id": _routine(rpc)})["task_id"]
+
+    _until(lambda: len(_answers(fake_openai)) == 1)
+    assert '"shown": 1' in _answers(fake_openai)[0]
+    card = rpc.call("execution.get", {"task_id": task_id})["card"]
+    assert card["your_move"] == "Follow up with Dana."
