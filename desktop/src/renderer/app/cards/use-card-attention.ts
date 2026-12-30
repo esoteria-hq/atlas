@@ -89,7 +89,6 @@ export function useCardAttention(work: ExecutionCard | null) {
       await queries.invalidateQueries({ queryKey: EXECUTIONS });
     };
     await request(async () => {
-      const before = queries.getQueryData<ExecutionListResult>(EXECUTIONS);
       const { accepted, until_at } = await attend(action);
       if (!accepted) throw new Error(notTaken);
       if (action === "dismiss" && place && work.own_work)
@@ -98,12 +97,9 @@ export function useCardAttention(work: ExecutionCard | null) {
       const current = nav.$nav.get();
       if (current.section === "approvals" && current.id === work.id) nav.replace("approvals");
       if (until_at) toastSetAside(until_at, zone, bringBack);
-      if (before) {
-        queries.setQueryData<ExecutionListResult>(EXECUTIONS, {
-          ...before,
-          cards: before.cards.filter((card) => card.id !== work.id),
-        });
-      }
+      queries.setQueryData<ExecutionListResult>(EXECUTIONS, (now) =>
+        now ? { ...now, cards: now.cards.filter((card) => card.id !== work.id) } : now,
+      );
       if (action === "dismiss") {
         approvals.refresh();
         void queries.invalidateQueries({ queryKey: DISMISSED });
