@@ -149,3 +149,16 @@ def test_a_replacement_changes_only_the_words_never_a_picture(
     with zipfile.ZipFile(io.BytesIO(content)) as package:
         names = [name for name in package.namelist() if name.startswith("word/media/")]
         assert [package.read(name) for name in names] == [base64.b64decode(picture)]
+
+
+def test_editing_with_a_non_dict_source_returns_validation_error(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    refused = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {"name": "quote.pdf", "mode": "edit", "source": "file-id-string"},
+    ).result
+
+    assert refused["error"] == "Choose an authorized existing source file."
