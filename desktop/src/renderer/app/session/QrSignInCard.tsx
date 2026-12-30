@@ -30,9 +30,14 @@ export function QrSignInCard({ qr }: { qr: QrSignInPrompt }) {
   const matrix = qrSvgPath(qr.url);
 
   const copyLink = () => {
-    void navigator.clipboard?.writeText(qr.url).catch(() => {});
-    setCopied(true);
-    copiedTimer.start(1500, () => setCopied(false));
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(qr.url).then(
+      () => {
+        setCopied(true);
+        copiedTimer.start(1500, () => setCopied(false));
+      },
+      () => undefined,
+    );
   };
 
   return (
