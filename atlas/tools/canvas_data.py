@@ -29,7 +29,7 @@ class SetCanvasDataParams(BaseModel):
 async def set_data(args: JsonObject, context: ToolContext) -> str:
     found = canvases.find(context.database, text(args, "canvas_id") or "")
     if found is None or found.current is None:
-        return tool_error("No Canvas has this canvas_id. List them with canvas_list.")
+        return tool_error("No Canvas has this canvas_id. List them with ListCanvases.")
     source_id = text(args, "source_id") or ""
     try:
         declared = canvas_sources.declared(found.current.source)
@@ -40,7 +40,7 @@ async def set_data(args: JsonObject, context: ToolContext) -> str:
         slots = ", ".join(each.id for each in declared if each.kind == "routine") or "none"
         return tool_error(
             f'This Canvas declares no routine slot "{source_id}"; its slots: {slots}. Add one '
-            "to its sources block with canvas_edit to fill it."
+            "to its sources block with EditCanvas to fill it."
         )
     if "value" not in args:
         return tool_error("Give the slot's new value in value.")
