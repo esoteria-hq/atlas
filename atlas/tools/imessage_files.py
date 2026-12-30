@@ -52,7 +52,9 @@ async def imessage_attachment(args: JsonObject, context: ToolContext) -> str:
             return answered
         device_id, got = answered.device_id, answered.result
         content += base64.b64decode(got["data"])
-        if got["end"] or len(content) > MOST_BYTES:
+        if len(content) > MOST_BYTES:
+            return tool_error("The attachment is over 100 MB and too large to open.")
+        if got["end"]:
             break
         if not got["data"]:
             return tool_error("The Mac stopped sending the file before its end. Try again.")
