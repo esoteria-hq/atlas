@@ -341,3 +341,35 @@ def test_rolodex_accuracy_prints_what_lint_graded(capsys: pytest.CaptureFixture[
     assert capsys.readouterr().out == (
         "4 claims checked: 3 correct (75%), 0 out of date, 1 made up.\n"
     )
+
+
+def test_smolvm_up_preserves_flags_passed_before_subcommand() -> None:
+    from atlas.cli import _parser
+
+    parser = _parser(["cloud-computer"])
+
+    before_up = parser.parse_args(
+        [
+            "cloud-computer",
+            "smolvm",
+            "--port",
+            "19000",
+            "--image",
+            "custom",
+            "--storage",
+            "50",
+            "up",
+        ]
+    )
+    assert (before_up.port, before_up.image, before_up.storage) == (19000, "custom", 50)
+
+    after_up = parser.parse_args(
+        ["cloud-computer", "smolvm", "up", "--port", "19001", "--image", "other", "--storage", "60"]
+    )
+    assert (after_up.port, after_up.image, after_up.storage) == (19001, "other", 60)
+
+    defaults = parser.parse_args(["cloud-computer", "smolvm", "up"])
+    assert (defaults.port, defaults.image, defaults.storage) == (18790, "debian:13-slim", 30)
+
+    rewound = parser.parse_args(["cloud-computer", "smolvm", "rewind", "ckpt-1"])
+    assert rewound.port is None
