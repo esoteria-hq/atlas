@@ -203,3 +203,64 @@ def test_a_client_that_joins_mid_run_gets_the_tool_steps_so_far(
         "thoughts": [],
         "thought_seconds": None,
     }
+
+
+def test_history_keeps_code_step_detail_when_a_handoff_sits_before_the_tool_result() -> None:
+    import json
+
+    from atlas.api.contracts.stored_sessions import HistoryToolStep
+    from atlas.api.contracts.teammates import MessageHandoffView
+    from atlas.api.history import history_messages
+    from atlas.store.sessions import DisplayMessage, DisplayMetadata
+    from atlas.store.sessions import ToolCall as StoredToolCall
+
+    handoff = MessageHandoffView(
+        direction="outgoing",
+        from_teammate_id="t1",
+        from_teammate_name="Coder",
+        to_teammate_id="t2",
+        to_teammate_name="Reviewer",
+        title="Review edit",
+    ).model_dump_json()
+
+    shown = history_messages(
+        [
+            DisplayMessage(id=1, role="user", content="Edit app.py", created_at=1.0),
+            DisplayMessage(
+                id=2,
+                role="assistant",
+                content="",
+                created_at=2.0,
+                tool_calls=[
+                    StoredToolCall(
+                        call_id="call-edit",
+                        name="CodeEdit",
+                        arguments=json.dumps({"path": "app.py"}),
+                    )
+                ],
+            ),
+            DisplayMessage(
+                id=3,
+                role="assistant",
+                content="Handed off to Reviewer.",
+                created_at=3.0,
+                display_metadata=DisplayMetadata(posted=True),
+                handoff_json=handoff,
+            ),
+            DisplayMessage(
+                id=4,
+                role="tool",
+                content=json.dumps({"path": "app.py", "diff": "+x = 1", "added": 1, "removed": 0}),
+                created_at=4.0,
+                tool_call_id="call-edit",
+                display_metadata=DisplayMetadata(ok=True, summary="Edited app.py"),
+            ),
+        ]
+    )
+
+    reply = shown[1]
+    [step] = [part for part in reply.parts if isinstance(part, HistoryToolStep)]
+    assert step.ok is True
+    assert step.detail is not None
+    assert step.detail.kind == "edit"
+    assert step.detail.path == "app.py"
