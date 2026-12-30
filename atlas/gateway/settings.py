@@ -83,7 +83,9 @@ def read(path: Path = paths.GATEWAY_SETTINGS, meminfo: Path = MEMINFO) -> Settin
     allowance = fields.get("free_week_model_usd")
     return Settings(
         _price(fields.get("price")),
-        most if isinstance(most, int) and most >= 0 else default_most_reps(meminfo),
+        most
+        if isinstance(most, int) and not isinstance(most, bool) and most >= 0
+        else default_most_reps(meminfo),
         downloads.rstrip("/") if isinstance(downloads, str) and downloads else None,
         publishable_key
         if isinstance(publishable_key, str) and publishable_key.startswith("pk_")
