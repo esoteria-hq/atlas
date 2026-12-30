@@ -279,7 +279,12 @@ def _strings(value: object) -> tuple[str, ...]:
 
 def _when(schedule: Json) -> str:
     days = cast(Json, schedule.get("days") or {})
-    on = [_DAYS[int(day)] for day in sorted(days, key=int) if days[day] and day.isdigit()]
+    day_indices = sorted(
+        int(day)
+        for day, enabled in days.items()
+        if enabled and day.isascii() and day.isdigit() and int(day) < len(_DAYS)
+    )
+    on = [_DAYS[index] for index in day_indices]
     timing = cast(Json, schedule.get("timing") or {})
     hours = f"{timing.get('from', '?')}-{timing.get('to', '?')}"
     return " ".join(part for part in (",".join(on), hours, schedule.get("timezone")) if part)
