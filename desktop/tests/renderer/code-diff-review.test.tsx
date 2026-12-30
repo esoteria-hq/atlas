@@ -183,6 +183,30 @@ describe("parseUnifiedDiff, buildHunkPatch, and formatDiffReviewComments", () =>
     expect(formatted).toContain("> +const b = 3;");
     expect(formatted).toContain("Use a descriptive constant name.");
   });
+
+  it("classifies added ++ lines and deleted -- lines inside a hunk without shifting line numbers", () => {
+    const diff = [
+      "diff --git a/doc.md b/doc.md",
+      "--- a/doc.md",
+      "+++ b/doc.md",
+      "@@ -10,4 +10,3 @@",
+      " before",
+      "----",
+      "--- comment",
+      "+++count;",
+      " after",
+    ].join("\n");
+
+    const files = parseUnifiedDiff(diff);
+    const hunk = files[0]?.hunks[0];
+    expect(hunk?.lines.map((line) => [line.kind, line.oldLine, line.newLine, line.raw])).toEqual([
+      ["context", 10, 10, " before"],
+      ["del", 11, null, "----"],
+      ["del", 12, null, "--- comment"],
+      ["add", null, 11, "+++count;"],
+      ["context", 13, 12, " after"],
+    ]);
+  });
 });
 
 describe("CodeWorkspacePane inline diff review and hunk revert", () => {
