@@ -52,7 +52,7 @@ key, answers at once, with no key to press after (`question-steps.ts` `useSteps`
 words go with Answer, a multi-select question's picks with Done, which does nothing with none
 picked (it is not a dismissal). Several questions step with Back · Skip · Next, "2 of 3" at the
 left of the keys and Done on the last, which shows the first one left open, else sends them all
-in one answer. A letter key works while focus is in the card, or anywhere while it is lit, but
+in one answer. A letter key works while focus is in the card or once it was pressed, but
 never in a field the user types in (the chat's box, the card's own answer) or inside another card
 (`letterKey`). The main key is never a message card's Send. No other question offers files, and no
 question card names the voice key: its options are heard all the same; while it is the one
@@ -168,16 +168,40 @@ tomorrow (a card's own `ends`, never a question's; the clock is the day's start,
 then the most money (another currency by about what it is worth, `roughDollars`), the soonest end and
 the newest (`needsOf`; why, `evals/needs-you`). A question of
 Atlas's own work may suggest one answer (`suggestionOf`, from the option's `primary` style and its
-description): the card marks it Suggested with the fact under it, and its row says both and offers it
+description): the card marks it Suggested with the fact under it, and its tile says both and offers it
 as its key, held for the Undo as a pick on the card is (`app/needs/asked-row.ts`). A row's own Send is the
 card's: the version shown, after the same Undo, drawn on the row, and none while the user has edits of
-their own on it. The toolbar's Send key
-is for one card group, the first with two or more everyday drafts whose card isn't open, and says who
-it reaches, as one press decides one group. A group has one press at a time, owned by the window
-(`store/group-press.ts`): its card and the toolbar show and undo the same countdown, leaving the page
+their own on it. The toolbar's Send key opens a window
+of the everyday drafts, who each reaches and a tick to leave it out (`app/needs/SendDrafts.tsx`); each is then sent as its own tile's Send is. A group has one press at a time, owned by the window
+(`store/group-press.ts`): its card, or on Needs you the note that takes its place, shows and undoes the one countdown, leaving the page
 doesn't stop it, and when it runs out the cards are read again, so what goes is what the user saw or
-nothing, with why in a toast. The Done today footer counts the day's actions across every Trail
-page of the user's day (`api/today-activity.ts`). See `docs/specs/2026-10-31-needs-you.md`.
+nothing, with why in a toast. What waits is said one way everywhere, `waitingWords` in `api/needs.ts`:
+"5 blocked · 27 to approve". What was handled today is counted by one rule, `wasHandled` in
+`api/today-activity.ts`, on Home and on the Done tab (`app/needs/DoneTray.tsx`, by day). See `docs/specs/2026-10-31-needs-you.md`.
+
+**Needs you is a tray** (`app/needs/tray-motion.ts`, one `Tray` for the lane, its look in
+`needs-tray.css`). The open card is three tiles wide and as tall as its words, a row at least and 600 px at
+most, then it scrolls inside itself with its keys at its foot; where it needs part of another row, the
+tiles in that row are shorter. Each thing keeps its row while it stands there: what goes closes its
+own row sideways, and only the last tile of a longer row moves over, so every column fills from the
+top. Things move by one FLIP: `settle` runs after each draw, places the lane so the pressed tile, or
+the open card's place, stays where the eye is, and slides the rest. An arrow moves nothing by
+animation. Its rules:
+
+- **A flick presses a key.** Up presses the thing's yes, down its Not now (`data-flick` on a tile's
+  keys, the open card's own keys), so edits, Undo and what only a click approves hold as they do for
+  a press. A yes is offered only for `everyday` needs. A send flicked away waits out its Undo in the place it
+  left (`flown.ts`), counted there, as no card shows it.
+- **The next in line opens** as the open card goes, lit as an arrival, and takes the keyboard. For
+  400 ms after that a press on it does nothing: it was meant for the card before.
+- **A tile's keys come to a hand that moves**, never under one that is still or already where they
+  would stand.
+- **Left and right** go through the queue from rest or from the open card; on a tile the arrows go to the
+  one that side of it. A letter answers only once the card has focus or was
+  pressed; from rest, typing opens the ask box as on every page.
+- **An answered question** leaves once its task is read again and waits on nothing; work listed
+  while its task has moved on says so in its place (`AskedNothing`), never an empty card.
+- Its icon is `needIcon`, the same in every list and on the card (`cards/stuck-icon.ts`).
 
 Card financial presentation reads `financial` from the engine's prepared-card research. Category
 is independent from known amount: Grow adds money, Save preserves money and Answer has no
@@ -186,13 +210,10 @@ currency and cadence, with sources, arithmetic, assumptions and uncertainty behi
 figures override the conditional benefit, never realization; clearing restores latest research.
 Legacy `WorthLine` remains for compatibility records that have no financial projection.
 
-Home shows one line from `financial.summary` (`FinancialLine` in `app/home/HomeScreen.tsx`):
-Realized this month when anything was realized this month, else In play when anything is, else
-none; each with Grow and Save in their currencies, a book with nothing left out (`moneyBasis`,
-`moneyLine` in `api/financial.ts`), drawn as the month line (each book's mark, its figure in
-ink) and ending with the month's answers from `worth.tally`; with answers but no money, "This
-month · 7 answers". What makes it up opens What Atlas did, whose Grow, Save and
-Answers doors say the same money (a money door with nothing in it isn't shown); Grow or Save pressed lists, in place of the rows, the benefits
+Home shows the money realized this month from `financial.summary` (`FinancialLines` in
+`app/home/HomeScreen.tsx`, `moneyLine` in `api/financial.ts`): each book's dot, its figure in ink and
+earned or saved, a book with nothing left out, and no line when none was realized. A book opens
+Activity on it, whose earned, saved and answers doors say the same money (a money door with nothing in it isn't shown); earned or saved pressed lists, in place of the rows, the benefits
 behind its figure (`financial.summary`'s outcomes, `benefitsBehind`), each a `FinancialLine`, so
 they add up to it. A row's $0 figure isn't shown. Routine worth uses unresolved finite
 benefits from these records. Meeting, pre/postmeeting, morning-view and file surfaces carry no
@@ -383,7 +404,7 @@ lit from elsewhere ("next", Home's rows, the capsule's Open in Needs you: `store
 `$inView`) is scrolled to the page's nearest edge (`app/shell/lit-in-view.ts`, each card's
 outermost element carrying `data-card`), without animation under reduced motion
 (`lib/reduced-motion.ts`), and so is the card the light falls to when such a card is decided or
-put aside; a card the pointer or focus lit, and a page opening on its lit card, stay put, but
+put aside, off Needs you, where the next in line opens; a card the pointer or focus lit, and a page opening on its lit card, stay put, but
 every verb said (approve, not now, a change, a figure) brings its card into view the same way
 as it lands, so its Undo shows on a card the user can see; a
 revision (a spoken "make it shorter", or "change it" said with the change typed in; no card

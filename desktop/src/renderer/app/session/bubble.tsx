@@ -21,7 +21,7 @@ export function Bubble({ children }: { children: string }) {
   return (
     <div
       ref={bubble}
-      className="min-w-0 cursor-text rounded-[16px_16px_6px_16px] bg-bubble-user px-3.5 py-2.5 text-body whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user"
+      className="min-w-0 cursor-text rounded-[10px] bg-bubble-user px-3.5 py-2 text-body leading-[1.5] whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user"
     >
       {quote !== null && (
         <div

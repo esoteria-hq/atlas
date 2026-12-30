@@ -2,7 +2,7 @@
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
 import { useState } from "react";
 import { selfHosting } from "../../api/self-hosting";
-import { Orb } from "../../components/orb/Orb";
+import { GlassOrb } from "../../components/orb/Orb";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -33,8 +33,8 @@ export function SettingUpHere() {
 
   return (
     <TakeoverFrame center>
-      <Orb
-        size={72}
+      <GlassOrb
+        size={128}
         {...(setUp.phase === "running" || setUp.phase === "idle" ? { state: "working" } : {})}
       />
       <div className="flex flex-col items-center gap-2">
@@ -95,7 +95,7 @@ function NoBrowserYet({ browser }: { browser: NoBrowser }) {
     >
       <p className="m-0 text-body text-ink-2">{browser.says}</p>
       {command && (
-        <div className="flex w-full items-start gap-2 rounded-paper-2 bg-paper-2 p-3 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+        <div className="flex w-full items-start gap-2 rounded-paper-2 bg-paper-2 p-3 text-left shadow-(--shadow-card)">
           <code className="min-w-0 flex-1 font-mono text-faint break-all text-ink select-text">
             {command}
           </code>

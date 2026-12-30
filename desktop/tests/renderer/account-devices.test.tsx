@@ -75,7 +75,7 @@ async function openAccount(engine: FakeEngine, account: FakeAccount) {
   await railTo(opened.user, "Settings");
   await opened.user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Account",
+      name: "You",
     }),
   );
   await screen.findByRole("article", { name: "Studio" });

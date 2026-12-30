@@ -1,7 +1,7 @@
 {
   "a minute passing on a person's page": {
-    "commits": 1,
-    "renders": 13
+    "commits": 2,
+    "renders": 11
   },
   "a reply streaming in": {
     "commits": 15,
@@ -13,6 +13,6 @@
   },
   "moving between pages": {
     "commits": 14,
-    "renders": 260
+    "renders": 290
   }
 }

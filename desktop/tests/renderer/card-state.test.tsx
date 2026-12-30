@@ -8,7 +8,15 @@ import { atlasWork } from "./fake-atlas-work";
 import type { Kept } from "./fake-card-outcome";
 import { FakeEngine } from "./fake-engine";
 import { wireRecord } from "./fake-trail-engine";
-import { moreItems, openMainWindow, railTo, cardOf, actOf } from "./open-main-window";
+import {
+  moreItems,
+  openMainWindow,
+  railTo,
+  cardOf,
+  actOf,
+  openWaiting,
+  reachAtlas,
+} from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 import { atMidday } from "./midday";
 
@@ -230,6 +238,7 @@ function connectedEngine(): FakeEngine {
 async function inChat(card: ApprovalCard) {
   const engine = connectedEngine();
   const page = await openMainWindow({ engine });
+  reachAtlas();
   await page.user.type(messageBox(), "Take care of Acme{Enter}");
   const run = await engine.nextRun();
   const placed = { ...structuredClone(card), place: "chat" as const, session_id: run.sessionId };
@@ -282,13 +291,12 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
     status: "failed",
     lifecycle: { status: "failed", stuck: true, problem: REASON },
   } as const;
-
   describe("waiting on the user", () => {
     it("in a chat shows no pill: a chat card carries no worth", async () => {
       const { region } = await inChat(card);
       const shown = await region();
       expect(shown.querySelector("[data-card-state]")).toBeNull();
-      expect(shown).not.toHaveTextContent("Grow");
+      expect(shown).not.toHaveTextContent("to earn");
       expect(shown).not.toHaveTextContent("Answer");
     });
   });
@@ -341,7 +349,7 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       const row = await updateRow(card);
       const outcome = kind.done === "Sent" ? "Sent on your yes" : kind.done;
       expect(pillOf(row)).toMatchObject({
-        words: `${outcome} · $22,500 Grow`,
+        words: `${outcome} · $22,500 to earn`,
         tone: "success",
         icon: "check",
       });
@@ -360,7 +368,7 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
         onTopLine: true,
       });
       const reason = within(shown).getByText(REASON);
-      expect(reason.previousElementSibling).toBe(within(shown).getByRole("heading"));
+      expect(reason.previousElementSibling).toContainElement(within(shown).getByRole("heading"));
       expect(times(shown, REASON)).toBe(1);
       expect(shown).not.toHaveTextContent(`${kind.failed}:`);
       nothingUnderKeys(shown);
@@ -382,13 +390,16 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
       expect(keys.at(-1)).toHaveAttribute("data-variant", "yes");
     });
 
-    it("on Needs you says the engine's line under the heading, then the reason, once", async () => {
+    it("on Needs you says the reason alone under the heading, the engine's line under Details", async () => {
       await onNeedsYou(card, { ...stuck, lifecycle: { ...stuck.lifecycle, stopped_on: STOPPED } });
       const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
-      const line = within(shown).getByText(STOPPED);
-      expect(line.previousElementSibling).toBe(within(shown).getByRole("heading"));
-      expect(line.nextElementSibling).toBe(within(shown).getByText(REASON));
-      expect(within(shown).getByText(REASON)).toBeVisible();
+      const reason = within(shown).getByText(REASON);
+      expect(reason).toBeVisible();
+      expect(reason.previousElementSibling).toContainElement(within(shown).getByRole("heading"));
+      expect(within(shown).getByText(STOPPED)).not.toBeVisible();
+      const details = within(shown).getAllByRole("button", { name: "Details" })[0] as HTMLElement;
+      fireEvent.click(details);
+      expect(within(shown).getByText(STOPPED)).toBeVisible();
       expect(times(shown, STOPPED)).toBe(1);
       expect(times(shown, REASON)).toBe(1);
       nothingUnderKeys(shown);
@@ -418,12 +429,12 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
         lifecycle: { ...stuck.lifecycle, problem: `${REASON}\n${rest}`, stopped_on: STOPPED },
       });
       const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
-      expect(within(shown).getByText(STOPPED).nextElementSibling).toBe(
-        within(shown).getByText(REASON),
-      );
+      expect(within(shown).getByText(REASON)).toBeVisible();
       const details = within(shown).getAllByRole("button", { name: "Details" })[0] as HTMLElement;
       fireEvent.click(details);
-      const more = [...shown.querySelectorAll("p")].find((line) => line.textContent === rest);
+      const more = [...shown.querySelectorAll("p")].find(
+        (line) => line.textContent === `${STOPPED}\n\n${rest}`,
+      );
       expect(more).toHaveClass("whitespace-pre-wrap");
     });
 
@@ -455,7 +466,8 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {
         },
       });
       const row = await updateRow(card);
-      expect(within(row).getByText(STOPPED).nextElementSibling).toBe(within(row).getByText(REASON));
+      expect(within(row).getByText(REASON)).toBeVisible();
+      expect(times(row, STOPPED)).toBe(1);
       expect(times(row, REASON)).toBe(1);
     });
   });
@@ -623,6 +635,7 @@ describe("Atlas's paused work", () => {
     );
     await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: cardOf("Needs you") });
+    await openWaiting();
     const shown = await within(held).findByRole("region", {
       name: cardOf("Atlas can't read the pilot thread"),
     });
@@ -640,7 +653,7 @@ describe("Atlas's paused work", () => {
 
 describe("a Result on Home", () => {
   it.each([
-    ["email_draft", "Emailed Dana: Following up on the pilot", /\$22,500.*Grow/, GROW],
+    ["email_draft", "Emailed Dana: Following up on the pilot", /\$22,500.*to earn/, GROW],
     ["slack_send", "Posted in #deals: Globex renewal", null, null],
     ["calendar_change", "Booked Acme pricing with Dana", null, null],
   ] as const)(
@@ -666,7 +679,7 @@ describe("a Result on Home", () => {
       const row = await within(output).findByRole("button", { name: actOf(text) });
       await user.click(row);
       expect(row).toHaveAttribute("aria-expanded", "true");
-      expect(within(output).queryByRole("region", { name: cardOf(text) })).toBeNull();
+      expect(within(output).getByRole("region", { name: cardOf(text) })).toBeVisible();
       expect(within(row).queryByRole("img", { name: "Done" })).toBeNull();
       expect(row.querySelector(".bg-done-soft, .text-done")).toBeNull();
       if (words) expect(row).toHaveTextContent(words);

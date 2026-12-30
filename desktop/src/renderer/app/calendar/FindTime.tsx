@@ -14,7 +14,8 @@ import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
 import { toast } from "../../components/toast";
 import type { CalendarAccount, DecisionBy } from "../../../contract/generated";
-import { clockAt } from "../../../shared/clock-words";
+import { useRepZone } from "../../api/settings";
+import { clockIn, dayOf, dayStart, type Zone } from "../../lib/day-clock";
 import { dayName, type FreeBlock, freeDays, holdsTime, unnamedBusy } from "./free-blocks";
 import { type Guest, GuestsField } from "./GuestsField";
 import { bestBlock, type DayBusy, WeekPicker } from "./WeekPicker";
@@ -41,17 +42,11 @@ function ownReadOf(
   if (own.isError || !read || read.calendar_problem || read.calendar === "off") return "failed";
   return read.incomplete || busy?.incomplete ? "partial" : "read";
 }
-function dayStart(now: number): number {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-function weekStart(now: number, week: number): number {
+function weekStart(now: number, week: number, zone: Zone): number {
   if (week === 0) return now;
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
+  const d = dayOf(now, zone);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * week);
-  return d.getTime();
+  return dayStart(d, zone);
 }
 const firstName = (name: string | null | undefined, email: string) =>
   (name ?? email.split("@")[0] ?? email).split(/\s+/)[0] ?? email;
@@ -88,7 +83,8 @@ export function FindTime({
   const [problem, setProblem] = useState("");
   const request = useRef(crypto.randomUUID());
 
-  const from = dayStart(now);
+  const zone = useRepZone();
+  const from = dayStart(dayOf(now, zone), zone);
   const own = useQuery({
     queryKey: ["meetings", "find-time", from],
     queryFn: () => meetingsApi.meetings(from, from + RANGE_MS),
@@ -114,14 +110,14 @@ export function FindTime({
   const ownMeetings: Busy[] = timeHeld.map((m) => ({ start: m.start, end: m.end }));
   const guestsBusy = guests.flatMap((g) => busyRead?.guests[g] ?? []);
   const allBusy: Busy[] = [...ownMeetings, ...(busyRead?.mine ?? []), ...guestsBusy];
-  const weekFrom = weekStart(now, week);
-  const days = ownRead === "failed" ? [] : freeDays(now, minutes, allBusy, 5, weekFrom);
+  const weekFrom = weekStart(now, week, zone);
+  const days = ownRead === "failed" ? [] : freeDays(now, minutes, allBusy, 5, weekFrom, zone);
   const drawn: DayBusy[] = [
     ...timeHeld.map((m) => ({ start: m.start, end: m.end, title: m.title || "Busy" })),
     ...unnamedBusy(busyRead?.mine ?? [], ownMeetings),
     ...guestsBusy,
   ];
-  const pick = bestBlock(days, allBusy, now);
+  const pick = bestBlock(days, allBusy, now, zone);
   const biggestDeal = guests.reduce((n, g) => {
     const deal = byEmail(g)?.profile?.openDeal;
     return deal?.amount && (!deal.currency || deal.currency.toUpperCase() === "USD")
@@ -138,6 +134,8 @@ export function FindTime({
     setGuests((cur) => (cur.includes(email) ? cur : [...cur, email]));
     setPicked([]);
   };
+  /** What the foot's key acts on: the times picked, else Atlas's. */
+  const chosen: readonly FreeBlock[] = picked.length ? picked : pick ? [pick] : [];
   const toggle = (b: FreeBlock) =>
     setPicked((cur) =>
       cur.some((p) => keyOf(p) === keyOf(b))
@@ -148,7 +146,7 @@ export function FindTime({
     );
 
   const book = async (by: DecisionBy) => {
-    const block = picked[0];
+    const block = chosen[0];
     if (!block || !meetingsApi.createMeeting || busy) return;
     setBusy(true);
     setProblem("");
@@ -212,7 +210,9 @@ export function FindTime({
   };
   const send = () => void book("pressed");
 
-  const one = picked.length === 1 ? picked[0] : undefined;
+  const one = chosen.length === 1 ? chosen[0] : undefined;
+  // Atlas's own pick is only sent to someone: with no guest, it takes the user's press on a time.
+  const settledOn = picked.length > 0 || guests.length > 0;
   return (
     <Modal
       title="Find a time"
@@ -220,9 +220,32 @@ export function FindTime({
       dirty={guests.length > 0 || picked.length > 0}
       onClose={onClose}
       foot={
-        <Button variant="ghost" className="mr-auto -ml-4" onClick={onByHand}>
-          Set the time by hand
-        </Button>
+        <>
+          <Button variant="ghost" className="mr-auto -ml-4" onClick={onByHand}>
+            Set the time by hand
+          </Button>
+          {one ? (
+            <Button
+              variant="primary"
+              disabled={busy || !settledOn || !account || !meetingsApi.createMeeting}
+              aria-busy={busy || undefined}
+              title={settledOn ? undefined : "Add who it's for first."}
+              onClick={send}
+            >
+              {busy ? "Sending the invite" : `Send the invite, ${shortWhen(one, zone)}`}
+            </Button>
+          ) : chosen.length > 1 ? (
+            <Button
+              variant="primary"
+              disabled={!guests.length || offering || !meetingsApi.offerTimes}
+              aria-busy={offering || undefined}
+              title={guests.length ? undefined : "Add who it's for first."}
+              onClick={() => void offer()}
+            >
+              {offering ? "Drafting the offer" : "Offer these times"}
+            </Button>
+          ) : null}
+        </>
       }
     >
       <div className="flex flex-none flex-col gap-4">
@@ -264,11 +287,13 @@ export function FindTime({
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {pick ? (
-            <p className="m-0 text-row leading-[1.55] text-ink">
-              Atlas's pick: {dayName(pick.start)}, {clockAt(pick.start)}
-              <span className="text-ink-3">
-                {" "}
-                · clear either side
+            <p className="m-0 text-meta text-ink-2">
+              <span className="sr-only">
+                Atlas's pick: {dayName(pick.start, zone)},{" "}
+                {clockIn(pick.start.getTime(), zone)}{" "}
+              </span>
+              <span>
+                Clear either side
                 {seenNames.length
                   ? `, and ${listed(seenNames)} ${seenNames.length > 1 ? "are" : "is"} free`
                   : ""}
@@ -330,6 +355,7 @@ export function FindTime({
         ) : (
           <WeekPicker
             days={days}
+            zone={zone}
             busy={drawn}
             minutes={minutes}
             picked={picked}
@@ -339,14 +365,14 @@ export function FindTime({
           />
         )}
 
-        <div className="flex flex-col gap-2.5 border-t border-hair-2 pt-3">
-          {picked.length === 0 ? null : (
+        <div className="flex flex-col gap-2.5 border-t border-hair-2 pt-3 empty:hidden">
+          {!settledOn || chosen.length === 0 ? null : (
             <>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="m-0 flex-1 text-row leading-[1.55] text-ink">
                   {one
-                    ? `${dayName(one.start)}, ${clockAt(one.start)} to ${clockAt(one.end)}`
-                    : `${picked.length} times to offer`}
+                    ? `${dayName(one.start, zone)}, ${clockIn(one.start.getTime(), zone)} to ${clockIn(one.end.getTime(), zone)}`
+                    : `${chosen.length} times to offer`}
                   {names.length > 0 && <span className="text-ink-3"> · with {listed(names)}</span>}
                   {biggestDeal > 0 && (
                     <span className="text-ink-3">
@@ -384,34 +410,13 @@ export function FindTime({
                   </label>
                 )}
                 <SendHint
+                  picked={picked.length > 0}
                   one={!!one}
                   guests={guests.length}
                   onSend={send}
                   onSendSaid={() => void book("spoken")}
                   onOffer={meetingsApi.offerTimes ? () => void offer() : null}
                 />
-                {one ? (
-                  <Button
-                    keepWidth
-                    variant="quiet"
-                    size="sm"
-                    disabled={busy || !account || !meetingsApi.createMeeting}
-                    aria-busy={busy || undefined}
-                    onClick={send}
-                  >
-                    {busy ? "Sending the invite" : "Send the invite"}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    disabled={!guests.length || offering || !meetingsApi.offerTimes}
-                    aria-busy={offering || undefined}
-                    onClick={() => void offer()}
-                  >
-                    {offering ? "Drafting the offer" : "Offer these times"}
-                  </Button>
-                )}
               </div>
               <p className="m-0 text-faint text-ink-3">
                 {one
@@ -430,6 +435,10 @@ export function FindTime({
     </Modal>
   );
 }
+
+/** A time as a key says it: "Mon 10 am". */
+const shortWhen = (b: FreeBlock, zone: Zone) =>
+  `${dayOf(b.start.getTime(), zone).toLocaleDateString("en-US", { weekday: "short" })} ${clockIn(b.start.getTime(), zone)}`;
 
 function weekPhrases(takePick: (() => void) | null, nextWeek: (() => void) | null): Sayable[] {
   return [
@@ -457,18 +466,22 @@ function weekPhrases(takePick: (() => void) | null, nextWeek: (() => void) | nul
 }
 
 function SendHint({
+  picked,
   one,
   guests,
   onSend,
   onSendSaid,
   onOffer,
 }: {
+  /** The user has picked a time: until then the words that send aren't offered. */
+  picked: boolean;
   one: boolean;
   guests: number;
   onSend: () => void;
   onSendSaid: () => void;
   onOffer: (() => void) | null;
 }) {
+  if (!picked) return null;
   const say: Sayable[] = one
     ? [
         {

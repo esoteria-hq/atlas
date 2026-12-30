@@ -7,9 +7,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AREAS } from "../../src/renderer/app/work/areas";
 import type { FakeEngine } from "./fake-engine";
 import { connectionView } from "./fake-connections";
-import { railTo, signIn } from "./open-main-window";
+import { railTo, signIn, reachAtlas, reachBox } from "./open-main-window";
 import { goOffline } from "./routines-world";
-import { engineWith, open, quiet } from "./work-fixtures";
+import { engineWith, open, areaBox, unfoldBox } from "./work-fixtures";
 
 afterEach(() => {
   signIn.verdict = "signed-in";
@@ -18,11 +18,15 @@ afterEach(() => {
 
 const main = () => screen.getByRole("main");
 const box = () => {
-  const found = main().querySelector<HTMLTextAreaElement>("[data-area-box]");
+  unfoldBox();
+  const found = areaBox();
   if (!found) throw new Error("no area box");
   return found;
 };
-const startKey = () => within(main()).getByRole("button", { name: /^What to start: / });
+const startKey = () => {
+  unfoldBox();
+  return screen.getByRole("button", { name: /^What to start: / });
+};
 const said = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
@@ -47,7 +51,7 @@ it("prints each area's grey words, word for word", async () => {
   for (const [label, placeholder] of words) {
     await railTo(user, label);
     await screen.findByRole("heading", { level: 1, name: label });
-    await waitFor(() => expect(box()).toHaveAttribute("placeholder", placeholder));
+    expect(await reachBox(placeholder)).toHaveAttribute("placeholder", placeholder);
     expect(startKey()).toHaveTextContent("Anything");
   }
 });
@@ -55,7 +59,7 @@ it("prints each area's grey words, word for word", async () => {
 it("sends the words alone with Anything, and opens the new chat", async () => {
   const engine = engineWith();
   const { user } = await open(engine, "Sales");
-  await user.click(box());
+  reachAtlas();
   await user.type(box(), "Who should I call today?{Enter}");
   await waitFor(() => expect(said(engine)).toEqual(["Who should I call today?"]));
   await waitFor(() =>
@@ -74,6 +78,7 @@ it("sends a chosen starter's words then the user's, and Escape returns the key t
   await user.keyboard("{Escape}");
   expect(startKey()).toHaveTextContent("Anything");
   await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
+  await waitFor(() => expect(box()).toHaveFocus());
   await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
   await waitFor(() => expect(said(engine)).toEqual(["Find me CFOs at mid-size manufacturers"]));
 });
@@ -81,11 +86,12 @@ it("sends a chosen starter's words then the user's, and Escape returns the key t
 it("tells Atlas a chat started here is the area's, with the starter that began it", async () => {
   const engine = engineWith();
   const { user } = await open(engine, "Sales");
-  await user.click(box());
+  reachAtlas();
   await user.type(box(), "Who should I call today?{Enter}");
   await waitFor(() => expect(said(engine)).toHaveLength(1));
   await railTo(user, "Sales");
   await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
+  await waitFor(() => expect(box()).toHaveFocus());
   await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
   await waitFor(() => expect(said(engine)).toHaveLength(2));
   expect(created(engine)).toEqual([
@@ -97,6 +103,7 @@ it("tells Atlas a chat started here is the area's, with the starter that began i
 it("chooses an unfinished starter from the start key's menu", async () => {
   const engine = engineWith();
   const { user } = await open(engine, "Finance");
+  reachAtlas();
   await waitFor(() => expect(startKey()).toBeEnabled());
   await user.click(startKey());
   const menu = await screen.findByRole("menu");
@@ -115,7 +122,6 @@ it("puts a starter that acts in another app in the box, and only Return starts i
   engine.providers = [...engine.providers, "hubspot" as never];
   engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
   const { user } = await open(engine, "Sales");
-  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
   await user.click(await within(main()).findByRole("button", { name: "Quiet big deals chased" }));
   await waitFor(() => expect(document.activeElement).toBe(box()));
   const sentence =
@@ -127,7 +133,6 @@ it("puts a starter that acts in another app in the box, and only Return starts i
   await user.keyboard("{Enter}");
   await waitFor(() => expect(said(engine)).toEqual([sentence]));
   await railTo(user, "Sales");
-  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
   await user.click(await within(main()).findByRole("button", { name: "Quiet big deals chased" }));
   await waitFor(() => expect(box()).toHaveValue(sentence));
   await waitFor(() => expect(document.activeElement).toBe(box()));
@@ -137,22 +142,12 @@ it("puts a starter that acts in another app in the box, and only Return starts i
   expect(said(engine)).toEqual([sentence]);
 });
 
-it("hides the keycaps while a card is lit: one invitation on the page", async () => {
-  const engine = engineWith();
-  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
-  const { user } = await open(engine, "Sales");
-  const tile = await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
-  expect(main().querySelectorAll("[data-ask-cue]")).toHaveLength(1);
-  await user.click(tile);
-  await within(main()).findByRole("button", { name: "Add routine" });
-  await waitFor(() => expect(main().querySelectorAll("[data-ask-cue]")).toHaveLength(0));
-  expect(main().querySelectorAll("[data-card-say]").length).toBeLessThanOrEqual(1);
-});
-
 it("waits with its line while Atlas is out of reach", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = engineWith();
   await open(engine, "Operations");
+  await within(main()).findByRole("button", { name: "A time that works" });
+  reachAtlas();
   await waitFor(() => expect(box()).toBeEnabled());
   await goOffline(engine);
   await waitFor(() => expect(box()).toBeDisabled());
@@ -164,6 +159,7 @@ it("waits with its line while Atlas is out of reach", async () => {
 
 it("draws the start key as wide as its own word, 200 px at most, cut with an ellipsis", async () => {
   const { user } = await open(engineWith(), "Operations");
+  reachAtlas();
   await waitFor(() => expect(startKey()).toBeEnabled());
   expect(startKey().style.minWidth).toBe("");
   expect(startKey()).toHaveClass("max-w-[200px]");
@@ -177,6 +173,7 @@ it("draws the start key as wide as its own word, 200 px at most, cut with an ell
 
 it("marks every row of the start key's menu with its starter's glyph", async () => {
   const { user } = await open(engineWith(), "Sales");
+  reachAtlas();
   await user.click(startKey());
   const menu = await screen.findByRole("menu");
   const marks = new Map(
@@ -193,6 +190,7 @@ it("marks every row of the start key's menu with its starter's glyph", async () 
 
 it("says what its keys do at rest: Hold, the keys, and say it", async () => {
   await open(engineWith(), "Sales");
+  reachAtlas();
   const form = box().closest("form");
   if (!form) throw new Error("the area box is in no form");
   const printed = within(form).getByText("and say it");
@@ -226,6 +224,7 @@ it("puts no starter's skill id in an area page's DOM, its tiles and start key's 
   for (const label of ["Sales", "Marketing", "Finance", "Operations"]) {
     await railTo(user, label);
     await screen.findByRole("heading", { level: 1, name: label });
+    reachAtlas();
     await waitFor(() => expect(startKey()).toBeEnabled());
     expect(document.querySelectorAll("[data-starter-tile]").length).toBeGreaterThan(0);
     await user.click(startKey());

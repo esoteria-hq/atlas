@@ -57,11 +57,11 @@ describe("Personal skill folders, editor, and history roll back", () => {
     seedPersonalSkill(engine);
     const { user } = await openSkillsTab(engine);
 
-    const card = await screen.findByRole("article", { name: "Outbound follow up" });
+    const card = await screen.findByRole("article", { name: "Outbound follow-up" });
     expect(within(card).getByText("Personal · 3 files")).toBeVisible();
     await user.click(card);
 
-    const dialog = await screen.findByRole("dialog", { name: "Outbound follow up" });
+    const dialog = await screen.findByRole("dialog", { name: "Outbound follow-up" });
     await user.click(within(dialog).getByRole("button", { name: /references\/rubric\.md/ }));
 
     const editor = await within(dialog).findByRole("textbox", {
@@ -104,8 +104,8 @@ describe("Personal skill folders, editor, and history roll back", () => {
     const id = seedPersonalSkill(engine);
     const { user } = await openSkillsTab(engine);
 
-    await user.click(await screen.findByRole("article", { name: "Outbound follow up" }));
-    const dialog = await screen.findByRole("dialog", { name: "Outbound follow up" });
+    await user.click(await screen.findByRole("article", { name: "Outbound follow-up" }));
+    const dialog = await screen.findByRole("dialog", { name: "Outbound follow-up" });
 
     await user.click(within(dialog).getByRole("button", { name: /references\/rubric\.md/ }));
     const editor = await within(dialog).findByRole("textbox", {

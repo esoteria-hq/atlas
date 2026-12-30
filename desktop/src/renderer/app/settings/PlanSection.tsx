@@ -1,9 +1,10 @@
 // Billing's Your plan: the Plan, when it renews or ends, its next charge and who it's billed to.
+import { Icon } from "../../components/icon";
 import type { PlanView } from "../../../contract/generated";
 import { dayOf, useAccountView, usePlan } from "../../api/plan";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
-import { CARD, Group } from "./settings-parts";
+import { Group, LIT, Row, ROWS } from "./settings-parts";
 
 export function PlanSection({ onKeep }: { onKeep: () => void }) {
   const read = usePlan();
@@ -11,26 +12,32 @@ export function PlanSection({ onKeep }: { onKeep: () => void }) {
   const plan = read.data;
   const email = useAccountView().data?.email ?? null;
   if (read.isPending) return null;
+  // Nothing to do about a plan there isn't: said to a link or a screen reader, never drawn.
+  if (!plan && !read.isError)
+    return (
+      <p data-ui-anchor="your-plan" className="sr-only">
+        No plan to manage. Plans and cards belong to an Atlas account; this Atlas has none.
+      </p>
+    );
   if (!plan)
     return (
-      <Group title="Your plan" anchor="your-plan">
-        <div className={CARD}>
-          <p role="status" className="m-0 px-5 py-4 text-body text-ink-2">
-            {read.isError
-              ? "Atlas couldn't read your plan. It tries again on its own."
-              : "This Atlas has no plan or card to manage. Plans belong to an Atlas account."}
-          </p>
-        </div>
-      </Group>
+      <ul data-ui-anchor="your-plan" className={ROWS}>
+        <Row
+          icon="card"
+          title="Your plan"
+          sub={<span role="status">Atlas couldn't read your plan. It tries again on its own.</span>}
+        />
+      </ul>
     );
   const paid = plan.kind === "paid";
   const cancelled = paid && !!plan.until && !plan.renews;
   return (
     <Group title="Your plan" anchor="your-plan">
-      <div className={CARD}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4">
+      <div className={LIT}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-5">
+          <Icon name="card" className="flex-none text-ink-2" />
           <span className="flex min-w-[200px] flex-1 flex-col gap-0.5">
-            <span className="text-title text-ink">{held(plan)}</span>
+            <span className="text-title font-medium text-ink">{held(plan)}</span>
             {when(plan) && <span className="text-meta text-ink-2">{when(plan)}</span>}
           </span>
           {paid && <StatePill plan={plan} />}
@@ -75,7 +82,7 @@ function StatePill({ plan }: { plan: PlanView }) {
       ? ["Active", "bg-ink"]
       : ["Cancelled", "bg-ink-4"];
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+    <span className="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]">
       <span aria-hidden="true" className={`size-1.5 rounded-full ${dot}`} />
       {words}
     </span>

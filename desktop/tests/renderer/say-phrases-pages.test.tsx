@@ -11,7 +11,15 @@ import { connector, FakeConnectors, SHELVES } from "./fake-connectors";
 import { type FakeDocument, FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
-import { openMainWindow, railTo, searchTo, statuses, undoRunsOut } from "./open-main-window";
+import { phrasesSaid } from "../../src/renderer/store/say";
+import {
+  openMainWindow,
+  railTo,
+  searchTo,
+  statuses,
+  undoRunsOut,
+  reachAtlas,
+} from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { WEEK } from "./rolodex-week";
@@ -35,7 +43,7 @@ async function openPriya(engine: FakeEngine) {
 
 async function openAcme(engine: FakeEngine) {
   const page = await openPriya(engine);
-  await page.user.click(screen.getByRole("button", { name: "Acme" }));
+  await page.user.click(companyInHead("Acme"));
   return page;
 }
 
@@ -49,20 +57,11 @@ function weekEngine() {
 
 const ACME_PAGE = "companies/acme.md";
 
-describe("the doors Home prints under its ask box", () => {
-  const box = () =>
-    screen.getByRole("textbox", { name: "Ask Atlas" }).closest("form") as HTMLElement;
-  const doors = () => {
-    const line = box().nextElementSibling;
-    return line?.tagName === "P" && /and say/.test(line.textContent ?? "")
-      ? within(line as HTMLElement)
-          .getAllByRole("button")
-          .map((door) => door.textContent)
-      : [];
-  };
-  const restHint = () => box().querySelector("[title$='and say it']");
+describe("the day asked for on Home, in words Home doesn't print", () => {
+  const DAY = "What did you do today?";
+  const howTo = () => screen.queryByRole("button", { name: /^Just type, or hold/ });
 
-  it("with something stopping Atlas: no door line, no keycaps in the box, and a question still asked", async () => {
+  it("with something stopping Atlas: Home doesn't take them, and a question is still asked", async () => {
     const engine = new FakeEngine();
     atlasWork(
       engine,
@@ -75,46 +74,45 @@ describe("the doors Home prints under its ask box", () => {
       { status: "waiting", wait_reason: "try-again" },
     );
     const { say } = await openMainWindow({ engine });
-    await screen.findByText("Atlas is stopped on 1 thing.");
-    expect(doors()).toEqual([]);
-    expect(restHint()).toBeNull();
+    await screen.findByText("1 blocked");
+    expect(phrasesSaid(DAY)).toHaveLength(0);
 
     expect(await say("What needs me?")).toEqual({ kind: "sent", to: "new-chat" });
     expect((await engine.nextRun()).prompt).toBe("What needs me?");
   });
 
-  it("with only yeses waiting: one door, the box's keycaps not printed twice", async () => {
+  it("with only yeses waiting: they are heard, and the keys to talk are printed once", async () => {
     const engine = new FakeEngine();
     engine.cards.set(PRICING_DRAFT.id, structuredClone(PRICING_DRAFT));
     await openMainWindow({ engine });
-    await waitFor(() => expect(doors()).toEqual(["“What did you do today?”"]));
-    expect(restHint()).toBeNull();
+    await waitFor(() => expect(phrasesSaid(DAY)).toHaveLength(1));
+    expect(howTo()).toBeVisible();
+    expect(screen.queryByText(new RegExp(DAY.replace("?", "\\?")))).toBeNull();
+    reachAtlas();
+    expect(howTo()).toBeNull();
   });
 
-  it("“What did you do today?” clicked asks Atlas in a new chat, never opening What Atlas did", async () => {
-    const engine = new FakeEngine();
-    const { user } = await openMainWindow({ engine });
-    await waitFor(() => expect(doors()).toEqual(["“What did you do today?”"]));
-    await user.click(screen.getByRole("button", { name: "“What did you do today?”" }));
-
-    expect((await engine.nextRun()).prompt).toBe("What did you do today?");
-    expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
-  });
-
-  it("“What did you do today?” said asks Atlas once, in a new chat", async () => {
+  it("said, they ask Atlas once, in a new chat, never opening What Atlas did", async () => {
     const engine = new FakeEngine();
     const { say, compose } = await openMainWindow({ engine });
-    await waitFor(() => expect(doors()).toEqual(["“What did you do today?”"]));
+    await waitFor(() => expect(phrasesSaid(DAY)).toHaveLength(1));
 
-    expect((await say("What did you do today?")).kind).toBe("acted");
+    expect((await say(DAY)).kind).toBe("acted");
     const run = await engine.nextRun();
-    expect(run.prompt).toBe("What did you do today?");
+    expect(run.prompt).toBe(DAY);
     act(() => run.complete("I found a new lead."));
     expect(await compose.replies[0]).toEqual({ kind: "answer", text: "I found a new lead." });
     expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
-    expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Activity" })).toBeNull();
   });
 });
+
+/** Under the person's name; the drawing of who stands around them holds it again. */
+function companyInHead(name: string): HTMLElement {
+  const [inHead] = screen.getAllByRole("button", { name });
+  if (!inHead) throw new Error(`no ${name} under their name`);
+  return inHead;
+}
 
 describe("a phrase said on a company's page", () => {
   it("“Back to People” leaves a company Atlas has no page for at once", async () => {
@@ -134,7 +132,7 @@ describe("a phrase said on a company's page", () => {
     engine.rolodexPages.add(pageOf(entryOf({ path: ACME_PAGE, name: "Acme" })));
     const page = await openPriya(engine);
     engine.rolodexPages.failing = true;
-    await page.user.click(screen.getByRole("button", { name: "Acme" }));
+    await page.user.click(companyInHead("Acme"));
     await screen.findByText(/^Atlas can't reach this page right now/);
 
     engine.rolodexPages.failing = false;
@@ -245,11 +243,16 @@ describe("a phrase said on Routines", () => {
     await waitFor(() => expect(routines.calls).toEqual(["draft brief"]));
   });
 
-  it("with all of Atlas's own off, each of its rows says Off, and saying “turn on” still works", async () => {
+  it("with all of Atlas's own off, each of its switches is off, and saying “turn on” still works", async () => {
     const routines = new FakeRoutines([MARKET, { ...BRIEF, on: false }, { ...REPLIES, on: false }]);
     const { say } = await openRoutines(routines);
     const own = await screen.findByRole("region", { name: "Atlas's own" });
-    for (const row of within(own).getAllByRole("listitem")) expect(row).toHaveTextContent(/Off/);
+    // The switch on each card says it, beside its name.
+    for (const { id, name } of [BRIEF, REPLIES]) {
+      const card = own.querySelector<HTMLElement>(`[data-of="${id}"]`);
+      expect(card).toHaveTextContent(name);
+      expect(within(card as HTMLElement).getByRole("switch")).not.toBeChecked();
+    }
     expect((await say("Turn on the inbox replies")).kind).toBe("acted");
   });
 
@@ -290,7 +293,7 @@ const GONG = connector({ id: "gong", name: "Gong", shelf: "meetings", status: "o
 async function openConnectors(fake: FakeConnectors) {
   const page = await openMainWindow({ sources: fake.sources });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   return page;
 }
 
@@ -352,7 +355,7 @@ describe("a page ask's suggestion, said", () => {
     const { user, say } = await openMainWindow({ sources: atlas.sources });
     const written = await screen.findByRole("region", { name: "Updates" });
     await user.click(within(written).getByRole("button", { name: /^Your Friday brief, / }));
-    await screen.findByRole("button", { name: "“What is due today?”" });
+    await screen.findByRole("button", { name: "What is due today?" });
 
     expect(await say("What is due today?")).toMatchObject({
       kind: "acted",
@@ -369,7 +372,7 @@ describe("a page ask's suggestion, said", () => {
     const atlas = answering();
     const { user, say } = await openMainWindow({ sources: atlas.sources });
     await searchTo(user, "Documents");
-    await screen.findByRole("button", { name: "“What is new?”" });
+    await screen.findByRole("button", { name: "What is new?" });
 
     expect(await say("what is new")).toMatchObject({
       kind: "acted",
@@ -477,14 +480,13 @@ async function openBuyerCall(engine: FakeEngine) {
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  await screen.findByRole("tab", { name: "Transcript" });
+  await screen.findByRole("heading", { level: 2, name: "Transcript" });
   return user;
 }
 
 it("a meeting whose write-up holds no moment worth finding has no transcript hint", async () => {
   const engine = buyerCall(NOTHING_SAID);
-  const user = await openBuyerCall(engine);
-  await user.click(screen.getByRole("tab", { name: "Transcript" }));
+  await openBuyerCall(engine);
 
   expect(screen.queryByText(/Ask for a moment instead of scrolling/)).toBeNull();
   expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();
@@ -499,9 +501,7 @@ it("a recorded call asks Atlas by its id when viewed, once its write-up is read"
   await openBuyerCall(engine);
 
   const say = await screen.findByRole("group", { name: "Things to say" });
-  expect(
-    within(say).getByRole("button", { name: "“Draft a thank-you to the buyer”" }),
-  ).toBeVisible();
+  expect(within(say).getByRole("button", { name: "Draft a thank-you to the buyer" })).toBeVisible();
   expect(meetingsAsked(engine).map((page) => page.subject)).toEqual([
     { kind: "meeting", id: "buyer" },
   ]);

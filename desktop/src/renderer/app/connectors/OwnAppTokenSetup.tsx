@@ -111,7 +111,7 @@ export function OwnAppTokenInstead({
 }) {
   return (
     <details className="text-meta text-ink-2">
-      <summary className="cursor-pointer">Use your own {c.name} app instead</summary>
+      <summary>Use your own {c.name} app instead</summary>
       <div className="pt-3">
         <OwnAppTokenSetup c={c} app={app} onDone={onDone} />
       </div>

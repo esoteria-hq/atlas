@@ -63,6 +63,15 @@ describe("the time card", () => {
     expect(document.querySelector(".sheet-chips")).toBeNull();
   });
 
+  it("draws a time on the user's own clock, whatever this computer's says", () => {
+    const [first] = options;
+    const at = { ...first, start: "2026-11-19T20:00:00Z", end: "2026-11-19T20:30:00Z" };
+    openCapsule().view({ ...view([at]), zone: "America/New_York" } as CapsuleView);
+    expect(document.querySelector(".time-card-when")).toHaveTextContent("Thu 3 pm");
+    openCapsule().view({ ...view([at]), zone: "Asia/Tokyo" } as CapsuleView);
+    expect([...document.querySelectorAll(".time-card-when")].at(-1)).toHaveTextContent("Fri 5 am");
+  });
+
   it("choosing a time shows Offer by email, then Book last as the main key; Book answers", async () => {
     const capsule = openCapsule();
     capsule.view(view(options));

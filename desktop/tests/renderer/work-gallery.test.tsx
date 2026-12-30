@@ -1,22 +1,23 @@
-// `Start something`: the order (pinned, new, used, table, one that needs an app last); tabs only
-// for kinds with a listed starter; `P` pins (four at most: work-starts-read); a starter whose skill
-// is absent is nowhere; no skill's name reaches the DOM or a name; one list, a row a start, in the
-// page's right column; over 24 starters the `Find` field, the first 12 and `All N`.
+// `Start something`: the order (pinned, new, used, table, one that needs an app last); every start
+// at once, in columns by kind, the pinned before them; `P` pins (four at most: work-starts-read);
+// the words in the box light the starts they name; a starter whose skill is absent is nowhere; no
+// skill's name reaches the DOM or a name; over 24 starters the `Find` field.
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { AREAS, areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
-import { StartGallery } from "../../src/renderer/app/work/StartGallery";
+import { columnsOf, StartGallery } from "../../src/renderer/app/work/StartGallery";
 import { lastUsedAt, orderStarters, skillOfDoc } from "../../src/renderer/app/work/starter-order";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 import { INSTANTLY, STRIPE } from "./fake-catalogue";
 import { engineSkill } from "./fake-skills";
 import { must } from "./board-fixtures";
-import { card, engineWith, open } from "./work-fixtures";
+import { card, engineWith, open, areaBox } from "./work-fixtures";
+import { reachAtlas } from "./open-main-window";
 
 const main = () => screen.getByRole("main");
-const grid = () => within(main()).getByRole("list", { name: "What Atlas does here" });
+const grid = () => within(main()).getByRole("group", { name: "What Atlas does here" });
 const titles = () =>
   within(grid())
     .getAllByRole("button")
@@ -70,44 +71,61 @@ describe("the gallery's order", () => {
 });
 
 describe("on the page", () => {
-  it("offers a tab only for a kind with a listed starter, and none with one kind", async () => {
+  const kinds = () =>
+    within(grid())
+      .queryAllByRole("heading", { level: 3 })
+      .map((one) => one.textContent);
+
+  it("names only the kinds with a listed starter, each start under its own", async () => {
     const engine = engineWith();
     engine.skills.entries = ["prospecting", "pre-call-plan", "meeting-write-up"].map((s) =>
       engineSkill(s),
     );
-    const { user } = await open(engine, "Sales");
-    const tabs = await within(main()).findByRole("tablist", { name: "Which starts to show" });
+    await open(engine, "Sales");
+    await within(main()).findByRole("button", { name: "People to sell to" });
+    expect(kinds()).toEqual(["Find buyers", "Calls"]);
+    const calls = within(grid()).getByRole("region", { name: "Calls" });
     expect(
-      within(tabs)
-        .getAllByRole("tab")
-        .map((t) => t.textContent),
-    ).toEqual(["All", "People", "Calls"]);
-    await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
-    expect(titles()).toEqual(["A plan for a call", "A call written up"]);
+      within(calls)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["A plan for a call", "A call written up"]);
     expect(within(main()).queryByRole("button", { name: "Who to answer first" })).toBeNull();
   });
 
-  it("draws every kind an area has as a tab, with no More (fix round, item 5)", async () => {
+  it("draws every kind an area has, with nothing folded and nothing to open", async () => {
     await open(engineWith(), "Sales");
-    const tabs = await within(main()).findByRole("tablist", { name: "Which starts to show" });
-    expect(
-      within(tabs)
-        .getAllByRole("tab")
-        .map((t) => t.textContent),
-    ).toEqual(["All", "People", "Outreach", "Deals", "Calls"]);
-    expect(within(main()).queryByRole("button", { name: "More kinds" })).toBeNull();
-    // Snug, so Sales' five fit one line of the 300 px column: 8 px each side of a word and no gap
-    // between segments (14 px and 2 px wrapped Calls and Deals to a second line).
-    expect(tabs).toHaveClass("gap-0");
-    for (const tab of within(tabs).getAllByRole("tab")) expect(tab).toHaveClass("px-2");
+    await within(main()).findByRole("button", { name: "People to sell to" });
+    expect(kinds()).toEqual(["Find buyers", "Outreach", "Deals", "Calls"]);
+    expect(within(main()).queryByRole("tablist")).toBeNull();
+    expect(within(main()).queryByRole("button", { name: /^All/ })).toBeNull();
   });
 
-  it("draws no tabs when the listed starters are of one kind", async () => {
+  it("names no kind when the listed starters are of one", async () => {
     const engine = engineWith();
     engine.skills.entries = [engineSkill("scheduling")];
     await open(engine, "Operations");
     await within(main()).findByRole("button", { name: "A time that works" });
-    expect(within(main()).queryByRole("tablist", { name: "Which starts to show" })).toBeNull();
+    expect(kinds()).toEqual([]);
+  });
+
+  it("says the words of the start under the pointer in the box, and lights those it names", async () => {
+    const { user } = await open(engineWith(), "Sales");
+    const start = await within(main()).findByRole("button", { name: "People to sell to" });
+    reachAtlas();
+    const box = must(areaBox());
+    await waitFor(() => expect(box).toBeEnabled());
+    const words = box.placeholder;
+    await user.hover(start);
+    expect(box.placeholder).toBe("Find me …");
+    await user.unhover(start);
+    expect(box.placeholder).toBe(words);
+    await user.type(box, "write up the call");
+    const call = within(main()).getByRole("button", { name: "A call written up" });
+    expect(call).not.toHaveClass("opacity-40");
+    expect(start).toHaveClass("opacity-40");
+    await user.keyboard("{ArrowUp}");
+    expect(call).toHaveFocus();
   });
 
   it("pins the focused starter with P and leads with it, its pin mark named", async () => {
@@ -124,26 +142,21 @@ describe("on the page", () => {
     ).not.toBeNull();
   });
 
-  it("keeps its kind and its full-width place in the page as day one ends", async () => {
+  it("stands on the lane after what needs the user, once something does", async () => {
     const engine = engineWith();
-    const { user } = await open(engine, "Sales");
-    const tabs = await within(main()).findByRole("tablist", { name: "Which starts to show" });
-    await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
+    await open(engine, "Sales");
+    await within(main()).findByRole("button", { name: "People to sell to" });
     const gallery = must(main().querySelector("[data-start-gallery]"));
-    expect(main().querySelector("[data-area-side]")).toBeNull();
 
     const waiting = card("waiting", { area: "sales", proposed_at: Date.now() / 1000 });
     await act(async () =>
       engine.publish(waiting.session_id, "approval.request", { card: waiting }),
     );
 
-    await within(main()).findByRole("region", { name: /^Needs you/ });
-    expect(main().querySelector("[data-area-side]")).toBeNull();
-    expect(must(main().querySelector("[data-area-wide]")).contains(gallery)).toBe(true);
-    expect(within(main()).getByRole("tab", { name: "Calls" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    const needs = await within(main()).findByRole("region", { name: / to approve$/ });
+    expect(main().querySelector("[data-start-gallery]")).toBe(gallery);
+    expect(needs.compareDocumentPosition(gallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(needs.closest("[data-walk-lane]")?.contains(gallery)).toBe(true);
   });
 
   it("names no skill anywhere: not in the DOM, not in any accessible name", async () => {
@@ -162,24 +175,18 @@ describe("day one with the area's apps offered but none connected", () => {
     ["Marketing", "Channels", INSTANTLY],
     ["Finance", "Money apps", STRIPE],
   ])(
-    "%s draws Start something across the page and separates %s below it",
+    "%s draws Start something, and %s in a stretch of its own after it",
     async (area, shelf, app) => {
       const engine = engineWith();
       engine.connectorEntries.push(app);
       await open(engine, area);
-      await waitFor(() =>
-        expect(document.activeElement).toBe(main().querySelector("[data-area-box]")),
-      );
-      expect(within(main()).getByText("Atlas has nothing to show here yet.")).toBeVisible();
-      expect(main().querySelector("[data-area-side]")).toBeNull();
-      const wide = must(main().querySelector<HTMLElement>("[data-area-wide]"));
+      expect(await within(main()).findByText("Atlas has nothing to show here yet.")).toBeVisible();
       const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
-      expect(wide.contains(gallery)).toBe(true);
-      // Apps sit in their own shelf below Start something, never mixed inside Start something.
+      // Apps sit in their own stretch after Start something, never mixed inside Start something.
       expect(within(gallery).queryByRole("button", { name: app.name })).toBeNull();
       const appsShelf = within(main()).getByRole("region", { name: new RegExp(`^${shelf}`) });
-      expect(within(appsShelf).getByRole("button", { name: app.name })).toHaveTextContent(
-        "Connect",
+      expect(within(appsShelf).getByRole("button", { name: app.name })).toHaveAccessibleDescription(
+        /^Connect/,
       );
       expect(gallery.compareDocumentPosition(appsShelf)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     },
@@ -195,7 +202,7 @@ describe("with many starters", () => {
     listed(`s${i}`, { title: `Start ${i}`, say: `Find ${i} ` }),
   );
 
-  it("shows the Find field over 24, the first 6 at rest, and All N / Show fewer", async () => {
+  it("shows the Find field over 24, which narrows what is drawn", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -212,16 +219,13 @@ describe("with many starters", () => {
       />,
     );
     expect(screen.getByLabelText("Find in what Atlas does")).toBeVisible();
-    const list = screen.getByRole("list", { name: "What Atlas does here" });
-    expect(within(list).getAllByRole("button")).toHaveLength(6);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "All 30" }));
+    const list = screen.getByRole("group", { name: "What Atlas does here" });
     expect(within(list).getAllByRole("button")).toHaveLength(30);
-    await user.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(within(list).getAllByRole("button")).toHaveLength(6);
+    await userEvent.setup().type(screen.getByLabelText("Find in what Atlas does"), "Start 12");
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
   });
 
-  it("draws starters in a full-width grid of cards with 22 px glyphs in 34 px seats", () => {
+  it("draws each start as its 40 px key and its title beside it", () => {
     shown(
       <StartGallery
         area={sales}
@@ -237,17 +241,15 @@ describe("with many starters", () => {
         onChoose={() => undefined}
       />,
     );
-    const list = screen.getByRole("list", { name: "What Atlas does here" });
-    expect(list).toHaveClass("grid");
     for (const tile of screen.getAllByRole("button", { name: /^Start / })) {
-      expect(tile).toHaveClass("min-h-13", "items-center");
-      expect(tile).not.toHaveClass("h-36");
-      expect(tile.querySelector("[data-key-mark]")).toHaveClass("size-[34px]");
-      expect(tile.querySelector("[data-kind-mark] svg")).toHaveAttribute("width", "22");
+      const mark = tile.querySelector("[data-key-mark]");
+      const words = tile.querySelector("[data-key-words]");
+      expect(mark?.querySelector("[data-plate]")).toHaveClass("size-10");
+      expect(mark?.compareDocumentPosition(words as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
   });
 
-  it("draws the loading grid as six card slots, breathing, with nothing in them", async () => {
+  it("draws six keys while loading, breathing, with nothing in them", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -267,12 +269,12 @@ describe("with many starters", () => {
     expect(row).toHaveAttribute("aria-busy", "true");
     await waitFor(() => expect(row?.children).toHaveLength(6));
     for (const cell of row?.querySelectorAll("li > span") ?? []) {
-      expect(cell).toHaveClass("h-[72px]", "bg-paper-3", "animate-skeleton");
+      expect(cell).toHaveClass("size-10", "bg-paper-3", "animate-skeleton");
       expect(cell.childElementCount).toBe(0);
     }
   });
 
-  it("shows no Find field at 24 or fewer, and expands all 24 via All 24", async () => {
+  it("shows no Find field at 24 or fewer, all of them drawn", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -289,8 +291,30 @@ describe("with many starters", () => {
       />,
     );
     expect(screen.queryByLabelText("Find in what Atlas does")).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Start / })).toHaveLength(6);
-    await userEvent.setup().click(screen.getByRole("button", { name: "All 24" }));
     expect(screen.getAllByRole("button", { name: /^Start / })).toHaveLength(24);
+  });
+});
+
+describe("the columns", () => {
+  const kind = (key: string, n: number) => ({
+    key,
+    name: key,
+    starts: Array.from({ length: n }, (_, i) => listed(`${key}${i}`)),
+  });
+  const shape = (columns: ReturnType<typeof columnsOf>) =>
+    columns.map((column) => column.map((one) => [one.name, one.starts.length]));
+
+  it("stand kinds over each other while they fit whole, and go on beside when they don't", () => {
+    expect(shape(columnsOf([kind("a", 3), kind("b", 3), kind("c", 2)], 460))).toEqual([
+      [
+        ["a", 3],
+        ["b", 3],
+      ],
+      [["c", 2]],
+    ]);
+  });
+
+  it("run a kind taller than the lane on into the next column, named once", () => {
+    expect(shape(columnsOf([kind("a", 5)], 210))).toEqual([[["a", 3]], [[null, 2]]]);
   });
 });

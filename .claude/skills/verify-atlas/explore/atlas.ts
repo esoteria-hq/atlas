@@ -21,13 +21,13 @@ export {
   noUnhandledPromiseRejections,
 } from "@antithesishq/bombadil/browser/defaults/properties";
 
-// A card without a figure has no chip. A financial chip pairs a number with Grow or Save.
+// A card without a figure has no chip. A financial chip pairs a number with what it is ("to earn").
 const badTags = extract((state) => {
   const tops = state.document.querySelectorAll("[data-need] [data-card-top]");
   return Array.from(tops).flatMap((top) => {
     if (top.querySelector("[data-card-state]")) return [];
     const labels = Array.from(top.querySelectorAll("span")).filter((span) =>
-      !span.childElementCount && /^(Grow|Save|Answer)$/.test(span.textContent?.trim() ?? ""),
+      !span.childElementCount && /^(to earn|to save|earned|saved|Answer)$/.test(span.textContent?.trim() ?? ""),
     );
     return labels.flatMap((label) => {
       const chip = label.parentElement?.textContent ?? "";

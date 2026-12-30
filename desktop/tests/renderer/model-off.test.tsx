@@ -9,7 +9,14 @@ import { FakeAccount } from "./fake-bridge";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { WAITING } from "../../preview/world-cards";
-import { openMainWindow, railTo, searchTo, signIn } from "./open-main-window";
+import {
+  openMainWindow,
+  railTo,
+  searchTo,
+  signIn,
+  openWaiting,
+  reachAtlas,
+} from "./open-main-window";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 const DOCS: FakeDocument[] = [
@@ -133,7 +140,7 @@ describe("the examples need the model", () => {
     });
     await searchTo(user, "Documents");
     await screen.findByRole("heading", { level: 1, name: "Documents" });
-    await screen.findByRole("button", { name: "“What files do I have?”" });
+    await screen.findByRole("button", { name: "What files do I have?" });
     expect(phrasesSaid("What files do I have?")).toHaveLength(1);
   });
 
@@ -157,7 +164,7 @@ describe("the examples need the model", () => {
       focusManager.setFocused(true);
     });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).toBeNull());
-    await screen.findByRole("button", { name: "“What files do I have?”" });
+    await screen.findByRole("button", { name: "What files do I have?" });
     expect(screen.getByRole("heading", { level: 1, name: "Documents" })).toBe(title);
   });
 
@@ -184,7 +191,7 @@ describe("the examples need the model", () => {
     await railTo(user, /^Needs you/);
 
     expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
-    expect(screen.queryByText("“What did you do today?”")).toBeNull();
+    expect(screen.queryByRole("button", { name: "What did you do today?" })).toBeNull();
   });
 
   it("an ask box answers in place and keeps the words", async () => {
@@ -192,6 +199,7 @@ describe("the examples need the model", () => {
     engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    reachAtlas();
     const box = screen.getByRole("textbox", { name: "Ask Atlas" });
     await user.type(box, "Who signs off on Acme?{Enter}");
     expect(await screen.findByText(MODEL_OFF_ANSWER)).toBeVisible();
@@ -221,6 +229,7 @@ describe("a fresh read", () => {
   it("a reply that failed reads the model's health once more", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
+    reachAtlas();
     await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Hello{Enter}");
     const run = await engine.nextRun();
     await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
@@ -261,6 +270,7 @@ describe("a lit card with the model off", () => {
     stuckCard(engine);
     await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
+    await openWaiting();
     await waitFor(() => expect(document.querySelector("[data-card-say]")).not.toBeNull());
     expect(document.querySelector("[data-home-invitation]")).toHaveAttribute(
       "data-home-invitation",

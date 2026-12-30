@@ -12,6 +12,7 @@ import {
   macAppState,
   macAppWords,
 } from "../../api/local-connectors";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -20,7 +21,7 @@ import { onMac, thisMacOrComputer } from "../../lib/platform";
 import { useNow } from "../../lib/use-now";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
-import { MacFix } from "./ConnectedList";
+import { MacFix } from "./MacFix";
 import {
   ConnectorMark,
   type Fact,
@@ -51,12 +52,13 @@ export function MacManage({
   const [opened, setOpened] = useState(false);
   const offline = useOffline();
   const clock = useNow(60_000);
+  const zone = useRepZone();
   const mac = window.atlas.mac;
   const state = macAppState(app);
   const gated = onMac();
   const appWords = macAppWords(app.connector);
   const words = rowWords(state, {
-    working: statusOf(c, offline, new Date(clock)),
+    working: statusOf(c, offline, new Date(clock), zone),
     refused: cap(c.issue?.note ?? appWords.refused),
     gated,
   });

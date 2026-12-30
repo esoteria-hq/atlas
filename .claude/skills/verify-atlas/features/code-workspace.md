@@ -5,6 +5,7 @@ The Code workspace switches the left rail's session list into repository-grouped
 ## Sub-features
 
 - `code-mode-toggle` Rail header segmented buttons `button "Chat"` and `button "Code"` swap the rail's `Chats` list for `region "Code"`.
+- `code-home` with `Code` chosen and no thread open, the page is `CodeHome`: the repository first (`Repository: <name>`), then the box, then `list "Start with"` (what that repository needs now) and `Recent branches`. The first message starts a thread there and opens it.
 - `code-rail` Inside `region "Code"`: `button "Import from Claude Code, Codex, or Antigravity"` (`CodeImportDialog`), `button "Attach a repository"` (and empty-state `button "Attach a repo to code"`), repository groups with new-thread / new-worktree-thread buttons, live status indicators, and `Open in split` toggles.
 - `code-cockpit` Opening a Code thread shows `CodeWorktreeBar` (branch/worktree selector, machine selector, `Toggle workspace panel`), `CodeWorkspacePane` (`Changes` diff viewer, `PR` panel with CI status, `Terminal` PTY tabs and presets, `Browser` native preview), and optional 2-pane `CodeSplitPane`.
 - `code-shortcuts` `⌘/` (`Ctrl+/`) opens `ShortcutsModal` with customizable Code & Workspace shortcuts.

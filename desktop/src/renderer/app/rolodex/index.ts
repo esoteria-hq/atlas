@@ -1,4 +1,5 @@
 // The Rolodex as other pages use it: the words for people and their pages, and opening a page.
+export { CompanyMark, FaceStack } from "./Faces";
 export { sectionOfPage, useOpenPage } from "./open-page";
 export {
   accountInitials,
@@ -14,9 +15,9 @@ export {
   dayOf,
   kindWord,
   linkName,
-  newestTouch,
   stageWord,
-  touchParts,
+  standingOf,
   touchWords,
   waitsForAtlas,
 } from "./rolodex-words";
+export { Standing } from "./Standing";

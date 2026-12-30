@@ -88,7 +88,7 @@ describe("Needs you counts a group by its total", () => {
     expect(header).toHaveTextContent("$32,500");
     expect(header).not.toHaveTextContent("$22,500");
     expect(screen.getByText(/rides on them/).closest("p")).toHaveTextContent(
-      "$32,500 rides on them.",
+      "$32,500 rides on them",
     );
     for (const [name, figure] of [
       [/Email Priya Rao/, "$22,500"],
@@ -122,7 +122,7 @@ describe("Needs you counts a group by its total", () => {
     const header = group.querySelector("header") as HTMLElement;
     expect(header).not.toHaveTextContent(/[$€]/);
     expect(screen.getByText(/rides on them/).closest("p")).toHaveTextContent(
-      "$22,500 and €10,000 rides on them.",
+      "$22,500 and €10,000 rides on them",
     );
     for (const [name, figure] of [
       [/Email Priya Rao/, /\$22,500.*Close$/],

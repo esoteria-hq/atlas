@@ -6,11 +6,13 @@ import { createRoot } from "react-dom/client";
 import { Capsule } from "../src/renderer/app/capsule/Capsule";
 import { MainWindow } from "../src/renderer/app/MainWindow";
 import { sleep } from "../src/renderer/lib/timers";
+import { initTheme } from "../src/renderer/store/theme";
 import { FakeCompose } from "../tests/renderer/fake-bridge";
 import { FakeEngine } from "../tests/renderer/fake-engine";
 import { previewBridge } from "./bridge";
 import { capsuleBridge, meetingBridge, workingBridge } from "./capsule";
 import { actLikeTheEngine } from "./engine-acts";
+import { rememberMe } from "../src/renderer/store/me";
 import { computerIn, sceneOf, worldIn } from "./scenes";
 import { firstRunSources, previewSources } from "./sources";
 import { seedWorld } from "./world";
@@ -19,6 +21,8 @@ import { openSites } from "./world-sites";
 const scene = sceneOf(location.search);
 const engine = new FakeEngine();
 const computer = computerIn(scene);
+// Offline, this computer still knows whose it is.
+if (scene === "offline") rememberMe({ name: "Dana Whitfield", email: "dana@northwind.io" });
 // First run starts from nothing: no chat, no card, no mailbox, discovery waiting for mail.
 if (scene === "first-run") {
   engine.discovery = { ...engine.discovery, state: "waiting" };
@@ -42,6 +46,7 @@ if (scene === "capsule-working") Object.assign(window, { atlas: workingBridge() 
 else if (scene.startsWith("capsule-meeting"))
   Object.assign(window, { atlas: meetingBridge(scene.slice("capsule-meeting-".length)) });
 else if (inCapsule) Object.assign(window, { atlas: capsuleBridge(engine, scene !== "capsule") });
+initTheme();
 createRoot(root).render(
   <StrictMode>
     {inCapsule ? (

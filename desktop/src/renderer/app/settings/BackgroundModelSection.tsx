@@ -137,7 +137,7 @@ export function BackgroundModelSection({
   return (
     <Group title="Background tasks" anchor="background-model">
       <ul className={ROWS}>
-        <Row title={title} sub={subtitle}>
+        <Row icon="moon" title={title} sub={subtitle}>
           <div className="flex items-center gap-2">
             {customized && (
               <Button

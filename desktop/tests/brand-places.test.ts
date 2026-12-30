@@ -8,17 +8,19 @@ const renderer = resolve(__dirname, "../src/renderer");
 const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: string[] }> = {
   "app/shell/Rail.tsx": { AtlasMark: ["20"], Lockup: ["RAIL_LOCKUP"] },
   // The one orb every page shares; the rest are full-screen moments with no page around them.
-  "app/shell/PageOrb.tsx": { Orb: ["30"] },
+  "app/shell/PageOrb.tsx": { Orb: ["54"] },
   "components/takeover.tsx": { Lockup: ["APP_LOCKUP"] },
   "app/access/PlanScreen.tsx": { Orb: ["72", "104"] },
   "app/access/SignedOut.tsx": { Orb: ["128", "18"] },
   "app/onboarding/Onboarding.tsx": { Orb: ["18"] },
-  "app/first-launch/SettingUpHere.tsx": { Orb: ["72"] },
+  // The version this window runs, the one thing on its page.
+  "app/settings/UpdatesTab.tsx": { AtlasMark: ["32"] },
+  "app/first-launch/SettingUpHere.tsx": { Orb: ["128"] },
   "app/first-launch/SetUpChecklist.tsx": { Orb: ["18"] },
   "app/first-launch/PlanSetUp.tsx": { Orb: ["18"] },
 };
 
-const ORB_SIZES = new Set([18, 22, 24, 30, 36, 48, 72, 104, 128]);
+const ORB_SIZES = new Set([18, 22, 24, 30, 36, 48, 54, 72, 104, 128]);
 
 function* files(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -32,7 +34,11 @@ function uses(): Record<string, Record<string, string[]>> {
   const found: Record<string, Record<string, string[]>> = {};
   for (const path of files(renderer)) {
     const file = relative(renderer, path).split(sep).join("/");
-    for (const m of readFileSync(path, "utf8").matchAll(/<(Orb|AtlasMark|Lockup)\b([^>]*)>/g)) {
+    // Its own file draws the glass one from the plain one.
+    if (file === "components/orb/Orb.tsx") continue;
+    for (const m of readFileSync(path, "utf8").matchAll(
+      /<(?:Glass)?(Orb|AtlasMark|Lockup)\b([^>]*)>/g,
+    )) {
       const [, what, props] = m as unknown as [string, "Orb" | "AtlasMark" | "Lockup", string];
       const size = /size=\{([^}]*)\}/.exec(props)?.[1] ?? "(default)";
       ((found[file] ??= {})[what] ??= []).push(size);

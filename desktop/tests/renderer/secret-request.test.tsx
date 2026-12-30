@@ -102,7 +102,7 @@ it("Settings lists secrets by name, adds one with a masked value and deletes it"
   await railTo(user, "Settings");
   await user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Vault",
+      name: "Privacy and vault",
     }),
   );
   await user.click(await screen.findByRole("radio", { name: /^Secrets/ }));
@@ -131,7 +131,7 @@ it("Settings empties a secret's box on Save, so a refused one keeps nothing type
   await railTo(user, "Settings");
   await user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Vault",
+      name: "Privacy and vault",
     }),
   );
   await user.click(await screen.findByRole("radio", { name: /^Secrets/ }));

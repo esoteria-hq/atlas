@@ -1,0 +1,543 @@
+/* Home's row of leaves (home-row.tsx, home-leaf.tsx). ASCII only: Tailwind v4 drops
+   rules after a non-ASCII one. */
+main:has(> [data-home][data-home]) {
+  container-type: inline-size;
+  /* The row runs to the sheet's own edge. */
+  scrollbar-gutter: auto;
+}
+[data-home] {
+  --home-gutter: 36px;
+  --leaf-rest: 96px;
+  --row-foot: 20px;
+  /* Room over the row for a leaf to rise into. */
+  --row-rise: 120px;
+  overflow-x: clip;
+}
+@media (max-width: 760px) {
+  [data-home] {
+    --home-gutter: 16px;
+  }
+}
+@media (max-height: 640px) {
+  [data-home] {
+    --row-foot: 12px;
+    --leaf-rest: 84px;
+  }
+}
+
+/* Never positioned: what a leaf opens to is placed by the page, clear of this box's scrolling. */
+.home-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: safe center;
+  gap: 16px;
+  margin-top: calc(-1 * var(--row-rise));
+  padding: var(--row-rise) var(--home-gutter) var(--row-foot);
+  scroll-padding-inline: var(--home-gutter);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  outline: none;
+  pointer-events: none;
+}
+/* An open stack stands up out of the row. */
+.home-row:has(> [data-fan]) {
+  overflow: visible;
+}
+/* It all fits, whatever the window: first what stands at its end is said by icon alone, then the
+   stacks share the width. */
+@container (max-width: 1190px) {
+  .home-row > .home-rest > button > span {
+    display: none;
+  }
+}
+@container (max-width: 1010px) {
+  .home-row > .home-group:not([data-fan]) .home-leaves > li:is(li) {
+    width: calc((100cqw - 184px - 2 * var(--home-gutter)) / 3);
+  }
+  /* A narrow stack's foot has room for one thing. */
+  .home-group-foot > :not(button) {
+    display: none;
+  }
+}
+@container (max-width: 860px) {
+  .home-row > .home-rest {
+    display: none;
+  }
+  .home-row > .home-group:not([data-fan]) .home-leaves > li:is(li) {
+    width: calc((100cqw - 32px - 2 * var(--home-gutter)) / 3);
+  }
+}
+.home-row[hidden] {
+  display: none;
+}
+.home-row::-webkit-scrollbar {
+  display: none;
+}
+.home-row > * {
+  pointer-events: auto;
+}
+[data-home][data-pulling] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.home-group {
+  display: grid;
+  flex: none;
+  align-items: end;
+}
+.home-group > :not(.sr-only) {
+  grid-area: 1 / 1;
+}
+/* What is said of the group as a whole stands after its leaves. */
+.home-group > .home-leaves + .home-note {
+  grid-area: 1 / 2;
+  margin-left: 12px;
+}
+.home-leaves {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-seat,
+.home-leaves > li {
+  flex: none;
+  width: 236px;
+}
+.home-group[data-foot] .home-leaves > li {
+  width: 328px;
+}
+
+.home-leaf {
+  position: relative;
+  border-radius: 16px;
+}
+/* The whole leaf is the key; what else can be pressed stands over it. */
+.home-leaf-key {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-height: var(--leaf-rest);
+  padding: 12px 14px 11px 12px;
+  border-radius: inherit;
+  text-align: left;
+  outline: none;
+}
+:root[data-keyboard] .home-leaf:has(> .home-leaf-key:focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.home-leaf .line-clamp-2 {
+  text-wrap: balance;
+}
+.home-leaf .plate {
+  width: 32px;
+  height: 32px;
+}
+.home-leaf-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 18px;
+  margin-top: auto;
+  padding-left: 44px;
+  font-size: 0.75rem;
+  line-height: 18px;
+  color: var(--color-ink-3);
+}
+
+/* Where the row's own key and hint stand at its foot, how it stands is said at the title's end. */
+.home-group[data-foot] .home-leaf-foot > .ml-auto {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+}
+.home-group[data-foot]
+  .home-leaf-key:has(.home-leaf-foot > .ml-auto > *)
+  > span:first-child
+  .line-clamp-2 {
+  padding-right: 96px;
+}
+/* In a narrow one the title has all of it. */
+@container (max-width: 1010px) {
+  .home-group[data-foot]:not([data-fan]) .home-leaf-foot > .ml-auto {
+    display: none;
+  }
+  .home-group[data-foot]
+    .home-leaf-key:has(.home-leaf-foot > .ml-auto > *)
+    > span:first-child
+    .line-clamp-2 {
+    padding-right: 0;
+  }
+}
+
+/* Under the hand it rises by as much as it has to say. */
+.home-leaf-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  padding-left: 44px;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.16s ease-out;
+}
+/* Its keys float over it, where the pointer that brought them can't be, and are not to be pressed
+   until they have stood a moment. */
+.home-leaf-keys {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: flex;
+  gap: 6px;
+  padding: 10px 0 8px 40px;
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 6px;
+  pointer-events: none;
+  transition:
+    opacity 0.16s ease-out,
+    translate 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0s 0.16s;
+}
+.home-leaf-keys > .btn:not(.btn-primary, .btn-yes) {
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-raise);
+}
+:root[data-theme="dark"] .home-leaf-keys > .btn:not(.btn-primary, .btn-yes) {
+  background: var(--surface-elevated);
+}
+.home-leaf:is([data-lifted], [data-open]) {
+  box-shadow: var(--shadow-raise);
+}
+.home-leaf:is([data-lifted], :has(:focus-visible)) .home-leaf-more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.home-leaf:is([data-lifted], :has(:focus-visible)) .home-leaf-keys {
+  visibility: visible;
+  opacity: 1;
+  translate: none;
+  pointer-events: auto;
+  transition:
+    opacity 0.16s ease-out 0.08s,
+    translate 0.2s cubic-bezier(0.23, 1, 0.32, 1) 0.08s,
+    pointer-events 0s 0.3s;
+  transition-behavior: allow-discrete;
+}
+@media (hover: hover) {
+  .home-leaf:hover {
+    box-shadow: var(--shadow-raise);
+  }
+  .home-leaf:not([data-fresh]):hover .home-leaf-more {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .home-leaf:not([data-fresh]):hover .home-leaf-keys {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
+    transition:
+      opacity 0.16s ease-out 0.08s,
+      translate 0.2s cubic-bezier(0.23, 1, 0.32, 1) 0.08s,
+      pointer-events 0s 0.3s;
+    transition-behavior: allow-discrete;
+  }
+  .home-leaf:not([data-more]):hover {
+    transform: translateY(-2px);
+  }
+}
+.home-leaf:has(> .home-leaf-key:active) {
+  transform: scale(0.985);
+  transition-duration: 0.1s;
+}
+/* Nothing rises into the card standing over the row. */
+[data-home]:has(.home-stage, [data-need]) .home-leaf:not(#home) .home-leaf-more {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+[data-home]:has(.home-stage, [data-need]) .home-leaf:not(#home) .home-leaf-keys {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The words to say and the way to the rest, on the first leaf's own foot. */
+.home-group-foot {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 18px;
+  margin: 0 14px 11px 56px;
+  pointer-events: none;
+}
+.home-group-foot > button {
+  margin-left: auto;
+  pointer-events: auto;
+}
+
+/* The place a card was taken from stays kept. */
+.home-leaves > li:has(> [data-need]) {
+  min-height: var(--leaf-rest);
+}
+
+/* What it opened to: over the row, in the middle of the page, never taller than the page. */
+[data-home] :is(.home-stage, .home-leaves [data-need]) {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  bottom: calc(var(--leaf-rest) + var(--row-foot) - 18px);
+  left: 0;
+  box-sizing: border-box;
+  width: min(704px, 100%);
+  max-height: calc(100% - var(--leaf-rest) - var(--row-foot) + 18px);
+  margin-inline: auto;
+  padding: 32px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  transform-origin: calc(50% + var(--opens-from, 0px)) 100%;
+}
+[data-home] :is(.home-stage, .home-leaves [data-need]):not(.animate-close) {
+  animation: home-opens 0.26s cubic-bezier(0.23, 1, 0.32, 1);
+}
+[data-home] :is(.home-stage, .home-leaves [data-need]) .card-frame:not(.card-frame *) {
+  /* Its shade ends within the room round it, which would cut it off in a straight line. */
+  box-shadow:
+    0 8px 22px -6px rgb(18 17 23 / 0.18),
+    var(--shadow-card);
+}
+@keyframes home-opens {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--opens-from, 0px) * 0.35), 26px) scale(0.86);
+  }
+}
+
+/* Dismissed, what a card asks stands in its place, on paper of its own. */
+.home-stage [role="group"]:only-child:not(.card-frame *) {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-pop);
+}
+
+/* More of today, and what isn't one thing: small keys at the row's end. */
+.home-row [data-fold-row] {
+  width: auto;
+  margin: 0;
+}
+.home-row [data-fold-row] > button {
+  height: var(--leaf-rest);
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+}
+.home-row [data-fold-row] > button > span {
+  display: none;
+}
+.home-row [data-fold-row] > button > div {
+  gap: 10px;
+  border: 0;
+}
+.home-rest {
+  display: grid;
+  flex: none;
+  grid-template-rows: repeat(2, 1fr);
+  grid-auto-flow: column;
+  gap: 8px 8px;
+  height: var(--leaf-rest);
+}
+/* With nothing else in the row the view is the thing: the keys lie in one line at its foot. */
+.home-row:not(:has(.home-group)) .home-rest {
+  grid-template-rows: 36px;
+  height: 36px;
+}
+.home-note {
+  flex: none;
+  width: 344px;
+  min-height: var(--leaf-rest);
+  padding: 12px 14px;
+  border-radius: 16px;
+}
+/* What a dismissed card asks, in its place. */
+.home-leaves > :not(li) {
+  flex: none;
+  width: 344px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-raise);
+}
+:root[data-theme="dark"]
+  :is(
+    .home-row [data-fold-row] > button,
+    .home-leaves > :not(li),
+    .home-stage [role="group"]:only-child:not(.card-frame *)
+  ) {
+  background: var(--surface-elevated);
+}
+
+/* The day's things on the clock's rule: a dot each, brighter as the clock or their leaf is touched. */
+.home-clock [data-day-rule] > s {
+  bottom: -4px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--ice);
+  opacity: 0.75;
+  transform: scale(0.72);
+  transition:
+    opacity 0.16s ease-out,
+    transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.home-clock [data-day-rule] > s[data-light="amber"] {
+  background: var(--amber);
+}
+.home-clock:has([data-clock]:is([data-pulled], :hover), [data-day-rule]:hover) [data-day-rule] > s {
+  opacity: 1;
+  transform: none;
+}
+.home-clock [data-day-rule] > s[data-marked] {
+  opacity: 1;
+  transform: scale(1.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-leaf-more {
+    transition: none;
+  }
+  .home-leaf:is(:hover, :active) {
+    transform: none;
+  }
+  [data-home] :is(.home-stage, .home-leaves [data-need]) {
+    animation: none;
+  }
+}
+
+/* The rule is taken hold of: a hand over it, and its handle grows to meet it. */
+.home-clock [data-day-rule] {
+  cursor: grab;
+}
+.home-clock [data-day-rule]::before {
+  content: "";
+  position: absolute;
+  inset: -12px -14px -10px;
+}
+.home-clock:has([data-pulled]) [data-day-rule] {
+  cursor: grabbing;
+}
+.home-clock [data-day-rule] > em[data-handle] {
+  transition:
+    width 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+    height 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+    margin 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 0.18s;
+}
+.home-clock [data-day-rule] > em[data-handle]::before,
+.home-clock [data-day-rule] > em[data-handle]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid var(--color-ink);
+  border-width: 1.5px 0 0 1.5px;
+  opacity: 0;
+  transition:
+    opacity 0.16s ease-out,
+    translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.home-clock [data-day-rule] > em[data-handle]::before {
+  right: calc(100% + 5px);
+  rotate: -45deg;
+  translate: 4px 0;
+}
+.home-clock [data-day-rule] > em[data-handle]::after {
+  left: calc(100% + 5px);
+  rotate: 135deg;
+  translate: -4px 0;
+}
+.home-clock:has([data-clock]:is(:hover, [data-pulled]), [data-day-rule]:hover) [data-day-rule] {
+  opacity: 1;
+}
+.home-clock:has([data-clock]:is(:hover, [data-pulled]), [data-day-rule]:hover)
+  [data-day-rule]
+  > em[data-handle] {
+  width: 8px;
+  height: 20px;
+  margin-bottom: -3px;
+  margin-left: -4px;
+  border-radius: 4px;
+}
+.home-clock:has([data-clock]:is(:hover, [data-pulled]), [data-day-rule]:hover)
+  [data-day-rule]
+  > em[data-handle]::before,
+.home-clock:has([data-clock]:is(:hover, [data-pulled]), [data-day-rule]:hover)
+  [data-day-rule]
+  > em[data-handle]::after {
+  opacity: 0.8;
+  translate: 0 0;
+}
+
+/* As wide as the column, so what the line above says moves nothing under it. */
+[data-home-head] > h1 {
+  width: 100%;
+}
+.home-clock > [data-day] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pulled, the clock is an instrument: its colon stands still, and each digit has its own place. */
+.home-clock:has([data-clock][data-pulled]) {
+  grid-template-columns: max-content 1fr;
+}
+.home-clock > [data-clock][data-pulled] {
+  display: grid;
+  grid-template-columns: var(--colon-at) auto max-content;
+  align-items: baseline;
+}
+.home-clock > [data-clock][data-pulled] > [data-hours] {
+  text-align: right;
+}
+.home-clock > [data-clock][data-pulled] > [data-minutes] > span {
+  display: inline-block;
+  width: 0.62em;
+  text-align: center;
+}
+
+/* Where a notice may not stand: over the row. */
+.home-floor {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(var(--leaf-rest) + var(--row-foot));
+  transition: height 0.3s linear;
+  pointer-events: none;
+}
+/* With a card open a notice looks again for where it covers none of the card's keys. */
+[data-home]:has(.home-stage, .home-leaves [data-need]) .home-floor {
+  height: calc(var(--leaf-rest) + var(--row-foot) + 4px);
+}
+
+/* Small words that are pressed have room round them for the hand. */
+[data-home] :is(.home-group-foot, [data-home-words], .home-how) button,
+[data-home] .home-how {
+  position: relative;
+}
+[data-home] :is(.home-group-foot, [data-home-words]) button::after {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}

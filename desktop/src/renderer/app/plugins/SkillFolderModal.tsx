@@ -20,27 +20,19 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { FactRows } from "../connectors";
+import { skillTitle } from "../teammates/skill-title";
 import { RollbackConfirmModal, SkillHistoryPane } from "./SkillHistoryPane";
 
 type ModalTab = "files" | "history";
+
+/** What Atlas brought itself is only read here: what it is on the left, its page beside that. */
+const ASIDE = "grid-cols-[200px_minmax(0,1fr)] max-[640px]:grid-cols-1";
 
 function skillKindOf(skill: SkillView): SkillKind {
   if (skill.kind) return skill.kind;
   if (skill.origin === "personal") return "personal";
   if (skill.connector) return "connector";
   return "builtin";
-}
-
-function displayTitle(name: string): string {
-  const words = name.replaceAll("-", " ").trim();
-  return words ? words.slice(0, 1).toUpperCase() + words.slice(1) : name;
-}
-
-function skillInitials(name: string): string {
-  const parts = name.split("-").filter(Boolean);
-  if (parts.length >= 2) return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
-  return name.slice(0, 2).toUpperCase() || "SK";
 }
 
 function stripSkillFrontmatter(raw: string): string {
@@ -134,7 +126,7 @@ export function SkillInspectModal({ skill, onClose }: { skill: SkillView; onClos
       toast(failureWords(done.error, "Atlas could not remove that skill."));
       return;
     }
-    toast(`${displayTitle(skill.name)} was removed.`);
+    toast(`${skillTitle(skill.name)} was removed.`);
     onClose();
   };
 
@@ -287,7 +279,7 @@ export function SkillInspectModal({ skill, onClose }: { skill: SkillView; onClos
     toast("Skill files rolled back.");
   };
 
-  const title = displayTitle(skill.name);
+  const title = skillTitle(skill.name);
   const sourceLabel =
     kind === "personal" ? "Personal skill" : kind === "template" ? "Role workflow" : "Built-in";
   const quotaNote = loaded
@@ -300,19 +292,13 @@ export function SkillInspectModal({ skill, onClose }: { skill: SkillView; onClos
         size="lg"
         dirty={isDirty}
         title={title}
-        mark={
-          <span
-            aria-hidden="true"
-            className="grid size-9 flex-none place-items-center rounded-inset bg-paper text-faint font-medium text-ink-2"
-          >
-            {skillInitials(skill.name)}
-          </span>
-        }
         sub={
           <div className="flex flex-wrap items-center gap-1.5 text-faint text-ink-3">
             <code className="font-mono">/{skill.name}</code>
             <span aria-hidden="true">·</span>
-            <span>{sourceLabel}</span>
+            <span>
+              {skill.category && !personal ? `${sourceLabel}, ${skill.category}` : sourceLabel}
+            </span>
             {quotaNote && (
               <>
                 <span aria-hidden="true">·</span>
@@ -367,99 +353,82 @@ export function SkillInspectModal({ skill, onClose }: { skill: SkillView; onClos
           )
         }
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-paper bg-paper px-3.5 py-2.5 shadow-line">
-          {personal ? (
-            <Segmented<ModalTab>
-              label="Skill views"
-              size="sm"
-              value={tab}
-              options={[
-                { value: "files", label: "Files", count: loaded?.files.length ?? 1 },
-                { value: "history", label: "History", count: revisions.length },
-              ]}
-              onChange={(next) => setTab(next)}
-            />
-          ) : (
-            <span className="text-body font-medium text-ink">
-              {skill.enabled ? "Active for Atlas" : "Off"}
-            </span>
-          )}
-          <div className="flex items-center gap-2.5">
-            {personal && (
-              <span className="text-faint font-medium text-ink-2">
+        <div className={cn("grid items-start gap-x-6 gap-y-4", !personal && ASIDE)}>
+          <div
+            className={cn(
+              "flex gap-4",
+              personal ? "flex-wrap items-center justify-between" : "flex-col",
+            )}
+          >
+            {personal ? (
+              <Segmented<ModalTab>
+                label="Skill views"
+                size="sm"
+                value={tab}
+                options={[
+                  { value: "files", label: "Files", count: loaded?.files.length ?? 1 },
+                  { value: "history", label: "History", count: revisions.length },
+                ]}
+                onChange={(next) => setTab(next)}
+              />
+            ) : (
+              skill.description && <p className="m-0 text-body text-ink-2">{skill.description}</p>
+            )}
+            <div className="flex items-center gap-2.5">
+              <Switch
+                on={skill.enabled}
+                label={`Enable ${title}`}
+                disabled={offline || toggling}
+                onFlip={() => void flipEnabled()}
+              />
+              <span className="text-meta text-ink-2">
                 {skill.enabled ? "Active for Atlas" : "Off"}
               </span>
-            )}
-            <Switch
-              on={skill.enabled}
-              label={`Enable ${title}`}
-              disabled={offline || toggling}
-              onFlip={() => void flipEnabled()}
-            />
+            </div>
           </div>
-        </div>
-
-        {!personal && (
-          <>
-            {skill.description && <p className="m-0 text-body text-ink-2">{skill.description}</p>}
-            <FactRows
-              rows={[
-                [
-                  "spark",
-                  "Command",
-                  <code key="cmd" className="font-mono">
-                    /{skill.name}
-                  </code>,
-                ],
-                ["book", "Source", sourceLabel],
-                ...(skill.category ? ([["layers", "Category", skill.category]] as const) : []),
-              ]}
+          {tab === "files" || !personal ? (
+            <SkillFilesWorkspace
+              personal={personal}
+              offline={offline}
+              saving={saving}
+              loading={fileRead.isPending && !loaded}
+              failed={fileRead.isError && !loaded}
+              loaded={loaded}
+              selectedPath={selectedPath}
+              viewMode={viewMode}
+              draft={draft}
+              isDirty={isDirty}
+              editNote={editNote}
+              staleReason={staleReason}
+              refusedReason={refusedReason}
+              addingFile={addingFile}
+              newFilePath={newFilePath}
+              onSelectPath={selectPath}
+              onToggleView={() => setViewMode((m) => (m === "edit" ? "preview" : "edit"))}
+              onDraftChange={setDraft}
+              onEditNoteChange={setEditNote}
+              onToggleAddFile={() => setAddingFile((v) => !v)}
+              onNewFilePathChange={setNewFilePath}
+              onCreateTextFile={() => void createTextFile()}
+              onCancelAddFile={() => {
+                setAddingFile(false);
+                setNewFilePath("");
+              }}
+              onUpload={(e, replacePath) => void handleUpload(e, replacePath)}
+              onLoadCurrent={() => void loadCurrentFile()}
+              onDeleteFile={() => void deleteCurrentFile()}
             />
-          </>
-        )}
-
-        {tab === "files" || !personal ? (
-          <SkillFilesWorkspace
-            personal={personal}
-            offline={offline}
-            saving={saving}
-            loading={fileRead.isPending && !loaded}
-            failed={fileRead.isError && !loaded}
-            loaded={loaded}
-            selectedPath={selectedPath}
-            viewMode={viewMode}
-            draft={draft}
-            isDirty={isDirty}
-            editNote={editNote}
-            staleReason={staleReason}
-            refusedReason={refusedReason}
-            addingFile={addingFile}
-            newFilePath={newFilePath}
-            onSelectPath={selectPath}
-            onToggleView={() => setViewMode((m) => (m === "edit" ? "preview" : "edit"))}
-            onDraftChange={setDraft}
-            onEditNoteChange={setEditNote}
-            onToggleAddFile={() => setAddingFile((v) => !v)}
-            onNewFilePathChange={setNewFilePath}
-            onCreateTextFile={() => void createTextFile()}
-            onCancelAddFile={() => {
-              setAddingFile(false);
-              setNewFilePath("");
-            }}
-            onUpload={(e, replacePath) => void handleUpload(e, replacePath)}
-            onLoadCurrent={() => void loadCurrentFile()}
-            onDeleteFile={() => void deleteCurrentFile()}
-          />
-        ) : (
-          <SkillHistoryPane
-            loading={historyRead.isPending && !historyRead.data}
-            revisions={revisions}
-            expandedDiffId={expandedDiffId}
-            offline={offline}
-            onToggleDiff={(id) => setExpandedDiffId((prev) => (prev === id ? null : id))}
-            onRequestRollback={setPendingRollback}
-          />
-        )}
+          ) : (
+            <SkillHistoryPane
+              loading={historyRead.isPending && !historyRead.data}
+              revisions={revisions}
+              expandedDiffId={expandedDiffId}
+              offline={offline}
+              onToggleDiff={(id) => setExpandedDiffId((prev) => (prev === id ? null : id))}
+              onRequestRollback={setPendingRollback}
+            />
+          )}
+        </div>
       </Modal>
 
       {pendingRollback && (

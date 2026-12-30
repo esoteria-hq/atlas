@@ -335,7 +335,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
       : [],
     today:
       holds("today") && reads.meetings
-        ? meetingsToday(reads.meetings, reads.now).filter(
+        ? meetingsToday(reads.meetings, reads.now, reads.zone).filter(
             (m) => reads.area.id !== "sales" || withPipeline(m, reads.pages),
           )
         : [],
@@ -374,4 +374,6 @@ export interface BoardProps {
   shelves: BoardShelves;
   offline: boolean;
   arrived: ReadonlySet<string>;
+  /** A big window's lane, with room for more under one another. */
+  roomy?: boolean | undefined;
 }

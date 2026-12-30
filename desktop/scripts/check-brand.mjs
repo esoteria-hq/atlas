@@ -54,6 +54,18 @@ export const BRAND = new Set(
   ),
 );
 
+/** The six inks, stops on one sky from ice to amber (docs/design.md, "Colour"; asked for by the
+ * user, 2026-12-25: no yellow, amber and ice first). They live only in main-window.css, under
+ * [data-light], and a component names an ink, never a hex. */
+const INKS = new Set(
+  "3f93a5 5b78d6 8f6fd0 d4517a 4fa9bb 6f8bea a07ae6 ee7196 0c5f96 a3450a 9ad7ff ffb681".split(" "),
+);
+/** Atlas's bead of dark glass, lit from its upper left (docs/design.md, "Atlas"; asked for by the
+ * user, 2026-12-25: the orb in the app as it is in the capsule). The void is the brand's own. */
+const BEAD = new Set("3a3947 17161f 09090d".split(" "));
+const isInk = (file, hex) =>
+  file === "renderer/app/main-window.css" && (INKS.has(hex) || BEAD.has(hex));
+
 /** Brand v6.6 explicitly retired/banned hex tokens (never emit in code or design). */
 export const BANNED = new Set(
   "2d8fe0 e8a838 b87514 38b6ff 6e56cf 0d1117 f4efea 2440ff 5a1f22 15803d 4ade80".split(" "),
@@ -64,7 +76,7 @@ export const BANNED = new Set(
 const COLOUR_AS_IS = new Map([
   // Google (4), Microsoft (4), Claude (1), and Gemini (4) official brand mark colours.
   ["renderer/components/provider-mark.tsx", 13],
-  ["renderer/components/orb/atlas-orb.js", 1],
+  ["renderer/components/orb/orb-colours.js", 1],
   ["renderer/app/capsule/sheet.css", 1],
   ["renderer/app/files/pdf-preview.css", 1],
   // Official Atlas dot-globe SVG mark verbatim from atlas/gateway/brand.py (#5A1F22 logo dots).
@@ -80,22 +92,20 @@ const WORDS_AS_IS = new Map();
 // Meaning colours, by token, and the files allowed to use each, with how many uses.
 const MEANING = {
   // Plum is Atlas working and nothing else (Fable 2026-11-13): each use names what Atlas is doing.
-  // A work colour anywhere else fails, a soft fill included (live: any element whose text or fill is
-  // plum outside [data-working] or a working dot light).
+  // A work colour anywhere else fails, a soft fill included (live: any element whose text or fill
+  // is plum outside [data-working] or a working dot light).
   work: new Map([
     // A working card's pill ("Sending…", "Retrying in …").
     ["renderer/components/card-state.tsx", 2],
     // The side pane's dot light while Atlas works on what it shows.
     ["renderer/app/side-pane/SidePane.tsx", 1],
     // A brief Atlas is drafting, on the day rail and the meeting's brief tab.
-    ["renderer/app/calendar/DayRail.tsx", 1],
+    ["renderer/app/calendar/MeetingLeaf.tsx", 1],
     ["renderer/app/meeting/BriefTab.tsx", 1],
     // A list column Atlas is filling in: its line and its words.
     ["renderer/app/work/board/ListView.tsx", 2],
     // The same column's words on its list's tile.
     ["renderer/app/work/board/FilledListTile.tsx", 1],
-    // A run Atlas is on, on an area's page and its card on the Work page: its pill and its bar.
-    ["renderer/app/work/board/RunningBar.tsx", 4],
     // A piece Atlas is making.
     ["renderer/app/make/MakingTile.tsx", 1],
     // What a step waits on while Atlas works.
@@ -104,15 +114,6 @@ const MEANING = {
     ["renderer/app/session/CloudComputerEntry.tsx", 1],
     // The working dot light itself.
     ["renderer/components/ui/paper.css", 1],
-    // An update downloading: plum only while it moves; finished or waiting is ink (Fable).
-    ["renderer/app/shell/Updates.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's.
-    ["renderer/app/shell/UpdateCard.tsx", 1],
-    // A local model downloading in Settings (Speech, Search): its bar while it moves, as an
-    // update's.
-    ["renderer/app/settings/provider-card.tsx", 1],
-    // An active shipment out for delivery: plum on the in-motion progress step only.
-    ["renderer/app/cards/ShipmentCard.tsx", 1],
     // A teammate actively coding in Atlas Code: plum label in the rail and folded Team menu.
     ["renderer/app/teammates/RailTeam.tsx", 1],
     // A teammate actively coding in Atlas Code: plum status pill in the chat header.
@@ -134,13 +135,13 @@ const MEANING = {
     ["renderer/app/session/FileCards.tsx", 1],
     // A destructive option in a question: a caution directly before a yes that cannot be undone
     // (Fable 2026-11-13).
-    ["renderer/app/cards/QuestionCard.tsx", 1],
-    // An update that did not go: its bar.
-    ["renderer/app/shell/Updates.tsx", 1],
+    ["renderer/app/cards/AnswerTray.tsx", 1],
+    // Something on a line that did not go: an update's bar.
+    ["renderer/components/progress.tsx", 1],
     // Sign out of Atlas: the one key that ends this computer's sign-in, red as the developer
     // approved Account's redesign.
     ["renderer/app/settings/AccountTab.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's.
+    // The rail's update card, when an update did not go.
     ["renderer/app/shell/UpdateCard.tsx", 1],
     // A caution directly before a yes that spends money or sends to many (Fable 2026-11-13; the
     // freeze holds): a spend over the credits left, people left out of a campaign, a card's
@@ -158,9 +159,6 @@ const MEANING = {
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
-    // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
-    // Work design.
-    ["renderer/app/work/board/DealsTable.tsx", 2],
     // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
     // the developer's approved Work design.
     ["renderer/app/work/board/OpenTable.tsx", 2],
@@ -173,9 +171,10 @@ const MEANING = {
     // Destructive menu items (Delete chat, Delete routine): warning red text and soft red hover
     // highlight in the developer's approved design.
     ["renderer/components/ui/dropdown-menu.tsx", 3],
-    // Emergency stop status pill, active ring, cap-breached meter bar, and validation error on
-    // Settings' Safety & spend in the approved design.
-    ["renderer/app/settings/SafetyTab.tsx", 5],
+    // Settings' Stop everything while it is on: its mark and ring.
+    ["renderer/app/settings/StopTab.tsx", 2],
+    // A spending limit that is reached, its bar, and an amount that can't be kept.
+    ["renderer/app/settings/SafetyTab.tsx", 3],
     // Global emergency-stop banner and failure banners across the app window.
     ["renderer/app/shell/Banners.tsx", 5],
     // Payment failed alert and unpaid invoice status on Settings › Billing.
@@ -208,7 +207,7 @@ const MONEY = new Set([
   "renderer/app/session/CartModal.tsx",
   "renderer/components/book-mark.tsx",
   // The orb's light, the brand's own: it turns to a book's colour when it shows a figure.
-  "renderer/components/orb/atlas-orb.js",
+  "renderer/components/orb/orb-colours.js",
   // The pens a person draws on a picture with.
   "renderer/lib/image-markup.ts",
   "renderer/components/ui/paper.css",
@@ -317,6 +316,7 @@ function checkSource() {
             : []),
         ];
         for (const hex of colours) {
+          if (isInk(file, hex)) continue;
           if (BANNED.has(hex) && !COLOUR_AS_IS.has(file))
             fail("retired", at, `#${hex} is a banned brand token`);
           if (retired(hex) && !COLOUR_AS_IS.has(file) && !RETIRED_AS_IS.has(file))

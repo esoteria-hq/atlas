@@ -149,11 +149,11 @@ describe("startersFor", () => {
     });
   });
 
-  it("names the category when no app of it can be connected", () => {
+  it("names the kind of app when none of it can be connected", () => {
     const listed = startersFor(finance.starters, ALL_SKILLS, []);
     expect(listed.find((s) => s.id === "business-finance")).toMatchObject({
       canRun: false,
-      needsName: "Finance",
+      needsName: "a finance app",
     });
   });
 

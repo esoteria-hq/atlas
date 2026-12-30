@@ -155,11 +155,8 @@ describe("Settings › This Mac", () => {
   it("isn't a section on Windows", async () => {
     const computer = new FakeComputer();
     const page = await openMainWindow({ computer, platform: "win32" });
-    await settingsTo(page.user, "Account");
-    expect(
-      within(screen.getByRole("navigation", { name: "Settings" })).queryByRole("button", {
-        name: "This Mac",
-      }),
-    ).toBeNull();
+    await settingsTo(page.user, "Where Atlas runs");
+    expect(screen.getByRole("region", { name: "Updates" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "This Mac" })).toBeNull();
   });
 });

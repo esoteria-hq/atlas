@@ -1,299 +1,248 @@
-// Settings › Safety & spend: global emergency stop and rolling hourly/daily USD spend caps.
-import { useState } from "react";
+// Settings › Spending: what Atlas may spend in an hour and in a day, each a bar to pull, kept as
+// it is let go. An exact amount can be typed at its end.
+import { type KeyboardEvent, useRef, useState } from "react";
 import type { SafetyState } from "../../../contract/generated";
 import { useSafety, useSafetyActions } from "../../api/safety";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
-import { Button } from "../../components/ui/button";
+import { FIELD_LOOK } from "../../components/ui/field";
+import { attempt } from "../../lib/attempt";
+import { after } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { PrivateNetworkSection } from "./PrivateNetworkSection";
+import { DotBar } from "../../components/dot-bar";
 import { SettingsFrame } from "./SettingsFrame";
-import { FIELD, Group, NOT_ANSWERED, notSaved, Row, ROWS, useOneChange } from "./settings-parts";
-import { FIELD_LOOK } from "../../components/ui/field";
+import { NOT_ANSWERED, NOTE, notSaved, ROWS } from "./settings-parts";
 
-const MAX_HOURLY_CAP = 10_000;
-const MAX_DAILY_CAP = 100_000;
+const HOURLY = {
+  name: "Hourly limit",
+  most: 10_000,
+  stops: [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100, 200, 500],
+} as const;
+const DAILY = {
+  name: "Daily limit",
+  most: 100_000,
+  stops: [5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 1000, 2000],
+} as const;
+type Kind = typeof HOURLY | typeof DAILY;
 
-function formatUsd(amount: number): string {
-  return `$${amount.toFixed(2)}`;
-}
+/** How long after the last arrow key a limit is kept, so a walk along the bar is one change. */
+const WALK_MS = 600;
 
-function capInputText(cap: number | null): string {
-  return cap === null ? "" : cap.toFixed(2);
-}
+const usd = (amount: number): string => `$${amount.toFixed(2)}`;
 
 function parseCap(
   raw: string,
-  label: string,
-  max: number,
+  { name, most }: Kind,
 ): { ok: true; value: number | null } | { ok: false; error: string } {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/^\$/, "");
+  const label = `The ${name.toLowerCase()}`;
   if (!trimmed) return { ok: true, value: null };
   const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isFinite(parsed) || parsed <= 0)
     return { ok: false, error: `${label} must be greater than $0, or blank for no limit.` };
-  }
-  if (parsed > max) {
-    return { ok: false, error: `${label} cannot exceed $${max.toLocaleString("en-US")}.` };
-  }
+  if (parsed > most)
+    return { ok: false, error: `${label} cannot exceed $${most.toLocaleString("en-US")}.` };
   return { ok: true, value: Math.round(parsed * 10000) / 10000 };
 }
 
-function meterWidth(spent: number, cap: number | null): number {
-  if (cap === null || cap <= 0) return 0;
-  return Math.min(100, Math.round((spent / cap) * 100));
-}
-
-function meterColor(spent: number, cap: number | null): string {
-  if (cap === null || cap <= 0) return "bg-ink";
-  const pct = (spent / cap) * 100;
-  if (pct >= 100) return "bg-warn";
-  if (pct >= 75) return "bg-paused";
-  return "bg-ink";
-}
-
-function remainingLine(state: SafetyState): string {
-  const hourly =
-    state.hourly_cap_usd === null
-      ? "No hourly limit"
-      : `${formatUsd(Math.max(0, state.hourly_cap_usd - state.hourly_spent_usd))} remaining this hour`;
-  const daily =
-    state.daily_cap_usd === null
-      ? "No daily limit"
-      : `${formatUsd(Math.max(0, state.daily_cap_usd - state.daily_spent_usd))} remaining today`;
-  return `${hourly} · ${daily}`;
+/** How far along its bar an amount stands: the stops are evenly spaced, and no limit is the end. */
+function shareOf(amount: number | null, stops: readonly number[]): number {
+  if (amount === null) return 1;
+  const next = stops.findIndex((stop) => amount <= stop);
+  if (next === -1) return (stops.length + 0.5) / (stops.length + 1);
+  const from = stops[next - 1] ?? 0;
+  const to = stops[next] ?? amount;
+  return (next + (amount - from) / (to - from)) / (stops.length + 1);
 }
 
 export function SafetyTab() {
   const read = useSafety();
-  const data = read.data;
-  const offline = useOffline();
   return (
     <SettingsFrame tab="safety">
-      {read.isError && !data ? (
-        <ReadFailed what="safety and spend settings" onRetry={() => void read.refetch()} />
-      ) : !data ? (
-        <Skeleton rows={3} />
+      {read.data ? (
+        <SpendingLimits state={read.data} />
+      ) : read.isError ? (
+        <ReadFailed what="your spending limit" onRetry={() => void read.refetch()} />
       ) : (
-        <>
-          <EmergencyStopSection state={data} offline={offline} />
-          <SpendCapsSection
-            key={`${data.hourly_cap_usd ?? "none"}:${data.daily_cap_usd ?? "none"}`}
-            state={data}
-            offline={offline}
-          />
-          <PrivateNetworkSection offline={offline} />
-        </>
+        <Skeleton rows={3} />
       )}
     </SettingsFrame>
   );
 }
 
-function EmergencyStopSection({ state, offline }: { state: SafetyState; offline: boolean }) {
-  const actions = useSafetyActions();
-  const { one, locked } = useOneChange();
-  const [reason, setReason] = useState(() => (state.active ? state.reason : ""));
+type Caps = { hourly: number | null; daily: number | null };
 
-  const toggle = async () => {
-    const done = await one(state.active ? actions.resume() : actions.stop(reason));
-    if (!done.ok) {
-      toast(notSaved(done.error, { refusals: true }));
-      return;
+function SpendingLimits({ state }: { state: SafetyState }) {
+  const offline = useOffline();
+  const actions = useSafetyActions();
+  // What the user has set, until the engine has kept it.
+  const [setting, setSetting] = useState<Caps | null>(null);
+  const wanted = useRef<Caps | null>(null);
+  const saving = useRef(false);
+  const caps = setting ?? { hourly: state.hourly_cap_usd, daily: state.daily_cap_usd };
+
+  // One write at a time, and a limit set while one is on its way goes after it.
+  const keep = async (next: Caps) => {
+    setSetting(next);
+    wanted.current = next;
+    if (saving.current) return;
+    saving.current = true;
+    let kept = true;
+    while (kept && wanted.current) {
+      const { hourly, daily } = wanted.current;
+      wanted.current = null;
+      const done = await attempt(actions.saveSpendCaps(hourly, daily));
+      kept = done.ok;
+      if (!done.ok) toast(notSaved(done.error, { refusals: true }));
     }
-    if (state.active) {
-      setReason("");
-      toast("Atlas resumed.");
-    } else {
-      toast("Emergency stop engaged.");
-    }
+    wanted.current = null;
+    saving.current = false;
+    setSetting(null);
+    if (kept) toast("Spending limit saved.");
   };
 
   return (
-    <Group title="Emergency stop">
-      <ul className={cn(ROWS, state.active && "ring-1 ring-warn/30")}>
-        <li className="flex flex-wrap items-start justify-between gap-4 px-sheet py-4">
-          <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-row font-medium text-ink">Global kill switch</span>
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-faint font-medium",
-                  state.active ? "bg-warn-soft text-warn" : "bg-settled-soft text-settled",
-                )}
-              >
-                {state.active ? "Stopped" : "Running"}
-              </span>
-            </div>
-            <p className="m-0 text-meta text-ink-3">
-              {offline
-                ? `${NOT_ANSWERED} Emergency stop changes wait until Atlas is back.`
-                : state.active
-                  ? state.reason
-                    ? `Halted across chat and background routines: "${state.reason}".`
-                    : "All model calls, tool calls, and scheduled routines are halted until you resume."
-                  : "Immediately halts all model requests, tool calls, and scheduled routines until you resume. Persists across restarts."}
-            </p>
-            {!state.active && (
-              <input
-                type="text"
-                aria-label="Emergency stop reason"
-                value={reason}
-                maxLength={240}
-                disabled={locked}
-                placeholder="Optional reason (e.g. Investigating runaway routine)"
-                onChange={(event) => setReason(event.target.value)}
-                className={cn(FIELD, "mt-1 w-full")}
-              />
-            )}
-          </div>
-          <Button
-            size="sm"
-            variant={state.active ? "primary" : "sever"}
-            disabled={locked}
-            keepWidth
-            onClick={() => void toggle()}
-          >
-            {state.active ? "Resume Atlas" : "Emergency stop"}
-          </Button>
-        </li>
-      </ul>
-    </Group>
-  );
-}
-
-function SpendCapsSection({ state, offline }: { state: SafetyState; offline: boolean }) {
-  const actions = useSafetyActions();
-  const { one, locked } = useOneChange();
-  const [hourlyText, setHourlyText] = useState(() => capInputText(state.hourly_cap_usd));
-  const [dailyText, setDailyText] = useState(() => capInputText(state.daily_cap_usd));
-  const [validationError, setValidationError] = useState<string | null>(null);
-
-  const save = async () => {
-    const hourly = parseCap(hourlyText, "Hourly cap", MAX_HOURLY_CAP);
-    if (!hourly.ok) {
-      setValidationError(hourly.error);
-      return;
-    }
-    const daily = parseCap(dailyText, "Daily cap", MAX_DAILY_CAP);
-    if (!daily.ok) {
-      setValidationError(daily.error);
-      return;
-    }
-    setValidationError(null);
-    const done = await one(actions.saveSpendCaps(hourly.value, daily.value));
-    if (!done.ok) {
-      toast(notSaved(done.error, { refusals: true }));
-      return;
-    }
-    toast("Spend caps saved.");
-  };
-
-  return (
-    <Group title="Rolling spend caps">
+    <div data-ui-anchor="spending-limit" className="flex flex-col gap-3">
       <ul className={ROWS}>
-        <Row
-          title="Automatic USD guardrails"
-          sub={
-            offline
-              ? `${NOT_ANSWERED} Spend cap changes wait until Atlas is back.`
-              : "Pause new model calls automatically if rolling spend reaches either cap. Leave blank for no limit."
-          }
-        >
-          {null}
-        </Row>
-        <li className="px-sheet py-4">
-          <div className="grid grid-cols-2 gap-3.5 max-[560px]:grid-cols-1">
-            <SpendCapBox
-              label="Last 60 minutes"
-              inputLabel="Hourly cap USD"
-              caption="Hourly cap $"
-              spent={state.hourly_spent_usd}
-              cap={state.hourly_cap_usd}
-              value={hourlyText}
-              disabled={locked}
-              onChange={(next) => {
-                setHourlyText(next);
-                setValidationError(null);
-              }}
-            />
-            <SpendCapBox
-              label="Last 24 hours"
-              inputLabel="Daily cap USD"
-              caption="Daily cap $"
-              spent={state.daily_spent_usd}
-              cap={state.daily_cap_usd}
-              value={dailyText}
-              disabled={locked}
-              onChange={(next) => {
-                setDailyText(next);
-                setValidationError(null);
-              }}
-            />
-          </div>
-          {validationError && (
-            <p role="alert" className="m-0 mt-3 text-meta text-warn">
-              {validationError}
-            </p>
-          )}
-        </li>
-        <li className="flex flex-wrap items-center justify-between gap-3 px-sheet py-3.5">
-          <span className="text-faint text-ink-3">{remainingLine(state)}</span>
-          <Button size="sm" variant="primary" disabled={locked} onClick={() => void save()}>
-            Save caps
-          </Button>
-        </li>
+        <LimitRow
+          kind={HOURLY}
+          label="An hour"
+          spent={state.hourly_spent_usd}
+          cap={caps.hourly}
+          offline={offline}
+          onKeep={(hourly) => void keep({ ...caps, hourly })}
+        />
+        <LimitRow
+          kind={DAILY}
+          label="A day"
+          spent={state.daily_spent_usd}
+          cap={caps.daily}
+          offline={offline}
+          onKeep={(daily) => void keep({ ...caps, daily })}
+        />
       </ul>
-    </Group>
+      <p className={NOTE}>
+        {offline
+          ? `${NOT_ANSWERED} Changing a limit waits until Atlas is back.`
+          : "New model calls pause when spending reaches either one."}
+      </p>
+    </div>
   );
 }
 
-function SpendCapBox({
+function LimitRow({
+  kind,
   label,
-  inputLabel,
-  caption,
   spent,
   cap,
-  value,
-  disabled,
-  onChange,
+  offline,
+  onKeep,
 }: {
+  kind: Kind;
   label: string;
-  inputLabel: string;
-  caption: string;
   spent: number;
   cap: number | null;
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
+  offline: boolean;
+  onKeep: (cap: number | null) => void;
 }) {
-  const figure =
-    cap === null ? `${formatUsd(spent)} (no cap)` : `${formatUsd(spent)} / ${formatUsd(cap)}`;
+  const end = kind.stops.length + 1;
+  // Where the hand has the bar, and what is being typed, until either is let go.
+  const [pulled, setPulled] = useState<number | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const walk = useRef<(() => void) | null>(null);
+
+  const shown = pulled === null ? cap : (kind.stops[pulled - 1] ?? null);
+  const share = shareOf(shown, kind.stops);
+  const spentShare = shareOf(spent, kind.stops);
+  const reached = cap !== null && spent >= cap;
+  const stop = shown === null ? end : Math.min(end - 1, Math.max(1, Math.round(share * end)));
+
+  const letGo = () => {
+    walk.current?.();
+    walk.current = null;
+    if (pulled === null) return;
+    setPulled(null);
+    if (shown !== cap) onKeep(shown);
+  };
+  const keepTyped = () => {
+    if (typed === null) return;
+    const read = parseCap(typed, kind);
+    if (!read.ok) {
+      setError(read.error);
+      return;
+    }
+    setTyped(null);
+    if (read.value !== cap) onKeep(read.value);
+  };
+  const onType = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") keepTyped();
+    if (event.key !== "Escape" || typed === null) return;
+    event.preventDefault();
+    setTyped(null);
+    setError(null);
+  };
+
   return (
-    <div className="flex flex-col gap-2 rounded-paper border border-hair-2 bg-paper p-3.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-meta font-medium text-ink-2">{label}</span>
-        <span className="text-meta font-bold text-ink">{figure}</span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-well">
-        <div
-          className={cn("h-full rounded-full transition-[width]", meterColor(spent, cap))}
-          style={{ width: `${meterWidth(spent, cap)}%` }}
+    <li className="px-5 py-5">
+      <div className="grid grid-cols-[88px_minmax(0,1fr)_104px] items-center gap-x-6 gap-y-4 max-[960px]:grid-cols-[1fr_104px]">
+        <span className="flex flex-col gap-0.5">
+          <b className="text-body font-medium text-ink">{label}</b>
+          <span className={cn("text-meta tabular-nums", reached ? "text-warn" : "text-ink-3")}>
+            {usd(spent)} spent
+          </span>
+        </span>
+        <DotBar
+          columns={45}
+          rows={3}
+          share={share}
+          inkAt={(along, upTo) => (along < spentShare ? 0.92 : along <= upTo ? 0.34 : 0.12)}
+          className={cn("max-[960px]:col-span-2 max-[960px]:row-start-2", reached && "text-warn")}
+          min={1}
+          max={end}
+          step={1}
+          value={pulled ?? stop}
+          disabled={offline}
+          aria-label={kind.name}
+          aria-valuetext={shown === null ? "No limit" : usd(shown)}
+          onChange={(event) => {
+            setPulled(Number(event.currentTarget.value));
+            setTyped(null);
+            setError(null);
+          }}
+          onPointerUp={letGo}
+          onKeyUp={() => {
+            walk.current?.();
+            walk.current = after(WALK_MS, letGo);
+          }}
+          onBlur={letGo}
         />
-      </div>
-      <label className="mt-1 flex items-center gap-2 text-faint text-ink-3">
-        <span>{caption}</span>
         <input
           type="text"
           inputMode="decimal"
-          aria-label={inputLabel}
-          value={value}
-          disabled={disabled}
+          aria-label={`${kind.name} in dollars`}
+          aria-invalid={error ? true : undefined}
+          value={typed ?? (shown === null ? "" : usd(shown))}
+          disabled={offline}
           placeholder="No limit"
-          onChange={(event) => onChange(event.target.value)}
-          className={`${FIELD_LOOK} w-24 px-2.5 py-1.5 text-meta font-medium`}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            setError(null);
+          }}
+          onKeyDown={onType}
+          onBlur={keepTyped}
+          className={cn(
+            FIELD_LOOK,
+            "h-9 w-full px-3 text-right text-body font-medium tabular-nums",
+          )}
         />
-      </label>
-    </div>
+      </div>
+      {error && (
+        <p role="alert" className="m-0 pt-3 text-meta text-warn">
+          {error}
+        </p>
+      )}
+    </li>
   );
 }

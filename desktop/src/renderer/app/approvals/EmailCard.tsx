@@ -1,5 +1,5 @@
-// An email card's body: clean read-only headers and an email body editable in place while it waits.
-import { useState } from "react";
+// An email card's body: who it goes to, and its words, all changed in place while it waits.
+import { type ReactNode, useState } from "react";
 import { useDraftFields } from "../../store/card-drafts";
 import type {
   ApprovalCard,
@@ -10,9 +10,12 @@ import type {
 import { cn } from "../../lib/utils";
 import { ReplyingTo } from "./email-thread";
 import { EmailWords, safeHttpUrl, SignedOff } from "./email-words";
+import { FaceStack } from "./card-people";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Changed, Lines, revisedLabels } from "./card-parts";
+import { PeopleLine, TitleInput } from "./edit-line";
 import {
+  EditCue,
   InPlacePreview,
   type InPlaceProps,
   InPlaceWords,
@@ -21,71 +24,155 @@ import {
   useReport,
 } from "./in-place";
 import { Select } from "../../components/ui/select";
+import { PRESS_ROOM } from "../../components/ui/press-room";
 
+type Line = "To" | "Cc" | "Bcc";
+const LINES = ["To", "Cc", "Bcc"] as const satisfies readonly Line[];
+
+interface Changing {
+  from: string;
+  onFrom: (address: string) => void;
+  onPeople: (line: Line, people: string[]) => void;
+  onTyping: (line: Line, typing: boolean) => void;
+}
+
+/** Who it goes to and from. While it waits each person is taken off at their face and others are
+ * added by name; Cc and Bcc stand at the end of To until there is someone in them. */
 function EmailMeta({
   card,
   email,
   marked,
-  fromValue,
-  onFromChange,
+  changing = null,
 }: {
   card: ApprovalCard;
   email: EmailDraft;
   marked: readonly string[];
-  fromValue?: string;
-  onFromChange?: (address: string) => void;
+  changing?: Changing | null;
 }) {
+  const [opened, setOpened] = useState<readonly Line[]>([]);
+  const people = { To: email.to, Cc: email.cc, Bcc: email.bcc };
   const fromOptions = email.from_options ?? [];
-  const canPickFrom = onFromChange !== undefined && fromOptions.length > 1;
+  const canPickFrom = changing !== null && fromOptions.length > 1;
   const readOnlyFrom =
     email.from_address && email.from_address !== card.account
       ? email.from_address
       : (card.acts_from ?? "");
-  const lines: [string, string][] = [
-    ...(canPickFrom ? [] : ([["From", readOnlyFrom]] as [string, string][])),
-    ["To", email.to.join(", ")],
-    ["Cc", email.cc.join(", ")],
-    ["Bcc", email.bcc.join(", ")],
-    ["Subject", email.subject],
-  ];
-  const filled = lines.filter(([, value]) => value);
-  if (!canPickFrom && filled.length === 0) return null;
-  const selectedFrom = fromValue || email.from_address || fromOptions[0]?.address || "";
+  const shown = (label: string, value: ReactNode) =>
+    marked.includes(label) ? <Changed>{value}</Changed> : value;
+  const from = canPickFrom ? (
+    <Select
+      size="sm"
+      aria-label="From"
+      value={changing.from || fromOptions[0]?.address || ""}
+      onChange={(event) => changing.onFrom(event.target.value)}
+    >
+      {fromOptions.map((option) => (
+        <option key={`${option.connection_id}:${option.address}`} value={option.address}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
+  ) : (
+    readOnlyFrom && shown("From", readOnlyFrom)
+  );
+  const lines = LINES.filter(
+    (line) => people[line].length > 0 || (changing && (line === "To" || opened.includes(line))),
+  );
+  if (!from && lines.length === 0) return null;
+  // The face says who it goes to; the labels are drawn once there is more than that to tell apart.
+  const labelled = !!from || lines.length > 1;
+  const folded = changing ? LINES.filter((line) => !lines.includes(line)) : [];
   return (
-    <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-b border-hair-2 pb-2.5 text-meta leading-[1.45]">
-      {canPickFrom && (
+    <dl className="m-0 grid min-w-0 grid-cols-[auto_minmax(0,max-content)_1fr] items-baseline gap-x-2.5 gap-y-1 text-meta leading-6">
+      {from && (
         <div className="contents">
           <dt className="text-ink-3">From</dt>{" "}
-          <dd data-field="From" className="m-0 min-w-0 text-ink-2">
-            <Select
-              size="sm"
-              aria-label="From"
-              value={selectedFrom}
-              onChange={(event) => onFromChange(event.target.value)}
-            >
-              {fromOptions.map((option) => (
-                <option key={`${option.connection_id}:${option.address}`} value={option.address}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+          <dd
+            data-field="From"
+            className="col-span-2 m-0 min-w-0 text-ink-2 [overflow-wrap:anywhere]"
+          >
+            {from}
           </dd>
         </div>
       )}
-      {filled.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-ink-3">{label}</dt>{" "}
+      {lines.map((line) => (
+        <div key={line} className="contents">
+          <dt className={labelled ? "text-ink-3" : "sr-only"}>{line}</dt>{" "}
           <dd
-            data-field={label}
+            data-field={line}
             className={cn(
-              "m-0 min-w-0 [overflow-wrap:anywhere]",
-              label === "Subject" ? "font-medium text-ink" : "text-ink-2",
+              "m-0 min-w-0 text-ink-2 [overflow-wrap:anywhere]",
+              line === "To" && folded.length > 0
+                ? !labelled && "col-span-2"
+                : labelled
+                  ? "col-span-2"
+                  : "col-span-3",
             )}
           >
-            {marked.includes(label) ? <Changed>{value}</Changed> : value}
+            {changing ? (
+              shown(
+                line,
+                <PeopleLine
+                  label={line}
+                  people={people[line]}
+                  start={opened.includes(line)}
+                  onChange={(next) => changing.onPeople(line, next)}
+                  onTyping={(typing) => changing.onTyping(line, typing)}
+                />,
+              )
+            ) : (
+              <span className="flex items-start gap-2">
+                <FaceStack addresses={people[line]} />
+                <span>{shown(line, people[line].join(", "))}</span>
+              </span>
+            )}
           </dd>
+          {line === "To" && folded.length > 0 && (
+            <span className="flex gap-2.5">
+              {folded.map((each) => (
+                <button
+                  key={each}
+                  type="button"
+                  data-raw="word"
+                  aria-label={`Add ${each}`}
+                  onClick={() => setOpened([...opened, each])}
+                  className="text-ink-3 transition-colors hover:text-ink"
+                >
+                  {each}
+                </button>
+              ))}
+            </span>
+          )}
         </div>
       ))}
+    </dl>
+  );
+}
+
+/** A new email's subject is written where it stands; a reply's keeps its thread's. */
+function Subject({
+  subject,
+  marked,
+  onChange,
+}: {
+  subject: string;
+  marked: readonly string[];
+  onChange?: ((subject: string) => void) | undefined;
+}) {
+  if (!subject && !onChange) return null;
+  const changed = marked.includes("Subject");
+  return (
+    <dl className="m-0 text-row leading-snug">
+      <dt className="sr-only">Subject</dt>{" "}
+      <dd data-field="Subject" className="m-0 font-medium text-ink [overflow-wrap:anywhere]">
+        {onChange ? (
+          <TitleInput label="Subject" value={subject} changed={changed} onChange={onChange} />
+        ) : changed ? (
+          <Changed>{subject}</Changed>
+        ) : (
+          subject
+        )}
+      </dd>
     </dl>
   );
 }
@@ -134,7 +221,10 @@ function ReplyLinkRow({
         href={replyLink}
         target="_blank"
         rel="noopener noreferrer"
-        className="rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+        className={cn(
+          PRESS_ROOM,
+          "rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none",
+        )}
       >
         {mailbox ? `Open in ${mailbox}` : "Open original"}
       </a>
@@ -164,8 +254,9 @@ export function EmailShown({
     </div>
   );
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       <EmailMeta card={card} email={email} marked={marked} />
+      <Subject subject={email.subject} marked={marked} />
       {email.replying_to ? (
         <ReplyingTo
           cardId={card.id}
@@ -207,7 +298,10 @@ export function WhatChanged({ before, after }: { before: EmailDraft; after: Emai
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
+          className={cn(
+            PRESS_ROOM,
+            "text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink",
+          )}
         >
           {open ? "Hide what changed" : "See what changed"}
         </button>
@@ -240,7 +334,15 @@ export function EmailInPlace({
   const initialRemoveSignature = email.signature_removed ?? false;
   const initialRemoveFlag = initialRemoveSignature ? "1" : "";
   const replyLink = safeHttpUrl(email.reply_link);
+  const [typing, setTyping] = useState<readonly Line[]>([]);
+  const written = {
+    to: email.to.join("\n"),
+    cc: email.cc.join("\n"),
+    bcc: email.bcc.join("\n"),
+    subject: email.subject,
+  };
   const [draft, setDraft] = useDraftFields({
+    ...written,
     body: email.body,
     from_address: initialFrom,
     remove_signature: initialRemoveFlag,
@@ -252,7 +354,17 @@ export function EmailInPlace({
   if (removeSignature !== initialRemoveSignature) {
     edits.remove_signature = removeSignature;
   }
-  useReport({ edits, ready: true }, report);
+  const people = {
+    to: draft.to.split("\n").filter(Boolean),
+    cc: draft.cc.split("\n").filter(Boolean),
+    bcc: draft.bcc.split("\n").filter(Boolean),
+  };
+  for (const line of ["to", "cc", "bcc"] as const)
+    if (draft[line] !== written[line]) edits[line] = people[line];
+  const newSubject = !email.thread_id && !email.replying_to;
+  if (newSubject && draft.subject !== email.subject) edits.subject = draft.subject.trim();
+  const whole = people.to.length > 0 && typing.length === 0;
+  useReport({ edits, ready: whole && (!newSubject || !!draft.subject.trim()) }, report);
   const hasSignature = Boolean(email.signature?.trim());
   const hasSignOff = hasSignature || Boolean(email.footer?.trim());
   const toggleSignature = hasSignature
@@ -263,13 +375,26 @@ export function EmailInPlace({
         }))
     : undefined;
   return (
-    <div className="flex flex-col gap-2.5" onKeyDown={sendsOnModEnter(onSend)}>
+    <div className="flex flex-col gap-3" onKeyDown={sendsOnModEnter(onSend)}>
       <EmailMeta
         card={card}
-        email={email}
+        email={{ ...email, ...people }}
         marked={marked}
-        fromValue={draft.from_address}
-        onFromChange={(from_address) => setDraft((prev) => ({ ...prev, from_address }))}
+        changing={{
+          from: draft.from_address,
+          onFrom: (from_address) => setDraft((prev) => ({ ...prev, from_address })),
+          onPeople: (line, next) => {
+            const field = line.toLowerCase();
+            setDraft((prev) => ({ ...prev, [field]: next.join("\n") }));
+          },
+          onTyping: (line, now) =>
+            setTyping((all) => [...all.filter((one) => one !== line), ...(now ? [line] : [])]),
+        }}
+      />
+      <Subject
+        subject={newSubject ? draft.subject : email.subject}
+        marked={marked}
+        onChange={newSubject ? (subject) => setDraft((prev) => ({ ...prev, subject })) : undefined}
       />
       {email.replying_to ? (
         <ReplyingTo
@@ -293,12 +418,7 @@ export function EmailInPlace({
         />
       ) : (
         <div className="group relative">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 right-2 text-faint text-ink-3 opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100"
-          >
-            Click to edit
-          </span>
+          <EditCue />
           <InPlacePreview
             label="Body"
             changed={marked.includes("Body")}
@@ -309,7 +429,7 @@ export function EmailInPlace({
         </div>
       )}
       {hasSignOff && (
-        <div className="flex flex-col gap-2 pl-3.5">
+        <div className="flex flex-col gap-2">
           <SignedOff
             signature={email.signature ?? ""}
             signatureRemoved={removeSignature}
@@ -320,7 +440,7 @@ export function EmailInPlace({
       )}
       {email.forwarding && <Forwarding forwarding={email.forwarding} />}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
-      <p data-draft-voice="" className="m-0 text-faint text-ink-3 select-none">
+      <p data-draft-voice="" className="sr-only">
         Drafted in your voice
       </p>
     </div>

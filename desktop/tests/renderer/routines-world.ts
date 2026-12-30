@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import type { Routine, RoutineSuggestion, RoutineTemplate } from "../../src/renderer/api/routines";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
-import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { openMainWindow, railTo, signIn, reachBox } from "./open-main-window";
 
 export const NOW = new Date(2026, 9, 9, 9, 30);
 
@@ -131,7 +131,7 @@ export const COLD = routine({
 });
 export const BUILT_INS = [
   routine({
-    id: "brief",
+    id: "brief:morning",
     name: "Morning brief",
     display: { icon: "cal" },
     builtIn: true,
@@ -206,10 +206,7 @@ export const sayRoutine = () => screen.getByRole("button", { name: "Make the rou
 export const openNewRoutine = async (user: {
   type: (element: Element, text: string) => Promise<void>;
 }) => {
-  await user.type(
-    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
-    "{Enter}",
-  );
+  await user.type(await reachBox("Tell Atlas what to do, and when"), "{Enter}");
 };
 export const suggestionOf = (name: string): HTMLElement =>
-  within(screen.getByRole("region", { name: "Suggested for you" })).getByRole("article", { name });
+  within(screen.getByRole("region", { name: "Suggested" })).getByRole("article", { name });

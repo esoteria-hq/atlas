@@ -2,6 +2,7 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { isRecord, readJson } from "../../../shared/narrow";
 import type { MemoryFiles, MemoryLineItem, ShownLine } from "../../api/memory";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -121,6 +122,7 @@ export function BusinessSection({
   changes: FileChanges;
   onAsk: (question: string) => boolean;
 }) {
+  const zone = useRepZone();
   const [fix, setFix] = useCorrection();
   const [adding, setAdding] = useKeptWords("business-add");
   const fixing = fix && business.lines.find((line) => line.text === fix.line);
@@ -135,7 +137,7 @@ export function BusinessSection({
   };
   return (
     <>
-      <SectionHead title="Facts">{rewriteWords(business, now) || undefined}</SectionHead>
+      <SectionHead title="Facts">{rewriteWords(business, now, zone) || undefined}</SectionHead>
       {orphan && fix && (
         <p role="status" className={EMPTY}>
           The line you were correcting changed since you opened it. Press Correct on the line that's
@@ -197,7 +199,7 @@ export function BusinessSection({
               className="m-0 flex flex-wrap items-center gap-2.5 text-meta"
             >
               <s className="text-ink-2">{dropped.shown}</s>
-              <span className="text-faint text-ink-3">{droppedWhy(dropped, now)}</span>
+              <span className="text-faint text-ink-3">{droppedWhy(dropped, now, zone)}</span>
               {dropped.undo && <BringBack line={dropped} undo={dropped.undo} changes={changes} />}
               {dropped.why === "archived" && <ForgetLine line={dropped} />}
             </div>
@@ -245,7 +247,8 @@ function BusinessLine({
   onCorrect: () => void;
 }) {
   const offline = useOffline();
-  const cite = citeOf(line.source, line.at, now);
+  const zone = useRepZone();
+  const cite = citeOf(line.source, line.at, now, zone);
   return (
     <li className={LINE}>
       <span className="col-start-1">{line.shown}</span>
@@ -467,6 +470,7 @@ export function VoiceSection({
   onAsk: (question: string) => boolean;
 }) {
   const offline = useOffline();
+  const zone = useRepZone();
   const [fixing, setFixing] = useState<{ line: string; text: string } | null>(null);
   const [adding, setAdding] = useKeptWords("voice-add");
   const refreshing = changes.busy === busyKey.refreshVoice();
@@ -500,7 +504,7 @@ export function VoiceSection({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <SectionHead title="Your voice">
           {voice.readFrom
-            ? `Read from ${voice.readFrom.toLocaleString("en-US")} emails you sent${voice.readOn ? `, ${dateWords(voice.readOn, now)}` : ""}`
+            ? `Read from ${voice.readFrom.toLocaleString("en-US")} emails you sent${voice.readOn ? `, ${dateWords(voice.readOn, now, zone)}` : ""}`
             : undefined}
         </SectionHead>
         <Button
@@ -540,7 +544,7 @@ export function VoiceSection({
       {voice.learned.length > 0 && (
         <Aside label="Learned from your edits">
           <ol className={LINES}>
-            {voice.learned.map((l) => row(l.line, l.at ? dateWords(l.at, now) : undefined))}
+            {voice.learned.map((l) => row(l.line, l.at ? dateWords(l.at, now, zone) : undefined))}
           </ol>
         </Aside>
       )}

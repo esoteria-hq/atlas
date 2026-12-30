@@ -119,7 +119,7 @@ it("keeps what is typed to make apart from what is typed to change an opened pic
   const change = await screen.findByRole("textbox", { name: "Say what to change" });
   expect(change).toHaveValue("");
   await user.type(change, "warmer");
-  await user.click(screen.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: "Back" }));
   await waitFor(() => expect(makeBox()).toHaveValue("a poster for the fair"));
 });
 /** Asks for a poster with `pick` chosen under Made by, and gives what Atlas is told. */

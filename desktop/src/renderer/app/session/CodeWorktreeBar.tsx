@@ -1,6 +1,5 @@
 // The whisper-quiet 44px top bar for an Atlas Code thread: thread title on the left, window drag
 // and health notice in the middle, and one quiet workspace diff-stat toggle on the right.
-import type { ReactNode } from "react";
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { use } from "react";
@@ -35,10 +34,7 @@ export function CodeWorktreeBar({
   lastTab,
   browserLive = false,
   onToggleTab,
-  end,
 }: {
-  /** What the bar ends with: the page's orb. */
-  end?: ReactNode;
   sessionId: string;
   title: string;
   teammateId?: string | null | undefined;
@@ -128,7 +124,6 @@ export function CodeWorktreeBar({
         )}
         {browserLive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
       </button>
-      {end}
     </header>
   );
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, EmailDraft, EmailReplyingTo } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
-import { openMainWindow, pickMore } from "./open-main-window";
+import { openMainWindow, pickMore, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox, openSettled } from "./open-session";
 
 const REPLYING: EmailReplyingTo = {
@@ -54,6 +54,7 @@ const pane = () => screen.getByRole("complementary", { name: "Preview" });
 
 async function proposed(engine: FakeEngine, proposing: ApprovalCard = REPLY) {
   const opened = await openMainWindow({ engine });
+  reachAtlas();
   await opened.user.type(messageBox(), "Answer Priya{Enter}");
   const run: FakeRun = await engine.nextRun();
   await engineDoes(() => {
@@ -371,21 +372,20 @@ describe("an email card", () => {
     expect(within(card()).getByRole("textbox", { name: "Body" })).toBeInTheDocument();
   });
 
-  it("shows read-only headers with no boxes or Add Cc, and edits only the body in place", async () => {
+  it("changes a new email's people, its subject and its body where they stand", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
       body: {
         kind: "email.send",
-        email: { ...DRAFT, thread_id: null, signature: "Rowan Holland" },
+        email: { ...DRAFT, thread_id: null, replying_to: null, signature: "Rowan Holland" },
       },
     });
 
     expect(card()).toHaveTextContent("To priya@acme.com");
-    expect(card()).toHaveTextContent("Subject Re: Pilot");
-    expect(within(card()).queryByRole("combobox", { name: "To" })).toBeNull();
-    expect(within(card()).queryByRole("combobox", { name: "Cc" })).toBeNull();
-    expect(within(card()).queryByRole("button", { name: "Add Cc" })).toBeNull();
-    expect(within(card()).queryByRole("textbox", { name: "Subject" })).toBeNull();
+    expect(within(card()).getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Pilot");
+    expect(within(card()).getByRole("combobox", { name: "Add to To" })).toBeEnabled();
+    expect(within(card()).queryByRole("combobox", { name: "Add to Cc" })).toBeNull();
+    expect(within(card()).getByRole("button", { name: "Add Cc" })).toBeEnabled();
     expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveTextContent(
       "Sign the order form",
     );
@@ -457,21 +457,77 @@ describe("an email card", () => {
   });
 });
 
-describe("an email card's read-only headers", () => {
-  it("hides Cc and Bcc completely when empty and shows no Add Cc button", async () => {
+describe("who an email card goes to", () => {
+  it("takes a person off at their face, adds others by address, and Send sends the new list", async () => {
+    const engine = new FakeEngine();
+    const { user } = await proposed(engine);
+
+    await user.click(within(card()).getByRole("button", { name: "Take priya@acme.com off To" }));
+    expect(within(card()).getByRole("button", { name: "Send" })).toBeDisabled();
+    const to = within(card()).getByRole("combobox", { name: "Add to To" });
+    await user.type(to, "raj@acme.com");
+    // Words that are nobody yet hold the send, so none is left behind.
+    expect(within(card()).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.keyboard("{Enter}");
+    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
+    expect(within(card()).getByRole("combobox", { name: "Add to Cc" })).toHaveFocus();
+    await user.keyboard("sam@acme.com,");
+    expect(card()).toHaveTextContent("Cc sam@acme.com");
+    await user.click(within(card()).getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(engine.decisions).toEqual([
+        expect.objectContaining({
+          decision: "approve",
+          edits: { to: ["raj@acme.com"], cc: ["sam@acme.com"] },
+        }),
+      ]),
+    );
+  });
+
+  it("won't take a name that is nobody's address", async () => {
+    const { user } = await proposed(new FakeEngine());
+    const to = within(card()).getByRole("combobox", { name: "Add to To" });
+    await user.type(to, "nobody at all{Enter}");
+    expect(to).toHaveValue("nobody at all");
+    expect(within(card()).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(to).toHaveValue("");
+    expect(within(card()).getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("writes a new email's subject where it stands, and never sends it empty", async () => {
+    const engine = new FakeEngine();
+    const { user } = await proposed(engine, {
+      ...REPLY,
+      body: { kind: "email.send", email: { ...DRAFT, thread_id: null, replying_to: null } },
+    });
+    const subject = within(card()).getByRole("textbox", { name: "Subject" });
+    await user.clear(subject);
+    expect(within(card()).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.type(subject, "Order form{Enter} for Acme");
+    expect(subject).toHaveValue("Order form for Acme");
+    await user.click(within(card()).getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(engine.decisions).toEqual([
+        expect.objectContaining({ edits: { subject: "Order form for Acme" } }),
+      ]),
+    );
+  });
+
+  it("keeps Cc and Bcc at the end of To until there is someone in them", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
       body: { kind: "email.send", email: { ...DRAFT, cc: [], bcc: [], thread_id: null } },
     });
 
     expect(card()).toHaveTextContent("To priya@acme.com");
-    expect(card()).toHaveTextContent("Subject Re: Pilot");
-    expect(card()).not.toHaveTextContent(/\bCc\b|\bBcc\b|Add Cc/);
-    expect(within(card()).queryByRole("button", { name: "Add Cc" })).toBeNull();
-    expect(within(card()).queryByRole("combobox")).toBeNull();
+    expect(card().querySelector('[data-field="Cc"], [data-field="Bcc"]')).toBeNull();
+    for (const name of ["Add Cc", "Add Bcc"])
+      expect(within(card()).getByRole("button", { name })).toBeEnabled();
   });
 
-  it("shows Cc and Bcc as read-only lines when present in the draft", async () => {
+  it("shows Cc and Bcc on lines of their own when the draft has them", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
       body: {
@@ -487,8 +543,7 @@ describe("an email card's read-only headers", () => {
 
     expect(card()).toHaveTextContent("Cc sam@acme.com");
     expect(card()).toHaveTextContent("Bcc crm@acme.com");
-    expect(within(card()).queryByRole("combobox")).toBeNull();
-    expect(within(card()).queryByRole("textbox", { name: "Subject" })).toBeNull();
+    expect(within(card()).queryByRole("button", { name: /^Add (Cc|Bcc)$/ })).toBeNull();
   });
 
   it("shows a quiet Forwarding block with preview and skipped attachment note", async () => {

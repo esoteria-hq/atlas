@@ -1,0 +1,504 @@
+/* Needs you's tray: tiles in rows, and the open card at reading width over all of them. ASCII only:
+   Tailwind v4 drops rules after a non-ASCII one. */
+/* Its lane has the page's gutter itself. */
+.walk-page > section.needs-empty {
+  margin-inline: 0;
+}
+.walk-lane:has(.need-cell) {
+  isolation: isolate;
+}
+/* A row stops growing at 288px: a taller window has room for one more. */
+.need-rows {
+  grid-auto-flow: column dense;
+  grid-template-rows: repeat(var(--rows, 2), minmax(0, 288px));
+  align-content: start;
+  gap: 12px;
+}
+@container walk (min-height: 740px) {
+  .need-rows {
+    --rows: 3;
+  }
+}
+.need-cell {
+  position: relative;
+  z-index: 1;
+  grid-row: var(--row, auto);
+  width: 236px;
+  min-width: 0;
+  min-height: 0;
+  contain: layout style;
+  list-style: none;
+}
+/* Three tiles wide. As tall as its words, a row at least; on one row, tiles go on under it. */
+.need-cell[data-open] {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  grid-row: var(--row, 1) / span var(--span, 1);
+  grid-column: span 3;
+  width: var(--need-wide);
+  height: 100%;
+}
+/* It is laid first in its group, at the top left, wherever in the queue it is. */
+.need-cell[data-leads] {
+  order: -1;
+}
+/* It needs part of one row more: it reaches into it, and the tiles there are that much shorter. */
+.need-cell[data-open][data-spills] {
+  align-self: start;
+  height: var(--tall);
+}
+.need-cell[data-open][data-spills][data-reaches="up"] {
+  align-self: end;
+}
+.need-cell[data-short] {
+  align-self: end;
+  height: var(--short);
+}
+.need-cell[data-short^="up"] {
+  align-self: start;
+}
+/* Lying down: its plate beside its words, two lines and what stands under them. */
+.need-cell[data-short~="lies"] > .need-tile {
+  display: grid;
+  grid-template: 1fr auto auto 1fr / 40px minmax(0, 1fr);
+  column-gap: 12px;
+  padding-block: 10px;
+}
+.need-cell[data-short~="lies"] > .need-tile > :first-child,
+.need-cell[data-short~="lies"] > .need-tile > .flex-none:not(.need-title, .need-line) {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.need-cell[data-short~="lies"] .need-title {
+  grid-row: 2;
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 19px;
+  -webkit-line-clamp: 2;
+}
+.need-cell[data-short~="lies"] .need-line {
+  grid-row: 3;
+  grid-column: 2;
+  height: 20px;
+  margin-top: 2px;
+}
+.need-cell[data-short~="slim"] .need-title {
+  -webkit-line-clamp: 1;
+}
+.need-cell[data-short~="lies"] > .need-keys {
+  top: 6px;
+}
+.need-cell[data-open][data-measured] {
+  position: absolute;
+  height: auto;
+}
+.need-rows,
+.need-opened {
+  --need-wide: min(732px, calc(100cqw - 2 * var(--walk-gutter)));
+}
+@container walk (max-width: 827px) {
+  .need-cell[data-open] {
+    grid-column: span 1;
+  }
+}
+
+/* A tile: what it is at the top, what it says at the foot. */
+.need-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 16px;
+  text-align: left;
+}
+/* A day's leaf at a plate's size. */
+.need-day {
+  display: block;
+  zoom: 1.25;
+}
+.need-title {
+  position: relative;
+  display: -webkit-box;
+  flex: none;
+  margin-top: auto;
+  padding-top: 10px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--color-ink);
+}
+.need-line {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 24px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-3);
+}
+/* Put off: flat on the page, out of the way of what waits. */
+.need-aside {
+  background: var(--color-paper);
+}
+.need-aside .need-title {
+  color: var(--color-ink-2);
+  -webkit-line-clamp: 2;
+}
+/* One thing at the foot: its money or who it reaches, else its line. */
+.need-line:has([data-row-money], [data-face-stack]) > [data-about=""] {
+  display: none;
+}
+.need-keys {
+  position: absolute;
+  top: 18px;
+  right: 10px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease-out;
+}
+@media (hover: hover) {
+  .need-cell[data-hand] > .need-keys:not(:empty) {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(-2px);
+  }
+  .need-cell:hover > .need-tile {
+    box-shadow: var(--shadow-raise);
+    transform: translateY(-2px);
+  }
+}
+
+/* The open card: as tall as its words up to its rows, its keys always at its foot and the rest
+   scrolling under them. */
+.need-open {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.need-cell:not([data-measured]) > .need-open {
+  flex-grow: 1;
+}
+.need-open:has(> div ~ div) {
+  overflow: hidden auto;
+  border-radius: 16px;
+}
+.need-open > div,
+.need-open > [data-question-card] > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+.need-open:has(> div ~ div) > div {
+  flex: none;
+}
+.need-open .card-frame:not(.card-frame .card-frame) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: auto contain;
+  scrollbar-width: none;
+  padding-top: 16px;
+  cursor: default;
+  box-shadow: var(--shadow-raise);
+}
+/* It scrolls; nothing on it is squeezed. */
+.need-open .card-frame:not(.card-frame .card-frame) > *,
+.need-open div.min-h-9.mt-1:not(.card-frame .card-frame *) {
+  flex-shrink: 0;
+}
+/* Whatever stands last is the card's foot. */
+.need-open .card-frame:not(.card-frame .card-frame) > :last-child {
+  margin-top: auto;
+}
+.need-open [data-card-pile] {
+  display: none;
+}
+.need-open .card-frame:not(.card-frame .card-frame) > div:only-child {
+  flex: 1 0 auto;
+}
+/* The foot keeps the card's last edge itself, so it can stand on the very edge as words pass. */
+.need-open .card-frame:not(.card-frame .card-frame):has(div.min-h-9.mt-1) {
+  padding-bottom: 0;
+}
+.need-open .card-frame:not(.card-frame .card-frame) div:has(> div.min-h-9.mt-1) {
+  display: contents;
+}
+.need-open div.min-h-9.mt-1:not(.card-frame .card-frame *) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding-block: 10px 14px;
+  background: var(--need-paper, var(--color-paper-2));
+}
+.need-open div.min-h-9.mt-1:not(.card-frame .card-frame *)::before {
+  position: absolute;
+  inset: -10px 0 100%;
+  background: linear-gradient(to top, var(--need-paper, var(--color-paper-2)), transparent);
+  content: "";
+  pointer-events: none;
+}
+:root[data-theme="dark"] :is(.need-open, .need-picture) {
+  --need-paper: var(--surface-elevated);
+}
+
+/* A press on Send turns the foot into its wait, with Undo where Send was; nothing above it moves. */
+.need-open .card-frame:not(.card-frame .card-frame) > [role="status"].gap-3 {
+  order: 9;
+  justify-content: flex-end;
+  min-height: 46px;
+  margin-top: auto;
+  padding: 10px 0 0;
+  background: none;
+  box-shadow: none;
+}
+.need-open .card-frame:has(> [role="status"].gap-3) > .text-meta:has(> button[aria-expanded]) {
+  display: none;
+}
+/* In a short window a question's answers are a line each, so all of them are in sight. */
+@container walk (max-height: 400px) {
+  .need-open .answers-row .answer-in {
+    grid-template: auto / auto 1fr;
+    gap: 0 10px;
+    min-height: 38px;
+    padding: 5px 12px 5px 10px;
+  }
+  .need-open .card-frame:not(.card-frame .card-frame) {
+    gap: 6px;
+    padding-top: 12px;
+  }
+  .need-open .answer-said {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+  }
+  .need-open .answer-tip {
+    display: none;
+  }
+  .need-open div.min-h-9.mt-1:not(.card-frame .card-frame *) {
+    padding-block: 6px 8px;
+  }
+}
+/* What ends a thing never stands where the main key does. */
+.need-open [data-question-card] .btn-decline {
+  order: -1;
+}
+
+/* A send flicked away waits in the place it left, with its Undo. */
+.need-waits {
+  user-select: none;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-paper-3) 55%, transparent);
+}
+.need-waits > [role="status"] {
+  flex-direction: column;
+  gap: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--color-ink-2);
+}
+
+/* While a thing grows or shrinks, its paper goes ahead of its words. */
+.need-sheet {
+  position: absolute;
+  z-index: 0;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-raise);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .need-sheet {
+  background: var(--surface-elevated);
+}
+/* What it said, going out on the paper under what it says now. */
+.need-was {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.need-was,
+.need-was .card-frame,
+.need-cell[data-sizing] > :is(.need-tile, .need-open),
+.need-cell[data-sizing] > .need-open .card-frame {
+  background: none;
+  box-shadow: none !important;
+}
+.need-cell[data-sizing] > .need-keys {
+  display: none;
+}
+.need-cell[data-sizing="up"] {
+  z-index: 3;
+}
+.need-cell[data-sizing="down"] {
+  z-index: 0;
+}
+
+/* In the hand: the picture goes with the pointer, and the place it left says what letting go
+   does. */
+.need-cell[data-away] {
+  visibility: hidden;
+}
+.need-picture {
+  position: fixed;
+  z-index: 5;
+  cursor: grabbing;
+  pointer-events: none;
+}
+.need-copy.need-cell {
+  width: 100%;
+  height: 100%;
+}
+.need-picture .need-tile,
+.need-picture .card-frame {
+  box-shadow: var(--shadow-ask);
+}
+.need-slot {
+  position: absolute;
+  inset: 0;
+  visibility: visible;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-paper-3) 55%, transparent);
+  opacity: calc(0.35 + var(--far, 0) * 0.65);
+}
+.need-slot > b {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  color: var(--color-ink-3);
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    color 0.1s ease-out,
+    transform 0.16s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.need-slot > b[data-way="yes"] {
+  bottom: 26px;
+}
+.need-slot > b[data-way="no"] {
+  top: 26px;
+}
+.need-slot[data-toward="yes"] > b[data-way="yes"],
+.need-slot[data-toward="no"] > b[data-way="no"] {
+  opacity: 1;
+}
+.need-slot[data-armed] > b {
+  color: var(--color-ink);
+  transform: scale(1.06);
+}
+:root[data-tray-held],
+:root[data-tray-held] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* The rule as the queue's map: the open thing's mark stands tall, the one under the pointer rises
+   as the rule's own do. */
+.walk:has(.need-cell) [data-walk-rule] > i:not([data-seen]) {
+  opacity: 0.5;
+}
+[data-walk-rule] > i[data-over][data-mark] {
+  opacity: 1;
+  transform: scaleY(1.9);
+}
+[data-walk-rule] > i[data-open][data-mark] {
+  width: 3px;
+  background: var(--amber);
+  opacity: 1;
+  transform: scaleY(calc(1 + max(var(--up, 0), 0.5) * 0.9));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .need-cell:hover > .need-tile,
+  .need-cell:hover > .need-keys {
+    transform: none;
+  }
+  .need-slot > b {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .need-slot {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Work a notice opened, before the queue. */
+.need-opened {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--need-wide);
+  max-height: 600px;
+  padding-top: 44px;
+}
+
+/* What is finished: small, as many rows as there is height for. */
+.done-rows {
+  grid-template-rows: repeat(var(--done, 1), 112px);
+  align-content: start;
+  gap: 12px;
+}
+@container walk (min-height: 312px) {
+  .done-rows {
+    --done: 2;
+  }
+}
+@container walk (min-height: 452px) {
+  .done-rows {
+    --done: 3;
+  }
+}
+@container walk (min-height: 576px) {
+  .done-rows {
+    --done: 4;
+  }
+}
+@container walk (min-height: 700px) {
+  .done-rows {
+    --done: 5;
+  }
+}
+.done-tile {
+  padding: 12px 14px;
+}
+.done-tile .need-title {
+  -webkit-line-clamp: 2;
+}
+
+/* Beside Atlas, before their own word. */
+.need-say {
+  flex: none;
+  order: -1;
+  margin-right: 8px;
+}

@@ -1,5 +1,6 @@
 // Settings › Models › Video: cloud (native + composite frames/speech) and local model server
 // configuration for video understanding.
+import { ServiceMark } from "./ServiceMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { LocalVideoServerView, VideoModelView, VideoView } from "../../../contract/generated";
@@ -15,7 +16,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
-import { BOX, Group, NotReady, StatusDot } from "./settings-parts";
+import { BOX, LIT, Group, NotReady, StatusDot } from "./settings-parts";
 import { FIELD_GROUP } from "../../components/ui/field";
 
 export function VideoPane() {
@@ -38,10 +39,10 @@ export function VideoPane() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <div className={`${LIT} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active video model</span>
-          <span className="truncate text-body font-medium text-ink">{activeLabel}</span>
+          <span className="text-meta text-ink-3">Active video model</span>
+          <span className="truncate text-title font-medium text-ink">{activeLabel}</span>
         </div>
         <StatusDot tone={activeCloud || activeLocal ? "ok" : "muted"}>
           {activeCloud || activeLocal ? "Connected" : "Inactive"}
@@ -108,17 +109,16 @@ function VideoProviderRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={model.provider.name} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             {model.provider.name}
             <Chip tone={model.mode === "native" ? "ok" : "plain"}>{modeLabel}</Chip>
             {active && <Chip tone="ok">Active</Chip>}
           </span>
-          <span className="truncate text-faint text-ink-3">
-            {connected ? currentModel : "Select model & API key"}
-          </span>
+          {connected && <span className="truncate text-faint text-ink-3">{currentModel}</span>}
         </span>
         <span className="flex flex-none items-center gap-2.5">
           <StatusDot tone={connected ? "ok" : "muted"}>
@@ -353,9 +353,10 @@ function LocalVideoServerRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <Icon name="computer" className="flex-none text-ink-2" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             Local server
             {active && <Chip tone="ok">Active</Chip>}

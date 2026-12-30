@@ -370,7 +370,7 @@ export function ImageMarkupStage({
         <div
           role="toolbar"
           aria-label="Markup tools"
-          className="flex flex-wrap items-center justify-center gap-2 rounded-full bg-paper-2 px-2.5 py-1.5 shadow-(--shadow-raise)"
+          className="flex flex-wrap items-center justify-center gap-2 rounded-[10px] bg-paper-2 px-2.5 py-1.5 shadow-(--shadow-raise)"
         >
           <div role="radiogroup" aria-label="Markup tool" className="flex items-center gap-1">
             {TOOLS.map((option) => (
@@ -381,7 +381,7 @@ export function ImageMarkupStage({
                 aria-checked={tool === option.id}
                 onClick={() => setTool(option.id)}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-meta font-medium transition-colors",
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-3 py-1 text-meta font-medium transition-colors",
                   tool === option.id ? "bg-ink text-paper" : "text-ink-2 hover:text-ink",
                 )}
               >

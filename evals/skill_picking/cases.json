@@ -40,7 +40,7 @@
     {"id": "marketing-reply-handling", "group": "marketing", "expected": ["reply-handling", "draft-the-reply"], "request": "Dana replied to our sequence saying 'not now, maybe Q2'. What should we do with that?"},
     {"id": "marketing-partnerships", "group": "marketing", "expected": ["partnerships-and-referrals"], "request": "I want to start a referral program with our existing customers. How should we set it up?"},
     {"id": "marketing-prospecting", "group": "marketing", "expected": ["prospecting", "build-the-account-list"], "request": "Find me 30 fintech companies in New York with 50 to 200 employees that are hiring SDRs."},
-    {"id": "atlas-writing-routines", "group": "atlas", "expected": ["writing-routines"], "request": "Every Monday at 8am, send me a summary of the deals that moved last week."},
+    {"id": "atlas-writing-routines", "group": "atlas", "expected": ["writing-routines"], "request": "Every Monday at 8 am, send me a summary of the deals that moved last week."},
     {"id": "atlas-meeting-write-up", "group": "atlas", "expected": ["meeting-write-up"], "request": "Write up my call with Acme from this morning and draft the follow-up email."},
     {"id": "atlas-pptx", "group": "atlas", "expected": ["pptx", "ebr-deck"], "request": "Make me a 10-slide deck for the Acme QBR."},
     {"id": "managed-scheduling", "group": "managed", "expected": ["scheduling"], "request": "Find a time next week for a 30-minute call with Priya and Tom."},

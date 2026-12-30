@@ -74,16 +74,15 @@ it("C.4: Settings' arrows move the pane with them; ArrowRight goes into the pane
   await screen.findByRole("region", { name: "Account" });
   rest();
   await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toHaveAccessibleName(/^Account/);
+  expect(document.activeElement).toHaveAccessibleName(/^You/);
   await user.keyboard("{ArrowDown}");
   const second = document.activeElement;
   const name = second?.textContent?.trim() ?? "";
-  await waitFor(() => expect(screen.getByRole("region", { name })).toBeInTheDocument());
+  const pane = () => screen.getByRole("heading", { level: 2, name }).parentElement;
+  await waitFor(() => expect(pane()).toBeInTheDocument());
   expect(document.activeElement).toBe(second);
   await user.keyboard("{ArrowRight}");
-  await waitFor(() =>
-    expect(screen.getByRole("region", { name }).contains(document.activeElement)).toBe(true),
-  );
+  await waitFor(() => expect(pane()?.contains(document.activeElement)).toBe(true));
 });
 
 it("C.4: Escape up Settings' crumb puts the keyboard on the section that shows", async () => {
@@ -94,10 +93,10 @@ it("C.4: Escape up Settings' crumb puts the keyboard on the section that shows",
   await user.keyboard("{ArrowDown}{ArrowDown}");
   const second = document.activeElement;
   const name = second?.textContent?.trim() ?? "";
-  await screen.findByRole("region", { name });
+  await screen.findByRole("heading", { level: 2, name });
   await user.keyboard("{Escape}");
   await screen.findByRole("region", { name: "Account" });
-  await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/^Account/));
+  await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/^You/));
 });
 
 it("C.6: back up the crumb from a person, focus is on the row that was left", async () => {
@@ -131,8 +130,9 @@ it("C.2: What Atlas knows with nothing in it takes ArrowDown on its field", asyn
     return found;
   });
   await user.click(door);
-  const field = await screen.findByRole("textbox", { name: "Tell Atlas something to remember" });
+  await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
+  await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
   rest();
   await user.keyboard("{ArrowDown}");
-  expect(field).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Tell Atlas something to remember" })).toHaveFocus();
 });

@@ -93,6 +93,13 @@
       "what": "The first lit card's Compose keycaps have pulsed once on this computer: \"1\"."
     },
     {
+      "key": "atlas.taught.switch-sweep",
+      "in": "localStorage",
+      "owner": "src/renderer/store/taught.ts",
+      "signOut": "keep",
+      "what": "Skills has told the user a switch can be drawn over others, once on this computer: \"1\"."
+    },
+    {
       "key": "atlas.taught.working-again",
       "in": "localStorage",
       "owner": "src/renderer/store/taught.ts",
@@ -216,11 +223,25 @@
       "what": "The website's window.atlas: this browser's id for task alerts."
     },
     {
+      "key": "atlas.me",
+      "in": "localStorage",
+      "owner": "src/renderer/store/me.ts",
+      "signOut": "forget",
+      "what": "The user's name and address as Atlas last said them, shown until it answers: JSON."
+    },
+    {
       "key": "atlas.appearance.theme",
       "in": "localStorage",
       "owner": "src/renderer/store/theme.ts",
       "signOut": "keep",
       "what": "Appearance theme choice: system, light, dark, or obsidian."
+    },
+    {
+      "key": "atlas.appearance.dark",
+      "in": "localStorage",
+      "owner": "src/renderer/store/theme.ts",
+      "signOut": "keep",
+      "what": "Which dark theme Home's key goes to: obsidian, or absent for dark."
     },
     {
       "key": "desktop-state.json",

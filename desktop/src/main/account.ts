@@ -43,17 +43,17 @@ export async function readAccount(server: Connection | null): Promise<AccountVie
   return contractAnswer(response, isAccountView);
 }
 
+/** The Account's Plan, null and rejecting as `readAccount` is, so a window whose read failed keeps
+ * the Plan it last read rather than taking it for no Plan. */
 export async function readPlan(server: Connection | null): Promise<PlanView | null> {
   if (!server || server.selfHosted) return null;
-  try {
-    const response = await mainFetch(`${server.serverUrl}/account/plan`, {
-      headers: clientHeaders(server.token),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    return response.ok ? await contractAnswer(response, isPlanView) : null;
-  } catch {
-    return null;
-  }
+  const response = await mainFetch(`${server.serverUrl}/account/plan`, {
+    headers: clientHeaders(server.token),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`The Plan read failed with ${response.status}.`);
+  return contractAnswer(response, isPlanView);
 }
 
 /** The Account's invite link, its places left and its guests; null with no gateway set up or a

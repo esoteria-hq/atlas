@@ -83,12 +83,12 @@ const INVITE: CalendarChange = {
 } as CalendarChange;
 
 describe("an invite", () => {
-  it("keeps When, Guests and the note's one line in sight; the call and an unchanged place fold", () => {
+  it("keeps When, Guests, the whole note and the call in sight; an unchanged place folds", () => {
     draw(<CalendarShown change={INVITE} />);
     expect(inSight("When")).toBe(true);
     expect(inSight("Guests")).toBe(true);
     expect(inSight("Notes")).toBe(true);
-    expect(folded("Call")).toBe(true);
+    expect(inSight("Call")).toBe(true);
     expect(folded("Where")).toBe(true);
     expect(screen.getAllByText("Walk through the expansion terms.")).toHaveLength(1);
   });
@@ -108,7 +108,7 @@ describe("an invite", () => {
         }}
       />,
     );
-    expect(inSight("Renamed to")).toBe(true);
+    expect(inSight("Title")).toBe(true);
   });
 
   it("shows a moved place in sight, with the old one", () => {

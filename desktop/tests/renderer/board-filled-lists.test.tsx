@@ -67,7 +67,7 @@ describe("a list Atlas fills, in the window", () => {
     return engine;
   }
 
-  it("opens from Sales' Lists as its sheet, and its × gives the page back", async () => {
+  it("opens from Sales' Lists as its sheet, and Back gives the page back", async () => {
     const { user } = await openMainWindow({ engine: engineWith("answers") });
     await railTo(user, "Sales");
     const page = within(await screen.findByRole("region", { name: "Sales" }));
@@ -77,7 +77,7 @@ describe("a list Atlas fills, in the window", () => {
       "Filling in",
     );
     expect(screen.queryByRole("region", { name: "Sales" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "RevOps heads, 3 rows" })).toHaveFocus(),
     );

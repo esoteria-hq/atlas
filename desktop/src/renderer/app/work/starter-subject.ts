@@ -1,7 +1,7 @@
 // A start's true subject: what a start is about in the user's own work today, from this table only.
 import type { RolodexPageEntry } from "../../../contract/generated";
 import type { CalendarMeeting } from "../../api/meetings";
-import { clockOf } from "../../lib/time";
+import { clockIn } from "../../lib/time";
 import { meetingName, startOf } from "../calendar";
 import { firstNameOf, nameOf } from "../rolodex";
 import { meetingsToday } from "./board/meetings";
@@ -23,6 +23,7 @@ export interface SubjectReads {
   /** The day's meetings; null with the calendar off. */
   meetings: readonly CalendarMeeting[] | null;
   now: number;
+  zone?: string | undefined;
 }
 
 /** `starterId`'s subject today, or null when it has none in the table or none is true now. */
@@ -38,15 +39,18 @@ export function subjectOf(starterId: string, reads: SubjectReads): Subject | nul
   }
   if (kind === "time") {
     if (!reads.meetings) return null;
-    const next = meetingsToday(reads.meetings, reads.now).find(
-      (m) => !m.flags?.internal && m.attendees.length > 0 && startOf(m) >= reads.now,
+    const next = meetingsToday(reads.meetings, reads.now, reads.zone).find(
+      (m) => !m.flags?.internal && m.attendees.length > 0 && startOf(m, reads.zone) >= reads.now,
     );
-    return next ? { kind, time: clockOf(startOf(next)), title: meetingName(next) } : null;
+    return next
+      ? { kind, time: clockIn(startOf(next, reads.zone), reads.zone), title: meetingName(next) }
+      : null;
   }
   return null;
 }
 
-/** Lines naming `subject` on its tile, longest first: whole names, then first names when unique. */
+/** Lines naming `subject` on its tile, longest first: whole names, first names when unique, then
+ * none, for beside their faces. */
 export function subjectLines(subject: Subject): string[] {
   if (subject.kind === "time") return [forMeeting(subject.title)];
   const whole = subject.names.map((name) =>
@@ -55,5 +59,6 @@ export function subjectLines(subject: Subject): string[] {
   const firsts = subject.names.map(firstNameOf);
   const lines = [waitOnYou(whole)];
   if (new Set(firsts).size === firsts.length) lines.push(waitOnYou(firsts));
-  return [...new Set(lines)];
+  // Their faces stand before it, so the shortest needs no names.
+  return [...new Set([...lines, whole.length === 1 ? "waits on you" : "wait on you"])];
 }

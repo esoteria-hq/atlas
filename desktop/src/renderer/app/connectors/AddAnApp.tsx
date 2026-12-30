@@ -1,293 +1,174 @@
-// Add an app: everything the user can connect now, under one search and a row of section keys.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx's Add more tab.
-import { useId } from "react";
+// Add an app: everything the user can connect now, each kind of app a group of its own on
+// Connectors' lane (ConnectorsBody.tsx), its apps in columns.
 import type { McpPresetView } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
-import { Icon } from "../../components/icon";
-import { Empty, Tabs, SectionLabel } from "../../components/page";
-import { useRovingList } from "../../components/use-roving-list";
-import { Button } from "../../components/ui/button";
-import { SearchField } from "../../components/ui/search-field";
-import { AppTile, CATALOG_GRID, ConnectorMark, MatchLine, OFFLINE } from "./connector-parts";
-import { canConnect, NOT_SWITCHED_ON, toAdd, worksOffline } from "./connector-words";
+import type { Light } from "../../lib/lights";
+import { WalkGroup } from "../../components/walk";
+import { AppTile, ConnectorMark, OFFLINE, type Place } from "./connector-parts";
+import { canConnect, NOT_SWITCHED_ON, worksOffline } from "./connector-words";
 import {
   CATEGORIES,
-  type Category,
   categoryForShelf,
+  categoryName,
   connectorCategory,
   matchesPreset,
+  namesCategory,
   presetCategory,
 } from "./connector-categories";
+import { categoryLight } from "./category-light";
 import { HostedMcpTile } from "./HostedMcpCatalog";
 
-export type SectionPick = Category | "all";
-
-/** The section a link names (a category, or an engine shelf such as "crm"), else All. */
-export const sectionOf = (named: string | null | undefined): SectionPick =>
-  named && named !== "all" ? categoryForShelf(named) : "all";
-
-export function useCategories(list: readonly Connector[], presets: readonly McpPresetView[]) {
-  const counts: Record<string, number> = Object.fromEntries(
-    CATEGORIES.map((s) => [
-      s.id,
-      list.filter((c) => canConnect(c) && connectorCategory(c) === s.id).length +
-        presets.filter((p) => p.offered && presetCategory(p) === s.id).length,
-    ]),
-  );
-  const stocked = CATEGORIES.filter((s) => (counts[s.id] ?? 0) > 0);
-  return { stocked, counts };
+/** The group a link names: a group's own name, a category, or an engine shelf such as "crm". */
+export function stopOf(named: string | null | undefined): string | null {
+  if (!named) return null;
+  if (namesCategory(named)) return categoryName(categoryForShelf(named));
+  return named.charAt(0) === named.charAt(0).toLowerCase() ? null : named;
 }
 
-export interface FoundConnected {
-  key: string;
+/** Up to this many apps to add stand as cards, their logos large; more are rows in columns. */
+const CARDS_MOST = 24;
+
+type Tile =
+  | { kind: "builtin"; key: string; name: string; connector: Connector }
+  | { kind: "hosted"; key: string; name: string; preset: McpPresetView };
+
+interface AddGroup {
   name: string;
+  light: Light;
+  tiles: readonly Tile[];
 }
 
-interface AddAnAppProps {
-  list: readonly Connector[];
+const locked = (tile: Tile) =>
+  tile.kind === "builtin" ? tile.connector.status === "unavailable" : !tile.preset.offered;
+
+/** What can be added, by kind. What Atlas can't connect yet shows only when it is looked for. */
+export function addGroups({
+  rows,
+  presets,
+  find,
+}: {
   rows: readonly Connector[];
-  find: string;
-  onFind: (find: string) => void;
-  offline: boolean;
   presets: readonly McpPresetView[];
-  catalogFailed: boolean;
-  onRetryCatalog: () => void;
-  onConnectPreset: (preset: McpPresetView) => void;
-  picked: SectionPick;
-  onPick: (picked: SectionPick) => void;
-  onConnect: (c: Connector) => void;
-  connected: readonly FoundConnected[];
-  onShowConnected: (key: string) => void;
+  find: string;
+}): readonly AddGroup[] {
+  const searching = find.trim() !== "";
+  const apps = searching ? rows : rows.filter((c) => canConnect(c) || c.status === "on");
+  const hosted = presets.filter((p) => (searching ? matchesPreset(p, find) : p.offered));
+  return CATEGORIES.map(({ id, name }) => ({
+    name,
+    light: categoryLight(id),
+    tiles: [
+      ...apps
+        .filter((c) => connectorCategory(c) === id)
+        .map((c): Tile => ({ kind: "builtin", key: `add:${c.id}`, name: c.name, connector: c })),
+      ...hosted
+        .filter((p) => presetCategory(p) === id)
+        .map((p): Tile => ({ kind: "hosted", key: `hosted:${p.id}`, name: p.name, preset: p })),
+    ].sort((a, b) => Number(locked(a)) - Number(locked(b)) || a.name.localeCompare(b.name)),
+  })).filter((group) => group.tiles.length > 0);
 }
+
+/** By how many there are, never by what is typed, so finding one never changes the look. */
+export const asCards = (list: readonly Connector[], presets: readonly McpPresetView[]) =>
+  list.filter(canConnect).length + presets.filter((p) => p.offered).length <= CARDS_MOST;
 
 export function AddAnApp({
-  list,
-  rows,
-  find,
-  onFind,
-  offline,
-  presets,
-  catalogFailed,
-  onRetryCatalog,
-  onConnectPreset,
-  picked,
-  onPick,
-  onConnect,
-  connected,
-  onShowConnected,
-}: AddAnAppProps) {
-  const heading = useId();
-  const { stocked, counts } = useCategories(list, presets);
-  const searching = find.trim() !== "";
-  const tiles = searching ? rows : rows.filter(canConnect);
-  const foundPresets = presets.filter((p) => (searching ? matchesPreset(p, find) : p.offered));
-  const shown: SectionPick =
-    !searching && picked !== "all" && stocked.some((s) => s.id === picked) ? picked : "all";
-  const groups = (searching ? CATEGORIES : stocked)
-    .filter((s) => shown === "all" || s.id === shown)
-    .map((s) => ({
-      ...s,
-      tiles: tiles.filter((c) => connectorCategory(c) === s.id),
-      hosted: foundPresets.filter((p) => presetCategory(p) === s.id),
-    }))
-    .filter((g) => g.tiles.length + g.hosted.length > 0);
-  const found = tiles.length + foundPresets.length;
-  const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
-    fromRest: true,
-    columns: true,
-  });
-  return (
-    <section
-      aria-labelledby={heading}
-      data-ui-anchor="add-more"
-      className="@container flex flex-col gap-3.5"
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SectionLabel id={heading}>Add an app</SectionLabel>
-        <SearchBox value={find} onValue={onFind} />
-      </div>
-      {stocked.length > 0 && (
-        <Tabs
-          label="Sections"
-          fold={false}
-          tabs={[
-            { key: "all", label: "All" },
-            ...stocked.map((s) => ({ key: s.id, label: s.name, count: counts[s.id] ?? 0 })),
-          ]}
-          current={shown}
-          onPick={(next) => {
-            if (searching && next !== "all") onFind("");
-            onPick(next);
-          }}
-        />
-      )}
-      {catalogFailed && (
-        <p role="alert" className="m-0 flex items-center gap-2 text-meta text-ink-2">
-          More apps could not be read.
-          <Button variant="ghost" size="sm" onClick={onRetryCatalog}>
-            Try again
-          </Button>
-        </p>
-      )}
-      {searching && found > 0 && (
-        <MatchLine
-          count={found}
-          one="app to add matches"
-          many="apps to add match"
-          find={find}
-          end=", across every section."
-        />
-      )}
-      {searching &&
-        connected.map((c) => (
-          <p key={c.key} className="m-0 flex items-center gap-2 text-meta text-ink-2">
-            {c.name} is already connected.
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`Show ${c.name} in Connected`}
-              onClick={() => onShowConnected(c.key)}
-            >
-              Show
-            </Button>
-          </p>
-        ))}
-      {groups.length ? (
-        <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="flex flex-col gap-5">
-          {groups.map((g) => (
-            <Group
-              key={g.id}
-              name={g.name}
-              tiles={g.tiles}
-              hosted={g.hosted}
-              offline={offline}
-              onConnect={onConnect}
-              onConnectPreset={onConnectPreset}
-            />
-          ))}
-        </div>
-      ) : searching ? (
-        !connected.length && <Empty title={`No app called “${find.trim()}”.`} />
-      ) : (
-        <Empty
-          inline
-          title={
-            list.some((c) => !toAdd(c))
-              ? "Everything Atlas can read is connected."
-              : "Atlas lists nothing to connect yet."
-          }
-        />
-      )}
-    </section>
-  );
-}
-
-function Group({
-  name,
-  tiles,
-  hosted,
+  groups,
+  nothing,
+  cards,
   offline,
   onConnect,
+  onManage,
   onConnectPreset,
 }: {
-  name: string;
-  tiles: readonly Connector[];
-  hosted: readonly McpPresetView[];
+  groups: readonly AddGroup[];
+  /** What it says when there is nothing to add; null while Find leaves nothing here. */
+  nothing: string | null;
+  cards: boolean;
   offline: boolean;
   onConnect: (c: Connector) => void;
+  onManage: (c: Connector) => void;
   onConnectPreset: (preset: McpPresetView) => void;
 }) {
-  const heading = useId();
-  type Tile = { kind: "builtin"; connector: Connector } | { kind: "hosted"; preset: McpPresetView };
-  const all: Tile[] = [
-    ...tiles.map((connector): Tile => ({ kind: "builtin", connector })),
-    ...hosted.map((preset): Tile => ({ kind: "hosted", preset })),
-  ];
-  const locked = (tile: Tile) =>
-    tile.kind === "builtin" ? tile.connector.status === "unavailable" : !tile.preset.offered;
-  const nameOf = (tile: Tile) => (tile.kind === "builtin" ? tile.connector.name : tile.preset.name);
-  all.sort((a, b) => Number(locked(a)) - Number(locked(b)) || nameOf(a).localeCompare(nameOf(b)));
+  if (groups.length === 0 && !nothing) return null;
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2.5">
-      <h3 id={heading} className="m-0 text-meta font-medium text-ink-3">
-        {name}
-      </h3>
-      <div className={CATALOG_GRID}>
-        {all.map((tile) =>
-          tile.kind === "builtin" ? (
-            <ConnectorTile
-              key={`builtin:${tile.connector.id}`}
-              c={tile.connector}
-              offline={offline}
-              onConnect={() => onConnect(tile.connector)}
-            />
-          ) : (
-            <HostedMcpTile
-              key={`hosted:${tile.preset.id}`}
-              preset={tile.preset}
-              offline={offline}
-              onConnect={onConnectPreset}
-            />
-          ),
-        )}
-      </div>
-    </section>
+    <div
+      role="region"
+      aria-label="Add an app"
+      data-ui-anchor="add-more"
+      className="flex min-h-0 flex-none gap-10"
+    >
+      {nothing && groups.length === 0 && (
+        <p className="m-0 w-[190px] self-center text-meta text-ink-3">{nothing}</p>
+      )}
+      {groups.map((group) => (
+        <WalkGroup
+          key={group.name}
+          name={group.name}
+          count={group.tiles.length}
+          className={cards ? "lane-tiles" : "lane-rows"}
+        >
+          {group.tiles.map((tile) =>
+            tile.kind === "builtin" ? (
+              <ConnectorTile
+                key={tile.key}
+                c={tile.connector}
+                place={{ key: tile.key, light: group.light, card: cards }}
+                offline={offline}
+                onConnect={() => onConnect(tile.connector)}
+                onManage={() => onManage(tile.connector)}
+              />
+            ) : (
+              <HostedMcpTile
+                key={tile.key}
+                preset={tile.preset}
+                place={{ key: tile.key, light: group.light, card: cards }}
+                offline={offline}
+                onConnect={onConnectPreset}
+              />
+            ),
+          )}
+        </WalkGroup>
+      ))}
+    </div>
   );
 }
 
 function ConnectorTile({
   c,
+  place,
   offline,
   onConnect,
+  onManage,
 }: {
   c: Connector;
+  place: Place;
   offline: boolean;
   onConnect: () => void;
+  onManage: () => void;
 }) {
-  const locked = c.status === "unavailable";
+  const off = c.status === "unavailable";
   const waits = offline && !worksOffline(c);
   return (
     <AppTile
       name={c.name}
-      mark={<ConnectorMark c={c} />}
-      line={locked ? (c.issue?.note ?? NOT_SWITCHED_ON) : (c.issue?.signInProblem?.text ?? c.what)}
-      locked={locked}
+      mark={<ConnectorMark c={c} {...(place.card ? { size: "xl" } : {})} />}
+      place={place}
+      line={off ? (c.issue?.note ?? NOT_SWITCHED_ON) : (c.issue?.signInProblem?.text ?? c.what)}
+      locked={off}
+      problem={!!c.issue?.signInProblem}
+      connected={c.status === "on"}
       connect={
-        locked
+        off
           ? null
-          : {
-              label: `Connect ${c.name}`,
-              onClick: onConnect,
-              disabled: waits,
-              ...(waits ? { title: OFFLINE } : {}),
-            }
-      }
-    />
-  );
-}
-
-function SearchBox({ value, onValue }: { value: string; onValue: (value: string) => void }) {
-  return (
-    <SearchField
-      value={value}
-      onValue={onValue}
-      placeholder="Find an app"
-      label="Search connectors"
-      formAnchor="search"
-      type="search"
-      search={false}
-      className="ml-auto max-w-[340px] flex-[1_1_240px]"
-      end={
-        value.trim() && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Clear search"
-            onClick={() => onValue("")}
-          >
-            <Icon name="x" size="xs" />
-          </Button>
-        )
+          : c.status === "on"
+            ? { label: `Manage ${c.name}, connected`, title: "Connected", onClick: onManage }
+            : {
+                label: `Connect ${c.name}`,
+                onClick: onConnect,
+                disabled: waits,
+                ...(waits ? { title: OFFLINE } : {}),
+              }
       }
     />
   );

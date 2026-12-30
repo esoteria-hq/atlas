@@ -216,7 +216,7 @@ export function CodePrPanel({
             <span
               data-pr-state={pr.state}
               className={cn(
-                "rounded-full px-2 py-0.5 text-faint font-medium",
+                "rounded-[6px] px-2 py-0.5 text-faint font-medium",
                 pr.state === "merged"
                   ? "bg-ink text-paper-2"
                   : pr.state === "open"
@@ -227,12 +227,12 @@ export function CodePrPanel({
               {PR_STATE_LABEL[pr.state]}
             </span>
             {decisionText && (
-              <span className="rounded-full bg-paper px-2 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+              <span className="rounded-[6px] bg-paper px-2 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
                 {decisionText}
               </span>
             )}
             {pr.mergeable === "CONFLICTING" && (
-              <span className="rounded-full bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink">
+              <span className="rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink">
                 Conflicts
               </span>
             )}
@@ -332,7 +332,6 @@ export function CodePrPanel({
                   }
                   onClick={() => setArmingMerge(true)}
                 >
-                  <Icon name="layers" size="xs" />
                   {MERGE_LABEL[mergeMethod]}
                 </Button>
               )}
@@ -352,7 +351,6 @@ export function CodePrPanel({
                 className="ml-auto"
                 onClick={() => handOffToAgent(buildFixFailingCiPrompt(pr, failingChecks), "CI fix")}
               >
-                <Icon name="spark" size="xs" />
                 Fix failing CI
               </Button>
             )}
@@ -382,7 +380,7 @@ export function CodePrPanel({
                       </div>
                       <span
                         className={cn(
-                          "flex-none rounded-full px-2 py-0.5 text-faint",
+                          "flex-none rounded-[6px] px-2 py-0.5 text-faint",
                           check.state === "fail"
                             ? "bg-ink font-medium text-paper-2"
                             : "bg-paper text-ink-3",
@@ -542,12 +540,12 @@ function ReviewThreadCard({
           {location}
         </span>
         {thread.is_resolved && (
-          <span className="rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3">
+          <span className="rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-3">
             Resolved
           </span>
         )}
         {thread.is_outdated && (
-          <span className="rounded-full bg-paper px-2 py-0.5 text-faint text-ink-3">Outdated</span>
+          <span className="rounded-[6px] bg-paper px-2 py-0.5 text-faint text-ink-3">Outdated</span>
         )}
         <Button type="button" size="sm" variant="quiet" onClick={onAddress}>
           <Icon name="chat" size="xs" />

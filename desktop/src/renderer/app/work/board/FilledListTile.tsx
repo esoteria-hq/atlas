@@ -3,10 +3,11 @@
 // plum, never a light. It opens the list view in the page's place.
 import type { ProspectListView } from "../../../../contract/generated";
 import { Icon } from "../../../components/icon";
-import { agoOf } from "../../../lib/time";
+import { useRepZone } from "../../../api/settings";
 import { cn } from "../../../lib/utils";
 import { LIST_VIEW, rowsWords } from "./board-words";
 import { BoardTile, PeekFace } from "./Tile";
+import { whenSaid } from "./when";
 
 export function FilledListTile({
   list,
@@ -17,8 +18,9 @@ export function FilledListTile({
   now: number;
   onOpen: () => void;
 }) {
+  const zone = useRepZone();
   const rows = rowsWords(list.rows);
-  const age = agoOf(list.created_at * 1000, new Date(now));
+  const age = whenSaid(list.created_at * 1000, now, zone);
   const fills = list.columns.filter((column) => column.kind !== "given");
   const filling = fills.filter((column) => column.filling);
   return (
@@ -31,14 +33,14 @@ export function FilledListTile({
           ? `${LIST_VIEW.filling} ${filling.map((c) => LIST_VIEW.columns[c.id]).join(", ")}`
           : undefined
       }
-      caption={age}
+      light="pine"
       onOpen={onOpen}
     >
       <PeekFace
         title={list.name}
         meta={
           <>
-            <Icon name="grid" size="xs" className="size-3.5" />
+            <Icon name="sheet" size="xs" className="size-3.5" />
             <span>{rows}</span>
             <span>{age}</span>
           </>

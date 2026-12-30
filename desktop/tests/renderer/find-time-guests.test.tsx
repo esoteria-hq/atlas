@@ -39,9 +39,9 @@ it("keeps clear of a guest's busy time, and Atlas's pick says they're free", asy
 
   const find = await findATime(engine, "elena@contoso.com");
 
-  expect(await find.findByText(/Atlas's pick: Tue, Oct 13, 11:30 am/)).toHaveTextContent(
-    "and elena is free",
-  );
+  expect(
+    (await find.findByText(/Atlas's pick: Tue, Oct 13, 11:30 am/)).closest("p"),
+  ).toHaveTextContent("and elena is free");
   expect(find.queryByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" })).toBeNull();
   expect(find.getByText("Your free times, clear of elena's calendar too.")).toBeInTheDocument();
   const read = engine.requests.filter((r) => r.method === "calendar.free_busy").at(-1);
@@ -63,7 +63,7 @@ it("names a guest whose calendar Atlas can't see, and vouches only for those it 
       "Your free times, clear of elena's calendar too. Atlas can't see raj's calendar.",
     ),
   ).toBeInTheDocument();
-  const pick = await find.findByText(/Atlas's pick: /);
+  const pick = (await find.findByText(/Atlas's pick: /)).closest("p");
   expect(pick).toHaveTextContent("and elena is free");
   expect(pick).not.toHaveTextContent("raj");
 });
@@ -93,7 +93,9 @@ it("says the read was partial when one of the rep's calendars couldn't say when 
       "Atlas read only part of your calendar, so a time shown free may clash. Check it before you send.",
     ),
   ).toBeInTheDocument();
-  expect(await find.findByText(/Atlas's pick: /)).toHaveTextContent("from what Atlas could read");
+  expect((await find.findByText(/Atlas's pick: /)).closest("p")).toHaveTextContent(
+    "from what Atlas could read",
+  );
 });
 
 it("counts a meeting the rep declined as free time, as free/busy does, and doesn't draw it", async () => {
@@ -272,14 +274,14 @@ it("lights Atlas's pick only until the user picks a time, then only the times th
   const week = await find.findByRole("group", { name: "Free times" });
   const lit = () => [...week.querySelectorAll(".dotlight")].map((l) => l.textContent);
   expect(await find.findByText(/Atlas's pick: Tue, Oct 13, 10 am/)).toBeInTheDocument();
-  expect(lit()).toEqual(["10 am"]);
+  expect(lit()).toEqual(["10 am Atlas's pick"]);
 
   const wed = find.getByRole("button", { name: "Wed, Oct 14, 2 pm to 2:30 pm" });
   await user.click(wed);
   expect(lit()).toEqual(["2 pm"]);
 
   await user.click(wed);
-  expect(lit()).toEqual(["10 am"]);
+  expect(lit()).toEqual(["10 am Atlas's pick"]);
 
   await user.click(find.getByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));
   await user.click(wed);

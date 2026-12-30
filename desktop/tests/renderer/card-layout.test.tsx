@@ -292,31 +292,53 @@ describe("the fields that don't decide the yes", () => {
     always_allow: false,
   };
 
-  it("keeps When, Guests and the note's line in sight; the call folds under Details on the keys' line", async () => {
-    const { user } = await shown(INVITE);
+  it("keeps all of an invite in sight, its call and its note among it", async () => {
+    await shown(INVITE);
+    const card = await cardNamed(INVITE.summary);
+    for (const label of ["When", "Guests", "Call", "Notes"])
+      expect(card.querySelector(`[data-field="${label}"]`)).toBeVisible();
+    expect(within(card).queryByRole("button", { name: "Details" })).toBeNull();
+  });
+
+  it("shows what a tool would write; only the app's own references fold, under Details on the keys' line", async () => {
+    const issue: ApprovalCard = {
+      ...INVITE,
+      kind: "tool.action",
+      yes_word: "Create issue",
+      body: {
+        kind: "tool.action",
+        tool_action: {
+          app: "Linear",
+          lines: [
+            { label: "Team", value: "SALES-OPS" },
+            { label: "team_id", value: "9f2" },
+          ],
+        },
+      },
+    };
+    const { user } = await shown(issue);
     const card = await cardNamed(INVITE.summary);
     const field = (label: string) => card.querySelector(`[data-field="${label}"]`);
-    expect(field("When")).toBeVisible();
-    expect(field("Guests")).toBeVisible();
-    expect(field("Call")).not.toBeVisible();
-    expect(field("Notes")).toBeVisible();
+    expect(field("Team")).toBeVisible();
+    expect(field("Team ID")).not.toBeVisible();
 
     const details = within(card).getByRole("button", { name: "Details" });
     expect(details).toHaveAttribute("aria-expanded", "false");
     expect(details.closest("div.ml-auto")).toBeNull();
     expect(details.parentElement?.parentElement).toBe(
-      within(card).getByRole("button", { name: "Book" }).closest("div.ml-auto")?.parentElement,
+      within(card).getByRole("button", { name: "Create issue" }).closest("div.ml-auto")
+        ?.parentElement,
     );
-    const when = field("When") as HTMLElement;
+    const team = field("Team") as HTMLElement;
     await user.click(details);
     expect(details).toHaveAttribute("aria-expanded", "true");
-    expect(field("Call")).toBeVisible();
+    expect(field("Team ID")).toBeVisible();
     expect(
-      when.compareDocumentPosition(field("Call") as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      team.compareDocumentPosition(field("Team ID") as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it("keeps the field a CRM change changes in sight, folding only its note", async () => {
+  it("keeps the field a CRM change changes and its note in sight", async () => {
     if (HELD.body.kind !== "crm.change") throw new Error("HELD must be crm.change");
     await shown({
       ...HELD,
@@ -324,7 +346,7 @@ describe("the fields that don't decide the yes", () => {
     });
     const card = await cardNamed(HELD.summary);
     expect(card.querySelector('[data-field="Stage"]')).toBeVisible();
-    expect(card.querySelector('[data-field="Note"]')).not.toBeVisible();
+    expect(card.querySelector('[data-field="Note"]')).toBeVisible();
   });
 });
 

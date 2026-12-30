@@ -11,9 +11,12 @@ import { CardDetails } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { cn } from "../../lib/utils";
+import { valueWords } from "../../lib/field-words";
 import { CardDraftContext } from "../../store/card-drafts";
+import { bareSaving } from "../../lib/words";
+import { Money } from "../../components/book-mark";
 import { useCardPicture } from "./BrowserCard";
+import { PickChip } from "../cards/found-card";
 import { Lines, QUIET, Warnings } from "./card-parts";
 
 const MOST_ITEMS = 5;
@@ -38,7 +41,7 @@ export function FinanceShown({
         lines={[
           ...change.lines
             .filter(({ value }) => value && value !== "None" && !said(value))
-            .map(({ label, value }): [string, string] => [label, value]),
+            .map(({ label, value }): [string, string] => [label, valueWords(value)]),
           ["Money", total],
         ]}
       />
@@ -135,44 +138,22 @@ export function PurchaseShown({
       />
       {more > 0 && <p className={QUIET}>and {more} more</p>}
       {shown.savings_display && (
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
-          <span
-            aria-hidden="true"
-            className="inline-block size-[7px] flex-none rounded-full bg-save"
-          />
-          <span>
-            {/^save\b/i.test(shown.savings_display)
-              ? shown.savings_display
-              : `Save ${shown.savings_display}`}
-          </span>
-        </span>
+        <Money book="save" figure={bareSaving(shown.savings_display)} word className="w-fit" />
       )}
       {hasWalletSwitcher ? (
         <div className="flex flex-col gap-1 pt-0.5">
           <div role="group" aria-label="Pay with" className="flex flex-wrap items-center gap-1.5">
             <span className="text-faint text-ink-3">Pay with</span>
             {walletOptions.map((option) => (
-              <button
+              <PickChip
                 key={option.id}
-                type="button"
-                data-raw="chip"
-                aria-pressed={Boolean(option.selected)}
+                picked={Boolean(option.selected)}
                 disabled={paid || Boolean(shown.expired) || switchingId !== null}
                 onClick={() => void handleSelectWallet(option)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-faint font-medium transition-colors disabled:opacity-50",
-                  option.selected
-                    ? "bg-ink text-paper-2 shadow-(--shadow-sheet)"
-                    : "bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper-3 hover:text-ink",
-                )}
               >
                 <span>{option.label}</span>
-                {option.hint && (
-                  <span className={option.selected ? "opacity-80" : "text-ink-3"}>
-                    · {option.hint}
-                  </span>
-                )}
-              </button>
+                {option.hint && <span className="font-normal text-ink-3">· {option.hint}</span>}
+              </PickChip>
             ))}
           </div>
           {walletProblem && (
@@ -192,7 +173,7 @@ export function PurchaseShown({
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <span
             role="status"
-            className="inline-flex items-center gap-1.5 rounded-full bg-paper-3 px-2.5 py-1 text-faint font-medium text-ink"
+            className="inline-flex items-center gap-1.5 rounded-[6px] bg-paper-3 px-2.5 py-1 text-faint font-medium text-ink"
           >
             <Icon name="clock" size="xs" />
             Expired after 24 hours

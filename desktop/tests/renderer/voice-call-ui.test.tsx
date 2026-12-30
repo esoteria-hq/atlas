@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpeechView } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/shared/engine-client";
 import { EngineContext } from "../../src/renderer/api/engine-context";
-import { SendKey } from "../../src/renderer/app/session/composer-controls";
+import { SendKey, VoiceSwitch } from "../../src/renderer/app/session/composer-controls";
 import {
   VoiceCallComposerDock,
   VoiceCallFloatingPill,
@@ -116,21 +116,21 @@ describe("SendKey voice morph", () => {
     fireEvent.click(startBtn);
     expect(onToggle).toHaveBeenCalledTimes(1);
 
-    // Typing input: morphs to primary Send button + subtle faint voice switch beside it.
+    // Typing input: morphs to primary Send button + a faint voice switch that stands before the
+    // other keys.
+    const voiceCall = { label: "Talk to Priya Ops", active: false, starting: false, onToggle };
     rerender(
-      <SendKey
-        canStop={false}
-        stopping={false}
-        disabled={false}
-        ready
-        onStop={vi.fn()}
-        voiceCall={{
-          label: "Talk to Priya Ops",
-          active: false,
-          starting: false,
-          onToggle,
-        }}
-      />,
+      <>
+        <VoiceSwitch voiceCall={voiceCall} disabled={false} />
+        <SendKey
+          canStop={false}
+          stopping={false}
+          disabled={false}
+          ready
+          onStop={vi.fn()}
+          voiceCall={voiceCall}
+        />
+      </>,
     );
 
     const sendBtn = screen.getByRole("button", { name: "Send" });
@@ -140,6 +140,15 @@ describe("SendKey voice morph", () => {
     expect(subtleSwitch).toBeTruthy();
     if (subtleSwitch) fireEvent.click(subtleSwitch);
     expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("SendKey beside a card that waits", () => {
+  it("gives the one black key to the card", () => {
+    render(
+      <SendKey canStop={false} stopping={false} disabled={false} ready quiet onStop={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("data-variant", "quiet");
   });
 });
 

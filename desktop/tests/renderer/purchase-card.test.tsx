@@ -188,7 +188,7 @@ describe("the purchase card", () => {
 
     const receipt = screen.getByRole("region", { name: cardOf("Receipt") });
     expect(receipt).toHaveTextContent(/^Receipt/);
-    expect(receipt).toHaveTextContent("$1,200 Save");
+    expect(receipt).toHaveTextContent("$1,200 to save");
     expect(within(receipt).getByRole("heading")).toHaveTextContent("SaaStr Annual 2027 ticket");
     expect(receipt).toHaveTextContent("Paid $399.00 · Ramp ·· 5678 · Order GNG-20931");
     expect(within(receipt).getByRole("link", { name: "Open receipt" })).toHaveAttribute(

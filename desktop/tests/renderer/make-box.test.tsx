@@ -22,35 +22,29 @@ async function openMake(engine = new FakeEngine()) {
   return window;
 }
 
-it("arrives with focus in the box", async () => {
-  await openMake();
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+it("leaves the cursor out of the box until something is picked for it", async () => {
+  const { user } = await openMake();
   expect(box()).toHaveAttribute("placeholder", "Say what to make");
+  expect(box()).not.toHaveFocus();
+  await railTo(user, "Make");
+  expect(box()).not.toHaveFocus();
+  await user.click(await screen.findByRole("button", { name: "Make a 6-slide deck" }));
+  await waitFor(() => expect(box()).toHaveFocus());
 });
 
 it("names the window after the page, as every page does", async () => {
   await openMake();
-  await waitFor(() => expect(document.title).toBe("Make · Atlas"));
+  await waitFor(() => expect(document.title).toBe("Make · Library · Atlas"));
 });
 
-it("Make already open, picked again in the rail, puts focus back in its box", async () => {
+it("names the kind picked; Picture alone brings the ratio and paperclip", async () => {
   const { user } = await openMake();
-  await waitFor(() => expect(document.activeElement).toBe(box()));
-  await railTo(user, "Make");
-  await waitFor(() => expect(document.activeElement).toBe(box()));
-});
-
-it("keeps the kind key one width across kinds; Picture alone brings the ratio and paperclip", async () => {
-  const { user } = await openMake();
-  const width = kindKey().style.minWidth;
-  expect(width).not.toBe("");
   expect(screen.queryByRole("button", { name: /^Picture shape/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Add reference pictures" })).toBeNull();
   for (const word of ["Picture", "Deck", "Document"]) {
     await user.click(kindKey());
     await user.click(await screen.findByRole("menuitemradio", { name: word }));
     expect(kindKey()).toHaveAccessibleName(`What to make: ${word}`);
-    expect(kindKey().style.minWidth).toBe(width);
     const picture = word === "Picture";
     expect(!!screen.queryByRole("button", { name: "Picture shape: Atlas picks" })).toBe(picture);
     expect(!!screen.queryByRole("button", { name: "Add reference pictures" })).toBe(picture);
@@ -325,7 +319,7 @@ it("marks every row of the kind menu with its kind's glyph", async () => {
     ["Picture", "camera"],
     ["Deck", "computer"],
     ["Document", "doc"],
-    ["Sheet", "grid"],
+    ["Sheet", "sheet"],
     ["Canvas", "dashboard"],
     ["Tool", "browser"],
     ["Video", "play"],

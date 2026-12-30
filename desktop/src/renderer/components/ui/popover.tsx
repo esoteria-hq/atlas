@@ -21,7 +21,7 @@ export function PopoverContent({ className, ...props }: ComponentProps<typeof Pr
         onTouchMove={(event) => event.stopPropagation()}
         className={cn(
           // Over a window (z-70), which its field may sit in, and under a toast (z-80).
-          "z-75 rounded-inset bg-paper-2 text-ink shadow-pop outline-none animate-open motion-reduce:animate-none",
+          "menu-in z-75 origin-(--radix-popover-content-transform-origin) rounded-[16px] bg-paper-2 text-ink shadow-pop outline-none",
           className,
         )}
         {...props}

@@ -1,20 +1,21 @@
 // Vault key health, non-secret fingerprint, and backup instructions in Settings › Vault.
+import { Icon } from "../../components/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { VaultKeySource } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { vaultStatusQuery } from "../../api/vault-reads";
 import { Button } from "../../components/ui/button";
-import { StatusDot } from "./settings-parts";
+import { CARD, StatusDot } from "./settings-parts";
 import { ExportBackupModal, RestoreBackupModal } from "./VaultBackupModals";
 
 const SOURCE_LABELS: Record<VaultKeySource, string> = {
   keychain: "macOS Keychain",
-  secret_service: "Secret Service",
-  credential_manager: "Credential Manager",
-  key_file: "keys.env",
-  environment: "Engine environment",
-  missing: "Not configured",
+  secret_service: "This computer's keyring",
+  credential_manager: "Windows Credential Manager",
+  key_file: "Key kept with Atlas",
+  environment: "Key set where Atlas runs",
+  missing: "No key yet",
 };
 
 export function VaultKeyCard() {
@@ -36,8 +37,9 @@ export function VaultKeyCard() {
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
-      <div className="flex flex-wrap items-center gap-2.5">
+    <div className={`${CARD} group flex flex-wrap items-center justify-between gap-3 p-4`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Icon name="key" className="flex-none text-ink-2" />
         <StatusDot tone={healthy ? "ok" : "warn"}>
           {healthy ? "Unlocked" : "Needs attention"}
         </StatusDot>

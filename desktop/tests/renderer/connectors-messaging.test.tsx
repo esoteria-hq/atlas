@@ -49,7 +49,7 @@ async function connect(engine: FakeEngine, savedReads: SavedRead[] = [], connect
     },
   });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   await pickKind(page.user, /^Communication/);
   await page.user.click(screen.getByRole("button", { name: `Connect ${connector.name}` }));
   const drawer = screen.getByRole("dialog", { name: `Connect ${connector.name}` });

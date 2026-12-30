@@ -9,7 +9,17 @@ import { ModalField, ModalFields, ModalText } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { ServiceMark } from "./ServiceMark";
+import { Fold } from "./settings-parts";
 import { VAULT_ROW, VaultModal, lines } from "./vault-parts";
+
+/** "acme" of "https://app.acme.com": what a login's mark is found by. */
+const siteName = (site = "") =>
+  site
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    ?.split(".")
+    .at(-2) ?? "";
 
 export const loginName = (login: VaultLogin) =>
   login.nickname || (login.sites[0] ?? "").replace(/^https?:\/\//, "");
@@ -52,6 +62,7 @@ export function LoginRow({
   };
   return (
     <li aria-label={name} className={VAULT_ROW}>
+      <ServiceMark name={siteName(login.sites[0]) || name} icon="lock" />
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <b className="font-medium">{name}</b>
         {login.sites.map((site) => (
@@ -121,7 +132,8 @@ export function LoginModal({
   onClose: () => void;
 }) {
   const vault = useVaultApi();
-  const [sites, setSites] = useState((saved?.login.sites ?? []).join("\n"));
+  const [site, setSite] = useState(saved?.login.sites[0] ?? "");
+  const [others, setOthers] = useState((saved?.login.sites ?? []).slice(1).join("\n"));
   const [username, setUsername] = useState(saved?.login.username ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -130,15 +142,25 @@ export function LoginModal({
   const [nickname, setNickname] = useState(saved?.login.nickname ?? "");
   const [hint, setHint] = useState(saved?.login.hint ?? "");
   const login = {
-    sites: lines(sites),
+    sites: lines(`${site}\n${others}`),
     username: username.trim(),
     nickname: nickname.trim(),
     hint: hint.trim(),
   };
+  // What waits behind More, said on its line.
+  const extras = [
+    login.nickname,
+    login.hint,
+    (totpSecret.trim() || (saved?.login.has_totp && !clearTotp)) && "2FA",
+    login.sites.length > 1 && `${login.sites.length} sites`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const complete = login.sites.length > 0 && !!login.username && (!!saved || !!password);
   return (
     <VaultModal
       title={saved ? `Edit ${loginName(saved.login)}` : "New login"}
+      mark={<ServiceMark name={siteName(site.trim()) || login.nickname} icon="lock" />}
       ready={complete}
       write={() =>
         saved
@@ -160,11 +182,13 @@ export function LoginModal({
       done={`Saved the ${login.nickname || login.sites[0]} login in your Vault.`}
       onClose={onClose}
     >
-      <ModalText
-        label="Sites"
-        hint="One a line, such as acme.com."
-        value={sites}
-        onChange={(event) => setSites(event.target.value)}
+      <ModalField
+        label="Website"
+        placeholder="acme.com"
+        autoComplete="off"
+        spellCheck={false}
+        value={site}
+        onChange={(event) => setSite(event.target.value)}
       />
       <ModalFields>
         <ModalField
@@ -181,7 +205,7 @@ export function LoginModal({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <div className="col-span-full flex flex-wrap items-center gap-2">
+        <div className="col-span-full flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="ghost"
@@ -202,32 +226,43 @@ export function LoginModal({
             Generate password
           </Button>
         </div>
-        <ModalField
-          label="Nickname"
-          value={nickname}
-          onChange={(event) => setNickname(event.target.value)}
-        />
-        <ModalField
-          label="Authenticator key (2FA)"
-          type="password"
-          autoComplete="off"
-          placeholder={
-            saved?.login.has_totp && !clearTotp
-              ? "Saved (leave empty to keep)"
-              : "Optional Base32 key or otpauth URI"
-          }
-          value={totpSecret}
-          onChange={(event) => {
-            setTotpSecret(event.target.value);
-            if (event.target.value.trim()) setClearTotp(false);
-          }}
-        />
-        {saved?.login.has_totp && (
-          <div className="col-span-full flex items-center gap-2">
+      </ModalFields>
+      <Fold title="More" state={extras || "Name it, a second step, when to use it"}>
+        <div className="flex flex-col gap-3">
+          <ModalFields>
+            <ModalField
+              label="Nickname"
+              value={nickname}
+              onChange={(event) => setNickname(event.target.value)}
+            />
+            <ModalField
+              label="When to use"
+              placeholder="Work login"
+              value={hint}
+              onChange={(event) => setHint(event.target.value)}
+            />
+          </ModalFields>
+          <ModalField
+            label="Authenticator key (2FA)"
+            type="password"
+            autoComplete="off"
+            placeholder={
+              saved?.login.has_totp && !clearTotp
+                ? "Saved (leave empty to keep)"
+                : "Optional Base32 key or otpauth URI"
+            }
+            value={totpSecret}
+            onChange={(event) => {
+              setTotpSecret(event.target.value);
+              if (event.target.value.trim()) setClearTotp(false);
+            }}
+          />
+          {saved?.login.has_totp && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              className="self-start"
               onClick={() => {
                 setClearTotp((was) => !was);
                 setTotpSecret("");
@@ -235,15 +270,15 @@ export function LoginModal({
             >
               {clearTotp ? "Keep saved 2FA key" : "Remove 2FA key"}
             </Button>
-          </div>
-        )}
-      </ModalFields>
-      <ModalField
-        label="When to use"
-        placeholder="Work login"
-        value={hint}
-        onChange={(event) => setHint(event.target.value)}
-      />
+          )}
+          <ModalText
+            label="Other sites"
+            hint="Where the same login works, one a line."
+            value={others}
+            onChange={(event) => setOthers(event.target.value)}
+          />
+        </div>
+      </Fold>
     </VaultModal>
   );
 }

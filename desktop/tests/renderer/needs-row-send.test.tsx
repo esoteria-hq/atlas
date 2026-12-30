@@ -57,11 +57,9 @@ it("sends nothing after its Undo", async () => {
   expect(within(row).getByRole("button", { name: "Send" })).toBeInTheDocument();
 });
 
-it("still goes, once, when the user leaves the page or opens the card meanwhile", async () => {
+it("still goes, once, when the user leaves the page meanwhile", async () => {
   const { user, engine, email, row } = await emailRow();
   await user.click(within(row).getByRole("button", { name: "Send" }));
-  await user.click(row.querySelector<HTMLElement>("[data-need-row]") ?? row);
-  await screen.findByRole("region", { name: email.summary });
   await railTo(user, "Home");
   await undoRunsOut();
   await waitFor(() => expect(statusOf(engine, email.id)).toBe("sending"));
@@ -107,11 +105,10 @@ it("keeps its Undo once another draft joins it in a group", async () => {
       engine.publish(card.session_id, "approval.update", { card: structuredClone(card) }),
     );
   }
-  const group = await screen.findByRole("button", { name: /^2 emails to send/ });
-  expect(screen.queryByRole("button", { name: /^Send 2 drafts/ })).toBeNull();
-  await user.click(
-    within(group.closest("li") ?? document.body).getByRole("button", { name: "Undo" }),
-  );
+  expect(await screen.findByText(/Sending 1 of 2/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Send 2 emails/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(await screen.findByRole("button", { name: /^2 emails to send/ })).toBeVisible();
   await undoRunsOut();
   expect(statusOf(engine, email.id)).toBe("pending");
 });

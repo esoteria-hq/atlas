@@ -5,12 +5,19 @@ import { useConnectors } from "../../api/connectors";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLocalConnectors } from "../../api/local-connectors";
 import { useSkills } from "../../api/skills";
-import { useTeammates, useTeammateTemplates } from "../../api/teammates";
+import { useTeammates } from "../../api/teammates";
 import { Icon } from "../../components/icon";
-import { Page, type Stat, Tabs, type TabSpec } from "../../components/page";
+import { Page, Tabs, type TabSpec } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
-import { AddCustomConnector, ConnectorsBody, connectedCount, lostIds } from "../connectors";
+import { useOffline } from "../../store/reach";
+import {
+  AddCustomConnector,
+  ConnectorsBody,
+  connectedCount,
+  lostIds,
+  setupIds,
+} from "../connectors";
 import { useScreenMeta } from "../shell/screen-meta";
 import { NewTeammateDialog } from "../teammates/NewTeammateDialog";
 import { isUserFacingSkill, NewSkillModal, SkillsTab } from "./SkillsTab";
@@ -23,43 +30,50 @@ function tabOf(raw: string | null | undefined): PluginsTab {
   return "teammates";
 }
 
-export function PluginsPage() {
+const counted = (count: number | undefined) => (count === undefined ? {} : { count });
+
+export function PluginsPage({
+  at,
+}: {
+  /** The tab a place of its own opens on. */
+  at?: PluginsTab;
+}) {
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
-  const current = tabOf(nav.tab);
+  const current = at ?? tabOf(nav.tab);
   useScreenMeta({ crumbs: [["Plugins"]] });
 
+  const offline = useOffline();
   const [newTeammateOpen, setNewTeammateOpen] = useState(false);
   const [newSkillOpen, setNewSkillOpen] = useState(false);
+  // Each tab draws its own Find and menu here, at the right of the one row.
+  const [head, setHead] = useState<HTMLDivElement | null>(null);
 
-  const teammates = useTeammates({ includeHidden: false }).data ?? [];
-  const templateCount = useTeammateTemplates().data?.templates.length ?? 0;
-  const skills = (useSkills().data ?? []).filter(isUserFacingSkill);
-  const remoteConnectors = useConnectors().data?.connectors ?? [];
+  // A tab counts only what Atlas has answered.
+  const team = useTeammates({ includeHidden: false }).data?.length;
+  const skills = useSkills().data?.filter(isUserFacingSkill).length;
+  const answered = useConnectors().data?.connectors;
   const localConnectors = useLocalConnectors();
   const customConnections = useCustomMcp().data?.connections ?? [];
-  const allConnectors = [...remoteConnectors, ...localConnectors];
-  const connected = connectedCount(allConnectors, customConnections);
-  const need = lostIds(allConnectors, customConnections).length;
+  const allConnectors = [...(answered ?? []), ...localConnectors];
+  const connected = answered && connectedCount(allConnectors, customConnections);
+  const need =
+    lostIds(allConnectors, customConnections).length +
+    setupIds(allConnectors, customConnections).length;
 
   const setTab = (next: PluginsTab) => {
     if (next !== current) navigator.replace("plugins", { tab: next });
   };
 
-  const stats: Stat[] = [
-    ["people", teammates.length, teammates.length === 1 ? "teammate" : "teammates"],
-    ["spark", skills.length, "skills"],
-    ["plug", connected, connected === 1 ? "connected app" : "connected apps"],
-  ];
-
+  // Nothing can be added while Atlas is out of reach.
   const right =
     current === "teammates" ? (
-      <Button variant="primary" size="sm" onClick={() => setNewTeammateOpen(true)}>
+      <Button variant="quiet" size="sm" disabled={offline} onClick={() => setNewTeammateOpen(true)}>
         <Icon name="plus" size="xs" />
-        Custom teammate
+        New teammate
       </Button>
     ) : current === "skills" ? (
-      <Button variant="primary" size="sm" onClick={() => setNewSkillOpen(true)}>
+      <Button variant="quiet" size="sm" disabled={offline} onClick={() => setNewSkillOpen(true)}>
         <Icon name="plus" size="xs" />
         New skill
       </Button>
@@ -68,28 +82,30 @@ export function PluginsPage() {
     );
 
   const tabs: readonly TabSpec<PluginsTab>[] = [
-    { key: "teammates", label: "Teammates", count: templateCount },
-    { key: "skills", label: "Skills", count: skills.length },
+    { key: "teammates", label: "Teammates", ...counted(team) },
+    { key: "skills", label: "Skills", ...counted(skills) },
     {
       key: "connectors",
       label: "Connectors",
-      count: connected,
-      ...(need > 0 ? { flag: `${need} need attention` } : {}),
+      ...counted(connected),
+      ...(need > 0 ? { flag: `${need} needs you` } : {}),
     },
   ];
 
   return (
-    <Page title="Plugins" stats={stats} right={right}>
-      <Tabs label="Plugins sections" fold={false} tabs={tabs} current={current} onPick={setTab} />
+    <Page title="Plugins" measure="walk" right={offline ? undefined : right}>
+      <div className="flex items-center gap-3">
+        <Tabs label="Plugins sections" fold={false} tabs={tabs} current={current} onPick={setTab} />
+        <div ref={setHead} className="ml-auto flex flex-none items-center gap-2" />
+      </div>
 
-      {current === "teammates" && <TeammatesTab />}
-      {current === "skills" && (
-        <SkillsTab
-          onOpenTeammates={() => setTab("teammates")}
-          onOpenConnectors={() => setTab("connectors")}
-        />
+      {current === "teammates" && (
+        <TeammatesTab head={head} onNew={() => setNewTeammateOpen(true)} />
       )}
-      {current === "connectors" && <ConnectorsBody showLine />}
+      {current === "skills" && (
+        <SkillsTab head={head} onOpenConnectors={() => setTab("connectors")} />
+      )}
+      {current === "connectors" && <ConnectorsBody head={head} />}
 
       <NewTeammateDialog open={newTeammateOpen} onOpenChange={setNewTeammateOpen} />
       {newSkillOpen && <NewSkillModal onClose={() => setNewSkillOpen(false)} />}

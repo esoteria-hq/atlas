@@ -14,6 +14,7 @@ import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
+import { Segmented } from "../../components/ui/segmented";
 import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
@@ -165,44 +166,43 @@ export function MemoryImportModal({ onClose }: { onClose: () => void }) {
       foot={
         preview ? (
           <>
-            <Button variant="ghost" size="sm" onClick={() => setPreview(null)} disabled={busy}>
+            <Button onClick={() => setPreview(null)} disabled={busy}>
               Back
             </Button>
             <Button
-              size="sm"
+              variant="primary"
               disabled={busy || selectedCount === 0}
               onClick={() => void commitImport()}
             >
-              {busy ? "Importing…" : `Import selected (${selectedCount})`}
+              {busy ? "Importing…" : `Import · ${selectedCount}`}
             </Button>
           </>
         ) : (
           <>
-            <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
+            <Button onClick={onClose} disabled={busy}>
               Cancel
             </Button>
-            <Button size="sm" disabled={busy || !rawText.trim()} onClick={() => void runPreview()}>
+            <Button
+              variant="primary"
+              disabled={busy || !rawText.trim()}
+              onClick={() => void runPreview()}
+            >
               {busy ? "Reviewing…" : "Review import"}
             </Button>
           </>
         )
       }
     >
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Import source">
-        {SOURCES.map((entry) => (
-          <Button
-            key={entry.id}
-            size="sm"
-            variant={source === entry.id ? "primary" : "quiet"}
-            aria-pressed={source === entry.id}
-            onClick={() => {
-              setSource(entry.id);
-              setPreview(null);
-            }}
-          >
-            {entry.label}
-          </Button>
-        ))}
+      <div className="flex">
+        <Segmented
+          label="Import source"
+          value={source}
+          options={SOURCES.map(({ id, label }) => ({ value: id, label }))}
+          onChange={(next) => {
+            setSource(next);
+            setPreview(null);
+          }}
+        />
       </div>
 
       {!preview ? (

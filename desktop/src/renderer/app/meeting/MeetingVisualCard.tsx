@@ -50,7 +50,7 @@ export function MeetingVisualCard({
         data-raw="chip"
         onClick={onOpen}
         aria-label={`View ${caption} at ${time}`}
-        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-paper-3 px-2.5 py-1 text-left text-faint text-ink-2 shadow-line transition-[background-color,box-shadow] duration-150 hover:bg-paper-2 hover:shadow-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-[6px] bg-paper-3 px-2.5 py-1 text-left text-faint text-ink-2 shadow-line transition-[background-color,box-shadow] duration-150 hover:bg-paper-2 hover:shadow-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <Icon name="camera" size="xs" className="text-ink-3" />
         <span className="flex-none font-medium tabular-nums text-ink">{time}</span>

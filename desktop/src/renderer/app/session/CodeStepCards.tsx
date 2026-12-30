@@ -38,7 +38,7 @@ const SUMMARY =
 const QUIET_SUMMARY =
   "flex min-w-0 cursor-pointer list-none items-center gap-2 px-0 py-0.5 text-meta text-ink-3 select-none hover:text-ink [&::-webkit-details-marker]:hidden";
 const PEEK_BOX = "mt-1.5 ml-2 overflow-hidden rounded-[10px] border border-hair-2 bg-paper";
-const BADGE = "flex-none rounded-full bg-paper-3 px-2 py-px text-label text-ink-2";
+const BADGE = "flex-none rounded-[6px] bg-paper-3 px-2 py-px text-label text-ink-2";
 const ROW = "flex min-w-0 items-center gap-2 text-meta text-ink-3";
 
 function formatWorked(totalSeconds: number): string {
@@ -139,7 +139,7 @@ export function CodeThinkingBlock({
       className="group/card min-w-0"
     >
       <summary className={cn(SUMMARY, "w-fit px-0 py-0.5 text-ink-3 hover:text-ink-2")}>
-        <Icon name="spark" size="xs" />
+        <Icon name="chip" size="xs" />
         {streaming ? (
           <span className="flex items-baseline gap-1">
             Thinking…<span className="sr-only">, {count}</span>
@@ -644,7 +644,7 @@ export function CodeAdvisorCard({ step }: { step: ToolStep }) {
     <section
       data-code-advisor=""
       aria-label="Reviewer"
-      className="flex min-w-0 flex-col gap-1.5 rounded-[10px] border border-hair border-l-2 border-l-ink-3 bg-paper px-3.5 py-2.5"
+      className="flex min-w-0 flex-col gap-1.5 rounded-[10px] bg-paper px-3.5 py-2.5"
     >
       <header className="flex min-w-0 items-center gap-2 text-meta">
         <span aria-hidden="true" className="flex-none text-ink-2">
@@ -724,7 +724,7 @@ export function CodeWorktreeTaskCard({ step }: { step: ToolStep }) {
         <span className="min-w-0 truncate font-medium text-ink">{description}</span>
         {branch && (
           <span className={cn(BADGE, "flex max-w-[36ch] items-center gap-1 font-mono")}>
-            <Icon name="layers" size="xs" className="text-ink-3" />
+            <Icon name="term" size="xs" className="text-ink-3" />
             <span className="min-w-0 truncate">{branch}</span>
           </span>
         )}

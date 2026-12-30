@@ -6,10 +6,23 @@ import type { Project } from "./projects";
 
 export { type Project, projectsOf, siteFileIds } from "./projects";
 
-export function pictureOf(project: Project): CodingJobArtifact | null {
-  for (const job of project.jobs)
-    for (const each of job.artifacts ?? []) if (each.kind === "image" && each.file_id) return each;
-  return null;
+/** Its screens as its jobs saw them, the newest job's first. */
+export const picturesOf = (project: Project): CodingJobArtifact[] =>
+  project.jobs.flatMap((job) =>
+    (job.artifacts ?? []).filter((each) => each.kind === "image" && each.file_id),
+  );
+
+export const pictureOf = (project: Project): CodingJobArtifact | null =>
+  picturesOf(project)[0] ?? null;
+
+/** Where its code is: a project named owner/name is a repository on GitHub, or wherever its last
+ * request was opened. */
+export function hostOf(project: Project): string | null {
+  for (const job of project.jobs) {
+    const url = job.pull_request?.url;
+    if (url && URL.canParse(url)) return `${new URL(url).hostname}/${project.name}`;
+  }
+  return /^[^/\s]+\/[^/\s]+$/.test(project.name) ? `github.com/${project.name}` : null;
 }
 
 export const finishedOf = (project: Project): CodingJobCard | null =>

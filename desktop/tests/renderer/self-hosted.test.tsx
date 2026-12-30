@@ -183,7 +183,7 @@ describe("a self-hosted Atlas", () => {
     const { engine } = engineWithGoogle();
     const { user } = await openMainWindow({ engine, server: OWN_ENGINE });
     await railTo(user, "Settings");
-    await screen.findByRole("heading", { level: 2, name: "Account" });
+    await screen.findByRole("heading", { level: 2, name: "You" });
 
     const you = screen.getByRole("region", { name: "You" });
     await waitFor(() => expect(you).toHaveTextContent("Local Atlas on this Mac"));
@@ -193,7 +193,7 @@ describe("a self-hosted Atlas", () => {
     expect(screen.getByText(/To sign out of Google, use/)).toBeVisible();
 
     await user.click(within(you).getByRole("button", { name: "Manage in Connectors" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
   });
 
   it("leaves Google connected on local Sign out unless the user checks the disconnect box", async () => {
@@ -318,7 +318,7 @@ describe("a self-hosted Atlas", () => {
       screen.getByRole("heading", { level: 1, name: "This computer is signed out." }),
     ).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect to it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect to another computer" }));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(
       screen.getByRole("heading", { level: 1, name: "Connect to Atlas on another computer" }),

@@ -59,7 +59,7 @@ export function CodePrWatcherToggle({
           className="h-1.5 w-1.5 rounded-full bg-ink"
         />
       ) : (
-        <Icon name="bell" size="xs" />
+        <Icon name="watch" size="xs" />
       )}
       <span>{watching ? "Watching CI" : "Watch CI"}</span>
     </Button>

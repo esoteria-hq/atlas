@@ -14,6 +14,7 @@ import {
 import { useEngine } from "../../api/engine-context";
 import { HEALTH_KEY } from "../../api/health";
 import { useConnectorsApi } from "../../api/engine-connectors";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -41,6 +42,7 @@ import {
   OPENS,
   type SetupFocus,
   signOutLine,
+  setupWords,
   statusOf,
 } from "./connector-words";
 import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
@@ -86,6 +88,7 @@ export function ManageSheet({
   };
   const products = allowed(c);
   const lost = needsYou(c);
+  const setup = lost ? null : setupWords(c);
   const signOutText = lost
     ? signOutLine(c)
       ? `${c.name} ${signOutLine(c)}`
@@ -94,11 +97,13 @@ export function ManageSheet({
   const helpUrl = lost ? (c.issue?.signOut?.helpUrl ?? null) : null;
   const blockedNote = blockedProductsLine(c);
   const now = useMinute();
+  const zone = useRepZone();
   const account = c.identity?.account;
   const facts: Fact[] = [
-    ["check", "Status", statusOf(c, offline, now)],
+    // One that waits on the user says so under its name, once.
+    ...(setup ? [] : [["check", "Status", statusOf(c, offline, now, zone)] as const]),
     ...(c.status === "on" && c.issue?.note ? [["info", "Note", c.issue.note] as const] : []),
-    ...(c.access?.read?.found ? [["spark", "Found", c.access.read.found] as const] : []),
+    ...(c.access?.read?.found ? [["search", "Found", c.access.read.found] as const] : []),
     ["eye", "Reads", products ?? cap(c.reads)],
     ...(c.identity?.workspace
       ? [["hash", c.shelf === "crm" ? "CRM account" : "Workspace", c.identity.workspace] as const]
@@ -122,7 +127,9 @@ export function ManageSheet({
       status={
         lost
           ? { words: "Needs reconnecting", health: "lost" }
-          : { words: account ? `Connected as ${account}` : CONNECTED, health: "ok" }
+          : setup
+            ? { words: account ? `${setup} · ${account}` : setup, health: "setup" }
+            : { words: account ? `Connected as ${account}` : CONNECTED, health: "ok" }
       }
       purpose={
         purpose && purpose.trim().toLowerCase() !== (products ?? c.reads ?? "").trim().toLowerCase()

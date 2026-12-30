@@ -1,5 +1,6 @@
 // Settings › Models › Audio › Voice memos: local Kokoro-82M ONNX (free default), optional local
 // OpenAI-compatible TTS server (Voicebox, Qwen3-TTS, Kokoro-FastAPI), and cloud Deepgram Aura-2.
+import { ServiceMark } from "./ServiceMark";
 import { type FormEvent, useState } from "react";
 import type {
   LocalTtsModelView,
@@ -97,8 +98,9 @@ export function VoiceMemoTtsSection({
         />
         <div
           data-ui-anchor="tts-deepgram"
-          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+          className="group flex flex-wrap items-center justify-between gap-3.5 px-4 py-3"
         >
+          <ServiceMark name={tts.cloud.name.split(" ")[0] ?? tts.cloud.name} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center gap-2 text-body font-medium text-ink">
               {tts.cloud.name}
@@ -245,9 +247,10 @@ function LocalTtsServerRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <Icon name="computer" className="flex-none text-ink-2" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             Local TTS server
             {active && <Chip tone="ok">Active</Chip>}

@@ -59,7 +59,7 @@ describe("Connectors → the apps on this Mac", () => {
     await waitFor(() => expect(computer.macApps[0]?.on).toBe(true));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(
-      within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+      within(screen.getByRole("region", { name: /^Connected/ })).getByRole("article", {
         name: "Apple Notes",
       }),
     ).toHaveTextContent("Your notes, on this Mac.");
@@ -90,14 +90,14 @@ describe("Connectors → the apps on this Mac", () => {
     const { user } = await openConnectors(computer);
 
     const tile = () =>
-      within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+      screen.getByRole("article", {
         name: /^Apple Notes/,
       });
-    const banner = () => screen.getByRole("region", { name: "Apple Notes needs you" });
+    const banner = () => screen.getByRole("article", { name: "Apple Notes, needs you" });
     expect(tile()).toHaveAccessibleName("Apple Notes, needs you");
     expect(within(tile()).getByText("Needs Notes access")).toBeInTheDocument();
     expect(banner()).toHaveTextContent(
-      /Apple Notes needs Automation for Notes in System Settings\. Atlas can't read your notes on this Mac until you allow it\./i,
+      /Needs Automation for Notes in System Settings\. Atlas can't read your notes on this Mac until you allow it\./i,
     );
     await user.click(
       within(banner()).getByRole("button", { name: "Open System Settings for Apple Notes" }),
@@ -110,7 +110,7 @@ describe("Connectors → the apps on this Mac", () => {
     computer.allowMac("apple_notes");
     await user.click(within(banner()).getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(tile()).toHaveAccessibleName("Apple Notes"));
-    expect(screen.queryByRole("region", { name: "Apple Notes needs you" })).toBeNull();
+    expect(screen.queryByRole("article", { name: "Apple Notes, needs you" })).toBeNull();
     expect(tile()).toHaveAccessibleDescription("Your notes, on this Mac.");
   });
 
@@ -120,7 +120,7 @@ describe("Connectors → the apps on this Mac", () => {
     computer.macApps = [{ connector: "imessage", on: true, needsPermission: true }];
     const { user } = await openConnectors(computer);
 
-    const banner = await screen.findByRole("region", { name: "iMessage needs you" });
+    const banner = await screen.findByRole("article", { name: "iMessage, needs you" });
     await user.click(
       within(banner).getByRole("button", { name: "Open System Settings for iMessage" }),
     );
@@ -210,15 +210,15 @@ describe("Connectors → the apps on this Mac", () => {
         { connector: "imessage", on: false, needsPermission: false },
       ];
       const { user } = await openConnectors(computer, platform);
-      const toAdd = () => within(screen.getByRole("region", { name: "Add an app" }));
+      const toAdd = (kind: RegExp) => within(screen.getByRole("region", { name: kind }));
 
       await pickKind(user, /^Engineering/);
-      expect(toAdd().getByRole("article", { name: "Commands" })).toBeVisible();
-      expect(toAdd().queryByRole("article", { name: "iMessage" })).toBeNull();
+      expect(toAdd(/^Engineering/).getByRole("article", { name: "Commands" })).toBeVisible();
+      expect(toAdd(/^Engineering/).queryByRole("article", { name: "iMessage" })).toBeNull();
 
       await pickKind(user, /^Communication/);
-      expect(toAdd().getByRole("article", { name: "iMessage" })).toBeVisible();
-      expect(toAdd().queryByRole("article", { name: "Commands" })).toBeNull();
+      expect(toAdd(/^Communication/).getByRole("article", { name: "iMessage" })).toBeVisible();
+      expect(toAdd(/^Communication/).queryByRole("article", { name: "Commands" })).toBeNull();
     },
   );
 

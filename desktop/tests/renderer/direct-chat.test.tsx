@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
 const QUESTION: AskedQuestion = {
@@ -140,7 +140,7 @@ describe("direct chat", () => {
       run.complete();
     });
 
-    const stepsToggle = log.getByRole("button", { name: "Used 2 steps" });
+    const stepsToggle = log.getByRole("button", { name: "Searched your notes · 2 steps" });
     expect(stepsToggle).toHaveAttribute("aria-expanded", "false");
     expect(log.queryByText(/calendar_list_events/)).not.toBeInTheDocument();
     expect(log.queryByText(/search_workspace_notes/)).not.toBeInTheDocument();
@@ -148,6 +148,9 @@ describe("direct chat", () => {
     await user.click(stepsToggle);
     expect(stepsToggle).toHaveAttribute("aria-expanded", "true");
     expect(log.getByText("Checked your calendar")).toBeInTheDocument();
+    expect(stepsToggle.closest("[data-tool-steps]")).toHaveTextContent(
+      "Done: Checked your calendar",
+    );
     expect(log.getByText("Found 3 meetings today.")).toBeInTheDocument();
     expect(log.getByText("Searched your notes")).toBeInTheDocument();
     expect(log.getByText("Found 2 matching notes.")).toBeInTheDocument();
@@ -204,12 +207,12 @@ describe("direct chat", () => {
     });
 
     const log = within(sessionLog());
-    expect(log.getByText(card.summary)).toBeInTheDocument();
+    expect(log.getByRole("region", { name: card.summary })).toBeInTheDocument();
     expect(await log.findByText("Which region should I filter by?")).toBeInTheDocument();
     expect(log.getByRole("button", { name: "North America" })).toBeInTheDocument();
   });
 
-  it("keeps legacy teammate chats rendering RepMessageView and ReplyView bubbles", async () => {
+  it("draws a teammate's chat with the user's bubble and Atlas's words as type", async () => {
     const engine = new FakeEngine();
     engine.stored.createdWith("legacy-1", { chat_mode: "teammate" });
     engine.seed(
@@ -242,7 +245,8 @@ describe("direct chat", () => {
     await within(log).findByText("Acme is on track.");
     expect(log.querySelector("[data-direct-reply]")).toBeNull();
     expect(log.querySelector(".bg-bubble-user")).not.toBeNull();
-    expect(log.querySelector(".bg-bubble-atlas")).not.toBeNull();
+    expect(log.querySelector(".bg-bubble-atlas")).toBeNull();
+    expect(log.querySelector('[data-message="atlas"]')).toHaveTextContent("Acme is on track.");
     expect(screen.getByRole("button", { name: "Choose model" })).toBeInTheDocument();
   });
 
@@ -406,6 +410,7 @@ describe("direct chat", () => {
 
     const { user } = await openMainWindow({ engine });
 
+    reachAtlas();
     const homeForm = screen.getByRole("textbox", { name: "Ask Atlas" }).closest("form");
     expect(homeForm).toHaveAttribute("data-composer-layout", "two-row");
     const homeToolbar = homeForm?.querySelector<HTMLElement>("[data-composer-toolbar]");
@@ -507,6 +512,7 @@ describe("direct chat", () => {
     };
 
     const { user } = await openMainWindow({ engine });
+    reachAtlas();
     const picker = screen.getByRole("button", { name: "Choose model" });
     await waitFor(() => expect(picker).toHaveTextContent("Claude Sonnet 5.5"));
 
@@ -603,6 +609,7 @@ describe("direct chat", () => {
       },
     };
     const failover = await openMainWindow({ engine: failoverEngine });
+    reachAtlas();
     const limitRing = await screen.findByRole("button", { name: "Usage" });
     await failover.user.click(limitRing);
     const limitPopover = await screen.findByRole("dialog", { name: "Usage details" });

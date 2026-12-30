@@ -1,6 +1,7 @@
-// Shared Connectors body used by ConnectorsPage and Plugins > Connectors (no shell/home imports).
+// Connectors inside Plugins, along one lane: what is connected, then what can be, by its kind, then
+// the files a user hands Atlas themselves. An app that connects stays where it was pressed.
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
 import {
   ADD_ACCOUNT,
@@ -17,30 +18,33 @@ import {
 } from "../../api/custom-mcp";
 import { useLocalConnectors } from "../../api/local-connectors";
 import { NeedsTheApp } from "../../components/needs-the-app";
-import { AtlasLine, ReadFailed, Skeleton, type Stat, SectionLabel } from "../../components/page";
+import { AtlasLine, Empty, ReadFailed, Skeleton } from "../../components/page";
+import { Button } from "../../components/ui/button";
 import { useSaid } from "../../components/say";
 import { onTheWeb } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
-import { AddAnApp, type SectionPick, sectionOf } from "./AddAnApp";
-import { cardKey, ConnectedList, labelOf, showConnectedCard } from "./ConnectedList";
+import { AddAnApp, addGroups, asCards, stopOf } from "./AddAnApp";
+import { cardKey, CONNECTED_STOP, ConnectedList, WAITING_STOP } from "./ConnectedList";
+import { CATEGORIES } from "./connector-categories";
 import { ConsentSheet } from "./ConsentSheet";
 import {
   connectedCount,
   connectedRows,
   countsLine,
   lostIds,
+  setupIds,
   matches,
   reads,
   type SetupFocus,
-  setupIds,
   toAdd,
 } from "./connector-words";
 import { CustomReadFailed, type CustomSheet, CustomSheets, reconnecting } from "./CustomMcp";
 import { LocalManage } from "./LocalManage";
-import { LostBanners } from "./LostBanners";
+import { Lane, LaneHead, toFirstFound } from "./Lane";
 import { DisconnectSheet, ManageSheet } from "./ManageSheet";
 import { McpSetup } from "./McpSetup";
+import { OtherWaysIn, useWaysInShown, WAYS_STOP } from "./OtherWaysIn";
 
 type Sheet = {
   id: string;
@@ -48,7 +52,7 @@ type Sheet = {
   focus?: SetupFocus;
 } | null;
 
-export function useConnectorsPageState() {
+function useConnectorsPageState() {
   const read = useConnectors();
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
@@ -62,9 +66,11 @@ export function useConnectorsPageState() {
   const [sheet, setSheet] = useState<Sheet>(
     linked ? { id: linked, mode: adding ? "add" : "connect" } : null,
   );
-  const [picked, setPicked] = useState<SectionPick>(() =>
-    sectionOf(nav.view?.shelf ?? (adding ? null : nav.tab)),
-  );
+  // The kind of app a link names, or the one last pressed here.
+  const [openAt] = useState(() => stopOf(nav.view?.shelf ?? (adding ? null : nav.tab)));
+  const [at, setAt] = useState<string | null>(openAt);
+  // What the user set out to connect from here, by its app: it keeps its place once it is.
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
   const [pickedCustom, pickCustom] = useState<CustomSheet>(null);
   const [showsLinked, setShowsLinked] = useState(true);
   const setCustomSheet = (next: CustomSheet) => {
@@ -73,17 +79,19 @@ export function useConnectorsPageState() {
   };
   const [find, setFind] = useState("");
   const again = useAgain(setSheet);
-  const pick = (next: SectionPick) => {
-    setPicked(next);
-    navigator.remember({ ...navigator.$nav.get().view, shelf: next });
+  const pick = (stop: string) => {
+    setAt(stop);
+    navigator.remember({ ...navigator.$nav.get().view, shelf: stop });
   };
   const local = useLocalConnectors();
   const list = [...(read.data?.connectors ?? []), ...local];
   const shelves = read.data?.shelves ?? [];
   const need = list.filter(needsYou);
-  const connected = connectedRows(list);
+  const connected = connectedRows(list).filter((c) => matches(c, shelves, find));
   const customs = custom.data?.connections ?? [];
-  const lostCustom = customs.filter(customLost);
+  const foundCustoms = customs.filter((connection) =>
+    matchesMcpConnection({ connection, find, presets }),
+  );
   const linkedCustom = showsLinked ? customs.find((c) => c.id === linked) : undefined;
   const customSheet: CustomSheet =
     pickedCustom ??
@@ -92,19 +100,13 @@ export function useConnectorsPageState() {
         ? reconnecting(linkedCustom)
         : { kind: "manage", id: linkedCustom.id }
       : null);
-  const count = connectedCount(list, customs);
-  const addRows = list.filter((c) => toAdd(c) && matches(c, shelves, find));
-  const foundConnected = find.trim()
-    ? [
-        ...connected
-          .filter((c) => matches(c, shelves, find))
-          .map((c) => ({ key: cardKey(c), name: labelOf(c, connected) })),
-        ...customs
-          .filter((connection) => matchesMcpConnection({ connection, find, presets }))
-          .map((c) => ({ key: cardKey(c), name: c.name })),
-      ]
-    : [];
-  const open = (c: Connector) => setSheet({ id: c.id, mode: "connect" });
+  const rows = list.filter((c) => toAdd(c) || (c.status === "on" && asked.has(connectorId(c))));
+  const groups = addGroups({ rows: rows.filter((c) => matches(c, shelves, find)), presets, find });
+  const kinds = addGroups({ rows, presets, find: "" });
+  const open = (c: Connector) => {
+    if (toAdd(c)) setAsked((was) => new Set(was).add(connectorId(c)));
+    setSheet({ id: c.id, mode: "connect" });
+  };
   const firstMail =
     need.length === 0 && customs.length === 0 && !list.some((c) => c.status === "on" && reads(c))
       ? list.find((c) => c.status === "off" && ["google", "microsoft"].includes(connectorId(c)))
@@ -121,17 +123,6 @@ export function useConnectorsPageState() {
         ]
       : [],
   );
-  const needCount = lostIds(list, customs).length;
-  const setupCount = setupIds(list, customs).length;
-  const headerStats: Stat[] =
-    !read.isPending && !read.isError && count > 0
-      ? [
-          ["plug", count, "connected"],
-          ...(needCount > 0 ? [["alert", needCount, "needs you"] as Stat] : []),
-          ...(setupCount > 0 ? [["info", setupCount, "needs setup"] as Stat] : []),
-        ]
-      : [];
-
   return {
     read,
     offline,
@@ -142,7 +133,9 @@ export function useConnectorsPageState() {
     setPreset,
     sheet,
     setSheet,
-    picked,
+    openAt,
+    at,
+    setAt,
     pick,
     customSheet,
     setCustomSheet,
@@ -151,112 +144,139 @@ export function useConnectorsPageState() {
     again,
     local,
     list,
-    need,
     connected,
     customs,
-    lostCustom,
-    count,
-    addRows,
-    foundConnected,
+    foundCustoms,
+    groups,
+    kinds,
     open,
-    headerStats,
   };
 }
 
-export function ConnectorsBody({
-  after,
-  showLine = false,
-}: {
-  after?: ReactNode;
-  showLine?: boolean;
-}) {
-  const state = useConnectorsPageState();
-  return <ConnectorsContent state={state} after={after} showLine={showLine} />;
-}
-
-export function ConnectorsContent({
-  state: s,
-  after,
-  showLine = false,
-}: {
-  state: ReturnType<typeof useConnectorsPageState>;
-  after?: ReactNode;
-  showLine?: boolean;
-}) {
+export function ConnectorsBody({ head }: { head: HTMLElement | null }) {
+  const s = useConnectorsPageState();
+  const ways = useWaysInShown();
+  const searching = s.find.trim() !== "";
+  const linked = s.connected.length + s.foundCustoms.length;
+  const files = ways && !searching;
+  const found = linked + s.groups.length;
+  const stops = [
+    ...(waitingIn(s.list, s.customs) > 0
+      ? [{ name: WAITING_STOP, count: waitingIn(s.connected, s.foundCustoms) }]
+      : []),
+    ...(connectedCount(s.list, s.customs) > 0
+      ? [{ name: CONNECTED_STOP, count: connectedCount(s.connected, s.foundCustoms) }]
+      : []),
+    // One that holds only what can't be connected yet has its tab while it is looked for.
+    ...CATEGORIES.flatMap(({ name }) => {
+      const group = s.groups.find((one) => one.name === name);
+      const known = group ?? s.kinds.find((one) => one.name === name);
+      return known ? [{ name, count: group?.tiles.length ?? 0 }] : [];
+    }),
+    ...(ways ? [{ name: WAYS_STOP, ...(files ? {} : { count: 0 }) }] : []),
+  ];
+  const answered = s.read.data !== undefined;
+  const readable = !s.read.isPending && !(s.read.isError && !s.local.length);
+  const manage = (c: Connector, focus?: SetupFocus) =>
+    s.setSheet({ id: c.id, mode: "manage", ...(focus ? { focus } : {}) });
   return (
-    <div className="flex flex-col gap-8">
-      {showLine && (!s.read.isError || s.local.length > 0) && (
+    <>
+      {!s.read.isError && (
         <ConnectorsLine
           list={s.list}
           custom={s.customs}
           loading={s.read.isPending}
-          failed={s.read.isError}
           offline={s.offline}
-          onRetry={() => void s.read.refetch()}
         />
       )}
-      {s.read.isPending ? (
-        <Skeleton rows={9} height={56} columns={3} />
-      ) : s.read.isError && !s.local.length ? (
+      {s.read.isPending && <Skeleton rows={9} height={56} columns={3} />}
+      {s.read.isError && (
         <ReadFailed
           what="your connectors"
           busy={s.read.isFetching}
+          refresh={answered}
           onRetry={() => void s.read.refetch()}
         />
-      ) : (
-        <>
-          {onTheWeb() && (
-            <NeedsTheApp>
-              iMessage, Apple Notes, your Mac&apos;s files and Obsidian connect in the Atlas app on
-              your computer.
-            </NeedsTheApp>
-          )}
-          <LostBanners
-            lost={s.need}
-            custom={s.lostCustom}
-            offline={s.offline}
-            onReconnect={s.open}
-            onReconnectCustom={(c) => s.setCustomSheet(reconnecting(c))}
-          />
-          {s.count > 0 && (
-            <section
-              aria-label="Connected"
-              data-ui-anchor="connected"
-              className="@container flex flex-col gap-2.5"
-            >
-              <SectionLabel count={s.count}>Connected</SectionLabel>
-              <ConnectedList
-                rows={s.connected}
-                custom={s.customs}
-                presets={s.presets}
-                offline={s.offline}
-                onManage={(c, focus) =>
-                  s.setSheet({ id: c.id, mode: "manage", ...(focus ? { focus } : {}) })
-                }
-                onManageCustom={(c) => s.setCustomSheet({ kind: "manage", id: c.id })}
-              />
-            </section>
-          )}
-          {s.custom.isError && <CustomReadFailed onRetry={() => void s.custom.refetch()} />}
-          <AddAnApp
-            list={s.list}
-            rows={s.addRows}
-            find={s.find}
-            onFind={s.setFind}
-            offline={s.offline}
-            presets={s.presets}
-            catalogFailed={s.catalog.isError}
-            onRetryCatalog={() => void s.catalog.refetch()}
-            onConnectPreset={s.setPreset}
-            picked={s.picked}
-            onPick={s.pick}
-            onConnect={s.open}
-            connected={s.foundConnected}
-            onShowConnected={showConnectedCard}
-          />
-        </>
       )}
-      {after}
+      {readable && (
+        <LaneHead
+          slot={head}
+          find={s.find}
+          onFind={s.setFind}
+          onEnter={toFirstFound}
+          searchLabel="Search connectors"
+          formAnchor="search"
+          menuLabel="Go to"
+          stops={stops}
+          at={s.at}
+          onPick={s.pick}
+        />
+      )}
+      {readable && onTheWeb() && (
+        <NeedsTheApp>
+          iMessage, Apple Notes, your Mac&apos;s files and Obsidian connect in the Atlas app on your
+          computer.
+        </NeedsTheApp>
+      )}
+      {readable && answered && s.custom.isError && (
+        <CustomReadFailed onRetry={() => void s.custom.refetch()} />
+      )}
+      {readable && answered && s.catalog.isError && (
+        <p role="alert" className="m-0 flex items-center gap-2 text-meta text-ink-2">
+          More apps could not be read.
+          <Button variant="ghost" size="sm" onClick={() => void s.catalog.refetch()}>
+            Try again
+          </Button>
+        </p>
+      )}
+      {readable && searching && found === 0 && (
+        <Empty title={`No app called “${s.find.trim()}”.`} />
+      )}
+      {(files || (readable && (found > 0 || !searching))) && (
+        <Lane
+          label="Connectors"
+          order={[
+            ...s.connected.map(cardKey),
+            ...s.foundCustoms.map(cardKey),
+            ...s.groups.flatMap(({ tiles }) => tiles.map((tile) => tile.key)),
+          ].join(" ")}
+          find={s.find}
+          openAt={s.openAt}
+          onStop={s.setAt}
+        >
+          {readable && linked > 0 && (
+            <ConnectedList
+              rows={s.connected}
+              custom={s.foundCustoms}
+              presets={s.presets}
+              answered={answered}
+              offline={s.offline}
+              onManage={manage}
+              onManageCustom={(c) => s.setCustomSheet({ kind: "manage", id: c.id })}
+              onReconnect={s.open}
+              onReconnectCustom={(c) => s.setCustomSheet(reconnecting(c))}
+            />
+          )}
+          {readable && (
+            <AddAnApp
+              groups={s.groups}
+              nothing={
+                searching || !answered
+                  ? null
+                  : s.list.some((c) => !toAdd(c))
+                    ? "Everything Atlas can read is connected."
+                    : "Atlas lists nothing to connect yet."
+              }
+              cards={asCards(s.list, s.presets)}
+              offline={s.offline}
+              onConnect={s.open}
+              onManage={(c) => manage(c)}
+              onConnectPreset={s.setPreset}
+            />
+          )}
+          {files && <OtherWaysIn />}
+        </Lane>
+      )}
       {s.preset && (
         <McpSetup
           target={{ kind: "new-preset", preset: s.preset }}
@@ -265,33 +285,24 @@ export function ConnectorsContent({
       )}
       <CustomSheets sheet={s.customSheet} onSheet={s.setCustomSheet} />
       <Sheets list={s.list} sheet={s.sheet} onSheet={s.setSheet} onAgain={s.again} />
-    </div>
+    </>
   );
 }
 
-export function ConnectorsLine({
+const waitingIn = (list: readonly Connector[], customs: readonly McpConnectionView[]) =>
+  lostIds(list, customs).length + setupIds(list, customs).length;
+
+function ConnectorsLine({
   list,
   custom,
   loading,
-  failed,
   offline,
-  onRetry,
 }: {
   list: readonly Connector[];
   custom: readonly McpConnectionView[];
   loading: boolean;
-  failed: boolean;
   offline: boolean;
-  onRetry: () => void;
 }) {
-  if (failed) {
-    return (
-      <AtlasLine
-        text="Atlas can't reach your connectors right now, so it can't say what is connected."
-        acts={[{ label: "Try again", run: onRetry }]}
-      />
-    );
-  }
   if (loading) return <AtlasLine text="Reading what Atlas is connected to." />;
   if (list.length === 0 && custom.length === 0) {
     return <AtlasLine text="Atlas lists nothing to connect yet." />;

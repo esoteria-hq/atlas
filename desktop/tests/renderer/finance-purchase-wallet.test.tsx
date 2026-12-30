@@ -151,7 +151,7 @@ describe("FinanceCard multi-wallet switcher and purchase details", () => {
       expect(screen.getByText("Code SPRING15 applied (-$25.00)")).toBeTruthy();
       expect(screen.getByText("Gift note: Happy anniversary!")).toBeTruthy();
       expect(screen.getByText("$200.00 max")).toBeTruthy();
-      expect(screen.getByText("Save $25")).toBeTruthy();
+      expect(container).toHaveTextContent("$25 to save");
       expect(container.querySelector(".bg-save")).not.toBeNull();
 
       const walletGroup = screen.getByRole("group", { name: "Pay with" });

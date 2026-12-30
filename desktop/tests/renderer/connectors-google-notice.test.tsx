@@ -28,7 +28,7 @@ async function openConnectors(engine: FakeEngine) {
     bridge: { links: { open: (url) => opened.push(url), openDriveFile: () => undefined } },
   });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   return { ...page, opened };
 }
 
@@ -226,7 +226,7 @@ describe("Connect Google's notice", () => {
     const engine = new FakeEngine();
     engine.connect("priya@acme.com");
     const { user } = await openConnectors(engine);
-    const connected = screen.getByRole("region", { name: "Connected" });
+    const connected = screen.getByRole("region", { name: /^Connected/ });
 
     await user.click(within(connected).getByRole("button", { name: "Manage Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
@@ -244,7 +244,7 @@ describe("Connect Google's notice", () => {
 describe("Disconnect Google", () => {
   async function confirmFor(engine: FakeEngine) {
     const page = await openConnectors(engine);
-    const connected = screen.getByRole("region", { name: "Connected" });
+    const connected = screen.getByRole("region", { name: /^Connected/ });
     await page.user.click(within(connected).getByRole("button", { name: "Manage Google" }));
     await page.user.click(
       within(screen.getByRole("dialog", { name: "Google" })).getByRole("button", {

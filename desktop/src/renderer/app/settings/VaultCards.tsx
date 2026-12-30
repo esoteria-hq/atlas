@@ -1,4 +1,5 @@
 // Settings › Vault's sealed payment cards: masked list rows and write-only add/edit window.
+import { Icon } from "../../components/icon";
 import { useState } from "react";
 import type { VaultPaymentCard, WalletKind } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
@@ -42,6 +43,7 @@ export function PaymentCardRow({
   const holderLine = [card.cardholder_name, billing].filter(Boolean).join(" · ");
   return (
     <li aria-label={paymentCardName(card)} className={VAULT_ROW}>
+      <Icon name="card" className="flex-none text-ink-2" />
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         {card.nickname ? (
           <>
@@ -53,7 +55,7 @@ export function PaymentCardRow({
         )}
         {holderLine && <span className="text-faint text-ink-2">{holderLine}</span>}
         {card.hint && (
-          <span className="mt-0.5 inline-flex w-fit items-center rounded-full bg-paper px-2 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+          <span className="mt-0.5 inline-flex w-fit items-center rounded-[6px] bg-paper px-2 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
             When to use: {card.hint}
           </span>
         )}

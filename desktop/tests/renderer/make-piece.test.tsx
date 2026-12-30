@@ -1,6 +1,6 @@
 // An opened piece on Make: full-width focus reader with a slim top bar holding the title, inline
 // segmented versions, Details popover (with metadata, Save to Drive, and two-press Delete),
-// toggleable Say what to change drawer, Download (⌘Return), and Close / Escape back to the tile.
+// Download (⌘Return), the box that changes it at the foot, and Back or Escape to the tile.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
@@ -39,7 +39,7 @@ async function makeTwoVersions(engine: FakeEngine) {
   return { ...window, run };
 }
 
-it("opens a tile in full-width focus mode, keeps Details and Revise on-demand, and Escape brings focus back", async () => {
+it("opens a tile in full-width focus mode, keeps Details on demand, and Escape brings focus back", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   publish(engine, { name: "Dunes.png" });
@@ -53,7 +53,6 @@ it("opens a tile in full-width focus mode, keeps Details and Revise on-demand, a
   expect(makeBox).toThrow();
   expect(screen.getByRole("heading", { level: 1, name: "Dunes" })).toBeVisible();
   expect(screen.queryByRole("region", { name: "Versions" })).toBeNull();
-  expect(opened()?.querySelector("[data-revise-drawer]")).toBeNull();
   expect(opened()?.querySelector("[data-details-popover]")).toBeNull();
   expect(opened()?.querySelector(".dotlight")).toBeNull();
   expect(document.querySelectorAll("[data-main-key]")).toHaveLength(1);
@@ -79,7 +78,6 @@ it("shows the top bar's Back on an open piece, and Back stays on Make, back on t
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(2));
   const bar = screen.getByRole("navigation", { name: "Breadcrumb" });
-  expect(within(bar).queryByRole("button", { name: "Back" })).toBeNull();
   const dunes = () => screen.getByRole("button", { name: /^Dunes\.png,/ });
   await user.click(dunes());
   expect(opened()).not.toBeNull();
@@ -88,10 +86,12 @@ it("shows the top bar's Back on an open piece, and Back stays on Make, back on t
   await waitFor(() => expect(opened()).toBeNull());
   expect(screen.getByRole("heading", { level: 1, name: "Make" })).toBeVisible();
   await waitFor(() => expect(document.activeElement).toBe(dunes()));
-  expect(within(bar).queryByRole("button", { name: "Back" })).toBeNull();
+  // And Make's own way back is the Library, which keeps what is made.
+  await user.click(within(bar).getByRole("button", { name: "Library" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 });
 
-it("shows inline segmented versions beside the title, defaults to newest, and names an older one in revise words", async () => {
+it("shows inline segmented versions beside the title, defaults to newest, and names an older one in the words sent", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   const { user, run } = await makeTwoVersions(engine);
@@ -108,9 +108,6 @@ it("shows inline segmented versions beside the title, defaults to newest, and na
   await user.click(keys[0] as HTMLElement);
   expect(keys[0]).toHaveAttribute("aria-pressed", "true");
 
-  await user.click(
-    within(opened() as HTMLElement).getByRole("button", { name: "Say what to change" }),
-  );
   await user.type(
     screen.getByRole("textbox", { name: "Say what to change" }),
     "make it warmer{Enter}",
@@ -188,7 +185,7 @@ it("offers nothing to show when the copy couldn't be saved", async () => {
   expect(shown).toEqual([]);
 });
 
-it("a change to a piece made in an earlier window reaches its chat through the Revise drawer", async () => {
+it("a change to a piece made in an earlier window reaches its chat through the box at its foot", async () => {
   const engine = new FakeEngine();
   engine.seed("chat-earlier", [
     ["rep", "Make a deck: the Acme renewal"],
@@ -198,14 +195,29 @@ it("a change to a piece made in an earlier window reaches its chat through the R
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(1));
   await user.click(tiles()[0] as HTMLElement);
-  await user.click(
-    within(opened() as HTMLElement).getByRole("button", { name: "Say what to change" }),
-  );
   await user.type(
     await screen.findByRole("textbox", { name: "Say what to change" }),
     "make it warmer{Enter}",
   );
   await waitFor(() => expect(sentIn(engine, "chat-earlier").at(-1)).toBe("make it warmer"));
+});
+
+it("stands a piece's own cover where its preview can't be drawn, with Retry under it", async () => {
+  const engine = new FakeEngine();
+  publish(engine, { name: "Q4 recap.pptx", kind: "office" });
+  for (const method of ["artifact.preview", "artifact.text"] as const)
+    engine.handlers[method] = (_params, { refuse }) =>
+      refuse({ code: -32603, message: "It can't be read." });
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.click(tiles()[0] as HTMLElement);
+  const stage = await waitFor(() => {
+    const found = opened()?.querySelector<HTMLElement>("[data-no-preview]");
+    if (!found) throw new Error("no cover yet");
+    return found;
+  });
+  expect(stage.querySelector("[data-cover-art=deck]")).toHaveTextContent("Q4 recap");
+  expect(within(stage).getByRole("button", { name: "Retry preview" })).toBeVisible();
 });
 
 it("deletes only on a second press within 4 s inside Details, and resets after", async () => {
@@ -232,7 +244,7 @@ it("deletes only on a second press within 4 s inside Details, and resets after",
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Dunes/));
 });
 
-it("opens the Revise drawer with Say what to change and shows origin and time inside Details", async () => {
+it("keeps Say what to change at its foot, and shows origin and time inside Details", async () => {
   const engine = new FakeEngine();
   engine.stored.session("chat-q4").title = "Will you hit the quarter";
   engine.stored.store("chat-q4", "rep", "Will we hit the quarter?");
@@ -247,11 +259,9 @@ it("opens the Revise drawer with Say what to change and shows origin and time in
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(1));
   await user.click(tiles()[0] as HTMLElement);
-  await user.click(
-    within(opened() as HTMLElement).getByRole("button", { name: "Say what to change" }),
-  );
   const box = screen.getByRole("textbox", { name: "Say what to change" });
-  await waitFor(() => expect(document.activeElement).toBe(box));
+  expect(document.querySelector("[data-change-dock]")).toContainElement(box);
+  await user.click(box);
   await user.keyboard("which deal decides it?{Enter}");
   await waitFor(() => expect(sentIn(engine, "chat-q4")).toContain("which deal decides it?"));
   await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Details" }));

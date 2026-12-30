@@ -162,7 +162,7 @@ afterEach(() => {
 });
 
 describe("ProductRichCard and ProductCarousel", () => {
-  it("renders safe data images, blocks remote urls with monogram fallback, and shows amber Save badge", async () => {
+  it("renders safe data images, blocks remote urls with monogram fallback, and says what there is to save", async () => {
     const user = userEvent.setup();
     const { client, queries } = startTestEngine();
     try {
@@ -176,7 +176,7 @@ describe("ProductRichCard and ProductCarousel", () => {
 
       const img = screen.getByRole("img", { name: "Breville Bambino Plus" });
       expect(img.getAttribute("src")).toBe(TINY_PNG);
-      expect(screen.getByText("Save $100")).toBeTruthy();
+      expect(container).toHaveTextContent("$100 to save");
       expect(screen.getByText("$499.95").tagName).toBe("S");
       expect(
         screen.getByText("Rated 4.8 (1,420) · Fast heat-up and consistent steam wand"),
@@ -453,7 +453,7 @@ describe("useSessionCart, CartHeaderButton, and CartModal", () => {
       const dialog = await screen.findByRole("dialog");
       const brevilleSection = within(dialog).getByRole("region", { name: "Breville" });
       expect(within(brevilleSection).getByText("14 days left")).toBeTruthy();
-      expect(within(brevilleSection).getByText("Save $100")).toBeTruthy();
+      expect(brevilleSection).toHaveTextContent("$100 to save");
 
       const fellowSection = within(dialog).getByRole("region", { name: "Fellow" });
       expect(within(fellowSection).getByText("3 days left")).toBeTruthy();

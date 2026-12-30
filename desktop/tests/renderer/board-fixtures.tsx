@@ -1,5 +1,8 @@
 // Fixtures for the area board's tests: the reads a board is drawn from, and one way to draw it.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { atom } from "nanostores";
+import { type Reach, ReachContext, type ReachStore } from "../../src/renderer/store/reach";
+import { ChatContext, type ChatStores } from "../../src/renderer/app/session/chat-context";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type {
@@ -24,6 +27,7 @@ import {
 import { type Area, type AreaId, areaById } from "../../src/renderer/app/work/areas";
 import type { BoardReads } from "../../src/renderer/app/work/board";
 import type { AreaChat } from "../../src/renderer/app/work/board/board-data";
+import { ApprovalsContext, createApprovals } from "../../src/renderer/store/approvals";
 import { createJoined, JoinedContext } from "../../src/renderer/store/joined";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
 
@@ -167,6 +171,7 @@ export function page(path: string, extra: Partial<RolodexPageEntry> = {}): Rolod
     updated: "2026-11-12",
     tab: "prospects",
     emails: [],
+    people: [],
     open_deal: null,
     ...extra,
   } as RolodexPageEntry;
@@ -339,28 +344,56 @@ export function fakeEngineReads(answers: Record<string, (params: unknown) => unk
   return { engine, asked };
 }
 
+/** The chats a tile asks Atlas in, with none in them. */
+const CHATS = { sessions: { refresh: async () => undefined } } as unknown as ChatStores;
+
+/** An engine with nothing waiting on the user, for the needs a person's card reads. */
+const QUIET = {
+  state: "closed",
+  request: () => new Promise(() => undefined),
+  command: () => new Promise(() => undefined),
+  on: () => () => undefined,
+  onEvent: () => () => undefined,
+  onState: () => () => undefined,
+  onProfileEvent: () => () => undefined,
+} as unknown as EngineClient;
+
+const IN_REACH: ReachStore = {
+  $reach: atom<Reach>("open"),
+  $pressHeld: atom(false),
+  checkNow: async () => "signed-in",
+};
+
 /** Draws `node` over a query client, the given sources, a navigator and an engine. */
 export function draw(
   node: ReactNode,
   {
     sources = fakeSources().sources,
     navigator = createNavigator(),
-    engine = fakeEngineReads({}).engine,
+    engine: given = fakeEngineReads({}).engine,
   }: {
     sources?: TestSourcePatch;
     navigator?: Navigator;
     engine?: ReturnType<typeof fakeEngineReads>["engine"];
   } = {},
 ) {
+  const engine = { ...QUIET, ...given };
   installNullSources(engine as unknown as EngineClient);
   applyTestSources(engine as unknown as EngineClient, sources);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const joined = createJoined();
+  const approvals = createApprovals(QUIET);
   const wrapped = (inner: ReactNode) => (
     <QueryClientProvider client={client}>
       <EngineContext value={engine as never}>
         <NavigatorContext value={navigator}>
-          <JoinedContext value={joined}>{inner}</JoinedContext>
+          <ReachContext value={IN_REACH}>
+            <ChatContext value={CHATS}>
+              <ApprovalsContext value={approvals}>
+                <JoinedContext value={joined}>{inner}</JoinedContext>
+              </ApprovalsContext>
+            </ChatContext>
+          </ReachContext>
         </NavigatorContext>
       </EngineContext>
     </QueryClientProvider>

@@ -2,7 +2,7 @@
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import type { SeenCard } from "../../../contract/generated";
 import { useCardSeen } from "../../api/card-seen";
 import {
@@ -18,7 +18,7 @@ import { usePlace } from "../../components/long-list";
 import { mediaPaths, withoutMedia } from "../../components/media-lines";
 import { normalPath } from "../../lib/cloud-path";
 import { cn } from "../../lib/utils";
-import type { CardPart, Correction, Reply, SentMessage } from "../../store/chat";
+import type { CardPart, Correction, Reply, ReplyPart, SentMessage } from "../../store/chat";
 import { useSomethingLit } from "../../store/lit-card";
 import { underReply } from "../../store/reply";
 import { fileItem, useSidePane } from "../../store/side-pane";
@@ -31,15 +31,17 @@ import { askIn } from "../screen";
 import { useChatStores } from "./chat-context";
 import { AiChangeNote } from "./AiChangeNote";
 import { worthOf } from "../../api/worth";
-import { type AskAgain, AnswerKeys, type Rating, WIDEST_KEYS } from "./AnswerKeys";
+import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
 import { ComebackHead, NextLook } from "./Comeback";
 import { CloudComputerCard } from "./CloudComputerCard";
 import { CardsAnswerContext, FileCards, SessionFileCards, useSessionId } from "./FileCards";
 import { normalizeQuotedText, type QuotedReply } from "./quote-reply";
 import { VoiceMemoBubble } from "./VoiceMemoBubble";
+import { SideRow } from "./SideRow";
 import { SentFiles } from "./RepMessageView";
 import { StatusLine } from "./StatusLine";
+import { stepsDone } from "./steps";
 import { useToolbar } from "../../components/use-toolbar";
 import { ReplyWords } from "./ReplyWords";
 import { MacPermissionCard } from "./MacPermissionCard";
@@ -52,6 +54,7 @@ export function ReplyView({
   litGroup = null,
   onGroup,
   working = false,
+  goesOn = false,
   stopping = false,
   statusLine = null,
   statusNote = null,
@@ -67,6 +70,8 @@ export function ReplyView({
   litGroup?: string | null;
   onGroup?: (group: string) => void;
   working?: boolean;
+  /** Its Status line stands under what the user answered, at its end. */
+  goesOn?: boolean | undefined;
   stopping?: boolean;
   statusLine?: string | null;
   statusNote?: string | null;
@@ -105,7 +110,7 @@ export function ReplyView({
       data-message={reply.id}
       data-highlighted={highlighted ? "true" : undefined}
       {...place}
-      className="group/answer flex min-w-0 flex-col gap-2.5 text-[0.875rem] leading-[1.55]"
+      className="group/answer flex min-w-0 flex-col gap-2.5 text-[0.875rem] leading-[1.6] text-ink"
     >
       <CardsAnswerContext value={answer}>
         {comeback && <ComebackHead comeback={comeback} />}
@@ -118,6 +123,7 @@ export function ReplyView({
           keys={keysShow}
           keysRoom
           lastMessage={lastMessage}
+          newest={newest}
           rating={messageRating}
           askAgain={askAgain}
           onQuote={onQuote}
@@ -125,8 +131,13 @@ export function ReplyView({
         />
         {comeback && <NextLook at={comeback.nextLook} />}
         {permission && <MacPermissionCard wait={permission} />}
-        {newest && working && (
-          <StatusLine line={statusLine} note={statusNote} stopping={stopping} />
+        {newest && working && !goesOn && (
+          <StatusLine
+            line={statusLine}
+            note={statusNote}
+            stopping={stopping}
+            done={stepsDone(reply)}
+          />
         )}
         <InfoCards cards={infoCards} sessionId={sessionId} />
         <AskedCardsFor sessionId={sessionId} callIds={callIds} />
@@ -209,6 +220,7 @@ function ReplyParts({
   keys,
   keysRoom,
   lastMessage,
+  newest,
   rating,
   askAgain,
   onQuote,
@@ -222,6 +234,7 @@ function ReplyParts({
   keys: boolean;
   keysRoom: boolean;
   lastMessage: number;
+  newest: boolean;
   rating: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: ((quote: QuotedReply) => void) | undefined;
@@ -239,6 +252,8 @@ function ReplyParts({
             key={part.callId ?? `m${index}`}
             message={part}
             keysRoom={keysRoom}
+            ends={index === lastMessage}
+            newest={newest}
             keys={
               !keys ? null : (
                 <AnswerKeys
@@ -283,7 +298,8 @@ function ReplyParts({
               </SeenInChat>
             </div>
           ) : null;
-        return <ChatCard key={part.card.id} part={part} />;
+        const run = draftsFrom(shown, index, groups);
+        return run && <Drafts key={part.card.id} parts={run} />;
       }
       case "screen_request":
       case "info_cards":
@@ -316,10 +332,16 @@ export function sentPaths(reply: Reply): string[] {
 function SentMessageView({
   message,
   keysRoom,
+  ends,
+  newest,
   keys,
 }: {
   message: SentMessage;
   keysRoom: boolean;
+  /** The reply's last message, whose keys are the reply's and stand under it. */
+  ends: boolean;
+  /** In the newest reply, where they show without a pointer. */
+  newest: boolean;
   keys: ReactNode;
 }) {
   const sessionId = useSessionId();
@@ -332,10 +354,7 @@ function SentMessageView({
       <ReplyWords text={message.content} streaming={Boolean(message.streaming)} />
     ) : null;
   return (
-    <div
-      className="group/msg flex max-w-[90%] min-w-0 items-center gap-1.5 self-start [[data-msgrow]+&]:-mt-1.5"
-      data-msgrow=""
-    >
+    <div className="group/msg relative flex w-full min-w-0 flex-col gap-1" data-msgrow="">
       <div
         className={cn(
           "flex min-w-0 flex-col gap-2",
@@ -345,7 +364,7 @@ function SentMessageView({
         {said && (
           <div
             data-message="atlas"
-            className="flex min-w-0 flex-col gap-2 rounded-[16px_16px_16px_6px] bg-bubble-atlas px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-bubble-atlas-edge)] transition-shadow group-data-[highlighted=true]/answer:ring-2 group-data-[highlighted=true]/answer:ring-ink/70 group-data-[highlighted=true]/answer:ring-offset-2 group-data-[highlighted=true]/answer:ring-offset-paper"
+            className="-mx-2.5 flex min-w-0 flex-col gap-2 rounded-[10px] px-2.5 text-ink transition-colors duration-[220ms] group-data-[highlighted=true]/answer:bg-paper-3"
           >
             {said}
           </div>
@@ -356,7 +375,7 @@ function SentMessageView({
         )}
       </div>
       {keysRoom && !message.streaming && (
-        <div className={cn(WIDEST_KEYS, "flex-none")}>
+        <div className="flex-none">
           {keys && (
             <div
               ref={barRef}
@@ -364,7 +383,12 @@ function SentMessageView({
               aria-label="Message actions"
               onKeyDown={barKeys}
               onFocus={barFocus}
-              className="w-fit opacity-0 transition-opacity duration-150 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+              className={cn(
+                "w-fit transition-opacity duration-[220ms] group-focus-within/msg:opacity-100 group-hover/msg:opacity-100",
+                ends
+                  ? cn("-ml-1.5", !newest && "opacity-0")
+                  : "absolute -top-1 right-0 rounded-[10px] bg-paper-2 opacity-0 shadow-(--shadow-card)",
+              )}
             >
               {keys}
             </div>
@@ -402,6 +426,47 @@ function CorrectionView({ correction }: { correction: Correction }) {
         </p>
       )}
     </div>
+  );
+}
+
+const standsAlone = (part: ReplyPart | undefined, groups: Map<string, CardPart[]>) =>
+  part?.kind === "approval" && !groupOf(groups, part) ? part : null;
+
+/** The cards to approve that follow each other from `index`, none grouped as one; null for one that
+ * goes on from the card before it. */
+export function draftsFrom(
+  parts: readonly (ReplyPart | undefined)[],
+  index: number,
+  groups: Map<string, CardPart[]>,
+): readonly CardPart[] | null {
+  if (standsAlone(parts[index - 1], groups)) return null;
+  const run: CardPart[] = [];
+  for (let at = index; ; at++) {
+    const next = standsAlone(parts[at], groups);
+    if (!next) return run;
+    run.push(next);
+  }
+}
+
+/** Drafts side by side while any of them waits on the user; decided before the chat was opened,
+ * each is its settled line, one under another. */
+export function Drafts({ parts }: { parts: readonly CardPart[] }) {
+  const waits = parts.some((part) => part.card.status === "pending");
+  const [beside, setBeside] = useState(waits);
+  if (waits && !beside) setBeside(true);
+  if (!beside) return parts.map((part) => <ChatCard key={part.card.id} part={part} />);
+  return (
+    <SideRow pulls={false} wide={parts.length > 1}>
+      {parts.map((part) => (
+        <div
+          key={part.card.id}
+          data-alone={parts.length === 1 ? "" : undefined}
+          className="flex flex-col gap-2.5"
+        >
+          <ChatCard part={part} />
+        </div>
+      ))}
+    </SideRow>
   );
 }
 

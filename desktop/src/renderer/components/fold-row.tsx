@@ -75,7 +75,7 @@ export function FoldRow({
           "text-meta text-ink-2 enabled:hover:text-ink disabled:text-ink-3",
         )}
       >
-        {indent && <span aria-hidden="true" className="size-6 flex-none" />}
+        {indent && <span aria-hidden="true" className="h-6 w-8 flex-none" />}
         <div className={cn(INSET_LINE, "min-h-11 justify-between py-2")}>
           <span className="flex min-w-0 items-center gap-1">
             {words}

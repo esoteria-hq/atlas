@@ -1,16 +1,16 @@
 // Settings › This Mac: everything macOS lets Atlas do here, its permissions and its apps.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { GrantKey, MacConnector, MacConnectorState } from "../../../preload/bridge";
 import { MAC_APPS_KEY } from "../../api/local-connectors";
-import { Icon } from "../../components/icon";
+import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { dictateKeyName } from "../../lib/platform";
+import { cn } from "../../lib/utils";
 import { SettingsFrame } from "./SettingsFrame";
-import { Group, Row, ROWS } from "./settings-parts";
+import { Group, ROWS, TWO } from "./settings-parts";
 import {
   askWord,
   type GrantChecklist,
@@ -33,27 +33,37 @@ const SAYS: Readonly<Record<GrantKey, () => string>> = {
   full_disk_access: () => "Lets Atlas read your texts and look things up in your other apps.",
 };
 
-const APPS: readonly { connector: MacConnector; anchor: string; title: string; says: string }[] = [
+const APPS: readonly {
+  connector: MacConnector;
+  icon: IconName;
+  anchor: string;
+  title: string;
+  says: string;
+}[] = [
   {
     connector: "mac_contacts",
+    icon: "people",
     anchor: "permission-contacts",
     title: "Contacts",
     says: "Finds people in your Mac's Contacts, and puts names on your texts.",
   },
   {
     connector: "apple_notes",
+    icon: "doc",
     anchor: "permission-notes",
     title: "Notes",
     says: "Reads your notes and adds new ones.",
   },
   {
     connector: "apple_mail",
+    icon: "mail",
     anchor: "permission-mail",
     title: "Mail",
     says: "Reads your Mail and saves drafts there.",
   },
   {
     connector: "imessage",
+    icon: "chat",
     anchor: "permission-messages",
     title: "Messages",
     says: "Sends the texts you approve.",
@@ -68,7 +78,7 @@ export function PermissionsTab() {
   return (
     <SettingsFrame tab="permissions">
       <Group title="Permissions">
-        <ul className={ROWS} aria-label="Permissions">
+        <ul className={cn(ROWS, TWO)} aria-label="Permissions">
           {rows.map((row) => (
             <GrantRowHere key={row.key} row={row} checklist={checklist} />
           ))}
@@ -79,15 +89,42 @@ export function PermissionsTab() {
   );
 }
 
+/** One thing macOS lets Atlas do: its name, how it stands, and what it is for under both. */
+function Permission({
+  icon,
+  anchor,
+  title,
+  says,
+  children,
+}: {
+  icon: IconName;
+  anchor: string | undefined;
+  title: string;
+  says: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li data-ui-anchor={anchor} className="set-grant">
+      <Icon name={icon} className="flex-none text-ink-2" />
+      <b className="text-body font-medium text-ink">{title}</b>
+      <span className="flex min-h-[30px] items-center gap-2">{children}</span>
+      <span data-says="" className="text-faint text-pretty text-ink-3">
+        {says}
+      </span>
+    </li>
+  );
+}
+
 /** One refused before opens System Settings instead: macOS never asks twice. */
 function GrantRowHere({ row, checklist }: { row: GrantRow; checklist: GrantChecklist }) {
   const state = checklist.states?.[row.key];
   const stuck = state !== "granted" && checklist.asked.has(row.key) ? stuckSwitch(row) : null;
   return (
-    <Row
+    <Permission
+      icon={row.icon}
       anchor={row.anchor}
       title={row.title}
-      sub={
+      says={
         <>
           {SAYS[row.key]()}
           {stuck && (
@@ -133,17 +170,17 @@ function GrantRowHere({ row, checklist }: { row: GrantRow; checklist: GrantCheck
           </Button>
         )
       )}
-    </Row>
+    </Permission>
   );
 }
 
 function Allowed({ title, onChange }: { title: string; onChange: () => void }) {
   return (
     <>
-      <Chip tone="ok">
-        <Icon name="check" size="xs" />
-        Allowed
-      </Chip>
+      <span title="Allowed" className="grid size-7 place-items-center text-ink">
+        <Icon name="check" size="s" />
+        <span className="sr-only">Allowed</span>
+      </span>
       <Button
         size="sm"
         variant="quiet"
@@ -178,12 +215,12 @@ function AppRows() {
   };
   return (
     <Group title="Apps">
-      <ul className={ROWS} aria-label="Apps">
-        {shown.map(({ connector, anchor, title, says }) => {
+      <ul className={cn(ROWS, TWO)} aria-label="Apps">
+        {shown.map(({ connector, icon, anchor, title, says }) => {
           const state = apps.data?.find((one) => one.connector === connector);
           const allowed = state?.on === true && !state.needsPermission;
           return (
-            <Row key={connector} anchor={anchor} title={title} sub={says}>
+            <Permission key={connector} icon={icon} anchor={anchor} title={title} says={says}>
               {allowed ? (
                 <Allowed
                   title={title}
@@ -199,7 +236,7 @@ function AppRows() {
                   {busy === connector ? "Asking" : state?.on ? "Turn on" : "Allow"}
                 </Button>
               )}
-            </Row>
+            </Permission>
           );
         })}
       </ul>

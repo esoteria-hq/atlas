@@ -7,6 +7,8 @@ import type {
   ExecutionOrigin,
   ExecutionOriginKind,
 } from "../../contract/generated";
+import { PRESS_ROOM } from "./ui/press-room";
+import { cn } from "../lib/utils";
 
 /** Where an Atlas card's work came from: its about line, what started it, and Atlas's estimate
  * of its worth, which an approval card it prepared with no deal behind it carries. */
@@ -59,7 +61,10 @@ export function aboutLine(about?: CardAbout | null, origin?: ExecutionOriginKind
           target="_blank"
           rel="noreferrer"
           aria-label={`Open in ${app}`}
-          className="flex-none font-medium text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink"
+          className={cn(
+            PRESS_ROOM,
+            "flex-none font-medium text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink",
+          )}
         >
           Open
         </a>

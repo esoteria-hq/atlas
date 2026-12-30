@@ -1,6 +1,6 @@
 // A researched figure (the financial engine's) read as a figure's line is designed (a receipt's; a
 // card shows the figure as its tag, a label; how it was worked out is under the card's Details,
-// FigureSource.tsx): the amount, its book and what the money is for ("$14,000 Grow ·
+// FigureSource.tsx): the amount, its book and what the money is for ("$14,000 to earn ·
 // Contoso's Q1 expansion"), How? opening how it was worked out, where its numbers came from, what
 // it assumes, when it counts, how sure Atlas is and its history.
 // With no figure Atlas can stand behind, the line is Answer, grey and alone
@@ -8,9 +8,12 @@
 import { type ReactNode, useRef, useState } from "react";
 import type { FinancialView } from "../../../contract/generated";
 import { preciseMoney } from "../../../shared/money";
-import { BOOK, BookMark } from "../../components/book-mark";
+import { BookMark } from "../../components/book-mark";
+import { bookWord } from "../../lib/words";
 import { FinancialHistory } from "./FinancialHistory";
 import { FoldLayer } from "../../components/open-layer";
+import { PRESS_ROOM } from "../../components/ui/press-room";
+import { cn } from "../../lib/utils";
 
 export const hasFigure = (value: FinancialView): boolean =>
   value.eligible &&
@@ -24,7 +27,17 @@ export const financialAmount = (value: FinancialView): string =>
     value.cadence && value.cadence !== "once" ? `/${value.cadence}` : ""
   }`;
 
-export function FinancialLine({ value }: { value: FinancialView }) {
+/** What of a figure has come true, less what was taken back, and whether that is all of it. */
+export function cameTrue(value: FinancialView): { cents: number; all: boolean } {
+  const cents = (value.history ?? []).reduce((sum, entry) => sum + entry.amount_cents, 0);
+  return {
+    cents,
+    all: cents > 0 && (value.remaining_cents === 0 || cents >= (value.amount_cents ?? 0)),
+  };
+}
+
+/** `done`: the figure is what came true, however much more there may be. */
+export function FinancialLine({ value, done }: { value: FinancialView; done?: boolean }) {
   const [open, setOpen] = useState(false);
   const how = useRef<HTMLButtonElement>(null);
   const book = value.category === "grow" || value.category === "save" ? value.category : null;
@@ -37,7 +50,9 @@ export function FinancialLine({ value }: { value: FinancialView }) {
           <BookMark book={book} />
           {financialAmount(value)}
         </span>
-        <span className="font-medium text-ink-2">{BOOK[book].word}</span>
+        <span className="font-medium text-ink-2">
+          {bookWord(book, done ?? cameTrue(value).all)}
+        </span>
         {why?.goal && <span className="text-ink-3">· {why.goal}</span>}
         {why && (
           <button
@@ -45,7 +60,10 @@ export function FinancialLine({ value }: { value: FinancialView }) {
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="ml-auto rounded-[6px] px-1 text-ink-3 underline decoration-hair underline-offset-[3px] transition-colors hover:text-ink"
+            className={cn(
+              PRESS_ROOM,
+              "ml-auto rounded-[6px] px-1 text-ink-3 underline decoration-hair underline-offset-[3px] transition-colors hover:text-ink",
+            )}
           >
             {open ? "Hide" : "How?"}
           </button>

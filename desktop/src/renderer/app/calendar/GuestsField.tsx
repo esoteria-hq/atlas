@@ -8,9 +8,11 @@ import {
   useRolodexApi,
   useRolodexFind,
 } from "../../api/rolodex-pages";
+import { Face } from "../../components/face";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { initials } from "../rolodex";
 
 const SUGGESTED = 5;
 const SEARCHED = SUGGESTED * 2;
@@ -85,9 +87,10 @@ export function GuestsField({
         {guests.map((g) => (
           <span
             key={g}
-            className="inline-flex h-7 items-center gap-1 rounded-full bg-paper pr-1 pl-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+            className="inline-flex h-7 items-center gap-1 rounded-[6px] bg-paper-3 pr-1 pl-0.5 text-meta text-ink"
           >
-            {nameOf(g) ?? g}
+            <Face name={nameOf(g) ?? g} initials={initials(nameOf(g) ?? g)} size="s" />
+            <span className="pl-1">{nameOf(g) ?? g}</span>
             <Button
               type="button"
               variant="faint"
@@ -122,9 +125,9 @@ export function GuestsField({
               key={p.email}
               type="button"
               onClick={() => pick(p)}
-              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink"
+              className="leaf inline-flex h-9 items-center gap-2 rounded-[10px] pr-3.5 pl-1.5 text-meta font-medium text-ink-2 hover:text-ink"
             >
-              <Icon name="plus" size="xs" />
+              <Face name={p.name ?? p.email} initials={initials(p.name ?? p.email)} size="s" />
               {p.name ?? p.email}
             </button>
           ))}

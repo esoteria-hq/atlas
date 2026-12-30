@@ -22,7 +22,13 @@ import type { EngineUpdate } from "../../shared/self-hosting";
 import { createChat } from "../store/chat";
 import { ConnectorsContext, createConnectorsStore } from "../store/connectors";
 import { createJoined, JoinedContext } from "../store/joined";
-import { createNavigator, type Navigator, NavigatorContext, useNavigator } from "../store/nav";
+import {
+  createNavigator,
+  holdNavigator,
+  type Navigator,
+  NavigatorContext,
+  useNavigator,
+} from "../store/nav";
 import { createReach, ReachContext } from "../store/reach";
 import { createScreen, ScreenContext } from "../store/screen";
 import { createMadeFiles } from "../store/made-files";
@@ -54,10 +60,10 @@ import { useEngineUpgradeSync } from "./shell/engine-refresh";
 import { ScreenMetaHost } from "./shell/screen-meta";
 import { Shell } from "./shell/Shell";
 import { UpdateRequired } from "./shell/Updates";
-import { setQuestionAnswerRefresh } from "../store/question-answers";
+import { setAnswering } from "../store/question-answers";
 import { setDecideOffScreen, show, spokenOf } from "../store/voice";
 import { NeedsOutside } from "./needs/NeedsOutside";
-import { prefetchPages } from "./lazy-page";
+import { pageLoading, prefetchPages } from "./lazy-page";
 import { pageView } from "./window-pages";
 import { pageReads, readChatsAhead, readPagesAhead } from "./page-reads";
 import { chatCopies } from "../api/chat-pages";
@@ -107,6 +113,9 @@ export function MainWindow({
   });
   const [approvals] = useState(() => createApprovals(engine, sayBack, queries));
   const [navigator] = useState(() => createNavigator("home"));
+  const [shown] = useState(() =>
+    holdNavigator(navigator, (section) => pageLoading(pageView(section))),
+  );
   const [joined] = useState(createJoined);
   const [connectors] = useState(createConnectorsStore);
   const [update] = useState(() => createUpdateStore(window.atlas.updates));
@@ -155,11 +164,14 @@ export function MainWindow({
   useOnePasswordDeviceSync(engine, queries);
   useSyncConnection(engine);
   useEffect(() => {
-    setQuestionAnswerRefresh(engine, (session, task) => {
-      void answeredNow(queries, session, task);
-      chatStores.chat.reload(session);
+    setAnswering(engine, {
+      refresh: (session, task) => {
+        void answeredNow(queries, session, task);
+        chatStores.chat.reload(session);
+      },
+      goesOn: chatStores.chat.goesOn,
     });
-    return () => setQuestionAnswerRefresh(engine, null);
+    return () => setAnswering(engine, null);
   }, [engine, chatStores, queries]);
   useRingsFollowTab();
   useEffect(() => window.atlas.mainWindow.started?.(), []);
@@ -276,7 +288,7 @@ export function MainWindow({
                                   <CanvasHostContext value={canvasHost}>
                                     <ScreenMetaHost>
                                       <UpdateRequired preparing={preparingUpdate}>
-                                        <Shell>
+                                        <Shell shown={shown}>
                                           <Suspense fallback={null}>
                                             <Page />
                                           </Suspense>

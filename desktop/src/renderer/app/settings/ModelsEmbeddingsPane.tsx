@@ -1,5 +1,6 @@
 // Settings › Models › Embeddings: local ONNX embedding models, cloud providers, and fallback to
 // the built-in static skill list when nothing is downloaded or configured.
+import { ServiceMark } from "./ServiceMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type {
@@ -19,7 +20,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
-import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
+import { BOX, LIT, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 import { FIELD_GROUP } from "../../components/ui/field";
 
 function formatBytes(bytes: number): string {
@@ -67,10 +68,10 @@ export function EmbeddingsPane() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <div className={`${LIT} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active embeddings</span>
-          <span className="truncate text-body font-medium text-ink">{activeLabel}</span>
+          <span className="text-meta text-ink-3">Active embeddings</span>
+          <span className="truncate text-title font-medium text-ink">{activeLabel}</span>
           <span className="text-faint text-ink-3">
             {view.active_mode === "static"
               ? "Download a local model or connect a cloud provider to shrink chat prompts and improve skill matching."
@@ -256,16 +257,15 @@ function CloudEmbeddingRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={model.provider.name} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             {model.provider.name}
             {active && <Chip tone="ok">Active</Chip>}
           </span>
-          <span className="truncate text-faint text-ink-3">
-            {connected ? currentModel : "Select model & API key"}
-          </span>
+          {connected && <span className="truncate text-faint text-ink-3">{currentModel}</span>}
         </span>
         <span className="flex flex-none items-center gap-2.5">
           <StatusDot tone={connected ? "ok" : "muted"}>

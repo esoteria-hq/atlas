@@ -211,9 +211,10 @@ describe("the Compose key at the website", () => {
   it("is Talk to Atlas's chord, held, wherever a hint names it", async () => {
     await openMainWindow({ platform: "web" });
 
-    const box = (await screen.findByRole("textbox", { name: "Ask Atlas" })).closest("form");
-    const door = box?.nextElementSibling as HTMLElement;
-    await waitFor(() => expect(door).toHaveTextContent(/^Hold\s*Ctrl\s*Shift\s*Space\s*and say/));
+    const how = await screen.findByRole("button", { name: /^Just type/ });
+    await waitFor(() =>
+      expect(how).toHaveTextContent(/^Just type, or hold\s*Ctrl\s*Shift\s*Space\s*and talk$/),
+    );
   });
 });
 

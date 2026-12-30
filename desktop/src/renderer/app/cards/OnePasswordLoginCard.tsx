@@ -153,7 +153,7 @@ export function OnePasswordLoginCard({ card }: { card: OnePasswordLoginCardView 
           {shownLogins.map((login) => (
             <li
               key={login.origin}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-hair bg-paper px-2.5 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] bg-paper px-2.5 py-2"
             >
               <div className="min-w-0">
                 <p className="m-0 text-meta font-medium text-ink">{login.label}</p>
@@ -316,7 +316,7 @@ function OnePasswordCardBody({
   if (handoffOpen) {
     return (
       <form
-        className="flex flex-col gap-2.5 rounded-[10px] border border-hair bg-paper p-3"
+        className="flex flex-col gap-2.5 rounded-[10px] bg-paper p-3"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();

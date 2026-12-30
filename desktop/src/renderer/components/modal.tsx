@@ -29,6 +29,19 @@ function holdsWords(at: EventTarget | null): boolean {
 const inAField = (at: Element | null): at is HTMLElement =>
   at instanceof HTMLElement && at.matches("input, textarea, select, [data-raw='field']");
 
+const FIELDS =
+  'input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"]),textarea';
+
+/** Where the user would start typing. */
+function firstEmptyField(within: HTMLElement | null): HTMLElement | null {
+  const fields = within?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(FIELDS) ?? [];
+  for (const field of fields) {
+    if (!field.value && !field.disabled && !field.readOnly && !field.closest("[hidden], [inert]"))
+      return field;
+  }
+  return null;
+}
+
 /** What had the focus before each open window, nearest first. */
 const openersOf = new WeakMap<Element, readonly HTMLElement[]>();
 
@@ -74,7 +87,9 @@ export function Modal({
   // nothing, and Escape in a field leaves the field before it closes the window.
   const typed = useRef(false);
   const focusInitial = (event: Event) => {
-    const target = initialFocusRef?.current;
+    const content = event.target instanceof HTMLElement ? event.target : null;
+    // Never the Close key, which the first space typed would press.
+    const target = initialFocusRef?.current ?? firstEmptyField(content) ?? content;
     if (!target) return;
     event.preventDefault();
     target.focus();
@@ -100,7 +115,10 @@ export function Modal({
           const at = document.activeElement;
           if (!(typed.current || dirty) || !inAField(at)) return;
           event.preventDefault();
-          at.blur();
+          // Out of the field and still in the window: the next Escape closes it.
+          const content = at.closest<HTMLElement>('[role="dialog"]');
+          if (content) content.focus();
+          else at.blur();
         }}
         onOpenAutoFocus={focusInitial}
         onCloseAutoFocus={giveFocusBack}
@@ -109,7 +127,7 @@ export function Modal({
       >
         <div
           className={cn(
-            "flex flex-none items-center gap-2.5 border-b border-hair-2 pr-3 pl-5",
+            "flex flex-none items-center gap-2.5 pr-3 pl-5",
             mark || sub ? "min-h-14 gap-3.5 py-4" : "h-14",
           )}
         >
@@ -122,7 +140,7 @@ export function Modal({
             <Icon name="x" />
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-5 pt-[18px] pb-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-5 pt-1 pb-5">
           {children}
         </div>
         {foot && <ModalFoot>{foot}</ModalFoot>}
@@ -137,7 +155,7 @@ function ModalFoot({ children }: { children: ReactNode }) {
   return (
     <div
       ref={foot}
-      className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-hair-2 px-5 py-3.5"
+      className="flex flex-none flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-5"
     >
       {children}
     </div>

@@ -1,6 +1,7 @@
 // Every change the Routines page makes: Off or Draft, Run it now, Delete, saving, a suggestion's
 // Add.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesScreen.tsx.
+import type { RoutineTrigger } from "../../../contract/generated";
 import type { ConnectFirst } from "./ConnectToRun";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -11,17 +12,21 @@ import {
   type RoutinesApi,
   ROUTINES_KEY,
   type RoutineSuggestion,
+  type RoutinesRead,
   type RoutineToSave,
   type RunAnswer,
   type StopReasonInput,
   SUGGESTIONS_KEY,
   TEMPLATES_KEY,
+  scheduleSaid,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
 import { toast, toastWithSilentUndo, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
+import { lower } from "../../lib/words";
 import { useOffline } from "../../store/reach";
-import { nextWhen } from "./routine-words";
+import { focusOn } from "./focus-on";
+import { cadenceOf, nextWhen } from "./routine-words";
 
 const NOT_CONFIRMED = "Atlas could not confirm that change. Check the row before retrying.";
 
@@ -71,7 +76,9 @@ export function useRoutineSwitches() {
   };
 
   const restore = (r: Routine) =>
-    void change(r.id, { deleted: false }, () => routines.restoreRoutine(r.id));
+    void change(r.id, { deleted: false }, () => routines.restoreRoutine(r.id)).then(() =>
+      focusOn(r.id),
+    );
   const unshow = (r: Routine, stop?: StopReasonInput) =>
     change(r.id, { deleted: true }, () => routines.deleteRoutine(r.id, stop));
 
@@ -233,6 +240,62 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
   };
 }
 
+/** Moves a routine to another time or day, the rest of it as it was, with Undo; whether it did. */
+export function useMoveRoutine() {
+  const routines = useRoutinesApi();
+  const queries = useQueryClient();
+  const reread = useReread();
+  const offline = useOffline();
+  const put = async (id: string, trigger: RoutineTrigger): Promise<Routine | null> => {
+    if (offline) {
+      toast("Atlas hasn't answered yet, so nothing moved. Try again when it's back.");
+      return null;
+    }
+    // As the page last read it: an Undo saves over the move's own revision.
+    const r = queries
+      .getQueryData<RoutinesRead>(ROUTINES_KEY)
+      ?.routines.find((each) => each.id === id);
+    const task = r?.editing?.instruction;
+    if (!r || !task) return null;
+    const revision = r.editing?.revision;
+    const saved = await attempt(
+      routines.saveRoutine({
+        editing: {
+          id,
+          ...(revision !== undefined ? { revision } : {}),
+          on: r.on,
+          preserveMemory: true,
+        },
+        name: r.name,
+        task,
+        description: r.does,
+        trigger,
+        endsAt: r.schedule?.endsAt ?? null,
+        cadence: cadenceOf(trigger.kind === "schedule" ? scheduleSaid(trigger.cron) : "Once"),
+      }),
+    );
+    if (!saved.ok || saved.value) {
+      toast((saved.ok && saved.value) || `Atlas couldn't move ${r.name}. Try again.`);
+      return null;
+    }
+    await reread();
+    return r;
+  };
+  return async (id: string, trigger: RoutineTrigger, said: string): Promise<void> => {
+    const was = await put(id, trigger);
+    const before = was?.schedule?.trigger;
+    if (!was || !before) return;
+    toastWithUndo(`${was.name} now runs ${lower(said)}.`, {
+      label: `Move ${was.name}`,
+      run: () => {
+        focusOn(id);
+        // Moved to another day, the run that had focus is another one now.
+        void put(id, before).then(() => focusOn(id));
+      },
+    });
+  };
+}
+
 /** A suggestion added as the user changed it first; null once Atlas has it, else its refusal. */
 async function addChanged(
   routines: RoutinesApi,
@@ -275,7 +338,8 @@ export function useSuggestionMoves() {
       run: () =>
         void routines
           .restoreSuggestion(s.id)
-          .then(reread, () => toast("Atlas couldn't bring that back.")),
+          .then(reread, () => toast("Atlas couldn't bring that back."))
+          .then(() => focusOn(s.id)),
     });
   };
   return {
@@ -315,6 +379,7 @@ export function useAnnounceAdded(
     if (!added) return;
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state -- the row's flash goes with the toast the arrival raises, both said once as the list changes
     setFresh(added.id);
+    focusOn(added.id);
     const first = added.next ? ` Its first run is ${nextWhen(added.next, new Date(), zone)}.` : "";
     toastWithSilentUndo(`Added ${added.name}.${first}`, {
       label: `Add ${added.name}`,

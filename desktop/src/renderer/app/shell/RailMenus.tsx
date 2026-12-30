@@ -1,6 +1,7 @@
 // The account row's menu at the rail's foot, opening upward at 260px so it sits cleanly past the
-// rail: the account line, conditional update or lost-connector rows, Settings, Library, Memory,
-// Activity, and Send feedback.
+// rail: the account line, conditional update or lost-connector rows, Settings, Memory, Activity,
+// and Send feedback.
+import { Icon } from "../../components/icon";
 import { useStore } from "@nanostores/react";
 import { type ComponentProps, useState } from "react";
 import { useMailAccount } from "../../api/mail";
@@ -13,14 +14,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { Face } from "../../components/face";
 import { onPcKeyboard } from "../../lib/platform";
 import { cn } from "../../lib/utils";
+import { useLastKnown, useTellMe } from "../../store/me";
 import { useNavigator } from "../../store/nav";
+import { $searching } from "../../store/searching";
 import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { accountInitials, companyLine } from "../rolodex/people-words";
 import type { Destination } from "./nav";
-import { RailIcon } from "./RailIcon";
 import { RailCount, railPlace } from "./RailRow";
 import { UPDATING, useInstallUpdate, useUpdateFoot, useUpdateState } from "./use-update";
 
@@ -47,16 +50,15 @@ export class MenuChoice {
 }
 
 const WORKSPACE_ITEMS: readonly Destination[] = [
-  { section: "library", label: "Library", icon: "doc" },
   { section: "memory", label: "Memory", icon: "book" },
-  { section: "trail", label: "Activity", icon: "layers" },
+  { section: "trail", label: "Activity", icon: "clock" },
 ];
 
 /** The account row at the rail's foot: the user's initials, their name and, under it, their
  * company's domain, or "Connectors need a look" with an ink dot on the initials while a connector
  * is lost, so the warning is never hidden in the menu; its name says it too. Its menu opens upward
  * at 260px (folded, beside the rail), by a click, Return or the Up arrow: the account line,
- * Settings, Library, Memory, Activity, and Send feedback. */
+ * Settings, Memory, Activity, and Send feedback. */
 export function AccountMenu({
   folded,
   here,
@@ -70,13 +72,24 @@ export function AccountMenu({
   connectors: number;
   onFeedback?: (() => void) | undefined;
 }) {
-  const userName = useRep().data?.name?.trim() ?? "";
-  const name = userName || "You";
-  const mailbox = useMailAccount().data?.account ?? null;
+  const user = useRep().data;
+  const mailRead = useMailAccount().data?.account ?? null;
   const signedUpAs = useAccountView().data?.email ?? null;
+  const known = useLastKnown(
+    user ? { name: user.name?.trim() ?? "", email: mailRead ?? signedUpAs } : null,
+  );
+  const userName = known?.name ?? "";
+  const name = userName || "You";
+  const mailbox = mailRead ?? (user ? null : (known?.email ?? null));
   const avatar = accountInitials(userName, mailbox ?? signedUpAs);
+  useTellMe(
+    userName || mailbox || signedUpAs || name,
+    avatar,
+    [mailbox, signedUpAs, ...(user?.addresses ?? [])].filter((one) => one !== null),
+  );
   const domain = mailbox ? companyLine({ email: mailbox }) : null;
   const [open, setOpen] = useState(false);
+  if (useStore($searching) && open) setOpen(false);
   const foot = useUpdateFoot(folded);
   const update = useUpdateState();
   const waiting = foot.waiting;
@@ -176,19 +189,19 @@ function AccountItems({
       </DropdownMenuItem>
       {foldedMove && (
         <DropdownMenuItem disabled={moving} onSelect={() => void moveToApplications()}>
-          <RailIcon name="upload" size="s" className="size-[17px]" />
+          <Icon name="upload" size="s" className="size-[17px]" />
           <span className="min-w-0 flex-1 truncate">Move to Applications</span>
         </DropdownMenuItem>
       )}
       {foldedWaiting && (
         <DropdownMenuItem disabled={stopping} onSelect={() => void stopAndInstall()}>
-          <RailIcon name="clock" size="s" className="size-[17px]" />
+          <Icon name="clock" size="s" className="size-[17px]" />
           <span className="min-w-0 flex-1 truncate">{stopping ? UPDATING : "Stop and update"}</span>
         </DropdownMenuItem>
       )}
       {waiting && (
         <DropdownMenuItem disabled={busy} onSelect={() => void install()}>
-          <RailIcon name="upload" size="s" className="size-[17px]" />
+          <Icon name="upload" size="s" className="size-[17px]" />
           <span className="min-w-0 flex-1 truncate">{busy ? UPDATING : "Restart to update"}</span>
         </DropdownMenuItem>
       )}
@@ -200,7 +213,7 @@ function AccountItems({
           onFocus={() => readAhead("connectors")}
           onSelect={() => choose(() => navigator.go("connectors"))}
         >
-          <RailIcon name="plug" size="s" className="size-[17px]" />
+          <Icon name="plug" size="s" className="size-[17px]" />
           <span className="min-w-0 flex-1 truncate">Connectors need a look</span>
           {connectors > 0 && <RailCount tone="ink">{connectors}</RailCount>}
         </DropdownMenuItem>
@@ -212,7 +225,7 @@ function AccountItems({
         onFocus={() => readAhead("settings")}
         onSelect={() => choose(() => navigator.go("settings"))}
       >
-        <RailIcon name="gear" size="s" className="size-[17px]" />
+        <Icon name="gear" size="s" className="size-[17px]" />
         <span className="min-w-0 flex-1 truncate">Settings</span>
         <span aria-hidden="true" className="font-mono text-faint text-ink-3">
           {settingsKey}
@@ -227,7 +240,7 @@ function AccountItems({
           onFocus={() => readAhead(page.section)}
           onSelect={() => choose(() => navigator.go(page.section))}
         >
-          <RailIcon name={page.icon} size="s" className="size-[17px]" />
+          <Icon name={page.icon} size="s" className="size-[17px]" />
           <span className="min-w-0 flex-1 truncate">{page.label}</span>
         </DropdownMenuItem>
       ))}
@@ -240,7 +253,7 @@ function AccountItems({
           })
         }
       >
-        <RailIcon name="chat" size="s" className="size-[17px]" />
+        <Icon name="chat" size="s" className="size-[17px]" />
         <span className="min-w-0 flex-1 truncate">Send feedback</span>
       </DropdownMenuItem>
     </>
@@ -281,11 +294,8 @@ function AccountRow({
         folded && "justify-center px-0",
       )}
     >
-      <span
-        aria-hidden="true"
-        className="relative grid size-7 flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-      >
-        {avatar}
+      <span aria-hidden="true" className="relative flex flex-none">
+        <Face name={name} initials={avatar} />
         {(lost || waiting) && (
           <span
             data-rail-lost-dot=""
@@ -303,11 +313,7 @@ function AccountRow({
               </span>
             )}
           </span>
-          <RailIcon
-            name="chevu"
-            size="xs"
-            className="size-3.5 flex-none text-ink-3 [stroke-width:2]"
-          />
+          <Icon name="chevu" size="xs" className="size-3.5 flex-none text-ink-3 [stroke-width:2]" />
         </>
       )}
     </button>

@@ -7,7 +7,8 @@ import { type OpenFile, useFile, useFilePdf, useFileSheets, useFileText } from "
 import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
-import { whenOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { agoIn } from "../../lib/shelf-days";
 import { useMinute } from "../../lib/use-now";
 import { CanvasFrame } from "./CanvasFrame";
 import { DocPane } from "./DocPane";
@@ -26,6 +27,7 @@ export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
   const titleId = useId();
   const file = useFile(id);
   const now = useMinute();
+  const zone = useRepZone();
   const open = file.data;
   if (file.isError) {
     return (
@@ -57,7 +59,7 @@ export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
       </Card>
     );
   }
-  const made = whenOf(new Date(open.at), now);
+  const made = agoIn(Date.parse(open.at), now.getTime(), zone);
   const when = [
     made.charAt(0).toUpperCase() + made.slice(1),
     open.meta.bytes && sizeOf(open.meta.bytes),
@@ -124,22 +126,46 @@ function Card({
   );
 }
 
-export function FileBody({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
+export function FileBody({
+  file,
+  zoom = true,
+  sideways = false,
+  titled,
+  cover,
+}: {
+  file: OpenFile;
+  zoom?: boolean;
+  /** What is said over it already, so its words don't open by saying it again. */
+  titled?: string | undefined;
+  /** There is room for a deck's slides side by side. */
+  sideways?: boolean;
+  /** What stands in a preview's place when it can't be drawn. */
+  cover?: ReactNode;
+}) {
   if (file.kind === "image" || file.kind === "video" || file.kind === "audio")
     return <MediaPreview file={file} />;
   if (isCanvas(file)) return <CanvasFrame file={file} />;
   if (file.kind === "doc") return <DocPane file={file} />;
   if (file.meta.retained && isWebPage(file)) return <SealedPage file={file} />;
-  if (file.kind === "office" && isWorkbook(file.name)) return <WorkbookPreview file={file} />;
+  if (file.kind === "office" && isWorkbook(file.name))
+    return <WorkbookPreview file={file} cover={cover} />;
   if (file.kind === "pdf" || file.kind === "office") {
     return (
       <div className="file-preview-stage">
-        <PdfPreview file={file} zoom={zoom} />
+        <PdfPreview
+          file={file}
+          zoom={zoom}
+          sideways={sideways && isDeck(file.name)}
+          cover={cover}
+        />
       </div>
     );
   }
-  if (file.kind === "text" || file.kind === "markdown") return <TextPreview file={file} />;
-  return (
+  if (file.kind === "text" || file.kind === "markdown")
+    return <TextPreview file={file} titled={titled} />;
+  return cover ? (
+    <NoPreview cover={cover}>Atlas can&apos;t show this kind of file here.</NoPreview>
+  ) : (
     <Note>
       <Icon name="file" size="s" />
       Atlas can&apos;t show this kind of file here. Download it, or save it to your Drive to read it
@@ -150,7 +176,7 @@ export function FileBody({ file, zoom = true }: { file: OpenFile; zoom?: boolean
 
 const isWorkbook = (name: string) => /\.xlsx?$/i.test(name);
 
-function WorkbookPreview({ file }: { file: OpenFile }) {
+function WorkbookPreview({ file, cover }: { file: OpenFile; cover?: ReactNode }) {
   const sheets = useFileSheets(file.id);
   if (sheets.isPending) {
     return (
@@ -163,7 +189,7 @@ function WorkbookPreview({ file }: { file: OpenFile }) {
     if (file.meta.preview?.noPdfCopy) return <TextPreview file={file} />;
     return (
       <div className="file-preview-stage">
-        <PdfPreview file={file} />
+        <PdfPreview file={file} cover={cover} />
       </div>
     );
   }
@@ -193,7 +219,17 @@ function DriveLine({ file, state }: { file: OpenFile; state?: DriveState | null 
   );
 }
 
-function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
+function PdfPreview({
+  file,
+  zoom = true,
+  sideways = false,
+  cover,
+}: {
+  file: OpenFile;
+  zoom?: boolean;
+  sideways?: boolean;
+  cover?: ReactNode;
+}) {
   const pdf = useFilePdf(file.id);
   const [refused, setRefused] = useState(false);
   const onFailed = () => setRefused(true);
@@ -206,9 +242,9 @@ function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
     return <PreviewWaiting office={file.kind === "office"} />;
   if (pdf.isError || refused || !pdf.data) {
     return file.kind === "office" && file.meta.retained ? (
-      <WordsInstead file={file} onRetry={retry} />
+      <WordsInstead file={file} onRetry={retry} cover={cover} />
     ) : (
-      <NoPreview onRetry={retry}>
+      <NoPreview onRetry={retry} cover={cover}>
         {file.kind === "office"
           ? "Could not render this preview. You can retry or export the original file."
           : "Could not render this PDF. It may be damaged, protected or too large. You can retry or export the original."}
@@ -219,34 +255,66 @@ function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
     <>
       <DriveLine file={file} state={pdf.data.drive} />
       <Suspense fallback={<PreviewWaiting />}>
-        <PdfPages pdf={pdf.data.pdf} onFailed={onFailed} zoom={zoom} />
+        <PdfPages pdf={pdf.data.pdf} onFailed={onFailed} zoom={zoom} sideways={sideways} />
       </Suspense>
     </>
   );
 }
 
-/** A preview that couldn't be drawn, in the middle of its room, with what to do about it. */
-function NoPreview({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
+/** A preview that couldn't be drawn, in the middle of its room, with what to do about it: under the
+ * file's own cover on one line, where the page has one. */
+function NoPreview({
+  onRetry,
+  cover,
+  children,
+}: {
+  onRetry?: () => void;
+  cover?: ReactNode;
+  children: ReactNode;
+}) {
+  const retry = onRetry && (
+    <Button variant="quiet" size="sm" onClick={onRetry}>
+      Retry preview
+    </Button>
+  );
+  if (cover)
+    return (
+      <div data-no-preview="" className="m-auto flex max-w-full flex-col items-center gap-4 p-4">
+        {cover}
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <p role="alert" className="m-0 text-meta text-ink-2">
+            {children}
+          </p>
+          {retry}
+        </div>
+      </div>
+    );
   return (
     <div className="m-auto flex max-w-[400px] flex-col items-center gap-3 p-6 text-center">
       <Icon name="file" size="l" className="text-ink-4" />
       <p role="alert" className="m-0 text-body text-ink-2">
         {children}
       </p>
-      <Button variant="quiet" size="sm" onClick={onRetry}>
-        Retry preview
-      </Button>
+      {retry}
     </div>
   );
 }
 
 /** An office file's words where its pages couldn't be drawn; with no words either, it says only
  * that. */
-function WordsInstead({ file, onRetry }: { file: OpenFile; onRetry: () => void }) {
+function WordsInstead({
+  file,
+  onRetry,
+  cover,
+}: {
+  file: OpenFile;
+  onRetry: () => void;
+  cover?: ReactNode;
+}) {
   const text = useFileText(file.id);
   if (text.isError)
     return (
-      <NoPreview onRetry={onRetry}>
+      <NoPreview onRetry={onRetry} cover={cover}>
         Atlas couldn&apos;t show this file here. Download it to open it in its own app.
       </NoPreview>
     );
@@ -266,7 +334,14 @@ function WordsInstead({ file, onRetry }: { file: OpenFile; onRetry: () => void }
   );
 }
 
-function TextPreview({ file }: { file: OpenFile }) {
+/** `text` without a first heading that only says `title` again. */
+function untitled(text: string, title: string): string {
+  const key = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const [, heading = "", rest = ""] = /^\s*#\s+(.+)\n([\s\S]*)$/.exec(text) ?? [];
+  return heading && key(heading) === key(title) ? rest : text;
+}
+
+function TextPreview({ file, titled }: { file: OpenFile; titled?: string | undefined }) {
   const text = useFileText(file.id);
   if (text.isPending) {
     return (
@@ -286,7 +361,7 @@ function TextPreview({ file }: { file: OpenFile }) {
     <FileWordsView
       name={file.name}
       document={file.kind === "markdown" || (file.kind === "office" && !isWorkbook(file.name))}
-      text={text.data.text}
+      text={titled ? untitled(text.data.text, titled) : text.data.text}
       truncated={text.data.truncated}
     />
   );

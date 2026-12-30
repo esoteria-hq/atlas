@@ -1,6 +1,8 @@
 // An email's words as they will arrive (atlas/integrations/email_format.py draws the same marks).
 import { Fragment, type ReactNode } from "react";
 import { shortWebUrl } from "../../lib/web-links";
+import { PRESS_ROOM } from "../../components/ui/press-room";
+import { cn } from "../../lib/utils";
 
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const BARE = /(?<![(\w"'=])(https?:\/\/[^\s<>()[\]]+[^\s<>()[\].,;:!?'"])/g;
@@ -27,7 +29,7 @@ export function EmailWords({
     .replace(/^\n+|\n+$/g, "")
     .split(/\n\s*\n/);
   return (
-    <div className="letter m-0 mt-1 flex flex-col gap-3 border-l-2 border-hair pl-3.5 leading-[1.65] [overflow-wrap:anywhere] text-ink-2">
+    <div className="letter m-0 flex flex-col gap-3 leading-[1.65] [overflow-wrap:anywhere] text-ink-2">
       {paragraphs.map((paragraph, index) => (
         <Fragment key={index}>{blocks(paragraph)}</Fragment>
       ))}
@@ -59,7 +61,10 @@ export function SignedOff({
             <button
               type="button"
               onClick={onToggleSignature}
-              className="self-start rounded-[4px] text-faint text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+              className={cn(
+                PRESS_ROOM,
+                "self-start rounded-[4px] text-faint text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none",
+              )}
             >
               Remove signature
             </button>
@@ -72,7 +77,10 @@ export function SignedOff({
           <button
             type="button"
             onClick={onToggleSignature}
-            className="rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+            className={cn(
+              PRESS_ROOM,
+              "rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none",
+            )}
           >
             Restore signature
           </button>

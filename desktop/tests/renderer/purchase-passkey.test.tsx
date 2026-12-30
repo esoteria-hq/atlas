@@ -5,7 +5,7 @@ import type { ApprovalCard, CardCharge, CreditSpend } from "../../src/contract/g
 import { FakeEngine } from "./fake-engine";
 import { FakePasskeyBridge } from "./fake-passkeys";
 import { engineDoes, messageBox } from "./open-session";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 
 const CHARGE: CardCharge = { shop: "Apollo", amount: "200 credits", method: "Your Apollo credits" };
 
@@ -50,6 +50,7 @@ async function proposed(passkey: FakePasskeyBridge | null, failed = false) {
     engine,
     bridge: passkey ? { passkey: passkey.bridge } : {},
   });
+  reachAtlas();
   await user.type(messageBox(), "Get their emails{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

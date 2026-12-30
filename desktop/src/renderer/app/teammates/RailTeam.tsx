@@ -32,7 +32,6 @@ import { useNavigator } from "../../store/nav";
 import { $voiceCall } from "../../store/voice-call";
 import { useChatStores } from "../session/chat-context";
 import { RenameField } from "../session/RenameField";
-import { RailIcon } from "../shell/RailIcon";
 import { RailCount } from "../shell/RailRow";
 import { NewTeammateDialog } from "./NewTeammateDialog";
 import { TeammateAvatar } from "./TeammateAvatar";
@@ -102,7 +101,7 @@ export function RailTeam({
           title="New teammate"
           onClick={() => setAdding(true)}
         >
-          <RailIcon name="plus" size="s" />
+          <Icon name="plus" size="s" />
         </Button>
       </div>
       {!collapsed && (
@@ -218,14 +217,15 @@ function TeammateRow({
             "flex h-[31px] w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-meta text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink",
             "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
             current &&
-              "bg-paper-2 font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-2",
-            unread && !current && "font-medium text-ink",
+              "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-2",
+            unread && !current && "text-ink",
             muted && "opacity-65",
           )}
         >
           <TeammateAvatar
             color={teammate.avatar_color}
             size="sm"
+            bead={teammate.is_primary}
             working={Boolean(teammate.working) || codingCount > 0}
           />
           <span className="min-w-0 flex-1 truncate">
@@ -387,7 +387,7 @@ function FoldedTeam({
             )}
           >
             <span className="relative inline-flex">
-              <RailIcon name="spark" />
+              <TeammateAvatar size="sm" bead />
               {totalWaiting > 0 && (
                 <span className="absolute -top-[7px] left-[calc(100%-2px)] grid h-[16px] min-w-[16px] place-items-center rounded-full bg-ink px-1 text-[11px] leading-none font-medium text-paper-2 ring-2 ring-paper">
                   {totalWaiting}
@@ -398,7 +398,7 @@ function FoldedTeam({
         </DropdownMenuTrigger>
         <DropdownMenuContent look="rail" side="right" align="start" className="w-[220px]">
           <DropdownMenuItem onSelect={onAdd}>
-            <RailIcon name="plus" size="s" />
+            <Icon name="plus" size="s" />
             New teammate
           </DropdownMenuItem>
           {teammates.map((member) => {
@@ -413,6 +413,7 @@ function FoldedTeam({
                 <TeammateAvatar
                   color={member.avatar_color}
                   size="xs"
+                  bead={member.is_primary}
                   working={Boolean(member.working) || memberCoding}
                 />
                 <span className="min-w-0 flex-1 truncate">{member.name}</span>

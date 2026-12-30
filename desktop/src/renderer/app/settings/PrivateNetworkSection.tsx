@@ -1,4 +1,4 @@
-// Settings › Safety & spend: Tailscale enterprise private networks and Trusted Private CA certs.
+// Settings › Computer: Tailscale enterprise private networks and Trusted Private CA certs.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { use, useState } from "react";
 import type {
@@ -16,7 +16,7 @@ import { Modal, ModalField, ModalText } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
-import { FIELD, Group, NOT_ANSWERED, notSaved, ROWS, useOneChange } from "./settings-parts";
+import { FIELD, Group, NOT_ANSWERED, notSaved, Row, ROWS, useOneChange } from "./settings-parts";
 
 type TailscaleStatus = TailnetAccountView["status"];
 export type TailscaleStateView = TailscaleStateResult;
@@ -362,36 +362,37 @@ export function PrivateNetworkSection({
             />
           )}
           {tailscale.accounts.length === 0 ? (
-            <li className="px-sheet py-4 text-meta text-ink-3">
-              No tailnets configured. Add your official Tailscale tailnet or a custom Headscale
-              control server.
-            </li>
+            <Row
+              icon="globe"
+              title={<span className="font-normal text-ink-2">No tailnets configured.</span>}
+              sub="Tailscale, or your own Headscale server"
+            />
           ) : (
             tailscale.accounts.map((account) => {
               const badge = STATUS_BADGE[account.status];
               return (
                 <li
                   key={account.id}
-                  className="flex flex-wrap items-start justify-between gap-3 px-sheet py-4"
+                  className="flex flex-wrap items-start justify-between gap-3 px-4 py-4"
                 >
                   <div className="flex min-w-[220px] flex-1 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-row font-medium text-ink">{account.label}</span>
+                      <span className="text-body font-medium text-ink">{account.label}</span>
                       {account.is_default && (
-                        <span className="inline-flex items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink">
+                        <span className="inline-flex items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink">
                           Default
                         </span>
                       )}
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-full px-2 py-0.5 text-faint font-medium",
+                          "inline-flex items-center rounded-[6px] px-2 py-0.5 text-faint font-medium",
                           badge.tone,
                         )}
                       >
                         {badge.label}
                       </span>
                       {account.pq_blocker_count > 0 && (
-                        <span className="inline-flex items-center rounded-full border border-hair bg-paper px-2 py-0.5 text-faint font-medium text-ink">
+                        <span className="inline-flex items-center rounded-[6px] border border-hair bg-paper px-2 py-0.5 text-faint font-medium text-ink">
                           Post-quantum blocked ({account.pq_blocker_count}{" "}
                           {account.pq_blocker_count === 1 ? "device" : "devices"} &lt; 1.82.0)
                         </span>
@@ -443,23 +444,28 @@ export function PrivateNetworkSection({
       >
         <ul className={ROWS}>
           {caList.certs.length === 0 ? (
-            <li className="px-sheet py-4 text-meta text-ink-3">
-              No private CA certificates installed. Trust up to {caList.max_certs} internal root CA
-              certificates for private Cloud Computer browsing and custom MCP servers.
-            </li>
+            <Row
+              icon="shield"
+              title={
+                <span className="font-normal text-ink-2">
+                  No private CA certificates installed.
+                </span>
+              }
+              sub="For private sites in the Cloud Computer and custom MCP servers"
+            />
           ) : (
             caList.certs.map((cert) => (
               <li
                 key={cert.id}
-                className="flex flex-wrap items-start justify-between gap-3 px-sheet py-4"
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-4"
               >
                 <div className="flex min-w-[220px] flex-1 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-row font-medium text-ink">{cert.subject_cn}</span>
+                    <span className="text-body font-medium text-ink">{cert.subject_cn}</span>
                     {cert.label && cert.label !== cert.subject_cn && (
                       <span className="text-faint text-ink-3">({cert.label})</span>
                     )}
-                    <span className="inline-flex items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-2">
+                    <span className="inline-flex items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2">
                       Expires {formatExpiry(cert.not_after)}
                     </span>
                   </div>
@@ -704,7 +710,7 @@ function AddCaCertificateDialog({
       {preview && (
         <div
           data-testid="ca-cert-preview"
-          className="flex flex-col gap-1.5 rounded-[10px] border border-hair bg-paper p-3.5"
+          className="flex flex-col gap-1.5 rounded-paper bg-paper p-3.5 shadow-line"
         >
           <span className="text-faint font-medium text-ink-2">
             Confirm certificate fingerprint before trusting

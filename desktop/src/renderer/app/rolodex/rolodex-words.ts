@@ -8,7 +8,7 @@ import type {
 } from "../../api/rolodex-pages";
 import { toast } from "../../components/toast";
 import { andList, dayLabel, dayWord, fmtAmount } from "./people-words";
-import { tabOf } from "./rolodex-tabs";
+import { isCold, tabOf } from "./rolodex-tabs";
 
 export const OFF = "Atlas hasn't answered yet. Changes to your records wait until it's back.";
 
@@ -70,25 +70,45 @@ export function kindWord(entry: RolodexPageEntry): string | null {
   return WORDS[tab ?? entry.relationship ?? ""] ?? null;
 }
 
-export function touchWords(
-  entry: RolodexPageEntry,
+export type StandingKind = "owes" | "reply" | "quiet" | "touch" | "never";
+type Standable = Pick<
+  RolodexPageEntry,
+  "kind" | "user_owes" | "waiting_on_user" | "last_touch" | "tab" | "left_out"
+>;
+
+/** How long since the two were in touch: "Last in touch yesterday", "Quiet since Sep 20". */
+function touchOf(
+  entry: Standable,
   now: number,
   zone: string | undefined,
-  touched: string | null = null,
-): string {
-  const { lead, day } = touchParts(entry, now, zone, touched);
-  return day ? `${lead} ${day}` : lead;
+): { kind: StandingKind; words: string } {
+  const day = dayWord(entry.last_touch, now, zone);
+  if (!day) return { kind: "never", words: "No contact yet" };
+  return isCold(entry, now, zone)
+    ? { kind: "quiet", words: `Quiet since ${day}` }
+    : { kind: "touch", words: `Last in touch ${day}` };
 }
 
-export function touchParts(
-  entry: RolodexPageEntry,
+/** The one thing to know of how things stand with someone, the user's own move first, in the one
+ * wording every page says it in; null for a page that is nobody's. `Standing` draws it. */
+export function standingOf(
+  entry: Standable,
   now: number,
   zone: string | undefined,
-  touched: string | null = null,
-): { lead: string; day: string | null } {
-  const day = dayLabel(entry.last_touch ?? touched, now, zone);
-  return day ? { lead: "Last in touch", day } : { lead: "No contact yet", day: null };
+): { kind: StandingKind; words: string } | null {
+  if (entry.kind !== "person") return null;
+  if (entry.user_owes > 0)
+    return {
+      kind: "owes",
+      words: `You owe ${entry.user_owes} ${entry.user_owes === 1 ? "thing" : "things"}`,
+    };
+  if (entry.waiting_on_user) return { kind: "reply", words: "Waiting for your reply" };
+  return touchOf(entry, now, zone);
 }
+
+/** When the two were last in touch, whatever waits between them. */
+export const touchWords = (entry: Standable, now: number, zone: string | undefined): string =>
+  touchOf(entry, now, zone).words;
 
 /** The newest day the page's touch lines name, as YYYY-MM-DD; null when it lists none. */
 export function newestTouch(
@@ -130,6 +150,17 @@ export function rowLine(entry: RolodexPageEntry): string | null {
   }
   return [entry.title, entry.company_name].filter(Boolean).join(", ") || null;
 }
+
+/** What they are to the user, in a line about them; nothing while Atlas doesn't know, since what
+ * waits between them is said beside it. */
+export function kindInLine(entry: RolodexPageEntry): string | null {
+  const tab = tabOf(entry);
+  return tab === "met" || tab === "oneway" ? null : kindWord(entry);
+}
+
+/** A card's line: a deal's stage and amount are drawn beside it, so only its company is said. */
+export const cardLine = (entry: RolodexPageEntry): string | null =>
+  entry.kind === "deal" ? entry.company_name : rowLine(entry);
 
 export function linkName(link: PageLink): string {
   if (link.name) return link.name;

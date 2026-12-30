@@ -89,6 +89,10 @@ export function categoryForShelf(shelf: string): Category {
   return CATEGORIES.find((c) => c.id === shelf)?.id ?? SHELF_ALIASES[shelf] ?? "productivity";
 }
 
+/** Whether a link's word names a kind of app, or an engine shelf of them. */
+export const namesCategory = (word: string): boolean =>
+  CATEGORIES.some((c) => c.id === word) || Object.hasOwn(SHELF_ALIASES, word);
+
 export const categoryName = (id: Category): string =>
   CATEGORIES.find((c) => c.id === id)?.name ?? id;
 

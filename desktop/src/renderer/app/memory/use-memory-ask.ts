@@ -1,5 +1,6 @@
 // What a Memory page asks about, and where a question typed in a box that keeps lines goes.
 import { type MemoryFiles, useMemoryFiles } from "../../api/memory";
+import { useRepZone } from "../../api/settings";
 import { useMinute } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { memoryAsk } from "../page-ask/page-asks";
@@ -23,8 +24,9 @@ export function countsOf(files: MemoryFiles | undefined): Record<MemorySection, 
 export function useMemoryAsk(section: MemorySection) {
   const read = useMemoryFiles();
   const now = useMinute();
+  const zone = useRepZone();
   const counts = countsOf(read.data);
-  const week = thisWeek(read.data, now);
+  const week = thisWeek(read.data, now, zone);
   const spec = memoryAsk({
     section: SECTIONS.find((s) => s.key === section)?.name ?? "Memory",
     counts: SECTIONS.map((s) => [s.name, counts[s.key]] as const),

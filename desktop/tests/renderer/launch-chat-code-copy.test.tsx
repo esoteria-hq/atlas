@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 
 const sampleFile = (name: string) => new File(["hello world"], name, { type: "text/plain" });
 
@@ -9,6 +9,7 @@ describe("Launch-4 chat and markdown fixes", () => {
   it("enables Home AskBox Start for attachment-only messages", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
+    reachAtlas();
     const input = await screen.findByLabelText("Files to attach");
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
 

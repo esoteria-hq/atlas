@@ -48,11 +48,11 @@ export function SearchField({
         onSubmit?.(event);
       }}
       className={cn(
-        "flex h-9 min-w-0 items-center gap-2 rounded-[10px] bg-paper-2 pr-1 pl-3 shadow-(--shadow-line) transition-shadow duration-[120ms] field-raise",
+        "flex h-9 min-w-0 items-center gap-2 rounded-[10px] bg-paper-2 pr-1 pl-3 shadow-(--shadow-card) transition-shadow duration-[120ms] field-raise",
         className,
       )}
     >
-      <Icon name="search" size="xs" className="size-3.5 flex-none text-ink-3" />
+      <Icon name="search" size="s" className="flex-none text-ink-2" />
       <input
         ref={inputRef}
         type={type}

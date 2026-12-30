@@ -46,6 +46,7 @@ import { devicesQuery, settingsQuery, timeZoneQuery } from "../api/settings";
 import { trailQuery } from "../api/trail";
 import { secretsQuery, vaultQuery } from "../api/vault-reads";
 import { tallyQuery } from "../api/worth";
+import { dayOf, type Zone } from "../lib/day-clock";
 import { dayWindow, monthWindow, namedIn } from "./calendar/calendar-words";
 import type { SessionList } from "../store/sessions";
 import { loadPageAhead, oneAtATimeWhenIdle } from "./lazy-page";
@@ -84,13 +85,28 @@ function pagesAhead<T, E, D, K extends QueryKey, P>(
   };
 }
 
+/** The user's zone, by whose clock the pages ask for a day or a month: read before either is. */
+async function zoneFirst(engine: EngineClient, queries: QueryClient): Promise<Zone> {
+  const zone = timeZoneQuery(accountApi.of(engine));
+  await ahead(zone)(queries);
+  return queries.getQueryData(zone.queryKey)?.name;
+}
+
+function dayAhead(engine: EngineClient, today: Date): Ahead {
+  return async (queries) => {
+    const zone = await zoneFirst(engine, queries);
+    const day = dayWindow(dayOf(today.getTime(), zone), zone);
+    await ahead(meetingsQuery(meetingsApi.of(engine), ...day))(queries);
+  };
+}
+
 function monthAhead(engine: EngineClient, today: Date): Ahead {
-  const meetings = meetingsQuery(
-    meetingsApi.of(engine),
-    ...monthWindow(today.getFullYear(), today.getMonth()),
-  );
   const rolodex = rolodexApi.of(engine);
   return async (queries) => {
+    const zone = await zoneFirst(engine, queries);
+    const day = dayOf(today.getTime(), zone);
+    const window = monthWindow(day.getFullYear(), day.getMonth(), zone);
+    const meetings = meetingsQuery(meetingsApi.of(engine), ...window);
     await ahead(meetings)(queries);
     const read = queries.getQueryData(meetings.queryKey);
     if (read) await ahead(peopleQuery(rolodex, namedIn(read.meetings)))(queries);
@@ -107,7 +123,6 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
   const routines = routinesApi.of(engine);
   const starts = startsApi.of(engine);
   const rolodex = rolodexApi.of(engine);
-  const meetings = meetingsApi.of(engine);
   const vault = vaultApi.of(engine);
   const memory = memoryApi.of(engine);
 
@@ -186,7 +201,7 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
       cards,
       ahead(homeResultsQuery(engine)),
       ahead(firstDiscoveryQuery(engine)),
-      ahead(meetingsQuery(meetings, ...dayWindow(today))),
+      dayAhead(engine, today),
       documents,
       trail,
       ...money,

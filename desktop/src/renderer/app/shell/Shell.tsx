@@ -1,8 +1,11 @@
 // The frame every page sits in: the rail, the banners, the top bar, one scrolling view, the toasts
 // and ⌘K.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx.
+import "./shell.css";
 import { useStore } from "@nanostores/react";
 import { useModelOff } from "../../api/health";
+import { useRepZone } from "../../api/settings";
+import { useZoneHour } from "../../store/hour-off";
 import {
   type CSSProperties,
   type ReactNode,
@@ -17,22 +20,30 @@ import { ShortcutsModal } from "./ShortcutsModal";
 import { SendFeedbackDialog } from "../settings/SendFeedbackDialog";
 import { NewTeammateDialog } from "../teammates/NewTeammateDialog";
 import { CrashBoundary } from "../../components/crash";
+import { SunWay } from "../../components/orb/SunWay";
+import { $openSky } from "../../store/open-sky";
 import { ToastHost } from "../../components/toast";
 import { VoiceCallFloatingPill } from "../voice/VoiceCallDock";
+import { useHandLight } from "../../lib/hand-light";
+import { useSecondPress } from "../../lib/second-press";
 import { cn } from "../../lib/utils";
-import { useNavigator } from "../../store/nav";
+import { type Navigator, NavigatorContext, useNavigator } from "../../store/nav";
 import { KEEPS_ITS_PLACE, TAKEOVERS } from "./nav";
 import { RAIL_FOLDED_WIDTH, useRailFold } from "../../store/rail-fold";
+import { useSearching } from "../../store/searching";
 import { Rail, type RailMode } from "./Rail";
 import { RailDivider } from "./RailDivider";
 import { createSwipeTracker } from "./swipe";
-import { OpenSearch } from "./PageOrb";
+import { UnderSky } from "../../components/ask-float";
+import { AtlasSun } from "./AtlasSun";
+import { OpenSearch, PageOrb } from "./PageOrb";
 import { TopBar } from "./TopBar";
 import { UpdateNote } from "./Updates";
 import { $heardNotice, useHeard } from "./use-heard";
 import { useMainAnnouncements } from "../../lib/use-main-announcements";
 import { useLitInView } from "./lit-in-view";
 import { useMenuCommands } from "./use-menu-commands";
+import { useReachForAtlas } from "../../components/orb/use-reach";
 import { useShellPhrases } from "./shell-phrases";
 import { useTrafficLights } from "./traffic-lights";
 import { type Crumb, useShellMeta } from "./screen-meta";
@@ -52,9 +63,11 @@ const railStyle = (px: number): CSSProperties & { "--rail-width": string } => ({
   "--rail-width": `${px}px`,
 });
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ shown, children }: { shown?: Navigator; children: ReactNode }) {
   const navigator = useNavigator();
-  const nav = useStore(navigator.$nav);
+  // The page on the sheet: the place the user is at, once it can be drawn. The rail goes at once.
+  const there = shown ?? navigator;
+  const nav = useStore(there.$nav);
   const takeover = TAKEOVERS.includes(nav.section);
   const fold = useRailFold();
   const railWidth = fold.folded ? RAIL_FOLDED_WIDTH : fold.expandedWidth;
@@ -64,7 +77,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const closeMenu = () => setMenuVisit(null);
   const railRef = useRef<HTMLElement>(null);
   const peek = useHoverPeek(railRef, !takeover && fold.folded && !fold.menu);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useSearching();
+  const [about, setAbout] = useState<string | null>(null);
+  const search = (thing?: string) => {
+    setAbout(thing ?? null);
+    setSearching(true);
+  };
+  const toggleSearch = (next: (was: boolean) => boolean) => {
+    setAbout(null);
+    setSearching(next);
+  };
   const [railMode, setRailMode] = useState<RailMode>("chat");
   const [newTeammateOpen, setNewTeammateOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -72,31 +94,38 @@ export function Shell({ children }: { children: ReactNode }) {
   const meta = useShellMeta();
   useBackGestures(!takeover, meta?.crumbs);
   const mainRef = useRef<HTMLElement | null>(null);
-  useKeepPlace(mainRef, navigator.$nav);
+  useKeepPlace(mainRef, there.$nav);
   usePageAct(mainRef);
   useReadingArrows(mainRef);
   useKeepOpenedInView();
-  useShellKeys(!takeover, setSearching, setShortcutsOpen);
+  useShellKeys(!takeover, toggleSearch, setShortcutsOpen);
   useTrailKey(!takeover);
   useReachChanges();
   useHeard(takeover);
+  useHandLight(nav.visit);
+  useSecondPress();
+  useZoneHour(useRepZone());
   useLitInView();
+  useReachForAtlas(search, nav.visit);
   useShellPhrases(takeover);
   useMenuCommands({
     navigator,
-    search: () => setSearching((was) => !was),
+    search: () => toggleSearch((was) => !was),
     fold: fold.toggle,
     feedback: () => setFeedbackOpen(true),
     enabled: !takeover,
   });
 
   const modelOff = useModelOff() || undefined;
+  const openSky = useStore($openSky);
   const page = (
     <CrashBoundary
       key={KEEPS_ITS_PLACE.includes(nav.section) ? nav.section : nav.visit}
       label={nav.section}
     >
-      {children}
+      <UnderSky value>
+        <NavigatorContext value={there}>{children}</NavigatorContext>
+      </UnderSky>
     </CrashBoundary>
   );
   if (takeover) {
@@ -113,7 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <OpenSearch value={() => setSearching(true)}>
+    <OpenSearch value={search}>
       <div
         data-model-off={modelOff}
         style={railStyle(railWidth)}
@@ -132,7 +161,7 @@ export function Shell({ children }: { children: ReactNode }) {
             mode={railMode}
             onModeChange={setRailMode}
             onCloseMenu={closeMenu}
-            onSearch={() => setSearching(true)}
+            onSearch={() => search()}
             onFeedback={() => setFeedbackOpen(true)}
           />
           {!fold.folded && !fold.menu && (
@@ -146,6 +175,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <Palette
           open={searching}
+          about={about}
           onClose={() => setSearching(false)}
           onNewTeammate={() => setNewTeammateOpen(true)}
           onOpenCode={() => {
@@ -163,7 +193,16 @@ export function Shell({ children }: { children: ReactNode }) {
             onClick={closeMenu}
           />
         )}
-        <div className="m-2 ml-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-sheet bg-paper-2 shadow-sheet max-[760px]:m-0 max-[760px]:rounded-none">
+        <div
+          data-sheet=""
+          className="main-sheet relative isolate m-2 ml-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-sheet bg-paper-2 max-[760px]:m-0 max-[760px]:rounded-none"
+        >
+          <SunWay
+            stand={
+              (nav.section === "session" && openSky) || (nav.section === "home" ? "home" : "page")
+            }
+            scroller={mainRef}
+          />
           <Banners />
           {/* TopBar sits later in DOM order than Rail, so its drag region overrides Rail's no-drag overlays in Chromium. */}
           <TopBar
@@ -176,11 +215,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <main
             ref={mainRef}
             tabIndex={-1}
-            className="relative min-h-0 min-w-0 flex-1 overflow-auto outline-none [scrollbar-gutter:stable] focus-visible:outline-none"
+            className="relative z-1 min-h-0 min-w-0 flex-1 overflow-auto outline-none focus-visible:outline-none"
           >
             <StartingScroll main={mainRef} visit={nav.visit} />
             {page}
           </main>
+          <AtlasSun onReach={() => search()} />
+          <PageOrb />
           <ToastHost />
           <VoiceCallFloatingPill />
           <HeardStatus />

@@ -2,7 +2,7 @@
 import type { NoteAddition, WordsEdits } from "../../../contract/generated";
 import { useDraftFields } from "../../store/card-drafts";
 import { QUIET, Warnings } from "./card-parts";
-import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
+import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport, WORDS } from "./in-place";
 
 function Warning({ note }: { note: NoteAddition }) {
   if (note.shared === false) return <p className={QUIET}>Added at the end of the note</p>;
@@ -20,9 +20,7 @@ function Warning({ note }: { note: NoteAddition }) {
 export function NoteShown({ note }: { note: NoteAddition }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
-        {note.text}
-      </p>
+      <p className={WORDS}>{note.text}</p>
       <Warning note={note} />
     </div>
   );

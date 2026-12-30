@@ -48,7 +48,7 @@ const READS: BoardReads[] = [
     files: [file("deck", "Launch.pptx", "chat-m", { area: "marketing" })],
   }),
   emptyReads("operations", {
-    pages: [page("companies/wingtip.md", { tab: "vendors", title: null, company_name: null })],
+    files: [file("plan", "Vendors.pptx", "chat-o", { area: "operations" })],
   }),
 ];
 
@@ -64,15 +64,16 @@ describe("every board tile at rest", () => {
         />,
       );
       await waitFor(() => expect(container.querySelector("[data-tile-waiting]")).toBeNull());
-      // A table's rows are rows, not tiles: Sales' Deals has its own test.
+      // A table's rows are rows, a deal is a card of its board and a person is People's: each has
+      // its own test.
       const tiles = [...container.querySelectorAll<HTMLElement>("[data-shelf] li")].filter(
-        (li) => !li.closest("[data-shelf-table]"),
+        (li) => !li.closest("[data-shelf-table], [data-deals], [data-board-tile=person]"),
       );
       expect(tiles.length).toBeGreaterThan(0);
       for (const tile of tiles) {
         const button = must(tile.querySelector<HTMLElement>("[data-roving]"));
         expect(
-          tile.querySelector("[data-tile-visual]"),
+          tile.querySelector("[data-tile-visual], .shelf-art"),
           button.getAttribute("aria-label") ?? "",
         ).not.toBeNull();
         fireEvent.focus(button);

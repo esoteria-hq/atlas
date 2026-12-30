@@ -59,14 +59,31 @@ it("inspects a hosted MCP and saves the selected tools", async () => {
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add a connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Company CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.click(within(drawer).getByRole("button", { name: "Inspect tools" }));
   expect(await within(drawer).findByRole("checkbox", { name: /find_contact/ })).toBeChecked();
   await user.click(within(drawer).getByRole("button", { name: /^Connect$/ }));
   expect(selected).toEqual(["find_contact"]);
+});
+
+it("names a server after its address as it is typed, until the user names it", async () => {
+  const { user } = await openMainWindow({ engine: new FakeEngine() });
+  await railTo(user, /^Connectors/);
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = within(screen.getByRole("dialog", { name: "Add a connector" }));
+  const url = drawer.getByLabelText("Server URL");
+  const name = drawer.getByLabelText("Connection name");
+  expect(drawer.getByLabelText("Authentication")).not.toBeVisible();
+
+  await user.type(url, "https://mcp.linear.app/sse");
+  expect(name).toHaveValue("Linear");
+  await user.clear(name);
+  await user.type(name, "Our Linear");
+  await user.type(url, "/v2");
+  expect(name).toHaveValue("Our Linear");
 });
 
 it("keeps a pasted Bearer token in the protected setup flow", async () => {
@@ -86,8 +103,8 @@ it("keeps a pasted Bearer token in the protected setup flow", async () => {
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add a connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Private CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.selectOptions(within(drawer).getByLabelText("Authentication"), "bearer");
@@ -127,8 +144,8 @@ it("opens the provider sign-in and waits for tool inspection before Connect", as
   const { user, openSignIn } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add a connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Company CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.selectOptions(within(drawer).getByLabelText("Authentication"), "oauth");
@@ -251,8 +268,8 @@ it("lets the user restart failed browser sign-in without leaving setup stuck", a
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add a connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Company CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.selectOptions(within(drawer).getByLabelText("Authentication"), "oauth");
@@ -322,8 +339,8 @@ it("offers local command (stdio) setup on self-hosted Atlas", async () => {
     server: { serverUrl: "http://127.0.0.1:8700", token: "dev", selfHosted: true },
   });
   await railTo(user, /^Connectors/);
-  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add a connector" });
   await user.selectOptions(within(drawer).getByLabelText("Server type"), "stdio");
   await user.type(within(drawer).getByLabelText("Connection name"), "Local Files");
   await user.type(within(drawer).getByLabelText("Command"), "npx");
@@ -493,8 +510,8 @@ it("filters a long custom MCP tool list in the custom setup drawer", async () =>
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
+  await user.click(await screen.findByRole("button", { name: "Add a connector" }));
+  const drawer = screen.getByRole("dialog", { name: "Add a connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Custom Server");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.click(within(drawer).getByRole("button", { name: "Inspect tools" }));

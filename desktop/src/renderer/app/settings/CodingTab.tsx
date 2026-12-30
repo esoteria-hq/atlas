@@ -1,6 +1,6 @@
-// Settings › Coding: default harness selector, inline run location, and open-source ACP catalog.
+// Settings › Computer › Coding: which coding agent writes the code, where it runs, and more to add.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type {
   CodingHarnessesView,
   CodingHarnessItem,
@@ -14,7 +14,6 @@ import { useEngine } from "../../api/engine-context";
 import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { Chip } from "../../components/ui/chip";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
@@ -26,10 +25,12 @@ import {
   EMPTY_DRAFT,
   slugifyHarnessId,
 } from "./CodingHarnessModal";
+import { ServiceMark } from "./ServiceMark";
 import { SettingsFrame } from "./SettingsFrame";
 import {
   Commands,
   Confirm,
+  Fold,
   Group,
   NotReady,
   notSaved,
@@ -45,24 +46,25 @@ const PLACE_OPTIONS: readonly { value: CodingJobPlace; label: string }[] = [
 ];
 
 const HARNESS_ICON: Record<CodingHarnessKind, IconName> = {
-  atlas: "spark",
+  atlas: "term",
   pi: "term",
   acp: "term",
   claude_code: "computer",
   codex: "computer",
 };
 
-function harnessChips(item: CodingHarnessItem): string[] {
+/** How a coding agent comes to be here and what it thinks with, in a founder's words. */
+function agentWords(item: CodingHarnessItem): string[] {
   switch (item.kind) {
     case "pi":
-      return ["Auto-installed", "Model relay"];
+      return ["Set up by Atlas", "on Atlas's model"];
     case "atlas":
-      return ["Built-in", "Model relay"];
+      return ["Built in", "on Atlas's model"];
     case "acp":
-      return item.model ? ["ACP", item.model] : ["ACP"];
+      return item.model ? ["Added by you", item.model] : ["Added by you"];
     case "claude_code":
     case "codex":
-      return ["Local CLI"];
+      return ["The one on this computer"];
     default: {
       const _exhaustive: never = item.kind;
       return _exhaustive;
@@ -104,13 +106,13 @@ function ConfiguredHarnessRow({
   onEdit: (item: CodingHarnessItem) => void;
   onRemove: (item: CodingHarnessItem) => void;
 }) {
-  const chips = harnessChips(item);
+  const chips = agentWords(item);
   const cmd = commandLine(item.command, item.args);
   return (
     <li
       role="none"
       aria-current={isDefault ? "true" : undefined}
-      className="flex min-h-[60px] flex-col gap-2 px-5 py-3.5"
+      className="group flex min-h-[64px] flex-col gap-2 px-4 py-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <button
@@ -132,18 +134,26 @@ function ConfiguredHarnessRow({
           >
             {isDefault && <span className="size-2 rounded-full bg-ink" />}
           </span>
-          <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
-            <Icon name={HARNESS_ICON[item.kind]} />
-          </span>
+          {item.kind === "claude_code" || item.kind === "codex" ? (
+            <ServiceMark name={item.kind === "codex" ? "codex" : "claude"} />
+          ) : (
+            <Icon name={HARNESS_ICON[item.kind]} className="flex-none text-ink-2" />
+          )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-body font-medium text-ink">{item.name}</span>
-              {chips.map((label) => (
-                <Chip key={label}>{label}</Chip>
+            </span>
+            <span
+              title={[item.summary, cmd].filter(Boolean).join("\n")}
+              className="truncate text-faint text-ink-3"
+            >
+              {chips.map((label, at) => (
+                <Fragment key={label}>
+                  {at > 0 && " · "}
+                  <span>{label}</span>
+                </Fragment>
               ))}
             </span>
-            {item.summary && <span className="text-faint text-ink-3">{item.summary}</span>}
-            {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
           </span>
         </button>
         <div className="flex flex-wrap items-center gap-2">
@@ -180,7 +190,7 @@ function ConfiguredHarnessRow({
         </div>
       </div>
       {item.installed === false && item.install_hint && (
-        <div className="pl-[68px] text-faint text-ink-2 [overflow-wrap:anywhere]">
+        <div className="pl-[84px] text-faint text-ink-2 [overflow-wrap:anywhere]">
           <Commands words={installHintWords(item.install_hint)} />
         </div>
       )}
@@ -199,50 +209,33 @@ function CatalogPresetRow({
   onCustomize: (preset: CodingHarnessPreset) => void;
   onAdd: (preset: CodingHarnessPreset) => void;
 }) {
-  const cmd = commandLine(preset.command, preset.args);
   return (
-    <li className="flex min-h-[60px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 py-3.5">
-      <div className="flex min-w-[220px] flex-1 items-center gap-3.5">
-        <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
-          <Icon name="plug" />
+    <li className="group flex min-h-[56px] items-center gap-x-4 px-4 py-2.5">
+      <Icon name="term" className="flex-none text-ink-2" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-body font-medium text-ink">{preset.name}</span>
+        <span className="text-faint text-ink-3">
+          {preset.installed === true ? "Already on this computer" : "Open source"}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-body font-medium text-ink">{preset.name}</span>
-            <Chip>ACP</Chip>
-            {preset.installed === true && <StatusDot tone="ok">Installed</StatusDot>}
-          </div>
-          {preset.description && (
-            <span className="text-faint text-ink-3">{preset.description}</span>
-          )}
-          {cmd && <span className="truncate font-mono text-faint text-ink-3">{cmd}</span>}
-          {preset.installed !== true && preset.install_hint && (
-            <span className="text-faint text-ink-3 [overflow-wrap:anywhere]">
-              <Commands words={installHintWords(preset.install_hint)} />
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={`Customize ${preset.name}`}
-          disabled={locked}
-          onClick={() => onCustomize(preset)}
-        >
-          Customize
-        </Button>
-        <Button
-          size="sm"
-          variant="quiet"
-          aria-label={`Add ${preset.name}`}
-          disabled={locked}
-          onClick={() => onAdd(preset)}
-        >
-          Add
-        </Button>
-      </div>
+      </span>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`Customize ${preset.name}`}
+        disabled={locked}
+        onClick={() => onCustomize(preset)}
+      >
+        Customize
+      </Button>
+      <Button
+        size="sm"
+        variant="quiet"
+        aria-label={`Add ${preset.name}`}
+        disabled={locked}
+        onClick={() => onAdd(preset)}
+      >
+        Add
+      </Button>
     </li>
   );
 }
@@ -282,7 +275,7 @@ export function CodingTab() {
     }
     const updated = updateView(res.value);
     const chosen = updated?.harnesses?.find((each) => each.id === updated.default_agent);
-    toast(chosen ? `Default coding harness set to ${chosen.name}.` : "Coding settings saved.");
+    toast(chosen ? `${chosen.name} writes your code now.` : "Coding settings saved.");
   };
 
   const openBlank = () => {
@@ -386,14 +379,14 @@ export function CodingTab() {
               onChange={(place) => void setDefault(data.default_agent, place)}
             />
           )}
-          <Button size="sm" variant="primary" disabled={locked} onClick={openBlank}>
-            Add harness
+          <Button size="sm" variant="quiet" disabled={locked} onClick={openBlank}>
+            Add a coding agent
           </Button>
         </>
       }
     >
-      <Group title="Default harness">
-        <ul role="radiogroup" aria-label="Default coding harness" className={ROWS}>
+      <Group title="Writes your code">
+        <ul role="radiogroup" aria-label="Default coding agent" className={ROWS}>
           {harnesses.map((item) => (
             <ConfiguredHarnessRow
               key={item.id}
@@ -409,7 +402,7 @@ export function CodingTab() {
         {!data.computer_connected && (
           <div className="flex items-center justify-between gap-2 px-1">
             <span className="text-faint text-ink-3">
-              Turn on Commands in Connectors to run local harnesses.
+              To run one on this computer, turn on Commands in Connectors.
             </span>
             <Button size="sm" variant="quiet" onClick={() => navigator.go("connectors")}>
               Open Connectors
@@ -419,9 +412,9 @@ export function CodingTab() {
       </Group>
 
       {availablePresets.length > 0 && (
-        <Group
+        <Fold
           title="More coding agents"
-          sub="Open-source ACP agents that work with Atlas's model or your own keys."
+          state={availablePresets.map((each) => each.name).join(", ")}
         >
           <ul className={ROWS}>
             {availablePresets.map((preset) => (
@@ -434,7 +427,7 @@ export function CodingTab() {
               />
             ))}
           </ul>
-        </Group>
+        </Fold>
       )}
 
       {draft && (
@@ -456,7 +449,7 @@ export function CodingTab() {
         <Confirm
           title={`Remove ${removing.name}?`}
           keep="Keep it"
-          go="Remove harness"
+          go="Remove"
           going="Removing…"
           busy={locked}
           offline={offline}

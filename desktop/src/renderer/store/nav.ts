@@ -137,6 +137,23 @@ export function createNavigator(start: Section = "home"): Navigator {
   };
 }
 
+/** The same navigator, whose place moves on only once the page there can be drawn: until then the
+ * page the user is on stays, never an empty sheet. `loading` is a page's wait, or null for none. */
+export function holdNavigator(
+  navigator: Navigator,
+  loading: (section: Section) => Promise<unknown> | null,
+): Navigator {
+  const $shown = atom<NavState>(navigator.$nav.get());
+  navigator.$nav.listen((next) => {
+    const wait = loading(next.section);
+    if (!wait) return $shown.set(next);
+    void wait.then(() => {
+      if (navigator.$nav.get() === next) $shown.set(next);
+    });
+  });
+  return { ...navigator, $nav: $shown };
+}
+
 export const NavigatorContext = createContext<Navigator | null>(null);
 
 export function useNavigator(): Navigator {

@@ -19,7 +19,7 @@ it("pauses Glances for 1 hour, manages blocked apps/sites, and clears Glances hi
   await railTo(user, "Settings");
   await user.click(
     within(await screen.findByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Privacy",
+      name: "Privacy and vault",
     }),
   );
 

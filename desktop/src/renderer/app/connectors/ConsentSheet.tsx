@@ -21,13 +21,15 @@ import { HEALTH_KEY } from "../../api/health";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
 import { useConnectorsApi } from "../../api/engine-connectors";
+import { useRepZone } from "../../api/settings";
 import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { loginHint } from "../../lib/login-hint";
-import { clockOf, weekdayDateOf } from "../../lib/time";
+import { clockIn, dayOf } from "../../lib/day-clock";
+import { weekdayDateOf } from "../../lib/time";
 import { cap, possessive } from "../../lib/words";
 import { useOffline } from "../../store/reach";
 import { ConnectorAsks } from "./ConnectorAsks";
@@ -239,7 +241,7 @@ export function ConnectFlow({
               onToggle={(event) => setKeyOpen(event.currentTarget.open)}
               className="text-meta text-ink-2"
             >
-              <summary className="cursor-pointer">Paste a key instead</summary>
+              <summary>Paste a key instead</summary>
               <div className="pt-3">
                 <PastedKey c={c} how={how.orKey.keys} onDone={onDone} onStepLeft={onStepLeft} />
               </div>
@@ -412,6 +414,7 @@ function SignIn({
 }
 
 function SendToAdmin({ c }: { c: Connector }) {
+  const zone = useRepZone();
   const connectorsApi = useConnectorsApi();
   const [link, setLink] = useState<AdminLink | null>(null);
   const [busy, setBusy] = useState(false);
@@ -441,8 +444,8 @@ function SendToAdmin({ c }: { c: Connector }) {
     <div className="flex flex-col gap-2 rounded-inset bg-paper-2 p-3 text-meta shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
       <p className="m-0">
         Send this link to your {c.name} admin. They sign in to {c.name} there, and the connection
-        lands in your Atlas. It works once, until {weekdayDateOf(link.expiresAt)} at{" "}
-        {clockOf(link.expiresAt)}.
+        lands in your Atlas. It works once, until {weekdayDateOf(dayOf(link.expiresAt, zone))} at{" "}
+        {clockIn(link.expiresAt, zone)}.
       </p>
       <div className="flex items-center gap-2">
         <code

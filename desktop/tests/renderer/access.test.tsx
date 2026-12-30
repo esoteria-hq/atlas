@@ -45,9 +45,7 @@ describe("reaching Atlas", () => {
     expect(banner("Offline")).not.toBeInTheDocument();
     await wait(1);
     expect(banner("Reconnecting")).not.toBeInTheDocument();
-    expect(banner("Offline")).toHaveTextContent(
-      "Atlas can't be reached. Showing what it last had.",
-    );
+    expect(banner("Offline")).toHaveTextContent("Atlas can't be reached.");
 
     signIn.verdict = "signed-in";
     engine.refusing = false;
@@ -113,9 +111,7 @@ describe("reaching Atlas", () => {
 
     await wait(1);
     expect(banner("Connecting")).not.toBeInTheDocument();
-    expect(banner("Offline")).toHaveTextContent(
-      "Atlas can't be reached. Showing what it last had.",
-    );
+    expect(banner("Offline")).toHaveTextContent("Atlas can't be reached.");
     expect(main.atlasReach.reach).toBe("open");
 
     engine.refusing = false;
@@ -140,9 +136,7 @@ describe("reaching Atlas", () => {
 
     await wait(1);
     expect(banner("Connecting")).not.toBeInTheDocument();
-    expect(banner("Offline")).toHaveTextContent(
-      "Atlas can't be reached. Showing what it last had.",
-    );
+    expect(banner("Offline")).toHaveTextContent("Atlas can't be reached.");
 
     const dialsBefore = engine.sockets.length;
     const checksBefore = signIn.asked;
@@ -306,9 +300,7 @@ describe("reaching Atlas", () => {
     await wait(OFFLINE_AFTER_MS - SOON_MS - SAY_OUT_OF_REACH_MS - 1);
     expect(banner("Offline")).not.toBeInTheDocument();
     await wait(1);
-    expect(banner("Offline")).toHaveTextContent(
-      "Atlas can't be reached. Showing what it last had.",
-    );
+    expect(banner("Offline")).toHaveTextContent("Atlas can't be reached.");
   });
 
   it("when the server refuses this computer's sign-in, Signed out takes the window until it doesn't", async () => {

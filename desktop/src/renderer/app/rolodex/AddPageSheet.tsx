@@ -2,6 +2,8 @@
 import { type FormEvent, useId, useState } from "react";
 import type { CreatableKind, Relationship } from "../../../contract/generated";
 import { useCreateRolodexPage } from "../../api/rolodex-pages";
+import { Face } from "../../components/face";
+import { Icon } from "../../components/icon";
 import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -10,6 +12,8 @@ import { Textarea } from "../../components/ui/textarea";
 import { useOffline } from "../../store/reach";
 import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
 import { Segmented } from "../../components/ui/segmented";
+import { CompanyMark } from "./Faces";
+import { initials } from "./people-words";
 
 const RELATIONSHIPS: { value: Relationship; label: string }[] = [
   { value: "client", label: "Client" },
@@ -128,17 +132,34 @@ export function AddPageSheet({
           />
         </div>
 
-        <label className={`${FIELD_GROUP} col-span-full`}>
-          <span>Name</span>
-          <input
-            autoFocus
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={kind === "person" ? "Full name" : "Company name"}
-            className={FIELD}
-          />
-        </label>
+        <div className="col-span-full flex items-end gap-4">
+          {/* Their face, drawn from their name as it is typed. */}
+          {kind === "person" ? (
+            name.trim() ? (
+              <Face name={name} initials={initials(name)} size="xl" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="grid size-[72px] flex-none place-items-center rounded-full bg-paper-3 text-ink-3"
+              >
+                <Icon name="person" size="l" />
+              </span>
+            )
+          ) : (
+            <CompanyMark name={name} size="xl" />
+          )}
+          <label className={`${FIELD_GROUP} min-w-0 flex-1`}>
+            <span>Name</span>
+            <input
+              autoFocus
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={kind === "person" ? "Full name" : "Company name"}
+              className={FIELD}
+            />
+          </label>
+        </div>
 
         {kind === "person" ? (
           <>

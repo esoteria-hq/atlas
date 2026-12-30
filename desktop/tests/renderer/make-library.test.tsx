@@ -21,7 +21,9 @@ const libraryItems = () => [...document.querySelectorAll<HTMLElement>("[data-lib
 
 async function openMakeLibrary(engine = new FakeEngine()) {
   const opened = await openMake(engine);
-  await opened.user.click(screen.getByRole("button", { name: "Library" }));
+  await opened.user.click(
+    within(screen.getByRole("main")).getByRole("button", { name: "Library" }),
+  );
   await screen.findByRole("region", { name: "Library" });
   return opened;
 }
@@ -34,7 +36,7 @@ describe("the Library from Make", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Say what to make" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Create" }));
+    await user.click(screen.getByRole("button", { name: "New" }));
     await user.click(await screen.findByRole("menuitem", { name: "Document" }));
     expect(makeBox()).toBeVisible();
   });

@@ -4,30 +4,40 @@ import type { ArtifactView, CodingJobCard } from "../../../contract/generated";
 import type { DocSummary } from "../../api/documents";
 import { chatOf } from "../../api/published-files";
 import type { IconName } from "../../components/icon";
-import { dayKeyOf } from "../../lib/time";
+import { type DayNamed, dayNamed, inWeek, monthNamed } from "../../lib/shelf-days";
+import { dayKeyIn } from "../../lib/time";
 import { docIcon, headingOf, kindName, topLine } from "../documents";
 import { sizeOf } from "../files/file-words";
 import {
   KIND_MARK,
   PIECE_KIND_WORD,
   type Piece,
+  type Project,
+  type Source,
   pieceKindOf,
   projectsOf,
   siteFileIds,
   titleOf,
 } from "../make";
 
-export type UnifiedLibraryTab = "all" | "briefs" | "canvases" | "docs" | "apps" | "media" | "files";
+type PieceTab = "docs" | "decks" | "sheets" | "pictures" | "canvases" | "media" | "files";
+export type UnifiedLibraryTab = "all" | "briefs" | "apps" | PieceTab;
 
 export const UNIFIED_LIBRARY_TABS: readonly { key: UnifiedLibraryTab; label: string }[] = [
   { key: "all", label: "All" },
   { key: "briefs", label: "Briefs" },
+  { key: "docs", label: "Documents" },
+  { key: "decks", label: "Decks" },
+  { key: "sheets", label: "Sheets" },
+  { key: "pictures", label: "Pictures" },
   { key: "canvases", label: "Canvases" },
-  { key: "docs", label: "Docs & decks" },
   { key: "apps", label: "Apps" },
-  { key: "media", label: "Media" },
+  { key: "media", label: "Video & audio" },
   { key: "files", label: "Files & links" },
 ];
+
+export const isLibraryTab = (key: string | null | undefined): key is UnifiedLibraryTab =>
+  UNIFIED_LIBRARY_TABS.some((tab) => tab.key === key);
 
 interface Creatable {
   kind: string;
@@ -64,7 +74,7 @@ export type UnifiedLibraryItem =
   | {
       kind: "piece";
       id: string;
-      tab: "canvases" | "docs" | "media" | "files";
+      tab: PieceTab;
       piece: Piece;
       title: string;
       subtitle: string;
@@ -72,14 +82,17 @@ export type UnifiedLibraryItem =
       icon: IconName;
       searchText: string;
       at: number;
-      thumbnail: string | null;
-      isPicture: boolean;
+      area: ArtifactView["area"];
+      size: number;
+      /** The document it is in Documents, while the user hasn't read it. */
+      unreadAs: string | null;
     }
   | {
       kind: "app";
       id: string;
       tab: "apps";
       siteName: string;
+      project: Project;
       title: string;
       subtitle: string;
       kindLabel: string;
@@ -101,20 +114,27 @@ export type UnifiedLibraryItem =
       at: number;
     };
 
-interface LibraryShelf {
+export interface LibraryShelf {
+  key: string;
   label: string;
+  /** What its leaf says; none for a stretch of many days. */
+  leaf: DayNamed["leaf"] | null;
   items: UnifiedLibraryItem[];
 }
 
 const HTTP_URL = /^https?:\/\/\S+$/i;
 const LINK_FILE = /\.(url|webloc)$/i;
 
-function tabForPiece(kind: Piece["kind"]): "canvases" | "docs" | "media" | "files" {
-  if (kind === "canvas") return "canvases";
-  if (kind === "document" || kind === "deck" || kind === "sheet") return "docs";
-  if (kind === "picture" || kind === "video" || kind === "audio") return "media";
-  return "files";
-}
+const TAB_OF: Readonly<Record<Piece["kind"], PieceTab>> = {
+  document: "docs",
+  deck: "decks",
+  sheet: "sheets",
+  picture: "pictures",
+  canvas: "canvases",
+  video: "media",
+  audio: "media",
+  other: "files",
+};
 
 function linkUrlOf(file: ArtifactView): string | null {
   const drive = file.drive_file;
@@ -143,11 +163,6 @@ function domainOf(url: string): string {
   }
 }
 
-function thumbnailOf(file: ArtifactView): string | null {
-  const value: unknown = Reflect.get(file, "thumbnail");
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
 function jobStateLabel(state: CodingJobCard["state"]): string {
   if (state === "working" || state === "starting") return "Building";
   if (state === "waiting") return "Queued";
@@ -156,23 +171,19 @@ function jobStateLabel(state: CodingJobCard["state"]): string {
 }
 
 function appItemsFrom(jobs: readonly CodingJobCard[]): UnifiedLibraryItem[] {
-  const byProject = new Map<string, CodingJobCard>();
-  for (const job of jobs) {
-    const project = job.project?.trim();
-    if (!project) continue;
-    const prev = byProject.get(project);
-    if (!prev || (job.started_at ?? 0) > (prev.started_at ?? 0)) byProject.set(project, job);
-  }
-  return [...byProject.entries()].map(([name, newest]) => {
+  return projectsOf(jobs).flatMap((project) => {
+    const newest = project.jobs[0];
+    if (!newest) return [];
+    const { name } = project;
     const status = jobStateLabel(newest.state);
-    const subtitle = `App · ${status}`;
     return {
       kind: "app",
       id: `app:${name}`,
       tab: "apps",
       siteName: name,
+      project,
       title: name,
-      subtitle,
+      subtitle: `App · ${status}`,
       kindLabel: "App",
       icon: "browser",
       searchText: `${name} app ${status} ${newest.title}`.toLowerCase(),
@@ -204,7 +215,11 @@ function briefItemsFrom(docs: readonly DocSummary[]): UnifiedLibraryItem[] {
   });
 }
 
-function pieceAndLinkItemsFrom(files: readonly ArtifactView[]): UnifiedLibraryItem[] {
+function pieceAndLinkItemsFrom(
+  files: readonly ArtifactView[],
+  askedFor: ReadonlyMap<string, string>,
+  readAs: ReadonlyMap<string, DocSummary>,
+): UnifiedLibraryItem[] {
   const grouped = new Map<string, { id: string; kind: Piece["kind"]; versions: ArtifactView[] }>();
   const links: UnifiedLibraryItem[] = [];
   const seenUrls = new Set<string>();
@@ -259,37 +274,76 @@ function pieceAndLinkItemsFrom(files: readonly ArtifactView[]): UnifiedLibraryIt
     return {
       kind: "piece",
       id: `piece:${piece.id}`,
-      tab: tabForPiece(entry.kind),
+      tab: TAB_OF[entry.kind],
       piece,
       title,
       subtitle: subtitle || "Made by Atlas",
       kindLabel: label,
       icon: KIND_MARK[entry.kind],
-      searchText: `${title} ${face?.name ?? ""} ${label} ${subtitle}`.toLowerCase(),
+      searchText:
+        `${title} ${face?.name ?? ""} ${label} ${subtitle} ${(face && askedFor.get(chatOf(face))) ?? ""}`.toLowerCase(),
       at,
-      thumbnail: face ? thumbnailOf(face) : null,
-      isPicture: entry.kind === "picture",
+      area: face?.area ?? null,
+      size: face?.size ?? 0,
+      unreadAs:
+        versions.map((one) => readAs.get(one.id)).find((doc) => doc?.readAt === null)?.id ?? null,
     };
   });
 
   return [...pieceItems, ...links];
 }
 
+/** What it stands on the shelf as. */
+export function sourceOf(item: UnifiedLibraryItem): Source {
+  if (item.kind === "brief") return { as: "brief", doc: item.doc };
+  if (item.kind === "app") return { as: "app", project: item.project };
+  if (item.kind === "link") return { as: "link", domain: item.domain };
+  return { as: "file", kind: item.piece.kind, versions: item.piece.versions };
+}
+
+/** Which side of its meeting a brief is on: two of one meeting go by one name. */
+export const besideMeeting = (item: UnifiedLibraryItem): string | null =>
+  item.kind === "brief" &&
+  (item.doc.kind === "pre" || item.doc.kind === "post") &&
+  !item.doc.meeting?.notAMeeting
+    ? kindName(item.doc)
+    : null;
+
+/** Whether the user hasn't read it yet. */
+export const isUnread = (item: UnifiedLibraryItem): boolean =>
+  item.kind === "brief" ? item.unread : item.kind === "piece" && item.unreadAs !== null;
+
 export function buildUnifiedLibrary({
   files,
   docs,
   jobs,
+  askedFor = new Map(),
 }: {
   files: readonly ArtifactView[];
   docs: readonly DocSummary[];
   jobs: readonly CodingJobCard[];
+  /** What the user asked for in Make, by the chat it was asked in: Find reads it too. */
+  askedFor?: ReadonlyMap<string, string>;
 }): UnifiedLibraryItem[] {
   // An app's own screenshots are its face, not files of their own.
   const apps = siteFileIds(projectsOf(jobs));
   const loose = files.filter((file) => !apps.has(file.id));
-  return [...briefItemsFrom(docs), ...appItemsFrom(jobs), ...pieceAndLinkItemsFrom(loose)].sort(
-    (a, b) => b.at - a.at || a.title.localeCompare(b.title),
+  // A file and the document Documents lists it as are one thing on the shelf: a page or a report is
+  // the document, any other the file, which keeps the document's unread mark.
+  const listed = new Set(loose.map((file) => file.id));
+  const twins = docs.filter((doc) => listed.has(doc.attachment?.file ?? ""));
+  const asFiles = new Set(twins.filter((doc) => doc.kind === "document" && !doc.attachment?.page));
+  const readAs = new Map([...asFiles].map((doc) => [doc.attachment?.file ?? "", doc] as const));
+  const asDocs = new Set(
+    twins.filter((doc) => !asFiles.has(doc)).map((doc) => doc.attachment?.file ?? ""),
   );
+  const written = docs.filter((doc) => !asFiles.has(doc));
+  const shelved = loose.filter((file) => !asDocs.has(file.id));
+  return [
+    ...briefItemsFrom(written),
+    ...appItemsFrom(jobs),
+    ...pieceAndLinkItemsFrom(shelved, askedFor, readAs),
+  ].sort((a, b) => b.at - a.at || a.title.localeCompare(b.title));
 }
 
 export function filterUnifiedLibrary(
@@ -303,30 +357,37 @@ export function filterUnifiedLibrary(
   );
 }
 
-const DAY_MS = 86_400_000;
-
-function shelfLabelOf(at: number, now: number): string {
-  if (at <= 0) return "Earlier";
-  const itemDay = dayKeyOf(at);
-  if (itemDay === dayKeyOf(now)) return "Today";
-  if (itemDay === dayKeyOf(now - DAY_MS)) return "Yesterday";
-  if (now - at < 7 * DAY_MS) return "This week";
-  return "Earlier";
+/** The work areas the pieces are of, for the area filter; none where it would be no choice. */
+export function areasIn(items: readonly UnifiedLibraryItem[]): NonNullable<ArtifactView["area"]>[] {
+  const pieces = items.filter((item) => item.kind === "piece");
+  const areas = [...new Set(pieces.flatMap((item) => item.area ?? []))].sort();
+  return areas.length > 1 || pieces.some((item) => !item.area) ? areas : [];
 }
 
+type Day = Omit<LibraryShelf, "items">;
+
+/** Each day of the last week by its name, then the months before it, on the user's own clock. */
+function dayOf(at: number, now: number, zone: string | undefined): Day {
+  if (at <= 0) return { key: "earlier", label: "Earlier", leaf: null };
+  const key = dayKeyIn(at, zone);
+  const today = dayKeyIn(now, zone);
+  if (inWeek(at, now, zone)) return { key, ...dayNamed(key, today) };
+  const label = monthNamed(key, today);
+  return { key: label, label, leaf: null };
+}
+
+/** The shelf by day, in the order the items come. */
 export function groupIntoShelves(
   items: readonly UnifiedLibraryItem[],
   now: number,
+  zone?: string,
 ): LibraryShelf[] {
-  const order = ["Today", "Yesterday", "This week", "Earlier"];
-  const buckets = new Map<string, UnifiedLibraryItem[]>();
+  const shelves = new Map<string, LibraryShelf>();
   for (const item of items) {
-    const label = shelfLabelOf(item.at, now);
-    const list = buckets.get(label);
-    if (list) list.push(item);
-    else buckets.set(label, [item]);
+    const day = dayOf(item.at, now, zone);
+    const shelf = shelves.get(day.key);
+    if (shelf) shelf.items.push(item);
+    else shelves.set(day.key, { ...day, items: [item] });
   }
-  return order
-    .map((label) => ({ label, items: buckets.get(label) ?? [] }))
-    .filter((shelf) => shelf.items.length > 0);
+  return [...shelves.values()];
 }

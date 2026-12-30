@@ -1,13 +1,15 @@
-// The area box: Make's ask frame, one line, the page's one invitation. At the left the start key, a
-// ghost key as wide as its own word (200 px at most, the fix round's item 4): `Anything`, then the
+// The area page's box: Make's ask frame, one line, the page's one invitation. At the
+// left the start key, a ghost key as wide as its own word (200 px at most): `Anything`, then the
 // title of every unfinished starter that can run, in gallery order. Then the field, whose grey
-// words are the area's own, or a chosen starter's first words. At the right the Compose keycaps at
+// words are the area's own, a chosen starter's first words, or what the start under the pointer
+// would say. At the right the Compose keycaps at
 // rest (hidden while a card is lit), the send key once there are words. Return with `Anything`
 // starts a chat with the words; with an unfinished starter, with its words then the user's. A
 // starter that acts in another app puts its whole sentence in the field as words the user can edit,
 // its title the chip; Return starts it, Escape clears it. Every start tells Atlas its area and
 // starter, which the chat keeps. Nothing goes outward from the box.
-import type { FormEvent, KeyboardEvent, Ref } from "react";
+import { type FormEvent, type KeyboardEvent, type Ref, useState } from "react";
+import { useKeptAsk } from "../page-ask/use-page-ask";
 import { AskFrame, AskSend } from "../../components/ask-frame";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -19,7 +21,6 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { PromptField } from "../../components/ui/prompt-field";
-import { rowAfter } from "../../components/use-roving-list";
 import { useNavigator } from "../../store/nav";
 import { startSession, useChatStores } from "../session";
 import { ANYTHING_MARK, type Area, type ListedStarter, starterMark } from "./areas";
@@ -39,6 +40,19 @@ export interface BoxState {
 }
 
 export const EMPTY_BOX: BoxState = { starter: null, words: "" };
+
+/** A box whose words are there when the user comes back to its page. */
+export function useKeptBox<T extends BoxState>(keep: string, empty: T): [T, (next: T) => void] {
+  const [words, setWords] = useKeptAsk(keep);
+  const [rest, setRest] = useState(empty);
+  return [
+    { ...rest, words },
+    (next) => {
+      setRest(next);
+      setWords(next.words);
+    },
+  ];
+}
 
 /** An unfinished starter waits for the rest of its words; one that acts fills the field whole. */
 export function boxWith(starter: ListedStarter): BoxState {
@@ -78,6 +92,8 @@ export function AreaBox({
   onBox,
   disabled,
   rest,
+  hint = null,
+  onUp,
   fieldRef,
 }: {
   area: Area;
@@ -86,6 +102,10 @@ export function AreaBox({
   onBox: (box: BoxState) => void;
   disabled: boolean;
   rest: boolean;
+  /** What the start under the pointer would say. */
+  hint?: string | null;
+  /** An arrow out of the field, to the lane over it. True when it went. */
+  onUp: () => boolean;
   fieldRef?: Ref<HTMLTextAreaElement>;
 }) {
   const start = useStartHere(area);
@@ -105,18 +125,16 @@ export function AreaBox({
       onBox(next);
       return;
     }
-    if (event.key !== "ArrowDown" || event.currentTarget.value.includes("\n")) return;
-    const row = rowAfter(event.currentTarget);
-    if (!row) return;
-    event.preventDefault();
-    row.focus();
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (event.currentTarget.value.includes("\n")) return;
+    if (onUp()) event.preventDefault();
   };
   const chosen = box.starter;
   const placeholder = disabled
     ? BOX_OFFLINE
     : chosen && !chosen.whole
       ? starterPlaceholder(chosen.say)
-      : (BOX_PLACEHOLDER[area.id] ?? "");
+      : (hint ?? BOX_PLACEHOLDER[area.id] ?? "");
   return (
     <AskFrame onSubmit={submit}>
       <DropdownMenu>
@@ -156,7 +174,7 @@ export function AreaBox({
       </DropdownMenu>
       <PromptField
         ref={fieldRef}
-        aria-label={placeholder}
+        aria-label={disabled || chosen ? placeholder : (BOX_PLACEHOLDER[area.id] ?? "")}
         data-area-box=""
         data-search-field=""
         placeholder={placeholder}

@@ -249,7 +249,7 @@ function Name({ spot, words }: { spot: Spot; words: string }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 max-w-[200px] -translate-y-[calc(100%+14px)] truncate rounded-full bg-ink px-2.5 py-1 text-faint font-medium text-paper-2"
+      className="pointer-events-none absolute z-10 max-w-[200px] -translate-y-[calc(100%+14px)] truncate rounded-[6px] bg-ink px-2.5 py-1 text-faint font-medium text-paper-2"
       style={spot.x > 0.8 ? { right: "4px", top: `${spot.y * 100}%` } : at(spot)}
     >
       {words}
@@ -307,7 +307,7 @@ function PartKeys({
             onFocus={() => onLight(part)}
             onBlur={() => onLight(0)}
             onClick={(event) => onPick(part, event.currentTarget)}
-            className="inline-flex h-7 items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+            className="inline-flex h-7 items-center rounded-[6px] bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
           >
             {parts.names[part - 1]}
           </button>
@@ -323,7 +323,7 @@ function PartKeys({
               setAll(true);
               nextFrame(() => list.current?.querySelectorAll("button")[MOST_NAMED_KEYS]?.focus());
             }}
-            className="inline-flex h-7 items-center rounded-full px-3 text-faint font-medium text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
+            className="inline-flex h-7 items-center rounded-[6px] px-3 text-faint font-medium text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
           >
             {MAKE_WORDS.moreParts}
           </button>

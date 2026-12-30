@@ -7,6 +7,7 @@ import { RPC_ERROR_CODES } from "../../../contract/generated";
 import { EngineError, NotSentError, failureWords } from "../../../shared/engine-client";
 import { useAccountApi } from "../../api/engine-account";
 import { ForgetNotAsked, useSettings } from "../../api/settings";
+import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -27,12 +28,12 @@ export function PrivacyTab() {
       <MacPermissions />
       <Group title="Your data">
         <ul className={ROWS}>
-          <Row anchor="what-atlas-knows" title="What Atlas knows">
+          <Row icon="book" anchor="what-atlas-knows" title="What Atlas knows">
             <Button size="sm" variant="quiet" onClick={() => navigator.go("memory")}>
               Open
             </Button>
           </Row>
-          <Row anchor="what-atlas-did" title="Activity">
+          <Row icon="clock" anchor="what-atlas-did" title="Activity">
             <Button size="sm" variant="quiet" onClick={() => navigator.go("trail")}>
               Open
             </Button>
@@ -40,17 +41,19 @@ export function PrivacyTab() {
           {doors && <DataDoors />}
         </ul>
       </Group>
+      {/* The web's own pages, apart from the keys above that act here. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-faint text-ink-3">
+        <Icon name="globe" size="s" />
+        <Button variant="link" onClick={() => window.atlas.links.open(ESOTERIA_HOME)}>
+          esoteria.ai
+        </Button>
+        <span aria-hidden="true">·</span>
         <Button variant="link" onClick={() => window.atlas.links.open(PRIVACY_POLICY)}>
           Privacy policy
         </Button>
         <span aria-hidden="true">·</span>
         <Button variant="link" onClick={() => window.atlas.links.open(DELETE_YOUR_DATA)}>
           Delete your data
-        </Button>
-        <span aria-hidden="true">·</span>
-        <Button variant="link" onClick={() => window.atlas.links.open(ESOTERIA_HOME)}>
-          esoteria.ai
         </Button>
       </div>
     </SettingsFrame>
@@ -63,7 +66,8 @@ function DataDoors() {
   const { busy, left, exportAll, forgetAll, keep } = useExportAndForget(() => setAsking(false));
   return (
     <Row
-      title="Export or delete"
+      icon="download"
+      title="Your chats and what Atlas knows"
       sub={offline ? `${NOT_ANSWERED} Exporting and forgetting wait until it's back.` : undefined}
     >
       <span className="flex flex-wrap gap-2">
@@ -77,7 +81,7 @@ function DataDoors() {
         </Button>
         <Button
           size="sm"
-          variant="deny"
+          variant="sever"
           data-ui-anchor="forget"
           disabled={offline || busy !== null}
           onClick={() => setAsking(true)}

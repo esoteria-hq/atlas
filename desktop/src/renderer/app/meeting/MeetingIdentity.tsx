@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
 import { useMeetingsApi } from "../../api/live-meetings";
+import { useRepZone } from "../../api/settings";
 import { SectionLabel } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -26,6 +27,7 @@ export function MeetingIdentity({
   const meetingsApi = useMeetingsApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
+  const zone = useRepZone();
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +46,8 @@ export function MeetingIdentity({
     } else setError("Name couldn't be saved. Try again.");
     setBusy(false);
   };
-  const recorded = timeSpan(record.startedAt, record.endedAt);
-  const planned = scheduled && timeSpan(scheduled.start, scheduled.end);
+  const recorded = timeSpan(record.startedAt, record.endedAt, zone);
+  const planned = scheduled && timeSpan(scheduled.start, scheduled.end, zone);
   return (
     <div role="group" aria-label="Meeting details" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -71,8 +73,10 @@ export function MeetingIdentity({
           This recording’s calendar event is no longer available.
         </p>
       )}
-      <p className="m-0 text-meta text-ink-3">
-        Recorded {recorded}.{planned && planned !== recorded && ` Scheduled ${planned}.`}
+      <p className={planned && planned !== recorded ? "m-0 text-meta text-ink-3" : "sr-only"}>
+        {/* The head says when it was recorded; only a time that differs is said again. */}
+        <span className="sr-only">Recorded {recorded}.</span>
+        {planned && planned !== recorded && ` Scheduled ${planned}.`}
       </p>
       {busy && (
         <span role="status" className="text-ink-3">

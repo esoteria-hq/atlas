@@ -1,6 +1,6 @@
 // Speaking to Atlas in its own window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md,
 // docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { $heard, $target, show } from "../../src/renderer/store/voice";
@@ -242,7 +242,7 @@ describe("a verb heard over Atlas's window", () => {
     await screen.findByRole("button", { name: rowOf(OLDER.summary) });
 
     expect(screen.queryByText("“Approve all”")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "“Show me the next one”" }));
+    await user.click(screen.getByRole("button", { name: "Show me the next one" }));
 
     await screen.findByRole("region", { name: OLDER.summary });
     expect(lit(OLDER.summary)).toBe(true);
@@ -284,15 +284,21 @@ describe("a verb heard over Atlas's window", () => {
         { status: "waiting", wait_reason: "approval" },
       );
     }
-    const { say } = await openMainWindow({ engine });
-    await within(await screen.findByRole("region", { name: "Needs you" })).findByRole("region", {
-      name: EMAIL.summary,
-    });
+    const { user, say } = await openMainWindow({ engine });
+    const needs = within(await screen.findByRole("region", { name: "Needs you" }));
+    await user.click(await needs.findByRole("button", { name: rowOf(EMAIL.summary) }));
+    await needs.findByRole("region", { name: EMAIL.summary });
+    // The next stands behind it in the stack.
+    expect(needs.getByRole("button", { name: rowOf(OLDER.summary) })).toBeInTheDocument();
 
     await say("next");
 
-    expect(await screen.findByRole("region", { name: OLDER.summary })).toBeInTheDocument();
+    const older = await screen.findByRole("region", { name: OLDER.summary });
     expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
+    fireEvent.keyDown(older, { key: "Escape" });
+    await waitFor(() =>
+      expect(needs.getByRole("button", { name: rowOf(OLDER.summary) })).toHaveFocus(),
+    );
   });
 
   it("with no card on screen, nothing is decided and Atlas says so", async () => {
@@ -436,7 +442,7 @@ describe("hints name the rep's own Compose key", () => {
     return keys;
   })();
 
-  it("the lit card names the chosen chord on its keys' line; the waiting line says tap and it too", async () => {
+  it("the lit card names the chosen chord on its keys' line, and nothing else on the page repeats it", async () => {
     const { user } = await openWith([EMAIL, OLDER], TAPPED);
     await toApprovals(user);
     const card = await screen.findByRole("region", { name: EMAIL.summary });
@@ -445,8 +451,8 @@ describe("hints name the rep's own Compose key", () => {
       [...within.querySelectorAll("kbd")].map((each) => each.textContent);
     expect(keycaps(card)).toEqual(["⌃", "⌥", "K"]);
     expect(card.querySelector("[data-card-say]")).toHaveTextContent(/^Tap/);
-    expect(keycaps(document.body).join(" ")).toContain("⌃ ⌥ K");
-    expect(screen.getAllByText("Tap").length).toBeGreaterThan(1);
+    expect(keycaps(document.body).join(" ").match(/⌃ ⌥ K/g)).toHaveLength(1);
+    expect(screen.getAllByText("Tap")).toHaveLength(1);
     expect(document.body.textContent).not.toContain("Hold");
   });
 

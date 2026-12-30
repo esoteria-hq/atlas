@@ -6,7 +6,7 @@ import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated
 import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, messageBox, wait } from "./open-session";
-import { cardOf, openMainWindow } from "./open-main-window";
+import { cardOf, openMainWindow, reachAtlas } from "./open-main-window";
 import { EMAIL } from "./spoken-cards";
 
 const COMMAND: ApprovalCard = {
@@ -56,6 +56,7 @@ const ruleDecisions = (engine: FakeEngine) =>
 async function litInChat(card: ApprovalCard) {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
+  reachAtlas();
   await page.user.type(messageBox(), "Do it{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

@@ -8,6 +8,7 @@
 import { atom } from "nanostores";
 import { NOT_FORGOTTEN, type NotForgotten } from "../../preload/bridge";
 import { forgetPageCopy } from "../api/page-copy";
+import { forgetAsked } from "./asked";
 import { forgetCardDrafts } from "./card-drafts";
 import { holdCodeShortcuts } from "./code-shortcuts";
 import { holdComposerPrefs } from "./composer-prefs";
@@ -15,6 +16,7 @@ import { forgetFoundToday } from "./found-today";
 import { holdMacAppLine } from "./dismissed-lines";
 import { holdGreeted } from "./home-greeted";
 import { forgetOfflineQueue } from "./offline-queue";
+import { forgetMe } from "./me";
 import { clearPinnedChats } from "./pinned-chats";
 import { resetSyncState } from "./sync-state";
 import { holdRailFold } from "./rail-fold";
@@ -46,8 +48,10 @@ export async function forgetTyped(): Promise<void> {
   forgetCardDrafts();
   forgetSetupDrafts();
   forgetFoundToday();
+  forgetAsked();
   forgetOfflineQueue();
   clearPinnedChats();
+  forgetMe();
   resetSyncState();
   if (!$signingOut.get() && window.atlas?.platform === "darwin") {
     await window.atlas.writing

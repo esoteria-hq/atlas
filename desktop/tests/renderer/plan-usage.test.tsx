@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ModelKeyView, PlanUsageView, PlanWindowView } from "../../src/contract/generated";
 import { planAnswering } from "../../src/renderer/api/plan-usage";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const soon = () => Math.floor(Date.now() / 1000) + 3 * 60 * 60;
@@ -59,6 +59,7 @@ const CHATGPT = plan("chatgpt", "backup", [limit("5-hour limit", 6)]);
 
 async function openRing(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
+  reachAtlas();
   const ring = await screen.findByRole("button", { name: "Usage" });
   await page.user.click(ring);
   return { ...page, ring, details: within(screen.getByRole("dialog", { name: "Usage details" })) };
@@ -132,6 +133,7 @@ describe("The composer's ring", () => {
     };
     engine.modelKey.codexChoices = [{ name: "gpt-6-luna", shown: "Luna", recommended: true }];
     const { user } = await openMainWindow({ engine });
+    reachAtlas();
     await user.click(await screen.findByRole("button", { name: "Choose model" }));
     await user.click(await screen.findByRole("option", { name: /Luna/ }));
 
@@ -153,6 +155,7 @@ describe("The composer's ring", () => {
 describe("Which plan has room", () => {
   it("shows beside each plan's models where one is picked", async () => {
     const { user } = await openMainWindow({ engine: onPlans([CLAUDE, CHATGPT]) });
+    reachAtlas();
     await user.click(await screen.findByRole("button", { name: "Choose model" }));
 
     const models = await screen.findByRole("listbox", { name: "Available models" });

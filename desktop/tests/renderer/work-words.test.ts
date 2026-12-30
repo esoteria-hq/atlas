@@ -12,11 +12,11 @@ describe("the account", () => {
   it("says what stops Atlas first, then what it did, here", () => {
     expect(accountSentences({ stopped: 1, ready: 4, actsThisWeek: 3 })).toEqual([
       "Atlas is stopped on 1 thing here.",
-      "It did 3 things this week.",
+      "3 done this week",
     ]);
     expect(accountSentences({ stopped: 2, ready: 0, actsThisWeek: 1 })).toEqual([
       "Atlas is stopped on 2 things here.",
-      "It did 1 thing this week.",
+      "1 done this week",
     ]);
   });
 
@@ -26,16 +26,16 @@ describe("the account", () => {
     ]);
     expect(accountSentences({ stopped: 0, ready: 5, actsThisWeek: 2 })).toEqual([
       "Atlas has 5 things here ready for your yes.",
-      "It did 2 things this week.",
+      "2 done this week",
     ]);
   });
 
   it("says what it did on its own when nothing waits", () => {
     expect(accountSentences({ stopped: 0, ready: 0, actsThisWeek: 1 })).toEqual([
-      "Atlas did 1 thing here this week.",
+      "1 done this week",
     ]);
     expect(accountSentences({ stopped: 0, ready: 0, actsThisWeek: 7 })).toEqual([
-      "Atlas did 7 things here this week.",
+      "7 done this week",
     ]);
   });
 

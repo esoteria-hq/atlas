@@ -39,10 +39,6 @@ const THUMBS = [
   { rating: "down", label: "Bad answer", icon: "thdn" },
 ] as const;
 
-/** The room the most keys take: Copy, Reply, both thumbs, Ask it again and More, each `icon-sm`
- * (28px), with the row's `gap-0.5` (2px) between them. */
-export const WIDEST_KEYS = "w-[178px]";
-
 export function AnswerKeys({
   text,
   newest,
@@ -84,7 +80,7 @@ export function AnswerKeys({
         !newest &&
           !beside &&
           !isReadingThis &&
-          "opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100",
+          "opacity-0 transition-opacity duration-[220ms] group-focus-within/answer:opacity-100 group-hover/answer:opacity-100",
       )}
     >
       {hasWords && <CopyKey text={text} rich containerRef={containerRef} />}

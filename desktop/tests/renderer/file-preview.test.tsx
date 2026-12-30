@@ -124,7 +124,7 @@ describe("a file Atlas made", () => {
     expect(within(crumbs).getByText("pipeline-check.pdf")).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("region", { name: /^Activity: / })).toBeInTheDocument();
     expect(pdf).toHaveTextContent("PDF · from Pipeline check");
-    expect(pdf).toHaveTextContent("Today 7:30 am · 47 KB");
+    expect(pdf).toHaveTextContent("2 hours ago · 47 KB");
     expect(await within(pdf).findByRole("alert")).toHaveTextContent(
       "Could not render this PDF. It may be damaged, protected or too large.",
     );

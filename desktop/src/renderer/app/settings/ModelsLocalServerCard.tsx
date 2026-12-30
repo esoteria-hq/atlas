@@ -49,9 +49,12 @@ export function LocalServerRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="grid size-8 flex-none place-items-center text-ink-2">
+          <Icon name="computer" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             Local server
             {active && <Chip tone="ok">Active</Chip>}
@@ -291,7 +294,7 @@ export function UsageSummary() {
   return (
     <Group title="Usage">
       <ul className={ROWS}>
-        <Row title="Recorded tokens">
+        <Row icon="dashboard" title="Recorded tokens">
           <span className="text-faint text-ink-3 tabular-nums">
             {`${input.toLocaleString("en-US")} in · ${cached.toLocaleString("en-US")} cached · ${output.toLocaleString("en-US")} out`}
             {data.model_billed_usd > 0 ? ` · $${data.model_billed_usd.toFixed(4)}` : ""}

@@ -51,7 +51,7 @@ function layOut() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
-    if (this.matches(".meeting-head") && this.textContent?.includes("Globex renewal call"))
+    if (this.matches(".leaf-head") && this.textContent?.includes("Globex renewal call"))
       return box(AT - scroll, ROW);
     return drawn.call(this);
   });

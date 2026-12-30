@@ -5,8 +5,11 @@ import type { EmailReplyingTo, ThreadMessage } from "../../../contract/generated
 import { type EngineClient, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { cn } from "../../lib/utils";
+import { useRepZone } from "../../api/settings";
+import type { Zone } from "../../lib/day-clock";
 import { whenOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
+import { PRESS_ROOM } from "../../components/ui/press-room";
 
 export function ReplyingTo({
   cardId,
@@ -23,6 +26,7 @@ export function ReplyingTo({
   const many = (answered.messages ?? 1) > 1;
   const whose = answered.mine ? "your" : "their";
   const now = useMinute();
+  const zone = useRepZone();
   const engine = useEngine();
   const queries = useQueryClient();
   // Read ahead, never kept on this computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md).
@@ -47,7 +51,7 @@ export function ReplyingTo({
         {answered.date && (
           <>
             {" "}
-            <span>· {whenSent(answered.date, now)}</span>
+            <span>· {whenSent(answered.date, now, zone)}</span>
           </>
         )}
       </p>
@@ -77,7 +81,10 @@ export function ReplyingTo({
             href={replyLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+            className={cn(
+              PRESS_ROOM,
+              "rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none",
+            )}
           >
             {mailbox ? `Open in ${mailbox}` : "Open original"}
           </a>
@@ -156,6 +163,7 @@ function InThread({
 }) {
   const [open, setOpen] = useState(opensAtFirst);
   const now = useMinute();
+  const zone = useRepZone();
   const who = message.draft ? "Your unsent draft" : message.mine ? "You" : nameOf(message.sender);
   return (
     <div
@@ -167,13 +175,13 @@ function InThread({
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`${who}, ${whenSent(message.date, now)}`}
+        aria-label={`${who}, ${whenSent(message.date, now, zone)}`}
         onClick={() => setOpen(!open)}
         className="flex min-w-0 items-baseline gap-2 text-left focus-visible:outline-none"
       >
         <b className="flex-none font-medium text-ink-2">{who}</b>
         <span className="min-w-0 flex-1 truncate text-ink-3">{open ? "" : message.preview}</span>
-        <span className="flex-none text-ink-3">{whenSent(message.date, now)}</span>
+        <span className="flex-none text-ink-3">{whenSent(message.date, now, zone)}</span>
       </button>
       {open && (
         <WholeEmail
@@ -277,6 +285,7 @@ function TextButton({
       onPointerEnter={onAhead}
       onFocus={onAhead}
       className={cn(
+        PRESS_ROOM,
         "self-start rounded-[4px] text-ink underline decoration-hair underline-offset-[3px] hover:decoration-ink",
         // Focus returns to the button when the window comes forward; an outline would frame it.
         "focus-visible:bg-paper-3 focus-visible:outline-none",
@@ -294,7 +303,7 @@ function nameOf(sender: string): string {
   return named?.[1] ?? sender.replace(/[<>]/g, "").trim();
 }
 
-function whenSent(date: string, now: Date): string {
+function whenSent(date: string, now: Date, zone: Zone): string {
   const at = new Date(date);
-  return Number.isNaN(at.getTime()) ? date : whenOf(at, now);
+  return Number.isNaN(at.getTime()) ? date : whenOf(at, now, zone);
 }

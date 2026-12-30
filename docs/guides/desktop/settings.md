@@ -2,18 +2,21 @@
 
 The Settings page and its sections, the Vault's contact details and the Account's reads. Moved from `desktop/AGENTS.md`.
 
-- Settings (`app/settings/`), in the rail's account menu, its sections a list on the left (`settings-parts.tsx`
-  `TABS`, each with its icon, which ⌘K lists too) in the order Account, Auto-review, What Atlas
-  brings you, Voice and keys, Billing, Invite, Model, Vault, Privacy, This Mac (a Mac only), Where
-  Atlas runs, then Updates behind a hairline; the website shows the same less Voice and keys, This
-  Mac, Where Atlas runs and Updates. A Self-hosted Atlas (client.json's
+- Settings (`app/settings/`), in the rail's account menu, seven sections in a list on the left
+  (`settings-parts.tsx` `SECTIONS`): You (Account, Billing, Invite), Rules (Stop everything,
+  What Atlas brings, Auto-review), Voice (Voice & keys), Models (Models, Search), Spending (its limits), Privacy
+  and vault (Vault, Privacy) and Computer (Where Atlas runs, This Mac, Coding, Updates, then
+  `ComputerAdvanced` in a `Fold`). Each part is still a `TABS` entry with its key, which ⌘K lists
+  and links name; Tell us is a part with no row in the list. The website shows no Voice, and
+  Coding alone in Computer. A Self-hosted Atlas (client.json's
   `self_hosted`, which `atlas setup` writes; `api/self-hosted.ts`) has no Billing or Invite: only
   the gateway backs them. One section shows at a time
-  (`SettingsPage.tsx`) in one column at most 640 px wide, its own title (20 px, semibold) first and
-  level with the page's Settings, no line under it. A navigation with no tab, or one this
+  (`SettingsPage.tsx`), its parts one under another, each a `SettingsFrame`: a region with its
+  title, or none where the section's row says it (`TITLED_BY_SECTION`). A link to a later part
+  scrolls to it, and one to a row inside a `Fold` opens the fold. A navigation with no tab, or one this
   window doesn't show, opens the first, and a new section opens at its top. Each section is small
   groups (`Group`: a short heading, 14 px semibold, an optional grey line beside it and an
-  optional key at its right end, over a light box with a hair edge and 14 px corners,
+  optional key at its right end, over a leaf that lifts by its shadow, with no line round it,
   `ROWS`/`BOX`, its rows parted by the lighter hairline); every tab draws its groups with it. A
   switch this computer keeps (Sounds, the capsule in recordings, Open Atlas at login, Glances)
   is read and flipped by one hook, `useKeptSwitch`.
@@ -25,8 +28,8 @@ The Settings page and its sections, the Vault's contact details and the Account'
   `tab: "reach"` still open them. Auto-review (`ReachTab.tsx`,
   "What Atlas can do without asking you."): Your rules (`app/settings/AutoReview.tsx`
   through `api/auto-review.ts`: no switch, Auto Review is always on), a table of the user's rules,
-  each tagged Allow or Ask first with Edit and Remove, the add box under it (placeholder "e.g.
-  Allow updating deal stages in HubSpot", Allow or Ask first, Add), each change saved through
+  each tagged Allow or Ask first with Edit and Remove, the add box under it (placeholder "Update
+  deal stages in Linear", Allow or Ask first, Add), each change saved through
   `auto_review.*` and the table drawn from what the engine answers (an add or edit the engine
   refuses, such as one into a list already holding 20, toasts the engine's words), read again once
   an "Add rule?" card in a chat went or a draft card's rule was saved; a paused card's Edit rule
@@ -167,7 +170,8 @@ Settings › What Atlas brings you (`app/settings/BringingTab.tsx`, `api/bringin
 `bringing.*`) is read in one call and every change
 answers the whole page, kept as the window's copy; each goes under a request key and a refusal
 toasts the engine's words. Six groups in order, each its rows in the group's box: How much Atlas
-brings (Quiet, Balanced, Eager as a radio list, a row each with its line, the chosen one ticked),
+brings (`BringingDial.tsx`: one bar pulled from Quiet to Eager, saying what the stop means, kept as
+it is let go; the groups after it wait in the fold Details),
 When Atlas may write to you (Hours as two time boxes, reading No hours set until some are and then
 carrying Any hour, which clears them; Notifications a day with Use
 the default once it is the user's, saved together with Save under the box), What Atlas watches for

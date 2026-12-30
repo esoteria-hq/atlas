@@ -10,6 +10,7 @@
     "tests/renders/**/*",
     "tests/shared/**/*",
     "scripts/copy-shapes.ts",
+    "scripts/world/prints-page.ts",
     "tests/lab/*.ts",
     "preview/**/*",
     "web/**/*",

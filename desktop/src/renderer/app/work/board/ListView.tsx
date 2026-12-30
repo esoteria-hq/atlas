@@ -1,21 +1,21 @@
 // The list view: a list Atlas fills, opened from Sales' `Lists` in the page's place the way Make
-// opens a piece. The head: the list's name at the page title's size, `N rows`, the × that closes
-// it, and, while a card of its waits, the pause mark and `Waiting on your yes`, whose words open
-// that card. The grid is the sheet grid's own look with a head cell per column: its name and, for a
-// column Atlas fills, `F of T filled`. A column Atlas is filling says `Filling in` in plum over a
-// thin plum line, never a light. A row's signal sits in the `Signal` column: what research answered
-// and its age. Nothing here buys, sends or writes to a CRM: each of those is a card. The list and
-// its rows are the engine's (`prospect_list.list`, `prospect_list.rows`), read again every few
-// seconds while Atlas fills a column. It is the page's one open thing: Escape closes it, as the ×.
+// opens a piece. The head: the list's name, `N rows`, and, while a card of its waits,
+// the pause mark and `Waiting on your yes`, whose words open that card. The grid is
+// the sheet grid's own look with a head cell per column: its name and, for a column Atlas fills,
+// `F of T filled`. A column Atlas is filling says `Filling in` in plum over a thin plum line,
+// never a light. A row's signal sits in the `Signal` column: what research answered and its age.
+// Nothing here buys, sends or writes to a CRM: each of those is a card. The list and its rows are
+// the engine's (`prospect_list.list`, `prospect_list.rows`), read again every few seconds while
+// Atlas fills a column. It is the page's one open thing: Escape closes it, and the top bar's Back.
 import type { ProspectListView, ProspectRowView } from "../../../../contract/generated";
 import { isFilling, useProspectRows } from "../../../api/prospect-lists";
 import { Icon } from "../../../components/icon";
 import { OpenLayer } from "../../../components/open-layer";
 import { ReadFailed, Skeleton } from "../../../components/page";
-import { agoOf } from "../../../lib/time";
+import { useRepZone } from "../../../api/settings";
 import { cn } from "../../../lib/utils";
-import { CloseKey } from "../../make";
 import { LIST_VIEW, rowsWords } from "./board-words";
+import { whenSaid } from "./when";
 
 type Column = ProspectListView["columns"][number];
 
@@ -36,7 +36,7 @@ export function ListOpened({
   return (
     <OpenLayer onClose={onClose}>
       <section aria-label={list.name} data-list-view={list.id} className="flex flex-col gap-4">
-        <ListHead list={list} onClose={onClose} onWaiting={onWaiting} />
+        <ListHead list={list} onWaiting={onWaiting} />
         {read.data ? (
           <ListSheet list={list} rows={read.data.rows} now={now} />
         ) : read.isError ? (
@@ -51,18 +51,16 @@ export function ListOpened({
 
 function ListHead({
   list,
-  onClose,
   onWaiting,
 }: {
   list: ProspectListView;
-  onClose: () => void;
   onWaiting: (cardId: string) => void;
 }) {
   const waiting = list.waiting_card_ids[0];
   return (
     <div className="flex items-start gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="m-0 text-page font-medium text-ink">{list.name}</h2>
+        <h2 className="m-0 text-title font-medium text-ink">{list.name}</h2>
         <p className="m-0 flex items-center gap-3 text-meta text-ink-3">
           <span className="tabular-nums">{rowsWords(list.rows)}</span>
           {waiting && (
@@ -78,7 +76,6 @@ function ListHead({
           )}
         </p>
       </div>
-      <CloseKey onClose={onClose} />
     </div>
   );
 }
@@ -95,7 +92,7 @@ export function ListSheet({
   now: number;
 }) {
   return (
-    <div className="max-h-[75vh] overflow-auto rounded-paper bg-paper-2 shadow-lift">
+    <div className="max-h-[calc(100vh-290px)] overflow-auto rounded-paper bg-paper-2 shadow-lift">
       <table
         aria-label={list.name}
         className="w-max min-w-full border-separate border-spacing-0 text-meta tabular-nums"
@@ -133,6 +130,7 @@ export function ListSheet({
 }
 
 function Cell({ row, column, now }: { row: ProspectRowView; column: Column; now: number }) {
+  const zone = useRepZone();
   if (column.id !== "signal") return row[column.id];
   const signal = row.signal;
   if (!signal) return null;
@@ -140,7 +138,7 @@ function Cell({ row, column, now }: { row: ProspectRowView; column: Column; now:
     <span data-signal="" title={signal.question}>
       {signal.answer}
       {signal.at !== null && (
-        <span className="text-ink-3"> {agoOf(signal.at * 1000, new Date(now))}</span>
+        <span className="text-ink-3"> {whenSaid(signal.at * 1000, now, zone)}</span>
       )}
     </span>
   );

@@ -1,10 +1,10 @@
 // Rich interactive hotel card with stay totals, CSP-safe photo lightbox, compare, and rebooking.
 import { useState } from "react";
 import type { HotelCard } from "../../../contract/generated";
-import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
-import { Icon } from "../../components/icon";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { CardFrame } from "../../components/card-frame";
+import { Button } from "../../components/ui/button";
 import { isDataImageUrl, said, useCardChatAction } from "./card-chat-action";
+import { FoundFoot, FoundHead } from "./found-card";
 
 function formatTotalPrice(totalPrice: string): string {
   return /\btotal\b/i.test(totalPrice) ? totalPrice : `${totalPrice} total`;
@@ -43,42 +43,18 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
 
   return (
     <CardFrame label={card.name} compact>
-      <div className="flex min-w-0 flex-col gap-2.5">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
-            >
-              <Icon name="home" size="s" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-faint text-ink-3 select-none">Hotel</span>
-                {stay?.cancellation && (
-                  <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2 select-none">
-                    {stay.cancellation}
-                  </span>
-                )}
-              </div>
-              <CardHeading>{card.name}</CardHeading>
-              <CardSub>
-                {said(card.location, card.dates, card.price, rating, card.confirmation)}
-              </CardSub>
-            </div>
-          </div>
-          {stay && (
-            <div className="flex flex-none flex-col items-end gap-0.5 text-right">
-              <span className="text-title font-medium text-ink select-text">
-                {formatTotalPrice(stay.total_price)}
-              </span>
-              {nightsLabel && (
-                <span className="text-faint text-ink-3 select-text">{nightsLabel}</span>
-              )}
-            </div>
-          )}
-        </div>
-
+      <FoundHead
+        icon="bed"
+        kind="Hotel"
+        title={card.name}
+        sub={said(card.location, card.dates, card.price, rating, card.confirmation)}
+        figure={stay ? formatTotalPrice(stay.total_price) : null}
+        under={nightsLabel}
+      />
+      {stay?.cancellation && (
+        <p className="m-0 -mt-1.5 text-meta text-ink-2 select-text">{stay.cancellation}</p>
+      )}
+      <div className="flex min-w-0 flex-col gap-2.5 empty:hidden">
         {photos.length > 0 && (
           <div className="flex gap-2 overflow-x-auto pb-0.5 select-none">
             {photos.map((photo, index) => {
@@ -91,7 +67,7 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
                   data-raw="tile"
                   aria-label={`View photo ${index + 1}: ${label}`}
                   onClick={() => setLightboxIndex(index)}
-                  className="flex h-14 w-28 flex-none flex-col justify-between overflow-hidden rounded-[6px] border border-hair bg-paper p-2 text-left transition-colors hover:bg-paper-3"
+                  className="flex h-14 w-28 flex-none flex-col justify-between overflow-hidden rounded-[6px] bg-paper p-2 text-left transition-colors hover:bg-paper-3"
                 >
                   {isImage ? (
                     <img src={photo} alt={label} className="size-full rounded-[4px] object-cover" />
@@ -113,7 +89,7 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
           <div
             role="dialog"
             aria-label={`${card.name} photos`}
-            className="flex flex-col gap-2 rounded-[10px] border border-hair bg-paper p-3"
+            className="flex flex-col gap-2 rounded-[10px] bg-paper p-3"
           >
             <div className="flex items-center justify-between gap-2 select-none">
               <span className="text-faint font-medium text-ink-2">
@@ -154,23 +130,14 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
             )}
           </div>
         )}
-
-        <div className="flex flex-wrap items-center gap-1.5 select-none">
-          {stay?.rebook_savings && (
-            <Button type="button" variant="primary" size="sm" onClick={triggerAtomicRebook}>
-              {formatRebookLabel(stay.rebook_savings)}
-            </Button>
-          )}
-          <a
-            href={card.url}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "quiet", size: "sm" })}
-          >
-            Open
-          </a>
-        </div>
       </div>
+      <FoundFoot url={card.url}>
+        {stay?.rebook_savings && (
+          <Button type="button" variant="primary" size="sm" onClick={triggerAtomicRebook}>
+            {formatRebookLabel(stay.rebook_savings)}
+          </Button>
+        )}
+      </FoundFoot>
     </CardFrame>
   );
 }

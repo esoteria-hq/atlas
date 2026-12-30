@@ -1,5 +1,6 @@
 // Settings › Models › Decision: None (direct to Language), same as Language, or any dedicated
 // provider (OpenAI, Anthropic, Perplexity, OpenRouter, Gemini, DeepSeek, TypeSafe Jev, Local).
+import { ServiceMark } from "./ServiceMark";
 import { type FormEvent, useState } from "react";
 import type {
   DecisionProviderChoice,
@@ -15,7 +16,7 @@ import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
-import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
+import { BOX, LIT, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 
 function activeDescription(view: DecisionView): string {
   if (view.mode === "none") {
@@ -49,10 +50,10 @@ export function DecisionPane() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <div className={`${LIT} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active decision model</span>
-          <span className="truncate text-body font-medium text-ink">{view.active_label}</span>
+          <span className="text-meta text-ink-3">Active decision model</span>
+          <span className="truncate text-title font-medium text-ink">{view.active_label}</span>
           <span className="text-faint text-ink-3">{activeDescription(view)}</span>
         </div>
         <div className="flex items-center gap-2.5">
@@ -87,16 +88,15 @@ export function DecisionPane() {
               onClick={() =>
                 view.mode !== "none" && void chooseMode("off", "Decision filter set to None.")
               }
-              className="flex min-h-[52px] w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-paper disabled:opacity-60"
+              className="group flex min-h-[60px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-paper disabled:opacity-60"
             >
+              <Icon name="right" className="flex-none text-ink-2" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center gap-2 text-body font-medium text-ink">
                   None (direct to language model)
                   <Chip>Default</Chip>
                 </span>
-                <span className="text-faint text-ink-3">
-                  No separate decision model. Incoming triggers go straight to your Language model.
-                </span>
+                <span className="text-faint text-ink-3">Every trigger goes straight to it.</span>
               </span>
               {view.mode === "none" && <Icon name="check" size="s" />}
             </button>
@@ -111,15 +111,15 @@ export function DecisionPane() {
                 view.mode !== "same_as_language" &&
                 void chooseMode("llm", "Using your Language model to filter events.")
               }
-              className="flex min-h-[52px] w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-paper disabled:opacity-60"
+              className="group flex min-h-[60px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-paper disabled:opacity-60"
             >
+              <Icon name="bolt" className="flex-none text-ink-2" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-body font-medium text-ink">
                   Filter with my language model
                 </span>
                 <span className="text-faint text-ink-3">
-                  Runs a quick yes/no noise filter using your configured Language model. No extra
-                  key needed.
+                  A quick yes or no first. No extra key.
                 </span>
               </span>
               {view.mode === "same_as_language" && <Icon name="check" size="s" />}
@@ -169,9 +169,14 @@ function DecisionProviderRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        {provider.is_local ? (
+          <Icon name="computer" className="flex-none text-ink-2" />
+        ) : (
+          <ServiceMark name={provider.name} />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
             {provider.name}
             {active && <Chip tone="ok">Active</Chip>}
@@ -182,8 +187,8 @@ function DecisionProviderRow({
             {provider.connected
               ? provider.selected_model
               : provider.is_local
-                ? "Select model & server URL"
-                : "Select model & API key"}
+                ? "Your server's address"
+                : "Paste a key"}
           </span>
         </span>
         <span className="flex flex-none items-center gap-2.5">

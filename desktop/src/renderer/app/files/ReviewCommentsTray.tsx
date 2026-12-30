@@ -121,7 +121,7 @@ export function ReviewCommentsTray({
             <li
               key={comment.id}
               title={`${comment.targetLabel}: ${comment.note}`}
-              className="flex h-[30px] min-w-0 items-center gap-1.5 rounded-full bg-paper-2 pr-1 pl-1.5 text-meta shadow-(--shadow-line)"
+              className="flex h-[30px] min-w-0 items-center gap-1.5 rounded-[10px] bg-paper-2 pr-1 pl-1.5 text-meta shadow-(--shadow-line)"
             >
               <span
                 aria-hidden="true"

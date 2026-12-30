@@ -222,13 +222,10 @@ export function ChooseAi({ model, foot }: { model: ModelKeyView; foot?: ReactNod
       <div className="flex flex-col items-center gap-2">
         <h1 className="m-0 font-display text-page font-normal">Choose your AI</h1>
         <p className="m-0 max-w-[52ch] text-body text-ink-2">
-          Connect a subscription, paste an API key, or use a local model.
+          You can switch any time in Settings › Models.
         </p>
       </div>
-      <ul
-        aria-label="Which AI"
-        className="m-0 flex w-full max-w-[560px] list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
-      >
+      <ul aria-label="Which AI" className="m-0 flex w-full max-w-[560px] list-none flex-col p-0">
         {(["chatgpt", "claude"] as const).map((name) => (
           <PlanRow
             key={name}
@@ -257,7 +254,8 @@ export function ChooseAi({ model, foot }: { model: ModelKeyView; foot?: ReactNod
           />
         ))}
         <ChoiceRow
-          mark={<Icon name="key" size="s" />}
+          mark={<Icon name="key" />}
+          logo={false}
           title="API key"
           says={keyWords(model)}
           open={openRow === "key"}
@@ -271,7 +269,8 @@ export function ChooseAi({ model, foot }: { model: ModelKeyView; foot?: ReactNod
           )}
         </ChoiceRow>
         <ChoiceRow
-          mark={<Icon name="computer" size="s" />}
+          mark={<Icon name="computer" />}
+          logo={false}
           title="Local model"
           says={
             localServers.length > 0
@@ -294,7 +293,6 @@ export function ChooseAi({ model, foot }: { model: ModelKeyView; foot?: ReactNod
           <Commands words={problem} />
         </p>
       )}
-      <p className="m-0 text-faint text-ink-3">You can switch any time in Settings › Models.</p>
     </TakeoverFrame>
   );
 }

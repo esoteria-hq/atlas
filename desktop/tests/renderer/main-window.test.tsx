@@ -36,9 +36,7 @@ describe("the main window", () => {
         },
       },
     });
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Connectors" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeInTheDocument();
     act(() => {
       destination = "settings";
       navigate();
@@ -52,9 +50,7 @@ describe("the main window", () => {
     await settle();
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     await swipe(-1);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Connectors" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeInTheDocument();
   });
 
   it("tray navigation cannot leave onboarding or a lost-permission takeover", async () => {
@@ -93,9 +89,7 @@ describe("the main window", () => {
       });
       await settle();
       expect(screen.queryByRole("heading", { level: 1, name: "Settings" })).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("heading", { level: 1, name: "Connectors" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).not.toBeInTheDocument();
       expect(screen.queryByRole("navigation", { name: "Atlas" })).not.toBeInTheDocument();
       cleanup();
     }
@@ -127,7 +121,7 @@ describe("the main window", () => {
       held.push(() => listing(params, reply));
     };
     await openMainWindow({ engine, sources: { rep: async () => DANA } });
-    await screen.findByRole("textbox", { name: /ask/i });
+    await screen.findByRole("group", { name: "Quick prompts" });
     await settle();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("");
 

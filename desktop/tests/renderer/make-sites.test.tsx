@@ -3,13 +3,13 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArtifactView, CodingJobCard } from "../../src/contract/generated";
-import { Gallery } from "../../src/renderer/app/make/Gallery";
+import { Recent } from "../../src/renderer/app/make/Recent";
 import { piecesFrom } from "../../src/renderer/app/make/pieces";
 import { SitesShelf } from "../../src/renderer/app/make/sites";
 import { projectsOf } from "../../src/renderer/app/make/sites/sites";
 import { sitesFixture } from "../../src/renderer/app/make/sites/sites-fixture";
 import { createNavigator } from "../../src/renderer/store/nav";
-import { acrossChats, drawSites, everDrawn, gate, pictureSources } from "./make-sites-fixtures";
+import { acrossChats, drawSites, pictureSources } from "./make-sites-fixtures";
 
 const NOW = Date.UTC(2026, 10, 14, 15, 0);
 const FIXTURE = sitesFixture(NOW / 1000);
@@ -53,19 +53,21 @@ describe("the shelf", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked).toBe(1);
   });
-  it("draws one tile a project, newest first, one row and All N, which Fewer folds", async () => {
-    const user = userEvent.setup();
+
+  it("stands one piece a project along the lane, the newest first in each row", async () => {
     acrossChats(FIXTURE.cards);
     drawSites(<SitesShelf now={NOW} />, { summaries: FIXTURE.summaries });
-    await waitFor(() => expect(tiles()).toHaveLength(4));
+    await waitFor(() => expect(tiles()).toHaveLength(12));
     const names = projectsOf(FIXTURE.cards).map((p) => p.name);
     expect(names).toHaveLength(12);
-    expect(tiles().map((t) => t.getAttribute("data-site"))).toEqual(names.slice(0, 4));
+    const rows = [...document.querySelectorAll(".shelf-row")].map((row) =>
+      [...row.querySelectorAll("[data-site]")].map((t) => t.getAttribute("data-site")),
+    );
+    expect(rows).toEqual([
+      names.filter((_, i) => i % 2 === 0),
+      names.filter((_, i) => i % 2 === 1),
+    ]);
     expect(screen.getByRole("heading", { name: "Sites and apps" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "All 12" }));
-    expect(tiles()).toHaveLength(12);
-    await user.click(screen.getByRole("button", { name: "Fewer" }));
-    expect(tiles()).toHaveLength(4);
   });
 });
 
@@ -80,7 +82,6 @@ describe("a site tile", () => {
     ]);
     const { container } = drawSites(<SitesShelf now={NOW} />);
     await waitFor(() => expect(container.querySelector("[data-site-picture]")).not.toBeNull());
-    expect(container.querySelector("[data-site-picture]")).toHaveAttribute("data-tile-visual");
   });
 
   it("gives way to its cover when the picture cannot be read, never an empty cell", async () => {
@@ -92,99 +93,61 @@ describe("a site tile", () => {
     const { container } = drawSites(<SitesShelf now={NOW} />, {
       sources: pictureSources(false).sources,
     });
-    await waitFor(() => expect(container.querySelector("[data-site-glyph]")).not.toBeNull());
-    expect(container.querySelector("[data-site-tile]")).toHaveTextContent("Quote builder");
+    await waitFor(() =>
+      expect(container.querySelector("[data-app-cover]")).toHaveTextContent("Quote builder"),
+    );
   });
 
-  it("shows its newest finished job's summary in an inset when it has no picture", async () => {
-    acrossChats([card("a", "Renewal tracker")]);
-    const { container } = drawSites(<SitesShelf now={NOW} />, {
-      summaries: { a: "A table of every renewal due soon." },
+  it("with no picture sets its own name in its window, and where its code is, asking for nothing", async () => {
+    acrossChats([card("a", "northwind/site"), card("b", "Sign-up page")]);
+    const { container, reads } = drawSites(<SitesShelf now={NOW} />, {
+      summaries: { a: "Never read for a cover." },
     });
-    const inset = await waitFor(() => {
-      const found = container.querySelector("[data-site-summary]");
-      if (!found) throw new Error("no summary yet");
-      return found;
-    });
-    expect(inset).toHaveTextContent("A table of every renewal due soon.");
-    expect(inset).toHaveAttribute("data-tile-visual");
+    await waitFor(() => expect(tiles()).toHaveLength(2));
+    const windowOf = (name: string) =>
+      container.querySelector(`[data-site-tile="${name}"] [data-shape=window]`);
+    expect(windowOf("northwind/site")?.querySelector("[data-app-cover]")).toHaveTextContent(
+      "northwind/site",
+    );
+    expect(windowOf("northwind/site")).toHaveTextContent("github.com/northwind/site");
+    expect(windowOf("Sign-up page")).toHaveTextContent(/^Sign-up page/);
+    expect(reads.filter((read) => read.startsWith("coding_job.work"))).toEqual([]);
   });
 
-  describe("never draws an answer it does not have", () => {
-    const SUMMARY = "A table of every renewal due soon.";
-    const held = (summaries: Record<string, string>, refused: string[] = []) => {
-      acrossChats([card("a", "Renewal tracker")]);
-      const { held: until, release } = gate();
-      const drawn = drawSites(<SitesShelf now={NOW} />, {
-        summaries,
-        work: { held: until, refused },
-      });
-      const glyphSeen = everDrawn(drawn.container, "[data-site-glyph]");
-      return { ...drawn, release, glyphSeen };
-    };
-    const waiting = async (container: HTMLElement) =>
-      waitFor(() => {
-        const found = container.querySelector("[data-tile-waiting]");
-        if (!found) throw new Error("not waiting yet");
-        return found;
-      });
-
-    it("while its summary is unread, draws the cover's room with nothing in it, and its name", async () => {
-      const { container, reads, glyphSeen } = held({ a: SUMMARY });
-      const room = await waiting(container);
-      await waitFor(() => expect(reads).toContain("coding_job.work:a"));
-      expect(room.children).toHaveLength(0);
-      expect(room.textContent).toBe("");
-      expect(container.querySelector("[data-site-glyph]")).toBeNull();
-      expect(container.querySelector("[data-site-summary]")).toBeNull();
-      expect(container.querySelector("[data-site-name]")).toHaveTextContent("Renewal tracker");
-      expect(glyphSeen()).toBe(false);
-    });
-
-    it("let go with a summary, draws the summary, and the glyph was never drawn", async () => {
-      const { container, release, glyphSeen } = held({ a: SUMMARY });
-      await waiting(container);
-      release();
-      await waitFor(() =>
-        expect(container.querySelector("[data-site-summary]")).toHaveTextContent(SUMMARY),
+  describe("asks the shell's main whether it is near view", () => {
+    const options: (IntersectionObserverInit | undefined)[] = [];
+    const recording = () => {
+      options.length = 0;
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(_: IntersectionObserverCallback, init?: IntersectionObserverInit) {
+            options.push(init);
+          }
+          observe() {}
+          disconnect() {}
+        },
       );
-      expect(container.querySelector("[data-tile-waiting]")).toBeNull();
-      expect(glyphSeen()).toBe(false);
-    });
+    };
 
-    it("let go empty, draws the glyph", async () => {
-      const { container, release } = held({ a: "   " });
-      await waiting(container);
-      release();
-      await waitFor(() => expect(container.querySelector("[data-site-glyph]")).not.toBeNull());
-      expect(container.querySelector("[data-tile-waiting]")).toBeNull();
-      expect(container.querySelector("[data-site-summary]")).toBeNull();
-    });
-
-    it("refused, draws the glyph", async () => {
-      const { container, release } = held({ a: SUMMARY }, ["a"]);
-      await waiting(container);
-      release();
-      await waitFor(() => expect(container.querySelector("[data-site-glyph]")).not.toBeNull());
-      expect(container.querySelector("[data-tile-waiting]")).toBeNull();
-      expect(container.querySelector("[data-site-summary]")).toBeNull();
-    });
-
-    it("with no picture and no finished job, draws the glyph on its first paint", async () => {
-      acrossChats([card("s", "Sign-up page", { state: "starting" })]);
-      const { container } = drawSites(<SitesShelf now={NOW} />);
-      const waitingSeen = everDrawn(container, "[data-tile-waiting]");
-      const tile = await waitFor(() => {
-        const found = container.querySelector("[data-site-tile]");
-        if (!found) throw new Error("no tile yet");
-        return found;
-      });
-      expect(tile.querySelector("[data-site-glyph]")).not.toBeNull();
-      expect(waitingSeen()).toBe(false);
+    it("names the closest main as its root, with room to read ahead", async () => {
+      recording();
+      acrossChats([card("a", "Renewal tracker")]);
+      const { container } = drawSites(
+        <main>
+          <SitesShelf now={NOW} />
+        </main>,
+      );
+      await waitFor(() => expect(options.length).toBeGreaterThan(0));
+      const main = container.querySelector("main");
+      expect(main).not.toBeNull();
+      for (const init of options) {
+        expect(init?.root).toBe(main);
+        expect(init?.rootMargin).toBe("600px");
+      }
     });
   });
 
-  describe("asks the shell's main whether it is near view", () => {});
   it("carries its project in data-site, for Escape's return, and opens its view", async () => {
     const user = userEvent.setup();
     const navigator = createNavigator();
@@ -236,6 +199,8 @@ describe("one thing once on Make (Fable's ruling 3)", () => {
     created_at: NOW / 1000 - 60 * (i + 1),
   }));
   const job = card("job", "Pricing calculator", {
+    // Under way: Make holds only the apps with something going on, the Library every one.
+    state: "working",
     session_id: "chat-job",
     artifacts: [
       {
@@ -248,12 +213,12 @@ describe("one thing once on Make (Fable's ruling 3)", () => {
     ],
   });
   const gallery = () => (
-    <Gallery
+    <Recent
       read="ready"
+      rows={2}
       onRetry={() => {}}
       pieces={piecesFrom(files, [])}
       waiting={[]}
-      warning={false}
       now={NOW}
       onOpen={() => {}}
       onEnded={async () => {}}

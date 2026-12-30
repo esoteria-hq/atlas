@@ -1,5 +1,7 @@
 # One orb, in the same place on every page
 
+Its place is replaced by [Atlas is the sun](2026-12-25-atlas-is-the-sun.md).
+
 Amends [Atlas talks only through SendToUser](2026-11-02-atlas-talks-only-through-send-to-user.md),
 where the orb moving under a reply was the sign of work.
 

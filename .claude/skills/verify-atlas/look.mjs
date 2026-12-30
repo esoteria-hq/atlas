@@ -77,8 +77,7 @@ const PAGES = {
   ),
 };
 const SETTINGS = Object.fromEntries(
-  ["Auto-review", "What Atlas brings", "Voice & keys", "Billing", "Models", "Coding"]
-    .concat(["Safety & spend", "Vault", "Privacy", "Where Atlas runs", "Updates"])
+  ["Rules", "Voice", "Models", "Spending", "Privacy and vault", "Computer"]
     .map((name) => [`Settings, ${name}`, () => setting(name)]),
 );
 const INSIDE = {
@@ -166,21 +165,31 @@ const WINDOWS = {
   },
   "Window, Add a connector": async () => {
     await find("Connectors");
-    await key("Add a custom connector").click();
+    await key("Add a connector").click();
   },
   "Window, New login": async () => {
-    await setting("Vault");
-    await main.getByRole("button", { name: /^Add/ }).first().click();
+    await setting("Privacy and vault");
+    await main.getByRole("button", { name: "Add a login" }).click();
   },
   "Window, Change a routine": async () => {
     await find("Routines");
     await key(/Change it first/).click();
   },
   "Window, Sign out": async () => {
-    await setting("Account");
+    await setting("You");
     await key("Sign out of Atlas").click();
   },
   "Search or ask": () => key("Search or ask").click(),
+  "Search or ask, to ask": async () => {
+    await key("Search or ask").click();
+    await page.keyboard.press("Tab");
+  },
+  "Menu, what Atlas is doing": async () => {
+    await find("People");
+    // A press on Atlas opens the box; what they are doing is under a second press, or Down.
+    await page.locator("[data-orb-seat] [data-page-orb]").click({ button: "right" });
+    await page.getByRole("menu").waitFor();
+  },
 };
 const CHATS = {
   "Chat, three cards": () =>
@@ -231,6 +240,11 @@ async function look(name, open, theme, sizes) {
         mobile: false,
       });
       await wait(250);
+      // The orb is on its way to this page's box: let it get there.
+      await page
+        .locator("[data-orb-seat] [data-page-orb]")
+        .waitFor({ state: "attached", timeout: 3000 })
+        .catch(() => null);
       const file = `${slug(name)}-${theme.toLowerCase()}-${width}.png`;
       await page.screenshot({ path: join(out, file) });
       for (const what of await page.evaluate(lookOver, { shell: true }))
@@ -251,7 +265,7 @@ const WIDE = [1280, 800];
 const NARROW = [840, 560];
 for (const theme of themes) {
   for (let i = 0; i < 2; i += 1) await page.keyboard.press("Escape");
-  await setting("Account");
+  await setting("You");
   await main.getByText(theme, { exact: true }).first().click();
   await wait(400);
   const first = theme === themes[0];

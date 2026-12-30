@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { useAccountApi } from "../../api/engine-account";
 import { ROUTINES_KEY } from "../../api/routines";
 import { type BriefChanges, SETTINGS_KEY, useSettings } from "../../api/settings";
+import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { buttonVariants } from "../../components/ui/button";
 import {
@@ -69,11 +70,13 @@ function ChangeMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={busy}
-        className={buttonVariants({ variant: "quiet", size: "sm" })}
+        aria-label={label}
+        title={label}
+        className={buttonVariants({ variant: "faint", size: "icon-sm" })}
       >
-        {label}
+        <Icon name="pen" size="s" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[380px] max-w-[calc(100vw-32px)]">
+      <DropdownMenuContent align="end" className="w-[380px] max-w-[calc(100vw-32px)]">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

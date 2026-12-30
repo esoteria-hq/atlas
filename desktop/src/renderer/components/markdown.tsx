@@ -54,7 +54,7 @@ function plainChildrenLabel(children: ReactNode): string {
 }
 
 const SKILL_PILL_CLASS =
-  "inline-flex max-w-full items-center gap-1 rounded-full bg-paper-2 px-2.5 py-0.5 align-baseline text-meta font-medium text-ink no-underline shadow-line transition-colors duration-150";
+  "inline-flex max-w-full items-center gap-1 rounded-[6px] bg-paper-2 px-2.5 py-0.5 align-baseline text-meta font-medium text-ink no-underline shadow-line transition-colors duration-150";
 
 type OpenSkill = (target: { id: string; label: string }) => void;
 
@@ -75,7 +75,7 @@ function Outside({
     if (!onOpenSkill) {
       return (
         <span data-skill-pill="" data-skill-id={skill.id} className={SKILL_PILL_CLASS}>
-          <Icon name="spark" size="xs" className="text-ink-3" />
+          <Icon name="bolt" size="xs" className="text-ink-3" />
           <span className="truncate">{children}</span>
         </span>
       );
@@ -89,7 +89,7 @@ function Outside({
         onClick={() => onOpenSkill({ id: skill.id, label })}
         className={`${SKILL_PILL_CLASS} cursor-pointer hover:bg-paper-3 hover:shadow-edge`}
       >
-        <Icon name="spark" size="xs" className="text-ink-3" />
+        <Icon name="bolt" size="xs" className="text-ink-3" />
         <span className="truncate">{children}</span>
       </button>
     );

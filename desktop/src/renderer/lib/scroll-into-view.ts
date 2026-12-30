@@ -198,7 +198,7 @@ export function bringIntoView(
   else jumpTo(pane, target);
 }
 
-/** Where a chat's pane stands as it arrives: the lit card's heading and main key in view, nearest
+/** Where a chat's pane stands as it arrives: the lit card's edge and main key in view, nearest
  * the newest turn, which wins when both can't fit. Places are px from the content's top. */
 export function arrivalTarget(
   span: { heading: number; key: number },
@@ -212,6 +212,10 @@ export function arrivalTarget(
   return Math.max(0, Math.min(pane.end, highest));
 }
 
+/** Over a chat's first message there are only its title and its day: opened that near its start, it
+ * shows them too, whole, as long as the card's own key is in sight with them. */
+const CHAT_HEAD_PX = 150;
+
 /** Puts a chat that just arrived where `arrivalTarget` says for its lit card, at once. */
 export function bringLitOnArrival(lit: HTMLElement): void {
   brought.watch?.(lit, false);
@@ -222,18 +226,27 @@ export function bringLitOnArrival(lit: HTMLElement): void {
     top: box.top - view.top + pane.scrollTop,
     bottom: box.bottom - view.top + pane.scrollTop,
   });
-  const heading = lit.querySelector<HTMLElement>("h1, h2, h3, h4") ?? lit;
   const key = lit.querySelector<HTMLElement>("[data-main-key]") ?? lit;
+  const under = inPane(key.getBoundingClientRect()).bottom;
+  const seen = Math.min(view.bottom, window.innerHeight) - view.top;
+  // From what was asked, where that and the card's key both show; else from the card's own edge.
+  // Never a slice through its head, nor of the words over it.
+  const asked = lit.closest("article[data-message]")?.previousElementSibling;
+  const askedBox = asked?.getBoundingClientRect();
+  const askedAt = askedBox?.height ? inPane(askedBox).top : null;
+  const fits = askedAt !== null && under + ROW_CLEAR_PX - (askedAt - ROW_CLEAR_PX) <= seen;
+  const from = fits ? askedAt : inPane(lit.getBoundingClientRect()).top;
+  const fromTop = from < CHAT_HEAD_PX && under + ROW_CLEAR_PX <= seen;
   const to = arrivalTarget(
     {
-      heading: inPane(heading.getBoundingClientRect()).top,
-      key: inPane(key.getBoundingClientRect()).bottom,
+      heading: fromTop ? 0 : from,
+      key: under,
     },
     {
-      seen: Math.min(view.bottom, window.innerHeight) - view.top,
+      seen,
       end: Math.max(0, pane.scrollHeight - pane.clientHeight),
     },
-    pinnedOver(pane, lit) + UNDER_LABEL_PX,
+    pinnedOver(pane, lit) + ROW_CLEAR_PX,
   );
   if (to !== pane.scrollTop) jumpTo(pane, to);
 }

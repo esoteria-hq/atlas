@@ -1,0 +1,291 @@
+/* The week along the top of Routines (WeekStrip.tsx): days across, now standing, each run on the
+   rule at its hour. The strip runs off the sheet's edge as the lane under it does. */
+.walk-page > .week-strip.week-strip {
+  margin-inline: 0;
+}
+.week-strip {
+  --week-high: min(calc(96px + 12.6vh), 212px);
+  position: relative;
+  flex: none;
+}
+/* The days before run out under the sheet's own paper. Not a mask: over a strip that scrolls,
+   Chromium drew stray pieces of the page through one. */
+.week-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 4;
+  width: var(--walk-gutter);
+  background: linear-gradient(to right, var(--color-paper-2) 10%, transparent);
+  pointer-events: none;
+}
+.strip-box {
+  container-type: inline-size;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: grab;
+}
+.strip-box[data-panning] {
+  cursor: grabbing;
+}
+.strip-box::-webkit-scrollbar {
+  display: none;
+}
+.strip-track {
+  --day: max(112px, calc((100cqw - 2 * var(--walk-gutter)) / 8));
+  position: relative;
+  width: calc(var(--days) * var(--day));
+  height: var(--week-high);
+  /* The rule the runs stand on. */
+  --floor: calc(26px + var(--bars, 0) * 5px);
+  margin-inline: var(--walk-gutter);
+  user-select: none;
+}
+.strip-track::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 var(--floor);
+  height: 1px;
+  background: var(--color-hair);
+}
+.strip-day {
+  position: absolute;
+  inset: 0 auto var(--floor);
+  width: var(--day);
+  font-size: 0.8125rem;
+  line-height: 18px;
+  color: var(--color-ink-3);
+  pointer-events: none;
+}
+.strip-day > b {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.strip-day.gone > b {
+  color: var(--color-ink-3);
+}
+/* Midnight is the long mark, then six, noon and six. */
+.strip-day::before,
+.strip-day > i {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  width: 1px;
+  height: 10px;
+  background: var(--color-ink-4);
+}
+.strip-day > i {
+  bottom: 0;
+  height: 4px;
+  opacity: 0.55;
+}
+.strip-day > i:nth-of-type(1) {
+  left: 25%;
+}
+.strip-day > i:nth-of-type(2) {
+  left: 50%;
+}
+.strip-day > i:nth-of-type(3) {
+  left: 75%;
+}
+.strip-now {
+  position: absolute;
+  top: 26px;
+  bottom: calc(var(--floor) - 6px);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+.strip-now::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -2.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: inherit;
+}
+.strip-runs {
+  position: absolute;
+  inset: auto 0 calc(var(--floor) + 5px);
+  height: 0;
+}
+.strip-run {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--mark);
+  height: var(--mark);
+  margin-left: calc(var(--mark) / -2);
+  border-radius: calc(var(--mark) * 0.32);
+  --icon-cut: var(--color-paper-2);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hair),
+    0 1px 2px rgba(18, 17, 23, 0.05);
+  /* No fade: forty marks each on a layer of its own is what a slow machine can't keep up with. */
+  transition:
+    scale 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    left 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    bottom 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    color 0.16s ease-out,
+    background-color 0.16s ease-out;
+}
+/* Small marks keep a reach the hand can find. */
+.strip-run::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+}
+.strip-run[data-pulls] {
+  cursor: grab;
+  touch-action: none;
+}
+/* What has run is quiet: its ink is spent. */
+.strip-run:is([data-kind="ran"], [data-kind="skipped"]) {
+  --icon-cut: var(--color-paper-2);
+  color: var(--color-ink-4);
+  background: var(--color-paper-3);
+  box-shadow: none;
+}
+.strip-run[data-kind="skipped"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+.strip-run[data-kind="ghost"] {
+  --icon-cut: var(--color-paper-2);
+  background: transparent;
+  box-shadow: none;
+  outline: 1.5px dashed var(--color-ink-4);
+  outline-offset: -1.5px;
+  pointer-events: none;
+}
+.strip-track[data-lighting] :is(.strip-run, .strip-bar):not([data-lit]) {
+  opacity: 0.22;
+}
+/* Too many for icons: each is a dot. */
+.strip-track[data-dots] .strip-run:is([data-kind="ahead"], [data-kind="waiting"]) {
+  background: var(--color-ink-2);
+  box-shadow: none;
+}
+.strip-track[data-dots] .strip-run[data-kind="ran"]:not([data-lit]) {
+  background: color-mix(in srgb, var(--color-ink-4) 55%, transparent);
+}
+/* Lit, or waiting on the user: a key of ink. */
+.strip-run:is([data-lit], [data-kind="waiting"], [data-kind="failed"]):not([data-kind="ghost"]) {
+  --icon-cut: var(--color-ink);
+  color: var(--color-paper-2);
+  background: var(--color-ink);
+  box-shadow: none;
+}
+.strip-run[data-kind="ran"][data-lit] {
+  --icon-cut: var(--color-paper-2);
+  color: var(--lit-ink);
+  background: var(--color-paper-2);
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+.strip-run:is(:hover, :focus-visible, [aria-expanded]) {
+  z-index: 2;
+  scale: 1.14;
+}
+.strip-run[data-held] {
+  z-index: 3;
+  scale: 1.3;
+  box-shadow: var(--shadow-raise);
+  transition:
+    scale 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+    bottom 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.week-strip[data-pulling],
+.week-strip[data-pulling] * {
+  cursor: grabbing;
+}
+/* A routine's name, beside the first of its runs to come: drawn, since the run itself says it. */
+.strip-name {
+  position: absolute;
+  overflow: hidden;
+  height: var(--mark);
+  font-size: 0.75rem;
+  line-height: var(--mark);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-2);
+  pointer-events: none;
+}
+.strip-name::before {
+  content: attr(data-name);
+}
+.strip-name[data-lit] {
+  color: var(--color-ink);
+}
+.strip-track[data-lighting] .strip-name:not([data-lit]) {
+  opacity: 0.22;
+}
+.strip-bar {
+  position: absolute;
+  height: 3px;
+  min-width: 6px;
+  border-radius: 2px;
+  background: var(--color-ink-3);
+}
+.strip-bar[data-lit] {
+  background: var(--ice);
+}
+.strip-bar::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.strip-bar[data-kind="ran"]:not([data-lit]) {
+  background: var(--color-ink-4);
+  opacity: 0.5;
+}
+.strip-read {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18px;
+}
+.strip-read > span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+  font-size: 0.75rem;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--color-ink-3);
+}
+.strip-read > span[data-start] {
+  transform: none;
+}
+.strip-read b {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+/* In a short window the head's picture reaches down this far: the days stand on paper all the same. */
+@media (max-height: 640px) {
+  .week-strip {
+    --week-high: clamp(128px, calc(100vh - 420px), 180px);
+    background: linear-gradient(transparent, var(--color-paper-2) 10px);
+  }
+}
+@media (forced-colors: active) {
+  .strip-run,
+  .strip-bar {
+    border: 1px solid ButtonText;
+  }
+  .strip-now {
+    background: Highlight;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-run,
+  .strip-bar {
+    transition: none;
+  }
+}

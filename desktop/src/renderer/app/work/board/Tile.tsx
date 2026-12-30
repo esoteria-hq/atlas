@@ -1,24 +1,23 @@
-// One board tile: one `button` that reads as a door, with room under it for its raised caption.
+// One board tile: one `button` that reads as a door, filling its place on the lane, with the ink of
+// what it is across its corner.
 import type { ReactNode } from "react";
 import { ROVING_ROW } from "../../../components/use-roving-list";
 import { useTileLit } from "../../../lib/keyboard-focus";
+import type { Light } from "../../../lib/lights";
 import { cn } from "../../../lib/utils";
-import { CELL, COVER_AT_REST, CoverGlyph, type CoverKind } from "../../make";
+import { CoverGlyph, type CoverKind } from "../../make";
 
-export const FACE_CELL = "h-32 w-full overflow-hidden rounded-[10px]";
-
+/** What a thing holds, under its name: a hairline, then its own words or rows, cut by the tile. */
 export const PEEK_INSET =
-  "mt-3 -mb-2 flex min-h-[72px] flex-1 flex-col overflow-hidden rounded-t-md bg-paper shadow-(--shadow-line)";
+  "mt-3 flex min-h-0 flex-1 flex-col overflow-hidden border-t border-hair-2 pt-3";
 
 export function BoardTile({
   tile,
   id,
   label,
   description,
-  caption,
   onOpen,
-  face = false,
-  extra,
+  light,
   arrived = false,
   disabled = false,
   children,
@@ -27,10 +26,9 @@ export function BoardTile({
   id: string;
   label: string;
   description?: string | undefined;
-  caption?: ReactNode;
   onOpen?: () => void;
-  face?: boolean;
-  extra?: ReactNode;
+  /** The ink of what it is, across its corner; none for a figure, whose colour is its book's. */
+  light?: Light | undefined;
   arrived?: boolean;
   disabled?: boolean;
   children: ReactNode;
@@ -39,46 +37,38 @@ export function BoardTile({
   return (
     <li
       data-board-tile={tile}
+      data-walk-item={light ?? ""}
+      data-walk-name={label}
       data-arrived={arrived || undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-1",
+        "relative flex min-h-0 min-w-0",
         arrived && "animate-open motion-reduce:animate-none",
       )}
+      onPointerEnter={on.onPointerEnter}
+      onPointerLeave={on.onPointerLeave}
     >
-      <div className="relative">
-        <button
-          type="button"
-          {...ROVING_ROW}
-          data-tile-id={id}
-          aria-label={label}
-          aria-description={description}
-          aria-disabled={disabled || undefined}
-          onClick={() => {
-            if (!disabled) onOpen?.();
-          }}
-          {...on}
-          className="block w-full rounded-[10px] text-left outline-offset-2"
-        >
-          <span
-            data-tile-cell=""
-            className={cn(
-              face ? FACE_CELL : CELL,
-              "relative block bg-paper-2",
-              raised ? "raise" : COVER_AT_REST,
-            )}
-          >
-            {children}
-          </span>
-        </button>
-        {extra && <span className="absolute right-3 bottom-3">{extra}</span>}
-      </div>
-      <p
-        aria-hidden="true"
-        data-tile-caption=""
-        className="m-0 flex h-5 min-w-0 items-baseline text-faint whitespace-nowrap text-ink-3"
+      <button
+        type="button"
+        {...ROVING_ROW}
+        data-tile-id={id}
+        aria-label={label}
+        aria-description={description}
+        aria-disabled={disabled || undefined}
+        onClick={() => {
+          if (!disabled) onOpen?.();
+        }}
+        onFocus={on.onFocus}
+        onBlur={on.onBlur}
+        data-lit={raised || undefined}
+        className={cn(
+          "leaf relative flex min-w-0 flex-1 overflow-hidden rounded-paper-2 text-left outline-offset-2",
+          !onOpen && "cursor-default",
+        )}
       >
-        {raised && caption ? <span className="min-w-0 truncate">{caption}</span> : null}
-      </p>
+        <span data-tile-cell="" className="relative flex min-w-0 flex-1">
+          {children}
+        </span>
+      </button>
     </li>
   );
 }
@@ -93,7 +83,7 @@ export function PeekFace({
   children: ReactNode;
 }) {
   return (
-    <span className="flex size-full flex-col px-4 pt-4">
+    <span className="flex size-full flex-col p-4">
       <span className="line-clamp-2 flex-none text-title font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]">
         {title}
       </span>
@@ -106,7 +96,7 @@ export function PeekFace({
       <span
         data-peek=""
         data-tile-visual=""
-        className={cn(PEEK_INSET, "gap-1.5 px-3 pt-2.5 text-label text-ink-2")}
+        className={cn(PEEK_INSET, "gap-2 text-meta text-ink-2")}
       >
         {children}
       </span>
@@ -114,68 +104,9 @@ export function PeekFace({
   );
 }
 
-export function FaceFace({
-  mark,
-  name,
-  line,
-  footLeft,
-  footRight,
-  side = false,
-}: {
-  mark?: ReactNode;
-  name: ReactNode;
-  line?: ReactNode;
-  footLeft?: ReactNode;
-  footRight?: ReactNode;
-  side?: boolean;
-}) {
-  const words = (
-    <>
-      <span
-        data-face-name=""
-        className={cn(
-          "line-clamp-2 flex-none text-title font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]",
-          mark && !side && "mt-1",
-        )}
-      >
-        {name}
-      </span>
-      {line && (
-        <span
-          data-face-line=""
-          className="line-clamp-2 min-h-0 overflow-hidden text-meta text-ink-3 [overflow-wrap:anywhere]"
-        >
-          {line}
-        </span>
-      )}
-    </>
-  );
-  return (
-    <span className="flex size-full flex-col p-4">
-      {side && mark ? (
-        <span className="flex min-h-0 items-start gap-3">
-          <span className="flex flex-none">{mark}</span>
-          <span className="flex min-h-0 min-w-0 flex-col">{words}</span>
-        </span>
-      ) : (
-        <>
-          {mark && <span className="flex flex-none items-center">{mark}</span>}
-          {words}
-        </>
-      )}
-      {(footLeft || footRight) && (
-        <span className="mt-auto flex min-w-0 flex-none items-center justify-between gap-2 pt-1 text-faint text-ink-3">
-          <span className="flex min-w-0 items-center gap-1.5 truncate">{footLeft}</span>
-          {footRight && <span className="flex-none">{footRight}</span>}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function WaitingFace({ title }: { title: ReactNode }) {
   return (
-    <span className="flex size-full flex-col px-4 pt-4">
+    <span className="flex size-full flex-col p-4">
       <span className="line-clamp-2 flex-none text-title font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]">
         {title}
       </span>
@@ -195,7 +126,7 @@ export function CoverFace({
   meta?: ReactNode;
 }) {
   return (
-    <span data-cover="" className="flex size-full flex-col px-4 pt-4">
+    <span data-cover="" className="flex size-full flex-col p-4">
       <span className="line-clamp-2 flex-none text-title font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]">
         {title}
       </span>
@@ -208,22 +139,6 @@ export function CoverFace({
       <span data-cover-inset="" className={cn(PEEK_INSET, "items-center justify-center")}>
         <CoverGlyph kind={kind} />
       </span>
-    </span>
-  );
-}
-
-export function Monogram({ letters, small = false }: { letters: string; small?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-tile-visual=""
-      data-face=""
-      className={cn(
-        "grid flex-none place-items-center rounded-full bg-paper font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-        small ? "size-7 text-label" : "size-10 text-meta",
-      )}
-    >
-      {letters}
     </span>
   );
 }

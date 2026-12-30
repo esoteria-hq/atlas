@@ -8,7 +8,7 @@ import { phrasesSaid } from "../../src/renderer/store/say";
 import { atlasSuggests } from "./atlas-suggests";
 import { FakeEngine } from "./fake-engine";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
-import { openMainWindow, searchTo } from "./open-main-window";
+import { openMainWindow, searchTo, reachBox } from "./open-main-window";
 import { sessionLog } from "./open-session";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
@@ -69,7 +69,7 @@ async function openBrief(
   const written = await screen.findByRole("region", { name: "Updates" });
   await page.user.click(within(written).getByRole("button", { name: /^Your Friday brief, / }));
   await screen.findByRole("article", { name: "Your Friday brief" });
-  return { ...page, box: () => screen.getByRole("textbox", { name: "Ask about this brief" }) };
+  return { ...page, box: () => reachBox("Ask about this brief") };
 }
 
 const answers = () => screen.getByRole("region", { name: "Answers on this page" });
@@ -81,11 +81,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("the page ask at the foot of a document", () => {
+describe("the page ask of a document", () => {
   it("answers about the page, and a suggestion follows up in the same thread", async () => {
     const atlas = answering("Call Priya at Acme first.", "The renewal terms, by 5 pm.");
     const suggests = atlasSuggests(SUGGESTS);
     const { user, box } = await openBrief(atlas, new FakeEngine(), suggests);
+    const things = () => screen.getByRole("group", { name: "Things to say" });
+    // Beside the sun until the box is open, then under it.
     const suggestions = await screen.findByRole("group", { name: "Things to say" });
     expect(suggests.asked.map((page) => [page.kind, page.lines])).toEqual([
       ["document", ["Top priority", "Call Acme before noon."]],
@@ -94,9 +96,9 @@ describe("the page ask at the foot of a document", () => {
       within(suggestions)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["“What needs me first?”", "“What is due today?”", "“Who should I reply to first?”"]);
+    ).toEqual(["What needs me first?", "What is due today?", "Who should I reply to first?"]);
 
-    await user.type(box(), "Who do I call first?{Enter}");
+    await user.type(await box(), "Who do I call first?{Enter}");
     expect(await within(answers()).findByText("Call Priya at Acme first.")).toBeInTheDocument();
     expect(atlas.asks[0]?.page).toEqual({
       kind: "document",
@@ -112,12 +114,23 @@ describe("the page ask at the foot of a document", () => {
       ),
     ).toHaveLength(2);
 
-    await user.click(within(suggestions).getByRole("button", { name: "“What is due today?”" }));
+    await user.click(within(things()).getByRole("button", { name: "What is due today?" }));
     expect(await within(answers()).findByText("The renewal terms, by 5 pm.")).toBeInTheDocument();
     expect(atlas.asks[1]?.before).toEqual([
       { question: "Who do I call first?", answer: "Call Priya at Acme first." },
     ]);
-    expect(within(suggestions).queryByRole("button", { name: "“What is due today?”" })).toBeNull();
+    expect(within(things()).queryByRole("button", { name: "What is due today?" })).toBeNull();
+    // The one pressed is gone, and the cursor is in the box: Escape shuts it, and stays on the
+    // page.
+    expect(await box()).toHaveFocus();
+    // Opened, put away and opened again, Atlas is asked for things to say once.
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Ask about this brief" })).toBeNull(),
+    );
+    expect(screen.getByRole("article", { name: "Your Friday brief" })).toBeVisible();
+    await box();
+    expect(suggests.asked).toHaveLength(1);
   });
 
   it("keeps the suggestions on one line: one that won't fit whole is neither shown nor said", async () => {
@@ -144,16 +157,16 @@ describe("the page ask at the foot of a document", () => {
 
       expect(suggestions).toHaveClass("flex-nowrap");
       expect(suggestions).not.toHaveClass("flex-wrap");
-      expect(suggestions).toHaveClass("overflow-clip", "[overflow-clip-margin:4px]");
+      expect(suggestions).toHaveClass("overflow-clip", "[overflow-clip-margin:12px]");
       expect(suggestions).not.toHaveClass("overflow-hidden");
       await waitFor(() =>
         expect(
           within(suggestions)
             .getAllByRole("button")
             .map((b) => b.textContent),
-        ).toEqual(["“What needs me first?”", "“What is due today?”"]),
+        ).toEqual(["What needs me first?", "What is due today?"]),
       );
-      const cut = screen.getByText("“Who should I reply to first?”").closest("[data-say-chip]");
+      const cut = screen.getByText("Who should I reply to first?").closest("[data-say-chip]");
       expect(cut).toHaveAttribute("aria-hidden", "true");
       expect(cut).toHaveAttribute("inert");
       expect(phrasesSaid("Who should I reply to first?")).toHaveLength(0);
@@ -166,14 +179,14 @@ describe("the page ask at the foot of a document", () => {
   it("offers nothing to say when Atlas suggests nothing on the page", async () => {
     await openBrief(answering(), new FakeEngine(), atlasSuggests({}));
 
-    expect(screen.getByRole("textbox", { name: "Ask about this brief" })).toBeInTheDocument();
+    expect(await reachBox("Ask about this brief")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();
   });
 
   it("Continue in a chat opens a new session with the question", async () => {
     const engine = new FakeEngine();
     const { user, box } = await openBrief(answering("Call Priya first."), engine);
-    await user.type(box(), "Who do I call first?{Enter}");
+    await user.type(await box(), "Who do I call first?{Enter}");
     await within(answers()).findByText("Call Priya first.");
 
     await user.click(within(answers()).getByRole("button", { name: "Continue in a chat" }));
@@ -185,17 +198,19 @@ describe("the page ask at the foot of a document", () => {
   it("an answer Atlas couldn't give says so, and the question goes back in the box", async () => {
     const { user, box } = await openBrief(answering(new Error("down")));
 
-    await user.type(box(), "Who do I call first?{Enter}");
+    await user.type(await box(), "Who do I call first?{Enter}");
 
     expect(
       await within(answers()).findByText("Atlas hit a problem answering that."),
     ).toBeInTheDocument();
-    expect(box()).toHaveValue("Who do I call first?");
+    expect(screen.getByRole("textbox", { name: "Ask about this brief" })).toHaveValue(
+      "Who do I call first?",
+    );
   });
 });
 
-describe("the page ask in a list's Atlas line", () => {
-  it("opens from the line, answers under it, and Escape closes it, keeping the answers", async () => {
+describe("the page ask of a list", () => {
+  it("a suggestion beside the sun is asked at a press, and answered under the box", async () => {
     const atlas = answering("Your Friday brief is new.");
     const { user } = await openMainWindow({
       sources: {
@@ -205,18 +220,18 @@ describe("the page ask in a list's Atlas line", () => {
       },
     });
     await searchTo(user, "Documents");
-    const box = await screen.findByRole("textbox", { name: LIST_BOX });
+    const box = await reachBox(LIST_BOX);
     expect(box).toHaveAttribute("placeholder", LIST_BOX);
     expect(document.querySelector("[data-ask-cue]")).toBeNull();
     const say = await screen.findByRole("group", { name: "Things to say" });
-    await user.click(await within(say).findByRole("button", { name: "“What is new?”" }));
+    await user.click(await within(say).findByRole("button", { name: "What is new?" }));
     expect(await within(answers()).findByText("Your Friday brief is new.")).toBeInTheDocument();
     expect(atlas.asks[0]?.question).toBe("What is new in my unread documents?");
     expect(screen.getByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
   });
 });
 
-describe("the one example sentence on a list's Atlas line", () => {
+describe("the one example sentence beside the sun on a list", () => {
   const documents = (n: number): DocumentsList => ({
     documents: DOCS.slice(0, n).map((doc) => ({ title: doc.title }) as DocSummary),
     today: "2026-10-09",
@@ -244,7 +259,7 @@ describe("the one example sentence on a list's Atlas line", () => {
       sources: new FakeDocuments(DOCS, NOW).sources,
     });
     await searchTo(user, "Documents");
-    await screen.findByRole("button", { name: "“What files do I have?”" });
+    await screen.findByRole("button", { name: "What files do I have?" });
     expect(phrasesSaid("What files do I have?")).toHaveLength(1);
 
     expect((await say("What files do I have?")).kind).toBe("acted");
@@ -265,7 +280,7 @@ describe("the one example sentence on a list's Atlas line", () => {
     const say = await screen.findByRole("group", { name: "Things to say" });
     expect(document.querySelector("[data-ask-cue]")).toBeNull();
 
-    await user.click(within(say).getByRole("button", { name: "“What files do I have?”" }));
+    await user.click(within(say).getByRole("button", { name: "What files do I have?" }));
 
     expect((await engine.nextRun()).prompt).toBe("What files do I have?");
     expect(within(sessionLog()).getByText("What files do I have?")).toBeInTheDocument();

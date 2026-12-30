@@ -71,7 +71,7 @@ it("“Offer these times” drafts the offer at once, and it waits on Approvals"
   await user.click(find.getByRole("button", { name: "Tue, Oct 13, 2 pm to 2:30 pm" }));
   const week = find.getByRole("group", { name: "Free times" });
   expect(week.querySelectorAll(".dotlight")).toHaveLength(2);
-  expect(week.querySelector(".bg-ink")).toBeNull();
+  expect(week.querySelectorAll(".dotlight > .bg-ink")).toHaveLength(2);
 
   expect(await say("offer these times")).toMatchObject({
     kind: "acted",
@@ -116,7 +116,7 @@ it("Undo on a spoken “Send the invite” sends nothing", async () => {
   await undoRunsOut();
 
   expect(creates(engine)).toEqual([]);
-  expect(find.getByRole("button", { name: "Send the invite" })).toBeEnabled();
+  expect(find.getByRole("button", { name: "Send the invite, Tue 10 am" })).toBeEnabled();
 });
 
 it("with more than ten guests, a spoken “Send the invite” waits on its card in Needs you", async () => {
@@ -141,7 +141,7 @@ it("a click on “Send the invite” sends it at once, as pressed, with no Undo"
   const { find, user, engine } = await findATime("elena@contoso.com");
   await user.click(find.getByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));
 
-  await user.click(find.getByRole("button", { name: "Send the invite" }));
+  await user.click(find.getByRole("button", { name: "Send the invite, Tue 10 am" }));
 
   await screen.findByRole("heading", { name: "Call with elena" });
   expect(statuses().filter((status) => status?.includes("Sending the invite in"))).toEqual([]);
@@ -167,4 +167,23 @@ it("“send it” reaches “Send the invite” through the reader, and waits ou
   await undoRunsOut();
   await screen.findByRole("heading", { name: "Call with elena" });
   expect(creates(engine)).toEqual([expect.objectContaining({ by: "spoken" })]);
+});
+
+it("with someone on it, the foot's key sends Atlas's own pick; with no one, it waits for a guest", async () => {
+  const { find, user, engine } = await findATime();
+  expect(await find.findByRole("button", { name: "Send the invite, Tue 10 am" })).toBeDisabled();
+
+  await user.type(find.getByRole("textbox", { name: "Guests" }), "elena@contoso.com{Enter}");
+  const send = await find.findByRole("button", { name: /^Send the invite, / });
+  expect(send).toHaveAttribute("data-variant", "primary");
+  await user.click(send);
+
+  await screen.findByRole("heading", { name: "Call with elena" });
+  expect(creates(engine)).toEqual([
+    expect.objectContaining({
+      by: "pressed",
+      attendees: ["elena@contoso.com"],
+      start: new Date(2026, 9, 13, 10).toISOString(),
+    }),
+  ]);
 });

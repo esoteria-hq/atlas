@@ -10,11 +10,13 @@ import {
   forgetQuestionAnswer,
   holdQuestionAnswer,
   questionTarget,
+  sendAnswerAgain,
   sendQuestionAnswer,
   type QuestionAnswer,
   type QuestionReply,
 } from "../../store/question-answers";
-import { clockAt } from "../../../shared/clock-words";
+import { useRepZone } from "../../api/settings";
+import { clockIn } from "../../lib/day-clock";
 
 interface Said {
   words: string;
@@ -29,7 +31,8 @@ export function useHeldAnswer(question: Omit<QuestionAnswer, "words" | "answers"
   const target = questionTarget(engine, question.taskId, question.questionId);
   const pending = useStore($questionAnswers)[target];
   const held = pending?.phase === "held" ? pending.heard : null;
-  const said = pending && pending.phase !== "held" ? pending.heard : null;
+  const said = pending?.phase === "sending" || pending?.phase === "said" ? pending.heard : null;
+  const problem = pending?.phase === "failed" ? (pending.problem ?? null) : null;
   useSpokenAfterUndo(
     held,
     () => {
@@ -51,7 +54,16 @@ export function useHeldAnswer(question: Omit<QuestionAnswer, "words" | "answers"
       },
       { ...question, words: text, ...(answers ? { answers } : {}) },
     );
-  return { held, said, hold, undo: () => forgetQuestionAnswer(target), taken: !!pending };
+  return {
+    held,
+    said,
+    /** Why the answer given didn't go; it stands on its card until it is changed or sent again. */
+    problem,
+    again: () => sendAnswerAgain(target),
+    hold,
+    undo: () => forgetQuestionAnswer(target),
+    taken: !!pending && !problem,
+  };
 }
 
 export function HeldAnswer({
@@ -63,6 +75,7 @@ export function HeldAnswer({
   said: Said | null;
   onUndo: () => void;
 }) {
+  const zone = useRepZone();
   if (held) {
     return (
       <UndoBar
@@ -77,7 +90,7 @@ export function HeldAnswer({
   if (!said) return null;
   return (
     <p role="status" className="m-0 text-meta text-ink-3">
-      You said “{said.words}”, {clockAt(said.at)}
+      You said “{said.words}”, {clockIn(said.at, zone)}
     </p>
   );
 }

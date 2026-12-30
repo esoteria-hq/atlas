@@ -1,6 +1,7 @@
 // Shared panel shell for connectors Atlas reaches locally without OAuth or an API key.
 import type { ReactNode } from "react";
 import type { Connector } from "../../api/connectors";
+import { useRepZone } from "../../api/settings";
 import { useNow } from "../../lib/use-now";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
@@ -23,8 +24,9 @@ export function LocalPanel({
 }) {
   const offline = useOffline();
   const clock = useNow(60_000);
+  const zone = useRepZone();
   const facts: Fact[] = [
-    ["check", "Status", localRowStatus(c, offline, new Date(clock))],
+    ["check", "Status", localRowStatus(c, offline, new Date(clock), zone)],
     ["eye", "Reads", cap(c.reads)],
   ];
   return (

@@ -6,7 +6,7 @@ import type { OnePasswordConnectMode } from "../../src/contract/generated";
 import type { OnePasswordStatusView } from "../../src/renderer/api/onepassword";
 import type { OnePasswordDeviceDetection } from "../../src/shared/onepassword";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 import { openSessionPage } from "./open-session";
 
 function setupMentionEngine(
@@ -112,6 +112,7 @@ describe("@1Password mention helper", () => {
       bridge: { onepassword: { detect: async () => DETECTED_LINUX } },
     });
 
+    reachAtlas();
     const askBox = await screen.findByRole("textbox", { name: "Ask Atlas" });
     await user.type(askBox, "alice@1p");
     expect(screen.queryByRole("region", { name: "@1Password suggestion" })).toBeNull();

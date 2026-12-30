@@ -1,4 +1,5 @@
-// An area page's day-one focus in the box takes focus only where keep-place says focus is free.
+// An area page's box never takes the cursor on arrival, day one included: focus is the page's, or
+// the start's the user left, and stays where the user moves it meanwhile.
 import { QueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -9,6 +10,7 @@ import { engineSkill } from "./fake-skills";
 import { must } from "./board-fixtures";
 import { openMainWindow, railTo } from "./open-main-window";
 import { sessionLog } from "./open-session";
+import { areaBox } from "./work-fixtures";
 
 function dayOne() {
   const engine = new FakeEngine();
@@ -43,7 +45,7 @@ function hold(engine: FakeEngine, method: "approval.list" | "trail.list") {
 
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
-const box = () => screen.getByRole("main").querySelector<HTMLTextAreaElement>("[data-area-box]");
+const box = areaBox;
 const railRow = (name: string) =>
   within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", { name });
 
@@ -74,7 +76,7 @@ it("on day one opened from the rail, a late read leaves focus on a rail chat row
   act(() => row.focus());
   await waitFor(() => expect(trail.asked()).toBeGreaterThan(0));
   trail.release();
-  await waitFor(() => expect(box()).not.toBeNull());
+  await screen.findByRole("button", { name: "People to sell to" });
   await frame();
   await frame();
   expect(document.activeElement).toBe(row);
@@ -126,7 +128,7 @@ it("coming back to day one having left a start, touching nothing, puts focus on 
     "button",
     { name: "A note to someone you know" },
   );
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
   act(() => start.focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
@@ -138,21 +140,30 @@ it("coming back to day one having left a start, touching nothing, puts focus on 
   await waitFor(() => expect(document.activeElement).toBe(again));
   await new Promise((done) => setTimeout(done, 100));
   expect(document.activeElement).toBe(again);
-  expect(document.activeElement).not.toBe(box());
+  expect(box()).toBeNull();
 });
-it("coming back to day one with no start left takes the box as before", async () => {
+
+it("on day one opened from the rail with nothing touched, the page has focus and the box never takes it", async () => {
+  const engine = dayOne();
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Sales");
+  await screen.findByRole("region", { name: "Sales" });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+});
+
+it("coming back to day one with no start left leaves the box alone", async () => {
   const engine = dayOne();
   const { send, menu } = fakeMenu();
   const { user } = await openMainWindow({ engine, bridge: { menu } });
   await railTo(user, "Sales");
   await screen.findByRole("region", { name: "Sales" });
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
   act(() => screen.getByRole("main").focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
   send("back");
   await screen.findByRole("region", { name: "Sales" });
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
 });
 
 async function openWithQueries(engine: FakeEngine, menu: ReturnType<typeof fakeMenu>["menu"]) {
@@ -173,12 +184,10 @@ async function leaveAStartThatGoes(
   await railTo(user, "Sales");
   const page = await screen.findByRole("region", { name: "Sales" });
   await within(page).findByRole("button", { name: "People to sell to" });
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
   const starts = [...page.querySelectorAll<HTMLElement>("[data-starter-tile]")];
   const left = pick(starts);
   const title = left.getAttribute("data-starter-tile") ?? "";
-  const rows = [...screen.getByRole("main").querySelectorAll<HTMLElement>("[data-roving]")];
-  const at = rows.indexOf(left);
   act(() => left.focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
@@ -194,32 +203,21 @@ async function leaveAStartThatGoes(
   await screen.findByRole("region", { name: "Sales" });
   await screen.findByRole("button", { name: "People to sell to" });
   expect(screen.queryByRole("button", { name: title })).toBeNull();
-  return { at, title, focused };
+  return { focused };
 }
 
-const rowsNow = () => [...screen.getByRole("main").querySelectorAll<HTMLElement>("[data-roving]")];
 const keyboardFlag = () => document.documentElement.dataset.keyboard !== undefined;
 
-it("the start left is gone and another sits at its place: the box has focus at once and keeps it, and that start never has it", async () => {
-  const { at, focused } = await leaveAStartThatGoes((starts) => must(starts[4]));
-  await waitFor(() => expect(document.activeElement).toBe(box()), { timeout: 500 });
-  const there = rowsNow()[at];
-  expect(there).toHaveAttribute("data-starter-tile");
-  await act(() => new Promise((done) => setTimeout(done, 2600)));
-  expect(document.activeElement).toBe(box());
-  expect(focused).not.toContain(there);
-}, 10_000);
-
-it("the start left is gone and no row sits at its place: the box has focus at once, not after keep-place's 2 s watch", async () => {
-  await leaveAStartThatGoes((starts) => must(starts.at(-1)));
-  await waitFor(() => expect(document.activeElement).toBe(box()), { timeout: 500 });
-}, 10_000);
-it("the start left is gone, in a window already keyboard-led: the box takes focus and the keyboard flag stays on", async () => {
-  await leaveAStartThatGoes((starts) => must(starts[4]), { keyboardLed: true });
-  await waitFor(() => expect(document.activeElement).toBe(box()), { timeout: 500 });
-  await act(() => new Promise((done) => setTimeout(done, 2600)));
-  expect(keyboardFlag()).toBe(true);
-}, 10_000);
+it.each([false, true])(
+  "the start left is gone (keyboard-led: %s): the box never takes focus, and the keyboard flag stays as it was",
+  async (keyboardLed) => {
+    const { focused } = await leaveAStartThatGoes((starts) => must(starts[4]), { keyboardLed });
+    await act(() => new Promise((done) => setTimeout(done, 2600)));
+    expect(focused.filter((one) => one?.matches("[data-area-box]"))).toEqual([]);
+    expect(keyboardFlag()).toBe(keyboardLed);
+  },
+  15_000,
+);
 
 function holdStarts(engine: FakeEngine) {
   const answers: (() => void)[] = [];
@@ -260,7 +258,7 @@ it("coming back to day one, the start left takes focus back; later, with focus o
     "button",
     { name: "A note to someone you know" },
   );
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
   act(() => start.focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
@@ -273,7 +271,7 @@ it("coming back to day one, the start left takes focus back; later, with focus o
   await pageDrawsAgain(engine, queries);
   await frame();
   await frame();
-  expect(took).not.toContain(box());
+  expect(took.filter((one) => one?.matches("[data-area-box]"))).toEqual([]);
   expect(document.activeElement).toBe(main);
 });
 
@@ -285,7 +283,7 @@ it("on day one, focus moved to the rail as the page's reads land keeps the box f
   act(() => railRow("Acme").focus());
   await waitFor(() => expect(trail.asked()).toBeGreaterThan(0));
   trail.release();
-  await waitFor(() => expect(box()).not.toBeNull());
+  await screen.findByRole("button", { name: "People to sell to" });
   await frame();
   expect(document.activeElement).toBe(railRow("Acme"));
   const main = screen.getByRole("main");
@@ -294,7 +292,7 @@ it("on day one, focus moved to the rail as the page's reads land keeps the box f
   await pageDrawsAgain(engine, queries);
   await frame();
   await frame();
-  expect(took).not.toContain(box());
+  expect(took.filter((one) => one?.matches("[data-area-box]"))).toEqual([]);
   expect(document.activeElement).toBe(main);
 });
 
@@ -305,7 +303,7 @@ it("coming back to day one while its starts draw late, focus moved to a rail cha
   await railTo(user, "Sales");
   const page = within(await screen.findByRole("region", { name: "Sales" }));
   const start = await page.findByRole("button", { name: "A note to someone you know" });
-  await waitFor(() => expect(document.activeElement).toBe(box()));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
   act(() => start.focus());
   await railTo(user, "Calendar");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
@@ -322,7 +320,7 @@ it("coming back to day one while its starts draw late, focus moved to a rail cha
   await screen.findByRole("button", { name: "A note to someone you know" });
   await frame();
   await frame();
-  expect(took).not.toContain(box());
+  expect(took.filter((one) => one?.matches("[data-area-box]"))).toEqual([]);
   expect(document.activeElement).toBe(row);
   await returnOpensAcmeAndStartsNothing(engine, user);
   expect(engine.calls.filter((call) => call === "prompt.submit")).toHaveLength(0);
@@ -336,7 +334,7 @@ it("on day one opened from the rail, needs read late leave focus in the rail's o
   await railTo(user, "Sales");
   await screen.findByRole("heading", { level: 1, name: "Sales" });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
-  expect(document.activeElement).not.toBe(box());
+  expect(box()).toBeNull();
   const sent = engine.calls.filter((call) => call === "prompt.submit").length;
   act(() => screen.getByRole("button", { name: /^Chats/ }).focus());
   await user.keyboard("{ArrowRight}");

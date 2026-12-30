@@ -5,7 +5,7 @@ import type { ApprovalCard, EmailDraft, SlackMessage } from "../../src/contract/
 import { hear, UNDO_MS, undoHeard } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 const EMAIL: EmailDraft = {
@@ -67,6 +67,7 @@ const pane = () => screen.getByRole("complementary", { name: "Preview" });
 
 async function proposed(engine: FakeEngine, proposing: ApprovalCard = CARD) {
   const opened = await openMainWindow({ engine });
+  reachAtlas();
   await opened.user.type(messageBox(), "Send Sam the prices{Enter}");
   const run: FakeRun = await engine.nextRun();
   await engineDoes(() => {

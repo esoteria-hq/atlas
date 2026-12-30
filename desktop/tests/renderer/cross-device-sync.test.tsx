@@ -162,10 +162,9 @@ describe("cross-device sync", () => {
       .map((button) => button.getAttribute("aria-label"));
     expect(orderedLabels[0]).toBe("Acme");
 
-    await railTo(user, "Make");
-    await screen.findByRole("heading", { level: 1, name: "Make" });
+    await railTo(user, "Library");
     const pinnedSection = await screen.findByRole("region", { name: "Pinned" });
-    expect(within(pinnedSection).getByRole("button", { name: /^Board deck\.pptx,/ })).toBeVisible();
+    expect(within(pinnedSection).getByRole("button", { name: "Unpin Board deck" })).toBeVisible();
   });
 
   it("sets the Dock badge to waiting approvals plus unread conversations, never raw messages", async () => {
@@ -323,7 +322,7 @@ describe("cross-device sync", () => {
     expect(last?.params).toMatchObject({ channel: "slack", target: null });
   });
 
-  it("renders a Pinned section at the top of Make Gallery when a Library piece is pinned", async () => {
+  it("pins a piece on Make in place, tells the other devices, and stands it once in the Library's Pinned", async () => {
     const engine = new FakeEngine();
     const sync = attachSyncHandlers(engine);
     publish(engine, { id: "file-a", name: "Quarterly plan.pptx", kind: "office" });
@@ -337,18 +336,26 @@ describe("cross-device sync", () => {
     expect(planTile).not.toBeNull();
     await user.click(within(planTile as HTMLElement).getByRole("button", { name: "Pin item" }));
 
-    const pinnedSection = await screen.findByRole("region", { name: "Pinned" });
+    // Make's one row keeps its order; the shelf that gathers pins is the Library's.
     expect(
-      within(pinnedSection).getByRole("button", { name: /^Quarterly plan\.pptx,/ }),
-    ).toBeVisible();
-    // Pinned item appears only once (omitted from Today/Earlier shelves).
-    expect(screen.getAllByRole("button", { name: /^Quarterly plan\.pptx,/ })).toHaveLength(1);
+      await within(planTile as HTMLElement).findByRole("button", { name: "Unpin item" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(tiles()).toHaveLength(2);
+    expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();
 
     await waitFor(() =>
       expect(sync.calls.some((call) => call.method === "sync.set_pin")).toBe(true),
     );
     const pinCall = sync.calls.find((call) => call.method === "sync.set_pin");
     expect(pinCall?.params).toMatchObject({ kind: "library", item_id: "file-a", pinned: true });
+
+    await railTo(user, "Library");
+    const pinnedSection = await screen.findByRole("region", { name: "Pinned" });
+    expect(
+      within(pinnedSection).getByRole("button", { name: "Unpin Quarterly plan" }),
+    ).toBeVisible();
+    // It appears only once, left out of Today's and Earlier's shelves.
+    expect(screen.getAllByRole("button", { name: /^(Unpin|Pin) Quarterly plan$/ })).toHaveLength(1);
   });
 
   it("closes matching browser notifications in webAlerts.dismiss", async () => {

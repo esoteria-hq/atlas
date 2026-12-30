@@ -1,5 +1,5 @@
 // A meeting's promises: what the user said they would do, handed to Atlas from the write-up.
-import { screen, waitFor, within } from "@testing-library/react";
+import { waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setPressUndoMs } from "../../src/renderer/store/voice";
 import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
@@ -65,9 +65,6 @@ describe("a meeting's promises", () => {
         name: "Ask Atlas to do it: Send the multi-year price in writing",
       }),
     ).toBeNull();
-    expect(
-      screen.getByText("Yours from this call: send the multi-year price in writing."),
-    ).toBeInTheDocument();
   });
 
   it("where the engine can't file a promise, it is asked in a chat in the user's words only", async () => {

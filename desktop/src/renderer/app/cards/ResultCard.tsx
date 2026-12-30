@@ -39,6 +39,8 @@ import { viewedPicture } from "../files/viewed-pictures";
 import { WorkFileCard } from "../session/FileCards";
 import { canvasPieceOf, openPiece } from "../make";
 import { trailIdOfFile } from "../shell/links";
+import { AppLogo } from "../approvals/app-logo";
+import { resultIcon, resultLight, workLogo } from "./result-mark";
 import { TaskDetails } from "./TaskDetails";
 import { STOP_BRINGING, useCardAttention } from "./use-card-attention";
 
@@ -52,6 +54,7 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
   const followups = work.followups ?? [];
   const latest = followups.at(-1);
   const answering = !work.chat_session_id && !!latest && ANSWERING.has(latest.status);
+  const logo = workLogo(work);
   const words = resultWords(work);
   const tag = <WorkCategoryTag work={work} />;
   const openChat = () => {
@@ -139,7 +142,14 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
     );
   return (
     <CardFrame label={work.title} book={workBookOf(work)}>
-      <CardHead icon="doc" kind={CARD_KIND.result} from={work} tag={tag} />
+      <CardHead
+        icon={resultIcon(work)}
+        light={resultLight(work)}
+        mark={logo ? <AppLogo id={logo} className="size-5" /> : undefined}
+        kind={CARD_KIND.result}
+        from={work}
+        tag={tag}
+      />
       <CardHeading>{work.title}</CardHeading>
       {body}
     </CardFrame>

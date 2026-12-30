@@ -5,7 +5,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
 import { engineDoes, messageBox } from "./open-session";
-import { openMainWindow, railTo, settingsTo, cardOf } from "./open-main-window";
+import { openMainWindow, railTo, settingsTo, cardOf, reachAtlas } from "./open-main-window";
 
 const ASK = "Always ask me before emailing anyone at Acme.";
 const NOW = Date.UTC(2026, 10, 2, 14, 14) / 1000;
@@ -174,6 +174,7 @@ const KINDS = [
 
 async function inChat(card: ApprovalCard, engine = new FakeEngine()) {
   const page = await openMainWindow({ engine, sources: new FakeSettings().sources });
+  reachAtlas();
   await page.user.type(messageBox(), "Follow up with Dana{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

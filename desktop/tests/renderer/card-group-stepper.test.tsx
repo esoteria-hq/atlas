@@ -4,7 +4,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { $heard, $inView, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FOLLOW_UPS, openNeeds } from "./fake-follow-ups";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 afterEach(() => {
@@ -16,6 +16,7 @@ afterEach(() => {
 async function openChatGroup(cards: readonly ApprovalCard[] = FOLLOW_UPS) {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
+  reachAtlas();
   await page.user.type(messageBox(), "Follow up with Priya, Sam and Dana{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

@@ -93,7 +93,7 @@ const GOES_COLD = new Set<RolodexTab>([
   "advisors",
 ]);
 
-export const tabOf = (entry: RolodexPageEntry): RolodexTab | null =>
+export const tabOf = (entry: Pick<RolodexPageEntry, "tab">): RolodexTab | null =>
   entry.tab ? OWN[entry.tab] : null;
 
 /** How many days quiet since `lastTouch` (YYYY-MM-DD), on the calendar of `zone`, when that is
@@ -109,7 +109,7 @@ export function daysGoneQuiet(
 
 /** Quiet twelve days or more with someone whose relationship goes cold, and not left out. */
 export function isCold(
-  entry: RolodexPageEntry,
+  entry: Pick<RolodexPageEntry, "kind" | "left_out" | "tab" | "last_touch">,
   now: number,
   zone: string | null | undefined,
 ): boolean {
@@ -147,4 +147,26 @@ export function findHit(entry: RolodexPageEntry, find: string): boolean {
 export function tabForFind(counts: readonly TabCount[], lit: RolodexTab): RolodexTab {
   const holding: readonly RolodexTab[] = [lit, "all", ...PAGE_TABS, "pitches"];
   return holding.find((tab) => countOf(counts, tab) > 0) ?? "all";
+}
+
+/** Where someone stands on the lane: what waits on the user first, then by how lately the two were
+ * in touch, so the further along, the further off they are. */
+type Stretch = "turn" | "week" | "month" | "older" | "never";
+export const STRETCHES: readonly { key: Stretch; name: string }[] = [
+  { key: "turn", name: "Your move" },
+  { key: "week", name: "This week" },
+  { key: "month", name: "This month" },
+  { key: "older", name: "Longer ago" },
+  { key: "never", name: "Not in touch yet" },
+];
+
+export function stretchOf(
+  entry: RolodexPageEntry,
+  now: number,
+  zone: string | null | undefined,
+): Stretch {
+  if (entry.user_owes > 0 || entry.waiting_on_user) return "turn";
+  const days = daysSince(entry.last_touch, now, zone);
+  if (days === null) return "never";
+  return days <= 7 ? "week" : days <= 31 ? "month" : "older";
 }

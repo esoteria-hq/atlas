@@ -22,7 +22,7 @@ import { Composer } from "../../src/renderer/app/session/Composer";
 import {
   contextBudgetForModel,
   contextUsedPercent,
-} from "../../src/renderer/app/session/SessionPage";
+} from "../../src/renderer/app/session/context-usage";
 import { ToastHost } from "../../src/renderer/components/toast";
 import type { Reply, TranscriptMessage } from "../../src/renderer/store/chat";
 import { runEventListener, usageInputTokens } from "../../src/renderer/store/chat-run-events";

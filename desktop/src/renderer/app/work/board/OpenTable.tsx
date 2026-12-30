@@ -1,16 +1,17 @@
 // Operations' `Still open` (spec story 24): Atlas's open items as a table, the Deals table's sheet.
-// Each row says what is open and when Atlas looks at it again, whose move it waits on as a pill
-// (the user's in warn, as the design draws it), how long it has been open, and when it is due.
+// Each row says what is open and when Atlas looks at it again, whose move it waits on
+// (in words, the user's with its amber dot), how long it has been open, and when it is due.
 // Each row is one `button`, a stop of the page's roving grid, and opens the chat whose work started
 // the item; the head is for the eye, since each row's label and description say every column.
 import type { OpenItemView } from "../../../../contract/generated";
+import { Face } from "../../../components/face";
 import { ROVING_ROW } from "../../../components/use-roving-list";
 import { dayKeyOf, dayLabelOf, daysFrom, inSentence } from "../../../lib/time";
 import { cn } from "../../../lib/utils";
+import { initials } from "../../rolodex";
 import { OPEN } from "./board-words";
 
-const COLUMNS =
-  "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_96px_112px] items-center gap-4 px-[18px]";
+const COLUMNS = "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_96px_112px] items-center gap-4 px-4";
 
 export function OpenHead() {
   return (
@@ -89,14 +90,20 @@ export function OpenLine({
           <span className="truncate font-medium text-ink">{item.heading}</span>
           {again && <span className="truncate text-meta text-ink-3">{again}</span>}
         </span>
-        <span
-          data-whose={item.whose_move}
-          className={cn(
-            "justify-self-start truncate rounded-md px-2 py-0.5 text-faint font-medium whitespace-nowrap",
-            item.whose_move === "user" ? "bg-warn-soft text-warn" : "bg-paper-3 text-ink-2",
+        <span className="flex min-w-0 items-center gap-2">
+          {item.whose_move === "them" && item.people[0] && (
+            <Face name={item.people[0]} initials={initials(item.people[0])} size="s" />
           )}
-        >
-          {who}
+          <span
+            data-whose={item.whose_move}
+            className={cn(
+              item.whose_move === "user"
+                ? "move-chip"
+                : "min-w-0 truncate text-meta whitespace-nowrap text-ink-2",
+            )}
+          >
+            {who}
+          </span>
         </span>
         <span className="font-medium text-ink tabular-nums">{since}</span>
         <span className="text-right text-meta text-ink-3">{due}</span>

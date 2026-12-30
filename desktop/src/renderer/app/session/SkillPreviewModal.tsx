@@ -105,12 +105,12 @@ export function SkillPreviewModal({
         <div className="flex flex-col gap-4">
           {skill.description && <p className="m-0 text-body text-ink-2">{skill.description}</p>}
           <div className="flex flex-wrap items-center gap-2 text-faint text-ink-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-paper px-2.5 py-0.5 text-ink-2 shadow-line">
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-paper px-2.5 py-0.5 text-ink-2 shadow-line">
               <Icon name="book" size="xs" className="text-ink-3" />
               <span>{sourceLabelOf(skill)}</span>
             </span>
             {skill.origin && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-0.5 font-mono text-ink-3 shadow-line">
+              <span className="inline-flex items-center gap-1 rounded-[6px] bg-paper px-2.5 py-0.5 font-mono text-ink-3 shadow-line">
                 {skill.origin}
               </span>
             )}

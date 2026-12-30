@@ -1,15 +1,19 @@
-// One shelf of the board: its label, then as many tiles as one row of the grid holds.
-import { type ReactNode, useId, useState } from "react";
+// One stretch of an area's lane: its name, how many it holds, and its things standing in rows, or
+// in one wide sheet that scrolls itself. A key after the name folds it, kept per area; `All N`
+// is there only when there is more than stands here.
+import { Fragment, type ReactNode, useState } from "react";
 import { Icon } from "../../../components/icon";
-import { SectionLabel } from "../../../components/page";
-import { useColumns } from "../../../lib/use-columns";
-import { HomeSection } from "../../home";
-import { allOf, FEWER } from "./board-words";
+import type { Light } from "../../../lib/lights";
+import { WalkGroup } from "../../../components/walk";
+import { cn } from "../../../lib/utils";
+import { ALL, allOf, FEWER } from "./board-words";
 import { useFold } from "./board-folds";
-import { GRID } from "../../make";
 
 /** What `All N` does: open the rest here, or go where they are all listed. */
 export type ShelfAll = "here" | (() => void);
+
+/** The most things a stretch holds before `All N`: past this a list is a better place for them. */
+const SHELF_ROOM = 12;
 
 export function Shelf<T>({
   id,
@@ -19,8 +23,7 @@ export function Shelf<T>({
   total,
   keyOf,
   all = "here",
-  table,
-  whole = false,
+  sheet,
   action,
   onAll,
   children,
@@ -32,108 +35,167 @@ export function Shelf<T>({
   total?: number | undefined;
   keyOf: (item: T) => string;
   all?: ShelfAll;
-  /** A table in place of the grid of tiles: its head row, then at most `rows` of its rows. */
-  table?: { head: ReactNode; rows: number };
-  /** Every tile at once, row after row, never cut to one row (Money: the money picture's figures
-   * are read together and said together). */
-  whole?: boolean;
-  /** A quiet link of the shelf's own at the label's right end, before `All N` (Money's
-   * `Read again`). */
+  /** A table in place of tiles: its head row over its rows, on one sheet. */
+  sheet?: { head: ReactNode; className: string; light?: Light };
+  /** A quiet key of the shelf's own after its name (Money's `Read again`). */
   action?: ReactNode;
   /** Told when `All N` opens the rest here (true) and `Fewer` folds them (false), for a shelf
    * whose rest is read only then. */
   onAll?: (open: boolean) => void;
   children: (item: T, index: number) => ReactNode;
 }) {
-  const [grid, columns] = useColumns();
   const [open, setOpen] = useState(false);
-  const [folded, toggle] = useFold(id);
-  const heading = useId();
+  const [folded] = useFold(id);
   if (items.length === 0) return null;
   const held = Math.max(total ?? 0, items.length);
-  const room = table ? table.rows : whole ? items.length : columns;
-  const more = !folded && held > room;
-  const shown = open ? items : items.slice(0, room);
-  return (
-    <section data-shelf={id} aria-labelledby={heading} className="flex flex-col gap-3">
-      <div className="flex items-baseline gap-3">
-        <SectionLabel id={heading} {...(count ? { count: held } : {})}>
-          <button
-            type="button"
-            aria-expanded={!folded}
-            onClick={toggle}
-            className="text-ink-3 transition-colors hover:text-ink"
-          >
-            {label}
-          </button>
-        </SectionLabel>
-        {(more || action) && (
-          <span className="ml-auto flex items-baseline gap-4">
-            {action}
-            {!more ? null : all === "here" ? (
-              <button
-                type="button"
-                onClick={() => {
+  const shown = open || sheet ? items : items.slice(0, SHELF_ROOM);
+  const more = !folded && held > (open && !sheet ? SHELF_ROOM : shown.length);
+  const keys = (
+    <>
+      {action}
+      {more && (
+        <AllKey
+          label={open ? FEWER : allOf(held)}
+          shown={open ? FEWER : ALL}
+          goes={all !== "here"}
+          run={
+            all === "here"
+              ? () => {
                   setOpen(!open);
                   onAll?.(!open);
-                }}
-                className={LINK}
-              >
-                {open ? FEWER : allOf(held)}
-              </button>
-            ) : (
-              <button type="button" onClick={all} className={LINK}>
-                {allOf(held)}
-                <Icon name="right" size="xs" />
-              </button>
-            )}
-          </span>
-        )}
-      </div>
-      {!folded && table && (
-        <div data-shelf-table="" className={TABLE}>
-          {table.head}
-          <ul className="m-0 list-none p-0">
-            {shown.map((item, i) => (
-              <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
-            ))}
-          </ul>
-        </div>
+                }
+              : all
+          }
+        />
       )}
-      {!folded && !table && (
-        <ul ref={grid} className={GRID}>
+    </>
+  );
+  return (
+    <ShelfStop id={id} label={label} count={count ? held : undefined} keys={keys}>
+      {sheet ? (
+        <Panel className={sheet.className} label={label} light={sheet.light}>
+          <div data-shelf-table="" className="flex min-h-0 flex-col">
+            {sheet.head}
+            <ul className="m-0 min-h-0 list-none overflow-y-auto p-0">
+              {shown.map((item, i) => (
+                <Fragment key={keyOf(item)}>{children(item, i)}</Fragment>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+      ) : (
+        <ul data-count={Math.min(shown.length, 3)} className="work-shelf">
           {shown.map((item, i) => (
-            <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
+            <Fragment key={keyOf(item)}>{children(item, i)}</Fragment>
           ))}
         </ul>
       )}
-    </section>
+    </ShelfStop>
   );
 }
 
-const LINK = "inline-flex items-center gap-1 text-meta text-ink-3 transition-colors hover:text-ink";
-
-/** A table's sheet: a tile's paper and edge, its rows ruled by hairlines. */
-const TABLE = "overflow-hidden rounded-[10px] bg-paper-2 shadow-(--shadow-card)";
-
-const Keyed = ({ children }: { children: ReactNode }) => children;
-
-export function RowShelf({
+/** A named stretch with the key that folds it to its name. */
+export function ShelfStop({
   id,
   label,
   count,
+  keys,
+  whole = false,
   children,
 }: {
   id: string;
   label: string;
-  count?: number;
+  count?: number | undefined;
+  keys?: ReactNode;
+  /** It takes the lane's whole height, so nothing stands under it. */
+  whole?: boolean;
+  children: ReactNode;
+}) {
+  const [folded, toggle] = useFold(id);
+  return (
+    <div
+      data-shelf={id}
+      data-whole={(whole && !folded) || undefined}
+      className="group/shelf contents"
+    >
+      <WalkGroup
+        name={label}
+        count={count}
+        keys={
+          <>
+            <button
+              type="button"
+              data-raw="mark"
+              aria-label={label}
+              aria-expanded={!folded}
+              onClick={toggle}
+              className={cn(
+                "-ml-1 grid size-6 place-items-center rounded-[6px] text-ink-3 transition-[color,opacity] duration-150 hover:text-ink focus-visible:opacity-100",
+                folded ? "opacity-100" : "opacity-0 group-hover/shelf:opacity-100",
+              )}
+            >
+              <Icon name={folded ? "chev" : "chevl"} size="xs" />
+            </button>
+            {keys}
+          </>
+        }
+      >
+        {folded ? null : children}
+      </WalkGroup>
+    </div>
+  );
+}
+
+/** One wide thing on the lane, on its own sheet; what doesn't fit it scrolls inside it. */
+export function Panel({
+  label,
+  light,
+  className,
+  children,
+}: {
+  /** What the rule calls it. */
+  label: string;
+  light?: Light | undefined;
+  className?: string | undefined;
   children: ReactNode;
 }) {
   return (
-    <div data-shelf={id}>
-      <HomeSection label={label} {...(count !== undefined ? { count } : {})}>
-        {children}
-      </HomeSection>
+    <div
+      data-walk-item={light ?? ""}
+      data-walk-name={label}
+      className={cn(
+        "flex min-h-0 flex-none flex-col overflow-y-auto rounded-paper-2 bg-paper-2 shadow-(--shadow-card)",
+        className,
+      )}
+    >
+      {children}
     </div>
+  );
+}
+
+/** `All`: the rest, here or on the page that lists them; how many is said beside the name. */
+export function AllKey({
+  label,
+  shown = label,
+  goes = true,
+  run,
+}: {
+  label: string;
+  /** The word printed, when the count beside it says the rest. */
+  shown?: string;
+  goes?: boolean;
+  run: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-raw="word"
+      aria-label={label}
+      onClick={run}
+      className="ml-1 inline-flex items-center gap-1 rounded-[6px] text-meta text-ink-3 transition-colors hover:text-ink"
+    >
+      {shown}
+      {goes && <Icon name="right" size="xs" />}
+    </button>
   );
 }

@@ -6,7 +6,7 @@ import type { Navigator } from "../../store/nav";
 import { MADE_HERE_KEY, type MadeHere } from "./made-here";
 import { piecesFrom, searched, titleOf } from "./pieces";
 
-export const MADE_GROUP = "Made";
+export const MADE_GROUP = "Library";
 const MOST = 5;
 
 export interface MadeRow {
@@ -33,5 +33,5 @@ export function piecesForPalette(
 /** `from`: the page it is opened from, which closing it goes back to. */
 export function openPiece(navigator: Navigator, id: string, from?: "library"): void {
   navigator.go("make");
-  navigator.remember({ piece: id, from: from ?? "" });
+  navigator.remember({ piece: id, from: from ?? "", ...(from && { under: from }) });
 }

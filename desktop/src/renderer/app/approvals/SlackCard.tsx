@@ -10,7 +10,7 @@ import { KIND_FACTS } from "../../../contract/generated";
 import { connectorId, useConnectors } from "../../api/connectors";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Lines, Warnings } from "./card-parts";
-import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
+import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport, WORDS } from "./in-place";
 
 function to(destination: SlackDestination): string {
   switch (destination.kind) {
@@ -81,9 +81,7 @@ export function SlackShown({
   return (
     <div className="flex flex-col gap-2.5">
       <Where card={card} slack={slack} />
-      <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
-        {slack.text}
-      </p>
+      <p className={WORDS}>{slack.text}</p>
       {(slack.attached ?? []).length > off.takenOff.length && (
         <CardFiles card={card} files={slack.attached ?? []} label="Files" off={off} />
       )}

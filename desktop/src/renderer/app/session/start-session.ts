@@ -101,8 +101,8 @@ export function useAskPhrase(words: string) {
   };
 }
 
-export function useDayPhrase() {
-  const day = useDayAsk();
+export function useDayPhrase(printed = true) {
+  const day = useDayAsk(printed);
   const phrase = useAskPhrase(day.words);
   return {
     ...phrase,

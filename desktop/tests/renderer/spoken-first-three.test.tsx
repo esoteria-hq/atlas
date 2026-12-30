@@ -21,7 +21,7 @@ import {
   show,
 } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 import { ASKS, decides, EMAIL, NEEDS_A_CLICK, NOW, OLDER, QUESTION, ruled } from "./spoken-cards";
 
@@ -463,7 +463,7 @@ describe("more of the rule's edges", () => {
     expect(
       marked.filter((node) => node.closest("[data-asking-clock], [data-card-question]")),
     ).toEqual([]);
-    expect(card.querySelector("[data-asking-clock] > div")?.className).toContain("bg-ink/[0.32]");
+    expect(card.querySelector("[data-asking-clock] > div")?.className).toContain("--ice-to-amber");
     expect(card.closest("section")?.getAttribute("aria-describedby")).toBeTruthy();
   });
 });
@@ -491,7 +491,7 @@ describe("one lit thing with a question open", () => {
     oneOfEach();
   });
 
-  it("in a chat, on its newest waiting card", async () => {
+  it("in a chat, on the card the user went to", async () => {
     const engine = new FakeEngine();
     engine.seed(
       "friday-chat",
@@ -516,8 +516,8 @@ describe("one lit thing with a question open", () => {
     await screen.findByRole("region", { name: OLDER.summary });
     const card = (await screen.findAllByRole("region", { name: EMAIL.summary })).at(-1);
     if (!card) throw new Error("The chat's newest card is not drawn.");
-    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(card)).toBe(true));
     await page.user.click(card);
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(card)).toBe(true));
     await page.say("send it");
     await within(card).findByText("Send it to Sam?");
     oneOfEach();
@@ -566,10 +566,11 @@ describe("the second yes, when the card changed under its question", () => {
   });
 });
 
-describe("a chat card's question, and a newer card arriving", () => {
-  it("goes from the card the light left: no question, no yes phrase, no clock; yes decides nothing", async () => {
+describe("a chat card's question, and another card aimed at", () => {
+  it("stays through a newer card arriving, and goes once the light leaves it: yes decides nothing", async () => {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Answer Sam{Enter}");
     const first = await engine.nextRun();
     const chatCard = (card: ApprovalCard, sessionId: string, minutesAgo: number) =>
@@ -594,6 +595,9 @@ describe("a chat card's question, and a newer card arriving", () => {
       second.complete("This one too.");
     });
     const newer = await screen.findByRole("region", { name: OLDER.summary });
+    expect(document.querySelector(".dotlight")?.contains(asked)).toBe(true);
+    expect(asked.querySelector("[data-card-question]")).not.toBeNull();
+    await page.user.click(newer);
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(newer)).toBe(true));
     expect(document.querySelector("[data-card-question]")).toBeNull();
     expect(document.querySelector("[data-asking-clock]")).toBeNull();

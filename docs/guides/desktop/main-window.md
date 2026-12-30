@@ -6,8 +6,9 @@ Old Atlas's paper-and-ink front end, ported a page per ticket.
 
 **Keyboard** (`components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
 page has one list the arrows walk; its stops are its rows and, when one is open, the open card, in
-visual order across sections (Home: Today's output, what stops Atlas, the meetings; Needs you:
-every row and the open card; Settings: the tab column; Connectors' tiles are a grid). With nothing
+visual order (Home: its row at the foot; Needs you: every tile and the open card; Settings: the
+list of sections); on a lane Left and Right go along it. A letter typed with nothing focused opens
+the page's box, unless the page takes it first (`components/orb/use-reach.ts`). With nothing
 focused, ArrowDown enters the list at the lit card if there is one, else the first row; ArrowUp
 from rest does nothing until a stop was focused. ArrowDown and ArrowUp move the raise from stop to
 stop, Home and End go to the first and last, and in a grid ArrowLeft and ArrowRight go tile to
@@ -32,15 +33,19 @@ user only walked past.
   are the one component stylesheet, `components/ui/paper.css`, which `Button`'s variants
   (`primary`, `provider`, `yes`, `save`, `quiet`, `soft`, `ghost`, `faint`, `deny`, `plain`,
   `outline`, `link`, `picker`; sizes `default`, `sm`, `lg`, `icon`, `icon-lg`, `icon-sm`, `icon-xs`)
-  put on; Textarea's variants `default` and `paper`, its sizes `default`, `lines` and `grows`. Icons are old Atlas's
-  set (`components/icon.tsx`), never lucide or an emoji. The orb everywhere
+  put on; Textarea's variants `default` and `paper`, its sizes `default`, `lines` and `grows`. Icons are Atlas's own
+  one family (`components/icon.tsx`, its paths in `components/icon-paths.ts`), never lucide or an
+  emoji. The pages are plain paper (`docs/design.md`, "Light and
+  dark"). The orb everywhere
   (`components/orb/atlas-orb.js`, `Orb.tsx`) is brand v5's one engine, the logo's and the
   website's: one shared animation frame draws every running orb, Reduce Motion and the screen's
   pixel ratio are followed live, small orbs that only drift (at rest, or gathered and waiting on the
   user) are drawn about 20 times a second instead of on every frame, and an idle orb settles (its light eases to rest in about 300 ms,
-  then stops) while Atlas is behind another app, moving again on focus. Every page shares one,
-  at the top bar's right end (`app/shell/PageOrb.tsx`), and draws none of its own
-  (`docs/adr/2026-12-22-one-orb-on-every-page.md`).
+  then stops) while Atlas is behind another app, moving again on focus. The shell draws one for
+  every page (`app/shell/PageOrb.tsx`) and a page draws none
+  (`docs/adr/2026-12-25-atlas-is-the-sun.md`). It is the sun over the page (`AtlasSun.tsx`, its place
+  from `components/orb/SunWay.tsx`), sits in a box while one is open, or stays where the user set it down
+  (`$perch`).
 
 - The shell (`app/shell/`): the rail, the top bar and the page, as old Atlas's `Shell.tsx`.
   `nav.ts` holds where the window can go (`Places`, which each folder's `page.ts` fills in, and
@@ -57,8 +62,8 @@ user only walked past.
   `components/toast.tsx` is the one toast host, at the window's bottom right, each toast carrying
   a close button (`×`): plain toasts (`toast`, `toastWithSilentUndo`) stay 3.2 s, Undo banners
   (`toastWithUndo`) stay 5 s, and both keep their `⌘Z` entry on `store/undo.ts` for 30 s even
-  after fading or being closed; a box pinned at the
-  window's foot (the chat's message box, a page's ask box, a window's keys) is a floor
+  after fading or being closed; what is pinned at the
+  window's foot (the chat's message box, Home's row, a lane's rule, a window's keys) is a floor
   (`useToastFloor`) that a toast over it rises above, so it never covers their keys; one beside the
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`
   catches a page that throws.
@@ -69,34 +74,33 @@ user only walked past.
   go keeps its words and offers Try again. Return makes a new line there; only Send sends.
 
 - The rail (`shell/Rail.tsx`, the Work row in `RailWork.tsx`, the account menu in
-  `RailMenus.tsx`), top to bottom: the brand, Search or ask (⌘K), the pages in one even column
-  (the day, Home and Needs you, the Work row and the work areas under it, and the user's records,
-  Calendar, Rolodex and Routines, each a group for a screen reader), then Chats, with New chat as
-  the + beside the word, taking all the room left, and at the foot a new Atlas's card while one is
-  ready, then the account row. The Work row (a briefcase) opens the Work page
-  (`work/WorkOverview.tsx`); the chevron beside it (`Show or hide the areas`) shows or hides
-  Sales, Marketing, Finance, Operations and Make under it, kept as the user left it
-  (`store/rail-fold.ts`). Each area's row opens its page and carries the count of what needs the
+  `RailMenus.tsx`), top to bottom: the brand, Search or ask (⌘K), the pages in three groups a gap
+  apart, named only to a screen reader (`nav.ts`): "Your day" (Home, Needs you, Calendar), "Your
+  business" (the Work row, People, Library) and "Atlas" (Routines, Plugins); then the Team, then
+  Chats, with New chat as the + beside the word, taking all the room left, and at the foot a new
+  Atlas's card while one is ready, then the account row. The Work row (a briefcase) opens the Work page
+  (`work/WorkOverview.tsx`); the arrow at its end (`Work areas`) opens a menu beside the rail: All
+  work, Sales, Marketing, Finance, Operations and Make. Each area's item opens its page and carries the count of what needs the
   user there, by the area page's own rule (`needsIn` in `work/area-of.ts`), and its description
-  says "Atlas is stopped on something here" while Atlas is stopped there; with the areas hidden,
-  the Work row reads as current on an area's page and says it for them. No rail row draws a pause
-  mark (removed 2026-12-07 at the user's request: it read as a pause button); a chat that waits on
-  the user says ", waits on you" in its name. The Right arrow on the Work row shows the areas and goes
-  to the first; the Left arrow on an area comes back. The account row (initials, name, its company's domain, an
+  says "Atlas is stopped on something here" while Atlas is stopped there; the Work row reads as
+  current on an area's page and says it for them. A page with no row of its own lights its parent's
+  (`RAIL_PARENT`): a document Library's, a meeting Calendar's, a person's page People's. No rail row
+  draws a pause mark (removed 2026-12-07 at the user's request: it read as a pause button); a chat that waits on
+  the user says ", waits on you" in its name. The Right arrow on the Work row opens its menu on the
+  first item; Escape closes it. The account row (initials, name, its company's domain, an
   up-chevron) opens a menu upward, by a click, Return or the Up arrow: the account line (the
-  mailbox), which opens Settings' Account, then Activity, Connectors, carrying the count of
-  lost connectors that Needs you does not already say (R70), and Settings (`ACCOUNT_MENU` in
-  `nav.ts`). While a connector is lost the initials wear an ink dot, the second line reads
+  mailbox), which opens Settings' Account, then Settings, Memory, Activity and Send feedback; while
+  a connector is lost, "Connectors need a look" too, carrying the count of lost connectors that
+  Needs you does not already say (R70). While a connector is lost the initials wear an ink dot, the second line reads
   "Connectors need a look" and the row's name ends ", connectors need a look", so the warning is
-  never only in the menu. Folded (64 px), the Work row and its areas are their icons alone, with no
+  never only in the menu. Folded (64 px), the pages are their icons alone, with no
   chevron, the chats one Chats mark and the account row its initials, opening its menu beside the
   rail; on a narrow window the
-  rail is the menu over the page and keeps the open rail's rows. Activity, Connectors and
+  rail is the menu over the page and keeps the open rail's rows. Activity and
   Settings are reached too from the app menu, their keys, ⌘K and other pages' links. Every menu the
   rail opens takes the dropdown's rail look (`look="rail"` on `DropdownMenuContent`: a brighter
-  panel, 34 px rows in the body's size, the page the window is on lit), and the rail's icons are
-  its own (`shell/RailIcon.tsx`: the sidebar mockup's glyphs at a 1.7 stroke), so no other page draws
-  them.
+  panel, 36 px rows in the body's size, the page the window is on lit), and the rail's icons are the
+  app's one family, filled on the page the window is on.
 - Work sections and Make. Every area's name, mark, other names, apps,
   routine suggestions (Atlas noticed, each tile led by the faces of the people its evidence
   names and ending in its money when the engine sends them) and starters come from one table,
@@ -106,19 +110,18 @@ user only walked past.
   only while its `rail` is true, which is all five today (R208). Where the engine cannot yet place
   work in an area (an engine ask, V29) its page says `Atlas has nothing to show here yet.`, which is
   never false; turning `rail` false is the whole change that takes an area off every door. The
-  Work page (`app/work/WorkOverview.tsx`) holds what Work is, one ask box, one `Needs you` across
-  the business areas, each row naming its area and opening its thing on Needs you, and a 2x2 grid
-  of compact area cards: each area's icon, label, one-line summary (`areas.ts`), live count and
-  status, what Atlas is on, first three starts in `Start something`'s order, connected apps and
-  `Open <Area>`. Its numbers are the area pages' own (`useAreas`, `app/work/area-of.ts`, which reads
+  Work page (`app/work/WorkOverview.tsx`) is the areas as places side by side (`AreaTile.tsx`): each
+  its name, one live figure (`area-figure.ts`), what needs the user there and
+  what can be started, the whole card the way in; then what Make can be asked for. Its numbers are the area pages' own (`useAreas`, `app/work/area-of.ts`, which reads
   the engine's `area` on cards, acts and files, and places connectors by their category). An area
-  page (`app/work/WorkPage.tsx`) stacks live work above a full-width three-column `Start something`
-  grid (capped to six with category tabs and `All <n>` / `Show fewer`) and a dedicated three-column
-  `Apps` strip below (`app/work/ConnectTile.tsx`). A live card on a Work page carries
+  page (`app/work/WorkPage.tsx`) is one lane: what needs the user, the area's own board and
+  shelves, its routines, chats and what is done, then `Start something` (`StartGallery.tsx`) and
+  its apps (`ConnectTile.tsx`). On both, a start under the pointer says its words beside Atlas, and
+  what is typed in the box lights the starts it names. A live card on a Work page carries
   `data-work-lit` (`components/lit-card.ts`), which focus and scroll code find as they find
   `.dotlight` elsewhere (neither draws a dot halo). The Go keys
   are fixed by the table's order over all five areas and never move: ⌘1 Home, ⌘2 Needs you, ⌘3
-  Make, ⌘4 Sales, ⌘5 Marketing, ⌘6 Finance, ⌘7 Operations, ⌘8 Calendar, ⌘9 Rolodex, ⌘0
+  Make, ⌘4 Sales, ⌘5 Marketing, ⌘6 Finance, ⌘7 Operations, ⌘8 Calendar, ⌘9 People, ⌘0
   Routines; a key whose area is not drawn does nothing. The window gives the menu bar its Go list
   (`menu.setGo`, from `nav.ts` `GO_MENU`), so the rail's areas and the menu bar cannot
   disagree.
@@ -182,7 +185,14 @@ user only walked past.
   and only Check again shows. Setting up your Atlas shows the orb working, a progress line
   ("Setting up") and where the user is: "Payment received" (only for a paid Plan; a Free plan is
   built too) and "Building your private Atlas"; nothing comes after it but Atlas, since a
-  computer with permissions still to ask shows onboarding meanwhile. Settings' Billing
+  computer with permissions still to ask shows onboarding meanwhile. Each of the four has Check
+  again, which asks the server now, reads the Plan and the account again and says what it found
+  (or that Atlas couldn't be reached: the screen then keeps the server's last word, never falling
+  back to Start your Atlas), and a foot with who the app is signed in as and Sign out, the one
+  Settings › Account has (`app/settings/SignOut.tsx`). The app and the website sign in apart, so
+  the app's foot also says the website may be on another account (not while Atlas is being built).
+  A Plan that stops Atlas takes no recording either, so Sign out there first says how many
+  meeting recordings waiting on this computer it deletes. Settings' Billing
   (`app/settings/BillingTab.tsx`) holds the Plan
   (`PlanSection.tsx`: its state, next charge, member since, billed to), and for a Plan paid
   through Stripe the card, the year's invoices with View, and Cancel plan, which Atlas asks about
@@ -213,9 +223,10 @@ user only walked past.
   `components/takeover.tsx`'s frame; a newer Atlas shows on them as the update note at the top
   right (`UpdateNote`), since they have no rail for its card.
 
-- Pages keep old Atlas's frame (`components/page.tsx`: `Page` with its icon, title, at most three
-  stats and the Atlas line; `Section`, whose label is its heading and whose `count` follows it (`Your routines · 4`); `Tabs`,
-  one Tab stop and one look, the grey switcher, for a page's parts and a list's filters alike; `Empty`;
+- Pages share one frame (`components/page.tsx`: `Page` with its title, one line under it and the
+  Atlas line; `Section`, whose label is its heading and whose `count` follows it (`Your routines · 4`); `Tabs`,
+  one Tab stop and one look, the one that is up a flat key of ink, for a page's parts and a list's
+  filters alike; `Empty`;
   `Skeleton`, never a spinner or a zero). The frame stretches each child to the page's width
   except screen-reader-only ones (`sr-only`), which keep their 1px: stretched, one stands past the
   right edge and scrolls the window sideways (`tests/renderer/status-line-width.test.tsx`). A page that asks keeps its ask in `app/page-ask/`: its
@@ -228,9 +239,11 @@ user only walked past.
   (`useMeasuredFitting`) and is neither reached nor said, the first always shown, its words cut
   with an ellipsis on a line too narrow; the `Suggestions` group reports what it shows once a visit and the chip
   picked, by click or by voice, through the sources' `reportSuggestions`
-  (`api/suggestion-reports.ts`), a failed report changing nothing), and `PageAsk` pinned at the
-  foot of pages that ask (given its reading column, it keeps to that column's edges). It holds the
-  page's asks in `usePageAsk` and draws `PageAnswers.tsx`. Answers come from `askAboutPage` in the
+  (`api/suggestion-reports.ts`), a failed report changing nothing), and `PageAsk`. A page has no box
+  at its foot: what can be asked floats beside Atlas, and the box unfolds round them when it is
+  reached for, its answers under it (`components/ask-float.tsx`; whether it is open,
+  `store/atlas-box.ts`). `PageAsk` holds the page's asks in `usePageAsk` and draws
+  `PageAnswers.tsx`. Answers come from `askAboutPage` in the
   sources (null hides every
   page's ask; `pageAsks` lists the page kinds the engine answers about, and every other page's
   ask stays hidden); a page with a conversation of its own names it, and `keptConversation` gives
@@ -242,8 +255,9 @@ user only walked past.
   (`PageAnswer.session`, the engine's `session_id`); a routine Atlas saved or changed answering
   there shows no card: Atlas's own words confirm it. In every build `api/live-page-asks.ts` answers a meeting
   (`meeting.ask`, its Chat tab), a person's page and a document (`page.ask`, kept after the page's
-  content through `PageAsk`'s `kept`); the list pages' asks wait for an engine method. Continue in a chat starts a session with the question. Home's ask box and the page
-  asks share `components/ask-frame.tsx`.
+  content through `PageAsk`'s `kept`); the list pages' asks wait for an engine method. Continue in a chat starts a session with the question. Home's box, the page
+  asks and Work's, Routines' and Memory's boxes share `components/ask-float.tsx`; a chat, a new
+  chat and Make keep theirs in sight.
 
 - What Atlas keeps for itself has no page, card or control: its skills
   (`docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md`; the Rolodex's

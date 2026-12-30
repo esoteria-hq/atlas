@@ -1,5 +1,6 @@
 // Settings → Auto-review → Your rules: the user's rules, each Allow or Ask first, added, edited and
 // removed.
+import { Icon } from "../../components/icon";
 import { useStore } from "@nanostores/react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type {
@@ -22,11 +23,6 @@ import { FIELD_LOOK } from "../../components/ui/field";
 const KIND_NAMES: Readonly<Record<AutoReviewRuleKind, string>> = {
   allow_automatically: "Allow",
   ask_first: "Ask first",
-};
-
-const TAGS: Readonly<Record<AutoReviewRuleKind, string>> = {
-  allow_automatically: "bg-done-soft text-done",
-  ask_first: "bg-paper-3 text-ink",
 };
 
 const FIELD = `${FIELD_LOOK} min-w-0 flex-1 px-3 py-2 text-meta`;
@@ -61,7 +57,7 @@ function AutoReviewControls({
   );
   return (
     <div className={cn(CARD, "overflow-hidden")}>
-      <div className="border-b border-hair-2 bg-paper px-3 py-2.5">
+      <div className="border-b border-hair-2 p-3">
         <NewRule offline={offline} />
       </div>
       <RulesTable rules={rules} offline={offline} />
@@ -138,15 +134,19 @@ function SavedRule({
   };
   return (
     <tr>
-      <td className="w-0 pt-3.75 pr-1 pb-2.5 pl-4 align-top whitespace-nowrap">
-        <span className={cn("rounded-full px-2 py-0.5 text-[0.72rem] font-bold", TAGS[rule.kind])}>
+      <td className="w-0 py-3 pr-1 pl-4 align-middle whitespace-nowrap">
+        <span className="flex items-center gap-2 text-faint font-medium text-ink">
+          <Icon
+            name={rule.kind === "ask_first" ? "hand" : "check"}
+            className="flex-none text-ink-2"
+          />
           {KIND_NAMES[rule.kind]}
         </span>
       </td>
-      <td className="px-2 pt-3.75 pb-2.5 align-top text-ink [overflow-wrap:anywhere]">
+      <td className="px-2 py-3 align-middle text-body text-ink [overflow-wrap:anywhere]">
         {rule.text}
       </td>
-      <td className="w-0 py-2.5 pr-3 pl-2 align-top">
+      <td className="w-0 py-3 pr-3 pl-2 align-middle">
         <span className="flex justify-end gap-0.5">
           <Button size="sm" variant="ghost" disabled={offline || removing} onClick={onEdit}>
             Edit
@@ -242,7 +242,7 @@ function NewRule({ offline }: { offline: boolean }) {
     <form onSubmit={(event) => void add(event)} className="flex flex-wrap items-center gap-2.5">
       <input
         aria-label="New rule"
-        placeholder="Add a rule (e.g. Allow updating deal stages in Linear)"
+        placeholder="Update deal stages in Linear"
         value={text}
         maxLength={1000}
         readOnly={offline}
@@ -274,7 +274,7 @@ function KindChoice({
     <span
       role="radiogroup"
       aria-label="List"
-      className="flex gap-0.5 rounded-full bg-paper-3 p-0.5 text-faint"
+      className="flex gap-0.5 rounded-[6px] bg-paper-3 p-0.5 text-faint"
     >
       {kinds.map((each) => (
         <button
@@ -284,8 +284,8 @@ function KindChoice({
           aria-checked={kind === each}
           onClick={() => onChoose(each)}
           className={cn(
-            "rounded-full px-2.5 py-1",
-            kind === each ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-2",
+            "rounded-[6px] px-2.5 py-1",
+            kind === each ? "bg-ink text-paper-2" : "text-ink-2",
           )}
         >
           {KIND_NAMES[each]}

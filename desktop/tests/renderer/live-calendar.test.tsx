@@ -8,7 +8,7 @@ import { engineDoes } from "./open-session";
 import { drawn } from "./fake-screen-view";
 import { FakeEngine } from "./fake-engine";
 import { pageFromRow } from "./fake-rolodex-pages";
-import { openMainWindow, railTo, settle, statuses } from "./open-main-window";
+import { openMainWindow, railTo, settle, statuses, reachBox } from "./open-main-window";
 import { PRIYA, WEEK } from "./rolodex-week";
 
 const MIC = micNeeded(process.platform);
@@ -67,9 +67,11 @@ it("creates a real invite from the calendar form and opens its meeting page with
   });
   expect(screen.queryByRole("tab", { name: "Brief" })).not.toBeInTheDocument();
   expect(screen.queryByRole("tab", { name: "Write-up" })).not.toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
+  // One paper is no choice, so no tabs: the transcript stands alone under its own name.
+  expect(screen.queryByRole("tablist", { name: "Meeting sections" })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: "Transcript" })).toBeInTheDocument();
   expect(screen.getByText("After the call, from the recording.")).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: /Ask about/ })).toBeInTheDocument();
+  expect(await reachBox(/Ask about/)).toBeInTheDocument();
   expect(
     screen.getByRole("region", { name: "What you asked about this meeting" }),
   ).toBeInTheDocument();
@@ -584,7 +586,7 @@ it("keeps Stop responsive while an accepted meeting question runs in the backgro
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  const question = await screen.findByRole("textbox", { name: /Ask about/ });
+  const question = await reachBox(/Ask about/);
   await user.type(question, "Research this buyer overnight{Enter}");
   await waitFor(() => expect(engine.calls).toContain("meeting.ask"));
   const progress = within(await screen.findByRole("region", { name: "Task progress" }));
@@ -603,7 +605,7 @@ it("finds a time: one picked block sends the invite, with a call link", async ()
   const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   await user.type(find.getByRole("textbox", { name: "Guests" }), "elena@contoso.com{Enter}");
   await user.click(await find.findByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));
-  await user.click(find.getByRole("button", { name: "Send the invite" }));
+  await user.click(find.getByRole("button", { name: "Send the invite, Tue 10 am" }));
   await screen.findByRole("heading", { name: "Call with elena" });
   const create = engine.requests.find((r) => r.method === "calendar.create");
   expect(create?.params).toMatchObject({
@@ -658,7 +660,7 @@ it("says when it read only part of the rep's calendar, and still shows the times
   expect(
     await find.findByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }),
   ).toBeInTheDocument();
-  expect(find.getByText(/Atlas's pick: Tue, Oct 13/)).toHaveTextContent(
+  expect(find.getByText(/Atlas's pick: Tue, Oct 13/).closest("p")).toHaveTextContent(
     "from what Atlas could read",
   );
 });

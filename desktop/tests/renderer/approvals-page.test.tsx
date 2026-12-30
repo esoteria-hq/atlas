@@ -6,6 +6,7 @@ import { setPressUndoMs, undoHeard } from "../../src/renderer/store/voice";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { MainWindowPage } from "../../src/preload/bridge";
+import { connectionView } from "./fake-connections";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { moreItems, openCard, openMainWindow, pickMore, railTo, rowOf } from "./open-main-window";
@@ -281,13 +282,17 @@ describe("the Approvals page", () => {
 
     expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
     expect(screen.queryByText(/Atlas will bring the next thing here/)).toBeNull();
-    expect(screen.getByRole("button", { name: "“What did you do today?”" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /See all in Activity/ })).toBeInTheDocument();
+    // With no app connected and nothing done there is no day to ask about, only a way to start.
+    expect(screen.queryByRole("button", { name: "What did you do today?" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect an app" })).toBeVisible();
   });
 
   it("asks “What did you do today?” in a new chat when the empty screen's door is clicked", async () => {
-    const { engine, user } = await openApprovals([]);
-    const door = await screen.findByRole("button", { name: "“What did you do today?”" });
+    const engine = new FakeEngine();
+    engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, /^Needs you/);
+    const door = await screen.findByRole("button", { name: "What did you do today?" });
 
     await user.click(door);
 
@@ -304,7 +309,7 @@ describe("the Approvals page", () => {
     expect(within(search).getByRole("option", { name: /Needs you/ })).toBeInTheDocument();
   });
 
-  it("shows on Home the first few cards holding Atlas's work up, and opens Needs you from All N in Needs you", async () => {
+  it("shows on Home the first card holding Atlas's work up in front of the rest, and opens Needs you from All N in Needs you", async () => {
     const engine = new FakeEngine();
     for (let i = 0; i < 6; i++) {
       const card: ApprovalCard = {
@@ -323,8 +328,10 @@ describe("the Approvals page", () => {
     }
     const { user } = await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: "Needs you" });
-    expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
-    expect(within(held).getAllByRole("button", { name: /(^|: )Email to sam/ })).toHaveLength(2);
+    expect(await within(held).findAllByRole("button", { name: /(^|: )Email to sam/ })).toHaveLength(
+      6,
+    );
+    expect(held.querySelectorAll('[data-behind="0"]')).toHaveLength(1);
     const more = within(held).getByRole("button", { name: "All 6" });
     await user.click(more);
     expect(await screen.findByRole("heading", { level: 1, name: "Needs you" })).toBeInTheDocument();
@@ -362,24 +369,20 @@ describe("the Approvals page", () => {
     expect(stuck).toHaveTextContent("Gmail said the address bounced.");
     expect(within(stuck).getByRole("button", { name: /^(Connect|Reconnect) / })).toBeVisible();
     expect(await moreItems(user, stuck)).toEqual(["Try again"]);
-    expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
+    expect(screen.getByText(/^1 blocked$/)).toBeInTheDocument();
     await railTo(user, "Home");
-    expect(
-      within(await screen.findByRole("region", { name: "Needs you" })).getByRole("region", {
-        name: EMAIL.summary,
-      }),
-    ).toHaveTextContent("Gmail said the address bounced.");
+    const waits = within(await screen.findByRole("region", { name: "Needs you" }));
+    await user.click(waits.getByRole("button", { name: RegExp(EMAIL.summary) }));
+    expect(await waits.findByRole("region", { name: EMAIL.summary })).toHaveTextContent(
+      "Gmail said the address bounced.",
+    );
   });
 
   it("Home and Needs you say the same set in the same words: a draft and an invite", async () => {
     const { user } = await openApprovals();
-    expect(
-      await screen.findByText(/^Atlas is waiting on your yes for 2 things\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^2 to approve$/)).toBeInTheDocument();
     await railTo(user, "Home");
-    expect(
-      await screen.findByText(/^Atlas is waiting on your yes for 2 things\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^2 to approve$/)).toBeInTheDocument();
   });
 
   it("the open card's keys stay put under the pointer: the first Discard discards it", async () => {
@@ -392,7 +395,7 @@ describe("the Approvals page", () => {
     expect(email.closest(".dotlight")).not.toBeNull();
     const said = email.querySelector("[data-card-say]");
     expect(said).toHaveTextContent("“Not now”");
-    expect(dismiss.parentElement?.parentElement?.contains(said)).toBe(true);
+    expect(dismiss.closest("div")?.parentElement?.contains(said)).toBe(true);
     expect(within(email).getByRole("button", { name: "Discard" })).toBe(dismiss);
     await user.click(dismiss);
     await waitFor(() =>
@@ -409,13 +412,14 @@ describe("the Approvals page", () => {
       const email = await openCard(user, EMAIL.summary);
       await user.click(within(email).getByRole("button", { name: /^(Send|Book)$/ }));
 
-      const undo = await within(email).findByRole("button", { name: "Undo" });
+      const undo = await screen.findByRole("button", { name: /^Undo/ });
       expect(engine.decisions).toHaveLength(0);
       await user.click(undo);
       expect(engine.decisions).toHaveLength(0);
-      expect(within(email).queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
 
-      await user.click(within(email).getByRole("button", { name: "Discard" }));
+      const again = await screen.findByRole("region", { name: EMAIL.summary });
+      await user.click(within(again).getByRole("button", { name: "Discard" }));
       await waitFor(() =>
         expect(engine.decisions).toMatchObject([
           { approval_id: EMAIL.id, decision: "dismiss", by: "pressed" },
@@ -476,7 +480,7 @@ describe("Needs you with its approval list answering after the work list", () =>
     const cards = screen.getByRole("region", { name: "What needs you" });
 
     expect(within(cards).queryByText("Main still red")).toBeNull();
-    expect(page).not.toHaveTextContent(/Atlas is stopped|waits? for you/);
+    expect(page).not.toHaveTextContent(/\d+ (blocked|to approve)/);
 
     await act(async () => {
       for (const answer of late.splice(0)) answer();
@@ -484,7 +488,7 @@ describe("Needs you with its approval list answering after the work list", () =>
 
     expect(await within(cards).findByText("Main still red")).toBeInTheDocument();
     expect(within(cards).getByRole("button", { name: rowOf(EMAIL.summary) })).toBeVisible();
-    expect(page).toHaveTextContent(/Atlas is stopped on 1 thing/);
+    expect(page).toHaveTextContent(/1 blocked · 1 to approve/);
   });
 });
 
@@ -494,8 +498,6 @@ describe("an email's yes", () => {
     const email = await screen.findByRole("region", { name: EMAIL.summary });
     expect(within(email).getByRole("button", { name: "Send" })).toBeEnabled();
     expect(within(email).queryByRole("button", { name: /Send to/ })).toBeNull();
-    expect(within(email).queryByRole("button", { name: "Add Cc" })).toBeNull();
-    expect(within(email).queryByRole("combobox")).toBeNull();
 
     await user.click(within(email).getByRole("textbox", { name: "Body" }));
     await user.type(within(email).getByRole("textbox", { name: "Body" }), " Confirmed.");
@@ -614,6 +616,7 @@ describe("⌘K with drafts waiting", () => {
     await screen.findByRole("button", { name: /^Needs you/ });
     await user.keyboard("{Meta>}k{/Meta}");
     const dialog = screen.getByRole("dialog", { name: "Search" });
+    await user.click(within(dialog).getByRole("button", { name: "Filters" }));
     expect(
       within(within(dialog).getByRole("tablist", { name: "Search scope" })).getByRole("tab", {
         name: /Needs you.*2/,
@@ -749,9 +752,9 @@ describe("Show me the next one, from what is open", () => {
     await railTo(user, /^Needs you/);
     expect(await screen.findByRole("region", { name: "Which region?" })).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "“Show me the next one”" }));
+    await user.click(screen.getByRole("button", { name: "Show me the next one" }));
     expect(await screen.findByRole("region", { name: INVITE.summary })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "“Show me the next one”" }));
+    await user.click(screen.getByRole("button", { name: "Show me the next one" }));
     expect(await screen.findByRole("region", { name: EMAIL.summary })).toBeVisible();
   });
 });
@@ -779,12 +782,17 @@ describe("the day a card was drafted", () => {
     vi.setSystemTime(new Date(2026, 9, 14, 23, 59, 30));
     const drafted = new Date(2026, 9, 14, 23, 40).getTime() / 1000;
     await openApprovals([{ ...EMAIL, proposed_at: drafted }]);
-    const group = (label: string) => screen.queryByRole("region", { name: label });
-    expect(within(group("Today") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
+    const group = (label: string) =>
+      screen.queryByRole("region", { name: new RegExp(`^${label}`) });
+    expect(
+      within(group("Today") as HTMLElement).getByRole("heading", { name: EMAIL.summary }),
+    ).toBeInTheDocument();
 
     await wait(60_000);
 
     expect(group("Today")).toBeNull();
-    expect(within(group("Whenever") as HTMLElement).getByText(EMAIL.summary)).toBeInTheDocument();
+    expect(
+      within(group("Whenever") as HTMLElement).getByRole("heading", { name: EMAIL.summary }),
+    ).toBeInTheDocument();
   });
 });

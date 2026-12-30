@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { FakeMeetings } from "./fake-meetings";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
-import { openMainWindow, railTo, searchTo, settle, statuses } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, settle, statuses, reachBox } from "./open-main-window";
 import {
   NOW,
   at,
@@ -51,7 +51,7 @@ describe("a meeting's page", () => {
     expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent("Acme");
     expect(
       within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
-        name: "Home",
+        name: "Calendar",
       }),
     ).toHaveAttribute("aria-current", "page");
   });
@@ -120,12 +120,9 @@ describe("a meeting's page", () => {
     expect(screen.queryByText(/The link on the invite:/)).toBeNull();
     expect(screen.queryByText("Atlas writes the brief before the call.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Brief" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Write-up" })).toHaveAttribute("aria-selected", "false");
-    expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute(
-      "aria-selected",
-      "false",
-    );
+    // Before the call only its brief can be here, so there is nothing to choose between.
+    expect(screen.getByRole("heading", { level: 2, name: "Brief" })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Meeting sections" })).toBeNull();
   });
 
   it("Escape goes up to Calendar with focus on the meeting that was left (Rule C.6, D-b5)", async () => {
@@ -273,10 +270,7 @@ describe("a meeting's page", () => {
   it("asking about it is answered on the page, under what was asked", async () => {
     const answer = async () => ({ text: "Priya leads procurement.", looked: [] });
     const { user } = await openAcme(calendar(), { askAboutPage: answer });
-    await user.type(
-      screen.getByRole("textbox", { name: "Ask about this call" }),
-      "Who is Priya?{Enter}",
-    );
+    await user.type(await reachBox("Ask about this call"), "Who is Priya?{Enter}");
 
     await waitFor(() => expect(chat()).toHaveTextContent("Priya leads procurement."));
   });
@@ -580,10 +574,7 @@ describe("a meeting's page", () => {
     const asks = keptAsks();
     const { user } = await openAcme(calendar(), asks.sources);
     expect(chat()).toBeEmptyDOMElement();
-    await user.type(
-      screen.getByRole("textbox", { name: "Ask about this call" }),
-      "Who is Priya?{Enter}",
-    );
+    await user.type(await reachBox("Ask about this call"), "Who is Priya?{Enter}");
     const answers = () => within(chat()).getByRole("region", { name: "Answers on this page" });
     await waitFor(() => expect(answers()).toHaveTextContent("Priya leads procurement."));
 
@@ -698,10 +689,10 @@ describe("a meeting's page", () => {
       await within(screen.getByRole("tabpanel")).findByRole("button", { name: /Marcus Lee/ }),
     );
     await heading("Marcus Lee");
-    expect(await screen.findByText(/Globex renewal call\.$/)).toHaveTextContent(
-      "Today at 2:30 pm: Globex renewal call.",
-    );
-    await user.click(screen.getByRole("button", { name: "Open the meeting" }));
+    const now = await screen.findByRole("region", { name: "Now" });
+    expect(await within(now).findByText("Globex renewal call")).toBeVisible();
+    expect(now).toHaveTextContent("Globex renewal callToday at 2:30 pm");
+    await user.click(within(now).getByRole("button", { name: "Open the meeting" }));
     expect(await heading("Globex renewal call")).toBeInTheDocument();
   });
 

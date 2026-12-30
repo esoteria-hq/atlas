@@ -51,7 +51,7 @@ export function ConnectorSkills({
               type="button"
               data-raw="row"
               onClick={() => setExpanded(!expanded)}
-              className="flex w-full cursor-pointer items-center justify-end gap-1 px-4 py-2.5 text-faint font-medium text-ink-3 hover:bg-paper hover:text-ink"
+              className="flex w-full items-center justify-end gap-1 px-4 py-2.5 text-faint font-medium text-ink-3 hover:bg-paper hover:text-ink"
             >
               {expanded ? "Show less" : `${hidden} more`}
               <Icon name={expanded ? "chevu" : "down"} size="xs" />
@@ -93,14 +93,8 @@ function SkillRow({
           data-raw="row"
           aria-expanded={open}
           onClick={onToggleOpen}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
         >
-          <span
-            aria-hidden="true"
-            className="grid size-6 flex-none place-items-center rounded-[6px] bg-paper text-ink-2"
-          >
-            <Icon name="book" size="xs" />
-          </span>
           <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
             {skillTitle(skill.name)}
           </span>

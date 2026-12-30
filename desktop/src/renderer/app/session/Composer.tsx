@@ -1,5 +1,5 @@
 // Where the user writes to Atlas (old Atlas's steer box): a paper frame in the 760px column.
-import { type FormEvent, use, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, use, useEffect, useRef, useState } from "react";
 import type {
   AttachedCard,
   CanvasSelection,
@@ -11,6 +11,7 @@ import { reason } from "../../api";
 import { useChatExtras } from "../../api/chat-extras";
 import { planOfModel } from "../../api/plan-usage";
 import { useToastFloor } from "../../components/toast";
+import { OrbSeat } from "../../components/orb/OrbSeat";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { appendMarkupPrompt } from "../../lib/image-markup";
@@ -21,6 +22,7 @@ import { READ_COLUMN } from "../../components/page";
 import { type MessageFile, type SentFiles, type SentWith, StoppedOpening } from "../../store/chat";
 import { useSendWithModEnter } from "../../store/composer-prefs";
 import { ScreenContext } from "../../store/screen";
+import { heldAnswerIn } from "../../store/question-answers";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
@@ -32,7 +34,7 @@ import {
 } from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { type ChatContextUsage, ComposerUsageRing } from "./ComposerUsageRing";
-import { type ComposerVoiceAction, SendKey } from "./composer-controls";
+import { type ComposerVoiceAction, SendKey, VoiceSwitch } from "./composer-controls";
 import { PickedChip } from "./PickedChip";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
@@ -79,7 +81,7 @@ export function Composer({
   quoted = null,
   onClearQuote,
   onJumpToQuote,
-  quiet: _quiet = false,
+  quiet = false,
   placeholder,
   handles,
   codeSession = null,
@@ -89,6 +91,7 @@ export function Composer({
   modelOverride = null,
   effortOverride = null,
   onModelChange,
+  picker,
   voiceCall,
 }: {
   sessionId: string | null;
@@ -107,6 +110,7 @@ export function Composer({
   quoted?: QuotedReply | null | undefined;
   onClearQuote?: (() => void) | undefined;
   onJumpToQuote?: ((messageId: string) => void) | undefined;
+  /** A card in the chat waits on the user with a main key of its own: the box's goes quiet. */
   quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
@@ -120,6 +124,8 @@ export function Composer({
   effortOverride?: Effort | null | undefined;
   onModelChange?:
     ((modelOverride: string | null, effortOverride: Effort | null) => void) | undefined;
+  /** Another model picker in the chat's place: a coding thread's, before there is a thread. */
+  picker?: ReactNode;
   voiceCall?: ComposerVoiceAction | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
@@ -196,17 +202,21 @@ export function Composer({
     inTheBox,
     onStop,
     mentionOpen || emojiOpen || codeOpen || pendingOtp !== null,
+    sessionId,
   );
   const handOver = useHandOver(sessionId, onSendFiles);
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
   if (from !== null && !text.trim()) setFrom(null);
-  const shownFrom = from;
+  const placed = useRef<string | null>(null);
   useEffect(() => {
     const handle: BoxHandle = {
       focus: () => field.current?.focus(),
       put: (words, said) => {
-        if (text.trim() || files.files.length > 0 || !canSend) return false;
+        // One of Atlas's own starters, untouched, gives way to the next; to a view's words, never.
+        const taken = !!text.trim() && (!!said || text !== placed.current);
+        if (taken || files.files.length > 0 || !canSend) return false;
+        placed.current = said ? null : words;
         setText(words);
         setCaretState({ session: sessionId, pos: words.length });
         setDismissedAt(null);
@@ -214,6 +224,10 @@ export function Composer({
         setFrom(said ?? null);
         field.current?.focus();
         return true;
+      },
+      ask: (words) => {
+        if (!handle.put(words)) return false;
+        return !!nextFrame(() => box.current?.requestSubmit());
       },
       stageMarkup: (file, prompt) => {
         if (!takesFiles || !canSend) return false;
@@ -365,6 +379,7 @@ export function Composer({
       ready={inTheBox || dictate.listening}
       onStop={onStop}
       voiceCall={codeSession ? undefined : voiceCall}
+      quiet={quiet}
     />
   );
   const promptField = (
@@ -518,7 +533,10 @@ export function Composer({
         }
       }}
       onPaste={takesFiles ? files.onPaste : undefined}
-      className={cn("block w-full text-[0.875rem] leading-[22px]", centered && "min-h-[44px]")}
+      className={cn(
+        "block w-full py-[9px] text-[0.875rem] leading-[22px]",
+        centered && "min-h-[66px] max-[900px]:min-h-[44px]",
+      )}
     />
   );
 
@@ -575,7 +593,7 @@ export function Composer({
             centered ? "shadow-sheet" : "shadow-(--shadow-ask)",
           )}
         >
-          {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
+          {from && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{from}</p>}
           {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
           {quoted && <QuoteChip quote={quoted} onRemove={onClearQuote} onJump={onJumpToQuote} />}
           {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
@@ -604,23 +622,17 @@ export function Composer({
             className={cn(
               "grid min-w-0 items-center",
               compact
-                ? cn(
-                    takesFiles
-                      ? "grid-cols-[auto_minmax(0,1fr)_auto]"
-                      : "grid-cols-[minmax(0,1fr)_auto]",
-                    "gap-x-1.5 px-2.5 py-2",
-                  )
+                ? cn("grid-cols-[minmax(0,1fr)_auto] gap-x-1.5 px-2.5 py-2")
                 : "grid-cols-[minmax(0,1fr)]",
             )}
           >
             <div
               className={cn(
-                "row-start-1 min-w-0",
-                compact
-                  ? cn(takesFiles ? "col-start-2" : "col-start-1", "px-1")
-                  : cn("col-start-1 px-3.5", centered ? "pt-3 pb-2" : "pt-3 pb-1.5"),
+                "col-start-1 row-start-1 flex min-w-0 items-start gap-1.5",
+                !compact && "pt-2 pr-3.5 pb-1.5 pl-2.5",
               )}
             >
+              <OrbSeat />
               {promptField}
             </div>
             {codeSession ? (
@@ -645,19 +657,23 @@ export function Composer({
                     : "col-start-1 row-start-2 flex items-center gap-1.5 px-2.5 pt-1 pb-2",
                 )}
               >
-                {takesFiles && (
-                  <div className={cn(compact && "col-start-1 row-start-1 flex items-center")}>
-                    <AttachKey onFiles={files.add} disabled={!canSend} subtle />
-                  </div>
-                )}
                 <div
                   className={cn(
                     "flex flex-none items-center gap-1.5",
-                    compact
-                      ? cn(takesFiles ? "col-start-3" : "col-start-2", "row-start-1")
-                      : "ml-auto",
+                    compact ? "col-start-2 row-start-1" : "ml-auto",
                   )}
                 >
+                  {voiceCall && key === null && (inTheBox || dictate.listening) && (
+                    <VoiceSwitch voiceCall={voiceCall} disabled={!canSend || handOver.busy} />
+                  )}
+                  {/* First, so the place it keeps while it is out of sight is no gap between keys. */}
+                  <ComposerUsageRing
+                    placement={popoverPlacement}
+                    context={contextUsage}
+                    runsOn={planOfModel(modelOverride)}
+                  />
+                  {attachKey}
+                  {picker}
                   {onModelChange && (
                     <ChatModelPicker
                       modelOverride={modelOverride}
@@ -667,11 +683,6 @@ export function Composer({
                       onChange={onModelChange}
                     />
                   )}
-                  <ComposerUsageRing
-                    placement={popoverPlacement}
-                    context={contextUsage}
-                    runsOn={planOfModel(modelOverride)}
-                  />
                   {dictateKey}
                   {sendKey}
                 </div>
@@ -731,11 +742,14 @@ function useEscapeStops(
   inTheBox: boolean,
   onStop: () => void,
   mentionOpen: boolean,
+  sessionId: string | null,
 ): void {
   useEffect(() => {
     if (key === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
+      // An answer waiting out its Undo goes first: its card takes this Escape.
+      if (heldAnswerIn(sessionId)) return;
       if (event.target instanceof HTMLInputElement) return;
       if (mentionOpen) return;
       if (
@@ -750,7 +764,7 @@ function useEscapeStops(
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [key, inTheBox, onStop, mentionOpen]);
+  }, [key, inTheBox, onStop, mentionOpen, sessionId]);
 }
 
 type HandOver =

@@ -5,6 +5,7 @@ import { cn } from "../../lib/utils";
 
 export function ChoiceRow({
   mark,
+  logo = true,
   title,
   badge,
   says,
@@ -16,6 +17,8 @@ export function ChoiceRow({
   children,
 }: {
   mark: ReactNode;
+  /** The mark is a company's logo, which stands on a tile; an icon stands bare. */
+  logo?: boolean;
   title: string;
   badge?: ReactNode;
   says: ReactNode;
@@ -30,7 +33,10 @@ export function ChoiceRow({
     <>
       <span
         aria-hidden="true"
-        className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+        className={cn(
+          "grid size-10 flex-none place-items-center",
+          logo ? "plate relative rounded-[10px] text-ink [&>*]:relative" : "text-ink-2",
+        )}
       >
         {mark}
       </span>
@@ -47,14 +53,14 @@ export function ChoiceRow({
 
   return (
     <li aria-label={title} className="border-b border-hair-2 text-left last:border-b-0">
-      <div className="flex items-center gap-3 px-4 py-3.5">
+      <div className="group flex min-h-[68px] items-center gap-3.5 py-3">
         {onToggle ? (
           <button
             data-raw="row"
             type="button"
             aria-expanded={open}
             onClick={onToggle}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none"
+            className="flex min-w-0 flex-1 items-center gap-3.5 text-left outline-none"
           >
             {content}
             {children === undefined && (
@@ -69,12 +75,12 @@ export function ChoiceRow({
             )}
           </button>
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-3">{content}</div>
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">{content}</div>
         )}
         {children}
       </div>
       {open && drawer && (
-        <div className="border-t border-hair-2 bg-paper px-4 py-3.5">{drawer}</div>
+        <div className="mb-3.5 rounded-paper-2 bg-paper px-4 py-3.5">{drawer}</div>
       )}
     </li>
   );

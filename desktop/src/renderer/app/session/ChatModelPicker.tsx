@@ -194,7 +194,7 @@ export function ChatModelPicker({
           disabled={disabled}
           aria-label="Choose model"
           className={cn(
-            "inline-flex h-8 max-w-[210px] flex-none items-center gap-1 rounded-full border border-hair-2 bg-paper px-2.5 text-faint font-medium text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50",
+            "inline-flex h-8 max-w-[210px] flex-none items-center gap-1 rounded-[10px] px-2.5 text-faint font-medium text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50",
             open && "bg-paper-3 text-ink",
           )}
         >

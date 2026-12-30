@@ -5,7 +5,7 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import { atlasWork, routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
-import { openMainWindow, actOf } from "./open-main-window";
+import { openMainWindow, actOf, openedUnder as openedNow } from "./open-main-window";
 import { engineDoes } from "./open-session";
 import {
   RULE,
@@ -19,6 +19,7 @@ import {
   titled,
   rowsOf,
   openedUnder,
+  pressLeaf,
 } from "./home-today-world";
 
 describe("Home's Today's output", () => {
@@ -76,13 +77,13 @@ describe("Home's Today's output", () => {
     expect(found).toHaveTextContent(/^Contoso is ready to expand to the EU team/);
     expect(found).not.toHaveTextContent(/Found|Weekly prospects routine/);
     expect(found).toHaveAccessibleDescription(/^Found, Weekly prospects routine/);
-    expect(found).toHaveTextContent("$14,000 Grow");
+    expect(found).toHaveTextContent("$14,000 to earn");
     expect(wrote).not.toHaveTextContent(/Wrote/);
     expect(wrote).toHaveAccessibleDescription(/^Wrote, Routine report/);
     expect(wrote).not.toHaveTextContent(/Grow|Save|Answer/);
     expect(emailed).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     expect(emailed).not.toHaveTextContent(/Did ·/);
-    expect(emailed).toHaveTextContent("$48,000 Grow");
+    expect(emailed).toHaveTextContent("$48,000 to earn");
     expect(moved).not.toHaveTextContent(/Auto Review/i);
     expect(moved).not.toHaveAccessibleDescription(/Auto Review/i);
     expect(moved).toHaveAccessibleDescription(/^Did, /);
@@ -135,7 +136,7 @@ describe("Home's Today's output", () => {
     expect(region).not.toHaveTextContent(/Sources/);
   });
 
-  it("labels morning, pre-meeting, and post-meeting briefs at the right edge, never routine or atlas docs", async () => {
+  it("labels morning, pre-meeting, and post-meeting briefs at the foot, never routine or atlas docs", async () => {
     const engine = new FakeEngine();
     report(engine, "Confirm tester readiness.md", "brief", 10, {
       kind: "morning",
@@ -178,7 +179,7 @@ describe("Home's Today's output", () => {
     expect(routine).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
   });
 
-  it("keeps the right-aligned Morning brief pill on a read morning brief", async () => {
+  it("keeps the words Morning brief on a read morning brief", async () => {
     const engine = new FakeEngine();
     report(engine, "Confirm tester readiness.md", "brief", 30, {
       kind: "morning",
@@ -217,7 +218,7 @@ describe("Home's Today's output", () => {
     expect(within(region).queryByRole("button", { name: /Emailed Sam Lee/ })).toBeNull();
   });
 
-  it("heads the list Today with its count and one All link to What Atlas did, and no sentence", async () => {
+  it("names the list with its count, no sentence, and Activity stands at the row's end", async () => {
     const engine = new FakeEngine();
     report(engine, "Pipeline check.md", "Pipeline check", 4);
     engine.trail.records = [
@@ -233,10 +234,9 @@ describe("Home's Today's output", () => {
 
     const region = await output();
     await within(region).findByRole("button", { name: /^Moved Globex/ });
-    expect(within(region).getByText("2")).toBeVisible();
+    expect(within(region).getByRole("button", { name: "See all 2 in Updates" })).toBeVisible();
     expect(region).not.toHaveTextContent(/Nothing here needs you|What Atlas wrote, found and did/);
-    expect(within(region).queryByRole("button", { name: "All documents" })).toBeNull();
-    await user.click(within(region).getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Activity" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
@@ -256,19 +256,19 @@ describe("Home's Today's output", () => {
     await openMainWindow({ engine, served: { meetings: "engine" } });
     const region = await output();
     const row = await within(region).findByRole("button", { name: /^Moved Globex/ });
-    expect(within(region).getByText("2")).toBeVisible();
+    expect(within(region).getByRole("button", { name: "See all 2 in Updates" })).toBeVisible();
     expect(within(row).getByText(/^Moved Globex/)).toHaveClass("font-normal", "text-ink-2");
   });
 
-  it("keeps a door to Documents beside All while there are documents", async () => {
+  it("keeps a door to Documents beside Activity while there are documents", async () => {
     const engine = new FakeEngine();
     report(engine, "Pipeline check.md", "Pipeline check", 4);
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
-    const region = await output();
-    const links = within(region).getAllByRole("button", { name: /^(Documents|All)$/ });
-    expect(links.map((link) => link.textContent)).toEqual(["Documents", "All"]);
-    await user.click(within(region).getByRole("button", { name: "Documents" }));
+    await output();
+    const rest = screen.getByRole("group", { name: "More" });
+    expect(within(rest).getByRole("button", { name: "Activity" })).toBeVisible();
+    await user.click(within(rest).getByRole("button", { name: "Documents" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
   });
 
@@ -290,14 +290,14 @@ describe("Home's Today's output", () => {
     expect(rowsOf(region)).toHaveLength(6);
     const drawn = (count: number) => Array.from({ length: count }, (_, index) => `card:${index}`);
     await eventually(() => expect(engine.trail.shown).toEqual(drawn(6)));
-    await user.click(within(region).getByRole("button", { name: /^3 more today/ }));
+    await pressLeaf(user, within(region).getByRole("button", { name: /^3 more today/ }));
     expect(rowsOf(region).map(titled)).toEqual(
       Array.from({ length: 9 }, (_, index) => `Updated company ${index}`),
     );
     await eventually(() => expect([...new Set(engine.trail.shown)].sort()).toEqual(drawn(9)));
   });
 
-  it("draws the folded three until the needs are read, and tells the engine nothing shown till then", async () => {
+  it("tells the engine nothing is shown until the needs are read", async () => {
     const engine = new FakeEngine();
     engine.trail.records = Array.from({ length: 7 }, (_, index) =>
       did({
@@ -316,7 +316,6 @@ describe("Home's Today's output", () => {
     const region = await output();
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
     await eventually(() => expect(late.length).toBeGreaterThan(0));
-    expect(rowsOf(region)).toHaveLength(3);
     expect(engine.trail.shown).toEqual([]);
     await act(async () => {
       for (const answer of late.splice(0)) answer();
@@ -326,7 +325,7 @@ describe("Home's Today's output", () => {
     await eventually(() => expect(engine.trail.shown).toEqual(drawn(6)));
   });
 
-  it("folds at three while something holds Atlas up, so its card stays on the first screen", async () => {
+  it("is as deep a stack while something holds Atlas up: it takes the room of one leaf", async () => {
     const engine = new FakeEngine();
     engine.trail.records = Array.from({ length: 7 }, (_, index) =>
       did({
@@ -343,37 +342,13 @@ describe("Home's Today's output", () => {
     expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
-    await eventually(() => expect(rowsOf(region)).toHaveLength(3));
-    expect(within(region).getByRole("button", { name: /^4 more today/ })).toBeVisible();
+    await eventually(() => expect(rowsOf(region)).toHaveLength(6));
+    expect(within(region).getByRole("button", { name: /^1 more today/ })).toBeVisible();
     const drawn = (count: number) => Array.from({ length: count }, (_, index) => `card:${index}`);
-    await eventually(() => expect([...new Set(engine.trail.shown)].sort()).toEqual(drawn(3)));
-    await user.click(within(region).getByRole("button", { name: /^4 more today/ }));
+    await eventually(() => expect([...new Set(engine.trail.shown)].sort()).toEqual(drawn(6)));
+    await pressLeaf(user, within(region).getByRole("button", { name: /^1 more today/ }));
     expect(rowsOf(region)).toHaveLength(7);
     await eventually(() => expect([...new Set(engine.trail.shown)].sort()).toEqual(drawn(7)));
-  });
-
-  it("folds at one on a window under 640 px while something holds Atlas up, and follows a resize", async () => {
-    const window = shortWindow(560);
-    const engine = new FakeEngine();
-    engine.trail.records = Array.from({ length: 7 }, (_, index) =>
-      did({
-        id: `card:${index}`,
-        text: `Updated company ${index}`,
-        origin: "crm",
-        at: minutesAgo(index + 1),
-        by: { kind: "auto_review", name: null },
-      }),
-    );
-    holdUp(engine);
-    await openMainWindow({ engine, served: { meetings: "engine" } });
-    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
-    const region = await output();
-    await within(region).findByRole("button", { name: actOf("Updated company 0") });
-    await eventually(() => expect(rowsOf(region)).toHaveLength(1));
-    expect(within(region).getByRole("button", { name: /^6 more today/ })).toBeVisible();
-    act(() => window.resize(720));
-    await eventually(() => expect(rowsOf(region)).toHaveLength(2));
-    expect(within(region).getByRole("button", { name: actOf("Updated company 0") })).toBeVisible();
   });
 
   it("keeps six on a window under 640 px when nothing holds Atlas up", async () => {
@@ -394,7 +369,7 @@ describe("Home's Today's output", () => {
     await eventually(() => expect(rowsOf(region)).toHaveLength(6));
   });
 
-  it("folds at one under the open morning brief while something holds Atlas up", async () => {
+  it("puts the unread morning brief first, before the rest, while something holds Atlas up", async () => {
     const engine = new FakeEngine();
     engine.trail.records = Array.from({ length: 7 }, (_, index) =>
       did({
@@ -413,17 +388,21 @@ describe("Home's Today's output", () => {
     const region = await output();
     const brief = await within(region).findByRole("button", { description: /^Morning brief/ });
     expect(brief).toHaveAccessibleName(/, unread$/);
-    expect(brief).toHaveClass("unread-rest");
+    expect(rowsOf(region)[0]).toBe(brief);
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
     await eventually(() =>
       expect(
         rowsOf(region).filter((row) =>
           /^Updated company/.test(row.getAttribute("aria-label") ?? ""),
         ),
-      ).toHaveLength(1),
+      ).toHaveLength(6),
     );
-    expect(within(region).getByRole("button", { name: /^6 more today/ })).toBeVisible();
-    await eventually(() => expect([...new Set(engine.trail.shown)]).toEqual(["card:0"]));
+    expect(within(region).getByRole("button", { name: /^1 more today/ })).toBeVisible();
+    await eventually(() =>
+      expect([...new Set(engine.trail.shown)].sort()).toEqual(
+        Array.from({ length: 6 }, (_, index) => `card:${index}`),
+      ),
+    );
   });
 
   it("tells the engine only the Results still drawn once documents and Findings have loaded", async () => {
@@ -583,7 +562,7 @@ describe("Home's Today's output", () => {
     });
     await eventually(() =>
       expect(within(region).getByRole("button", { name: /^Moved Globex/ })).toHaveTextContent(
-        "$1,200 Save",
+        "$1,200 to save",
       ),
     );
   });
@@ -611,11 +590,15 @@ describe("Home's Today's output", () => {
         name: actOf("Moved Globex renewal to Negotiation in HubSpot"),
       }),
     ).toBeVisible();
-    expect(within(region).getByRole("button", { name: "All" })).toBeVisible();
-    expect(within(region).queryByRole("button", { name: "Documents" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Activity" })).toBeVisible();
+    expect(
+      within(screen.getByRole("group", { name: "More" })).queryByRole("button", {
+        name: "Documents",
+      }),
+    ).toBeNull();
   });
 
-  it("opens a Finding in place as its row growing, its row naming what it is and its routine", async () => {
+  it("opens a Finding as its card over the row, its leaf naming what it is and its routine", async () => {
     const engine = new FakeEngine();
     routineRun(engine, "wingtip-run", "Hiring signals", {
       title: "Wingtip is hiring 40 sales reps",
@@ -631,28 +614,18 @@ describe("Home's Today's output", () => {
     expect(row).toHaveAttribute("aria-expanded", "false");
     await user.click(row);
     const body = await openedUnder(row);
-    // What it is and where it came from, said once, on its row
-    // (docs/adr/2026-11-06-cards-say-each-thing-once.md): the body under it is no second card.
     expect(row).toHaveAccessibleDescription(/^Found, Hiring signals routine/);
     expect(row).not.toHaveTextContent(/Found/);
     expect(row).toHaveAttribute("aria-expanded", "true");
-    expect(body).toHaveTextContent("Wingtip's careers page lists 40 sales roles.");
-    expect(body).not.toHaveTextContent("Wingtip is hiring 40 sales reps"); // allow-word: rep
-    expect(body).not.toHaveTextContent("Found");
-    expect(body.querySelector("[data-card]")).toBeNull();
-    for (const key of ["Dismiss", "Ask Atlas"])
-      expect(within(body).getByRole("button", { name: key })).toBeVisible();
-    expect(within(body).getByRole("button", { name: "More" })).toBeVisible();
-    const surface = row.closest("li");
-    expect([...document.querySelectorAll(".dotlight")]).toEqual([surface]);
-    expect(surface?.querySelector("[data-open-surface]")).toHaveClass("raise");
-    expect(surface).toHaveAttribute("aria-current", "true");
-    expect(surface?.querySelectorAll("[data-card]")).toHaveLength(0);
+    const card = within(body).getByRole("region", { name: "Wingtip is hiring 40 sales reps" }); // allow-word: rep
+    expect(card).toHaveTextContent("Wingtip's careers page lists 40 sales roles.");
+    for (const key of ["Dismiss", "Ask Atlas", "More"])
+      expect(within(card).getByRole("button", { name: key })).toBeVisible();
+    expect(row.closest("li")).toHaveAttribute("aria-current", "true");
     await user.keyboard("{Escape}");
     expect(row).toHaveAttribute("aria-expanded", "false");
     expect(row).toHaveFocus();
-    expect(document.querySelectorAll(".dotlight")).toHaveLength(0);
-    expect(row.closest("li")?.querySelector("[data-open-surface]")).toBeNull();
+    expect(openedNow(row)).toBeNull();
   });
 
   it.each([
@@ -733,17 +706,19 @@ describe("Home for a returning user", () => {
       "Updated company 3",
     ]);
     expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
-    await user.click(within(since).getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Activity" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
-  it("shows five at most", async () => {
+  it("shows five, and a press for the rest", async () => {
     const engine = new FakeEngine();
     engine.trail.records = Array.from({ length: 7 }, (_, n) => twoDaysAgo(n));
-    await openMainWindow({ engine, served: { meetings: "engine" } });
+    const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
     const since = await screen.findByRole("region", { name: "Since you were last here" });
     await within(since).findByRole("button", { name: actOf("Updated company 0") });
-    expect(rowsOf(since)).toHaveLength(5);
+    expect(within(since).getAllByRole("button", { name: /Updated company/ })).toHaveLength(5);
+    await pressLeaf(user, within(since).getByRole("button", { name: /2 more/ }));
+    expect(within(since).getAllByRole("button", { name: /Updated company/ })).toHaveLength(7);
   });
 
   it("with one act today, it is Today again, holding only today's", async () => {

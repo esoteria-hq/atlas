@@ -85,7 +85,7 @@ describe("a phrase said on a person's page", () => {
     engine.cards.set(DRAFT.id, structuredClone(DRAFT));
     engine.reader.reads("Do it", { verb: "approve" });
     const { say } = await openPerson(engine, "Dana Kim");
-    await screen.findByRole("button", { name: "“Do it”" });
+    await screen.findByRole("button", { name: "Do it" });
 
     expect(await say("Do it")).toMatchObject({
       kind: "acted",
@@ -105,7 +105,7 @@ describe("a phrase said on a person's page", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DANA]);
     const { user, say } = await openPerson(engine, "Dana Kim");
-    await screen.findByRole("button", { name: "“Do it”" });
+    await screen.findByRole("button", { name: "Do it" });
 
     await say("Do it, please.");
     expect(statuses()).toContain("Heard “Do it, please”. Handing it to Atlas in 5 sUndo");
@@ -113,14 +113,14 @@ describe("a phrase said on a person's page", () => {
     await undoRunsOut();
 
     expect(engine.requests.some((request) => request.method === "prompt.submit")).toBe(false);
-    expect(screen.getByRole("button", { name: "“Do it”" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Do it" })).toBeInTheDocument();
   });
 
   it("“Draft a check-in” asks Atlas at once, and the rep stays on the page", async () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([ELENA]);
     const { say } = await openPerson(engine, "Elena Novak");
-    await screen.findByRole("button", { name: "“Draft a check-in”" });
+    await screen.findByRole("button", { name: "Draft a check-in" });
 
     expect(await say("draft a check in")).toMatchObject({
       kind: "acted",
@@ -141,7 +141,9 @@ describe("a phrase said on a person's page", () => {
     const meetings = new FakeMeetings([CASTELL_CALL]);
     meetings.pages.set(CASTELL_CALL.id, { record: null });
     const { say } = await openPerson(engine, "Marta Ruiz", meetings.sources);
-    await screen.findByText(/Castell pricing call\.$/);
+    await within(await screen.findByRole("region", { name: /^Now/ })).findByText(
+      "Castell pricing call",
+    );
 
     expect(await say("Open the meeting.")).toMatchObject({
       kind: "acted",

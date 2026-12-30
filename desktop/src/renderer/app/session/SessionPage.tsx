@@ -12,7 +12,7 @@ import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
 import { useEffect, useRef, useState } from "react";
-import type { CanvasSelection, CodeSessionView } from "../../../contract/generated";
+import type { CanvasSelection } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
@@ -22,7 +22,6 @@ import { reason } from "../../api";
 import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
-import { PageOrb } from "../shell/PageOrb";
 import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
 import { useSpokenChat } from "../../store/spoken-reply";
 import { useNavigator } from "../../store/nav";
@@ -42,7 +41,7 @@ import {
 import { CodeSplitNarrowBar, CodeSplitPane, useCodeSplitHost } from "./CodeSplitPane";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
-import type { ChatContextUsage } from "./ComposerUsageRing";
+import { estimateContextUsage } from "./context-usage";
 import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
@@ -65,6 +64,7 @@ import { useChatViews } from "../views/use-chat-views";
 import { ViewKeeperContext } from "../views/view-keeper";
 import { CartModal } from "./CartModal";
 import { CartHeaderButton } from "./CartHeaderButton";
+import { useCodeHome } from "./CodeHome";
 import { CodeHomeHero, CodeStarters, DirectNewChatFrame } from "./new-chat-invite";
 import { useSessionVoiceAction, VoiceCallComposerDock } from "../voice/VoiceCallDock";
 import { forwardTypedNoteToVoiceCall } from "../../store/voice-call";
@@ -95,13 +95,6 @@ export function SessionPage() {
   const updateTeammate = useUpdateTeammate();
   const sessionTitle = known.find((s) => s.id === sessionId)?.title ?? nav.view?.title ?? "";
   const title = teammate?.name ?? sessionTitle;
-  useScreenMeta(
-    codeSession && sessionId
-      ? { crumbs: [["Code"], [sessionTitle || repoShortName(codeSession)]], hideBar: true }
-      : teammate
-        ? { crumbs: [["Team"], [teammate.name]] }
-        : { crumbs: [["Chats"], [title || NEW_CHAT]] },
-  );
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();
   const sidePane = useSidePane();
@@ -288,8 +281,18 @@ export function SessionPage() {
     !state.opening &&
     !state.attachedCard &&
     !chatHidden;
+  const codeHome = useCodeHome(centeredNewChat, boxHandles);
   const emptyCodeHome =
     isCodeSession && !state.opening && state.messages.length === 0 && !chatHidden;
+  useScreenMeta(
+    codeSession && sessionId
+      ? { crumbs: [["Code"], [sessionTitle || repoShortName(codeSession)]], hideBar: true }
+      : codeHome
+        ? { crumbs: [["Code"], ["New thread"]] }
+        : teammate
+          ? { crumbs: [["Team"], [teammate.name]] }
+          : { crumbs: [["Chats"], [title || NEW_CHAT]] },
+  );
   const browserLive = onComputerNow || hasLocalServerUrl(state.messages);
 
   const ensureVoiceSession = async (): Promise<string | null> => {
@@ -337,7 +340,7 @@ export function SessionPage() {
         const holding = screen.$screen.get();
         if (holding.holder === "user" && !holding.asked && holding.sessionId === sessionId)
           void screen.handBack("done");
-        const sent = chat.send(text, sentWith);
+        const sent = (codeHome ?? chat).send(text, sentWith);
         if (sent) {
           clearOpenedUnreadMark(sessionId);
           views.clearFoot();
@@ -346,7 +349,7 @@ export function SessionPage() {
         return sent;
       }}
       handles={boxHandles}
-      onSendFiles={chat.sendFiles}
+      onSendFiles={(codeHome ?? chat).sendFiles}
       onStop={stopWork}
       picked={picked}
       onUnpick={() => setPickedIn(null)}
@@ -355,35 +358,41 @@ export function SessionPage() {
       quoted={quoted}
       onClearQuote={() => setQuotedIn(null)}
       onJumpToQuote={jumpToQuote}
-      quiet={chatHidden && waiting > 0}
+      quiet={waiting > 0}
       placeholder={
-        holdsWork
-          ? SAY_WHAT_TO_CHANGE
-          : voiceAction.active
-            ? teammate
-              ? `Type a note while talking to ${teammate.name}…`
-              : "Type a note while talking live…"
-            : teammate
-              ? `Message ${teammate.name}…`
-              : undefined
+        codeHome
+          ? "Describe a change, a bug or a question"
+          : holdsWork
+            ? SAY_WHAT_TO_CHANGE
+            : voiceAction.active
+              ? teammate
+                ? `Type a note while talking to ${teammate.name}…`
+                : "Type a note while talking live…"
+              : teammate
+                ? `Message ${teammate.name}…`
+                : undefined
       }
-      voiceCall={isCodeSession ? undefined : voiceAction}
+      voiceCall={isCodeSession || codeHome ? undefined : voiceAction}
       codeSession={codeSession}
       contextUsage={contextUsage}
       onDetachRepo={handleDetachRepo}
       centered={emptyCodeHome || centeredNewChat}
       modelOverride={state.modelOverride ?? teammate?.model_override ?? null}
       effortOverride={state.effortOverride ?? teammate?.effort_override ?? null}
-      onModelChange={(model, effort) => {
-        void chat.setModel(model, effort);
-        if (teammate) {
-          updateTeammate.mutate({
-            id: teammate.id,
-            model_override: model,
-            effort_override: effort,
-          });
-        }
-      }}
+      {...(codeHome
+        ? { picker: codeHome.picker }
+        : {
+            onModelChange: (model, effort) => {
+              void chat.setModel(model, effort);
+              if (teammate) {
+                updateTeammate.mutate({
+                  id: teammate.id,
+                  model_override: model,
+                  effort_override: effort,
+                });
+              }
+            },
+          })}
     />
   );
   return (
@@ -405,8 +414,6 @@ export function SessionPage() {
               paneTab={paneCodeTab}
               browserLive={browserLive}
               onToggleTab={handleToggleCodeTab}
-              // This bar stands in for the top bar, which a narrow window still shows.
-              end={<PageOrb className="max-[760px]:hidden" />}
             />
           )}
           {split.active && (
@@ -475,7 +482,7 @@ export function SessionPage() {
                   data-code-home=""
                   className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-16"
                 >
-                  <div className="flex w-full max-w-[680px] flex-col items-center gap-5">
+                  <div className="flex w-full max-w-[720px] flex-col items-center gap-7">
                     <CodeHomeHero />
                     <div className="w-full">{composer}</div>
                     <CodeStarters />
@@ -484,6 +491,7 @@ export function SessionPage() {
               ) : (
                 <DirectNewChatFrame
                   centered={centeredNewChat}
+                  code={codeHome}
                   messages={
                     <SessionMessages
                       sessionId={state.sessionId}
@@ -506,6 +514,7 @@ export function SessionPage() {
                       onResend={chat.resendMessage}
                       onDelete={chat.deleteUnsentMessage}
                       working={working}
+                      goesOn={working && !streaming && said?.asked === "send"}
                       stopping={turn.state === "stopping"}
                       statusLine={statusLine}
                       statusNote={statusNote}
@@ -560,7 +569,7 @@ export function SessionPage() {
                   composer={
                     !chatHidden && (
                       // A narrow window scrolls the whole chat; its box stays at the foot.
-                      <div className="w-full max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2">
+                      <div className={cn("w-full", !centeredNewChat && COMPOSER_FOOT)}>
                         {voiceDock}
                         {composer}
                       </div>
@@ -637,134 +646,10 @@ function hasLocalServerUrl(messages: readonly TranscriptMessage[]): boolean {
   return false;
 }
 
-const FALLBACK_SYSTEM_PROMPT_TOKENS = 8_000;
-
-/** Model context window budget in tokens for estimating context-ring fill. */
-export function contextBudgetForModel(model?: string | null): number {
-  const lower = (model ?? "").trim().toLowerCase();
-  if (!lower) return 200_000;
-  if (lower.includes("gpt-6.2") || lower.includes("sol")) return 500_000;
-  if (lower.includes("luna") || lower.includes("gpt-6")) return 512_000;
-  if (lower.includes("deepseek") || lower.includes("kimi")) return 1_000_000;
-  if (lower.includes("gemini-2") || lower.includes("gemini-3") || lower.includes("gemini-1.5"))
-    return 1_000_000;
-  return lower.includes("gpt-5") || lower.includes("gpt-4.1") ? 400_000 : 200_000;
-}
-
-function jsonCharCount(value: unknown): number {
-  try {
-    return JSON.stringify(value).length;
-  } catch {
-    return 0;
-  }
-}
-
-function messageChars(message: TranscriptMessage): number {
-  if (message.role === "rep") {
-    return message.text.length + message.files.reduce((sum, file) => sum + file.name.length, 0);
-  }
-  let chars = 0;
-  if (message.thoughtDetails && message.thoughtDetails.length > 0) {
-    for (const entry of message.thoughtDetails) chars += (entry.detail ?? entry.text).length;
-  } else if (message.thoughts.length > 0) {
-    for (const entry of message.thoughts) chars += entry.length;
-  } else if (message.thought) chars += message.thought.length;
-  for (const part of message.parts) {
-    switch (part.kind) {
-      case "text":
-        chars += part.text.length;
-        break;
-      case "message":
-        chars += part.content.length;
-        break;
-      case "correction":
-        chars += part.text.length;
-        break;
-      case "approval":
-        chars += part.card.summary.length;
-        break;
-      case "tool": {
-        chars += part.name.length + part.summary.length + jsonCharCount(part.arguments);
-        const detail = part.detail;
-        if (detail?.kind === "edit" || detail?.kind === "write")
-          chars += detail.path.length + (detail.diff?.length ?? 0);
-        else if (detail?.kind === "shell" || detail?.kind === "script")
-          chars += Math.max(part.output?.length ?? 0, detail.output?.length ?? 0);
-        else if (detail?.kind === "advisor") chars += detail.output?.length ?? 0;
-        else if (detail?.kind === "read") chars += detail.path.length;
-        else if (detail?.kind === "task")
-          chars += (detail.description?.length ?? 0) + (detail.worktree_summary?.length ?? 0);
-        else if (part.output) chars += part.output.length;
-        break;
-      }
-      case "ai_change":
-      case "info_cards":
-      case "screen_request":
-        break;
-    }
-  }
-  return chars;
-}
-
-/** Estimated tokens and share of the model's context window (0..99) used by this chat, preferring
- * the latest engine-reported input token count and falling back to transcript length. */
-function estimateContextUsage(
-  messages: readonly TranscriptMessage[],
-  model?: string | null,
-  lastInputTokens: number | null = null,
-): ChatContextUsage {
-  const budgetTokens = contextBudgetForModel(model);
-  if (messages.length === 0) return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
-
-  const hasMeasured = (lastInputTokens ?? 0) > 0;
-  let tokens: number;
-  if (hasMeasured) {
-    let trailingChars = 0;
-    const last = messages.at(-1);
-    if (last?.role === "atlas" && last.status === "streaming") {
-      trailingChars += messageChars(last);
-      const prev = messages.at(-2);
-      if (prev?.role === "rep") trailingChars += messageChars(prev);
-    } else if (last?.role === "rep") {
-      trailingChars += messageChars(last);
-    }
-    tokens = (lastInputTokens ?? 0) + trailingChars / 4;
-  } else {
-    let totalChars = 0;
-    for (const message of messages) totalChars += messageChars(message);
-    tokens = FALLBACK_SYSTEM_PROMPT_TOKENS + totalChars / 4;
-  }
-
-  const hasActivity =
-    hasMeasured ||
-    messages.some(
-      (message) =>
-        (message.role === "rep" && message.text.trim().length > 0) ||
-        (message.role === "atlas" &&
-          (message.parts.length > 0 ||
-            Boolean(message.thought) ||
-            Boolean(message.thoughts?.length))),
-    );
-  if (!hasActivity) return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
-  const usedTokens = Math.max(1, Math.round(tokens));
-  const percent = Math.min(99, Math.max(1, Math.round((usedTokens / budgetTokens) * 100)));
-  return { usedTokens, budgetTokens, percent, measured: hasMeasured };
-}
-
-/** Share of the model's context the chat fills (0..99), preferring the latest engine-reported
- * input token count and falling back to an estimate across all transcript parts. */
-export function contextUsedPercent(
-  messages: readonly TranscriptMessage[],
-  codeSession?: CodeSessionView | null,
-  fallbackModel?: string | null,
-  lastInputTokens: number | null = null,
-): number {
-  return estimateContextUsage(
-    messages,
-    codeSession?.model_override || fallbackModel,
-    lastInputTokens,
-  ).percent;
-}
+/** The box at a chat's foot: words going under it fade over its last 32 px. A narrow window scrolls
+ * the whole page, so there the box itself stays at the foot. */
+const COMPOSER_FOOT =
+  "relative z-[2] bg-paper-2 before:pointer-events-none before:absolute before:inset-x-5 before:bottom-full before:h-8 before:bg-linear-to-t before:from-paper-2 before:to-transparent max-[900px]:sticky max-[900px]:bottom-0";
 
 function paneLight({
   chatHidden,

@@ -1,6 +1,6 @@
 // What the step line says about each tool step, in the engine's words (`atlas.tools.step_words`).
 import type { ProviderWait } from "../../../contract/generated";
-import type { ToolStep } from "../../store/chat";
+import type { Reply, ToolStep } from "../../store/chat";
 
 /** `unfinished`: left running when its reply ended. */
 export type StepState = "now" | "done" | "failed" | "unfinished";
@@ -68,3 +68,7 @@ function aboutHowLong(seconds: number): string {
   if (seconds < 90) return "about a minute";
   return `about ${Math.round(seconds / 60)} minutes`;
 }
+
+/** How many of a reply's steps have ended, one way or the other. */
+export const stepsDone = (reply: Pick<Reply, "parts">): number =>
+  reply.parts.filter((part) => part.kind === "tool" && part.state !== "running").length;

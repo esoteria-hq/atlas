@@ -35,8 +35,6 @@
   --color-paper: #f3f2f4;
   --color-paper-2: #ffffff;
   --color-paper-3: #edebf0;
-  /* The chosen segment of a tray (tabs, switchers): always raised above --color-paper-3. */
-  --color-segment: #ffffff;
   --color-well: #e2e0e6;
   --color-ink: #121117;
   --color-ink-2: #3f3d46;
@@ -78,8 +76,8 @@
 
   --text-hero: 40px;
   --text-hero--line-height: 1.05;
-  --text-page: 26px;
-  --text-page--line-height: 1.15;
+  --text-page: 36px;
+  --text-page--line-height: 1.08;
   --text-title: 1.0625rem;
   --text-title--line-height: 1.3;
   --text-row: 0.9375rem;
@@ -90,24 +88,31 @@
   --text-faint: 0.75rem;
   --text-label: 0.6875rem;
   --text-lead: 0.9375rem;
-  --text-page-narrow: 22px;
+  --text-page-narrow: 28px;
 
   --radius-paper: 10px;
   --radius-paper-2: 16px;
-  --radius-sheet: 14px;
+  --radius-sheet: 18px;
   --radius-inset: 10px;
   --spacing-sheet: 18px;
-  --shadow-lift:
-    0 0 0 1px var(--color-hair-2), 0 1px 2px rgba(18, 17, 23, 0.04),
-    0 10px 28px -20px rgba(18, 17, 23, 0.22);
-  --shadow-pop: 0 0 0 1px var(--color-hair), 0 24px 60px -24px rgba(18, 17, 23, 0.32);
-  --shadow-sheet: 0 0 0 1px var(--color-hair-2), 0 1px 3px rgba(18, 17, 23, 0.05);
-  --shadow-raise: 0 0 0 1px var(--color-hair), 0 8px 18px -12px rgba(18, 17, 23, 0.38);
-  --shadow-card: 0 0 0 1px var(--color-hair), 0 8px 22px -20px rgba(18, 17, 23, 0.3);
-  --shadow-line: 0 0 0 1px var(--color-hair-2);
-  --shadow-edge: 0 0 0 1px var(--color-hair);
-  --shadow-ask: 0 0 0 1px var(--color-hair), 0 10px 30px -22px rgba(18, 17, 23, 0.35);
-  --shadow-ask-lit: 0 0 0 1px var(--color-hair), 0 14px 34px -22px rgba(18, 17, 23, 0.4);
+  /* Atlas: a bead of dark glass on every theme, and the light round them in the sky. */
+  --bead: radial-gradient(circle at 34% 24%, #3a3947 0, #17161f 44%, #09090d 80%);
+  /* Atlas's own two lights, and the one gradient between them, through pale light and never through
+     violet. */
+  --amber: #ff8a3d;
+  --ice: #68c4ff;
+  --ice-to-amber:
+    var(--ice), color-mix(in oklab, var(--ice) 34%, #ffffff) 46%,
+    color-mix(in oklab, var(--amber) 46%, #ffffff) 68%, var(--amber);
+  /* A printer's screen, ruled at the Seam's angle, as a mask: what lights a tile is printed on it.
+     Fine, and as the dots grow. */
+  --print: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='1' cy='1' r='0.85'/%3E%3Ccircle cx='3' cy='5' r='0.85'/%3E%3Ccircle cx='5' cy='9' r='0.85'/%3E%3Ccircle cx='7' cy='3' r='0.85'/%3E%3Ccircle cx='9' cy='7' r='0.85'/%3E%3C/svg%3E")
+    0 0 / 10px 10px;
+  --print-full: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='1' cy='1' r='1.5'/%3E%3Ccircle cx='1' cy='11' r='1.5'/%3E%3Ccircle cx='11' cy='1' r='1.5'/%3E%3Ccircle cx='11' cy='11' r='1.5'/%3E%3Ccircle cx='3' cy='5' r='1.5'/%3E%3Ccircle cx='5' cy='-1' r='1.5'/%3E%3Ccircle cx='5' cy='9' r='1.5'/%3E%3Ccircle cx='7' cy='3' r='1.5'/%3E%3Ccircle cx='-1' cy='7' r='1.5'/%3E%3Ccircle cx='9' cy='7' r='1.5'/%3E%3C/svg%3E")
+    0 0 / 10px 10px;
+  --bead-rim: inset 0 1px 1px rgb(255 255 255 / 0.28), 0 0 0 1px rgb(255 255 255 / 0.16);
+  --sun-light: #ffffff;
+  --sun-dusk: color-mix(in oklab, #ff8a3d, #ffffff 22%);
   --ease-paper: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dur-tap: 120ms;
   --dur-swap: 200ms;
@@ -224,7 +229,6 @@
   --color-paper: #09090d;
   --color-paper-2: #121117;
   --color-paper-3: #272531;
-  --color-segment: color-mix(in srgb, var(--color-paper-3), var(--color-ink) 12%);
   --color-well: #0e0e13;
   --color-ink: #edebf0;
   --color-ink-2: #c9c6d0;
@@ -259,29 +263,31 @@
   --color-bubble-atlas: #181720;
   --color-bubble-atlas-edge: rgba(237, 235, 240, 0.08);
   --surface-elevated: #181720;
+  --plate-lip: rgba(255, 255, 255, 0.05);
+  --screen-dot: rgba(255, 255, 255, 0.07);
   --shadow-lift:
     0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(243, 242, 244, 0.06),
     0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px -20px rgba(0, 0, 0, 0.65);
   --shadow-pop:
-    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(243, 242, 244, 0.08),
-    0 24px 60px -24px rgba(0, 0, 0, 0.84);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 60px 120px -40px rgba(0, 0, 0, 1);
   --shadow-sheet:
-    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(243, 242, 244, 0.05),
-    0 1px 3px rgba(0, 0, 0, 0.36);
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 4px 10px -4px rgba(0, 0, 0, 0.6);
   --shadow-raise:
-    0 0 0 1px rgba(243, 242, 244, 0.24), inset 0 1px 0 rgba(243, 242, 244, 0.08),
-    0 10px 26px -14px rgba(0, 0, 0, 0.78);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 26px 44px -24px rgba(0, 0, 0, 0.95);
   --shadow-card:
-    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(243, 242, 244, 0.06),
-    0 8px 22px -20px rgba(0, 0, 0, 0.74);
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 24px -16px rgba(0, 0, 0, 0.8);
   --shadow-line: 0 0 0 1px var(--color-hair-2);
   --shadow-edge: 0 0 0 1px var(--color-hair);
   --shadow-ask:
-    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(243, 242, 244, 0.07),
-    0 12px 32px -20px rgba(0, 0, 0, 0.8);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 40px 70px -36px rgba(0, 0, 0, 0.95);
   --shadow-ask-lit:
-    0 0 0 1px rgba(243, 242, 244, 0.22), inset 0 1px 0 rgba(243, 242, 244, 0.08),
-    0 16px 36px -20px rgba(0, 0, 0, 0.86);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 40px 70px -36px rgba(0, 0, 0, 0.95);
 }
 
 /* Obsidian dark variant: true-black frame and neutral near-black surfaces, zero purple cast. */
@@ -289,7 +295,6 @@
   --color-paper: #000000;
   --color-paper-2: #0d0d0f;
   --color-paper-3: #1e1e21;
-  --color-segment: color-mix(in srgb, var(--color-paper-3), var(--color-ink) 12%);
   --color-well: #08080a;
   --color-ink: #f4f4f5;
   --color-ink-2: #bebec4;
@@ -311,23 +316,61 @@
     0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -20px rgba(0, 0, 0, 0.72);
   --shadow-pop:
-    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 24px 60px -24px rgba(0, 0, 0, 0.9);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 60px 120px -40px rgba(0, 0, 0, 1);
   --shadow-sheet:
-    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.045),
-    0 1px 3px rgba(0, 0, 0, 0.45);
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 4px 10px -4px rgba(0, 0, 0, 0.6);
   --shadow-raise:
-    0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 10px 26px -14px rgba(0, 0, 0, 0.84);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 26px 44px -24px rgba(0, 0, 0, 0.95);
   --shadow-card:
-    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 8px 22px -20px rgba(0, 0, 0, 0.8);
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 24px -16px rgba(0, 0, 0, 0.8);
   --shadow-ask:
-    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 12px 32px -20px rgba(0, 0, 0, 0.86);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 40px 70px -36px rgba(0, 0, 0, 0.95);
   --shadow-ask-lit:
-    0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 16px 36px -20px rgba(0, 0, 0, 0.9);
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 40px 70px -36px rgba(0, 0, 0, 0.95);
+}
+
+/* The shadows, light. Not in `@theme`: a class would hold these values and never take the dark ones. */
+:root {
+  --shadow-lift:
+    0 0 0 1px var(--color-hair-2), 0 1px 2px rgba(18, 17, 23, 0.04),
+    0 10px 28px -20px rgba(18, 17, 23, 0.22);
+  --shadow-pop:
+    0 0 0 1px rgba(18, 17, 23, 0.08), 0 2px 4px rgba(18, 17, 23, 0.04),
+    0 12px 28px -12px rgba(18, 17, 23, 0.16), 0 36px 72px -32px rgba(18, 17, 23, 0.26);
+  --shadow-sheet:
+    0 0 0 1px rgba(18, 17, 23, 0.06), 0 1px 2px rgba(18, 17, 23, 0.07),
+    0 4px 8px -4px rgba(18, 17, 23, 0.12);
+  --shadow-raise:
+    0 0 0 1px rgba(18, 17, 23, 0.09), 0 2px 3px rgba(18, 17, 23, 0.04),
+    0 8px 16px -6px rgba(18, 17, 23, 0.1), 0 26px 44px -24px rgba(18, 17, 23, 0.28);
+  --shadow-card:
+    0 0 0 1px rgba(18, 17, 23, 0.06), 0 1px 1px rgba(18, 17, 23, 0.03),
+    0 2px 5px -1px rgba(18, 17, 23, 0.05), 0 12px 24px -16px rgba(18, 17, 23, 0.14);
+  --shadow-line: 0 0 0 1px var(--color-hair-2);
+  --shadow-edge: 0 0 0 1px var(--color-hair);
+  --shadow-ask:
+    0 0 0 1px rgba(18, 17, 23, 0.07), 0 1px 2px rgba(18, 17, 23, 0.04),
+    0 10px 20px -8px rgba(18, 17, 23, 0.1), 0 40px 70px -36px rgba(18, 17, 23, 0.34);
+  --shadow-ask-lit:
+    0 0 0 1px rgba(18, 17, 23, 0.07), 0 1px 2px rgba(18, 17, 23, 0.04),
+    0 10px 20px -8px rgba(18, 17, 23, 0.1), 0 40px 70px -36px rgba(18, 17, 23, 0.34);
+}
+@theme inline reference {
+  --shadow-lift: var(--shadow-lift);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-sheet: var(--shadow-sheet);
+  --shadow-raise: var(--shadow-raise);
+  --shadow-card: var(--shadow-card);
+  --shadow-line: var(--shadow-line);
+  --shadow-edge: var(--shadow-edge);
+  --shadow-ask: var(--shadow-ask);
+  --shadow-ask-lit: var(--shadow-ask-lit);
 }
 
 /* shadcn/ui's theme names, on paper and ink. */
@@ -352,6 +395,8 @@
 }
 
 :root {
+  --plate-lip: rgba(255, 255, 255, 0.9);
+  --screen-dot: rgba(18, 17, 23, 0.2);
   --radius: 0.625rem;
   --background: var(--color-paper);
   --foreground: var(--color-ink);
@@ -461,7 +506,7 @@
 @utility font-display {
   font-family: var(--font-display);
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
 }
 
 @utility drag {
@@ -469,6 +514,806 @@
 }
 @utility no-drag {
   -webkit-app-region: no-drag;
+}
+
+/* A picture's body, in dots under its line (work's areas, a teammate's portrait). */
+.shade {
+  opacity: 0.62;
+  transition: opacity 0.2s ease-out;
+}
+@media (hover: hover) {
+  :is(a, button, .group):hover .shade {
+    opacity: 0.95;
+  }
+}
+
+/* Layers. The ground, the sheet on it, a leaf on the sheet, and what floats: each a step up. */
+.main-sheet {
+  box-shadow: var(--shadow-sheet);
+}
+/* The main key is lit from the hand's side. */
+.btn:is(.btn-primary, .btn-yes)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    72px 34px at var(--hand-x, 50%) 0,
+    rgba(255, 255, 255, 0.34),
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease-out;
+}
+@media (hover: hover) {
+  .btn:is(.btn-primary, .btn-yes):not(:disabled, [aria-disabled="true"]):hover::after {
+    opacity: 1;
+  }
+}
+/* A leaf is plain paper. Under the hand light comes up through it in fine dots, amber at
+   the pointer and cooling to ice, and goes when it leaves. Never a blur, never a coloured shadow. */
+:where(.leaf) {
+  position: relative;
+}
+.leaf {
+  --leaf-face: var(--color-paper-2);
+  isolation: isolate;
+  background: var(--leaf-face);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* The hand's light (lib/hand-light.ts puts it in the one tile the hand is on): a disc of dots, fine
+   to its edge and full near its middle, painted once and slid under the pointer. */
+.print {
+  contain: strict;
+  position: absolute !important;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  border-radius: inherit;
+  opacity: var(--print-ink, 0.36);
+  pointer-events: none;
+  transition: opacity 0.3s ease-out;
+}
+@starting-style {
+  .print {
+    opacity: 0;
+  }
+}
+:root[data-theme="dark"] .meeting-leaf {
+  --print-ink: 0.24;
+}
+/* Kept by a tile it has been on, and not drawn. */
+.print[data-gone] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s ease-out,
+    visibility 0s 0.3s;
+}
+.print[data-gone] > i {
+  will-change: auto;
+}
+.print > i {
+  position: absolute;
+  top: calc(var(--reach) * -1);
+  left: calc(var(--reach) * -1);
+  width: calc(var(--reach) * 2);
+  height: calc(var(--reach) * 2);
+  will-change: transform;
+}
+.print > i::before,
+.print > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    closest-side,
+    var(--amber),
+    color-mix(in oklab, var(--amber) 50%, var(--ice)) 28%,
+    var(--ice) 52%,
+    transparent
+  );
+  mask: var(--print);
+}
+.print > i::after {
+  background: radial-gradient(
+    closest-side,
+    var(--amber),
+    color-mix(in srgb, var(--amber) 40%, transparent) 16%,
+    transparent 36%
+  );
+  mask: var(--print-full);
+  opacity: var(--print-near, 0.7);
+}
+@media (hover: hover) {
+  /* Small words are said darker while dots pass under them. */
+  .leaf:hover {
+    --color-ink-3: var(--color-ink-2);
+  }
+  :root[data-theme="dark"] .leaf:hover:not([data-off], [data-dim]) {
+    --print-ink: 0.2;
+    --color-ink-2: var(--color-ink);
+    --color-ink-3: var(--color-ink);
+  }
+  .leaf:is(button, a):hover {
+    box-shadow: var(--shadow-raise);
+    transform: translateY(-2px);
+  }
+}
+.leaf:is(button, a):active {
+  transform: scale(0.98);
+  transition-duration: 0.1s;
+}
+
+/* From the keyboard, and where a thing is lit from elsewhere on the page: the same light, still, by
+   its icon. */
+:root[data-keyboard] .leaf:is(:focus-visible, :has(:focus-visible))::before,
+.leaf[data-lit]:not(:hover)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 36px 36px,
+    var(--amber),
+    color-mix(in oklab, var(--amber) 50%, var(--ice)) 64px,
+    var(--ice) 120px,
+    transparent 230px
+  );
+  mask: var(--print);
+  opacity: var(--print-ink, 0.36);
+  pointer-events: none;
+}
+
+/* The six inks (lib/lights.ts) are stops on one sky, from ice to amber: what a person's face is
+   shaded in, and the dot of what is the user's. */
+[data-light="lake"] {
+  --light-dot: #68c4ff;
+}
+[data-light="pine"] {
+  --light-dot: #3f93a5;
+}
+[data-light="night"] {
+  --light-dot: #5b78d6;
+}
+[data-light="dusk"] {
+  --light-dot: #8f6fd0;
+}
+[data-light="dawn"] {
+  --light-dot: #d4517a;
+}
+[data-light="amber"] {
+  --light-dot: #ff8a3d;
+}
+:root[data-theme="dark"] [data-light="lake"] {
+  --light-dot: #68c4ff;
+}
+:root[data-theme="dark"] [data-light="pine"] {
+  --light-dot: #4fa9bb;
+}
+:root[data-theme="dark"] [data-light="night"] {
+  --light-dot: #6f8bea;
+}
+:root[data-theme="dark"] [data-light="dusk"] {
+  --light-dot: #a07ae6;
+}
+:root[data-theme="dark"] [data-light="dawn"] {
+  --light-dot: #ee7196;
+}
+:root[data-theme="dark"] [data-light="amber"] {
+  --light-dot: #ff8a3d;
+}
+
+/* What an icon takes as the hand comes to it: one of the two lights, ice, or amber for the user's
+   move. */
+[data-light] {
+  --lit-ink: #0c5f96;
+}
+[data-light="amber"] {
+  --lit-ink: #a3450a;
+}
+:root[data-theme="dark"] [data-light] {
+  --lit-ink: #9ad7ff;
+}
+:root[data-theme="dark"] [data-light="amber"] {
+  --lit-ink: #ffb681;
+}
+
+/* A small icon that says what kind a line is: ink, until the hand is on the line. */
+.kind-ink {
+  transition: color 0.2s ease-out;
+}
+@media (hover: hover) {
+  :is(a, button, li, .leaf):hover > .kind-ink,
+  :is(a, button, .leaf):hover .kind-ink {
+    color: var(--lit-ink);
+  }
+}
+:root[data-keyboard] :is(a, button):focus-visible .kind-ink {
+  color: var(--lit-ink);
+}
+
+/* A key an icon stands on: lit from above, a fine edge round it. */
+.plate {
+  --icon-cut: var(--color-paper-2);
+  color: var(--color-ink);
+  background: linear-gradient(var(--color-paper-2), var(--color-paper));
+  box-shadow:
+    inset 0 0 0 1px var(--color-hair-2),
+    inset 0 1px 0 var(--plate-lip),
+    0 1px 2px rgba(18, 17, 23, 0.07);
+}
+/* Off: paper, its icon in ink; the kind's ink comes as the hand is on what it stands for. */
+.plate:is([data-plate="light"], [data-plate="deep"]) {
+  transition: color 0.2s ease-out;
+}
+@media (hover: hover) {
+  :is(.leaf, a, button):hover .plate:is([data-plate="light"], [data-plate="deep"]) {
+    color: var(--lit-ink);
+  }
+}
+
+/* The user's move: the same paper key, with a dot of amber at its corner. */
+.plate:is([data-plate="deep"], [data-plate="ink"]) {
+  position: relative;
+}
+.plate:is([data-plate="deep"], [data-plate="ink"])::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px var(--leaf-face, var(--color-paper-2));
+}
+
+/* How far along something is (components/progress.tsx): a line that fills from ice to amber. */
+.line {
+  position: relative;
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
+}
+.line > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--line-ink, linear-gradient(to right, var(--ice-to-amber)));
+  clip-path: inset(0 calc((1 - var(--along, 0)) * 100%) 0 0 round 2px);
+  transition: clip-path 0.4s var(--ease-paper);
+}
+/* How far along isn't known: a stretch of it goes over and back. */
+.line[data-goes] > i {
+  right: 65%;
+  clip-path: none;
+  animation: line-goes 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes line-goes {
+  to {
+    transform: translateX(186%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .line > i {
+    transition: none;
+  }
+  .line[data-goes] > i {
+    animation: none;
+    transform: translateX(93%);
+  }
+}
+/* Where a deal stands on its stages, which can be pulled: a tick over them. */
+.stage-now {
+  position: relative;
+}
+.stage-now::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  translate: -50% -50%;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-paper-2);
+}
+
+/* The tab that is up is a key of ink, and slides to the next. */
+.lamp.tab-key {
+  background: var(--color-ink);
+  box-shadow: none;
+}
+
+/* A face is paper too, shaded on one side like a moon, in the person's own ink. */
+.face {
+  color: var(--color-ink-2);
+  background: var(--color-paper-3);
+  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+}
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--face-turn), transparent 34%, var(--light-dot));
+  opacity: 0.4;
+}
+.face[data-large]::before {
+  mask: var(--print-full);
+  opacity: 0.72;
+}
+
+/* The one box a label may stand in: something is the user's to do. */
+.move-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding-inline: 7px 9px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-ink);
+  background: var(--color-paper-3);
+}
+.move-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.lamp {
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* Home's clock, the one large figure in the app. */
+.home-clock {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: baseline;
+  text-align: center;
+}
+.home-clock > [data-day] {
+  grid-column: 1 / -1;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.home-clock > [data-day] {
+  color: var(--color-ink-2);
+}
+.home-clock > [data-day][data-name]::after {
+  content: ", " attr(data-name);
+}
+.home-clock > [data-clock] {
+  font-size: 104px;
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+}
+.home-clock > [data-half] {
+  padding-left: 0.4em;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  color: var(--color-ink-2);
+  text-align: left;
+}
+.home-clock [data-day-rule] {
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 292px;
+  height: 14px;
+  margin: 14px -80px 8px;
+  opacity: 0.75;
+  transition: opacity 0.2s ease-out;
+}
+.home-clock [data-day-rule] > * {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--color-ink);
+}
+.home-clock [data-day-rule] > i {
+  height: 5px;
+  opacity: 0.45;
+}
+.home-clock [data-day-rule] > i[data-long] {
+  height: 9px;
+  opacity: 0.8;
+}
+.home-clock [data-day-rule] > b {
+  bottom: -5px;
+  height: 3px;
+  margin-left: 0;
+  border-radius: 2px;
+}
+.home-clock [data-day-rule] > em {
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+}
+.home-clock [data-day-rule] > em[data-now] {
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  bottom: 13px;
+  border-radius: 50%;
+}
+.home-clock:has([data-clock][data-pulled]) [data-day-rule],
+.home-clock:has([data-clock]:hover) [data-day-rule] {
+  opacity: 1;
+}
+.home-clock-small > [data-clock] {
+  font-size: 56px;
+}
+
+/* A menu grows out of the key that opened it. */
+.menu-in {
+  animation: menu-in 0.17s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* A page arrives from the top down, its head first, while Atlas glides to their place over it. It is whole from
+   its first frame, so the sheet is never empty between two. */
+.page-in > * {
+  animation: page-in 0.36s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.page-in > :nth-child(2) {
+  animation-delay: 35ms;
+}
+.page-in > :nth-child(3) {
+  animation-delay: 70ms;
+}
+.page-in > :nth-child(n + 4) {
+  animation-delay: 105ms;
+}
+@keyframes page-in {
+  from {
+    transform: translateY(8px);
+  }
+}
+
+/* A page that goes sideways (components/walk.tsx). Its head keeps the column every page has; the
+   lane runs from there off the sheet's edge, so what comes next is always half in view. */
+.walk-page {
+  --walk-gutter: clamp(48px, calc((100cqw - 1120px) / 2 + 48px), 328px);
+  min-height: max(100%, 520px);
+  height: 100%;
+}
+main:has(> .walk-page) {
+  container-type: inline-size;
+  /* The lane runs to the sheet's own edge. */
+  scrollbar-gutter: auto;
+}
+/* A page that scrolls keeps the scroll bar's room on both sides, so its title stands where every
+   other page's does. */
+main:not(:has(> .walk-page)) {
+  scrollbar-gutter: stable both-edges;
+}
+/* The head's own height, so what is under it starts below the picture's waterline. */
+.walk-page > :first-child {
+  min-height: 84px;
+}
+.walk-page > :not([data-walk], [data-empty]) {
+  margin-inline: var(--walk-gutter);
+}
+@media (max-width: 760px) {
+  .walk-page {
+    --walk-gutter: 16px;
+  }
+}
+.walk-lane {
+  gap: 40px;
+  /* Room for what stands on it to cast its shadow and rise. */
+  margin-block: -12px -28px;
+  padding: 12px var(--walk-gutter) 50px;
+  scroll-padding-inline: var(--walk-gutter);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* The page's own colour, said again: a strip that scrolls and has none has shown a screen from
+     before in the room its cards leave. */
+  background: var(--color-paper-2);
+}
+.walk-lane[data-fits] {
+  padding-right: 0;
+}
+.walk-lane::-webkit-scrollbar {
+  display: none;
+}
+.walk-lane:is([data-more-left], [data-more-right]) {
+  cursor: grab;
+}
+.walk-lane [data-walk-item] {
+  cursor: default;
+}
+.walk-lane[data-held],
+.walk-lane[data-held] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+/* Safari draws a lane again at every step it is walked: art, shadows and words. There each card is on
+   a layer of its own, drawn once and only moved. The app and Chrome do this for themselves. */
+@supports (font: -apple-system-body) {
+  .walk-lane :is(.leaf, .leaf-art) {
+    will-change: transform;
+  }
+}
+/* What has gone by goes out softly under the page's own colour. Laid over, not a mask: a mask on
+   something that scrolls is slow to draw, and has let other parts of the window show through. */
+.walk::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: var(--walk-gutter);
+  background: linear-gradient(to right, var(--color-paper-2) 12px, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+}
+.walk:has(> .walk-lane[data-more-left])::before {
+  opacity: 1;
+}
+/* Not one kept to a line: `text-wrap` would let it wrap again. */
+[data-walk-item] :is(h2, h3, b, strong, .line-clamp-2, .line-clamp-3):not(.truncate) {
+  text-wrap: balance;
+}
+/* Search's results, the last thing in its window: what runs on goes out the same way. */
+.palette-runs-on {
+  position: absolute;
+  inset: auto 0 0;
+  height: 20px;
+  background: linear-gradient(to top, var(--color-paper-2), transparent);
+  pointer-events: none;
+}
+.walk-rows {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows, 2), minmax(0, 1fr));
+}
+
+.walk {
+  position: relative;
+  container: walk / size;
+}
+@container walk (max-height: 430px) {
+  .walk-rows {
+    --rows: 1;
+  }
+}
+@container walk (min-height: 820px) {
+  .walk-rows {
+    --rows: 3;
+  }
+}
+
+/* The rule under a lane, Home's clock's own: a mark a thing, what is in view in full ink. */
+.walk-rule-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding-inline: var(--walk-gutter);
+}
+/* How many more are out of sight, at the two ends of the rule, where it covers nothing. */
+.walk-more {
+  --half: min(50% - var(--walk-gutter) - 92px, 280px);
+
+  position: absolute;
+  bottom: 11px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  min-width: 36px;
+  padding-inline: 10px;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--dur-swap) var(--ease-paper),
+    opacity 0.18s ease-out,
+    visibility 0s;
+}
+:root[data-theme="dark"] .walk-more {
+  background: var(--surface-elevated);
+}
+.walk-more > span:empty {
+  display: none;
+}
+.walk-more[data-walk-step="on"] {
+  left: calc(50% + var(--half) + 26px);
+}
+.walk-more[data-walk-step="back"] {
+  right: calc(50% + var(--half) + 26px);
+}
+@media (hover: hover) {
+  .walk-more[data-walk-step="on"]:hover {
+    transform: translateX(2px);
+  }
+  .walk-more[data-walk-step="back"]:hover {
+    transform: translateX(-2px);
+  }
+}
+.walk-more:active {
+  transform: scale(0.96);
+}
+.walk-more[data-none],
+.walk-lane:not([data-more-left]) ~ .walk-more[data-walk-step="back"],
+.walk-lane:not([data-more-right]) ~ .walk-more[data-walk-step="on"] {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0.18s;
+}
+[data-walk-rule] {
+  /* Its own width, for what slides along it. */
+  container-type: inline-size;
+  position: relative;
+  /* Room at each end for the key there. */
+  width: min(100% - 184px, 560px);
+  height: 38px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+[data-walk-rule]:active {
+  cursor: grabbing;
+}
+[data-walk-rule] > i {
+  position: absolute;
+  top: 6px;
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--color-ink);
+  opacity: 0.22;
+  transform: scaleY(calc(1 + var(--up, 0) * 0.9));
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.12s ease-out;
+}
+[data-walk-rule] > i[data-seen] {
+  opacity: 0.62;
+}
+/* A thing's mark takes its light as the hand passes it. */
+[data-walk-rule] > i[data-over][data-light] {
+  background: var(--ice);
+  opacity: 1;
+}
+[data-walk-rule] > i[data-over][data-light="amber"] {
+  background: var(--amber);
+}
+[data-walk-rule] > [data-window] {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  /* Slid, not placed: a page being walked lays nothing out again. */
+  transform: translateX(calc(var(--from, 0) * 100cqw));
+  width: calc(var(--view, 1) * 100% + 4px);
+  height: 21px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+  background: color-mix(in srgb, var(--color-paper-3) 55%, transparent);
+}
+[data-walk-tip] {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  z-index: 3;
+  max-width: 320px;
+  overflow: hidden;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-paper-2);
+  background: var(--color-ink);
+  opacity: 0;
+  translate: -50% 2px;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease-out,
+    translate 0.12s ease-out;
+}
+[data-walk-tip][data-shown] {
+  opacity: 1;
+  translate: -50% 0;
+}
+[data-walk-rule] > button {
+  position: absolute;
+  top: 22px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--color-ink-3);
+  transition: color 0.15s ease-out;
+}
+/* Small words that are pressed have room round them for the hand. */
+[data-walk-rule] > button::before {
+  content: "";
+  position: absolute;
+  inset: -5px -7px;
+}
+[data-walk-rule] > button:hover {
+  color: var(--color-ink);
+}
+
+/* A short window: the lane keeps its things' height by what is round it giving way. */
+@media (max-height: 640px) {
+  .walk-page {
+    gap: 12px;
+    min-height: 100%;
+    padding-top: 0;
+  }
+  .walk-page > :first-child {
+    min-height: 68px;
+  }
+  .walk-more {
+    bottom: -3px;
+  }
+  [data-walk-rule] {
+    height: 24px;
+  }
+  [data-walk-rule] > button {
+    display: none;
+  }
+}
+
+/* The page behind an open window turns to print: its dots, ruled along the Seam. */
+.screen-print {
+  background-image: radial-gradient(circle, var(--screen-dot) 0.75px, transparent 1.05px);
+  background-size: 5px 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaf {
+    transition: none;
+  }
+  .leaf:is(button, a):is(:hover, :active) {
+    transform: none;
+  }
+  .menu-in,
+  .page-in > * {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .leaf,
+  .plate,
+  .lamp {
+    border: 1px solid ButtonText;
+  }
 }
 
 /* A focus ring only after Tab (lib/keyboard-focus.ts); unlayered, so it outranks layered rings. */
@@ -551,7 +1396,8 @@
     main .field-raise.bg-paper-2,
     .raise,
     .unread-rest,
-    .rail-here,
+    .leaf,
+    .lamp:not(.tab-key),
     .toast.bg-paper-2,
     [role="menu"].bg-paper,
     [role="menu"].bg-paper-2,
@@ -569,6 +1415,21 @@
   [role="radiogroup"].bg-paper
   [role="radio"][aria-checked="true"].bg-paper-2 {
   background-color: var(--color-paper-3);
+}
+
+:root[data-theme="dark"] .leaf {
+  --leaf-face: var(--surface-elevated);
+}
+/* A list goes out softly under what is pinned to its foot, never in the middle of a line. */
+.pinned-foot::before {
+  content: "";
+  position: absolute;
+  inset: -28px 0 100%;
+  background: linear-gradient(to top, var(--color-paper-2), transparent);
+  pointer-events: none;
+}
+:root[data-theme="dark"] [role="dialog"] .pinned-foot::before {
+  background: linear-gradient(to top, var(--surface-elevated), transparent);
 }
 
 /* Scroll bars in the page's own greys, on every theme. */

@@ -4,11 +4,12 @@ import type {
   InboxCleanupCard as InboxCleanupCardModel,
   InboxCleanupSender,
 } from "../../../contract/generated";
-import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
+import { CardFrame } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { said, useCardChatAction } from "./card-chat-action";
+import { FoundFoot, FoundHead } from "./found-card";
 
 const DEFAULT_ACTION = "Archive & unsubscribe";
 const DEFAULT_MONTHLY_PROMPT =
@@ -95,56 +96,25 @@ export function InboxCleanupCard({
     setMonthlyRequested(true);
   };
 
+  const most = Math.max(1, ...card.senders.map((sender) => sender.email_count));
   const submitLabel = `${actionLabel} ${plural(selectedSenders.length, "sender", "senders")} (${plural(selectedEmails, "email", "emails")})`;
 
   return (
     <CardFrame label={title} compact>
+      <FoundHead
+        icon="inbox"
+        kind="Inbox cleanup"
+        title={title}
+        sub={said(
+          card.account,
+          plural(card.senders.length, "sender", "senders"),
+          plural(totalEmails, "email", "emails"),
+        )}
+      />
       <div className="flex min-w-0 flex-col gap-2.5">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span
-            aria-hidden="true"
-            className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
-          >
-            <Icon name="inbox" size="s" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-faint text-ink-3">Inbox cleanup</span>
-            <CardHeading>{title}</CardHeading>
-            <CardSub>
-              {said(
-                card.account,
-                plural(card.senders.length, "sender", "senders"),
-                plural(totalEmails, "email", "emails"),
-              )}
-            </CardSub>
-          </div>
-          {!submitted && card.senders.length > 0 && (
-            <div className="flex flex-none items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={allSelected}
-                onClick={selectAll}
-              >
-                Select all
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={noneSelected}
-                onClick={clearAll}
-              >
-                Clear
-              </Button>
-            </div>
-          )}
-        </div>
-
         <fieldset
           disabled={submitted !== null}
-          className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0"
+          className="m-0 -mx-2.5 flex min-w-0 flex-col border-0 p-0"
         >
           <legend className="sr-only">Senders to clean up</legend>
           {card.senders.map((sender) => {
@@ -153,8 +123,8 @@ export function InboxCleanupCard({
               <label
                 key={sender.address}
                 className={cn(
-                  "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-meta transition-colors",
-                  checked ? "border-hair bg-paper text-ink" : "border-hair-2 bg-paper-2 text-ink-3",
+                  "relative flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-meta transition-colors hover:bg-paper",
+                  !checked && "text-ink-3",
                   submitted !== null && "cursor-default opacity-80",
                 )}
               >
@@ -165,19 +135,17 @@ export function InboxCleanupCard({
                   className="size-4 flex-none accent-ink"
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium text-ink">
+                  <span className={cn("truncate font-medium", checked && "text-ink")}>
                     {sender.label || sender.address}
                   </span>
-                  {sender.label && (
-                    <span className="truncate text-faint text-ink-3">{sender.address}</span>
+                  {(sender.label || sender.category) && (
+                    <span className="truncate text-faint text-ink-3">
+                      {said(sender.label ? sender.address : null, sender.category)}
+                    </span>
                   )}
                 </span>
-                {sender.category && (
-                  <span className="flex-none rounded-[6px] border border-hair-2 bg-paper-2 px-1.5 py-0.5 text-faint text-ink-3">
-                    {sender.category}
-                  </span>
-                )}
-                <span className="flex-none text-faint text-ink-2">
+                <Weight share={sender.email_count / most} on={checked} />
+                <span className="w-16 flex-none text-right text-faint text-ink-2">
                   {plural(sender.email_count, "email", "emails")}
                 </span>
               </label>
@@ -186,12 +154,25 @@ export function InboxCleanupCard({
         </fieldset>
 
         {submitted === null ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <span aria-live="polite" className="text-faint text-ink-3">
-              {noneSelected
-                ? "Select at least one sender"
-                : `${plural(selectedSenders.length, "sender", "senders")} · ${plural(selectedEmails, "email", "emails")} selected`}
-            </span>
+          <FoundFoot
+            left={
+              card.senders.length > 0 && (
+                <>
+                  <FoundWord disabled={allSelected} onClick={selectAll}>
+                    Select all
+                  </FoundWord>
+                  <FoundWord disabled={noneSelected} onClick={clearAll}>
+                    Clear
+                  </FoundWord>
+                  <span aria-live="polite" className="sr-only">
+                    {noneSelected
+                      ? "Select at least one sender"
+                      : `${plural(selectedSenders.length, "sender", "senders")} · ${plural(selectedEmails, "email", "emails")} selected`}
+                  </span>
+                </>
+              )
+            }
+          >
             <Button
               type="button"
               variant="primary"
@@ -201,9 +182,9 @@ export function InboxCleanupCard({
             >
               {submitLabel}
             </Button>
-          </div>
+          </FoundFoot>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-hair-2 bg-paper px-3 py-2 text-meta">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-paper px-3 py-2 text-meta">
             <span className="text-ink-2">
               Cleanup requested for {plural(submitted.senders, "sender", "senders")} (
               {plural(submitted.emails, "email", "emails")}).
@@ -222,5 +203,35 @@ export function InboxCleanupCard({
         )}
       </div>
     </CardFrame>
+  );
+}
+
+/** How much of the noise is theirs, against the noisiest of them. */
+function Weight({ share, on }: { share: number; on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-light="night"
+      className="flex h-1.5 w-20 flex-none justify-end @max-[440px]/card:hidden"
+    >
+      <i
+        className={cn(
+          "h-full min-w-1.5 rounded-full transition-colors duration-150",
+          on ? "bg-ink" : "bg-paper-3",
+        )}
+        style={{ width: `${share * 100}%` }}
+      />
+    </span>
+  );
+}
+
+function FoundWord(props: { disabled: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      data-raw="word"
+      className="text-meta text-ink-3 transition-colors enabled:hover:text-ink disabled:opacity-50"
+      {...props}
+    />
   );
 }

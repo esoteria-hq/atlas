@@ -1,13 +1,13 @@
 // Person and vendor tiles: Sales' people and Operations' vendors, with the Rolodex's initials and
 // words.
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { boardShelves } from "../../src/renderer/app/work/board";
+import type { RolodexPageEntry } from "../../src/contract/generated";
+import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { peopleOf, vendorsOf } from "../../src/renderer/app/work/board/board-data";
-import { PersonTile } from "../../src/renderer/app/work/board/PersonTile";
-import { fmtAmount, initials, touchWords } from "../../src/renderer/app/rolodex";
-import { draw, emptyReads, NOW, openDeal, page } from "./board-fixtures";
+import { fmtAmount } from "../../src/renderer/app/rolodex";
+import { draw, emptyReads, must, openDeal, page } from "./board-fixtures";
 
 const deal = (amount: number) => ({ open_deal: openDeal(amount) });
 
@@ -53,97 +53,49 @@ describe("Operations' vendors", () => {
   });
 });
 
-describe("a person tile", () => {
-  it("draws the Rolodex's own face, role, waiting words and deal, and its last touch raised", async () => {
+describe("a person's card on a board", () => {
+  function drawOne(entry: RolodexPageEntry, zone?: string, engine?: unknown) {
+    const reads = emptyReads("sales", { pages: [entry], zone });
+    return draw(
+      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
+      engine ? { engine: engine as never } : {},
+    );
+  }
+  const card = (container: HTMLElement) =>
+    must(container.querySelector<HTMLElement>("[data-shelf=people] .person-card"));
+
+  it("is People's own card, in People's words, and opens their page", async () => {
     const user = userEvent.setup();
-    const entry = page("people/dana-ortiz.md", { user_owes: 1, ...deal(18_000) });
-    let opened = 0;
-    draw(<PersonTile entry={entry} now={NOW} zone={undefined} onOpen={() => (opened += 1)} />);
-    const tile = screen.getByRole("button", { name: "Dana Ortiz" });
-    expect(tile).toHaveTextContent(initials("Dana Ortiz"));
-    expect(tile).toHaveTextContent("VP Sales · Acme");
-    expect(tile).toHaveTextContent("You owe 1 thing");
-    expect(tile).toHaveTextContent(fmtAmount(18_000, "USD"));
-    await user.hover(tile);
-    expect(screen.getByText(touchWords(entry, NOW, undefined))).toBeVisible();
-    await user.click(tile);
-    expect(opened).toBe(1);
+    const { container, navigator } = drawOne(
+      page("people/dana-ortiz.md", { user_owes: 1, ...deal(18_000) }),
+    );
+    expect(card(container)).toHaveTextContent("You owe 1 thing");
+    expect(card(container)).toHaveTextContent("VP Sales");
+    expect(card(container)).toHaveTextContent(fmtAmount(18_000, "USD"));
+    await user.click(within(card(container)).getByRole("button", { name: /^Dana Ortiz/ }));
+    expect(navigator.$nav.get()).toMatchObject({ id: "people/dana-ortiz.md" });
   });
 
-  it("says who wrote last when nothing is owed", () => {
-    draw(
-      <PersonTile
-        entry={page("people/sam-lee.md", { waiting_on_user: true })}
-        now={NOW}
-        zone={undefined}
-        onOpen={() => {}}
-      />,
-    );
-    expect(screen.getByRole("button", { name: "Sam Lee" })).toHaveTextContent("Waiting on you");
+  it("says a reply is waited for as People says it", () => {
+    const { container } = drawOne(page("people/sam-lee.md", { waiting_on_user: true }));
+    expect(card(container)).toHaveTextContent("Waiting for your reply");
   });
 
-  it("counts what is owed in the app's own word", () => {
-    draw(
-      <PersonTile
-        entry={page("people/sam-lee.md", { user_owes: 3 })}
-        now={NOW}
-        zone={undefined}
-        onOpen={() => {}}
-      />,
+  it("asks Atlas for a draft from the card's key", async () => {
+    const asked: string[] = [];
+    const engine = {
+      state: "open",
+      command: async (_name: string, { text }: { text: string }) => void asked.push(text),
+      request: async () => undefined,
+    };
+    const user = userEvent.setup();
+    const { container } = drawOne(
+      page("people/dana-ortiz.md", { waiting_on_user: true }),
+      undefined,
+      engine,
     );
-    expect(screen.getByRole("button", { name: "Sam Lee" })).toHaveTextContent("You owe 3 things");
-  });
-  it("shows the last touch at its foot at rest when nothing waits (the end review)", () => {
-    const entry = page("people/sarah-chen.md", {
-      title: "VP Eng",
-      company_name: "Wingtip",
-      open_deal: openDeal(9_500),
-    });
-    const { container } = draw(
-      <PersonTile entry={entry} now={NOW} zone={undefined} onOpen={() => {}} />,
-    );
-    const tile = screen.getByRole("button", { name: "Sarah Chen" });
-    expect(tile).toHaveTextContent(`VP Eng · Wingtip${touchWords(entry, NOW, undefined)}`);
-    fireEvent.focus(tile);
-    expect(container.querySelector("[data-tile-caption]")).toHaveTextContent("");
-  });
-
-  it("keeps waiting words at its foot, and the last touch on the raised caption, when both fit", () => {
-    const entry = page("people/dana-ortiz.md", { waiting_on_user: true });
-    const { container } = draw(
-      <PersonTile entry={entry} now={NOW} zone={undefined} onOpen={() => {}} />,
-    );
-    const tile = screen.getByRole("button", { name: "Dana Ortiz" });
-    expect(tile).toHaveTextContent("Waiting on you");
-    expect(tile).not.toHaveTextContent(touchWords(entry, NOW, undefined));
-    document.documentElement.dataset.keyboard = "";
-    fireEvent.focus(tile);
-    expect(container.querySelector("[data-tile-caption]")).toHaveTextContent(
-      touchWords(entry, NOW, undefined),
-    );
-    delete document.documentElement.dataset.keyboard;
-  });
-
-  it("says the last touch once when there is no role and nothing waits", () => {
-    const entry = page("companies/globex.md", { tab: "vendors", title: null, company_name: null });
-    draw(<PersonTile entry={entry} now={NOW} zone={undefined} onOpen={() => {}} />);
-    const touch = touchWords(entry, NOW, undefined);
-    expect(screen.getAllByText(touch)).toHaveLength(1);
-  });
-
-  it("says the last touch on the user's own calendar, not this computer's", () => {
-    // Nov 13 3 pm UTC on this computer's clock is Nov 14 in Auckland: Nov 12 is two days back
-    // there.
-    const entry = page("companies/globex.md", {
-      tab: "vendors",
-      title: null,
-      company_name: null,
-      last_touch: "2026-11-12",
-    });
-    const { container } = draw(
-      <PersonTile entry={entry} now={NOW} zone="Pacific/Auckland" onOpen={() => {}} />,
-    );
-    expect(container).toHaveTextContent("Last in touch Nov 12");
-    expect(container).not.toHaveTextContent("Yesterday");
+    await user.hover(card(container));
+    fireEvent.click(await screen.findByRole("button", { name: /Draft a reply/ }));
+    expect(asked).toEqual(["Draft a reply (Dana Ortiz, People page people/dana-ortiz.md)"]);
   });
 });

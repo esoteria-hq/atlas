@@ -1,0 +1,68 @@
+/* Home's key between light and dark (ThemeKey.tsx). */
+.theme-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.theme-key > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--color-ink-2);
+  transition:
+    color 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+.theme-key > button::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.theme-key > button > svg {
+  transition: rotate 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) {
+  .theme-key > button:hover {
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+  .theme-key > button:hover > svg {
+    rotate: -18deg;
+  }
+}
+:root[data-keyboard] .theme-key > button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+/* What it goes to, said beside it as the hand comes. */
+.theme-key > span {
+  position: absolute;
+  right: 40px;
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 4px 0;
+  pointer-events: none;
+  transition:
+    opacity 0.16s ease-out,
+    translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.theme-key:is(:hover, :focus-within) > span {
+  opacity: 1;
+  translate: none;
+}
+/* A line that says something is wrong has the room beside it. */
+[data-top-bar]:has([data-bar-line]) .theme-key > span {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-key *,
+  .theme-key > button > svg {
+    transition: none;
+  }
+}

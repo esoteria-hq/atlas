@@ -1,18 +1,17 @@
 // Pieces Home's sections share: a section with its label (and how many it holds), its quiet links
-// at its end (and a printed say hint), and a row that is one thing (a mark, its words, its time) and
-// opens it; a row for something Atlas did wears the done mark.
-import { type ComponentProps, type ReactNode, use, useId, useRef } from "react";
+// at its end (and a printed say hint), and a row that is one thing (a mark, its words, its time)
+// and opens it; a row for something Atlas did wears the done mark.
+import { type ComponentProps, type ReactNode, type RefObject, use, useId, useRef } from "react";
 import type { SeenCard } from "../../../contract/generated";
 import { NOTHING_SEEN, useCardSeen } from "../../api/card-seen";
-import { WithoutLight, WORK_LIT } from "../../components/lit-card";
 import { ListItem, listKey } from "../../components/long-list";
-import { OpenLayer } from "../../components/open-layer";
-import { shouldCollapseOnClick } from "../../components/card-frame";
 import { FoldRow, INSET_LINE, ROW_BUTTON, ROW_ITEM, ROW_TIME } from "../../components/fold-row";
 import { Icon, type IconName } from "../../components/icon";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
+import type { Light } from "../../lib/lights";
 import { cn } from "../../lib/utils";
+import { HomeLeaf, InRow, LeafAdds, LeafGroup, type LeafTime } from "./home-leaf";
 
 export { FoldRow, ROW_TIME };
 
@@ -41,34 +40,57 @@ export function HomeSection({
   children: ReactNode;
 }) {
   const id = useId();
+  const name = (
+    <SectionLabel
+      id={id}
+      {...(count !== undefined ? { count } : {})}
+      {...(tone !== undefined ? { tone } : {})}
+    >
+      {label}
+    </SectionLabel>
+  );
+  const goes = more && (
+    <button type="button" onClick={more.go} className={LINK}>
+      {more.label}
+      <Icon name="right" size="xs" />
+    </button>
+  );
+  if (use(InRow))
+    return (
+      <LeafGroup
+        id={id}
+        name={name}
+        said={label}
+        anchor={anchor}
+        foot={
+          (hint || goes) && (
+            <>
+              {hint}
+              {goes}
+            </>
+          )
+        }
+      >
+        {children}
+      </LeafGroup>
+    );
   return (
     <section
       aria-labelledby={id}
       data-ui-anchor={anchor}
       className="@container flex flex-col gap-3"
     >
-      <div className="flex items-baseline gap-3">
-        <SectionLabel
-          id={id}
-          {...(count !== undefined ? { count } : {})}
-          {...(tone !== undefined ? { tone } : {})}
-        >
-          {label}
-        </SectionLabel>
+      <div className="flex items-center gap-3">
+        {name}
         {(links.length > 0 || more || hint) && (
-          <span className="ml-auto flex items-baseline gap-4">
+          <span className="ml-auto flex items-center gap-4">
             {hint}
             {links.map((link) => (
               <button key={link.label} type="button" onClick={link.go} className={LINK}>
                 {link.label}
               </button>
             ))}
-            {more && (
-              <button type="button" onClick={more.go} className={LINK}>
-                {more.label}
-                <Icon name="right" size="xs" />
-              </button>
-            )}
+            {goes}
           </span>
         )}
       </div>
@@ -80,18 +102,12 @@ export function HomeSection({
 const LINK = "inline-flex items-center gap-1 text-meta text-ink-3 transition-colors hover:text-ink";
 
 export function HomeRows({ children }: { children: ReactNode }) {
-  return <ul className="m-0 flex list-none flex-col p-0">{children}</ul>;
+  const inRow = use(InRow);
+  return <ul className={inRow ? "home-leaves" : "m-0 flex list-none flex-col p-0"}>{children}</ul>;
 }
 
 export const newName = (title: string, unseen: boolean): string =>
   unseen ? `${title}, new` : title;
-
-const OPEN_ITEM = cn(
-  "relative my-5 rounded-[14px] [&+li>button>div]:border-transparent",
-  "[&>button]:relative [&>button]:z-[1] [&>button]:bg-transparent! [&>button]:shadow-none! [&>button>div]:border-transparent",
-);
-const OPEN_SURFACE =
-  "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px] border border-hair-2";
 
 export function HomeMore({
   words,
@@ -105,31 +121,10 @@ export function HomeMore({
   return <FoldRow words={words} figure={figure ?? null} onOpen={onOpen} />;
 }
 
-export function HomeRow({
-  icon,
-  done = false,
-  lead,
-  title,
-  line,
-  end,
-  onOpen,
-  label,
-  description,
-  expanded,
-  unread = false,
-  data,
-  body,
-  lit = false,
-  card,
-  onClose,
-  after,
-  afterRoom = "pr-[90px]",
-  hoverActions,
-  className,
-  item,
-  listKey: key,
-  seen = NOTHING_SEEN,
-}: {
+/** A row's own icon stands bare on the column's left edge, under the section's title. */
+const ROW_ICON = "grid h-8 w-[18px] flex-none place-items-center";
+
+interface RowProps {
   icon?: IconName;
   done?: boolean | "out";
   lead?: ReactNode;
@@ -142,10 +137,6 @@ export function HomeRow({
   expanded?: boolean;
   unread?: boolean;
   data?: Record<`data-${string}`, string>;
-  body?: ReactNode;
-  lit?: boolean;
-  card?: string;
-  onClose?: () => void;
   after?: ReactNode;
   afterRoom?: string;
   hoverActions?: ReactNode;
@@ -153,16 +144,92 @@ export function HomeRow({
   item?: Omit<ComponentProps<"li">, "className" | "children">;
   listKey?: string;
   seen?: readonly SeenCard[];
-}) {
-  const described = useId();
+}
+
+/** What a row has only as a leaf in Home's own row. */
+interface LeafProps {
+  /** The fact shown under the hand; without one, the row's line. */
+  fact?: ReactNode;
+  /** Its hour, at the leaf's foot. */
+  when?: ReactNode;
+  time?: LeafTime;
+  light?: Light;
+  /** The card it opens to, over the row. */
+  body?: ReactNode;
+  lit?: boolean;
+  card?: string;
+  onClose?: () => void;
+}
+
+/** One thing and a way to it: a leaf in Home's row, a line in any other list. */
+export function HomeRow(props: RowProps & LeafProps) {
   const row = useRef<HTMLButtonElement>(null);
-  const editingAtPress = useRef(false);
-  useCardSeen(row, seen);
+  useCardSeen(row, props.seen ?? NOTHING_SEEN);
+  return use(InRow) ? <RowLeaf {...props} row={row} /> : <RowLine {...props} row={row} />;
+}
+
+type Drawn = { row: RefObject<HTMLButtonElement | null> };
+
+function RowLeaf({
+  line,
+  fact,
+  description,
+  listKey: itemKey,
+  hoverActions,
+  onClose,
+  data,
+  row,
+  ...rest
+}: RowProps & LeafProps & Drawn) {
+  const added = use(LeafAdds);
+  const adds = (itemKey && added?.(itemKey)) || null;
+  return (
+    <HomeLeaf
+      {...rest}
+      lead={rest.icon ? adds?.lead : rest.lead}
+      fact={fact ?? line ?? adds?.fact}
+      said={description || (typeof line === "string" ? line : undefined)}
+      waits={data?.["data-need-row"] !== undefined}
+      data={data}
+      keys={hoverActions ?? adds?.keys}
+      itemKey={itemKey}
+      button={row}
+      onClose={
+        onClose &&
+        (() => {
+          onClose();
+          row.current?.focus({ preventScroll: true });
+        })
+      }
+    />
+  );
+}
+
+function RowLine({
+  icon,
+  done = false,
+  lead,
+  title,
+  line,
+  end,
+  onOpen,
+  label,
+  description,
+  expanded,
+  unread = false,
+  data,
+  after,
+  afterRoom = "pr-[90px]",
+  hoverActions,
+  className,
+  item,
+  listKey: key,
+  row,
+}: RowProps & Drawn) {
+  const described = useId();
   const said = description || (typeof line === "string" ? line : undefined);
-  const open = body !== undefined && body !== null && body !== false;
-  const plain = use(WithoutLight);
-  // No icon and nothing in its place: no mark column, the title on the column's left edge and the
-  // row's tint hanging 12 px outside it (rows of one kind carry no repeated mark).
+  // A bare icon, or the title where rows of one kind carry none, stands on the column's left edge,
+  // and the row's tint hangs 12 px outside it.
   const marked = !!icon || lead !== undefined;
   return (
     <ListItem
@@ -170,16 +237,11 @@ export function HomeRow({
       {...(key ? listKey(key) : {})}
       className={cn(
         ROW_ITEM,
-        !marked && "-mx-3",
+        lead === undefined && "-mx-3",
         (after !== undefined || hoverActions !== undefined) && "group/row relative",
         className,
         unread && "[&+li>button>div]:border-transparent",
-        open && OPEN_ITEM,
-        open && lit && !plain && "dotlight",
       )}
-      {...(open && lit && plain && WORK_LIT)}
-      data-card={open ? card : undefined}
-      aria-current={open && lit ? "true" : undefined}
     >
       <button
         data-raw="row"
@@ -191,35 +253,28 @@ export function HomeRow({
         aria-describedby={said ? described : undefined}
         aria-expanded={expanded}
         onClick={onOpen}
-        className={cn(
-          ROW_BUTTON,
-          open && "px-4 pt-1",
-          unread && "unread-rest [&>div]:border-transparent",
-        )}
+        className={cn(ROW_BUTTON, unread && "unread-rest [&>div]:border-transparent")}
       >
         {lead ??
           (!marked ? null : done ? (
             <span
               role="img"
               aria-label="Done"
-              className={cn(
-                "grid size-6 flex-none place-items-center rounded-full",
-                done === "out"
-                  ? "bg-ink text-paper-2"
-                  : "bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-              )}
+              className={cn(ROW_ICON, done === "out" ? "text-ink" : "text-ink-3")}
             >
-              {icon && <Icon name={icon} size="s" />}
+              {icon && <Icon name={icon} />}
             </span>
           ) : (
-            <span className="grid size-6 flex-none place-items-center text-ink-2">
-              {icon && <Icon name={icon} size="s" />}
-            </span>
+            icon && (
+              <span aria-hidden="true" className={cn(ROW_ICON, "text-ink-2")}>
+                <Icon name={icon} />
+              </span>
+            )
           ))}
         <div
           className={cn(
             INSET_LINE,
-            "min-h-11",
+            "min-h-12",
             line ? "py-2" : "py-2.5",
             after !== undefined && afterRoom,
           )}
@@ -248,41 +303,10 @@ export function HomeRow({
       {after !== undefined && (
         <span className="absolute inset-y-0 right-3 z-[2] flex items-center gap-2">{after}</span>
       )}
-      {hoverActions !== undefined && !open && (
-        <span className="pointer-events-none absolute inset-y-0 right-2 z-[2] flex items-center gap-1 rounded-full bg-paper pl-3 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100">
+      {hoverActions !== undefined && (
+        <span className="pointer-events-none absolute inset-y-0 right-2 z-[2] flex items-center gap-1 rounded-[6px] bg-paper pl-3 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100">
           {hoverActions}
         </span>
-      )}
-      {open && (
-        <>
-          <span aria-hidden="true" data-open-surface="" className={OPEN_SURFACE} />
-          {onClose ? (
-            <OpenLayer
-              onClose={() => {
-                onClose();
-                row.current?.focus();
-              }}
-            >
-              <div
-                className="relative z-[1] cursor-pointer"
-                onPointerDownCapture={(event) => {
-                  editingAtPress.current = !!event.currentTarget.querySelector(
-                    "input, textarea, select, [contenteditable='true']",
-                  );
-                }}
-                onClick={(event) => {
-                  const wasEditing = editingAtPress.current;
-                  editingAtPress.current = false;
-                  if (!wasEditing && shouldCollapseOnClick(event, event.currentTarget)) onClose();
-                }}
-              >
-                {body}
-              </div>
-            </OpenLayer>
-          ) : (
-            <div className="relative z-[1]">{body}</div>
-          )}
-        </>
       )}
     </ListItem>
   );

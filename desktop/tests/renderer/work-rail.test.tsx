@@ -1,6 +1,6 @@
-// The rail's pages: the day and the records, groups a screen reader hears, with the Work row
-// between them and the work areas it shows or hides under it (its own tests are
-// rail-menus.test.tsx); its fold and its pinned head and foot.
+// The rail's pages: the user's day, their business and Atlas itself, three groups a screen reader
+// hears by name (the Work row's own tests are rail-menus.test.tsx); its fold and its pinned head
+// and foot.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
@@ -9,24 +9,35 @@ import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
-it("reads the day and the records as groups, with the Work row between them", async () => {
+it("reads the pages as the user's day, their business and Atlas, in that order", async () => {
   await openMainWindow({ engine: new FakeEngine() });
-  const groups = ["Today", "Records"].map((name) =>
-    within(rail()).getByRole("group", { name }).querySelectorAll("button"),
-  );
-  expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
-    ["Home", "Needs you"],
-    ["People", "Plugins"],
+  const pages = rail().querySelector<HTMLElement>("[data-rail-pages]");
+  if (!pages) throw new Error("no rail pages");
+  const groups = within(pages).getAllByRole("group");
+  expect(
+    groups.map((group) => [
+      group.getAttribute("aria-label"),
+      [...group.querySelectorAll("button")].map(
+        (b) => b.textContent || b.getAttribute("aria-label"),
+      ),
+    ]),
+  ).toEqual([
+    ["Your day", ["Home", "Needs you", "Calendar"]],
+    ["Your business", ["Work", "Work areas", "People", "Library"]],
+    ["Atlas", ["Routines", "Plugins"]],
   ]);
-  const work = within(rail()).getByRole("button", { name: "Work" });
-  expect(within(rail()).getByRole("group", { name: "Today" }).compareDocumentPosition(work)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
-  expect(work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Records" }))).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
+  expect(pages.querySelectorAll("button")).toHaveLength(9);
   const words = rail().textContent ?? "";
   for (const absent of ["Documents", "All chats", "Activity"]) expect(words).not.toContain(absent);
+});
+
+it("lights the Calendar's, Library's and Routines' own rows on their pages", async () => {
+  const { user } = await openMainWindow({ engine: new FakeEngine() });
+  for (const name of ["Calendar", "Library", "Routines"]) {
+    await user.click(within(rail()).getByRole("button", { name }));
+    const lit = rail().querySelectorAll('[data-rail-pages] [aria-current="page"]');
+    expect([...lit].map((row) => row.getAttribute("aria-label"))).toEqual([name]);
+  }
 });
 
 it("scrolls the open rail and chat list cleanly without a cloudy fade mask", async () => {
@@ -147,9 +158,12 @@ describe("the fold (10.21 G1 to G6)", () => {
     expect(["Home", "People", "Work", "Search or ask"].map(sizes)).toEqual(open);
     const chats = within(rail()).getByRole("button", { name: /^Chats/ });
     expect(chats).toHaveClass("h-[31px]", "[@media(max-height:760px)]:h-[29px]");
-    for (const name of ["Today", "Records"])
+    for (const name of ["Your day", "Your business", "Atlas"])
       expect(within(rail()).getByRole("group", { name })).toHaveClass(SHORT_OPEN_ROWS);
-    expect(rail().querySelector("[data-rail-pages]")).toHaveClass(SHORT_OPEN_ROWS);
+    expect(rail().querySelector("[data-rail-pages]")).toHaveClass(
+      "gap-2",
+      "[@media(max-height:760px)]:gap-1.5",
+    );
     expect(rail().querySelector("[data-rail-foot]")).toHaveClass(SHORT_OPEN_ROWS);
   });
 

@@ -11,6 +11,7 @@ import {
   continueMarkdownLine,
 } from "../../src/renderer/app/session/composer-craft";
 import { PaneDivider } from "../../src/renderer/app/side-pane/PaneDivider";
+import { Modal } from "../../src/renderer/components/modal";
 import { Confirm } from "../../src/renderer/app/settings/settings-parts";
 import { PromptField } from "../../src/renderer/components/ui/prompt-field";
 import { $sendWithModEnter, setSendWithModEnter } from "../../src/renderer/store/composer-prefs";
@@ -208,6 +209,23 @@ describe("Cancel-first focus and pop-out chat windows", () => {
     );
     const keep = await screen.findByRole("button", { name: "Keep everything" });
     await waitFor(() => expect(document.activeElement).toBe(keep));
+  });
+
+  it("starts a window in its first empty field, or in the window, never on Close", async () => {
+    const { unmount } = render(
+      <Modal title="New meeting" onClose={() => {}}>
+        <input aria-label="Where" defaultValue="Acme" />
+        <input aria-label="Name" />
+      </Modal>,
+    );
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus());
+    unmount();
+    render(
+      <Modal title="About Priya" onClose={() => {}}>
+        <p>Research</p>
+      </Modal>,
+    );
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "About Priya" })).toHaveFocus());
   });
 
   it("opens a chat in a new desktop window from SessionMenu and reads pop-out URL params", async () => {

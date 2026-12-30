@@ -1,176 +1,35 @@
-/* global matchMedia, performance, devicePixelRatio, requestAnimationFrame, cancelAnimationFrame */
-/* global setTimeout, clearTimeout */
+/* global matchMedia, document, performance, devicePixelRatio, requestAnimationFrame,
+   cancelAnimationFrame, setTimeout, clearTimeout */
 /* The Atlas orb (brand v6.6): one dot engine for the logo mark, the app orb and the website. */
+import {
+  NB,
+  ORB,
+  TAU,
+  clamp,
+  ease,
+  ease2,
+  ease3,
+  fib,
+  findU,
+  frac,
+  gatherPt,
+  hex,
+  hsh,
+  mix,
+  norm,
+  rgba,
+  rotX,
+  rotY,
+  shade,
+  view,
+} from "./orb-dots.js";
+import { ORB_PALETTES, sheenAt, specAt } from "./orb-colours.js";
 import { figureTargets } from "./orb-figure.js";
-
-const TAU = Math.PI * 2,
-  GOLD = Math.PI * (3 - Math.sqrt(5)),
-  NB = 5;
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const ease = (t) => 1 - Math.pow(1 - t, 3);
-const ease2 = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const ease3 = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const frac = (x) => x - Math.floor(x);
-const hex = (h) => [
-  parseInt(h.slice(1, 3), 16),
-  parseInt(h.slice(3, 5), 16),
-  parseInt(h.slice(5, 7), 16),
-];
-const mix = (a, b, t) => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-const hsh = (i, k = 1) => {
-  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-const rotY = (p, a) => {
-  const s = Math.sin(a),
-    c = Math.cos(a);
-  return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
-};
-const rotX = (p, a) => {
-  const s = Math.sin(a),
-    c = Math.cos(a);
-  return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
-};
-const norm = (p) => {
-  const l = Math.hypot(p[0], p[1], p[2]) || 1;
-  return [p[0] / l, p[1] / l, p[2] / l];
-};
-function fib(n) {
-  const p = [];
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (2 * (i + 0.5)) / n,
-      r = Math.sqrt(1 - y * y),
-      a = i * GOLD;
-    p.push([r * Math.cos(a), y, r * Math.sin(a)]);
-  }
-  return p;
-}
 
 /** How long settle() eases the light to rest, and how long a new state blends in. */
 export const SETTLE_MS = 300;
 export const BLEND_MS = 700;
 
-export const ORB = {
-  tilt: 0.36,
-  restYaw: 0.6,
-  light: norm([-0.55, 0.5, 0.67]), // upper left, toward the viewer
-  find: [0.46, -0.1], // view space, y up: on the terminator, right of centre
-  reach: 0.75,
-  pull: 0.55, // gather: angular reach (rad) and pull strength
-  count: { full: 620, small: 110 },
-  base: { full: 0.012 * 2.9, small: 0.034 * 2.9 },
-};
-const FIND3 = [ORB.find[0], ORB.find[1], Math.sqrt(1 - ORB.find[0] ** 2 - ORB.find[1] ** 2)];
-/** 0..1 across the find, for the spectrum ramp (plum > grow ice > save ember). */
-export function findU(x, y, fr = 0.4) {
-  return clamp(0.5 + ((x - ORB.find[0]) / (2 * fr)) * 1.6 - ((y - ORB.find[1]) / (2 * fr)) * 0.6);
-}
-function view(p, yaw, tilt = ORB.tilt) {
-  const s1 = Math.sin(yaw),
-    c1 = Math.cos(yaw),
-    sT = Math.sin(tilt),
-    cT = Math.cos(tilt);
-  const x1 = p[0] * c1 + p[2] * s1,
-    z1 = -p[0] * s1 + p[2] * c1;
-  return [x1, p[1] * cT - z1 * sT, p[1] * sT + z1 * cT];
-}
-const shade = (v) => v[0] * ORB.light[0] + v[1] * ORB.light[1] + v[2] * ORB.light[2];
-function gatherPt(v, g) {
-  const d = Math.acos(clamp(v[0] * FIND3[0] + v[1] * FIND3[1] + v[2] * FIND3[2], -1, 1));
-  if (g <= 0 || d >= ORB.reach) return [v, 0, d];
-  const k = ORB.pull * g * (1 - d / ORB.reach);
-  return [
-    norm([
-      v[0] * (1 - k) + FIND3[0] * k,
-      v[1] * (1 - k) + FIND3[1] * k,
-      v[2] * (1 - k) + FIND3[2] * k,
-    ]),
-    g,
-    d,
-  ];
-}
-/**
- * The dots of one frame, in the unit disk (y up), radius in units of the sphere radius.
- * orbDots({level:'full'|'small', yaw, gather}) with gather=1 and yaw=0.6 is the logo mark.
- * Each dot: {x, y, z, r, role:'ink'|'find', u, w}  (u = spectrum position, w = find weight).
- */
-export function orbDots({ level = "full", yaw = ORB.restYaw, gather = 1, n } = {}) {
-  const N = n || ORB.count[level],
-    base = ORB.base[level] * Math.sqrt(ORB.count[level] / N),
-    out = [];
-  for (const p of fib(N)) {
-    const v0 = view(p, yaw);
-    if (v0[2] < -0.15) continue;
-    const [v, w, d] = gatherPt(v0, gather),
-      dep = (v0[2] + 1) / 2;
-    if (w > 0) {
-      out.push({
-        x: v[0],
-        y: v[1],
-        z: v[2],
-        r: base * (0.8 + 0.6 * (1 - d / ORB.reach)),
-        role: "find",
-        u: findU(v[0], v[1], 0.4),
-        w,
-      });
-      continue;
-    }
-    const sh = clamp(shade(v0) * 1.1);
-    if (sh < 0.02) continue;
-    out.push({
-      x: v0[0],
-      y: v0[1],
-      z: v0[2],
-      r: base * (0.45 + 0.55 * dep) * (0.6 + 0.4 * sh),
-      role: "ink",
-      u: 0,
-      w: 0,
-    });
-  }
-  return out;
-}
-
-export const ORB_PALETTES = {
-  paper: {
-    g: "#F3F2F4",
-    i: "#121117",
-    hi: "#121117",
-    plum: "#5B2A63",
-    grow: "#68C4FF",
-    save: "#FF8A3D",
-    rec: "#E23D28",
-  },
-  ink: {
-    g: "#09090D",
-    i: "#EDEBF0",
-    hi: "#FFFFFF",
-    plum: "#A970B6",
-    grow: "#68C4FF",
-    save: "#FF8A3D",
-    rec: "#FF5A44",
-  },
-  white: {
-    g: "#121117",
-    i: "#FFFFFF",
-    hi: "#FFFFFF",
-    plum: "#C99AD4",
-    grow: "#68C4FF",
-    save: "#FF8A3D",
-    rec: "#FF5A44",
-  },
-};
-ORB_PALETTES.void = ORB_PALETTES.ink;
-function specAt(P, u) {
-  const c = [hex(P.plum), hex(P.grow), hex(P.save)],
-    q = clamp(u) * 2,
-    j = Math.min(1, Math.floor(q));
-  return mix(c[j], c[j + 1], q - j);
-}
 const YAW = {
   idle: 0.16,
   listening: 0.3,
@@ -201,6 +60,8 @@ const YAW_SMALL = {
   undo: 0.3,
   done: 0.05,
 };
+/** Atlas as a bead of dark glass, the same in the app and in the capsule. */
+export const BEAD = Object.freeze({ ground: "void", level: "small", sheen: 0.85 });
 export const ATLAS_ORB_STATES = Object.keys(YAW);
 
 let reducedMotion = null;
@@ -213,37 +74,42 @@ const reduced = () => {
 const orbs = new Set();
 const ticking = new Set();
 let tick = 0;
-let rest = 0;
-/** While every orb only drifts (about 4 px a second at 30 px), this long passes before the next
- * frame is asked for: about 20 drawings a second, on a display of any speed. */
-const DRIFT_MS = 45;
+let nap = 0;
+/** An orb at rest turns slowly, so it is drawn a few times a second and the page sleeps between;
+ * one that is turned, lit, heard or changing is drawn as smoothly as the hand moves. */
+const CALM_MS = 1000 / 20,
+  QUICK_MS = 1000 / 60;
 function loop(now) {
   tick = 0;
-  let drifting = true;
+  let wait = Infinity;
   for (const o of Array.from(ticking)) {
-    o.frame(now);
-    drifting &&= o.drifting();
+    const gap = o.gap();
+    if (now - o.drawn >= gap - 3) {
+      o.drawn = now;
+      o.frame(now);
+    }
+    wait = Math.min(wait, gap - (now - o.drawn));
   }
-  if (!ticking.size) return;
-  if (drifting) rest = setTimeout(nextFrame, DRIFT_MS);
-  else nextFrame();
+  if (ticking.size) next(wait);
 }
-function nextFrame() {
-  clearTimeout(rest);
-  rest = 0;
-  if (!tick) tick = requestAnimationFrame(loop);
+function next(wait) {
+  clearTimeout(nap);
+  nap = 0;
+  if (tick) return;
+  if (wait > 24) nap = setTimeout(() => ((nap = 0), next(0)), wait - 9);
+  else tick = requestAnimationFrame(loop);
 }
 function startTicking(o) {
   ticking.add(o);
-  nextFrame();
+  next(0);
 }
 function stopTicking(o) {
   ticking.delete(o);
   if (ticking.size) return;
-  cancelAnimationFrame(tick);
-  clearTimeout(rest);
+  clearTimeout(nap);
+  nap = 0;
+  if (tick) cancelAnimationFrame(tick);
   tick = 0;
-  rest = 0;
 }
 let watching = false;
 function watchScreen() {
@@ -289,6 +155,14 @@ export function createAtlasOrb(canvas, opts = {}) {
     last = 0,
     hideAt = null,
     born = performance.now() - (opts.intro ? 0 : 1e6);
+  // What the hand does to it: a turn still to run out, a tip that rights itself, and where the
+  // light comes from.
+  let spin = 0,
+    tip = 0,
+    tipBy = 0,
+    lamp = ORB.light,
+    lampGoal = ORB.light,
+    heard = 0;
   let fig = null,
     figS = 0,
     figGoal = 0,
@@ -298,7 +172,7 @@ export function createAtlasOrb(canvas, opts = {}) {
 
   function build() {
     small = opts.level ? opts.level === "small" : size < 64;
-    const n = small ? ORB.count.small : ORB.count.full;
+    const n = opts.count || (small ? ORB.count.small : ORB.count.full);
     pts = fib(n);
     meta = pts.map((p) => ({
       yb: Math.min(NB - 1, Math.floor(((p[1] + 1) / 2) * NB)),
@@ -533,7 +407,35 @@ export function createAtlasOrb(canvas, opts = {}) {
     return S === "alerting" ? ease(clamp(sst / 0.9)) : 0;
   }
 
+  /** The small orb's dots hardly meet, so they need no order: those of one tone go down in one
+   * stroke, a dozen or two in place of a hundred. */
+  function dotted(out) {
+    const tones = new Map();
+    for (const p of out) {
+      if (p.a < 0.02 || p.r < 0.25) continue;
+      const tone =
+        ((p.col[0] >> 3) << 15) |
+        ((p.col[1] >> 3) << 10) |
+        ((p.col[2] >> 3) << 5) |
+        Math.min(31, Math.round(p.a * 31));
+      const like = tones.get(tone);
+      if (like) like.push(p);
+      else tones.set(tone, [p]);
+    }
+    for (const like of tones.values()) {
+      ctx.fillStyle = rgba(like[0].col, Math.min(1, like[0].a));
+      ctx.beginPath();
+      for (const p of like) {
+        ctx.moveTo(p.px + p.r, p.py);
+        ctx.arc(p.px, p.py, p.r, 0, TAU);
+      }
+      ctx.fill();
+    }
+  }
+
+  let drawnWith = null;
   function draw(dt) {
+    drawnWith?.(t);
     const W = canvas.width,
       H = canvas.height;
     if (W < 4) return;
@@ -548,6 +450,15 @@ export function createAtlasOrb(canvas, opts = {}) {
     } else if (!reduced()) {
       const k = settling ? 1 - ease(clamp((performance.now() - settling.from) / settling.ms)) : 1;
       yaw += ((small ? YAW_SMALL : YAW)[state] ?? 0.16) * dt * k;
+      const run = 1 - Math.exp(-dt * 9);
+      yaw += spin * run;
+      spin -= spin * run;
+      tip += tipBy * run;
+      tipBy -= tipBy * run;
+      tip *= Math.exp(-dt * 2.6);
+      if (lamp !== lampGoal) lamp = norm(mix(lamp, lampGoal, 1 - Math.exp(-dt * 7)));
+      heard +=
+        ((state === "listening" && voice ? clamp(voice.level) : 0) - heard) * Math.min(1, dt * 14);
       t += dt * k;
       st += dt;
       pst += dt;
@@ -562,7 +473,7 @@ export function createAtlasOrb(canvas, opts = {}) {
     const ap = reduced() ? 1 : ease(clamp((now - born) / 1200)),
       gone = hideAt ? ease(clamp((now - hideAt) / 700)) : 0,
       ring = state === "undo";
-    const R = Math.min(W, H) * (ring ? 0.3 : small ? 0.4 : opts.radius || 0.36),
+    const R = Math.min(W, H) * (ring ? 0.3 : small ? 0.4 : opts.radius || 0.36) * (1 + 0.2 * heard),
       cx = W / 2,
       cy = H / 2;
     const lvl = small ? "small" : "full",
@@ -598,12 +509,13 @@ export function createAtlasOrb(canvas, opts = {}) {
         sz = q[4] + (sz - q[4]) * f;
       }
       const rad = Math.hypot(p[0], p[1], p[2]) || 1,
-        v0 = view([p[0] / rad, p[1] / rad, p[2] / rad], yaw),
+        v0 = view([p[0] / rad, p[1] / rad, p[2] / rad], yaw, ORB.tilt + tip),
         sd = seed[i];
       if (v0[2] < -0.15 && !rP) continue;
+      const shine = opts.sheen && mono ? sheenAt(P, v0, lamp, t) : null;
       const [vg, fw, d] = gatherPt(v0, g),
         dep = (v0[2] + 1) / 2,
-        sh = clamp(shade(v0) * 1.1);
+        sh = clamp(shade(v0, lamp) * 1.1);
       let x = (fw > 0 ? vg[0] : v0[0]) * rad,
         y = (fw > 0 ? vg[1] : v0[1]) * rad,
         z = fw > 0 ? vg[2] : v0[2];
@@ -619,7 +531,11 @@ export function createAtlasOrb(canvas, opts = {}) {
         if (sh < 0.02 && !small) continue;
         r = baseU * (0.45 + 0.55 * dep) * (0.6 + 0.4 * sh);
         if (small) r = Math.max(r, baseU * 0.4);
-        col = !mono && colKey ? mix(ink, hex(P[colKey]), w) : ink;
+        col = shine
+          ? mix(ink, shine[0], shine[1] * opts.sheen)
+          : !mono && colKey
+            ? mix(ink, hex(P[colKey]), w)
+            : ink;
         a = small ? clamp(v) : clamp(0.35 + 0.65 * v);
       }
       r *= sz;
@@ -664,8 +580,9 @@ export function createAtlasOrb(canvas, opts = {}) {
       for (const p of out) if (p.back && !used.has(p)) p.a = 0;
     }
     for (const p of out) if (p.back) p.a *= rP;
-    out.sort((a, b) => a.z - b.z);
-    for (const p of out) {
+    if (small && !fig) dotted(out);
+    else out.sort((a, b) => a.z - b.z);
+    for (const p of small && !fig ? [] : out) {
       if (p.a < 0.02 || p.r < 0.25) continue;
       ctx.fillStyle = rgba(p.col, Math.min(1, p.a));
       ctx.beginPath();
@@ -699,36 +616,30 @@ export function createAtlasOrb(canvas, opts = {}) {
     }
   }
 
-  let drifting = false;
-  /** Whether only the slow turn is left: no blend, gather, settling, arrival or figure. */
-  const onlyDrifts = () =>
-    small &&
-    (state === "idle" || gatherFor(state, st) === 1) &&
-    fade >= 1 &&
-    !settling &&
-    !fig &&
-    !hideAt &&
-    performance.now() - born >= 1200;
-  /** Back to every frame, from where the drift has got to by now. */
-  function wake() {
-    if (!drifting) return;
-    self.frame(performance.now());
-    drifting = false;
-    nextFrame();
-  }
   const self = {
+    drawn: 0,
+    gap() {
+      const moved =
+        fade < 1 ||
+        settling ||
+        hideAt ||
+        fig ||
+        (state !== "idle" && gatherFor(state, st) < 1) ||
+        Math.abs(spin) + Math.abs(tipBy) > 0.03 ||
+        Math.abs(lamp[0] - lampGoal[0]) + Math.abs(lamp[1] - lampGoal[1]) > 0.02 ||
+        performance.now() - born < 1200;
+      return moved ? QUICK_MS : CALM_MS;
+    },
     frame(now) {
       if (!running) return;
-      const dt = clamp((now - last) / 1000, 0, drifting ? 0.1 : 0.05);
+      const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
       draw(dt);
-      drifting = onlyDrifts();
       if (settling && performance.now() - settling.from >= settling.ms && fade >= 1) {
         settling = null;
         stop();
       }
     },
-    drifting: () => drifting,
     motionChanged() {
       if (reduced()) {
         stop();
@@ -749,7 +660,6 @@ export function createAtlasOrb(canvas, opts = {}) {
   }
   function stop() {
     running = false;
-    drifting = false;
     stopTicking(self);
   }
   function resume() {
@@ -770,8 +680,10 @@ export function createAtlasOrb(canvas, opts = {}) {
   function settle(ms = SETTLE_MS) {
     wanted = false;
     if (!running) return;
-    wake();
-    if (!settling) settling = { from: performance.now(), ms };
+    if (settling) return;
+    settling = { from: performance.now(), ms };
+    self.frame(settling.from);
+    next(0);
   }
   orbs.add(self);
   watchScreen();
@@ -780,16 +692,20 @@ export function createAtlasOrb(canvas, opts = {}) {
   return {
     setState(s) {
       if (s === state || !(s in YAW)) return;
-      wake();
+      // From where it has turned to by now, not from its last calm drawing.
+      const at = performance.now();
+      if (running) self.frame(at);
       prev = state;
       pst = st;
       state = s;
       st = 0;
       fade = 0;
-      if (!running) draw(0);
+      if (running) next(0);
+      else draw(0);
     },
     state: () => state,
-    /** alerting's colour: 'grow' (cobalt), 'save' (oxblood) or null (the spectrum, as in the logo). */
+    /** alerting's colour: 'grow' (cobalt), 'save' (oxblood) or null (the spectrum, as in the
+     * logo). */
     setBook(b) {
       book = b || null;
     },
@@ -797,7 +713,22 @@ export function createAtlasOrb(canvas, opts = {}) {
     setVoice(frame) {
       voice = frame;
     },
-    /** The dots become a figure, e.g. amount("$18,400", {book:"grow"}). release() brings them back. */
+    /** Called as each frame is drawn, with the orb's own time: what moves with it moves in it. */
+    onFrame(run) {
+      drawnWith = run;
+    },
+    /** Turned by a hand, in radians: across, and over. It runs out and rights itself. */
+    roll(across, over = 0) {
+      if (reduced()) return;
+      spin = clamp(spin + across, -9, 9);
+      tipBy = clamp(tipBy + over, -1.2, 1.2);
+    },
+    /** Lit from a side of it (x right, y up, each -1 to 1); null for its own light. */
+    lit(x, y) {
+      lampGoal = x === null ? ORB.light : norm([x * 0.95, y * 0.95, 0.62]);
+    },
+    /** The dots become a figure, e.g. amount("$18,400", {book:"grow"}). release() brings them
+     * back. */
     amount(text, o = {}) {
       fig = { text, book: o.book || "grow", solid: !!o.solid, dotA: o.dotA, dotB: o.dotB, T: null };
       figS = 0;
@@ -807,12 +738,14 @@ export function createAtlasOrb(canvas, opts = {}) {
     release() {
       if (fig) figGoal = 1;
     },
-    /** Drop the figure once release() has finished, so the orb can leave alerting without a jump (call it while still alerting, then setState). */
+    /** Drop the figure once release() has finished, so the orb can leave alerting without a jump
+     * (call it while still alerting, then setState). */
     clear() {
       fig = null;
       scrubP = null;
     },
-    /** Drive the story from 0..1 (0 orb, .25 gathered, .5 figure, .78 figure held, 1 orb with the find). */
+    /** Drive the story from 0..1 (0 orb, .25 gathered, .5 figure, .78 figure held, 1 orb with
+     * the find). */
     scrub(p) {
       scrubP = p === null ? null : clamp(p);
       if (!running) draw(0);

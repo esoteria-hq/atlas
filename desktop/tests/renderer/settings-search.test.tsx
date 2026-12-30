@@ -22,7 +22,7 @@ async function openSearch(engine = new FakeEngine()) {
   await railTo(page.user, "Settings");
   await page.user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Search",
+      name: "Models",
     }),
   );
   const section = within(await screen.findByRole("region", { name: "Search" }));

@@ -84,7 +84,7 @@ function publishFiles(engine: FakeEngine): void {
     ["Account", "Owner", "Open deal", "Stage", "Next step"],
     ["Acme", "Priya Shah", "$12,000", "Contract sent", "Security review Thu"],
     ["Contoso", "Elena Novak", "$14,000", "Proposal", "Q1 numbers"],
-    ["Litware", "Tom Berg", "$31,000", "Renewal", "Find a champion"],
+    ["Litware", "Tom Berg", "$19,200", "Demo", "Find a champion"],
     ["Wingtip", "Rosa Lima", "", "Discovery", "Intro call"],
   ];
   const published: [ArtifactView, Uint8Array][] = [

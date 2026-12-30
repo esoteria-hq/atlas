@@ -469,7 +469,10 @@ async function startDesktop(state, dir, env, reused = false) {
   // --atlas-verify gives the window `say` (desktop/src/main/verify-run.ts); no rep's Atlas has it.
   // On Linux the run is a throwaway container (infra/verify-linux/), where Chromium's sandbox can't
   // start (root, no user namespaces): the app runs without it there, and only there.
-  const linux = process.platform === "linux" && packaged === null ? ["--no-sandbox"] : [];
+  const linux = process.platform === "linux" && packaged === null
+      ? // Drawn in software: a server has no graphics card.
+        ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+      : [];
   // The voice keys work on a verify run (key-helper.mjs's stand-in), so the window's key-trouble
   // line (P45) is not on every frame; `--real-helper` runs the built helper, or none.
   const desktopEnv = state.files ? { ...env, HOME: state.files } : { ...env };

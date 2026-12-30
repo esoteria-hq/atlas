@@ -110,13 +110,13 @@ describe("what a card is worth", () => {
     await railTo(user, /^Needs you/);
     const pilot = await openCard(user, "Email to priya@acme.com: Pilot");
 
-    expect(pilot).toHaveTextContent("Grow: $40,000 Grow");
+    expect(pilot).toHaveTextContent("$40,000 to earn");
     const tag = within(pilot).getByText("$40,000");
     expect(
       tag.compareDocumentPosition(within(pilot).getByRole("heading")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(within(pilot).queryByRole("button", { name: /^Grow: / })).toBeNull();
+    expect(within(pilot).queryByRole("button", { name: / to (earn|save)$/ })).toBeNull();
     expect(within(pilot).getByText("HubSpot deal 18273645")).not.toBeVisible();
     await user.click(within(pilot).getByRole("button", { name: "Details" }));
     expect(within(pilot).getByText("HubSpot deal 18273645")).toBeVisible();
@@ -129,10 +129,10 @@ describe("what a card is worth", () => {
     expect(within(pilot).queryByText("Wrong?")).toBeNull();
 
     expect(await openCard(user, "Email to sam@globex.com: Renewal")).toHaveTextContent(
-      "Save: $22,500 Save",
+      "$22,500 to save",
     );
     expect(await openCard(user, "Email to jonas@kiel.de: Berlin")).toHaveTextContent(
-      "Grow: €12,000 Grow",
+      "€12,000 to earn",
     );
     const lunch = await openCard(user, "Email to dana@umbrella.com: Lunch");
     expect(within(lunch).queryByText("Answer")).toBeNull();
@@ -144,18 +144,16 @@ describe("what a card is worth", () => {
     const { user } = await openMainWindow({ engine: engineWith() });
     await railTo(user, /^Needs you/);
 
-    expect(await line(/^Atlas is /)).toHaveTextContent(
-      "Atlas is waiting on your yes for 4 things. $62,500 and €12,000 rides on them.",
+    expect(await line(/to approve/)).toHaveTextContent(
+      "4 to approve · $62,500 and €12,000 rides on them",
     );
     const rows = within(screen.getByRole("region", { name: "What needs you" }));
     expect(
       rows.getByRole("button", { name: rowOf("Email to sam@globex.com: Renewal") }),
-    ).toHaveTextContent("$22,500 Save");
+    ).toHaveTextContent("$22,500 to save");
 
     await railTo(user, "Home");
-    expect(
-      await screen.findByText("Atlas is waiting on your yes for 4 things."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("4 to approve")).toBeInTheDocument();
     expect(screen.queryByText(/rides on them/)).not.toBeInTheDocument();
   });
   it("counts a deal's figure once however many waiting cards reach it, and never calls the yeses deals", async () => {
@@ -168,8 +166,8 @@ describe("what a card is worth", () => {
     const { user } = await openMainWindow({ engine: engineWith([...CARDS, crm]) });
     await railTo(user, /^Needs you/);
 
-    expect(await line(/^Atlas is /)).toHaveTextContent(
-      "Atlas is waiting on your yes for 5 things. $62,500 and €12,000 rides on them.",
+    expect(await line(/to approve/)).toHaveTextContent(
+      "5 to approve · $62,500 and €12,000 rides on them",
     );
   });
 });
@@ -200,11 +198,11 @@ describe("a meeting carries no money", () => {
     expect(within(meetings).getByRole("button", { name: /Team lunch/ })).not.toHaveTextContent("$");
 
     await railTo(user, "Calendar");
-    const row = await screen.findByRole("button", {
-      name: /Pilot review/,
-      expanded: true,
-    });
+    const row = await screen.findByRole("button", { name: /Pilot review/ });
     expect(row).not.toHaveTextContent("$");
+    await user.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(row.closest("[data-list-key]")).not.toHaveTextContent("$");
     expect(screen.getByRole("button", { name: /Team lunch/ })).not.toHaveTextContent("$");
   });
 });

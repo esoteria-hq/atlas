@@ -644,7 +644,7 @@ function CodeBrowserSession({
                   data-raw="chip"
                   type="button"
                   onClick={() => navigate(host)}
-                  className="h-[26px] rounded-full bg-paper-2 px-2.5 font-mono text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-3 hover:text-ink"
+                  className="h-[26px] rounded-[6px] bg-paper-2 px-2.5 font-mono text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-3 hover:text-ink"
                 >
                   {host}
                 </button>

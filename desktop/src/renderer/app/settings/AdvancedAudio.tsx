@@ -29,7 +29,7 @@ export function AdvancedAudio({
     <fieldset
       id="advanced-audio"
       disabled={saving}
-      className="flex flex-col items-start gap-4 rounded-paper-2 border-0 bg-paper-2 p-sheet"
+      className="flex flex-col items-start gap-4 rounded-paper-2 border-0 bg-paper-2 p-sheet shadow-(--shadow-card)"
     >
       <label className="flex w-full flex-col gap-2 text-meta">
         Meeting microphone

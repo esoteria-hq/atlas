@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemoryFiles, MemoryPointItem } from "../../src/renderer/api/memory";
 import { FakeMemory, NO_FILES } from "./fake-memory";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
-import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, statuses, reachBox } from "./open-main-window";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 const at = (day: number, hour = 9, minute = 0) =>
@@ -126,7 +126,8 @@ describe("the Memory overview", () => {
     await openMemory();
     await screen.findByRole("button", { name: /^Covers the Nordics\./ });
     const line = rowOf(/^Covers the Nordics\.\s?\(new this week\)$/);
-    expect(within(line).getByText("About you")).toBeInTheDocument();
+    // The leaf it is on says what kind of line it is, so the line doesn't.
+    expect(line.closest('[role="group"]')).toHaveAccessibleName("About you");
     expect(within(line).getByText("you told Atlas, yesterday")).toBeInTheDocument();
   });
 
@@ -231,14 +232,14 @@ describe("the Memory overview", () => {
   it("remembers something in About you or in what Atlas remembers", async () => {
     const fake = memory();
     const { user } = await openMemory(fake);
-    const box = await screen.findByRole("textbox", { name: "Tell Atlas something to remember" });
+    const box = await reachBox("Tell Atlas something to remember");
     await user.type(box, "Never email before 8 am");
     await user.click(screen.getByRole("button", { name: "Remember" }));
     expect(await screen.findByText("Remembered.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Keep in: You and how you work" }));
-    await user.click(await screen.findByRole("menuitem", { name: "What Atlas remembers" }));
-    expect(screen.getByRole("button", { name: "Keep in: What Atlas remembers" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Keep in: About you" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Facts" }));
+    expect(screen.getByRole("button", { name: "Keep in: Facts" })).toBeVisible();
     await user.type(box, "We price lanes in euros");
     await user.click(screen.getByRole("button", { name: "Remember" }));
     await waitFor(() =>
@@ -254,7 +255,7 @@ describe("the Memory overview", () => {
     const answer = async () => ({ text: "You cover the Nordics.", looked: [] });
     const { user } = await openMemory(fake, { askAboutPage: answer });
     await user.type(
-      await screen.findByRole("textbox", { name: "Tell Atlas something to remember" }),
+      await reachBox("Tell Atlas something to remember"),
       "What do you know about me?{Enter}",
     );
     expect(await screen.findByRole("region", { name: "Answers on this page" })).toHaveTextContent(
@@ -264,23 +265,22 @@ describe("the Memory overview", () => {
   });
 
   it("finds a memory by a word, and shows all of a long list", async () => {
-    const many = Array.from({ length: 8 }, (_, i) =>
+    const many = Array.from({ length: 24 }, (_, i) =>
       point({ id: `about:${i}`, text: `Fact number ${i}.`, at: at(1) }),
     );
     const { user } = await openMemory(memory(many));
     const you = await screen.findByRole("region", { name: "You and how you work" });
-    const lines = () =>
-      within(you)
-        .getAllByRole("listitem")
-        .filter((item) => !item.hasAttribute("data-fold-row"));
-    expect(lines()).toHaveLength(6);
-    await user.click(within(you).getByRole("button", { name: "Show all 8" }));
-    expect(lines()).toHaveLength(8);
+    const lines = () => within(you).getAllByRole("listitem");
+    expect(lines()).toHaveLength(18);
+    await user.click(within(you).getByRole("button", { name: "Show all 24" }));
+    expect(lines()).toHaveLength(24);
     await user.type(screen.getByRole("textbox", { name: "Find a memory" }), "number 3");
     expect(lines()).toHaveLength(1);
+    expect(within(you).getByText("number 3").tagName).toBe("MARK");
     await user.clear(screen.getByRole("textbox", { name: "Find a memory" }));
     await user.type(screen.getByRole("textbox", { name: "Find a memory" }), "zebra");
-    expect(within(you).getByText("No matching memories here.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "You and how you work" })).toBeNull();
+    expect(screen.getByText(/^No memory says/)).toHaveTextContent("No memory says “zebra”.");
   });
 
   it("says which parts Atlas couldn't read, and what it couldn't read at all", async () => {
@@ -294,20 +294,17 @@ describe("the Memory overview", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
     await railTo(user, "Home");
     await searchTo(user, "What Atlas knows");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't refresh Memory.");
     vi.useRealTimers();
   });
   it("keeps the words typed to remember while the rep goes elsewhere", async () => {
     const { user } = await openMemory();
-    await user.type(
-      await screen.findByRole("textbox", { name: "Tell Atlas something to remember" }),
-      "Never email before 8 am",
-    );
+    await user.type(await reachBox("Tell Atlas something to remember"), "Never email before 8 am");
     await railTo(user, "Home");
     await searchTo(user, "What Atlas knows");
-    expect(
-      await screen.findByRole("textbox", { name: "Tell Atlas something to remember" }),
-    ).toHaveValue("Never email before 8 am");
+    expect(await reachBox("Tell Atlas something to remember")).toHaveValue(
+      "Never email before 8 am",
+    );
   });
 
   it("an edit whose memory changed meanwhile stays open, with its words, to finish", async () => {
@@ -326,7 +323,7 @@ describe("the Memory overview", () => {
     );
   });
 
-  it("an Atlas with nothing behind Memory is one line and the remember field", async () => {
+  it("an Atlas with nothing behind Memory offers the parts there could be, and the remember field", async () => {
     const { user } = await openMainWindow();
     await searchTo(user, "What Atlas knows");
     expect(await screen.findByText("Atlas hasn't learned anything yet.")).toBeInTheDocument();
@@ -334,9 +331,27 @@ describe("the Memory overview", () => {
     for (const name of ["You and how you work", "What Atlas remembers", "Your briefs"])
       expect(screen.queryByRole("region", { name })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Find a memory" })).toBeNull();
-    expect(
-      screen.getByRole("textbox", { name: "Tell Atlas something to remember" }),
-    ).toBeInTheDocument();
+    const box = await reachBox("Tell Atlas something to remember");
+    await user.click(screen.getByRole("button", { name: /^Facts/ }));
+    expect(document.activeElement).toBe(box);
+    expect(screen.getByRole("button", { name: "Keep in: Facts" })).toBeVisible();
+  });
+
+  it("words typed to remember show in the part that will keep them, and another part takes them", async () => {
+    const fake = memory();
+    const { user } = await openMemory(fake);
+    const leaf = (name: string) => screen.getByRole("group", { name });
+    await screen.findByRole("group", { name: "About you" });
+
+    await user.type(await reachBox("Tell Atlas something to remember"), "We bill monthly");
+    expect(within(leaf("About you")).getByText("We bill monthly")).toBeInTheDocument();
+
+    await user.click(within(leaf("Facts")).getByRole("button", { name: "Keep in Facts" }));
+    expect(within(leaf("Facts")).getByText("We bill monthly")).toBeInTheDocument();
+    expect(within(leaf("About you")).queryByText("We bill monthly")).toBeNull();
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(fake.calls).toEqual(["add business: We bill monthly"]));
   });
 });
 

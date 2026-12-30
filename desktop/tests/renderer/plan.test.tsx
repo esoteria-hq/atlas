@@ -1,10 +1,11 @@
 // The Account's Plan in the window.
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { PlanView } from "../../src/contract/generated";
+import type { AccountView, MeetingCaptureState, PlanView } from "../../src/contract/generated";
+import type { AtlasBridge } from "../../src/preload/bridge";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, settingsTo, signIn } from "./open-main-window";
+import { main, openMainWindow, settingsTo, signIn } from "./open-main-window";
 import { wait } from "./open-session";
 
 // Stripe's dates are Unix instants; in New York each falls after midnight UTC, so a UTC formatter
@@ -185,6 +186,225 @@ describe("the Account's Plan", () => {
     const section = await screen.findByRole("region", { name: "Your plan" });
     expect(section).toHaveTextContent("Free from esoteria.");
     expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+const ACCOUNT: AccountView = {
+  email: "name@company.com",
+  signed_in_with: "google",
+  devices: [],
+  shared_key: false,
+  mac_app: null,
+};
+const ENDED = plan({
+  plan: "locked",
+  kept_until: KEPT_UNTIL,
+  ended_at: KEPT_UNTIL - 90 * 86_400,
+});
+const ENDED_TITLE = "Your plan ended on 17 October 2026";
+const MAYBE_ANOTHER = /Your plan may be on the one the website uses\./;
+
+describe("a signed-in user the Plan stops", () => {
+  it.each<[typeof signIn.verdict, Partial<PlanView>]>([
+    ["locked", { plan: "locked" }],
+    ["no-plan", { plan: "no-plan", kind: null }],
+    ["full", { plan: "full", kind: null }],
+    ["setting-up", { plan: "setting-up" }],
+  ])("on %s sees which account this is, and can sign out or check again", async (verdict, view) => {
+    await openOn(verdict, new FakeAccount(ACCOUNT, plan(view)));
+
+    expect(screen.getByText("name@company.com").parentElement).toHaveTextContent(
+      "Signed in as name@company.com",
+    );
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Check again$/ })).toBeEnabled();
+  });
+
+  it("is told the website may be on another account, but not while Atlas is being built", async () => {
+    await openOn("locked", new FakeAccount(ACCOUNT, ENDED));
+    expect(screen.getByText(MAYBE_ANOTHER)).toBeVisible();
+
+    signIn.verdict = "setting-up";
+    await wait(6_000);
+
+    expect(screen.getByRole("heading", { name: "Setting up your Atlas" })).toBeVisible();
+    expect(screen.queryByText(MAYBE_ANOTHER)).not.toBeInTheDocument();
+  });
+
+  it("can sign out when who is signed in can't be read", async () => {
+    const account = new FakeAccount(ACCOUNT, ENDED);
+    account.accountFails = true;
+    await openOn("locked", account);
+    await wait(100);
+
+    expect(screen.getByText("Atlas couldn't read which account this is.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  });
+
+  const signingOut = (signOut: () => Promise<void>, reopen = vi.fn(async () => undefined)) => ({
+    check: () =>
+      main.atlasReach.check(async () => ({ verdict: signIn.verdict, keyRefused: false })),
+    start: async () => "cancelled" as const,
+    cancel: async () => undefined,
+    signOut,
+    forget: vi.fn(async () => []),
+    reopen,
+  });
+
+  async function openSigningOut(
+    signOut: () => Promise<void>,
+    meetings: Partial<AtlasBridge["meetings"]> = {},
+  ) {
+    vi.useFakeTimers();
+    const engine = new FakeEngine();
+    engine.refusing = true;
+    signIn.verdict = "locked";
+    const bridge = signingOut(signOut);
+    await openMainWindow({
+      engine,
+      bridge: {
+        account: new FakeAccount(ACCOUNT, ENDED).bridge,
+        signIn: bridge,
+        meetings: {
+          state: async () => ({ state: "idle" }),
+          start: async () => undefined,
+          stop: async () => undefined,
+          onState: () => () => undefined,
+          ...meetings,
+        },
+      },
+    });
+    await wait(1_000);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await wait(100);
+    return { bridge, sure: screen.getByRole("dialog", { name: "Sign out of Atlas?" }) };
+  }
+
+  it("signs out by Atlas's one way out, and leaves the screen", async () => {
+    const signOut = vi.fn(async () => {
+      signIn.verdict = "not-set-up";
+    });
+    const { bridge, sure } = await openSigningOut(signOut);
+    expect(sure).toHaveTextContent("Atlas signs out of name@company.com on this Mac.");
+    expect(sure).not.toHaveTextContent(/recording/);
+
+    fireEvent.click(within(sure).getByRole("button", { name: "Sign out" }));
+    await wait(1_000);
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(bridge.forget).toHaveBeenCalledTimes(1);
+    expect(bridge.reopen).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("heading", { name: ENDED_TITLE })).not.toBeInTheDocument();
+  });
+
+  it("stays where it was, saying so, when the sign-out fails", async () => {
+    const { bridge, sure } = await openSigningOut(async () => {
+      throw new Error("The server answered 502.");
+    });
+
+    fireEvent.click(within(sure).getByRole("button", { name: "Sign out" }));
+    await wait(1_000);
+
+    expect(screen.getByText("Atlas could not sign you out. Nothing changed.")).toBeInTheDocument();
+    expect(bridge.forget).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: ENDED_TITLE, hidden: true })).toBeInTheDocument();
+  });
+
+  it.each<[string, () => Promise<MeetingCaptureState>, string]>([
+    [
+      "waiting recordings",
+      async () => ({ state: "idle", pending_uploads: 2 }),
+      "2 meeting recordings on this Mac haven't reached Atlas, and can't while your plan is stopped. Signing out deletes them.",
+    ],
+    [
+      "a meeting still recording",
+      async () => ({ state: "recording", pending_uploads: 0 }),
+      "1 meeting recording on this Mac hasn't reached Atlas, and can't while your plan is stopped. Signing out deletes it.",
+    ],
+    [
+      "recordings it couldn't count",
+      async () => {
+        throw new Error("No answer.");
+      },
+      "Any meeting recording on this Mac that hasn't reached Atlas is deleted.",
+    ],
+  ])("warns before signing out over %s", async (_, state, words) => {
+    const { sure } = await openSigningOut(async () => undefined, { state });
+
+    expect(sure).toHaveTextContent(words);
+  });
+});
+
+describe("checking the Plan again", () => {
+  it("lets the user in once the Plan is back", async () => {
+    const { engine } = await openOn("locked", new FakeAccount(ACCOUNT, ENDED));
+
+    signIn.verdict = "signed-in";
+    engine.refusing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await wait(100);
+
+    expect(screen.getByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
+  });
+
+  it("reads the Plan and the account from the server, not what was kept", async () => {
+    const account = new FakeAccount(ACCOUNT, ENDED);
+    await openOn("locked", account);
+    account.plan = { ...ENDED, ended_at: Date.UTC(2026, 9, 20, 12) / 1000 };
+    account.view = { ...ACCOUNT, email: "other@company.com" };
+
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await wait(100);
+
+    expect(
+      screen.getByRole("heading", { name: "Your plan ended on 20 October 2026" }),
+    ).toBeVisible();
+    expect(screen.getByText("other@company.com")).toBeVisible();
+    expect(
+      screen.getByText("Atlas checked, and this account's plan is still ended."),
+    ).toBeVisible();
+  });
+
+  it("says when the check failed, and never turns into Start your Atlas", async () => {
+    const account = new FakeAccount(ACCOUNT, ENDED);
+    await openOn("locked", account);
+    account.planFails = true;
+
+    signIn.verdict = "unreachable";
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await wait(100);
+
+    expect(
+      screen.getByText(
+        "Atlas couldn't be reached, so your plan wasn't checked. Try again in a moment.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: ENDED_TITLE })).toBeVisible();
+
+    await wait(25_000);
+
+    expect(screen.getByRole("heading", { name: ENDED_TITLE })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Continue to payment" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeDisabled();
+    expect(screen.getByText(/Signing out waits until it's back\./)).toBeVisible();
+  });
+
+  it("a Plan that ends while Atlas is open is read again, not shown from before it ended", async () => {
+    vi.useFakeTimers();
+    const account = new FakeAccount(ACCOUNT, plan());
+    const engine = new FakeEngine();
+    signIn.verdict = "signed-in";
+    await openMainWindow({ engine, bridge: { account: account.bridge } });
+    await wait(1_000);
+    expect(screen.getByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
+
+    account.plan = ENDED;
+    signIn.verdict = "locked";
+    engine.refusing = true;
+    act(() => engine.drop());
+    await wait(6_000);
+
+    expect(screen.getByRole("heading", { name: ENDED_TITLE })).toBeVisible();
   });
 });
 

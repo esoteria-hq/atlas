@@ -1,7 +1,9 @@
 // The Rolodex list on its pages.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { forgetAsked } from "../../src/renderer/store/asked";
 import { FakeEngine } from "./fake-engine";
+import { FakeMeetings } from "./fake-meetings";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 import { NOW } from "./people-fixtures";
@@ -108,7 +110,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  forgetAsked();
+  vi.useRealTimers();
+});
 
 describe("the Rolodex on its pages", () => {
   it("files every page under the tab its top block gives it, promoting You owe and Going cold", async () => {
@@ -116,7 +121,7 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     const tabs = await screen.findByRole("tablist", { name: "Who to show" });
-    expect(tabs).toHaveTextContent("Everyone 3You owe, needs your follow-up 1Going cold 1");
+    expect(tabs).toHaveTextContent("Everyone 3You owe 1, needs your follow-upGoing cold 1");
     const pick = async (name: string) => {
       await user.click(screen.getByRole("button", { name: /^More relationships/ }));
       await user.click(
@@ -168,17 +173,19 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     const priyaRow = await within(panel()).findByRole("button", { name: /Priya Shah/ });
-    expect(priyaRow).toHaveTextContent(/^PSPriya ShahVP Sales, NorthwindGrow: \$48,000You owe 1$/);
-    expect(priyaRow).not.toHaveTextContent("Waiting on you");
+    expect(priyaRow).toHaveTextContent(
+      /^PSPriya ShahClient · VP Sales, NorthwindNorthwind pilot\$48,000 to earnYou owe 1 thing$/,
+    );
+    expect(priyaRow).not.toHaveTextContent("Waiting for your reply");
     const deal = within(priyaRow).getByText("$48,000");
     expect(deal).toHaveClass("text-ink");
     expect(deal.parentElement?.querySelector(".bg-grow")).not.toBeNull();
 
     const leoRow = within(panel()).getByRole("button", { name: /Leo Park/ });
-    expect(leoRow).toHaveTextContent(/^LPLeo ParkWaiting on you$/);
+    expect(leoRow).toHaveTextContent(/^LPLeo ParkWaiting for your reply$/);
 
     const rajRow = within(panel()).getByRole("button", { name: /Raj Mehta/ });
-    expect(rajRow).toHaveTextContent(/^RMRaj MehtaQuiet 24d$/);
+    expect(rajRow).toHaveTextContent(/^RMRaj MehtaProspectQuiet since Sep 15$/);
     expect(screen.queryByText(/has been quiet since/)).toBeNull();
 
     await user.click(priyaRow);
@@ -186,12 +193,37 @@ describe("the Rolodex on its pages", () => {
     expect(engine.rolodexPages.opened).toEqual(["people/priya-shah.md"]);
   });
 
+  it("with few enough to know by sight, each card says what is next with them", async () => {
+    const meetings = new FakeMeetings([
+      {
+        id: "sync",
+        title: "Northwind sync",
+        start: new Date(2026, 9, 11, 16).toISOString(),
+        end: new Date(2026, 9, 11, 17).toISOString(),
+        attendees: ["Priya Shah"],
+        brief: { state: "absent" },
+      },
+    ]);
+    const { user } = await openMainWindow({
+      engine: engineWith(PRIYA, RAJ),
+      sources: meetings.sources,
+    });
+    await railTo(user, "People");
+
+    const priya = await within(panel()).findByRole("button", { name: /Priya Shah/ });
+    expect(await within(priya).findByText("Northwind sync")).toBeVisible();
+    expect(priya).toHaveTextContent("Northwind syncSun 4 pm");
+    expect(within(panel()).getByRole("button", { name: /Raj Mehta/ })).not.toHaveTextContent(
+      "Northwind sync",
+    );
+  });
+
   it("lists deals and topics under tabs of their own, each row saying what it is, and opens it", async () => {
     const engine = engineWith(PRIYA, RAJ, NORTHWIND, PILOT, FUNDRAISE);
     const { user } = await openRolodex(engine);
 
     expect(await screen.findByRole("tablist", { name: "Who to show" })).toHaveTextContent(
-      "Everyone 2You owe, needs your follow-up 1Going cold 1",
+      "Everyone 2You owe 1, needs your follow-upGoing cold 1",
     );
     const pagesTabs = screen.getByRole("tablist", { name: "Companies, deals and topics" });
     expect(pagesTabs).toHaveTextContent("Companies 1Deals 1Topics 1");
@@ -199,13 +231,13 @@ describe("the Rolodex on its pages", () => {
 
     await user.click(within(pagesTabs).getByRole("tab", { name: "Deals 1" }));
     const deal = await within(panel()).findByRole("button", { name: /Northwind pilot/ });
-    expect(deal).toHaveTextContent(/^NPNorthwind pilotNorthwind · Negotiating · \$48,000$/);
+    expect(deal).toHaveTextContent(/^Northwind pilotNegotiating · NorthwindPS\$48,000 to earn$/);
     expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Deals 1");
 
     await user.click(within(pagesTabs).getByRole("tab", { name: "Topics 1" }));
     expect(
       await within(panel()).findByRole("button", { name: /Series A fundraise/ }),
-    ).toHaveTextContent(/^SASeries A fundraisePriya Shah and Raj Mehta$/);
+    ).toHaveTextContent(/^Series A fundraisePriya Shah and Raj MehtaPSRM$/);
 
     await user.click(within(pagesTabs).getByRole("tab", { name: "Deals 1" }));
     await user.click(await within(panel()).findByRole("button", { name: /Northwind pilot/ }));
@@ -213,18 +245,18 @@ describe("the Rolodex on its pages", () => {
     expect(engine.rolodexPages.opened).toEqual(["deals/northwind-pilot.md"]);
   });
 
-  it("sits in the wide workspace column, aligned with Routines and Calendar", async () => {
+  it("keeps the window's height, its people going sideways in stretches by who waits and how lately", async () => {
     const { user } = await openRolodex(engineWith(PRIYA, RAJ));
     expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
       "data-page-column",
-      "wide",
+      "walk",
     );
 
     await user.click(await within(panel()).findByRole("button", { name: /Priya Shah/ }));
     await screen.findByRole("heading", { level: 1, name: "Priya Shah" });
     expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
       "data-page-column",
-      "wide",
+      "walk",
     );
   });
 
@@ -238,6 +270,31 @@ describe("the Rolodex on its pages", () => {
       await new Promise((settle) => setTimeout(settle, 50));
     });
 
+    expect(engine.rolodexPages.opened).toEqual([]);
+  });
+
+  it("a card reached by key or hand offers the one thing to do about them, and no other does", async () => {
+    const engine = engineWith(PRIYA, RAJ, LEO);
+    const { user } = await openRolodex(engine);
+    const leo = await within(panel()).findByRole("button", { name: /Leo Park/ });
+    expect(screen.queryByRole("button", { name: /^Draft a reply/ })).toBeNull();
+
+    act(() => leo.focus());
+    await user.click(await screen.findByRole("button", { name: "Draft a reply: Leo Park" }));
+
+    expect((await engine.nextRun()).prompt).toBe(
+      `Draft a reply (Leo Park, People page ${LEO.path})`,
+    );
+    // The key pressed is seen to have been: the card says it is being drafted.
+    expect(await within(panel()).findByRole("status")).toHaveTextContent("Drafting");
+    expect(leo).not.toHaveTextContent("Waiting for your reply");
+    act(() =>
+      within(panel())
+        .getByRole("button", { name: /Raj Mehta/ })
+        .focus(),
+    );
+    expect(await screen.findByRole("button", { name: "Check in: Raj Mehta" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Draft a reply/ })).toBeNull();
     expect(engine.rolodexPages.opened).toEqual([]);
   });
 

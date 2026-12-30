@@ -5,9 +5,11 @@ import type { AccountView, BillingView, PlanView } from "../../contract/generate
 
 const AGAIN_MS = 5 * 60_000;
 
+export const PLAN_KEY = ["plan"] as const;
+
 export function usePlan() {
   return useQuery<PlanView | null>({
-    queryKey: ["plan"],
+    queryKey: PLAN_KEY,
     queryFn: () => window.atlas.account.plan(),
     refetchInterval: AGAIN_MS,
     staleTime: 30_000,

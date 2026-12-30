@@ -2,7 +2,7 @@
 import type { ApprovalCard, ExecutionCard } from "../../../contract/generated";
 import type { Commitment, MeetingRecord, MeetingView } from "../../api/meeting";
 import type { CardPart } from "../../store/chat";
-import { type DocRow, timeStamp } from "../calendar";
+import { type DocRow, timeStamp, type Zone } from "../calendar";
 
 export const recordUsable = (record: MeetingRecord | null): record is MeetingRecord =>
   !!record &&
@@ -82,8 +82,8 @@ export function unbackedFold(record: MeetingRecord) {
   };
 }
 
-export const turnClock = (atSec: number | null, startedAt: number) =>
-  atSec === null ? null : timeStamp(startedAt + atSec * 1000);
+export const turnClock = (atSec: number | null, startedAt: number, zone: Zone) =>
+  atSec === null ? null : timeStamp(startedAt + atSec * 1000, zone);
 
 export function commitmentState(
   c: Commitment,

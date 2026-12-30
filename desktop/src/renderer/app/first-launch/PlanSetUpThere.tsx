@@ -78,7 +78,7 @@ export function PlanSetUpThere({
       </div>
       <ol
         aria-label={`Setting up your ${words.plan} plan on ${computer}`}
-        className="m-0 flex w-full max-w-[480px] list-none flex-col rounded-paper-2 bg-paper-2 p-0 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+        className="m-0 flex w-full max-w-[480px] list-none flex-col p-0 text-left"
       >
         <Step
           at={installAt}

@@ -9,7 +9,7 @@ async function openVault(engine = new FakeEngine()) {
   await railTo(page.user, "Settings");
   await page.user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Vault",
+      name: "Privacy and vault",
     }),
   );
   const section = within(await screen.findByRole("region", { name: "Vault" }));
@@ -104,7 +104,10 @@ describe("Settings › Vault key status & CSV import", () => {
     const { user, engine, section } = await openVault();
     await user.click(await section.findByRole("button", { name: "Add a login" }));
     const drawer = within(await screen.findByRole("dialog", { name: "New login" }));
-    await user.type(drawer.getByRole("textbox", { name: "Sites" }), "github.com");
+    await user.type(drawer.getByRole("textbox", { name: "Website" }), "github.com");
+    expect(
+      drawer.getByRole("heading").closest("[role=dialog]")?.querySelector("[data-service-mark]"),
+    ).toHaveAttribute("data-service-mark", "github");
     await user.type(drawer.getByRole("textbox", { name: "Username" }), "octo@example.com");
     await user.type(drawer.getByLabelText("Password"), "correct-horse-9");
     await user.type(drawer.getByLabelText("Authenticator key (2FA)"), "JBSWY3DPEHPK3PXP");

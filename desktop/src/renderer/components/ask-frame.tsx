@@ -7,6 +7,7 @@ import { useKeysHealth } from "../lib/use-keys-health";
 import { onLinux } from "../lib/platform";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
+import { OrbSeat } from "./orb/OrbSeat";
 import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 
@@ -14,16 +15,16 @@ export function AskFrame({
   onSubmit,
   ring = false,
   above,
-  attach,
+  seat = true,
   children,
 }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  /** The foot box's teal ring at rest. */
+  /** A page's box, in its ring at rest. */
   ring?: boolean;
   /** Over the field, inside the box: the files on the message. */
   above?: ReactNode;
-  /** The + key, first in the row, the box's edge drawn in to it as the chat's box does. */
-  attach?: ReactNode;
+  /** False in a window over the page, which leaves the orb in the page's own box. */
+  seat?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -37,13 +38,8 @@ export function AskFrame({
       )}
     >
       {above}
-      <div
-        className={cn(
-          "flex min-h-[54px] items-end gap-2 py-[7px] pr-[7px]",
-          attach ? "pl-[7px]" : "pl-3.5",
-        )}
-      >
-        {attach && <span className="flex h-10 flex-none items-center">{attach}</span>}
+      <div className={cn("flex min-h-[54px] items-end gap-2 p-[7px]", !seat && "pl-3.5")}>
+        {seat && <OrbSeat />}
         {children}
       </div>
     </form>
@@ -101,10 +97,11 @@ export function VoiceKeysHint({
           className={cn(HINT, "flex", dictate && "group-focus-within/ask:hidden")}
           title={`${composeKey.how} ${composeKey.name} and say it`}
         >
-          <span className="mr-1 max-[640px]:hidden">{composeKey.how}</span>
+          <Icon name="mic" size="s" className="mr-0.5 text-ink-2" />
+          <span className="sr-only">{composeKey.how}</span>
           <ComposeKeycaps />
           {said && (
-            <span className="ml-1 max-[640px]:hidden" aria-hidden="true">
+            <span className="sr-only" aria-hidden="true">
               and say it
             </span>
           )}
@@ -116,11 +113,12 @@ export function VoiceKeysHint({
           className={cn(HINT, "hidden group-focus-within/ask:flex")}
           title={`${dictate.how} ${dictate.name} to dictate`}
         >
-          <span className="mr-1 max-[640px]:hidden">{dictate.how}</span>
+          <Icon name="wave" size="s" className="mr-0.5 text-ink-2" />
+          <span className="sr-only">{dictate.how}</span>
           {dictate.caps.map((cap) => (
             <Keycap key={cap}>{cap}</Keycap>
           ))}
-          <span className="ml-1">to dictate</span>
+          <span className="sr-only">to dictate</span>
         </span>
       )}
     </>

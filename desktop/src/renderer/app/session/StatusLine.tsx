@@ -1,22 +1,33 @@
-// Atlas at work under its reply: the Status line saying what Atlas is doing ("is checking your
-// calendar" shows as "Checking your calendar"), with dots moving after the words, and the dots
-// alone while it thinks; the page's orb moves meanwhile. Each line stays at least `HOLD_MS`
-// so quick steps don't flicker (`HeldLine`, which the Compose capsule shares); a note on the
-// conversation itself (compacting it) speaks over it. Shown only while the chat's turn state is at
-// work (`store/turns.ts`: a run going or its job working between runs, on its helpers; never while
-// it waits on the user), so it moves only then.
+// Atlas at work under its reply: its mark, printed a little further with each step that finishes,
+// and what it is doing in plain words ("is checking your calendar" shows as "Checking your
+// calendar"); the mark alone while it thinks. The page's orb moves meanwhile. Each line stays at
+// least `HOLD_MS` so quick steps don't flicker (`HeldLine`, which the Compose capsule shares); a
+// note on the conversation itself (compacting it) speaks over it. Shown only while the chat's turn
+// state is at work (`store/turns.ts`: a run going or its job working between runs, on its helpers;
+// never while it waits on the user), so it moves only then.
 import { useEffect, useState } from "react";
 import { ariaLine, HeldLine, shownLine } from "../../../shared/status-line";
+import { cn } from "../../lib/utils";
 import { WorkingDots } from "../../components/working-dots";
+import { WorkMark } from "./WorkMark";
 
 export function StatusLine({
   line,
   note,
   stopping = false,
+  done = 0,
+  heard = false,
+  dots = false,
 }: {
   line: string | null;
   note: string | null;
   stopping?: boolean;
+  /** Steps finished in this reply, which its mark is printed by. */
+  done?: number;
+  /** The step going on is drawn just above with the same words, so this line is only heard. */
+  heard?: boolean;
+  /** With no reply yet to print a mark by, three dots moving. */
+  dots?: boolean;
 }) {
   const held = useHeld(line);
   if (stopping) {
@@ -34,17 +45,18 @@ export function StatusLine({
     <div
       role="status"
       aria-label={note ?? (held ? ariaLine(held) : "Atlas is working")}
-      className="flex min-w-0 items-center gap-2 text-meta text-ink-3"
+      className={cn(
+        "flex min-h-6 min-w-0 items-center gap-2.5 text-body text-ink-2",
+        heard && !note && "sr-only",
+      )}
     >
-      {note ? (
-        <span className="truncate">{note}</span>
-      ) : held ? (
-        <span className="flex min-w-0 items-baseline gap-1">
-          <span className="truncate">{shownLine(held).replace(/…$/, "")}</span>
-          <WorkingDots />
-        </span>
-      ) : (
+      {dots ? (
         <WorkingDots />
+      ) : (
+        <WorkMark done={done} working className={note || held ? undefined : "size-[22px]"} />
+      )}
+      {(note ?? held) && (
+        <span className="truncate">{note ?? shownLine(held ?? "").replace(/…$/, "")}</span>
       )}
     </div>
   );

@@ -2,7 +2,7 @@
 (`tools.mac_app_permission` raises it): Allow lets the request use the app, and
 Always allow (a click only) keeps it allowed until the user removes it in Settings
 (`store.mac_app_grants`), each having the run make its call again, which Auto Review still
-checks; Don't allow is the call's refusal."""
+checks; Deny is the call's refusal."""
 
 import sqlite3
 
@@ -48,7 +48,7 @@ def always_allowed(card: Card) -> bool:
 
 
 def not_allowed(database: sqlite3.Connection, card_id: str) -> str | None:
-    """What the run hears of the user's Don't allow on `card_id`; None for a card of another
+    """What the run hears of the user's Deny on `card_id`; None for a card of another
     kind."""
     if screen_refusal := screen_lease.not_allowed(database, card_id):
         return screen_refusal

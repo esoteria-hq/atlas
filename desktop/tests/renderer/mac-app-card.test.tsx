@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
-import { openMainWindow, settingsTo, cardOf } from "./open-main-window";
+import { openMainWindow, settingsTo, cardOf, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 const ASKING: ApprovalCard = {
@@ -21,7 +21,7 @@ const ASKING: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Allow",
-  no_word: "Don't allow",
+  no_word: "Deny",
   always_allow: true,
   place: "chat",
   category: "answer",
@@ -32,6 +32,7 @@ const card = () => screen.getByRole("region", { name: cardOf(ASKING.summary) });
 async function asked() {
   const engine = new FakeEngine();
   const { user } = await openMainWindow({ engine });
+  reachAtlas();
   await user.type(messageBox(), "Total the Q4 column in my Numbers sheet{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {
@@ -46,7 +47,7 @@ describe("an app permission card", () => {
   it.each([
     ["Allow", "approve"],
     ["Always allow", "always_allow"],
-    ["Don't allow", "dismiss"],
+    ["Deny", "dismiss"],
   ] as const)("sends %s as %s", async (key, decision) => {
     const { engine, user } = await asked();
 

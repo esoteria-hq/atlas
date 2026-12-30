@@ -97,7 +97,7 @@ it("a said option waits out one Undo, then answers as the rep's next message, as
 
   expect(await say("current")).toMatchObject({ kind: "acted", notice: "Telling Atlas “Current”." });
 
-  expect(statuses()).toContain("Telling Atlas “Current” in 5 sUndo");
+  expect(statuses()).toContain("Telling Atlas “Current”");
   expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
   expect(submitted(engine)).toEqual([]);
   await undoRunsOut();
@@ -115,7 +115,7 @@ it("a said option waits out one Undo, then answers as the rep's next message, as
   );
   expect(
     within(screen.getByRole("region", { name: "Which contract version?" })).getByRole("status"),
-  ).toHaveTextContent("AnsweredCurrent");
+  ).toHaveTextContent("Current");
   expect(submitted(engine)).toEqual([]);
 });
 
@@ -125,7 +125,7 @@ it("other spoken words answer the question before chat and continue after Undo",
   expect(await say("the one we signed in March")).toEqual({ kind: "sent", to: "question" });
 
   expect(engine.reader.sent.at(-1)?.question_waits).toBe(true);
-  expect(statuses()).toContain("Telling Atlas “the one we signed in March” in 5 sUndo");
+  expect(statuses()).toContain("Telling Atlas “the one we signed in March”");
   expect(submitted(engine)).toEqual([]);
   await undoRunsOut();
   await waitFor(() =>
@@ -186,7 +186,7 @@ it("a subagent's question said is answered through its task, said back, and then
       { task_id: "child", text: "Previous", question_id: "child:v1", by: "spoken" },
     ]),
   );
-  expect(within(asks).getByRole("status")).toHaveTextContent("You said “Previous”, 2:05 pm");
+  await waitFor(() => expect(statuses()).toContain("Previous"));
   expect(await say("and what about Globex?")).toEqual({ kind: "sent", to: "chat" });
   expect(submitted(engine).map((sent) => sent.text)).toEqual(["and what about Globex?"]);
 });
@@ -298,7 +298,7 @@ it.each(["done", "answer", "send"])(
   },
 );
 
-it("on Approvals, a routine's question said waits out one Undo, then answers its task, and is said back", async () => {
+it("on Approvals, a routine's question said waits out one Undo, then answers its task", async () => {
   const engine = new FakeEngine();
   const task: TaskView = {
     steps: [],
@@ -362,8 +362,10 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
     short: "Telling Atlas.",
   });
 
-  expect(statuses()).toContain("Telling Atlas “Stop this execution” in 5 sUndo");
-  expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
+  // The card goes at once; the note is where it is taken back.
+  expect(screen.queryByRole("region", { name: "Reconnect Maya’s account" })).toBeNull();
+  expect(screen.getAllByText("Telling Atlas “Stop this execution”.")).not.toHaveLength(0);
+  expect(screen.getAllByRole("button", { name: /^Undo/ })).toHaveLength(1);
   await act(() => vi.advanceTimersByTimeAsync(UNDO_MS / 2));
   expect(replies).toEqual([]);
   await undoRunsOut();
@@ -372,7 +374,6 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
       { task_id: task.id, text: "Stop this execution", question_id: "readiness:v2", by: "spoken" },
     ]),
   );
-  expect(await screen.findByText("You said “Stop this execution”, 2:05 pm")).toBeInTheDocument();
 });
 
 it("sending a chat message cancels a held spoken answer to a subagent question", async () => {
@@ -454,7 +455,7 @@ it("stopping the turn cancels a held spoken answer to an optional question", asy
   await within(asks).findByText("Which market?");
 
   await say("uk");
-  expect(statuses()).toContain("Telling Atlas “UK” in 5 sUndo");
+  expect(statuses()).toContain("Telling Atlas “UK”");
   await user.click(screen.getByRole("button", { name: "Stop" }));
   await undoRunsOut();
 

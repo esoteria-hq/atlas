@@ -79,10 +79,10 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   `no_word` Deny and its `yes_word` Allow once only when `always_allow` is offered
   (`held_actions.offers_always`), else Allow. An app permission card (`mac_app.use`, its
   `mac_app` the app's name) asks "Let Atlas use Numbers on your Mac?" over "Atlas can see Numbers
-  and click and type in it", from `account` "Your Mac", with Don't allow, Always allow and Allow
+  and click and type in it", from `account` "Your Mac", with Deny, Always allow and Allow
   (`held_actions.policy`, its kind's `KindPolicy` in `kind_views`: title, yes, no, Always allow, risk): Allow has the run make its call again for the rest of the
   request, Always allow keeps the app in `store.mac_app_grants`, both through
-  `auto_review_cards.carry_run_on` with `mac_app_cards.allowed`'s words, and Don't allow dismisses
+  `auto_review_cards.carry_run_on` with `mac_app_cards.allowed`'s words, and Deny dismisses
   it with the call's refusal as its `problem` (`mac_app_cards.not_allowed`). And `acts_from` names the account
   it acts in only when the user has more than one it could act in (`_acts_from`: Google and
   Microsoft count together for mail and calendar), never on a card whose body names it. Every prepared card carries a `financial` research projection once queued, and an authoritative
@@ -98,7 +98,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   pages and the index's lines for them saying the new amount where they stated the old, one change
   History shows as the user's; undoing it takes the figure
   off the cards too (`rolodex.undo`), and clearing the figure on the card leaves the page as it is.
-  The desktop shows Grow or Save only beside a figure, else Answer
+  The desktop shows a figure with "to earn" or "to save" ("earned", "saved" once it was), else Answer
   (`docs/adr/2026-10-18-grow-and-save-show-only-beside-a-figure.md`). Atlas's estimated worth
   ({amount_cents, currency, basis, how, source}) stays on the execution card
   (`ExecutionCard.estimate`, `store/card_estimates.py`), never in `card_worth`.

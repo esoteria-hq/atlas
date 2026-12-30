@@ -212,7 +212,7 @@ function VoiceSettingsPopover({
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="text-meta font-medium text-ink">Voice settings</span>
         {badge && (
-          <span className="rounded-full bg-paper-3 px-2 py-0.5 text-label font-medium text-ink-2">
+          <span className="rounded-[6px] bg-paper-3 px-2 py-0.5 text-label font-medium text-ink-2">
             {badge}
           </span>
         )}
@@ -448,7 +448,7 @@ export function VoiceCallComposerDock({
               data-voice-call-end=""
               aria-label="End voice chat"
               onClick={() => void endVoiceCall()}
-              className="inline-flex h-[30px] items-center rounded-full bg-rec px-3 text-meta font-medium text-paper-2 transition-opacity hover:opacity-90"
+              className="inline-flex h-[30px] items-center rounded-[10px] bg-rec px-3 text-meta font-medium text-paper-2 transition-opacity hover:opacity-90"
             >
               End
             </button>
@@ -472,7 +472,7 @@ export function VoiceCallComposerDock({
     <div className={cn(wrapperClass, "flex items-center justify-start")}>
       <div
         data-voice-call-receipt=""
-        className="flex min-w-0 items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-faint text-ink-2 shadow-line"
+        className="flex min-w-0 items-center gap-1.5 rounded-[6px] bg-paper px-2.5 py-1 text-faint text-ink-2 shadow-line"
       >
         <Icon name="wave" size="xs" className="flex-none text-ink-3" />
         <span className="truncate">
@@ -509,7 +509,7 @@ export function VoiceCallFloatingPill() {
     <aside
       aria-label={`Active voice chat with ${active.agentName}`}
       data-voice-call-pill=""
-      className="fixed right-5 bottom-5 z-40 flex items-center gap-2.5 rounded-full bg-ink py-1.5 pr-2 pl-2.5 text-paper-2 shadow-pop"
+      className="fixed right-5 bottom-5 z-40 flex items-center gap-2.5 rounded-[10px] bg-ink py-1.5 pr-2 pl-2.5 text-paper-2 shadow-pop"
     >
       <CallAvatar active={active} size="sm" />
       <div className="flex items-center gap-2">
@@ -551,7 +551,7 @@ export function VoiceCallFloatingPill() {
           data-voice-pill-end=""
           aria-label="End voice chat"
           onClick={() => void endVoiceCall()}
-          className="inline-flex h-[30px] items-center rounded-full bg-rec px-3 text-meta font-medium text-paper-2 transition-opacity hover:opacity-90"
+          className="inline-flex h-[30px] items-center rounded-[10px] bg-rec px-3 text-meta font-medium text-paper-2 transition-opacity hover:opacity-90"
         >
           End
         </button>

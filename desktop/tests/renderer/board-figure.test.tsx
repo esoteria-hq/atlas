@@ -55,7 +55,7 @@ describe("figure tiles", () => {
     expect(figuresOf(MONEY).map((f) => f.id)).toEqual(["grow:EUR", "grow:USD", "save:USD"]);
   });
 
-  it("draws Grow and Save figures in Ink, each with its book dot and word", () => {
+  it("draws Grow and Save figures in Ink, each with its book dot and what it is", () => {
     const [growEur, grow, save] = figuresOf(MONEY);
     const { container } = draw(
       <>
@@ -73,15 +73,17 @@ describe("figure tiles", () => {
     expect(figures[2]).toHaveTextContent("€1,200");
     expect(container.querySelectorAll(".bg-grow")).toHaveLength(2);
     expect(container.querySelectorAll(".bg-save")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Grow, $84,000" })).toHaveAccessibleDescription(
-      "in play",
+    expect(screen.getByRole("button", { name: "To earn, $84,000" })).toHaveAccessibleDescription(
+      "In all areas",
     );
   });
 
-  it("say realized this month once anything was", () => {
+  it("say earned this month once anything was", () => {
     const [grow] = figuresOf({ ...MONEY, realized: true });
     draw(<FigureTile figure={must(grow)} onOpen={() => {}} />);
-    expect(screen.getByRole("button")).toHaveAccessibleDescription("realized this month");
+    expect(
+      screen.getByRole("button", { name: "Earned this month, €1,200" }),
+    ).toHaveAccessibleDescription("In all areas");
   });
 });
 

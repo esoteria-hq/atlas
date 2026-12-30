@@ -16,16 +16,24 @@ import {
 } from "../../api/starters";
 import { usePlaceReports } from "../../api/suggestion-reports";
 import { Icon, type IconName } from "../../components/icon";
+import type { CodeHome } from "./CodeHome";
+import { NewChatSky } from "./NewChatSky";
+import { StartTile, StartTiles } from "./start-tile";
+import { Plate } from "../../components/plate";
 import { OutOfDateNote } from "../../components/out-of-date";
-import { clockOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { clockIn, type Zone } from "../../lib/day-clock";
 import { useNow } from "../../lib/use-now";
 import { useToday } from "../home";
+import { needIcon } from "../needs/need-marks";
 import { useBoxHandles } from "./box-handle";
 
 export interface Invite {
   icon: IconName;
   words: string;
   line: string;
+  /** Atlas is stopped on it until the user acts. */
+  waits?: boolean;
 }
 
 export interface CanDo {
@@ -36,12 +44,12 @@ export interface CanDo {
 
 const FALLBACKS: readonly Invite[] = [
   {
-    icon: "clock",
+    icon: "person",
     words: "Who has gone quiet this month?",
     line: "From your mail and People",
   },
   {
-    icon: "trend",
+    icon: "deals",
     words: "What moved in my pipeline this week?",
     line: "Deals won, lost and slipping",
   },
@@ -56,16 +64,18 @@ export const OR_TRY: readonly CanDo[] = [
 
 interface DayFacts {
   next: { title: string; time: string } | null;
-  stops: readonly { title: string }[];
+  /** What stops Atlas, each with the icon it wears everywhere. */
+  stops: readonly { title: string; icon: IconName }[];
 }
 
 /** The first of today's `meetings` not started by `now`; null when none is to come. */
 export function nextToCome(
   meetings: readonly { title: string; start: string }[],
   now: number,
+  zone?: Zone,
 ): DayFacts["next"] {
   const coming = meetings.find((m) => new Date(m.start).getTime() > now);
-  return coming ? { title: coming.title, time: clockOf(new Date(coming.start)) } : null;
+  return coming ? { title: coming.title, time: clockIn(new Date(coming.start), zone) } : null;
 }
 
 /** At most two: the next meeting, then the first thing that stops Atlas, then `fallbacks`. */
@@ -83,7 +93,8 @@ export function dayInvites(
   const stop = stops[0];
   if (stop)
     fromDay.push({
-      icon: "lock",
+      icon: stop.icon,
+      waits: true,
       words: `Help me with “${stop.title.replace(/…$/, "")}”`,
       line: "Atlas is stopped on it",
     });
@@ -109,6 +120,7 @@ interface DirectRecommendation {
   words: string;
   line: string;
   starts?: string;
+  waits?: boolean;
 }
 
 const DIRECT_RECOMMENDATIONS: readonly DirectRecommendation[] = [
@@ -148,10 +160,11 @@ const CODE_STARTERS: readonly CanDo[] = [
   },
 ];
 
-const TEAMMATE_QUICK_REPLIES: readonly { label: string; prompt: string }[] = [
-  { label: "Set up a daily check", prompt: "Set up a daily routine to " },
-  { label: "Here are my standing rules…", prompt: "Here are my standing rules: " },
+const TEAMMATE_QUICK_REPLIES: readonly { icon: IconName; label: string; prompt: string }[] = [
+  { icon: "repeat", label: "Set up a daily check", prompt: "Set up a daily routine to " },
+  { icon: "shield", label: "Here are my standing rules…", prompt: "Here are my standing rules: " },
   {
+    icon: "work",
     label: "Check my open work right now",
     prompt: "Check my open work right now and summarize what needs attention.",
   },
@@ -173,16 +186,12 @@ export function NewChatInvite({
 
 export function CodeHomeHero({ headingId }: { headingId?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 text-center">
-      <span
-        aria-hidden="true"
-        className="grid size-8 flex-none place-items-center rounded-[10px] border border-hair bg-paper-2 font-mono text-faint font-medium text-ink"
-      >
-        {"</>"}
-      </span>
+    <div className="group flex flex-col items-center justify-center gap-4 text-center">
+      <NewChatSky shown />
+      <Plate icon="eng" size="l" />
       <h2
         id={headingId}
-        className="m-0 font-display text-[26px] leading-[1.15] tracking-[-0.02em] text-ink"
+        className="m-0 font-display text-hero text-ink max-[900px]:text-page-narrow"
       >
         What are we building?
       </h2>
@@ -205,9 +214,9 @@ export function CodeStarters() {
               type="button"
               data-raw="chip"
               onClick={() => void box?.put(one.starts)}
-              className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3.5 py-1.5 text-meta font-medium text-ink-2 transition-colors hover:border-hair hover:bg-paper hover:text-ink"
+              className="leaf group flex items-center gap-2.5 rounded-paper-2 py-2 pr-4 pl-2 text-meta font-medium text-ink"
             >
-              <Icon name={one.icon} size="xs" />
+              <Plate icon={one.icon} />
               {one.words}
             </button>
           </li>
@@ -242,30 +251,30 @@ function TeammateGreeting({ teammate }: { teammate: TeammateView }) {
       : `Hi! I'm ${teammate.name}, ready to help whenever you need me.`;
 
   return (
-    <div data-teammate-greeting="" className="flex flex-col items-start gap-2.5 pt-2">
-      <div className="max-w-[82%] rounded-[18px] rounded-bl-[6px] bg-bubble-atlas px-4 py-3 text-body leading-relaxed text-ink">
+    <div
+      data-teammate-greeting=""
+      className="flex flex-col items-start gap-7 pt-14 max-[900px]:pt-10"
+    >
+      <div className="max-w-[560px] text-title leading-[1.5] text-ink">
         <p className="m-0">{intro}</p>
         {!teammate.is_primary && (
-          <p className="mt-2 mb-0 text-ink-2">
+          <p className="mt-2 mb-0 text-body text-ink-2">
             Tell me any standing rules you want me to remember, or ask me to set up a recurring
             check.
           </p>
         )}
       </div>
-      <ul aria-label="Quick replies" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+      <StartTiles aria-label="Quick replies">
         {TEAMMATE_QUICK_REPLIES.map((item) => (
-          <li key={item.label}>
-            <button
-              type="button"
-              data-raw="chip"
-              onClick={() => void box?.put(item.prompt)}
-              className="rounded-full border border-hair bg-paper px-3 py-1 text-meta font-medium text-ink-2 transition-colors hover:border-ink/30 hover:bg-paper-2 hover:text-ink"
-            >
-              {item.label}
-            </button>
+          <li key={item.label} className="min-w-0">
+            <StartTile
+              icon={item.icon}
+              words={item.label}
+              onPick={() => void box?.put(item.prompt)}
+            />
           </li>
         ))}
-      </ul>
+      </StartTiles>
     </div>
   );
 }
@@ -273,6 +282,7 @@ function TeammateGreeting({ teammate }: { teammate: TeammateView }) {
 function ChatInvite() {
   const box = useBoxHandles();
   const today = useToday();
+  const zone = useRepZone();
   const now = useNow(60_000);
   const { items } = useNeeds();
   const headingId = useId();
@@ -280,13 +290,13 @@ function ChatInvite() {
   const tryId = useId();
   const stops = items
     .filter((need) => need.stops && !need.heldBy)
-    .map((need) => ({ title: needWords(need).title }));
+    .map((need) => ({ title: needWords(need).title, icon: needIcon(need) }));
   // With the model off, what it wrote gives way to the lines by rule, as Home's door line does.
   const { starters, outOfDate } = useStarters();
   const modelOff = useModelOff();
   const shown = modelOff ? NO_STARTERS : starters;
   const { fromDay, toTry } = chatStarters(shown, {
-    next: nextToCome(today.left, now),
+    next: nextToCome(today.left, now, zone),
     stops,
   });
   const written = new Map(
@@ -296,13 +306,19 @@ function ChatInvite() {
     ]),
   );
   const pick = usePlaceReports(STARTERS_PLACE, [...written.values()]);
+  // A key that says all of what is asked sends it, as Home's do; one that only names it fills the
+  // box.
   const put = (words: string) => void box?.put(words);
+  const ask = (words: string) => void box?.ask(words);
   return (
     <section
       aria-labelledby={headingId}
       className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-5 px-5 py-10 text-center"
     >
-      <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
+      <h2
+        id={headingId}
+        className="m-0 font-display text-page text-ink max-[900px]:text-page-narrow"
+      >
         What should we work on?
       </h2>
       {fromDay.length > 0 && (
@@ -312,27 +328,22 @@ function ChatInvite() {
           </span>
           <ul
             aria-labelledby={dayId}
-            className="m-0 list-none divide-y divide-hair-2 overflow-hidden rounded-[14px] border border-hair-2 bg-paper-2 p-0 shadow-(--shadow-card)"
+            className="m-0 grid list-none grid-cols-2 gap-3 p-0 max-[620px]:grid-cols-1"
           >
             {fromDay.map((invite) => (
-              <li key={invite.words}>
-                <button
-                  type="button"
-                  data-raw="row"
-                  onClick={() => {
+              <li key={invite.words} className="min-w-0">
+                <StartTile
+                  icon={invite.icon}
+                  words={invite.words}
+                  line={invite.line}
+                  fact
+                  waits={invite.waits ?? false}
+                  onPick={() => {
                     const chip = written.get(invite.words);
-                    if (chip) pick(chip, "click", put);
-                    else put(invite.words);
+                    if (chip) pick(chip, "click", ask);
+                    else ask(invite.words);
                   }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
-                >
-                  <Icon name={invite.icon} size="s" className="flex-none text-ink-2" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-row text-ink">{invite.words}</span>
-                    <span className="truncate text-meta text-ink-3">{invite.line}</span>
-                  </span>
-                  <Icon name="right" size="xs" className="ml-auto flex-none text-ink-3" />
-                </button>
+                />
               </li>
             ))}
           </ul>
@@ -353,10 +364,11 @@ function ChatInvite() {
                 data-raw="chip"
                 onClick={() => {
                   const chip = written.get(one.starts);
-                  if (chip) pick(chip, "click", put);
-                  else put(one.starts);
+                  const say = one.starts === one.words ? ask : put;
+                  if (chip) pick(chip, "click", say);
+                  else say(one.starts);
                 }}
-                className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-meta text-ink-2 transition-colors hover:bg-paper"
+                className="leaf group flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-meta text-ink-2"
               >
                 <Icon name={one.icon} size="xs" />
                 {one.words}
@@ -377,8 +389,11 @@ export function DirectNewChatFrame({
   messages,
   announcer,
   composer,
+  code = null,
 }: {
   centered: boolean;
+  /** Code's first page: its repository over the box and its own starts under it. */
+  code?: CodeHome | null;
   messages: ReactNode;
   announcer: ReactNode;
   composer: ReactNode;
@@ -387,6 +402,7 @@ export function DirectNewChatFrame({
   const tryId = useId();
   const box = useBoxHandles();
   const today = useToday();
+  const zone = useRepZone();
   const now = useNow(60_000);
   const { items } = useNeeds();
   const { starters, outOfDate } = useStarters(centered);
@@ -394,28 +410,36 @@ export function DirectNewChatFrame({
   const shown = !centered || modelOff ? NO_STARTERS : starters;
   const stops = items
     .filter((need) => need.stops && !need.heldBy)
-    .map((need) => ({ title: needWords(need).title }));
-  const { fromDay } = chatStarters(shown, { next: nextToCome(today.left, now), stops });
+    .map((need) => ({ title: needWords(need).title, icon: needIcon(need) }));
+  const { fromDay } = chatStarters(shown, { next: nextToCome(today.left, now, zone), stops });
   const dayCards: DirectRecommendation[] =
     shown.from_day.length > 0
       ? fromDay
-      : dayInvites({ next: nextToCome(today.left, now), stops }, []);
+      : dayInvites({ next: nextToCome(today.left, now, zone), stops }, []);
   const cards: DirectRecommendation[] = [
     ...dayCards,
     ...DIRECT_RECOMMENDATIONS.filter(
-      (fallback) => !dayCards.some((card) => card.words === fallback.words),
+      // The day's own meeting stands for "my next meeting": one card a job.
+      (fallback) =>
+        !dayCards.some(
+          (card) =>
+            card.words === fallback.words || (card.icon === "cal" && fallback.icon === "cal"),
+        ),
     ),
   ].slice(0, 3);
   const written = new Map(shown.from_day.map(fromDayChip).map((chip) => [chip.ask, chip]));
   const pick = usePlaceReports(STARTERS_PLACE, centered ? [...written.values()] : []);
+  // A key that says all of what is asked sends it, as Home's do; one that only names it fills the
+  // box.
   const put = (words: string) => void box?.put(words);
+  const ask = (words: string) => void box?.ask(words);
 
   return (
     <div
       data-centered-new-chat={centered ? "" : undefined}
       className={
         centered
-          ? "flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-14"
+          ? "relative flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-16 max-[900px]:pb-10"
           : "flex min-h-0 flex-1 flex-col max-[900px]:flex-[1_0_auto]"
       }
     >
@@ -423,65 +447,53 @@ export function DirectNewChatFrame({
         aria-labelledby={centered ? headingId : undefined}
         className={
           centered
-            ? "flex w-full max-w-[680px] flex-col items-center gap-5"
+            ? "flex w-full max-w-[720px] flex-col items-center gap-7 max-[900px]:gap-5"
             : "flex min-h-0 flex-1 flex-col max-[900px]:flex-[1_0_auto]"
         }
       >
+        <NewChatSky shown={centered} />
         {centered ? (
           <div className="flex flex-col items-center gap-2 text-center">
             <h2
               id={headingId}
-              className="m-0 font-display text-[26px] leading-[1.15] tracking-[-0.02em] text-ink"
+              className="m-0 font-display text-hero text-ink max-[900px]:text-page-narrow"
             >
-              What should we work on?
+              {code ? "What are we building?" : "What should we work on?"}
             </h2>
             {outOfDate && <OutOfDateNote />}
           </div>
         ) : (
           messages
         )}
+        {code?.above ?? null}
         {announcer}
         {composer}
-        {centered && (
+        {code?.below ?? null}
+        {centered && !code && (
           <div className="w-full">
             <span id={tryId} className="sr-only">
               Or try
             </span>
-            <ul
-              aria-labelledby={tryId}
-              className="m-0 grid list-none grid-cols-3 gap-2.5 p-0 max-[700px]:grid-cols-1"
-            >
+            <StartTiles aria-labelledby={tryId}>
               {cards.map((card) => (
                 <li key={card.words} className="min-w-0">
-                  <button
-                    type="button"
-                    data-raw="row"
-                    onClick={() => {
+                  <StartTile
+                    icon={card.icon}
+                    words={card.words}
+                    line={card.line}
+                    fact={dayCards.includes(card)}
+                    waits={card.waits ?? false}
+                    onPick={() => {
                       const prompt = card.starts ?? card.words;
                       const chip = written.get(card.words);
-                      if (chip) pick(chip, "click", put);
-                      else put(prompt);
+                      const say = prompt === card.words ? ask : put;
+                      if (chip) pick(chip, "click", say);
+                      else say(prompt);
                     }}
-                    className="flex h-full w-full items-start gap-2.5 rounded-[14px] border border-hair-2 bg-paper-2 px-3.5 py-3 text-left transition-colors hover:border-hair hover:bg-paper"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="mt-0.5 grid size-6 flex-none place-items-center rounded-[6px] border border-hair bg-paper text-ink-2"
-                    >
-                      <Icon name={card.icon} size="xs" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="line-clamp-1 text-meta font-medium text-ink">
-                        {card.words}
-                      </span>
-                      <span className="line-clamp-2 text-faint leading-snug text-ink-3">
-                        {card.line}
-                      </span>
-                    </span>
-                  </button>
+                  />
                 </li>
               ))}
-            </ul>
+            </StartTiles>
           </div>
         )}
       </section>

@@ -1,62 +1,59 @@
-// A person shown as themselves: face, name, role and what waits between you; it opens their page.
+// A person or a company on an area's board: People's own card, with the same state in the same
+// words and the same keys, so someone looks one way wherever they stand.
+import type { CalendarMeeting } from "../../../api/meetings";
+import { useNeeds } from "../../../api/needs";
 import type { RolodexPageEntry } from "../../../api/rolodex-pages";
-import { Money } from "../../../components/book-mark";
-import { fmtAmount, initials, touchWords } from "../../rolodex";
+import { useNavigator } from "../../../store/nav";
+import {
+  draftWords,
+  entryThem,
+  meetingsWith,
+  needsAbout,
+  nextOf,
+  useMeetingsAround,
+} from "../../calendar";
+import { useOpenPage } from "../../rolodex";
+import { type NextWith, PageCard } from "../../shared-cards";
+import { askInBackground, useBackground } from "../../session";
 import { PERSON } from "./board-words";
-import { BoardTile, FaceFace, Monogram } from "./Tile";
 
-/** What waits between them and the user, in the Rolodex's words; null for nothing. */
-export function waitingWords(entry: Pick<RolodexPageEntry, "user_owes" | "waiting_on_user">) {
-  if (entry.user_owes > 0) return PERSON.owe(entry.user_owes);
-  if (entry.waiting_on_user) return PERSON.waiting;
-  return null;
-}
-
-export const dealWords = (entry: Pick<RolodexPageEntry, "open_deal">) =>
-  entry.open_deal ? fmtAmount(entry.open_deal.amount, entry.open_deal.currency) : null;
-
-export const roleLine = (entry: Pick<RolodexPageEntry, "title" | "company_name">) =>
-  [entry.title, entry.company_name].filter(Boolean).join(" · ") || null;
-
-export function PersonTile({
-  entry,
-  now,
-  zone,
-  onOpen,
-}: {
-  entry: RolodexPageEntry;
-  now: number;
-  zone: string | undefined;
-  onOpen: () => void;
-}) {
-  const waiting = waitingWords(entry);
-  const deal = dealWords(entry);
-  const role = roleLine(entry);
-  // The last touch in the Rolodex's words. With no waiting words it is the foot, at rest (a
-  // foot is never empty); else, with no role, it is the line under the name (a
-  // name is never alone); only with both a role and waiting words is it the raised caption.
-  const touch = touchWords(entry, now, zone);
-  const footLeft = waiting ?? touch;
-  const lineShown = role ?? (waiting ? touch : null);
-  const touchAtRest = footLeft === touch || lineShown === touch;
-  return (
-    <BoardTile
-      tile="person"
-      face
-      id={entry.path}
-      label={entry.name}
-      description={[role, touch, waiting, deal].filter(Boolean).join(", ")}
-      {...(touchAtRest ? {} : { caption: touch })}
-      onOpen={onOpen}
-    >
-      <FaceFace
-        side
-        mark={<Monogram letters={initials(entry.name)} />}
-        name={entry.name}
-        line={lineShown}
-        footLeft={footLeft}
-        footRight={deal ? <Money book="grow" figure={deal} /> : undefined}
-      />
-    </BoardTile>
-  );
+/** Draws each of a shelf's people: what is next with them is read once for the shelf. */
+export function usePersonTile(now: number, zone: string | undefined, any: boolean) {
+  const navigator = useNavigator();
+  const background = useBackground();
+  const open = useOpenPage();
+  const needs = useNeeds().items;
+  const meetings = useMeetingsAround(now, any);
+  const nextWith = (entry: RolodexPageEntry): NextWith => {
+    if (entry.kind !== "person") return { draft: null, meeting: null };
+    const them = entryThem(entry);
+    const [draft] = needsAbout(needs, them);
+    return {
+      draft: draft ? { ...draftWords(draft), card: draft.part.card.id } : null,
+      meeting: nextOf(meetingsWith(meetings, them), now, zone),
+    };
+  };
+  const moves = {
+    review: (card: string) => navigator.go("approvals", { tab: card }),
+    openMeeting: (m: CalendarMeeting) => navigator.go("meeting", { id: m.id }),
+    open: (entry: RolodexPageEntry) => open(entry.path),
+    ask: (entry: RolodexPageEntry, what: string) =>
+      askInBackground(background, PERSON.ask(what, entry.name, entry.path), PERSON.asked),
+  };
+  return function PersonTile(entry: RolodexPageEntry) {
+    return (
+      <li key={entry.path} data-board-tile="person" className="flex min-h-0 min-w-0">
+        <PageCard
+          entry={entry}
+          now={now}
+          clock={now}
+          zone={zone}
+          saysKind={false}
+          next={nextWith(entry)}
+          moves={moves}
+          onOpen={() => open(entry.path)}
+        />
+      </li>
+    );
+  };
 }

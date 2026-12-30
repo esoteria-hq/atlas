@@ -1,5 +1,5 @@
 /* global document */
-/* Where the orb's dots go to spell a figure ("$18,400"), and how thick the stroke is at each. */
+// Where the orb's dots stand when they become a figure.
 
 export function figureTargets(text, W, H, count, R, family) {
   const oc = document.createElement("canvas");

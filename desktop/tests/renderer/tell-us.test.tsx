@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, settle, statuses } from "./open-main-window";
+import { openMainWindow, searchTo, settle, statuses } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 const settingsNav = () => screen.getByRole("navigation", { name: "Settings" });
@@ -17,10 +17,10 @@ const sent = (engine: FakeEngine) =>
 
 async function openTellUs(options: Parameters<typeof openMainWindow>[0] = {}) {
   const page = await openMainWindow(options);
-  await railTo(page.user, "Settings");
-  await screen.findByRole("heading", { level: 1, name: "Settings" });
-  await page.user.click(within(settingsNav()).getByRole("button", { name: "Tell us" }));
+  // Named by ⌘K and by links in Atlas's answers; Settings' own list leaves it to the account menu.
+  await searchTo(page.user, "Tell us");
   await screen.findByRole("region", { name: "Tell us" });
+  expect(within(settingsNav()).queryByRole("button", { name: "Tell us" })).toBeNull();
   return page;
 }
 

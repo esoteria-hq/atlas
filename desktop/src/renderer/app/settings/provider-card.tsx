@@ -13,7 +13,9 @@ import { Icon } from "../../components/icon";
 import { Chip } from "../../components/ui/chip";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { ServiceMark } from "./ServiceMark";
 import { Commands, notSaved, ROWS } from "./settings-parts";
+import { Progress } from "../../components/progress";
 
 /** What the provider costs the user: nothing, their own account's bill, or a plan they already
  * pay for. */
@@ -113,11 +115,13 @@ export function ProviderCard(props: ProviderCardProps) {
     <li
       aria-labelledby={nameId}
       aria-current={state.kind === "chosen" ? "true" : undefined}
-      className="flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
+      className="group flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
     >
-      <span className="grid size-9 flex-none place-items-center rounded-inset bg-paper-3 text-ink-2">
-        <Icon name={where.kind === "this-computer" ? "computer" : "globe"} />
-      </span>
+      {where.kind === "this-computer" ? (
+        <Icon name="computer" className="flex-none text-ink-2" />
+      ) : (
+        <ServiceMark name={name} />
+      )}
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2">
           <b id={nameId} className="text-body font-medium text-ink">
@@ -318,12 +322,9 @@ export function DownloadProgress({
           aria-valuemax={100}
           aria-valuenow={share}
           aria-valuetext={words}
-          className="block h-1 overflow-hidden rounded-full bg-paper-3"
+          className="block"
         >
-          <i
-            className="block h-full rounded-full bg-work transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${share}%` }}
-          />
+          <Progress share={share / 100} />
         </span>
         <span className="text-faint text-ink-3">{words}</span>
       </span>

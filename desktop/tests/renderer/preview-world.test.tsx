@@ -78,7 +78,7 @@ describe("the preview's world", () => {
     const { user } = await openWorld();
     await railTo(user, /^Needs you/);
     const text = await openCard(user, "Text to Acme deal");
-    expect(text).toHaveTextContent("Grow: $15,000 Grow · You said");
+    expect(text).toHaveTextContent("$15,000 to earn · You said");
   }, 30_000);
 
   it("has a chat with a long job, its files, and Atlas's question, but never its plan", async () => {
@@ -213,7 +213,7 @@ describe("the preview's world", () => {
     await openWorld();
 
     const line = await screen.findByRole("group", {
-      name: "Realized this month · Grow $5,000",
+      name: "$5,000 earned this month",
     });
     expect(line).toBeVisible();
     expect(line).toHaveTextContent("this month");

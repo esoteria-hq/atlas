@@ -1,14 +1,35 @@
-// A document's row and what a list keeps, shared by the Documents list drawn whole and drawn long.
+// A document's row, the Library's own, and what a list keeps, shared by the
+// Documents list drawn whole and drawn long.
 import { useId, useState } from "react";
 import type { DocSummary } from "../../api/documents";
+import { DayLeaf } from "../../components/face";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW } from "../../components/use-roving-list";
+import type { DayNamed } from "../../lib/shelf-days";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { HomeRow } from "../home";
-import { type DocTab, docIcon, headingOf, KEEPS, topLine } from "./documents-words";
-import { titleLook, unreadName } from "./unread-look";
+import { ShelfRow } from "../library";
+import {
+  type DocTab,
+  docIcon,
+  headingOf,
+  KEEPS,
+  kindName,
+  tabOf,
+  topLine,
+} from "./documents-words";
+import { unreadName } from "./unread-look";
+
+/** A day over its documents: its leaf and its name, as the Library's shelf says it. */
+export function DayHead({ label, leaf }: DayNamed) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <DayLeaf {...leaf} />
+      {label}
+    </span>
+  );
+}
 
 export function DocRow({
   doc,
@@ -19,22 +40,21 @@ export function DocRow({
   when: string;
   onOpen: (id: string) => void;
 }) {
-  const read = doc.readAt !== null;
+  const unread = doc.readAt === null;
   const heading = headingOf(doc);
-  const line = doc.line || doc.origin?.from || "";
   return (
-    <HomeRow
-      listKey={`doc:${doc.id}`}
+    <ShelfRow
+      id={`doc:${doc.id}`}
       icon={docIcon(doc)}
-      title={
-        <span className="inline-flex min-w-0 items-center gap-2">
-          {!read && <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-ink" />}
-          <span className={cn("truncate", titleLook(read))}>{heading}</span>
-        </span>
+      title={heading}
+      line={doc.line}
+      from={
+        // Two of one meeting go by one name.
+        tabOf(doc) === "meeting" ? kindName(doc) : doc.line ? null : doc.origin?.from
       }
-      line={line || undefined}
-      end={<span className="text-faint text-ink-3">{when}</span>}
-      label={unreadName(heading, !read)}
+      when={when}
+      unread={unread}
+      label={unreadName(heading, unread)}
       description={[topLine(doc), doc.origin?.from, doc.line, when].filter(Boolean).join(", ")}
       onOpen={() => onOpen(doc.id)}
     />

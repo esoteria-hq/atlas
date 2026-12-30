@@ -9,7 +9,7 @@ import { FakeDocuments, type FakeDocument } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
-import { openMainWindow, railTo, searchTo } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, reachBox } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 
 const DANA = pageOf(
@@ -68,7 +68,7 @@ async function openDana(engine: FakeEngine, pageCopy?: CopyShelf) {
   return opened;
 }
 
-const chip = (label: string) => screen.findByRole("button", { name: `“${label}”` });
+const chip = (label: string) => screen.findByRole("button", { name: label });
 
 it("reports a page's chips once a visit, by the page's subject, and a click as a pick", async () => {
   const engine = engineWithDana([NUDGE, TERMS]);
@@ -78,7 +78,7 @@ it("reports a page's chips once a visit, by the page's subject, and a click as a
   await waitFor(() =>
     expect(engine.pageAsks.shown).toEqual([{ place: ON_DANA, labels: [NUDGE.label, TERMS.label] }]),
   );
-  await user.type(screen.getByRole("textbox", { name: BOX }), "Who is she?");
+  await user.type(await reachBox(BOX), "Who is she?");
 
   await user.click(await chip(NUDGE.label));
 
@@ -91,9 +91,7 @@ it("reports a page's chips once a visit, by the page's subject, and a click as a
     page: ON_DANA,
     text: NUDGE.ask,
   });
-  await waitFor(() =>
-    expect(screen.queryByRole("button", { name: `“${NUDGE.label}”` })).toBeNull(),
-  );
+  await waitFor(() => expect(screen.queryByRole("button", { name: NUDGE.label })).toBeNull());
   expect(engine.pageAsks.shown).toHaveLength(1);
   expect(engine.requests.filter((r) => r.method === "suggestion.shown")).toHaveLength(1);
 });
@@ -112,7 +110,7 @@ it("opens the next window's Say line with what was suggested last, before Atlas 
   await openMainWindow({ engine: silent, pageCopy: shelf, served: { meetings: "engine" } });
   await screen.findByRole("heading", { level: 1, name: "Dana Kim" });
 
-  expect(screen.getByRole("button", { name: `“${NUDGE.label}”` })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: NUDGE.label })).toBeInTheDocument();
   await waitFor(() =>
     expect(silent.pageAsks.shown).toEqual([{ place: ON_DANA, labels: [NUDGE.label] }]),
   );
@@ -129,7 +127,7 @@ it("shows what was suggested last for a page whose words changed, until Atlas an
   act(() => engine.rolodexChanged());
   await screen.findByText("Renewal signed in March.");
 
-  expect(screen.getByRole("button", { name: `“${NUDGE.label}”` })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: NUDGE.label })).toBeInTheDocument();
 });
 
 it("keeps what was suggested last for a page when Atlas fails to suggest again", async () => {
@@ -147,7 +145,7 @@ it("keeps what was suggested last for a page when Atlas fails to suggest again",
     expect(engine.requests.filter((r) => r.method === "page.suggest")).toHaveLength(2),
   );
 
-  expect(screen.getByRole("button", { name: `“${NUDGE.label}”` })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: NUDGE.label })).toBeInTheDocument();
 });
 
 it("reports a chip said over the window as a pick by voice", async () => {

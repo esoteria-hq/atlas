@@ -14,6 +14,7 @@ import { clockIn, dateIn } from "../../lib/time";
 import { useLinks } from "../shell/links";
 import { byAtlasItself, byWords } from "./trail-words";
 import { FinancialLine, WorthLine } from "../approvals";
+import { RecordMark } from "./RecordMark";
 
 function kindOf(record: TrailEntry): string {
   if (record.value?.worth === "answer" && !record.flags?.out) return "Answer";
@@ -52,11 +53,9 @@ export function TrailReceipt({ record, onClose }: { record: TrailEntry; onClose:
       }).replace(",", "")}, ${clockIn(new Date(record.at), zone)}`
     : null;
   return (
-    <article
-      aria-label={record.text}
-      className="flex flex-col gap-4 rounded-[16px] bg-paper-2 p-5 text-body shadow-[inset_0_0_0_1px_var(--color-hair)]"
-    >
+    <article aria-label={record.text} className="flex flex-col gap-4 p-5 text-body">
       <header className="flex items-center gap-2 text-meta text-ink-3">
+        <RecordMark record={record} className="text-ink-2" />
         <span className="font-medium text-ink-2">{kindOf(record)}</span>
         <Button
           variant="plain"
@@ -69,7 +68,7 @@ export function TrailReceipt({ record, onClose }: { record: TrailEntry; onClose:
           <Icon name="x" size="s" />
         </Button>
       </header>
-      <h2 className="m-0 text-body font-medium text-ink [text-wrap:balance]">{record.text}</h2>
+      <h2 className="m-0 text-title font-medium text-ink [text-wrap:balance]">{record.text}</h2>
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-meta [&_dd]:m-0 [&_dd]:text-ink [&_dt]:text-ink-3">
         {when && (
           <>

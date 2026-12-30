@@ -21,15 +21,16 @@ export type SettledTone = Exclude<CardStateTone, "working">;
 
 /** Each state's icon and colours: every state says its word beside its icon, never colour alone. */
 export const STATE_LOOK: Record<CardStateTone, { icon: IconName; className: string }> = {
-  working: { icon: "clock", className: "bg-work-soft text-work" },
-  success: { icon: "check", className: "bg-settled-soft text-settled" },
-  failure: { icon: "alert", className: "bg-warn-soft text-warn" },
-  stopped: { icon: "pause", className: "bg-paused-soft text-paused" },
+  working: { icon: "clock", className: "bg-paper-3 text-ink-2" },
+  success: { icon: "check", className: "bg-paper-3 text-ink-2" },
+  failure: { icon: "alert", className: "bg-paper-3 text-warn" },
+  stopped: { icon: "pause", className: "bg-paper-3 text-ink-2" },
   quiet: { icon: "x", className: "bg-paper text-answer" },
-  handed: { icon: "hand", className: "bg-paused-soft text-paused" },
+  handed: { icon: "hand", className: "bg-paper-3 text-ink-2" },
 };
 
-/** A card's money as its pill says it: its figure and book ("$14,000", "Grow"), or Answer alone. */
+/** A card's money as its pill says it: its figure and its word ("$14,000", "to earn"), or Answer
+ * alone. */
 export interface PillWorth {
   amount?: string;
   word: string;
@@ -39,7 +40,7 @@ export interface PillWorth {
  * card opened: the one thing the user needs now. A card Atlas
  * works on, or that stopped, failed, paused or closed, says its state alone ("Paused ·
  * Answer" reads as "you must answer"); one that went says its state and its money ("Sent ·
- * $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a figure, else
+ * $14,000 to earn", "Sent · Answer"); one waiting says its tag, a figure, else
  * Answer (the user kept Answer, 2026-11-07). */
 export function pillSays(
   state: Pick<CardState, "tone"> | null,
@@ -63,7 +64,7 @@ export function CardStatePill({
       data-card-state={state.tone}
       data-tone={state.tone}
       className={cn(
-        "inline-flex flex-none items-center gap-1 rounded-full px-2 py-0.5 text-faint font-medium whitespace-nowrap",
+        "inline-flex flex-none items-center gap-1 rounded-[6px] px-2 py-0.5 text-faint font-medium whitespace-nowrap",
         look.className,
       )}
     >
@@ -91,10 +92,13 @@ export function CardWhy({ state }: { state: CardState | null }) {
   if (!state?.why) return null;
   const [line, rest] = firstSentence(state.why);
   const [reason, more] = state.reason ? firstSentence(state.reason) : [null, null];
-  const details = [rest, more].filter(Boolean).join("\n\n");
+  // With a reason, the pill has said that it didn't go: what became of it is under Details.
+  const details = [reason ? line : null, rest, more].filter(Boolean).join("\n\n");
   return (
     <>
-      <p className="m-0 text-meta leading-[18px] text-ink-3 [overflow-wrap:anywhere]">{line}</p>
+      {!reason && (
+        <p className="m-0 text-meta leading-[18px] text-ink-3 [overflow-wrap:anywhere]">{line}</p>
+      )}
       {reason && (
         <p className="m-0 text-meta leading-[18px] text-ink-2 [overflow-wrap:anywhere]">{reason}</p>
       )}

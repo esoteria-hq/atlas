@@ -1,11 +1,112 @@
 // The preview's Rolodex pages (rolodex.pages, rolodex.page, rolodex.source, rolodex.history): Priya
-// at Acme with the pilot open and a source note her page cites, Rosa and Leo, Acme's page with its
-// deal (the open deals' total) and the pilot's own page, a hiring round Priya and Nina share, Nina
-// within reach through Priya, and a little of History.
+// at Acme with the pilot open and a source note her page cites, Rosa and Leo, a page for each open
+// deal and for each company anyone works at (`seedDealsAndCompanies`), a hiring round Priya and
+// Nina share, Nina within reach through Priya, and a little of History.
+import type { PageDeal } from "../src/contract/generated";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
 import { entryOf, pageOf } from "../tests/renderer/fake-rolodex-pages";
 
+/** The open deals, once: Sales reads them from the people on them, People from their own pages and
+ * their companies', and what cards and Activity say they are worth is the same (world-cards.ts,
+ * world-trail.ts). */
+interface Deal {
+  slug: string;
+  name: string;
+  company: string;
+  person: string;
+  stage: string;
+  crm_stage: string;
+  amount: number;
+  currency: string;
+  /** Days from today. */
+  closes: number;
+  touched: number;
+  about: string;
+}
+const DEALS: readonly Deal[] = [
+  {
+    slug: "acme-pilot",
+    name: "Acme pilot",
+    company: "Acme",
+    person: "Priya Shah",
+    stage: "negotiating",
+    crm_stage: "Contract sent",
+    amount: 12_000,
+    currency: "USD",
+    closes: 20,
+    touched: 2,
+    about: "[[people/priya-shah]] asked for 24 seats; their legal team signs off.",
+  },
+  {
+    slug: "contoso-expansion",
+    name: "Contoso expansion",
+    company: "Contoso",
+    person: "Elena Novak",
+    stage: "negotiating",
+    crm_stage: "Negotiation",
+    amount: 14_000,
+    currency: "USD",
+    closes: 41,
+    touched: 24,
+    about: "Seats for the Oslo office. [[people/elena-novak]] wants last quarter's numbers first.",
+  },
+  {
+    slug: "litware-rollout",
+    name: "Litware rollout",
+    company: "Litware",
+    person: "Tom Berg",
+    stage: "meeting",
+    crm_stage: "Demo",
+    amount: 19_200,
+    currency: "USD",
+    closes: 62,
+    touched: 40,
+    about:
+      "The whole support team, after a demo. [[people/tom-berg]] needs someone senior behind it.",
+  },
+  {
+    slug: "globex-renewal",
+    name: "Globex renewal",
+    company: "Globex",
+    person: "Lucy Chen",
+    stage: "negotiating",
+    crm_stage: "Negotiation",
+    amount: 8_500,
+    currency: "USD",
+    closes: 33,
+    touched: 0,
+    about: "A second year on the same terms. [[people/lucy-chen]] decides.",
+  },
+];
+/** The companies the people on this page work at, each with a page of its own. */
+const COMPANIES: readonly { name: string; about: string; relationship?: "client" }[] = [
+  {
+    name: "Acme",
+    relationship: "client",
+    about: "A logistics company in Austin. [[people/priya-shah]] leads the [[deals/acme-pilot]].",
+  },
+  { name: "Contoso", relationship: "client", about: "Industrial parts, from Oslo." },
+  { name: "Litware", relationship: "client", about: "Support software for clinics." },
+  { name: "Globex", about: "Energy, in Rotterdam. Up for renewal." },
+  { name: "Wingtip", about: "Toys, in Copenhagen." },
+];
+const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const companyLink = (name: string) => ({ path: `companies/${slugOf(name)}.md`, name });
+const personLink = (name: string) => ({ path: `people/${slugOf(name)}.md`, name });
+const openDealOf = (deal: Deal) => ({
+  name: deal.name,
+  amount: deal.amount,
+  currency: deal.currency,
+  stage: deal.stage,
+  close: daysAgo(-deal.closes),
+  last_touch: daysAgo(deal.touched),
+});
+
 const DAY = 86_400_000;
+function openDealFor(person: string) {
+  const deal = DEALS.find((one) => one.person === person);
+  return deal ? openDealOf(deal) : null;
+}
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
 
 export function seedRolodexPages(engine: FakeEngine): void {
@@ -23,6 +124,7 @@ export function seedRolodexPages(engine: FakeEngine): void {
         last_touch: daysAgo(2),
         user_owes: 1,
         labels: ["VIP"],
+        open_deal: openDealFor("Priya Shah"),
         emails: ["priya@acme.com"],
       }),
       {
@@ -35,7 +137,7 @@ export function seedRolodexPages(engine: FakeEngine): void {
           "",
           "## Where things stand",
           "",
-          "She asked for pricing for 40 seats ([email](../raw/2026/10/gm-18c2.md)). You owe it Friday.",
+          "She asked for pricing for 24 seats ([email](../raw/2026/10/gm-18c2.md)).",
           "",
           "## Touches",
           "",
@@ -62,10 +164,11 @@ export function seedRolodexPages(engine: FakeEngine): void {
         path: "people/rosa-lima.md",
         name: "Rosa Lima",
         tab: "not_sure_yet",
+        company_name: "Wingtip",
         last_touch: daysAgo(20),
-        emails: ["rosa@acme.com"],
+        emails: ["rosa@wingtip.com"],
       }),
-      { handles: ["rosa@acme.com"], body: "On the Acme kickoff with [[people/priya-shah]]." },
+      { handles: ["rosa@wingtip.com"], body: "On the Acme kickoff with [[people/priya-shah]]." },
     ),
   );
   pages.add(
@@ -75,6 +178,7 @@ export function seedRolodexPages(engine: FakeEngine): void {
         name: "Leo Park",
         tab: "no_reply_yet",
         waiting_on_user: true,
+        company_name: "Globex",
         last_touch: daysAgo(1),
         emails: ["leo@globex.com"],
       }),
@@ -83,9 +187,9 @@ export function seedRolodexPages(engine: FakeEngine): void {
   );
   // The two buyers the preview's noticed finding names as waiting on a reply (world.ts), so a start
   // that shows who waits shows the same two people.
-  for (const [slug, name, email] of [
-    ["ken-ito", "Ken Ito", "ken@contoso.com"],
-    ["lucy-chen", "Lucy Chen", "lucy@globex.com"],
+  for (const [slug, name, email, company] of [
+    ["ken-ito", "Ken Ito", "ken@contoso.com", "Contoso"],
+    ["lucy-chen", "Lucy Chen", "lucy@globex.com", "Globex"],
   ] as const)
     pages.add(
       pageOf(
@@ -94,6 +198,9 @@ export function seedRolodexPages(engine: FakeEngine): void {
           name,
           tab: "no_reply_yet",
           waiting_on_user: true,
+          company: companyLink(company).path,
+          company_name: company,
+          open_deal: openDealFor(name),
           last_touch: daysAgo(0),
           updated: daysAgo(0),
           emails: [email],
@@ -107,49 +214,12 @@ export function seedRolodexPages(engine: FakeEngine): void {
     }),
   );
   const priya = { path: "people/priya-shah.md", name: "Priya Shah" };
-  const acme = { path: "companies/acme.md", name: "Acme" };
-  const pilot = {
-    name: "Acme pilot",
-    stage: "negotiating",
-    crm_stage: "Proposal sent",
-    amount: 48000,
-    currency: "USD",
-    close: daysAgo(-20),
-    people: [priya],
-    page: "deals/acme-pilot.md",
-  };
-  pages.add(
-    pageOf(entryOf({ ...acme, relationship: "client" }), {
-      deals: [pilot],
-      body: "A logistics company in Austin. [[people/priya-shah]] leads the [[deals/acme-pilot]].",
-    }),
-  );
-  pages.add(
-    pageOf(
-      entryOf({
-        path: "deals/acme-pilot.md",
-        name: "Acme pilot",
-        company: acme.path,
-        company_name: acme.name,
-        deal: pilot,
-        open_deal: {
-          name: pilot.name,
-          amount: 48000,
-          currency: "USD",
-          stage: pilot.stage,
-          close: pilot.close,
-          last_touch: daysAgo(2),
-        },
-        people: [priya],
-      }),
-      {
-        people: [{ ...priya, title: "VP Sales", handle: "priya@acme.com" }],
-        companies: [acme],
-        body: "[[people/priya-shah]] asked for 40 seats; their legal team signs off.",
-        links_to: [priya, acme],
-      },
-    ),
-  );
+  const acme = companyLink("Acme");
+  // The week's people named on a deal carry it, as the engine sends each their own largest one.
+  for (const deal of DEALS) {
+    const page = pages.pages.get(personLink(deal.person).path);
+    if (page) page.entry.open_deal = openDealOf(deal);
+  }
   const nina = { path: "people/nina-ross.md", name: "Nina Ross" };
   pages.add(
     pageOf(
@@ -167,7 +237,7 @@ export function seedRolodexPages(engine: FakeEngine): void {
   );
   pages.sources.set(
     "raw/2026/10/gm-18c2.md",
-    "Email from Priya Shah: **Could you send pricing for 40 seats by Friday?**",
+    "Email from Priya Shah: **Could you send pricing for 24 seats?**",
   );
   pages.withinReach = [
     {
@@ -191,4 +261,73 @@ export function seedRolodexPages(engine: FakeEngine): void {
       paths: ["people/priya-shah.md", "people/rosa-lima.md"],
     },
   ];
+}
+
+/** A page for every company someone in People works at and every open deal someone there carries,
+ * so People counts the deals Sales shows, each at the same amount. Run once everyone is in. */
+export function seedDealsAndCompanies(engine: FakeEngine): void {
+  const pages = engine.rolodexPages;
+  const people = [...pages.pages.values()].filter(
+    // The user's own company is no page of theirs.
+    ({ entry }) => entry.kind === "person" && !entry.colleague && entry.tab !== "colleagues",
+  );
+  const dealsAt = new Map<string, PageDeal[]>();
+  const listed = new Set<string>();
+  for (const { entry } of people) {
+    const { open_deal: open, company_name: company } = entry;
+    if (!open || !company) continue;
+    const written = DEALS.find((deal) => deal.name === open.name);
+    const path = `deals/${written?.slug ?? slugOf(`${company} ${open.name}`)}.md`;
+    if (listed.has(path)) continue;
+    listed.add(path);
+    const who = { path: entry.path, name: entry.name };
+    const at = companyLink(company);
+    const deal: PageDeal = {
+      name: open.name,
+      stage: open.stage,
+      crm_stage: written?.crm_stage ?? null,
+      amount: open.amount,
+      currency: open.currency,
+      close: open.close,
+      people: [who],
+      page: path,
+    };
+    dealsAt.set(company, [...(dealsAt.get(company) ?? []), deal]);
+    pages.add(
+      pageOf(
+        entryOf({
+          path,
+          name: open.name,
+          company: at.path,
+          company_name: company,
+          deal,
+          open_deal: open,
+          people: [who],
+        }),
+        {
+          people: [{ ...who, title: entry.title, handle: entry.emails[0] ?? null }],
+          companies: [at],
+          body: written?.about ?? `[[${entry.path.replace(/\.md$/, "")}]] is the one deciding.`,
+          links_to: [who, at],
+        },
+      ),
+    );
+  }
+  for (const name of new Set(people.flatMap(({ entry }) => entry.company_name ?? []))) {
+    const known = COMPANIES.find((company) => company.name === name);
+    const here = people.filter(({ entry }) => entry.company_name === name);
+    for (const { entry } of here) entry.company = companyLink(name).path;
+    pages.add(
+      pageOf(entryOf({ ...companyLink(name), relationship: known?.relationship ?? null }), {
+        deals: dealsAt.get(name) ?? [],
+        people: here.map(({ entry }) => ({
+          path: entry.path,
+          name: entry.name,
+          title: entry.title,
+          handle: entry.emails[0] ?? null,
+        })),
+        body: known?.about ?? "",
+      }),
+    );
+  }
 }

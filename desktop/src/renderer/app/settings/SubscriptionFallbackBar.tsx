@@ -45,7 +45,7 @@ export function SubscriptionFallbackBar({
       {backup && (
         <div
           data-ui-anchor="subscription-waterfall"
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-5 py-3"
         >
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-meta font-medium text-ink-2">
@@ -69,7 +69,7 @@ export function SubscriptionFallbackBar({
       {paidFallback && (
         <div
           data-ui-anchor="paid-fallback-active"
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-5 py-3"
         >
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-meta font-medium text-ink-2">

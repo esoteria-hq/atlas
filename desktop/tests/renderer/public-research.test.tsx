@@ -20,7 +20,7 @@ it("turns Hacker News on and off from its tile, with no sign-in", async () => {
   const drawer = await screen.findByRole("dialog", { name: "Hacker News" });
   await user.click(within(drawer).getByRole("button", { name: "Turn on Hacker News" }));
 
-  const tile = within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+  const tile = within(screen.getByRole("region", { name: /^Connected/ })).getByRole("article", {
     name: "Hacker News",
   });
   await user.click(within(tile).getByRole("button", { name: "Manage Hacker News" }));

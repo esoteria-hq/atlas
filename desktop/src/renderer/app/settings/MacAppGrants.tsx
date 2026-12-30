@@ -26,14 +26,14 @@ export function MacAppGrantsSection() {
         <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
       ) : read.data.apps.length === 0 ? (
         <ul className={ROWS}>
-          <Row title="Always allowed">
+          <Row icon="computer" title="Always allowed">
             <span className={VALUE}>None yet</span>
           </Row>
         </ul>
       ) : (
         <ul className={ROWS} aria-label="Always allowed">
           {read.data.apps.map(({ bundle_id: bundleId, app }) => (
-            <Row key={bundleId} title={app} sub="Always allowed">
+            <Row key={bundleId} icon="check" title={app}>
               <Button
                 size="sm"
                 variant="quiet"

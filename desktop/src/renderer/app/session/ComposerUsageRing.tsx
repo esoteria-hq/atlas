@@ -56,6 +56,9 @@ interface UsageRingModel {
   readonly limit: LimitSignal | null;
 }
 
+/** From this full on, the ring shows without being looked for. */
+const WORTH_SAYING = 0.5;
+
 export function ComposerUsageRing({
   placement = "above",
   context = null,
@@ -103,8 +106,13 @@ export function ComposerUsageRing({
           aria-label="Usage"
           title={model.title}
           className={cn(
-            "grid size-8 flex-none place-items-center rounded-full text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink",
-            open && "bg-paper-3 text-ink",
+            "grid size-8 flex-none place-items-center rounded-full text-ink-2 transition-[color,background-color,opacity] duration-[220ms] hover:bg-paper-3 hover:text-ink focus-visible:opacity-100",
+            // Every box has the same five things in it; how full the chat is joins them once it
+            // matters, or under the pointer and by Tab.
+            !model.limited &&
+              model.progress < WORTH_SAYING &&
+              "opacity-0 group-hover/ask:opacity-100",
+            open && "bg-paper-3 text-ink opacity-100",
           )}
         >
           <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true">

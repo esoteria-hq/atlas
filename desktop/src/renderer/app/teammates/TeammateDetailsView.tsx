@@ -44,6 +44,7 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { skillIcon } from "./skill-icon";
 import { howOften } from "../routines";
 import {
   CodeSessionMeta,
@@ -51,7 +52,8 @@ import {
   useStopTeammateCodeSession,
 } from "../cards/TeammateCodeCard";
 import { markOf, type TeammateMarkId } from "./teammate-marks";
-import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
+import { MarkPicker } from "./TeammateAvatar";
+import { TeammatePortrait } from "./TeammatePortrait";
 import { FIELD_LOOK } from "../../components/ui/field";
 
 const MEMORY_KINDS: readonly { id: TeammateMemoryKind; label: string }[] = [
@@ -64,8 +66,9 @@ const MEMORY_STARTERS: readonly string[] = [
   "Flag conflicts and tentative items first.",
 ];
 
-const BENTO_CARD =
-  "flex flex-col gap-3 rounded-[14px] border border-hair-2 bg-paper-2 p-3.5 shadow-(--shadow-sheet)";
+/** A part of who they are: its name, then its things. Air parts one from the next, not a box. */
+const PART = "flex flex-col gap-2.5";
+const PART_NAME = "text-meta font-medium text-ink";
 
 const QUIET_ACTION =
   "rounded-[6px] px-2 py-1 text-faint font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink";
@@ -91,7 +94,7 @@ export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
   const [editing, setEditing] = useState(false);
 
   return (
-    <div data-teammate-details="" className="flex flex-none flex-col gap-3">
+    <div data-teammate-details="" className="flex flex-none flex-col gap-7">
       <ProfileSection
         teammate={teammate}
         activeRoutineCount={activeRoutineCount}
@@ -182,17 +185,21 @@ function ProfileSection({
 
   const isDelete = confirm === "delete";
   return (
-    <section data-bento-card="profile" className={BENTO_CARD}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <TeammateAvatar
+    <section
+      data-bento-card="profile"
+      className="plate relative flex flex-col overflow-hidden rounded-paper-2 [&>*]:relative"
+    >
+      <div className="group flex items-stretch gap-2 pr-3">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <TeammatePortrait
+            name={teammate.name}
             color={editing ? mark : teammate.avatar_color}
-            size="lg"
             working={Boolean(teammate.working) || (teammate.coding_count ?? 0) > 0}
+            className="my-4 ml-4 size-20 flex-none"
           />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-body font-medium text-ink">{teammate.name}</div>
-            <div className="truncate text-faint text-ink-3">
+          <div className="min-w-0 flex-1 py-3">
+            <div className="truncate text-title font-medium text-ink">{teammate.name}</div>
+            <div className="truncate text-meta text-ink-3">
               {profileSubtitle(teammate, activeRoutineCount)}
             </div>
           </div>
@@ -243,7 +250,7 @@ function ProfileSection({
       </div>
 
       {editing && (
-        <div className="flex flex-col gap-3 border-t border-hair-2 pt-3">
+        <div className="flex flex-col gap-3 border-t border-hair-2 bg-paper-2 p-4">
           <input
             type="text"
             aria-label="Teammate name"
@@ -323,9 +330,9 @@ function InstructionsCard({
   const isLong = text.length > 150 || text.split("\n").length > 3;
 
   return (
-    <section data-bento-card="instructions" className={BENTO_CARD}>
+    <section data-bento-card="instructions" className={PART}>
       <div className="flex items-center justify-between gap-2">
-        <span className="label">Standing instructions</span>
+        <span className={PART_NAME}>Standing instructions</span>
         {text ? (
           isLong && (
             <button
@@ -353,8 +360,8 @@ function InstructionsCard({
           {text}
         </p>
       ) : (
-        <p className="m-0 text-meta leading-[1.5] text-ink-3">
-          No standing instructions yet. Add them here or tell {teammate.name} directly in chat.
+        <p className="m-0 text-meta text-ink-3">
+          None yet. Add them here, or tell {teammate.name} in chat.
         </p>
       )}
     </section>
@@ -366,9 +373,9 @@ function CodingSessionsCard({ teammate }: { teammate: TeammateView }) {
   if (sessions.length === 0) return null;
 
   return (
-    <section data-bento-card="coding-sessions" className={BENTO_CARD}>
+    <section data-bento-card="coding-sessions" className={PART}>
       <div className="flex items-center justify-between gap-2">
-        <span className="label">Coding sessions · {sessions.length}</span>
+        <span className={PART_NAME}>Coding sessions · {sessions.length}</span>
       </div>
       <ul aria-label="Coding sessions" className="m-0 list-none p-0">
         {sessions.map((item) => (
@@ -483,9 +490,11 @@ function RoutinesSection({
     });
 
   return (
-    <section data-bento-card="routines" className={BENTO_CARD}>
+    <section data-bento-card="routines" className={PART}>
       <div className="flex items-center justify-between gap-2">
-        <span className="label">Routines{routines.length > 0 ? ` · ${routines.length}` : ""}</span>
+        <span className={PART_NAME}>
+          Routines{routines.length > 0 ? ` · ${routines.length}` : ""}
+        </span>
         <button
           type="button"
           data-raw="row"
@@ -499,7 +508,7 @@ function RoutinesSection({
         <p className="m-0 text-meta text-ink-3">Loading routines…</p>
       ) : routines.length === 0 ? (
         <p className="m-0 text-meta text-ink-3">
-          No routines assigned yet. Ask {teammate.name} in chat to set up a recurring check.
+          None yet. Ask {teammate.name} in chat for a recurring check.
         </p>
       ) : (
         <ul aria-label="Teammate routines" className="m-0 list-none p-0">
@@ -513,8 +522,12 @@ function RoutinesSection({
             return (
               <li
                 key={routine.id}
-                className="flex items-center gap-2 border-t border-hair-2 py-2.5 first:border-t-0"
+                className="group flex items-center gap-2 border-t border-hair-2 py-2.5 first:border-t-0"
               >
+                <Icon
+                  name={skillIcon({ name: routine.name })}
+                  className="flex-none text-ink-2 mr-1.5"
+                />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-body font-medium text-ink">{routine.name}</span>
                   <span className="truncate text-faint text-ink-3">
@@ -600,9 +613,11 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
   };
 
   return (
-    <section data-bento-card="memory" className={BENTO_CARD}>
+    <section data-bento-card="memory" className={PART}>
       <div className="flex items-center justify-between gap-2">
-        <span className="label">Memory{memories.length > 0 ? ` · ${memories.length}` : ""}</span>
+        <span className={PART_NAME}>
+          Memory{memories.length > 0 ? ` · ${memories.length}` : ""}
+        </span>
         <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-paper-3 p-0.5">
           {MEMORY_KINDS.map((option) => (
             <button
@@ -629,7 +644,7 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
           {memories.map((item) => (
             <li
               key={item.id}
-              className="group/mem flex items-start gap-2 rounded-[10px] border border-hair-2 bg-paper px-2.5 py-2"
+              className="group/mem flex items-start gap-2 rounded-paper bg-paper px-3 py-2"
             >
               <span className="mt-0.5 flex-none rounded-[4px] bg-paper-3 px-1.5 py-0.5 text-[11px] font-medium text-ink-2">
                 {item.kind === "profile" ? "Rule" : "Journal"}
@@ -652,7 +667,7 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
         </ul>
       ) : (
         <p className="m-0 text-meta text-ink-3">
-          Private notes and standing rules learned by {teammate.name} appear here.
+          What {teammate.name} learns, and the rules you give, stay here.
         </p>
       )}
 
@@ -690,7 +705,7 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
               data-raw="chip"
               disabled={writeMemory.isPending}
               onClick={() => void saveFact(starter)}
-              className="rounded-full border border-dashed border-hair px-2.5 py-1 text-[11px] text-ink-3 transition-colors hover:border-ink hover:bg-paper-3 hover:text-ink"
+              className="rounded-[6px] border border-dashed border-hair px-2.5 py-1 text-[11px] text-ink-3 transition-colors hover:border-ink hover:bg-paper-3 hover:text-ink"
             >
               + {starter}
             </button>

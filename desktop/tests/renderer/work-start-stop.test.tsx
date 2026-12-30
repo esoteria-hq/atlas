@@ -9,7 +9,7 @@ import { StarterTile } from "../../src/renderer/app/work/StarterTile";
 import { useRovingList } from "../../src/renderer/components/use-roving-list";
 import { ringsFollowTab } from "../../src/renderer/lib/keyboard-focus";
 import { openMainWindow, railTo } from "./open-main-window";
-import { connector, engineWith } from "./work-fixtures";
+import { connector, engineWith, areaBox } from "./work-fixtures";
 
 const starter = (extra: Partial<ListedStarter> = {}): ListedStarter => ({
   id: "prospecting",
@@ -139,8 +139,7 @@ describe("the come-back path, made by a key", () => {
     await railTo(user, "Sales");
     const sales = await screen.findByRole("region", { name: "Sales" });
     await user.click(await within(sales).findByRole("button", { name: "People to sell to" }));
-    const field = () =>
-      screen.getByRole("main").querySelector<HTMLTextAreaElement>("[data-area-box]");
+    const field = areaBox;
     await waitFor(() => expect(field()).toHaveAttribute("placeholder", "Find me …"));
     act(() => field()?.focus());
     await user.keyboard("{Escape}");
@@ -153,9 +152,13 @@ describe("the come-back path, made by a key", () => {
     await waitFor(() => expect(document.activeElement).toBe(again));
     expect(document.documentElement.dataset.keyboard).toBe("");
     await waitFor(() => expect(again).toHaveClass("raise"));
-    expect(field()).not.toHaveAttribute("placeholder", "Find me …");
+    // Atlas only says what the lit start would; Return opens the box with it held there.
+    expect(screen.getByRole("button", { name: "Find me …" })).toBeVisible();
+    expect(field()).toBeNull();
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(field()).toHaveAttribute("placeholder", "Find me …"));
+    expect(
+      await screen.findByRole("button", { name: "What to start: People to sell to" }),
+    ).toBeVisible();
     expect(engine.requests.filter((r) => r.method === "prompt.submit")).toEqual([]);
   });
   it("having begun a whole start that opened its chat, gone by the rail and come back by Command-[ twice, the start is lit and Return begins a second run", async () => {

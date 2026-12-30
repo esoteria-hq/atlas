@@ -1,4 +1,5 @@
-// A board shelf: one row of tiles, `All N` only when more exist, `Fewer` folds them back.
+// A stretch of an area's lane: its things in rows, twelve at most, `All` only when more exist,
+// `Fewer` folding them back; a key after its name folds it.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -36,31 +37,31 @@ describe("a shelf", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("draws one row and no All when everything fits", () => {
+  it("draws them all and no All when everything fits", () => {
     draw(shelf(3));
     expect(tiles()).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /^All/ })).toBeNull();
-    const region = screen.getByRole("region", { name: "Campaigns" });
-    expect(within(region).getByText("3")).toBeVisible();
+    const region = screen.getByRole("region", { name: /^Campaigns/ });
+    expect(within(region).getByText(/^· 3$/)).toBeVisible();
   });
 
-  it("draws one row of four where layout is unknown, then All N, and Fewer folds it", async () => {
+  it("draws twelve, then All N, and Fewer folds it", async () => {
     const user = userEvent.setup();
-    draw(shelf(7));
-    expect(tiles()).toHaveLength(4);
-    await user.click(screen.getByRole("button", { name: "All 7" }));
-    expect(tiles()).toHaveLength(7);
+    draw(shelf(15));
+    expect(tiles()).toHaveLength(12);
+    await user.click(screen.getByRole("button", { name: "All 15" }));
+    expect(tiles()).toHaveLength(15);
     await user.click(screen.getByRole("button", { name: "Fewer" }));
-    expect(tiles()).toHaveLength(4);
+    expect(tiles()).toHaveLength(12);
   });
 
   it("goes where they are all listed when its All says so", async () => {
     const user = userEvent.setup();
     let went = 0;
-    draw(shelf(6, () => (went += 1)));
-    await user.click(screen.getByRole("button", { name: /All 6/ }));
+    draw(shelf(16, () => (went += 1)));
+    await user.click(screen.getByRole("button", { name: /All 16/ }));
     expect(went).toBe(1);
-    expect(tiles()).toHaveLength(4);
+    expect(tiles()).toHaveLength(12);
   });
 
   it("folds to its label and count from the label, kept per area", async () => {
@@ -72,8 +73,8 @@ describe("a shelf", () => {
     await user.click(label);
     expect(label).toHaveAttribute("aria-expanded", "false");
     expect(tiles()).toHaveLength(0);
-    const region = screen.getByRole("region", { name: "Campaigns" });
-    expect(within(region).getByText("3")).toBeVisible();
+    const region = screen.getByRole("region", { name: /^Campaigns/ });
+    expect(within(region).getByText(/^· 3$/)).toBeVisible();
     expect(client.getQueryData(FOLDS_KEY)).toEqual({ "sales:test": true });
     redraw(inArea("finance"));
     expect(tiles()).toHaveLength(3);

@@ -2,6 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  type AddableFile,
   MEMORY_KEY,
   type MemoryPointItem,
   refusalOf,
@@ -92,10 +93,10 @@ export function useOverviewChanges() {
         setGone((all) => all.filter((g) => g !== removed));
         setSaid("Memory restored.");
       }),
-    remember: async (where: "you" | "remembered", text: string) => {
+    remember: async (file: AddableFile, text: string) => {
       let kept = false;
       await change(async () => {
-        await memoryApi.addLine(where === "you" ? "about" : "business", text);
+        await memoryApi.addLine(file, text);
         kept = true;
         setSaid("Remembered.");
       });

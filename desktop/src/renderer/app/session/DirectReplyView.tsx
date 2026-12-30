@@ -1,5 +1,5 @@
 // A direct-chat Atlas reply: bubble-free full-width prose on the canvas with an expandable thinking
-// block, collapsible grouped tool steps (plain words only), and all shared Atlas cards.
+// block, its runs of steps as one line each (plain words only), and all shared Atlas cards.
 import { type ReactNode, useRef, useState } from "react";
 import { cardGroups, groupOf } from "../../api/card-groups";
 import { Icon } from "../../components/icon";
@@ -23,7 +23,8 @@ import { ComebackHead, NextLook } from "./Comeback";
 import { CardsAnswerContext, FileCards, useSessionId } from "./FileCards";
 import { MacPermissionCard } from "./MacPermissionCard";
 import {
-  ChatCard,
+  Drafts,
+  draftsFrom,
   ratable,
   ReplyEnding,
   SeenInChat,
@@ -35,7 +36,10 @@ import {
 } from "./ReplyView";
 import { ReplyWords } from "./ReplyWords";
 import { SentFiles } from "./RepMessageView";
+import { Lands } from "./Lands";
 import { StatusLine } from "./StatusLine";
+import { isChore, stepsDone } from "./steps";
+import { WorkMark } from "./WorkMark";
 import { VoiceMemoBubble } from "./VoiceMemoBubble";
 
 export function DirectReplyView({
@@ -44,6 +48,7 @@ export function DirectReplyView({
   litGroup = null,
   onGroup,
   working = false,
+  goesOn = false,
   stopping = false,
   statusLine = null,
   statusNote = null,
@@ -57,6 +62,8 @@ export function DirectReplyView({
   litGroup?: string | null;
   onGroup?: (group: string) => void;
   working?: boolean;
+  /** Its Status line stands under what the user answered, at its end. */
+  goesOn?: boolean | undefined;
   stopping?: boolean;
   statusLine?: string | null;
   statusNote?: string | null;
@@ -86,6 +93,7 @@ export function DirectReplyView({
   const messageRating = ratable(reply) ? rating : null;
   const place = usePlace();
   const articleRef = useRef<HTMLElement | null>(null);
+  const [arrives] = useState(streaming);
   const hasThoughts = reply.thoughts.length > 0 || (streaming && reply.thought !== null);
   const hasOutput = reply.parts.some(
     (part) =>
@@ -101,7 +109,10 @@ export function DirectReplyView({
       data-message={reply.id}
       data-direct-reply=""
       {...place}
-      className="group/answer flex min-w-0 flex-col gap-3 text-[0.875rem] leading-[1.6] text-ink"
+      className={cn(
+        "group/answer flex min-w-0 flex-col gap-3 text-[0.875rem] leading-[1.6] text-ink",
+        arrives && "lands",
+      )}
     >
       <CardsAnswerContext value={answer}>
         {comeback && <ComebackHead comeback={comeback} />}
@@ -123,8 +134,14 @@ export function DirectReplyView({
         />
         {comeback && <NextLook at={comeback.nextLook} />}
         {permission && <MacPermissionCard wait={permission} />}
-        {newest && working && (
-          <StatusLine line={statusLine} note={statusNote} stopping={stopping} />
+        {newest && working && !goesOn && (
+          <StatusLine
+            line={statusLine}
+            note={statusNote}
+            stopping={stopping}
+            done={stepsDone(reply)}
+            heard={streaming && reply.parts.some(isRunning)}
+          />
         )}
         <InfoCards cards={infoCards} sessionId={sessionId} />
         <AskedCardsFor sessionId={sessionId} callIds={callIds} />
@@ -175,18 +192,14 @@ function ThinkingBlock({
         onClick={() => setToggle({ phase, open: !open })}
         className="inline-flex max-w-full items-center gap-1.5 self-start rounded-[6px] py-0.5 pr-1.5 text-left text-meta text-ink-3 transition-colors hover:text-ink"
       >
-        {thinkingNow && (
-          <span aria-hidden="true" className="grid size-4 flex-none place-items-center">
-            <WorkingDot />
-          </span>
-        )}
+        {thinkingNow && <WorkMark done={0} working className="size-4" />}
         <span>{label}</span>
         <Icon name={open ? "down" : "chev"} size="xs" />
       </button>
       {open && lines.length > 0 && (
         <div
           data-thinking-lines=""
-          className="mt-1.5 flex flex-col gap-1.5 border-l-2 border-hair-2 pl-3 text-meta leading-[1.55] text-ink-3"
+          className="mt-1.5 flex flex-col gap-1.5 border-l border-hair pl-4 text-meta leading-[1.55] text-ink-3"
         >
           {lines.map((line, index) => (
             <p key={index} className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -253,17 +266,23 @@ function DirectParts({
   const otherLit = useSomethingLit();
   const chunks = groupDirectParts(parts);
 
-  return chunks.map((chunk) => {
+  const drawn = chunks.map((chunk) => (chunk.kind === "part" ? chunk.part : undefined));
+
+  return chunks.map((chunk, index) => {
     if (chunk.kind === "tool_group") {
-      return <DirectToolSteps key={chunk.key} steps={chunk.steps} streaming={streaming} />;
+      return (
+        <Lands key={chunk.key} when={streaming}>
+          <DirectToolSteps steps={chunk.steps} streaming={streaming} />
+        </Lands>
+      );
     }
     const { part } = chunk;
     switch (part.kind) {
       case "text":
         return (
-          <div key={chunk.key} className="min-w-0">
+          <Lands key={chunk.key} when={streaming} className="min-w-0">
             <ReplyWords text={part.text} streaming={streaming} />
-          </div>
+          </Lands>
         );
       case "message":
         return <DirectSentMessage key={chunk.key} message={part} />;
@@ -288,7 +307,8 @@ function DirectParts({
               </SeenInChat>
             </div>
           ) : null;
-        return <ChatCard key={part.card.id} part={part} />;
+        const run = draftsFrom(drawn, index, groups);
+        return run && <Drafts key={part.card.id} parts={run} />;
       }
       case "screen_request":
       case "info_cards":
@@ -297,17 +317,29 @@ function DirectParts({
   });
 }
 
+const isRunning = (part: ReplyPart) => part.kind === "tool" && part.state === "running";
+
+/** What a finished run of steps came to, in the words of its last one that did something; a run in
+ * which nothing worked says so, never what it would have done. */
+function endedWords(steps: readonly ToolStep[]): string {
+  const missed = steps.at(-1)?.doing.trim();
+  if (steps.every((step) => step.state === "failed"))
+    return missed
+      ? `Didn't work: ${missed.charAt(0).toLowerCase()}${missed.slice(1)}`
+      : "Didn't work";
+  const did = steps.filter((step) => step.state === "done");
+  const last = did.filter((step) => !isChore(step)).at(-1) ?? did.at(-1) ?? steps.at(-1);
+  return last?.did.trim() || (steps.length === 1 ? "Took a step" : "Worked on it");
+}
+
+/** A run of steps as one line: Atlas's mark filling as they finish, with the step it is on; once
+ * they have, the whole mark and what came of them, quiet, and open to every step. */
 function DirectToolSteps({ steps, streaming }: { steps: ToolStep[]; streaming: boolean }) {
   const [open, setOpen] = useState(false);
-  const runningStep = streaming ? (steps.find((step) => step.state === "running") ?? null) : null;
+  const running = streaming ? (steps.find((step) => step.state === "running") ?? null) : null;
   // One step that failed on the way is in the opened list; the closed line is about the work.
   const allFailed = steps.every((step) => step.state === "failed");
-  const summaryLabel = runningStep
-    ? runningStep.doing || "Working…"
-    : steps.length === 1
-      ? steps[0]?.did || "Used 1 step"
-      : `Used ${steps.length} steps`;
-
+  const finished = steps.filter((step) => step.state !== "running").length;
   return (
     <div data-tool-steps="" className="flex min-w-0 flex-col">
       <button
@@ -315,33 +347,45 @@ function DirectToolSteps({ steps, streaming }: { steps: ToolStep[]; streaming: b
         data-raw="word"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
-        className="inline-flex max-w-full min-w-0 items-center gap-1.5 self-start rounded-[6px] py-0.5 pr-1.5 text-left text-meta text-ink-3 transition-colors hover:text-ink"
+        className={cn(
+          "group/steps inline-flex min-h-6 max-w-full min-w-0 items-center gap-2.5 self-start rounded-[6px] pr-1.5 text-left transition-colors duration-[220ms] hover:text-ink",
+          running ? "text-body text-ink-2" : "text-meta text-ink-3",
+        )}
       >
-        <span aria-hidden="true" className="grid size-4 flex-none place-items-center">
-          {runningStep ? <WorkingDot /> : allFailed ? <StepCross /> : <StepCheck />}
+        {!running && allFailed ? (
+          <span className="grid size-[18px] flex-none place-items-center">
+            <StepCross />
+          </span>
+        ) : (
+          <WorkMark done={finished} working={!!running} />
+        )}
+        <span className="min-w-0 truncate">
+          {running ? running.doing || "Working" : endedWords(steps)}
+          {!running && steps.length > 1 && ` · ${steps.length} steps`}
         </span>
-        <span className="min-w-0 truncate">{summaryLabel}</span>
-        <Icon name={open ? "down" : "chev"} size="xs" />
+        <Icon
+          name={open ? "down" : "chev"}
+          size="xs"
+          className={cn(
+            "opacity-60 transition-opacity group-hover/steps:opacity-100",
+            running && !open && "opacity-0",
+          )}
+        />
       </button>
       {open && (
-        <ol className="mt-1.5 mb-0.5 flex list-none flex-col gap-1.5 border-l-2 border-hair-2 pl-3 text-meta">
+        <ol className="lands mt-2 mb-1 ml-[9px] flex list-none flex-col gap-2.5 border-l border-hair pl-[19.5px] text-meta">
           {steps.map((step) => {
-            const running = streaming && step.state === "running";
-            const headline = running ? step.doing : step.did;
+            const now = streaming && step.state === "running";
             const summary = step.summary.trim();
-            const showSummary = !running && summary !== "" && summary !== step.did.trim();
             return (
-              <li key={step.callId} className="flex items-start gap-2 text-ink-2">
-                <span
-                  aria-hidden="true"
-                  className="mt-0.5 grid size-4 flex-none place-items-center"
-                >
-                  {running ? <WorkingDot /> : step.state === "done" ? <StepCheck /> : <StepCross />}
+              <li key={step.callId} className="relative flex min-w-0 flex-col gap-0.5">
+                <StepDot state={now ? "now" : step.state === "done" ? "done" : "failed"} />
+                <span className={now ? "text-ink" : "text-ink-2"}>
+                  {now ? step.doing : step.did}
                 </span>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className={cn(running ? "text-ink" : "text-ink-2")}>{headline}</span>
-                  {showSummary && <span className="text-faint text-ink-3">{summary}</span>}
-                </div>
+                {!now && summary !== "" && summary !== step.did.trim() && (
+                  <span className="text-faint text-ink-3">{summary}</span>
+                )}
               </li>
             );
           })}
@@ -351,19 +395,26 @@ function DirectToolSteps({ steps, streaming }: { steps: ToolStep[]; streaming: b
   );
 }
 
-function WorkingDot() {
+/** A step's place on the line its list hangs from: a printed dot, one still printing, a cross. */
+function StepDot({ state }: { state: "now" | "done" | "failed" }) {
   return (
-    <span className="size-1.5 flex-none rounded-full bg-ink-3 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none" />
-  );
-}
-
-function StepCheck() {
-  return (
-    <span
-      data-mark="done"
-      className="grid size-3.5 flex-none place-items-center rounded-full bg-ink text-paper-2"
-    >
-      <Icon name="check" size="xs" />
+    <span className="absolute top-[3px] left-[-27px] grid size-3.5 place-items-center bg-paper-2">
+      {state === "failed" ? (
+        <StepCross />
+      ) : (
+        <span
+          aria-hidden="true"
+          data-mark={state}
+          className={cn(
+            "size-1.5 rounded-full bg-ink",
+            state === "now" &&
+              "animate-[prints_1.4s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-55",
+          )}
+        />
+      )}
+      <span className="sr-only">
+        {state === "now" ? "Running" : state === "done" ? "Done" : "Failed"}:{" "}
+      </span>
     </span>
   );
 }
@@ -371,8 +422,9 @@ function StepCheck() {
 function StepCross() {
   return (
     <span
+      aria-hidden="true"
       data-mark="failed"
-      className="grid size-3.5 flex-none place-items-center rounded-full text-ink-3 shadow-[inset_0_0_0_1.2px_var(--color-ink-4)]"
+      className="grid size-3.5 flex-none place-items-center rounded-full bg-paper-2 text-ink-3 shadow-[inset_0_0_0_1.2px_var(--color-ink-4)]"
     >
       <Icon name="x" size="xs" />
     </span>

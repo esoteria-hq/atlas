@@ -63,7 +63,7 @@ const TILES: [string, () => ReactNode, string][] = [
         onOpen={() => {}}
       />
     ),
-    "100% 0px",
+    `${window.innerHeight}px 0px`,
   ],
   [
     "ListTile",
@@ -173,5 +173,3 @@ describe("a chat's view card asks its own nearest scroller", () => {
     expect(asked[1]?.observed).toHaveLength(1);
   });
 });
-
-describe("near-view observers under app/ and lib/ (drift 44)", () => {});

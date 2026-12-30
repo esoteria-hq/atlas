@@ -49,6 +49,8 @@ export interface Chat {
   readonly $sessionId: ReadableAtom<string | null>;
   /** Each chat's turn as the engine says it, by session id (`turns.ts`: `turnOf` reads one). */
   readonly $turns: ReadableAtom<ReadonlyMap<string, ChatTurn>>;
+  /** An answer to what Atlas waited on is on its way (`turns.ts`: `goesOn`). */
+  goesOn(sessionId: string): () => void;
   /**
    * Send the user's message, opening the session first if there is none. While a run is going it
    * is a correction that the run takes in. While offline (not opening, no reply streaming) it
@@ -207,6 +209,7 @@ export function createChat(
     $chat: transcript.$chat,
     $sessionId,
     $turns: turns.$turns,
+    goesOn: turns.goesOn,
     send: (text, sentWith) => {
       onRunEvent.flush();
       return send(text, sentWith);

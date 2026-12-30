@@ -38,7 +38,7 @@ export function VersionHistoryBar({
         aria-label="Versions"
         onKeyDown={onKeyDown}
         onFocus={onFocus}
-        className="inline-flex items-center gap-0.5 rounded-full bg-paper-3 p-[2px]"
+        className="inline-flex items-center gap-0.5 rounded-[6px] bg-paper-3 p-[2px]"
       >
         {ordered.map((entry) => {
           const active = entry.version === currentVersion;
@@ -52,10 +52,8 @@ export function VersionHistoryBar({
               aria-pressed={active}
               onClick={() => onSelectVersion(entry.version)}
               className={cn(
-                "inline-flex h-6 items-center justify-center rounded-full px-2.5 text-label font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                active
-                  ? "bg-segment text-ink shadow-(--shadow-sheet)"
-                  : "text-ink-3 hover:text-ink",
+                "inline-flex h-6 items-center justify-center rounded-[6px] px-2.5 text-label font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                active ? "bg-ink text-paper-2" : "text-ink-3 hover:text-ink",
               )}
             >
               v{entry.version}

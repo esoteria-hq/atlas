@@ -2,7 +2,7 @@
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { DEV_SERVER, openMainWindow, railTo } from "./open-main-window";
+import { DEV_SERVER, openMainWindow, railTo, reachBox } from "./open-main-window";
 
 it("shows a source-change routine without inventing a clock schedule", async () => {
   const engine = new FakeEngine();
@@ -82,10 +82,7 @@ it("reads who and what a new email routine waits for and saves them with its tri
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.type(
-    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
-    "{Enter}",
-  );
+  await user.type(await reachBox("Tell Atlas what to do, and when"), "{Enter}");
   const drawer = within(await screen.findByRole("dialog", { name: "New routine" }));
   await user.type(
     drawer.getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -116,10 +113,7 @@ async function newEventRoutine(engine: FakeEngine) {
     });
   const page = await openMainWindow({ engine });
   await railTo(page.user, "Routines");
-  await page.user.type(
-    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
-    "{Enter}",
-  );
+  await page.user.type(await reachBox("Tell Atlas what to do, and when"), "{Enter}");
   const drawer = await screen.findByRole("dialog", { name: "New routine" });
   await page.user.type(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),

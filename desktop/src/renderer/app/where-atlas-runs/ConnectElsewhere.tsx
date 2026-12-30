@@ -17,7 +17,7 @@ export function ConnectElsewhere() {
         A Mac mini, Linux box or server on your network or Tailscale. Your chats, what Atlas knows
         and your connections stay on that computer.
       </p>
-      <div className="flex w-full max-w-[460px] flex-col gap-3 rounded-[14px] border border-hair-2 bg-paper-2 p-5 text-left shadow-(--shadow-card)">
+      <div className="flex w-full max-w-[460px] flex-col gap-3 text-left">
         <p className="m-0 text-meta text-ink-2">
           Run{" "}
           <code className="rounded-[6px] bg-paper-3 px-1.5 py-0.5 font-mono text-faint text-ink">

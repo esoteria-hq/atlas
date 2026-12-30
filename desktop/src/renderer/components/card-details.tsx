@@ -15,6 +15,7 @@ import { bringOpenedIntoView } from "../lib/scroll-into-view";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
 import { OpenLayer } from "./open-layer";
+import { PRESS_ROOM } from "./ui/press-room";
 
 /** A card's fold for the fields that don't decide its yes: they open into a panel above the card's
  * keys, and its Details key sits on the keys' line. */
@@ -71,6 +72,69 @@ export function CardFolded({
   );
 }
 
+/** The one Details of a card with no keys left (`CardFoot` has its own): what its parts fold away
+ * opens here, under one key. */
+export function CardFoldEnd() {
+  const fold = use(CardFold);
+  const key = useRef<HTMLButtonElement>(null);
+  if (!fold) return null;
+  const { open, setOpen, setPanel, count, id } = fold;
+  return (
+    <div className={cn("text-meta", count === 0 && "hidden")}>
+      {open && <DetailsLayer onClose={() => setOpen(false)} back={key} />}
+      {count > 0 && (
+        <DetailsKey
+          ref={key}
+          open={open}
+          controls={id}
+          onToggle={() => {
+            setOpen(!open);
+            if (!open) keepCardInView(key.current);
+          }}
+        >
+          Details
+        </DetailsKey>
+      )}
+      <div ref={setPanel} id={id} hidden={!open} className="mt-2 flex flex-col gap-1 text-body" />
+    </div>
+  );
+}
+
+function DetailsKey({
+  ref,
+  open,
+  controls,
+  onToggle,
+  children,
+}: {
+  ref: RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className={cn(PRESS_ROOM, "flex w-fit items-center gap-1 text-ink-3 hover:text-ink-2")}
+    >
+      {children}
+      <Icon
+        name="down"
+        size="s"
+        className={cn(
+          "flex-none transition-transform motion-reduce:transition-none",
+          open && "rotate-180",
+        )}
+      />
+    </button>
+  );
+}
+
 export function CardDetails({
   label = "Details",
   children,
@@ -84,27 +148,17 @@ export function CardDetails({
   return (
     <div className="text-meta">
       {open && <DetailsLayer onClose={() => setOpen(false)} back={key} />}
-      <button
+      <DetailsKey
         ref={key}
-        type="button"
-        aria-expanded={open}
-        aria-controls={foldId}
-        onClick={() => {
+        open={open}
+        controls={foldId}
+        onToggle={() => {
           setOpen(!open);
           if (!open) keepCardInView(key.current);
         }}
-        className="flex w-fit items-center gap-1 text-ink-3 hover:text-ink-2"
       >
         {label}
-        <Icon
-          name="down"
-          size="s"
-          className={cn(
-            "flex-none transition-transform motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-        />
-      </button>
+      </DetailsKey>
       <div id={foldId} hidden={!open} className="mt-2 flex flex-col gap-1 text-body">
         {children}
       </div>

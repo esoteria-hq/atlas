@@ -70,7 +70,7 @@ describe("the CRM card", () => {
     expect(shown).toHaveTextContent("Acme pilot");
     expect(shown).not.toHaveTextContent("In HubSpot, deal 18273645");
     expect(shown).toHaveTextContent("Stage Presentation scheduled → Contract sent");
-    expect(shown).toHaveTextContent("Close date empty → 2026-11-30");
+    expect(shown).toHaveTextContent("Close date empty → Mon, Nov 30");
     expect(shown).toHaveTextContent("Note Priya signs Thursday.");
     for (const name of ["Update", "Deny"])
       expect(within(shown).getByRole("button", { name })).toBeEnabled();

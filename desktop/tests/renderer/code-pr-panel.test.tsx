@@ -169,7 +169,7 @@ function renderPrWorkspace(
   const box = createBoxHandles();
   const put = vi.fn(() => true);
   const focus = vi.fn();
-  box.attach({ focus, put, stageMarkup: () => false });
+  box.attach({ focus, put, ask: () => false, stageMarkup: () => false });
 
   render(
     <QueryClientProvider client={queries}>

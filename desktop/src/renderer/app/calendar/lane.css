@@ -1,0 +1,991 @@
+/* The Calendar's Day: the month in one line, the lane of its hours, and what comes next. */
+.calendar-page [data-page-line] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  align-items: center;
+  min-height: 20px;
+}
+.calendar-account select {
+  height: 20px;
+  padding-right: 18px;
+  border-radius: 6px;
+  field-sizing: content;
+  font-size: 0.8125rem;
+  color: var(--color-ink-3);
+}
+.calendar-account:hover select {
+  color: var(--color-ink);
+}
+/* Every key of the head is one height, the tray's and the arrows' too. */
+.calendar-keys {
+  min-height: 30px;
+  /* What Atlas says floats over them: a little air between. */
+  margin-top: 8px;
+}
+.calendar-keys [role="radiogroup"] {
+  height: 30px;
+}
+.calendar-keys [role="radio"] {
+  height: 24px;
+  padding-block: 0;
+}
+.calendar-keys .btn-icon-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+/* A tall window gives a meeting's own words a little more air. */
+@media (min-height: 1000px) {
+  .day-view {
+    --row-most: 160px;
+  }
+}
+.day-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.day-ground {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.day-ground.no-calendar {
+  opacity: 0.4;
+}
+.no-calendar-says {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* The month in one line. */
+.day-strip-view {
+  flex: none;
+  margin-inline: calc(var(--walk-gutter) - 4px);
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.day-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(30px, 1fr));
+  min-width: max-content;
+  height: 62px;
+  touch-action: pan-x;
+  user-select: none;
+}
+.strip-chosen {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--at) / var(--days) * 100%);
+  width: calc(100% / var(--days));
+  border-radius: 9px;
+  background: var(--color-paper-3);
+}
+.day-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 5px;
+  border-radius: 9px;
+  grid-row: 1;
+}
+.day-letter {
+  font-size: 0.6875rem;
+  line-height: 12px;
+  color: var(--color-ink-3);
+}
+.day-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.day-key.rest-day .day-number,
+.day-key.past-day .day-number {
+  font-weight: 400;
+  color: var(--color-ink-3);
+}
+.day-key.today .day-number {
+  font-weight: 500;
+  color: var(--color-paper-2);
+  background: var(--color-ink);
+}
+@media (hover: hover) {
+  .day-key:hover .day-number {
+    color: var(--color-ink);
+    background: var(--color-paper-3);
+  }
+  .day-key.today:hover .day-number {
+    color: var(--color-paper-2);
+    background: var(--color-ink);
+  }
+}
+:root[data-keyboard] .day-key:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+/* A day's own hours, in small. */
+.day-line {
+  position: absolute;
+  bottom: 7px;
+  inset-inline: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-hair-2);
+}
+.day-line > i {
+  position: absolute;
+  inset-block: 0;
+  min-width: 3px;
+  border-radius: 2px;
+  background: var(--color-ink-3);
+}
+.day-line > i.over {
+  background: var(--color-ink-4);
+}
+.day-line > i[data-all-day] {
+  inset: 0;
+  opacity: 0.4;
+}
+.strip-view {
+  position: absolute;
+  bottom: 3px;
+  left: calc(var(--from, 0) / var(--days) * 100%);
+  width: calc((var(--to, 0) - var(--from, 0)) / var(--days) * 100%);
+  height: 11px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--color-ink-4);
+  pointer-events: none;
+}
+
+/* The lane. */
+.day-lane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.lane-view {
+  flex: 1;
+  min-width: 0;
+  /* Room over and under it for what stands on it to cast its shadow. */
+  margin-top: -4px;
+  padding: 4px var(--walk-gutter) 18px;
+  scroll-padding-inline: var(--walk-gutter);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  outline: none;
+}
+.lane-view::-webkit-scrollbar {
+  display: none;
+}
+.lane-ground {
+  position: relative;
+  height: 100%;
+}
+.lane-day {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lane-day.has-open {
+  z-index: 2;
+}
+.lane-name {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: baseline;
+  width: max-content;
+  height: 32px;
+  white-space: nowrap;
+}
+.lane-name > h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+.lane-hours {
+  position: relative;
+  flex: none;
+  height: 24px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+[data-pulled] .lane-hours {
+  cursor: grabbing;
+}
+.lane-hours > * {
+  position: absolute;
+  top: 0;
+  font-size: 0.75rem;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.lane-hours > span[hidden] {
+  display: none;
+}
+.lane-hours > span {
+  color: var(--color-ink-3);
+}
+.lane-hours > span:last-of-type {
+  transform: translateX(-100%);
+}
+.lane-clock,
+.lane-said {
+  z-index: 1;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.lane-clock {
+  transform: translateX(-50%);
+  color: var(--color-paper-2);
+  background: var(--color-ink);
+}
+.lane-said {
+  z-index: 2;
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  box-shadow: 0 0 0 3px var(--color-paper-2);
+  pointer-events: none;
+}
+/* A night, folded into the gap between two days. */
+.lane-night {
+  position: absolute;
+  top: 56px;
+  bottom: 0;
+  display: grid;
+  padding-inline: 4px;
+}
+.lane-night > button {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--color-ink-4);
+  transition:
+    color var(--dur-swap) var(--ease-paper),
+    background var(--dur-swap) var(--ease-paper);
+}
+.lane-night > button[aria-expanded="true"] {
+  color: var(--color-ink-2);
+}
+@media (hover: hover) {
+  .lane-night > button:hover {
+    color: var(--color-ink);
+    background: var(--color-paper-3);
+  }
+}
+:root[data-keyboard] .lane-night > button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+.lane-track {
+  container: track / size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px;
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+}
+.lane-gone {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 14px 0 0 14px;
+  color: var(--color-ink);
+  background-image: radial-gradient(circle, currentColor 0.8px, transparent 1.1px);
+  background-size: 5px 5px;
+  opacity: 0.2;
+}
+.lane-gone[data-whole] {
+  border-radius: 14px;
+}
+.lane-hour {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--color-hair-2);
+}
+.lane-lit,
+.lane-slot {
+  position: absolute;
+  inset-block: 1px;
+  pointer-events: none;
+}
+.lane-lit {
+  background: color-mix(in srgb, var(--ice) 8%, transparent);
+}
+/* The free hour offered, and pulled out: paper, edged in ink. */
+.lane-slot {
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  padding-top: 14px;
+  border-radius: 10px;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-paper-2) 86%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-ink-4);
+}
+.lane-now {
+  position: absolute;
+  inset-block: -6px 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+.lane-leaves:has(.is-open) {
+  z-index: 4;
+}
+.lane-leaves {
+  position: absolute;
+  inset: 10px 0 10px;
+}
+
+/* A meeting on it: its bar is as long as it lasts, its words have what room they need. */
+.meeting-leaf {
+  --room: calc((100cqh - 20px) / var(--rows));
+  --tall-row: min(var(--room), var(--row-most, 140px));
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--row) * var(--tall-row));
+  width: calc(var(--wide) - 4px);
+  height: calc(var(--tall-row) - 8px);
+  margin-left: 2px;
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+}
+:root[data-theme="dark"] .meeting-leaf {
+  background: var(--surface-elevated);
+}
+/* A face's ring is the leaf's own paper, which dark raises. */
+:root[data-theme="dark"] .meeting-leaf :is(.leaf-foot, .leaf-near-faces) {
+  --color-paper-2: var(--surface-elevated);
+}
+.meeting-leaf:not(.is-open, [data-all-day]) {
+  container: leaf / size;
+}
+.leaf-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--lasts) - 2px);
+  height: 4px;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(
+    to right,
+    var(--color-ink-4) calc(var(--lasted) * 100%),
+    var(--color-hair) 0
+  );
+}
+.meeting-leaf.on > .leaf-bar {
+  background:
+    linear-gradient(to right, var(--ice-to-amber)) 0 0 / calc(var(--lasted) * 100%) 100% no-repeat,
+    var(--color-hair);
+}
+.leaf-words {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 420px);
+  height: 100%;
+}
+.leaf-head {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 13px 14px 12px;
+  text-align: left;
+}
+.leaf-time {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.8125rem;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.leaf-length,
+.leaf-call {
+  color: var(--color-ink-3);
+}
+.leaf-call {
+  display: inline-flex;
+  margin-left: auto;
+}
+.leaf-name {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  margin-top: 3px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+.leaf-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 24px;
+  margin-top: auto;
+}
+.leaf-has {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--color-ink-2);
+}
+/* Beside its money there is room for the icons alone; their words are still read aloud. */
+@container leaf (max-width: 210px) {
+  .leaf-has span > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.leaf-near-faces {
+  display: none;
+}
+.leaf-join {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+/* Many at once: a leaf low on room keeps its time, its name and who it is with. */
+@container leaf (max-height: 104px) {
+  .leaf-head {
+    padding: 11px 14px 8px;
+  }
+  .leaf-name {
+    margin-top: 2px;
+    -webkit-line-clamp: 1;
+  }
+  .leaf-foot {
+    display: none;
+  }
+  .leaf-near-faces {
+    display: flex;
+    margin: -3px 0 -3px auto;
+  }
+  .leaf-near-faces + .leaf-call {
+    margin-left: 2px;
+  }
+  .leaf-join {
+    bottom: calc(50% - 16px);
+  }
+  .leaf-words:has(.leaf-join) :is(.leaf-near-faces, .leaf-call) {
+    display: none;
+  }
+  .leaf-words:has(.leaf-join) .leaf-name {
+    max-width: calc(100% - 52px);
+  }
+}
+@container leaf (max-height: 58px) {
+  .leaf-head {
+    padding-top: 8px;
+  }
+  .leaf-time {
+    line-height: 16px;
+  }
+  .leaf-name {
+    margin-top: 0;
+    font-size: 0.8125rem;
+    line-height: 17px;
+  }
+}
+/* Lower still, all of it on one line. */
+@container leaf (max-height: 42px) {
+  .leaf-head {
+    flex-direction: row;
+    gap: 6px;
+    align-items: center;
+    padding: 3px 12px 0;
+  }
+  .leaf-length,
+  .leaf-call {
+    display: none;
+  }
+  .leaf-time {
+    display: contents;
+  }
+  .leaf-near-faces {
+    order: 2;
+    margin: 0 -4px 0 auto;
+  }
+  .leaf-name {
+    order: 1;
+    display: block;
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Too low for a key: pressed, it opens and has its Join. */
+  .leaf-join {
+    display: none;
+  }
+  .leaf-words:has(.leaf-join) .leaf-near-faces {
+    display: flex;
+  }
+  .leaf-words:has(.leaf-join) .leaf-name {
+    max-width: none;
+  }
+}
+.meeting-leaf.over:not(.is-open) {
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+.meeting-leaf.over .leaf-name,
+.meeting-leaf.over .leaf-time {
+  color: var(--color-ink-2);
+}
+.meeting-leaf.declined:not(.is-open) .leaf-name {
+  text-decoration: line-through;
+  color: var(--color-ink-3);
+}
+.meeting-leaf.on {
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-ink),
+    var(--shadow-card);
+}
+/* What of it has gone is printed, as the day behind it is. */
+.meeting-leaf.on::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--lasted) * var(--lasts));
+  background: var(--ice);
+  mask: var(--print);
+  opacity: 0.3;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .meeting-leaf:not(.is-open):hover {
+    z-index: 2;
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-raise);
+  }
+}
+:root[data-keyboard] .leaf-head:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -4px;
+  border-radius: 16px;
+}
+
+/* Opened where it stands. */
+.meeting-leaf.is-open {
+  z-index: 4;
+  top: clamp(
+    calc(-52px),
+    calc(100cqh - 20px - var(--tall, 0px)),
+    calc(var(--row) * var(--tall-row))
+  );
+  width: max(360px, calc(var(--wide) - 4px));
+  /* It may rise over the hours' own names before it has to scroll. */
+  height: min(var(--tall, 280px), calc(100cqh + 32px));
+  box-shadow: var(--shadow-raise);
+}
+.meeting-leaf.is-open .leaf-words {
+  width: 360px;
+  height: max-content;
+  max-height: calc(100cqh + 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.meeting-leaf.is-open .leaf-head {
+  flex: none;
+  padding: 15px 18px 8px;
+}
+.meeting-leaf.is-open .leaf-name {
+  -webkit-line-clamp: 4;
+  font-size: 1.0625rem;
+  line-height: 23px;
+}
+.leaf-inside,
+.meeting-leaf.is-open .leaf-words {
+  background: inherit;
+}
+.leaf-inside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+.leaf-inside ul:has(> li:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.leaf-docs {
+  display: flex;
+  flex-direction: column;
+  margin: 2px -10px 0;
+}
+.doc-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 0.8125rem;
+  text-align: left;
+  color: var(--color-ink-3);
+  transition: color 0.2s ease-out;
+}
+.doc-row > .doc-name {
+  flex: 1;
+  color: var(--color-ink);
+}
+.doc-row[disabled] > .doc-name,
+.doc-state {
+  font-size: 0.8125rem;
+  color: var(--color-ink-3);
+}
+@media (hover: hover) {
+  .doc-row:not([disabled]):hover {
+    color: var(--lit-ink, var(--color-ink-3));
+    background: var(--color-paper-3);
+  }
+}
+.leaf-keys {
+  position: sticky;
+  bottom: 0;
+  margin-inline: -18px;
+  margin-bottom: -18px;
+  padding: 8px 18px 18px;
+  background: inherit;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* An all-day one stands by its day's name, and stays in view with it. */
+.meeting-leaf[data-all-day] {
+  position: relative;
+  top: 0;
+  align-self: flex-start;
+  width: max-content;
+  max-width: 300px;
+  height: 26px;
+  margin: 0;
+  border-radius: 8px;
+}
+.meeting-leaf[data-all-day]:not(.is-open) .leaf-words {
+  position: static;
+  width: auto;
+}
+.meeting-leaf[data-all-day]:not(.is-open) .leaf-head {
+  flex-direction: row;
+  gap: 6px;
+  align-items: center;
+  padding: 0 10px;
+}
+.meeting-leaf[data-all-day]:not(.is-open) .leaf-name {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meeting-leaf[data-all-day]:not(.is-open) .leaf-time {
+  color: var(--color-ink-3);
+}
+.meeting-leaf[data-all-day]:not(.is-open) .leaf-foot {
+  display: none;
+}
+.meeting-leaf[data-all-day].is-open {
+  width: 340px;
+  max-width: none;
+  height: auto;
+  border-radius: 16px;
+}
+.lane-name:has(.is-open) {
+  z-index: 6;
+}
+.meeting-leaf[data-all-day].is-open .leaf-words {
+  position: static;
+  width: 340px;
+}
+/* What comes next. */
+.coming-up {
+  flex: none;
+  min-height: 50px;
+  margin-inline: var(--walk-gutter);
+}
+.coming-up > ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A few have the room their names need. */
+.coming-up > ul:not(:has(> :nth-child(4))) {
+  display: flex;
+  gap: 8px 28px;
+}
+.coming-up:not([data-rows="2"]) > ul > :nth-child(n + 5) {
+  display: none;
+}
+@media (max-height: 859px) {
+  .coming-up > ul > :nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .coming > :last-child:not(.coming-words) {
+    display: none;
+  }
+}
+@media (min-height: 860px) {
+  .coming-up[data-rows="2"] {
+    min-height: 106px;
+  }
+}
+.coming {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.coming-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.coming-name {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coming-time {
+  font-size: 0.75rem;
+  line-height: 16px;
+  color: var(--color-ink-3);
+}
+@media (hover: hover) {
+  .coming:hover {
+    background: var(--color-paper);
+  }
+}
+:root[data-keyboard] .coming:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
+/* A low window draws the month and what comes next smaller, so the hours keep their room. */
+@media (max-height: 700px) {
+  .day-ground {
+    gap: 10px;
+  }
+  .day-strip {
+    height: 47px;
+  }
+  /* It stands over the foot of the picture there, which goes out into the paper right across. */
+  .day-ground::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -20px 0 auto;
+    height: 90px;
+    background: linear-gradient(transparent, var(--color-paper-2) 20px);
+  }
+  .day-ground {
+    isolation: isolate;
+  }
+  /* An open meeting stands under the hours' names, not over half of them. */
+  .meeting-leaf.is-open .leaf-head {
+    padding-top: 11px;
+    padding-bottom: 5px;
+  }
+  .leaf-inside {
+    gap: 5px;
+  }
+  .leaf-keys {
+    padding-block: 5px 13px;
+  }
+  .day-key {
+    padding-top: 2px;
+  }
+  .day-letter {
+    font-size: 0.625rem;
+    line-height: 11px;
+  }
+  .day-number {
+    width: 21px;
+    height: 21px;
+    margin-top: 0;
+  }
+  .day-line {
+    bottom: 5px;
+  }
+  .strip-view {
+    bottom: 1px;
+  }
+  .day-view {
+    margin-top: 12px;
+  }
+  .day-ground > .next-up:not([data-seen]) {
+    top: 57px;
+  }
+  .coming {
+    padding-block: 5px;
+  }
+  .coming-up {
+    min-height: 44px;
+  }
+  .lane-view {
+    padding-bottom: 6px;
+  }
+}
+
+/* The next meeting, at the end of the day's own line, while it is out of sight. */
+.day-ground {
+  position: relative;
+}
+.next-up[data-seen] {
+  display: none;
+}
+.next-up:not([data-seen]) {
+  position: absolute;
+  z-index: 5;
+  right: var(--walk-gutter);
+  top: 74px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: min(300px, 44%);
+  height: 26px;
+  padding: 0 9px 0 11px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-3);
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+}
+/* What of the day's line runs under it goes out into the paper, up to it and past it. */
+.next-up::before,
+.next-up::after {
+  content: "";
+  position: absolute;
+  inset-block: -3px;
+  background: var(--color-paper-2);
+}
+.next-up::before {
+  right: calc(100% + 1px);
+  width: 32px;
+  background: linear-gradient(to left, var(--color-paper-2), transparent);
+}
+.next-up::after {
+  left: calc(100% + 1px);
+  width: var(--walk-gutter);
+}
+.next-up .next-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.next-up > :is(.next-when, svg) {
+  flex: none;
+  white-space: nowrap;
+}
+
+:root[data-theme="dark"] .next-up {
+  background: var(--surface-elevated);
+}
+:root[data-keyboard] .next-up:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
+/* There the head is higher too, and Atlas's own words float where the keys would be. */
+@media (max-height: 640px) {
+  .calendar-keys {
+    margin-top: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .strip-chosen {
+    transition: left 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .meeting-leaf {
+    transition:
+      top var(--dur-enter) var(--ease-paper),
+      width var(--dur-enter) var(--ease-paper),
+      height var(--dur-enter) var(--ease-paper),
+      transform var(--dur-swap) var(--ease-paper),
+      box-shadow var(--dur-swap) var(--ease-paper);
+  }
+  .leaf-inside {
+    animation: leaf-inside var(--dur-enter) var(--ease-paper) both;
+  }
+}
+@keyframes leaf-inside {
+  from {
+    opacity: 0;
+  }
+}
+@media (forced-colors: active) {
+  .lane-track,
+  .meeting-leaf,
+  .strip-view {
+    border: 1px solid ButtonText;
+  }
+  .lane-now,
+  .lane-slot,
+  .day-line > i {
+    background: Highlight;
+  }
+}

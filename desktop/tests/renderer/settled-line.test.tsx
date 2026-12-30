@@ -297,7 +297,7 @@ describe("a settled approval card in a chat", () => {
     expect(shown.queryByRole("button", { name: "Show the card" })).toBeNull();
   });
 
-  it("opened once sent, shows no raw receipt id: Open in its app when it has a link", async () => {
+  it("opened once sent, shows no raw receipt id: Open in its app once when it has a link", async () => {
     const link = "https://mail.google.com/mail/u/0/#all/thread-1";
     const { user, region, shown } = await settledInChat(EMAIL, {
       status: "sent",
@@ -307,11 +307,10 @@ describe("a settled approval card in a chat", () => {
     await user.click(shown.getByRole("button", { name: "Show the card" }));
 
     expect(region).not.toHaveTextContent("seeded-message");
-    const body = shown.getByRole("heading").closest("[id]");
-    expect(body).not.toBeNull();
-    expect(
-      within(body as HTMLElement).getByRole("link", { name: "Open in Gmail" }),
-    ).toHaveAttribute("href", link);
+    expect(shown.getByRole("heading")).toBeVisible();
+    const links = shown.getAllByRole("link", { name: "Open in Gmail" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", link);
   });
 
   it("opened once sent with no link, shows nothing in the receipt's place", async () => {
@@ -390,7 +389,7 @@ describe("other settled cards in a chat", () => {
       await screen.findByRole("region", { name: cardOf("Which contract version?") }),
     );
 
-    await user.click(asks.getByRole("button", { name: "Stop" }));
+    await user.click(asks.getByRole("button", { name: "Stop this task" }));
 
     const settled = () =>
       outcomeNow(within(screen.getByRole("region", { name: cardOf("Which contract version?") })));
@@ -470,7 +469,7 @@ describe("other settled cards in a chat", () => {
       });
       const shown = within(card);
       const outcome = await outcomeOf(shown);
-      expect(outcome.pill).toBe("Answered");
+      expect(outcome.pill).toBe("Enterprise renewals");
       expect(outcome.tone).toBe("success");
       expect(outcome.said).toContain("Enterprise renewals");
       const asked = within(sessionLog()).getByText("Which list?").closest("article") as HTMLElement;
@@ -490,7 +489,7 @@ describe("other settled cards in a chat", () => {
         name: cardOf("Which list should I add these 40 leads to?"),
       });
       const reloaded = await outcomeOf(within(again));
-      expect(reloaded.pill).toBe("Answered");
+      expect(reloaded.pill).toBe("Enterprise renewals");
       expect(reloaded.said).toContain("Enterprise renewals");
       const askedAgain = within(sessionLog()).getByText("Which list?").closest("article");
       expect(askedAgain).toContainElement(again);

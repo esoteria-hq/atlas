@@ -26,7 +26,7 @@ async function openPrivacy({
   await railTo(page.user, "Settings");
   await page.user.click(
     within(await screen.findByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Privacy",
+      name: "Privacy and vault",
     }),
   );
   return { ...page, computer };

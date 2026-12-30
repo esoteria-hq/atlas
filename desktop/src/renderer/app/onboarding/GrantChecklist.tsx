@@ -3,7 +3,6 @@ import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { GRANT_KEYS, type GrantKey, type GrantStates } from "../../../preload/bridge";
 import { isCoachGrantKey } from "../../../preload/permission-coach";
 import { Icon } from "../../components/icon";
-import { Mark } from "../../components/mark";
 import { Chip } from "../../components/ui/chip";
 import { asksOnlyTheMic } from "../../lib/platform";
 import { Button } from "../../components/ui/button";
@@ -119,10 +118,7 @@ export function GrantRows({
 }) {
   const windows = asksOnlyTheMic();
   return (
-    <ul
-      aria-label={label}
-      className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
-    >
+    <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
       {rows.map((row) => {
         // A row of two waits for both reads: macOS takes seconds to answer for the browsers'
         // Automation.
@@ -133,9 +129,9 @@ export function GrantRows({
         return (
           <li
             key={row.key}
-            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 px-4 py-3.5 [&+&]:border-t [&+&]:border-hair-2"
+            className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 py-2.5 [&+&]:border-t [&+&]:border-hair-2"
           >
-            <Mark icon={row.icon} />
+            <Icon name={row.icon} className="flex-none text-ink-2" />
             <span className="flex min-w-0 flex-col gap-0.5">
               <b className="truncate text-body">{row.title}</b>
               <span className="text-faint text-ink-3">{row.body}</span>

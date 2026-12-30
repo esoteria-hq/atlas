@@ -11,7 +11,7 @@ export function SoundsRow() {
   if (!sounds) return null;
   return (
     <ul className="m-0 list-none p-0">
-      <Row anchor="sounds" title="Sounds" sub="A short tone when Atlas starts and stops listening.">
+      <Row anchor="sounds" icon="wave" title="Sounds" sub="A tone as listening starts and stops.">
         <Switch on={sounds.on} label="Sounds" disabled={sounds.saving} onFlip={sounds.flip} />
       </Row>
     </ul>

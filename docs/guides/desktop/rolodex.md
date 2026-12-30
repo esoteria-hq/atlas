@@ -5,13 +5,15 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
 - The Rolodex (`app/rolodex/`;
   `docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`): the pages Atlas keeps,
   one per person and company, and one per deal with a story and per topic several people share
-  (`docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md`), as rows under their tabs
-  (`PageRow.tsx`: initials, the name and the company, nothing more; a deal's company, stage and
-  amount; who is in a topic, `rowLine`; what the user owes and when they last spoke are on the
-  page). Everyone, Clients and Prospects are tabs, every other relationship one menu away; beside
-  them, a second row holds Companies, Deals and Topics (`PAGE_TABS`), each shown while it holds a
-  page, never in the menu of relationships (the user, 2026-11-26); Add someone asks Atlas in a
-  chat. Every row is a page's top block as `rolodex.pages` lists it (`api/rolodex-pages.ts`),
+  (`docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md`), under their tabs, on one lane. People
+  stand in stretches, Your move first, then by how lately the two were in touch (`STRETCHES` in
+  `rolodex-tabs.ts`), as cards while a tab holds 60 or fewer (`CARDS_MOST`) and as rows in columns
+  past that (`PageRow.tsx`: a face, or the kind's icon; the name and the company; what is next with
+  them, a deal's stage and amount or who is in a topic; how things stand, `Standing.tsx`; and under
+  the hand the one thing to do about them). What Find holds never changes cards to rows. Everyone,
+  You owe, Going cold, Clients and Prospects come first among the tabs, and what one line can't hold
+  folds under a menu; beside them Companies, Deals and Topics (`PAGE_TABS`), each shown while it
+  holds a page. Add someone writes a page from a form or asks Atlas in a chat (`AddPageSheet.tsx`). Every row is a page's top block as `rolodex.pages` lists it (`api/rolodex-pages.ts`),
   read a screen at a time (`useRolodexList`: the lit tab's list, `LIST_PAGE` rows, then Show more
   for the next; the first read brings Within reach's first `REACH_SHOWN`): the engine says which
   tabs hold each page (`shown_on`), in what order, and how many each holds (`counts`), and the
@@ -44,43 +46,37 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
 
 - A person's, a company's, a deal's or a topic's page (`app/person/PersonPage.tsx`, all four
   screens): the page whole
-  (`rolodex.page`), under People in the rail, in one column the page's width. Under the head
-  (name, role/company, plain inline click-to-copy contact handles via `InlineHandles` in
-  `PageFacts.tsx`, and the header quiet pill action for Page history), quiet underline
-  tabs separate Overview and Touches. Overview leads with At a glance
-  (`AtGlance` in `PageGlance.tsx`;
-  `docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md`: who they are, Your move /
-  Waiting on them callouts, Where it stands, and Next), `Owes` (Who owes what, soonest three then
-  Show N more), the non-history `sections` rendered open via `OpenSections`, and the rail
-  (`PageRail.tsx`: plain-language connections, Contact, labels, Left out and who
-  asked, the page's last change, deals with stage, the CRM's stage when it differs, amount, close
-  and everyone on them, and Tied to: the pages it links to and from). Touches
-  shows the history/touches `sections` open (a Touches section shows its newest three then Show all
-  touches). A page with no overview yet
+  (`rolodex.page`), under People in the rail, with no tabs. The head (`PageHead`) is their face or a company's mark,
+  the name, the role and company, what they are to the user, contact handles that copy on a click
+  (`InlineHandles`), Remind me and Page history. Under it one line of days (`Timeline.tsx`, laid out
+  by `line-of-days.ts`: touches, meetings, a reminder and a deal's close; a mark says its name under
+  the pointer and opens on a press, the arrows walk them, and the line pulls sideways). What matters
+  now stands on it at today, a tile each (`Now.tsx`: a draft that waits, the reply they wait for,
+  today's meeting, a reminder, what is owed). Then what Atlas knows, leaves on a lane (`Known.tsx`): At a glance
+  (`docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md`), the sections neither has
+  said, each deal, how the user is connected, who they can introduce, a company's people, and Also on
+  this page. In a short window the two share one lane. A page with no overview yet
   (the engine writes one soon after the
   page changes, `docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md`, else on open, and
-  says rolodex.changed) shows every section open. Each section's markdown, as the engine shows it to the
+  says rolodex.changed) shows every section. Each section's markdown, as the engine shows it to the
   user (the page's ask hands Atlas `body`), renders with chat's `Markdown` (`document` variant, `follow`): `page-links.ts` makes each
   `[[people/slug]]` / `[[companies/slug]]` / `[[deals/slug]]` / `[[topics/slug]]` (`[[…|words]]` keeps its words) a link named by the
   linked page, which opens that page in place, and a link to `raw/…` (or `../raw/…`) opens the
   source note (`rolodex.source`) in a window (`PageModals.tsx`). A
-  company's Contact holds its website, the email domains the website doesn't say, and its people
-  (the engine's `people`, from `rolodex_people.company_people`, which a company's ground reads
+  company's head holds its website and the email domains the website doesn't say, and its People leaf
+  its people (the engine's `people`, from `rolodex_people.company_people`, which a company's ground reads
   too: the person pages naming it as their company and those on its deals naming no company, each
-  with role and first address as their own page writes it), whom Tied to then leaves out. Its Show N
-  more, like Who owes what's, is an arrow stop, and pressed moves the keyboard to the first row it
+  with role and first address as their own page writes it), whom Also on this page then leaves out.
+  Its Show N more is an arrow stop, and pressed moves the keyboard to the first row it
   showed. The
   head names their title and company (the company opening its page). The line (`page-line.tsx`)
-  is the first of: left out; a reminder set; what the user owes, with Do it (handed to Atlas in a
-  chat of its own after its Undo); a meeting with them today; a step of the user's that has
-  lapsed ("Quiet since Apr 8. Still open from then: …") or gone quiet, either with a check-in to draft;
-  what they owe; waiting on the user; else the last touch. Only what hasn't lapsed (the engine's
-  `lapsed`) is ever Next or Waiting on. The page shows their page
-  alone, never a card: a draft to them waits on Needs you, one raised in a chat in its chat (the
-  user, 2026-11-07). Fix is the foot box (`PageAsk`,
+says only that they are left out of every draft, or that the page couldn't be read. What the user
+  owes, or a step that lapsed, is a tile with its Do it, or Draft a check-in beside Atlas. Only what hasn't lapsed (the engine's
+  `lapsed`) is ever Next or Waiting on. A draft to them is a tile under Now whose
+  Review opens it on Needs you; the page never draws the card itself. Fix is the page's box (`PageAsk`,
   `rolodexPageAsk`, kept as `rolodex-page:<path>`, `page.ask` on `{kind: "rolodex", id: path}`):
-  the user's words go to Atlas, which changes the page now, so the app never edits markdown; the
-  head's Fix and the line's orb focus it, and a reminder said in it is taken as one (`take`).
+  the user's words go to Atlas, which changes the page now, so the app never edits markdown; a
+  part's pen opens it on that part, and a reminder said in it is taken as one (`take`).
   Remind me goes by the page's first address (`Reminder.tsx`, proactivity's). History
   (`rolodex.history {path}`) lists every change with who made it, why and when, and Undo on each
   (`rolodex.undo`); a refusal (a later change touched the same files) is said in the window. A
@@ -89,9 +85,7 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
 - A deal's page and a topic's are a person's page with their own facts
   (`docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md`). The head names a deal's company
   (a button to its page) and says `Deal` or `Topic`; the sections are headed The deal or The
-  topic. A deal's On this page sums up its stage, amount, close and how many people are on it, and
-  opens to Deal: its company, the stage with the CRM's word, the amount, the close and its people
-  (each read from its company page's entry, the deal's one home); a topic's sums up how many people
-  and companies it holds and opens to Topic: its people and its companies. Neither lists them
-  again under Tied to. On a company's page, a deal written up on a page of its own (`page`) opens
+  topic. A deal's stage, amount and close are a leaf of what Atlas knows, and its
+  people another, as a topic's people and companies are. Neither lists them
+  again under Also on this page. On a company's page, a deal written up on a page of its own (`page`) opens
   it from its name in Deals.

@@ -91,8 +91,8 @@ export function CustomMcpManage({
       "Sign-in",
       current.transport === "stdio" ? "Local process" : AUTHENTICATION[current.auth],
     ],
-    ...(preset ? [["spark", "From", preset.name] as const] : []),
-    ["eye", "Background sync", notesCheck(preset) ?? "Off"],
+    ...(preset ? [["puzzle", "From", preset.name] as const] : []),
+    ["watch", "Background sync", notesCheck(preset) ?? "Off"],
   ];
   return (
     <ManagePanel

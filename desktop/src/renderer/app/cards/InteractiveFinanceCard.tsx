@@ -1,25 +1,14 @@
 // Interactive spending breakdown card with up to 5 category filters and multi-currency accuracy.
 import { useState } from "react";
 import type { FinanceSpendCard } from "../../../contract/generated";
-import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
-import { Icon } from "../../components/icon";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { CardFrame } from "../../components/card-frame";
+import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { said, useCardChatAction } from "./card-chat-action";
+import { FoldKey, FoundFoot, FoundHead, partOf, PickChip } from "./found-card";
 
 const MAX_CATEGORY_FILTERS = 5;
 const INITIAL_TRANSACTIONS = 6;
-
-const BAR_TONES = [
-  "bg-ink",
-  "bg-ink-2",
-  "bg-ink-3",
-  "bg-ink-4",
-  "bg-ink/75",
-  "bg-ink-2/75",
-  "bg-ink-3/75",
-  "bg-ink-4/75",
-] as const;
 
 interface CurrencyFormatterEntry {
   formatter: Intl.NumberFormat;
@@ -80,10 +69,6 @@ export function formatMinor(amountMinor: number, currency?: string | undefined):
   return `${(safeMinor / 100).toFixed(2)} ${code}`;
 }
 
-function toneClass(index: number): string {
-  return BAR_TONES[Math.abs(index) % BAR_TONES.length] ?? "bg-ink";
-}
-
 function defaultSelection(
   categories: readonly SpendCategoryItem[],
   preferred: readonly string[] | undefined,
@@ -114,6 +99,8 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
   const [selectedIds, setSelectedIds] = useState<string[]>(() => initialIds);
   const [limitReached, setLimitReached] = useState(false);
   const [showAllTransactions, setShowAllTransactions] = useState(false);
+  /** The category under the hand, on its chip or its bar: its transactions stand out. */
+  const [over, setOver] = useState<string | null>(null);
   const { sendPrompt } = useCardChatAction();
 
   if (prevCard !== card) {
@@ -142,7 +129,6 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
     transactions.length > 0
       ? filteredTransactions.length
       : activeCategories.reduce((sum, cat) => sum + cat.transaction_count, 0);
-  const topCategory = activeCategories[0] ?? null;
   const maxCategoryAmount = activeCategories.reduce(
     (max, cat) => Math.max(max, cat.amount_minor),
     0,
@@ -187,197 +173,165 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
 
   return (
     <CardFrame label={card.title} compact>
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
-            >
-              <Icon name="finance" size="s" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-faint text-ink-3 select-none">Spending</span>
-              <CardHeading>{card.title}</CardHeading>
-              <CardSub>{said(card.period, sourcesText)}</CardSub>
-            </div>
-          </div>
-          <div className="flex flex-none flex-col items-end gap-0.5">
-            <span className="text-title font-medium text-ink select-text">
-              {formatMinor(filteredTotalMinor, primaryCurrency)}
-            </span>
-            <span className="text-faint text-ink-3 select-text">
-              {said(
-                `${filteredTxnCount} ${filteredTxnCount === 1 ? "transaction" : "transactions"}`,
-                topCategory ? `Top: ${topCategory.name}` : null,
-              )}
-            </span>
-          </div>
-        </div>
-
+      <FoundHead
+        icon="invoice"
+        kind="Spending"
+        title={card.title}
+        sub={said(
+          card.period,
+          sourcesText,
+          `${filteredTxnCount} ${filteredTxnCount === 1 ? "transaction" : "transactions"}`,
+        )}
+        figure={formatMinor(filteredTotalMinor, primaryCurrency)}
+      />
+      <div data-light="pine" className="flex min-w-0 flex-col gap-3">
         {categories.length > 0 && (
           <div className="flex flex-col gap-2">
-            {categories.length > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 select-none">
-                <span className="text-faint text-ink-3">
-                  {selectedIds.length} of {MAX_CATEGORY_FILTERS} filters active
-                </span>
-                {isModified && (
-                  <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
-                    Reset filters
-                  </Button>
-                )}
-              </div>
-            )}
-
-            <div
-              role="group"
-              aria-label="Spending categories"
-              className="flex flex-wrap gap-1.5 select-none"
-            >
-              {categories.map((cat, index) => {
-                const isSelected = activeSet.has(cat.id);
-                return (
-                  <button
+            <div className="flex flex-wrap items-center gap-1.5 select-none">
+              <div role="group" aria-label="Spending categories" className="contents">
+                {categories.map((cat, index) => (
+                  <PickChip
                     key={cat.id}
-                    type="button"
-                    data-raw="chip"
-                    aria-pressed={isSelected}
+                    picked={activeSet.has(cat.id)}
                     onClick={() => toggleCategory(cat.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-faint font-medium transition-colors",
-                      isSelected
-                        ? "border-ink bg-ink text-paper"
-                        : "border-hair bg-paper text-ink hover:bg-paper-3",
-                    )}
+                    onPointerEnter={() => setOver(cat.id)}
+                    onPointerLeave={() => setOver(null)}
                   >
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "inline-block size-1.5 flex-none rounded-full",
-                        isSelected ? "bg-paper" : toneClass(cat.color_index ?? index),
+                        "inline-block size-2 flex-none rounded-[4px] transition-opacity",
+                        !activeSet.has(cat.id) && "opacity-40",
                       )}
+                      style={partOf(cat.color_index ?? index)}
                     />
                     <span>{cat.name}</span>
-                  </button>
-                );
-              })}
+                  </PickChip>
+                ))}
+              </div>
+              {categories.length > 1 && (
+                <span className="sr-only">
+                  {selectedIds.length} of {MAX_CATEGORY_FILTERS} filters active
+                </span>
+              )}
+              {isModified && (
+                <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+                  Reset filters
+                </Button>
+              )}
             </div>
 
             {limitReached && (
-              <p
-                role="status"
-                className="m-0 rounded-[10px] border border-hair bg-paper px-2.5 py-1.5 text-faint text-ink-2 select-none"
-              >
+              <p role="status" className="m-0 text-meta text-ink-2 select-none">
                 Up to 5 categories can be compared at once.
               </p>
             )}
           </div>
         )}
 
-        {activeCategories.length > 0 && (
-          <div
-            role="list"
-            aria-label="Category breakdown"
-            className="flex flex-col gap-2 rounded-[10px] border border-hair-2 bg-paper p-2.5"
-          >
-            {activeCategories.map((cat, index) => {
-              const barPct =
-                maxCategoryAmount > 0
-                  ? Math.max(4, Math.round((cat.amount_minor / maxCategoryAmount) * 100))
-                  : 0;
-              const sharePct =
-                filteredTotalMinor > 0
-                  ? Math.round((cat.amount_minor / filteredTotalMinor) * 100)
-                  : 0;
-              return (
-                <div key={cat.id} role="listitem" className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-2 text-faint select-text">
-                    <span className="min-w-0 truncate font-medium text-ink">{cat.name}</span>
-                    <span className="flex flex-none items-baseline gap-2">
-                      <span className="text-ink-3">{sharePct}%</span>
-                      <span className="font-medium text-ink">
-                        {formatMinor(cat.amount_minor, primaryCurrency)}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3 select-none">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-all",
-                        toneClass(cat.color_index ?? index),
-                      )}
-                      style={{ width: `${barPct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {filteredTransactions.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <div
-              role="list"
-              aria-label="Filtered transactions"
-              className="flex flex-col divide-y divide-hair-2 rounded-[10px] border border-hair-2 bg-paper"
-            >
-              {visibleTransactions.map((tx, index) => {
-                const categoryName = categoryNameById.get(tx.category_id) ?? tx.category_id;
+        <div className="grid grid-cols-1 gap-x-8 gap-y-3 @min-[680px]/card:grid-cols-2">
+          {activeCategories.length > 0 && (
+            <div role="list" aria-label="Category breakdown" className="flex flex-col gap-2.5">
+              {activeCategories.map((cat, index) => {
+                const barPct =
+                  maxCategoryAmount > 0
+                    ? Math.max(4, Math.round((cat.amount_minor / maxCategoryAmount) * 100))
+                    : 0;
+                const sharePct =
+                  filteredTotalMinor > 0
+                    ? Math.round((cat.amount_minor / filteredTotalMinor) * 100)
+                    : 0;
                 return (
                   <div
-                    key={`${tx.merchant}-${tx.date}-${index}`}
+                    key={cat.id}
                     role="listitem"
-                    className="flex min-w-0 items-center justify-between gap-3 px-3 py-2 select-text"
+                    onPointerEnter={() => setOver(cat.id)}
+                    onPointerLeave={() => setOver(null)}
+                    className={cn(
+                      "flex flex-col gap-1 transition-opacity duration-150",
+                      over !== null && activeSet.has(over) && over !== cat.id && "opacity-40",
+                    )}
                   >
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="truncate text-meta font-medium text-ink">{tx.merchant}</span>
-                      <span className="truncate text-faint text-ink-3">
-                        {said(categoryName, tx.date, tx.account)}
+                    <div className="flex items-baseline justify-between gap-2 text-faint select-text">
+                      <span className="min-w-0 truncate font-medium text-ink">{cat.name}</span>
+                      <span className="flex flex-none items-baseline gap-2">
+                        <span className="text-ink-3">{sharePct}%</span>
+                        <span className="font-medium text-ink">
+                          {formatMinor(cat.amount_minor, primaryCurrency)}
+                        </span>
                       </span>
                     </div>
-                    <span className="flex-none text-meta font-medium text-ink">
-                      {formatMinor(tx.amount_minor, tx.currency ?? primaryCurrency)}
-                    </span>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3 select-none">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-200 ease-paper motion-reduce:transition-none"
+                        style={{ ...partOf(cat.color_index ?? index), width: `${barPct}%` }}
+                      />
+                    </div>
                   </div>
                 );
               })}
             </div>
+          )}
 
-            {filteredTransactions.length > INITIAL_TRANSACTIONS && (
-              <div className="select-none">
-                <Button
-                  type="button"
-                  variant="quiet"
-                  size="sm"
-                  aria-expanded={showAllTransactions}
-                  onClick={() => setShowAllTransactions((open) => !open)}
-                >
-                  {showAllTransactions
-                    ? "Show fewer"
-                    : `Show all ${filteredTransactions.length} transactions`}
-                </Button>
+          {filteredTransactions.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div
+                role="list"
+                aria-label="Filtered transactions"
+                className="flex flex-col divide-y divide-hair-2"
+              >
+                {visibleTransactions.map((tx, index) => {
+                  const categoryName = categoryNameById.get(tx.category_id) ?? tx.category_id;
+                  return (
+                    <div
+                      key={`${tx.merchant}-${tx.date}-${index}`}
+                      role="listitem"
+                      className={cn(
+                        "flex min-w-0 items-center justify-between gap-3 py-1.5 transition-opacity duration-150 select-text",
+                        over !== null &&
+                          activeSet.has(over) &&
+                          over !== tx.category_id &&
+                          "opacity-40",
+                      )}
+                    >
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate text-meta font-medium text-ink">
+                          {tx.merchant}
+                        </span>
+                        <span className="truncate text-faint text-ink-3">
+                          {said(categoryName, tx.date, tx.account)}
+                        </span>
+                      </div>
+                      <span className="flex-none text-meta font-medium text-ink">
+                        {formatMinor(tx.amount_minor, tx.currency ?? primaryCurrency)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 select-none">
+        <FoundFoot
+          url={card.url}
+          left={
+            filteredTransactions.length > INITIAL_TRANSACTIONS && (
+              <FoldKey
+                open={showAllTransactions}
+                onToggle={() => setShowAllTransactions((open) => !open)}
+              >
+                {showAllTransactions
+                  ? "Show fewer"
+                  : `Show all ${filteredTransactions.length} transactions`}
+              </FoldKey>
+            )
+          }
+        >
           <Button type="button" variant="quiet" size="sm" onClick={askAboutSpend}>
             Ask about this spend
           </Button>
-          {card.url && (
-            <a
-              href={card.url}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "quiet", size: "sm" })}
-            >
-              Open
-            </a>
-          )}
-        </div>
+        </FoundFoot>
       </div>
     </CardFrame>
   );

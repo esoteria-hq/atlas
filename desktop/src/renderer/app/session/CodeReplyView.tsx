@@ -56,6 +56,7 @@ import { ReplyErrorCard } from "./ReplyErrorCard";
 import { ReplyWords } from "./ReplyWords";
 import { SentFiles } from "./RepMessageView";
 import { StatusLine } from "./StatusLine";
+import { stepsDone } from "./steps";
 
 /** A reply's parts as the thread draws them: consecutive reads or finished scripts fold. */
 type Drawn =
@@ -165,7 +166,14 @@ export function CodeReplyView({
       <CodeWorkedLine seconds={workedSeconds} />
       <CodeParts parts={reply.parts} streaming={streaming} litGroup={litGroup} onGroup={onGroup} />
       {permission && <MacPermissionCard wait={permission} />}
-      {newest && working && <StatusLine line={statusLine} note={statusNote} stopping={stopping} />}
+      {newest && working && (
+        <StatusLine
+          line={statusLine}
+          note={statusNote}
+          stopping={stopping}
+          done={stepsDone(reply)}
+        />
+      )}
       <InfoCards cards={infoCards} sessionId={sessionId} />
       <AskedCardsFor sessionId={sessionId} callIds={callIds} />
       {plan}

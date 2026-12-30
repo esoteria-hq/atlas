@@ -2,12 +2,19 @@
 import type { DocSummary, DocumentsList } from "../../api/documents";
 import { LongList } from "../../components/long-list";
 import { SectionLabel } from "../../components/page";
-import { clockOf, shortWhenOf } from "../../lib/time";
-import { DocRow, Keeps } from "./doc-rows";
+import { type DayNamed, shortWhenIn } from "../../lib/shelf-days";
+import { clockIn } from "../../lib/time";
+import { DayHead, DocRow, Keeps } from "./doc-rows";
 import { type DocTab, dayGroups, groupOf, shownAt } from "./documents-words";
 
 type Part =
-  | { kind: "head"; key: string; label: string; first: boolean }
+  | {
+      kind: "head";
+      key: string;
+      label: string;
+      leaf?: DayNamed["leaf"];
+      first: boolean;
+    }
   | { kind: "row"; key: string; doc: DocSummary; when: string; kinds: boolean }
   | { kind: "keeps"; key: string; tab: DocTab };
 
@@ -15,7 +22,8 @@ function partsOf(
   list: DocumentsList,
   earlier: readonly DocSummary[],
   tab: DocTab,
-  now: Date,
+  now: number,
+  zone: string | undefined,
 ): Part[] {
   if (tab === "all")
     return [
@@ -24,13 +32,14 @@ function partsOf(
           kind: "head",
           key: `day:${group.day}`,
           label: group.day === list.today ? "Earlier today" : group.label,
+          leaf: group.leaf,
           first: g === 0,
         },
         ...group.docs.map((doc): Part => ({
           kind: "row",
           key: doc.id,
           doc,
-          when: clockOf(new Date(shownAt(doc))),
+          when: clockIn(Date.parse(shownAt(doc)), zone),
           kinds: true,
         })),
       ]),
@@ -43,7 +52,7 @@ function partsOf(
       kind: "row",
       key: doc.id,
       doc,
-      when: shortWhenOf(new Date(doc.at), now),
+      when: shortWhenIn(Date.parse(doc.at), now, zone),
       kinds: false,
     })),
     { kind: "keeps", key: "keeps", tab },
@@ -55,12 +64,14 @@ export function DocumentsLong({
   earlier,
   tab,
   now,
+  zone,
   onOpen,
 }: {
   list: DocumentsList;
   earlier: readonly DocSummary[];
   tab: DocTab;
-  now: Date;
+  now: number;
+  zone: string | undefined;
   onOpen: (id: string) => void;
 }) {
   const draw = (part: Part) => {
@@ -68,7 +79,9 @@ export function DocumentsLong({
       return (
         <div className="pt-8 pb-3 max-[760px]:pt-6">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <SectionLabel>{part.label}</SectionLabel>
+            <SectionLabel>
+              {part.leaf ? <DayHead label={part.label} leaf={part.leaf} /> : part.label}
+            </SectionLabel>
           </div>
         </div>
       );
@@ -79,14 +92,14 @@ export function DocumentsLong({
         </div>
       );
     return (
-      <ul role="presentation" className="m-0 list-none p-0">
+      <ul role="presentation" className="-mx-3 my-0 list-none p-0">
         <DocRow doc={part.doc} when={part.when} onOpen={onOpen} />
       </ul>
     );
   };
   return (
     <LongList
-      items={partsOf(list, earlier, tab, now)}
+      items={partsOf(list, earlier, tab, now, zone)}
       keyOf={(part) => part.key}
       typeOf={(part) => part.kind}
       isRow={(part) => part.kind === "row"}

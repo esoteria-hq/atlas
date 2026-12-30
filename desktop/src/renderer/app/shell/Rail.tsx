@@ -14,6 +14,7 @@ import { useCustomMcp } from "../../api/custom-mcp";
 import { useLostConnectors } from "../../api/local-connectors";
 import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
+import { Lamp } from "../../components/lamp";
 import { Button } from "../../components/ui/button";
 import { onPcKeyboard } from "../../lib/platform";
 import { type HoverPeek } from "../../lib/use-hover-peek";
@@ -26,12 +27,11 @@ import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
 import { useRailSeen } from "../session/use-rail-seen";
 import { RailTeam } from "../teammates/RailTeam";
-import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
+import { ACCOUNT_MENU, ATLAS, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
 import { type RailFold } from "../../store/rail-fold";
 import { AccountMenu } from "./RailMenus";
 import { RailWork } from "./RailWork";
-import { RailIcon } from "./RailIcon";
 import { UpdateCard } from "./UpdateCard";
 import { useUpdateFoot } from "./use-update";
 import { type Badge, RailButton, railPlace } from "./RailRow";
@@ -39,6 +39,7 @@ import { type Badge, RailButton, railPlace } from "./RailRow";
 const SHORT_FOLDED_ROWS_GAP = "[@media(max-height:674px)]:gap-0.5!";
 
 export const SHORT_OPEN_ROWS = "[@media(max-height:760px)]:gap-0";
+const SHORT_GROUPS = "[@media(max-height:760px)]:gap-1.5";
 
 const LIT_ROW = '[aria-current="page"], [data-rail-here]';
 export type RailMode = "chat" | "code";
@@ -138,7 +139,7 @@ export function Rail({
         fold.toggle();
       }}
     >
-      <RailIcon name="panel" />
+      <Icon name="panel" />
     </Button>
   );
   const page = (destination: Destination) => (
@@ -152,24 +153,30 @@ export function Rail({
       onClick={() => navigator.go(destination.section)}
       onAhead={() => readAhead(destination.section)}
     >
-      <RailIcon name={destination.icon} />
+      <Icon name={destination.icon} />
     </RailButton>
   );
 
-  // The pages are one even column, the day, the Work row and its areas, and the records. A screen
-  // reader still hears the day, the work areas and the records as groups.
+  // Three groups a gap apart, named only to a screen reader: the user's day, their business, and
+  // Atlas itself.
   const rows = cn("flex flex-col gap-0.5", SHORT_OPEN_ROWS, shownFolded && SHORT_FOLDED_ROWS_GAP);
   const pages = (
-    <div data-rail-pages="" className={cn("flex-none", rows)}>
-      <div role="group" aria-label="Today" className={rows}>
+    <div
+      data-rail-pages=""
+      className={cn("flex flex-none flex-col gap-3", SHORT_GROUPS, shownFolded && "gap-2")}
+    >
+      <div role="group" aria-label="Your day" className={rows}>
         {DAY.map(page)}
       </div>
-      <RailWork
-        here={lit === WORK_PAGE.section || WORK.some(({ section }) => section === lit)}
-        folded={shownFolded}
-      />
-      <div role="group" aria-label="Records" className={rows}>
+      <div role="group" aria-label="Your business" className={rows}>
+        <RailWork
+          here={lit === WORK_PAGE.section || WORK.some(({ section }) => section === lit)}
+          folded={shownFolded}
+        />
         {RECORDS.map(page)}
+      </div>
+      <div role="group" aria-label="Atlas" className={rows}>
+        {ATLAS.map(page)}
       </div>
     </div>
   );
@@ -212,7 +219,7 @@ export function Rail({
         }}
         end={<Keycap>{onPcKeyboard() ? "Ctrl K" : "⌘K"}</Keycap>}
       >
-        <RailIcon name="search" />
+        <Icon name="search" />
       </RailButton>
       {!shownFolded && (
         <div
@@ -262,8 +269,6 @@ export function Rail({
             onAccount ||
             lit === "settings" ||
             lit === "trail" ||
-            lit === "library" ||
-            lit === "documents" ||
             lit === "memory" ||
             ACCOUNT_MENU.some(({ section }) => section === lit)
           }
@@ -396,13 +401,14 @@ function RailHead({
                   aria-pressed={mode === option.id}
                   onClick={() => onModeChange(option.id)}
                   className={cn(
-                    "rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
-                    mode === option.id
-                      ? "bg-segment text-ink shadow-xs"
-                      : "text-ink-3 hover:text-ink",
+                    "relative rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
+                    mode === option.id ? "text-paper-2" : "text-ink-3 hover:text-ink",
                   )}
                 >
-                  {option.label}
+                  {mode === option.id && (
+                    <Lamp group="rail-mode" className="tab-key rounded-[6px]" />
+                  )}
+                  <span className="relative">{option.label}</span>
                 </button>
               ))}
             </div>

@@ -22,19 +22,26 @@ import {
   railTo,
   statuses,
   pickKind,
-  shownKind,
+  shownKinds,
 } from "./open-main-window";
 import { agreeToGoogle } from "./google-notice";
 
 async function openConnectors(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   return page;
 }
 
 const addMore = () => screen.getByRole("region", { name: "Add an app" });
-const connected = () => screen.getByRole("region", { name: "Connected" });
+/** Every app that is connected: those that wait on the user, then those that work. */
+const connected = (): HTMLElement => {
+  const apps = document.querySelector<HTMLElement>('[data-ui-anchor="connected"]');
+  if (!apps) throw new Error("No connected apps are drawn");
+  return apps;
+};
+const kind = (name: string) =>
+  within(addMore()).getByRole("region", { name: new RegExp(`^${name}`) });
 const tilesIn = (region: HTMLElement) =>
   within(region)
     .queryAllByRole("article")
@@ -50,12 +57,14 @@ describe("Connectors from the engine", () => {
     engine.providers = ["google", "slack"];
     const { user } = await openConnectors(engine);
 
-    expect(await shownKind()).toBe("All");
-    expect(
-      within(screen.getByRole("tablist", { name: "Sections" }))
-        .getAllByRole("tab")
-        .map((key) => key.textContent),
-    ).toEqual(["All", "Communication 2", "Sales 1", "Productivity 1", "Engineering 1"]);
+    await screen.findByRole("region", { name: "Add an app" });
+    expect(shownKinds()).toEqual([
+      "Communication 2",
+      "Sales 1",
+      "Productivity 1",
+      "Engineering 1",
+      "Other ways in",
+    ]);
     expect(tilesIn(addMore())).toEqual(["Google", "Slack", "Pipedrive", "Notion", "GitHub"]);
     expect(screen.queryByRole("article", { name: "Microsoft 365" })).toBeNull();
     expect(
@@ -65,14 +74,14 @@ describe("Connectors from the engine", () => {
     ).toBeInTheDocument();
 
     await pickKind(user, /^Communication/);
-    expect(tilesIn(addMore())).toEqual(["Google", "Slack"]);
+    expect(tilesIn(kind("Communication"))).toEqual(["Google", "Slack"]);
   });
 
   it("Connect signs in through the engine and the rep's browser, and the tile turns connected once it lands", async () => {
     const engine = new FakeEngine();
     const { user, openSignIn } = await openConnectors(engine);
 
-    await shownKind();
+    await screen.findByRole("region", { name: "Add an app" });
     await user.click(within(addMore()).getByRole("button", { name: "Connect Google" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
     await agreeToGoogle(user, drawer);
@@ -103,7 +112,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Sales/);
-    expect(tilesIn(addMore())).toEqual(["Apollo", "Pipedrive"]);
+    expect(tilesIn(kind("Sales"))).toEqual(["Apollo", "Pipedrive"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Apollo" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Apollo" });
     await user.click(within(drawer).getByRole("button", { name: "Connect Apollo" }));
@@ -132,7 +141,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Sales/);
-    expect(tilesIn(addMore())).toEqual(["Apollo", "Hunter", "Pipedrive"]);
+    expect(tilesIn(kind("Sales"))).toEqual(["Apollo", "Hunter", "Pipedrive"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Hunter" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Hunter" });
     expect(
@@ -208,7 +217,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Productivity/);
-    expect(tilesIn(addMore())).toEqual(["Asana", "Notion"]);
+    expect(tilesIn(kind("Productivity"))).toEqual(["Asana", "Notion"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Asana" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Asana" });
     await user.click(within(drawer).getByRole("button", { name: "Connect Asana" }));
@@ -225,7 +234,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Automation/);
-    expect(tilesIn(addMore())).toEqual(["n8n"]);
+    expect(tilesIn(kind("Automation"))).toEqual(["n8n"]);
     expect(
       within(within(addMore()).getByRole("article", { name: "n8n" })).getByText(
         "Your own workflows, run when you ask",
@@ -278,7 +287,7 @@ describe("Connectors from the engine", () => {
     const { user, openSignIn } = await openConnectors(engine);
 
     await pickKind(user, /^Finance/);
-    expect(tilesIn(addMore())).toEqual(["Brex"]);
+    expect(tilesIn(kind("Finance"))).toEqual(["Brex"]);
     await user.click(within(addMore()).getByRole("button", { name: "Connect Brex" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Brex" });
     await user.click(within(drawer).getByRole("button", { name: "Connect Brex" }));
@@ -297,9 +306,12 @@ describe("Connectors from the engine", () => {
     await openConnectors(engine);
 
     expect(
-      await within(await screen.findByRole("region", { name: "Connected" })).findByRole("article", {
-        name: "Slack",
-      }),
+      await within(await screen.findByRole("region", { name: /^Connected/ })).findByRole(
+        "article",
+        {
+          name: "Slack",
+        },
+      ),
     ).toHaveAccessibleDescription(/Atlas in Acme/);
   });
 
@@ -315,13 +327,14 @@ describe("Connectors from the engine", () => {
     const { user } = await openConnectors(engine);
 
     expect(
-      await within(await screen.findByRole("region", { name: "Connected" })).findByRole("heading", {
-        name: "Connected 3",
-      }),
+      await within(await screen.findByRole("region", { name: /^Connected/ })).findByRole(
+        "heading",
+        {
+          name: /^Connected ?· 2$/,
+        },
+      ),
     ).toBeInTheDocument();
-    const glance = screen.getByRole("list", { name: "At a glance" });
-    expect(glance).toHaveTextContent("3 connected");
-    expect(glance).toHaveTextContent("1 needs you");
+    expect(screen.getByRole("heading", { name: /^Connected ?· 2$/ })).toBeInTheDocument();
 
     expect(tilesIn(connected())).toEqual([
       "Google, priya@example.com, needs you",
@@ -337,7 +350,7 @@ describe("Connectors from the engine", () => {
     );
 
     await user.click(
-      within(screen.getByRole("region", { name: "Google stopped working" })).getByRole("button", {
+      within(lost).getByRole("button", {
         name: "Reconnect Google",
       }),
     );
@@ -371,7 +384,7 @@ describe("Connectors from the engine", () => {
       ]),
     );
     expect(engine.connections).toEqual([]);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Connected" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Connected/ })).toBeNull());
     await user.click(
       await screen.findByRole("button", {
         name: "Connect again: Slack disconnected. Nothing it already read is deleted",
@@ -428,7 +441,7 @@ describe("Linear and Figma connections", () => {
       expect(
         await within(await screen.findByRole("region", { name: "Add an app" })).findByRole(
           "heading",
-          { level: 3, name: shelf },
+          { level: 2, name: new RegExp(`^${shelf}`) },
         ),
       ).toBeInTheDocument();
       await user.click(within(addMore()).getByRole("button", { name: `Connect ${entry.name}` }));
@@ -441,17 +454,15 @@ describe("Linear and Figma connections", () => {
 });
 
 describe("The rep's mailbox", () => {
-  it("Add an app opens on All, Communication first, where the user starts", async () => {
+  it("Add an app opens on Communication first, where the user starts", async () => {
     const engine = new FakeEngine();
     engine.connectorEntries = [APOLLO, ...engine.connectorEntries];
     engine.providers = ["google", "microsoft", "slack", "apollo"];
     await openConnectors(engine);
 
-    expect(await shownKind()).toBe("All");
-    expect(
-      within(screen.getByRole("tablist", { name: "Sections" })).getAllByRole("tab")[1]?.textContent,
-    ).toMatch(/^Communication/);
-    expect(within(addMore()).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
+    await screen.findByRole("region", { name: "Add an app" });
+    expect(shownKinds()[0]).toMatch(/^Communication/);
+    expect(within(addMore()).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
       "Communication",
     );
   });

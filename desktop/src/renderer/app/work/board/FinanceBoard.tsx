@@ -1,7 +1,7 @@
 // Finance's board: money. The money picture first (cash, owed to you, overdue, spent this month,
 // read from the money apps when Finance opens and on `Read again`), then the figures Atlas found in
-// their books' colours, what was made, and the reads Finance's skills wrote. Its money apps are the
-// page's right column.
+// their books' colours, what was made, and the reads Finance's skills wrote. Its money apps end
+// the lane.
 import { useReadPictureAgain } from "../../../api/finance-picture";
 import { useNavigator } from "../../../store/nav";
 import type { BoardProps } from "./board-data";
@@ -17,34 +17,35 @@ export function FinanceBoard({ reads, shelves, arrived, offline }: BoardProps) {
   const cut = picture?.state === "read" ? picture.picture.cut : [];
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Shelf
-          id="money"
-          label={SHELF.money}
-          items={shelves.money}
-          keyOf={(f) => f.id}
-          whole
-          action={<ReadAgain picture={picture} offline={offline} />}
-        >
-          {(figure) => (
-            <FigureTile
-              figure={figure}
-              // Grow and Save open What Atlas did; the picture's figures open nothing.
-              {...("book" in figure ? { onOpen: () => navigator.go("trail") } : {})}
-            />
+      <Shelf
+        id="money"
+        label={SHELF.money}
+        items={shelves.money}
+        keyOf={(f) => f.id}
+        action={<ReadAgain picture={picture} offline={offline} />}
+      >
+        {(figure) => (
+          <FigureTile
+            figure={figure}
+            // Grow and Save open What Atlas did; the picture's figures open nothing.
+            {...("book" in figure ? { onOpen: () => navigator.go("trail") } : {})}
+          />
+        )}
+      </Shelf>
+      {(failed.length > 0 || cut.length > 0) && (
+        <div className="flex w-[180px] flex-none flex-col justify-center gap-2 text-meta text-ink-3">
+          {failed.length > 0 && (
+            <p data-picture-failed="" className="m-0">
+              {PICTURE.failed(failed)}
+            </p>
           )}
-        </Shelf>
-        {failed.length > 0 && (
-          <p data-picture-failed="" className="m-0 text-meta text-ink-3">
-            {PICTURE.failed(failed)}
-          </p>
-        )}
-        {cut.length > 0 && (
-          <p data-picture-cut="" className="m-0 text-meta text-ink-3">
-            {PICTURE.cut(cut)}
-          </p>
-        )}
-      </div>
+          {cut.length > 0 && (
+            <p data-picture-cut="" className="m-0">
+              {PICTURE.cut(cut)}
+            </p>
+          )}
+        </div>
+      )}
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
       <ReadsShelf reads={shelves.reads} now={now} arrived={arrived} />
     </>

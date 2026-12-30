@@ -61,8 +61,9 @@ This Mac.
   Perplexity, Exa, Brave Search or Firecrawl.
 - `settings/coding`: Settings › Coding: default coding harness (Atlas's OpenCode, Pi, or custom
   open-source ACP harnesses), run location (Local or Cloud), and custom harness configuration.
-- `settings/safety`: Settings › Safety & spend: global emergency stop to halt all model calls, tool
-  calls, and routines across restarts, plus optional rolling hourly and daily USD spend caps.
+- `settings/stop`: Settings › Rules › Stop everything: global emergency stop to halt all model
+  calls, tool calls, and routines across restarts.
+- `settings/safety`: Settings › Spending: optional rolling hourly and daily USD spend caps.
 - `settings/vault`: Settings › Vault: saved logins, details (addresses, phones and people), and
   secrets.
 - `settings/privacy`: Settings › Privacy: what Atlas knows and did, export, forget everything,

@@ -180,7 +180,7 @@ async def decline(connection: RpcConnection, params: SavedLoginParams) -> SavedL
     now = connection.accounts.clock().timestamp()
     if not settle_showing(connection.database, row, "declined", now):
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
-    _carry_on(connection, row, task, "Don't allow.", declined_words(row))
+    _carry_on(connection, row, task, "Deny.", declined_words(row))
     return _result(connection, row.id)
 
 
@@ -309,7 +309,7 @@ SAVED_LOGIN_ANSWERS = (
         "saved_login.decline",
         decline,
         (
-            "The user's Don't allow on a Vault login's ask: nothing is filled or saved, and the"
+            "The user's Deny on a Vault login's ask: nothing is filled or saved, and the"
             " chat carries on told so. Refused (invalid params) for a row no longer asking."
         ),
     ),

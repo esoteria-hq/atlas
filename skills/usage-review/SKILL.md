@@ -16,9 +16,10 @@ make concrete changes to reduce ongoing work.
 - Before naming a Settings path beyond the links below, verify it with `ReadUiMap` (the
   `atlas-app-map` skill).
 - Point the user directly to the real Atlas screens for their numbers and controls:
-  - [Settings › Safety & spend](#atlas/settings/safety): rolling hourly and daily USD spend caps,
-    live spent and remaining meters, and the persistent Emergency stop that halts model calls,
-    tool calls and routines across restarts.
+  - [Settings › Spending](#atlas/settings/safety): rolling hourly and daily USD spend caps, with
+    what is spent so far.
+  - [Settings › Rules › Stop everything](#atlas/settings/stop): the persistent Emergency stop that
+    halts model calls, tool calls and routines across restarts.
   - [Settings › Billing](#atlas/settings/billing) (hosted Atlas): current plan, payment method,
     past invoices and cancellation.
   - [Settings › Models](#atlas/settings/model) (self-hosted Atlas, or when using a connected
@@ -57,8 +58,9 @@ anything unless they already asked for that specific change.
   that keeps starting it. Explain clearly that stopped subagents do not resume and their
   in-progress results are lost.
 - **Check model and safety settings**: suggest reviewing reasoning effort or model choices in
-  [Settings › Models](#atlas/settings/model), or setting rolling hourly/daily spend caps or
-  engaging Emergency stop in [Settings › Safety & spend](#atlas/settings/safety).
+  [Settings › Models](#atlas/settings/model), setting rolling hourly/daily spend caps in
+  [Settings › Spending](#atlas/settings/safety), or engaging the Emergency stop,
+  [Settings › Rules › Stop everything](#atlas/settings/stop).
 
 ## Applying changes
 

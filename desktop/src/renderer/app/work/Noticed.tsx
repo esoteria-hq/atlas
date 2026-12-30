@@ -1,249 +1,75 @@
-// `Atlas noticed`: what the engine saw in this user's own work and offers to do on a schedule. Two
-// tiles at most, in the engine's order; the rest wait their turn. No count, no badge. A tile is one
-// button: the faces of the people the finding names lead it, two at most, else its sentence starts
-// at its left edge; then the engine's evidence sentence, then at rest one line: the repeat glyph at
-// 13 px in the third ink and the cadence, and its money when the engine sends a figure. The
-// engine's `what` is the opened card's (and the tile's description). No mark leads it: the shelf's
-// own glyph on every tile would only repeat its name. Raised only raises it. Pressed, it opens in
-// place as the opening's card, 760 px wide, directly under the label, the tile not drawn
-// while it is open: the sentence once as the heading, `Not now` and `Add routine` (the black key).
-// `Not now` retires it at once, before the engine answers. The words are all the engine's: the
-// desktop writes no suggestion. With nothing noticed it is not drawn at all.
-import { useStore } from "@nanostores/react";
+// `Atlas noticed`: what the engine saw in this user's own work and offers to do on a schedule, two
+// at most, in the engine's order; the rest wait their turn. Each is the card Routines suggests it
+// on, with the same keys, and one settled here is settled there. It leaves the lane at once, before
+// the engine answers. With nothing noticed it is not drawn at all.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { RoutineSuggestion } from "../../api/routines";
-import { CardFoot, CardFrame, CardHeading, CardMainKey } from "../../components/card-frame";
-import { Icon } from "../../components/icon";
-import { OpenLayer } from "../../components/open-layer";
-import { SectionLabel } from "../../components/page";
-import { Button } from "../../components/ui/button";
-import { ROVING_ROW } from "../../components/use-roving-list";
+import { WalkGroup } from "../../components/walk";
 import { nextFrame } from "../../lib/timers";
-import { useTileLit } from "../../lib/keyboard-focus";
-import { cn } from "../../lib/utils";
-import { useKeysWait } from "../../store/reach";
-import { $target, dropRow, pickRow } from "../../store/voice";
-import { CategoryTag } from "../approvals";
-import { initials } from "../rolodex";
-import { suggestionMoney, useSuggestionMoves } from "../routines";
-import { bringOpenedIntoView } from "../shell/open-in-view";
+import { useNavigator } from "../../store/nav";
+import { useSuggestionMoves } from "../routines";
+import { SuggestedCard } from "../shared-cards";
 import { addedRecord, noteAdded } from "./added-here";
 import type { Area } from "./areas";
-import { asSentence } from "./next-moves";
-import { COVER_AT_REST, GRID } from "../make";
-import { MOST_SUBJECT_FACES } from "./starter-subject";
-import { ADD_ROUTINE, NOT_NOW, SECTION } from "./work-words";
+import { SECTION } from "./work-words";
 
 export const MOST_NOTICED = 2;
-
-/** The people the engine's evidence names, read defensively: up to three. */
-export function subjectsOf(opening: object): string[] {
-  const subjects: unknown = Reflect.get(opening, "subjects");
-  if (!Array.isArray(subjects)) return [];
-  return subjects
-    .map((one: unknown) =>
-      one && typeof one === "object" ? (Reflect.get(one, "name") as unknown) : null,
-    )
-    .filter((name): name is string => typeof name === "string" && name.length > 0)
-    .slice(0, 3);
-}
 
 export function Noticed({
   area,
   openings,
-  columns,
 }: {
   area: Area;
   openings: readonly RoutineSuggestion[];
-  columns: number;
 }) {
+  const navigator = useNavigator();
+  const queries = useQueryClient();
+  const offers = useSuggestionMoves();
   const [settled, setSettled] = useState<readonly string[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
   if (!shown.length) return null;
-  const opened = shown.find((one) => one.id === open) ?? null;
-  const span = columns >= 4 ? "col-span-2" : "col-span-full";
+  const leave = (one: RoutineSuggestion) => {
+    setSettled((was) => [...was, one.id]);
+    // The key pressed goes with its card: focus goes to the next one, else to the lane's first.
+    const page = document.activeElement?.closest("[data-area-page]");
+    if (!page) return;
+    nextFrame(() => {
+      const next =
+        page.querySelector<HTMLElement>("[data-noticed] [data-roving]") ??
+        page.querySelector<HTMLElement>("[data-roving]:not([disabled])");
+      next?.focus({ preventScroll: true });
+    });
+  };
+  const moves = {
+    busy: offers.busy,
+    add: (one: RoutineSuggestion) => {
+      noteAdded(queries, addedRecord(area.id, one));
+      offers.add(one);
+      leave(one);
+    },
+    dismiss: (one: RoutineSuggestion) => {
+      offers.dismiss(one);
+      leave(one);
+    },
+    // Its words are changed where a routine is written.
+    change: () => navigator.go("routines"),
+  };
   return (
-    <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
-      <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
-      {opened && (
-        <OpeningCard
-          key={opened.id}
-          area={area}
-          opening={opened}
-          onClose={() => {
-            setOpen(null);
-            nextFrame(() =>
-              document
-                .querySelector<HTMLElement>(`main [data-noticed-tile="${CSS.escape(opened.id)}"]`)
-                ?.focus({ preventScroll: true }),
-            );
-          }}
-          onSettled={() => {
-            setOpen(null);
-            setSettled((was) => [...was, opened.id]);
-          }}
-        />
-      )}
-      <ul className={GRID}>
-        {shown
-          .filter((one) => one.id !== open)
-          .map((one) => (
-            <NoticedTile
+    <div data-noticed="" className="contents">
+      <WalkGroup name={SECTION.noticed}>
+        <ul className="m-0 flex list-none gap-3 p-0">
+          {shown.map((one) => (
+            <SuggestedCard
               key={one.id}
+              s={one}
               area={area}
-              opening={one}
-              span={span}
-              onOpen={() => setOpen(one.id)}
+              moves={moves}
+              speaks={shown.length === 1}
             />
           ))}
-      </ul>
-    </section>
-  );
-}
-
-function NoticedTile({
-  area,
-  opening,
-  span,
-  onOpen,
-}: {
-  area: Area;
-  opening: RoutineSuggestion;
-  span: string;
-  onOpen: () => void;
-}) {
-  const { lit: raised, on } = useTileLit();
-  const faces = subjectsOf(opening);
-  return (
-    <li className={cn("flex min-w-0 flex-col gap-1", span)}>
-      <button
-        type="button"
-        data-raw="tile"
-        {...ROVING_ROW}
-        data-noticed-tile={opening.id}
-        data-tile-cell=""
-        aria-label={opening.evidence}
-        aria-description={`${opening.what} ${area.inWords}`}
-        onClick={onOpen}
-        {...on}
-        className={cn(
-          "flex h-[96px] w-full items-start gap-3 rounded-[10px] bg-paper-2 p-4 text-left outline-offset-2",
-          raised ? "raise" : COVER_AT_REST,
-        )}
-      >
-        {faces.length > 0 && (
-          <span data-noticed-faces="" className="flex flex-none gap-1">
-            {faces.slice(0, MOST_SUBJECT_FACES).map((name) => (
-              <span
-                key={name}
-                aria-hidden="true"
-                data-face=""
-                className="grid size-6 flex-none place-items-center rounded-full bg-paper text-label font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-              >
-                {initials(name)}
-              </span>
-            ))}
-          </span>
-        )}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span
-            data-noticed-sentence=""
-            className="line-clamp-2 text-title font-medium text-ink [overflow-wrap:anywhere] [text-wrap:balance]"
-          >
-            {opening.evidence}
-          </span>
-          <span className="flex min-w-0 items-center gap-2 text-faint text-ink-3">
-            <span
-              data-noticed-cadence=""
-              className="flex min-w-0 flex-1 items-center gap-1 text-ink-3"
-            >
-              <Icon name="repeat" size="xs" className="flex-none" />
-              <span className="min-w-0 truncate">{opening.cadence}</span>
-            </span>
-            <CategoryTag figureOnly financial={suggestionMoney(opening)} />
-          </span>
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function OpeningCard({
-  area,
-  opening,
-  onClose,
-  onSettled,
-}: {
-  area: Area;
-  opening: RoutineSuggestion;
-  onClose: () => void;
-  onSettled: () => void;
-}) {
-  const key = `opening:${opening.id}`;
-  const lit = useStore($target) === key;
-  const moves = useSuggestionMoves();
-  const queries = useQueryClient();
-  const waits = useKeysWait();
-  const place = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    pickRow(key);
-    bringOpenedIntoView(() =>
-      document.querySelector<HTMLElement>(`main [data-card="${CSS.escape(key)}"]`),
-    );
-    place.current?.focus({ preventScroll: true });
-    return () => dropRow(key);
-  }, [key]);
-  const settle = (act: (s: RoutineSuggestion) => void) => {
-    act(opening);
-    onSettled();
-  };
-  const add = () => {
-    noteAdded(queries, addedRecord(area.id, opening));
-    settle(moves.add);
-  };
-  return (
-    <div className="my-2">
-      <OpenLayer onClose={onClose}>
-        <div
-          ref={place}
-          tabIndex={-1}
-          data-opening-card=""
-          className="animate-open outline-none motion-reduce:animate-none"
-        >
-          <CardFrame id={key} label={opening.evidence} lit={lit}>
-            <CardHeading>{opening.evidence}</CardHeading>
-            <p className="m-0 text-meta text-ink-2">
-              {asSentence(opening.what)} {asSentence(opening.cadence)}
-            </p>
-            <CardFoot
-              lit={lit}
-              card={key}
-              say={[
-                {
-                  words: ADD_ROUTINE,
-                  run: add,
-                  effect: "changes",
-                  doing: "Adding the routine",
-                },
-              ]}
-            >
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={waits || moves.busy === opening.id}
-                onClick={() => settle(moves.dismiss)}
-              >
-                {NOT_NOW}
-              </Button>
-              <CardMainKey disabled={moves.busy === opening.id} onClick={add}>
-                {ADD_ROUTINE}
-              </CardMainKey>
-            </CardFoot>
-          </CardFrame>
-        </div>
-      </OpenLayer>
+        </ul>
+      </WalkGroup>
     </div>
   );
 }

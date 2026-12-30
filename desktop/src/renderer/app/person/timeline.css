@@ -1,0 +1,344 @@
+/* The ground a page stands on (Timeline.tsx). What has gone is print and what is ahead is paper;
+   now is a place of its own between them, and what waits on the user stands there. */
+.timeline-room {
+  --foot: 46px;
+  container-type: size;
+  position: relative;
+  flex: none;
+}
+/* On a page's one lane it runs from the sheet's edge, and the lane is what moves. */
+.timeline-room[data-in-lane] {
+  margin-left: calc(-1 * var(--walk-gutter));
+}
+.timeline-room[data-in-lane] > .timeline {
+  overflow: hidden;
+}
+.timeline {
+  height: 100%;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.timeline[data-moves] {
+  cursor: grab;
+}
+.timeline::-webkit-scrollbar {
+  display: none;
+}
+.timeline[data-pulling] {
+  cursor: grabbing;
+}
+.timeline-line {
+  position: relative;
+  min-width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+/* The days. */
+.timeline-days {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 38px;
+  border-top: 1px solid var(--color-hair);
+  pointer-events: none;
+}
+.timeline-days > svg {
+  display: block;
+  overflow: visible;
+}
+.timeline-days path {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1;
+  opacity: 0.2;
+}
+.timeline-days path[data-monday] {
+  opacity: 0.5;
+}
+.timeline-month {
+  position: absolute;
+  top: 15px;
+  padding-left: 4px;
+  font-size: 0.75rem;
+  line-height: 16px;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.timeline-quiet {
+  position: absolute;
+  top: -10px;
+  display: grid;
+  place-items: center;
+  height: 18px;
+}
+.timeline-quiet > span {
+  padding: 0 10px;
+  background: var(--color-paper-2);
+  font-size: 0.75rem;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+
+/* The pointer's own day. */
+.timeline-head {
+  position: absolute;
+  z-index: 3;
+  inset: auto auto 0 0;
+  height: 38px;
+  width: 1px;
+  background: linear-gradient(var(--color-ink) 12px, transparent 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.timeline[data-scrubbing] .timeline-head {
+  opacity: 1;
+}
+.timeline-head > span {
+  --lean: -50%;
+  position: absolute;
+  top: 13px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  transform: translateX(var(--lean));
+  background: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--color-paper-2);
+  white-space: nowrap;
+}
+/* The day something that waits is due, while the hand is on it. */
+.timeline-due {
+  position: absolute;
+  z-index: 3;
+  padding: 1px 7px;
+  border-radius: 6px;
+  transform: translateX(-50%);
+  background: var(--light-dot, var(--color-ink));
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--color-paper-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.timeline-due[data-light] {
+  color: #121117;
+}
+.timeline-free {
+  position: absolute;
+  z-index: 1;
+  margin-left: -14px;
+  pointer-events: none;
+}
+.timeline[data-free] {
+  cursor: default;
+}
+.timeline[data-free] .timeline-mark.ahead > span {
+  opacity: 0;
+  pointer-events: none;
+}
+.timeline-free > i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px dashed var(--color-ink-4);
+  border-radius: 50%;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+
+/* Now. */
+.timeline-now {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 38px;
+}
+.timeline-now:not([data-waits]) {
+  background: linear-gradient(var(--color-ink), var(--color-ink)) 0 calc(100% - 28px) / 2px 118px
+    no-repeat;
+}
+.timeline-now > b {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--color-ink);
+}
+
+/* A thing that happened, or will. */
+.timeline-mark {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border-radius: 50%;
+  --icon-cut: var(--color-paper-3);
+  background: var(--color-paper-3);
+  color: var(--color-ink-2);
+  cursor: default;
+  transition:
+    scale 0.18s var(--ease-paper),
+    background-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+.timeline-mark.ahead {
+  --icon-cut: var(--color-paper-2);
+  background: var(--color-paper-2);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-hair),
+    0 1px 2px rgba(18, 17, 23, 0.06);
+}
+.timeline-stem {
+  position: absolute;
+  bottom: 38px;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--color-hair);
+  pointer-events: none;
+}
+.timeline-mark > span {
+  position: absolute;
+  left: 100%;
+  overflow: hidden;
+  padding-left: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--color-ink-3);
+  transition:
+    color 0.15s ease-out,
+    opacity 0.15s ease-out;
+}
+.timeline-mark > span[data-side="before"] {
+  right: 100%;
+  left: auto;
+  padding: 0 7px 0 0;
+}
+/* Its card says what it is. */
+.timeline-mark.open > span {
+  visibility: hidden;
+}
+.timeline-mark:is(.open, .lit) {
+  z-index: 2;
+  --icon-cut: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-paper-2);
+  box-shadow: none;
+  scale: 1.15;
+}
+.timeline-mark[data-carry] {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.timeline-mark > em {
+  display: none;
+}
+.timeline-mark[data-carried] {
+  z-index: 4;
+  box-shadow: var(--shadow-raise);
+}
+.timeline-mark[data-carried] > span {
+  display: none;
+}
+.timeline-mark[data-carried] > em {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  display: block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--color-ink);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--color-paper-2);
+  white-space: nowrap;
+}
+
+/* What it was, over where it stands. */
+.timeline-card {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--foot) + var(--lanes) * 36px + 10px + var(--level) * 128px);
+  cursor: auto;
+  user-select: text;
+  transition: left 0.24s var(--ease-paper);
+}
+/* An older touch, open because there is room for it, under the one that is reached for. */
+.timeline-card[data-other] {
+  z-index: 1;
+}
+.timeline-card[data-lit] > .timeline-card-in {
+  box-shadow: var(--shadow-raise);
+}
+/* In the hand, a mark and its card keep up with it. */
+.timeline[data-held] .timeline-card {
+  transition: none;
+}
+.timeline[data-held] {
+  cursor: ew-resize;
+}
+.timeline-card::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--mark);
+  width: 1px;
+  height: var(--drop);
+  background: var(--color-hair);
+}
+.timeline-card-in {
+  display: flex;
+  max-height: min(116px, 100cqh - var(--foot) - var(--lanes) * 36px - 14px);
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px 13px;
+  border-radius: 14px;
+  animation: timeline-said 0.16s ease-out;
+}
+@keyframes timeline-said {
+  from {
+    opacity: 0.35;
+  }
+}
+.timeline-words {
+  min-height: 0;
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.timeline-words p {
+  margin: 0;
+}
+.timeline-words .markdown {
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-card,
+  .timeline-mark {
+    transition: none;
+  }
+  .timeline-card-in {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .timeline-mark,
+  .timeline-card-in {
+    border: 1px solid ButtonText;
+  }
+}

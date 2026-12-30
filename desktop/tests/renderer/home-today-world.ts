@@ -120,8 +120,20 @@ export async function openResult(
 ) {
   const region = await output();
   const row = await within(region).findByRole("button", { name: actOf(text) });
-  await user.click(row);
+  await pressLeaf(user, row);
   return openedUnder(row);
+}
+
+/** Presses a leaf of Home's stacks: one that stands behind is reached by opening its stack. */
+export async function pressLeaf(
+  user: ReturnType<typeof import("@testing-library/user-event").default.setup>,
+  leaf: HTMLElement,
+) {
+  const behind = leaf.closest<HTMLElement>("[data-behind]")?.dataset.behind ?? "0";
+  const shut = leaf.closest(".home-group:not([data-fan])");
+  const opener = shut?.querySelector<HTMLElement>("button.home-stack-name");
+  if (behind !== "0" && opener) await user.click(opener);
+  await user.click(leaf);
 }
 
 export function openedUnder(row: HTMLElement): Promise<HTMLElement> {

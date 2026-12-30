@@ -25,8 +25,8 @@ last check failed too, so a quick engine restart never says Offline. Keys unavai
 which permission caused it.
 
 On a Mac, `main/app-menu.ts` installs the menu bar (App with Settings… ⌘,; Edit with the app's
-own Undo and Redo, named through `window.atlas.menu.setUndo`, else typing's; View with the rail's
-five pages ⌘1 to ⌘5, Back ⌘[, Forward ⌘], Toggle Sidebar ⌃⌘S and full screen, Reload and the
+own Undo and Redo, named through `window.atlas.menu.setUndo`, else typing's; View with the Go
+pages ⌘1 to ⌘0 (`GO_MENU`), Back ⌘[, Forward ⌘], Toggle Sidebar ⌃⌘S and full screen, Reload and the
 developer tools only in developer mode; Voice with the tray's `voiceItems` and Connectors…;
 Window; Help with Save a debug report…, `main/debug-report.ts`, which the tray's menu offers
 off a Mac) and the Dock's menu (the same voice and meeting items). On Linux it takes away the

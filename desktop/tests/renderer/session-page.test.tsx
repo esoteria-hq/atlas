@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, signIn, statuses } from "./open-main-window";
+import { openMainWindow, signIn, statuses, reachAtlas } from "./open-main-window";
 import { sessionLog, engineDoes, openSessionPage } from "./open-session";
 
 const answer = () => {
@@ -62,6 +62,7 @@ describe("the Session page", () => {
     engine.refusing = true;
     signIn.verdict = "unreachable";
     const { user } = await openMainWindow({ engine });
+    reachAtlas();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Draft a note to Acme");
     await user.click(screen.getByRole("button", { name: "Start" }));

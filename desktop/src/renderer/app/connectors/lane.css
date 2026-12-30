@@ -1,0 +1,208 @@
+/* How things stand on Plugins' lanes (connectors/Lane.tsx), by the height the lane has. */
+
+/* The lane's height is read once and said here (Lane.tsx), not asked by container queries: under
+   one, each move of the hand over hundreds of rows styles all of them again. */
+.walk.plugins-lane {
+  container-type: normal;
+}
+
+/* Rows down a column: as many as fit at 60 px or so, so a row is never squeezed. */
+.lane-rows {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--lines), minmax(0, 1fr));
+  /* A row's own edge is only under the hand: its icon stands under the group's name. */
+  margin-inline: -10px;
+  column-gap: 20px;
+  row-gap: 0;
+}
+
+/* Cards in the lane's rows, no taller than they read well at: a taller window leaves room under
+   them. */
+.lane-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--tiles), minmax(0, 252px));
+}
+/* A thing that stands two rows tall beside others in rows. */
+.lane-tall {
+  grid-row: 1 / span min(2, var(--tiles));
+}
+
+/* A leaf that is an article, with keys of its own inside, rises as one that is a button does. */
+@media (hover: hover) {
+  .leaf.lane-leaf:hover {
+    box-shadow: var(--shadow-raise);
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaf.lane-leaf:hover {
+    transform: none;
+  }
+}
+
+/* On a lane too short for a card to stand, its mark goes beside its words. */
+[data-lane-room~="short"] .leaf.lane-leaf:not(.member-card) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  width: 300px;
+}
+[data-lane-room~="short"] .leaf.lane-leaf > [data-mark] {
+  flex: none;
+  height: auto;
+}
+[data-lane-room~="short"] .leaf.lane-leaf > [data-mark] ~ span {
+  flex: 1 1 0;
+}
+[data-lane-room~="short"] .leaf.lane-leaf > [data-mark] ~ span > b:first-child {
+  padding-right: 36px;
+}
+[data-lane-room~="short"] .leaf.lane-leaf > [data-mark] > svg {
+  width: 88px;
+  height: 88px;
+}
+[data-lane-room~="short"] .leaf.lane-leaf > [data-card-words] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+}
+[data-lane-room~="short"] .drop-leaf {
+  padding-block: 12px;
+  flex-direction: row;
+  justify-content: flex-start;
+}
+[data-lane-room~="short"] .leaf.lane-leaf [data-long] {
+  display: none;
+}
+
+/* On a lane with room for two rows but not much more, what stopped is in the card's hint. */
+[data-lane-room~="snug"] .leaf.lane-leaf [data-long] {
+  display: none;
+}
+
+/* Small tiles, as many down a column as the lane has room for. */
+.lane-chips {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--chips), minmax(0, 124px));
+  gap: 10px;
+}
+.skill-tile {
+  contain: layout style;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  width: 172px;
+  padding: 12px;
+  border-radius: 16px;
+  color: var(--color-ink);
+}
+.skill-tile > * {
+  position: relative;
+}
+.skill-tile [data-mark] {
+  display: flex;
+  transition: color 0.22s ease-out;
+}
+/* Off, nothing prints on it. */
+.skill-tile.leaf[data-off] {
+  --leaf-face: var(--color-paper);
+  --print-ink: 0;
+  color: var(--color-ink-3);
+  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+}
+.skill-tile[data-off] [data-mark] {
+  color: var(--color-ink-4);
+}
+.skill-tile [data-switch] {
+  display: flex;
+  opacity: 0.5;
+  transition: opacity 0.14s ease-out;
+}
+.skill-tile[data-off] [data-switch],
+:root[data-keyboard] .skill-tile:focus-visible [data-switch],
+:root[data-sweeping] .skill-tile [data-switch] {
+  opacity: 1;
+}
+/* What it does comes up under its name, which makes room for it. */
+.skill-tile [data-more] {
+  display: grid;
+  grid-template-rows: 0fr;
+  color: var(--color-ink-2);
+  opacity: 0;
+  transition:
+    grid-template-rows 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.16s ease-out;
+}
+.skill-tile [data-more] > span {
+  min-height: 0;
+  overflow: hidden;
+}
+.skill-tile[data-said] [data-more],
+:root[data-keyboard] .skill-tile:focus-visible [data-more] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+@media (hover: hover) {
+  :root:not([data-sweeping]) .skill-tile:hover {
+    z-index: 1;
+    transform: translateY(-2px);
+  }
+  .skill-tile:not([data-off]):hover [data-mark] {
+    color: var(--lit-ink);
+  }
+  .skill-tile:hover [data-switch] {
+    opacity: 1;
+  }
+  :root:not([data-sweeping]) .skill-tile:hover [data-more] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+.skill-tile:active:not(:has([role="switch"]:active)) {
+  transform: scale(0.98);
+}
+@media (hover: none) {
+  .skill-tile [data-switch] {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-tile,
+  .skill-tile * {
+    transition: none;
+  }
+  .skill-tile:hover {
+    transform: none !important;
+  }
+}
+
+/* While a switch is swept down a column, the pointer flips what it passes and nothing else. */
+[data-sweeping] {
+  user-select: none;
+}
+[data-sweeping] * {
+  cursor: ns-resize;
+}
+/* Said once, under the first switch the hand rests on. */
+.sweep-hint {
+  position: absolute;
+  top: 38px;
+  right: 10px;
+  z-index: 3;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--color-paper-2);
+  background: var(--color-ink);
+  pointer-events: none;
+  animation: menu-in 0.17s cubic-bezier(0.23, 1, 0.32, 1);
+}

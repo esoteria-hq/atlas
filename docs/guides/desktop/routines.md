@@ -2,29 +2,59 @@
 
 The Routines page, routine cards, routine memory and monitoring, reusing a chat's work and routines Atlas schedules itself. Moved from `desktop/AGENTS.md`.
 
-- Routines (`app/routines/`): the user's own routines as cards (`RoutineCards.tsx`; their ⋯ menu
-  and Delete's question in `RoutineRows.tsx`), Atlas's suggestions above them, and the built-in
-  routines as one line under the month's total, their switches behind Manage (`RoutineSheets.tsx`,
-  with a routine's runs). The Morning brief's row carries the brief's own switch and its time,
+- Routines (`app/routines/`), a row in the rail: the week as a strip of time over a lane of cards.
+  - **The week** (`WeekStrip.tsx`, `week-strip.css`): days run left to right from a week back, now is
+    a standing line, and every run stands on the rule at its hour in its routine's ink
+    (`routine-looks.ts`: by what it makes, then by its work area). What ran comes from the runs
+    themselves and what is to come from each schedule (`runs-ahead.ts`, tested on its own), always on
+    the user's clock. Runs that would touch stand on each other. A routine's name stands beside its
+    first run to come while there is room; marks shrink before they are cut. More than four runs in
+    a day are a bar along the rule; runs within two hours of each other are one mark, the latest.
+  - **Run and card are one thing** (`week-lit.ts`): a run under the pointer or the keyboard raises its
+    card, a card lights its runs and says their times, and what isn't running yet (one that is off, a
+    suggestion, an idea, the words being typed) shows where it would run, dashed.
+  - **Moving a run**: a press opens its note (`RunNote.tsx`: what it did, or what it will do with its
+    days and time to set), and pulling one still to come takes its whole routine along. The time
+    changes for every day it runs, the day for that day alone, never into the past; Escape puts it
+    back and Undo saves the old schedule again (`useMoveRoutine`: `routine.save` with the same
+    instruction, its memory kept). Only the user's own that run once a day at most can move
+    (`isMovable`), and the morning brief, whose time is a setting.
+  - **The keyboard**: left and right along the runs or the cards, up from a card to its next run, down
+    from a run to its card. After an act whose key goes with it, focus is on what it was about
+    (`focus-on.ts`).
+  - **The cards** are one shape (`RoutineCard.tsx`): icon and switch, its week drawn (`RhythmMark.tsx`),
+    name, how often, what it last did, and its keys along the foot; two rows in a tall window. The
+    user's own come first (`RoutineCards.tsx`; their ⋯ menu and Delete's question in
+    `RoutineRows.tsx`), then Suggested (`SuggestedRows.tsx`; its card, `SuggestedCard.tsx`, knows no
+    page, so a work area can show the same one), deliveries and watches (`CommerceSection.tsx`), Atlas's own with their switches
+    (`AtlasOwn.tsx`), Ideas, and Connected apps: every app Plugins shows as connected, a watched one
+    by the parts of it Atlas reads. With no routine of the user's, Ideas come before Atlas's own.
+
+  - **Saying one**: beside Atlas stands `Say what, and when`, which opens the box (`SayBox` in
+    `RoutineStarts.tsx`), its + menu the templates.
+
+  A routine's runs open in a window (`RoutineSheets.tsx`). The Morning brief's card carries the
+  brief's own switch and its time,
   saved with Save (`MorningBrief.tsx`: `AccountApi.setMorningBrief`,
-  `setMorningTime`, the brief's settings the built-in routine reads); with no such row, they stand
-  as a small Morning brief group at the page's top. Under its name the row says what holds it
+  `setMorningTime`, the brief's settings the built-in routine reads); with no such routine in the
+  list, a card of their own stands first in Atlas's own. Under its name the card says what holds it
   (`useMorningBriefLine`): its settings couldn't be read (Try again stands in for its keys), Atlas
   needs the user's time zone before it can run, or changing it waits until Atlas answers. The
   pre-meeting brief's row has Change when (how long before: 15, 30 or 60 minutes or the day before
   a first outside meeting; and every meeting or only those with someone outside) and the
   post-meeting brief's Change what (which meetings get a write-up), each a menu that saves at once
   through `configureBriefs` (`brief.configure`) and then reads the settings and the routines again,
-  so the row's words, written by the engine from the settings, follow (`BriefChanges.tsx`; none
-  while the settings can't be read). The summary line's "next is" picks the soonest next run of the
-  user's routines that are on and not stuck (`summarySaid`), and Routines reads the user's time
+  so the card's words, written by the engine from the settings, follow (`BriefChanges.tsx`; none
+  while the settings can't be read). The line under the title says the soonest next run of the
+  user's routines that are on and not stuck (`soonestOf`) and what the month put in play, one figure
+  a book and currency (`totalsOf`), and Routines reads the user's time
   zone through `useRepZone` (`rep.get`). The engine's `routine.upcoming` is no longer read. A
   routine's schedule and runs in words are
   `routine-words.ts` (tested on their own); New routine and Edit read a sentence through
   `readRoutine` once the user pauses, and templates use that same source-aware reading. The
   templates are the engine's (`routine.templates` through `routineTemplates`; their words live in
-  `atlas/store/routine_templates.py`): the say box's + menu, its four Start from chips (the first
-  four), New routine's Templates tab and Ideas that fit your apps all read that one list, and the
+  `atlas/store/routine_templates.py`): the say box's + menu, New routine's Templates tab (which
+  Ideas' All opens) and Ideas all read that one list, and the
   desktop keeps only each one's mark. The lists show each by its short `description`, never its
   sentence, which picking it hands to Atlas; while Atlas suggests it, New routine's Templates tab
   shows that suggestion's evidence in its place. Ideas lists only the templates whose apps are
@@ -35,14 +65,13 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   hides that suggestion. A suggestion's Change it first opens New routine on its cadence and
   instruction under its name, read as Atlas suggested it (`suggestionReading`), so Create needs no
   reading until the words change, and saving adds it through `routine.suggestion_add` with the
-  changed words and trigger (it keeps its area and leaves Suggested for you).
+  changed words and trigger (it keeps its area and leaves Suggested).
   Off or On shows at once and holds until Atlas's fresh read lands; every change, Run now and
   Undo live in `use-routine-changes.ts`. A routine shows its name, what it does in the user's
   words (`RoutineView.description`, `Routine.does`), how often and when next (`howOften` in
   `routine-words.ts`) and its end date, never the instruction Atlas keeps for its runs: its card says
-  the description in two lines at most and one last-run line (`lastRunWords`); its panel
-  (`RoutineRuns`) lists its runs as rows (`runRows`: a dot, plum for a run that found something, ink
-  for one waiting for the user, grey for nothing new; the time in bold; a short outcome from the
+  what its last run did and when (`lastRunWords`); its panel
+  (`RoutineRuns`) lists its runs as rows (`runRows`, each with its mark, `RunMark.tsx`; the time in bold; a short outcome from the
   run's own words, `RoutineView.run_words` (`routine.list` with `run_results: false`: the words come
   once); two lines, a cut row opening in place; the page's list carries each routine's newest run
   and any still going, and

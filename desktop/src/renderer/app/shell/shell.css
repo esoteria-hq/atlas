@@ -1,0 +1,31 @@
+/* With Reduce Motion a hover, a press and an opening show their end at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* Where a page's column fills the sheet, a scroll bar that is always drawn takes its room on the
+   right alone, so a title starts where every page's does. A bar that floats takes none. */
+@media (max-width: 1390px) {
+  .main-sheet > main:not(:has(> .walk-page)) {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Atlas held over a chat in the rail: its rows stand edge to edge in a list that cuts what is
+   outside it, so the mark goes inside the row. */
+[data-rail-chats] [data-orb-over] {
+  border-radius: 8px;
+  outline-offset: -2px;
+}
+
+/* Atlas's bead, small and still, where the rail or Search names them. */
+.bead {
+  background: var(--bead);
+  box-shadow: var(--bead-rim);
+  color: var(--bead-dots, white);
+}

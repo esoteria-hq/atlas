@@ -4,6 +4,7 @@ import { webcrypto } from "node:crypto";
 Object.defineProperty(crypto, "subtle", { value: webcrypto.subtle, configurable: true });
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeAll, vi } from "vitest";
+import { forgetAsked } from "../../src/renderer/store/asked";
 import { forgetFoundToday } from "../../src/renderer/store/found-today";
 import { forgetGreetingDraw } from "../../src/renderer/store/home-greeted";
 import { resetSyncState } from "../../src/renderer/store/sync-state";
@@ -26,6 +27,7 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 Element.prototype.scrollIntoView ??= () => undefined;
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.releasePointerCapture ??= () => undefined;
@@ -53,6 +55,7 @@ function clearPage() {
   signIn.verdict = "signed-in";
   localStorage.clear();
   sessionStorage.clear();
+  forgetAsked();
   forgetFoundToday();
   forgetGreetingDraw();
   resetSyncState();

@@ -140,12 +140,12 @@ it("a queued run's row says when it ran, without leaving the page (live 2026-11-
     });
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Routines");
-    expect(await screen.findByText(/queued/)).toBeInTheDocument();
+    expect(await screen.findByText("Queued")).toBeInTheDocument();
 
     Object.assign(run, { status: "completed", result: "Open with their last post." });
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(await screen.findByText(/Last run .* Open with their last post/)).toBeInTheDocument();
+    expect(await screen.findByText("Open with their last post")).toBeInTheDocument();
   } finally {
     vi.useRealTimers();
   }
@@ -179,7 +179,7 @@ it("shows the engine's suggestions with their evidence; Add saves one, Not now h
   expect(within(offer).getByText(COLD.evidence)).toBeInTheDocument();
   expect(within(offer).getByText("Would run every Monday at 9 am")).toBeInTheDocument();
 
-  await user.click(within(offer).getByRole("button", { name: "Add routine" }));
+  await user.click(within(offer).getByRole("button", { name: /^Add routine: / }));
   await waitFor(() =>
     expect(statuses().some((said) => said?.startsWith("Added Deals gone cold."))).toBe(true),
   );
@@ -188,7 +188,7 @@ it("shows the engine's suggestions with their evidence; Add saves one, Not now h
   expect(screen.queryByRole("article", { name: "Deals gone cold" })).toBeNull();
 
   const owed = await screen.findByRole("article", { name: "Replies I owe" });
-  await user.click(within(owed).getByRole("button", { name: "Not now" }));
+  await user.click(within(owed).getByRole("button", { name: /^Not now: / }));
   await waitFor(() => expect(screen.queryByRole("article", { name: "Replies I owe" })).toBeNull());
   await user.click(
     screen.getByRole("button", {
@@ -229,7 +229,7 @@ it("adding a suggestion that stands for a built-in routine says it is on again",
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
   const offer = await screen.findByRole("article", { name: "Brief before every external meeting" });
-  await user.click(within(offer).getByRole("button", { name: "Add routine" }));
+  await user.click(within(offer).getByRole("button", { name: /^Add routine: / }));
   await waitFor(() =>
     expect(statuses()).toContain(
       "Brief before every external meeting is on: it runs a day before each meeting.",
@@ -345,7 +345,8 @@ it("the page says every engine time in the user's own time zone, not this comput
 
   const offer = await screen.findByRole("article", { name: "Deals gone cold" });
   expect(offer).toHaveTextContent("Would run every Monday at 9 am · first tomorrow 2 am");
-  expect(await screen.findByText(/next is Market read, tomorrow 7:30 am/)).toBeInTheDocument();
+  expect(await screen.findByText(/Your next is Market read, tomorrow 7:30 am/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Tomorrow 7:30 am, Market read" })).toBeInTheDocument();
   expect(await rowNamed("Market read")).toHaveTextContent("tomorrow 7:30 am");
   const own = screen.getByRole("region", { name: "Atlas's own" });
   expect(within(own).getByText(/^Last run today 8 am/)).toBeInTheDocument();
@@ -702,7 +703,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
   await railTo(user, "Routines");
   const card = await screen.findByRole("button", { name: "Weekday unread mail digest" });
   expect(card).toHaveAccessibleDescription(
-    /Picks out the unread emails from real people in your Gmail\..*Last run today .* · nothing new/,
+    /Picks out the unread emails from real people in your Gmail\..*Nothing new Last run today/,
   );
   expect(card).not.toHaveTextContent(/Last run|nothing new/);
   expect(card).not.toHaveAccessibleDescription(/Rowan's Gmail inbox/);

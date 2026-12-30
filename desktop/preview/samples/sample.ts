@@ -30,6 +30,7 @@ import {
   sampleRestoreSuggestion,
   sampleRoutines,
   sampleRoutineSuggestions,
+  sampleRoutineTemplates,
   sampleRunRoutine,
   sampleSaveRoutine,
   sampleSetRoutineOn,
@@ -40,6 +41,7 @@ import {
   sampleExportData,
   sampleForgetEverything,
   sampleSetMorningBrief,
+  sampleSetMorningTime,
   sampleSettings,
   sampleSignOut,
 } from "./sample-settings";
@@ -84,6 +86,7 @@ export const SAMPLES: {
   account: {
     settings: sampleSettings,
     setMorningBrief: sampleSetMorningBrief,
+    setMorningTime: sampleSetMorningTime,
     devices: sampleDevices,
     timeZone: sampleTimeZone,
     signOut: sampleSignOut,
@@ -128,6 +131,7 @@ export const SAMPLES: {
     readRoutine: sampleReadRoutine,
     saveRoutine: sampleSaveRoutine,
     routineSuggestions: sampleRoutineSuggestions,
+    routineTemplates: sampleRoutineTemplates,
     addSuggestion: sampleAddSuggestion,
     dismissSuggestion: sampleDismissSuggestion,
     restoreSuggestion: sampleRestoreSuggestion,

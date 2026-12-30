@@ -10,10 +10,19 @@ export const ANSWER = "Answer";
 export const DONE = "Done";
 export const SOMETHING_ELSE = "Something else…";
 
-export const writesOwn = (question: AskedQuestion, opened: boolean) =>
+/** Whether the question takes the user's own words beside its options. */
+export const writesOwn = (question: AskedQuestion) =>
   question.options.length === 0 ||
   question.answer_kind === "file" ||
-  (question.allow_custom !== false && opened);
+  question.allow_custom !== false;
+
+/** Two answers that are a plain yes and no: they take Y and N as well as A and B. */
+const saysYesNo = ([yes, no, ...more]: readonly string[]) =>
+  more.length === 0 && /^yes\b/i.test(yes ?? "") && /^no\b/i.test(no ?? "");
+
+/** The key an answer wears. */
+export const keyOf = (options: readonly string[], index: number) =>
+  (saysYesNo(options) ? ["Y", "N"][index] : undefined) ?? letterOf(index);
 
 /** The answer Atlas suggests to a question of its own work, and why, as the engine marks it; null
  * for a question that suggests none, or whose suggestion the user should read the card for. */
@@ -27,17 +36,25 @@ export function suggestionOf(question: AskedQuestion): { option: string; why: st
   return null;
 }
 
-interface QuestionPick {
+type QuestionPick = {
   index: number;
   option: string;
   by?: DecisionBy;
-}
+};
 
-interface Settling {
+type Settling = {
   index: number;
   said: string;
   advanceOnLast?: boolean;
   by?: DecisionBy;
+};
+
+/** How far the user had got with a card's questions, to go back to. */
+export interface Progress {
+  step: number;
+  answers: readonly (string | undefined)[];
+  picks: readonly string[][];
+  drafts: readonly string[];
 }
 
 export function useSteps({
@@ -55,7 +72,6 @@ export function useSteps({
   const [answers, setAnswers] = useState<(string | undefined)[]>([]);
   const [picks, setPicks] = useState<string[][]>([]);
   const [drafts, setDrafts] = useState<string[]>([]);
-  const [opened, setOpened] = useState<boolean[]>([]);
   const several = questions.length > 1;
   const last = step === questions.length - 1;
   const question = questions.at(step);
@@ -128,7 +144,20 @@ export function useSteps({
   };
   return {
     step,
+    progress: { step, answers, picks, drafts } satisfies Progress,
+    /** Back to how it stood, `words` written as the user's own where they had got to. */
+    returnTo: (was: Progress, words?: string) => {
+      setAnswers([...was.answers]);
+      setPicks([...was.picks]);
+      setDrafts(
+        words === undefined
+          ? [...was.drafts]
+          : Object.assign([...was.drafts], { [was.step]: words }),
+      );
+      setStep(was.step);
+    },
     back: () => setStep(Math.max(0, step - 1)),
+    goTo: (index: number) => setStep(index),
     answers,
     picks,
     drafts,
@@ -143,8 +172,7 @@ export function useSteps({
       if (hadDraft && !words.trim() && (picks[step] ?? []).length === 0 && !keptOption)
         clearIfUnanswered(step);
     },
-    write: () => setOpened(Object.assign([...opened], { [step]: true })),
-    writing: !!question && writesOwn(question, !!opened[step]),
+    writing: !!question && writesOwn(question),
     several,
     last,
     question,
@@ -254,6 +282,22 @@ interface LetterPress {
   preventDefault: () => void;
 }
 
+/** Which of a question's answers a key names, by its place; the next letter after them is the
+ * user's own words. None for a key that is no answer's. */
+function placeOf(key: string, question: AskedQuestion): number | null {
+  if (question.presentation === "widget" && /^[1-9]$/.test(key)) return Number(key) - 1;
+  if (!/^[a-z]$/i.test(key)) return null;
+  const letter = key.toLowerCase();
+  if (saysYesNo(question.options) && /^[yn]$/.test(letter)) return "yn".indexOf(letter);
+  return letter.charCodeAt(0) - "a".charCodeAt(0);
+}
+
+/** The answer a key picks, wherever it is pressed. */
+export function answerOfKey(key: string, question: AskedQuestion): string | undefined {
+  const place = placeOf(key, question);
+  return place === null ? undefined : question.options[place];
+}
+
 /**
  * A question's letter key: A picks the first option; never while the user types or holds a
  * modifier.
@@ -264,32 +308,29 @@ export function letterKey(
   pick: (option: string) => void,
   write?: () => void,
 ) {
-  if (!question || event.defaultPrevented || typesHere(event.target)) return;
-  if (event.repeat) return;
-  if (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    !(
-      /^[a-z]$/i.test(event.key) ||
-      (question.presentation === "widget" && /^[1-9]$/.test(event.key))
-    )
-  )
-    return;
-  const index = /^[1-9]$/.test(event.key)
-    ? Number(event.key) - 1
-    : event.key.toLowerCase().charCodeAt(0) - "a".charCodeAt(0);
-  const option = question.options[index];
+  if (!question || event.defaultPrevented || event.repeat || typesHere(event.target)) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const place = placeOf(event.key, question);
+  if (place === null) return;
+  const option = question.options[place];
+  const { length } = question.options;
   if (option !== undefined) pick(option);
-  else if (
-    write &&
-    question.allow_custom !== false &&
-    index === question.options.length &&
-    question.options.length > 0
-  )
-    write();
+  else if (write && question.allow_custom !== false && place === length && length > 0) write();
   else return;
   event.preventDefault();
 }
+
+/** Whether a key pressed on a question is one of a sentence's: a letter, a figure, a mark or a
+ * space, and not in a box that takes it already. */
+export const isTyped = (event: LetterPress) =>
+  !event.repeat &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.altKey &&
+  !typesHere(event.target) &&
+  event.key.length === 1;
+
+/** What starts a sentence; a mark or a space only goes on with one. */
+export const startsWords = (key: string) => /^[\p{L}\p{N}]$/u.test(key);
 
 export const letterOf = (index: number) => String.fromCharCode("A".charCodeAt(0) + index);

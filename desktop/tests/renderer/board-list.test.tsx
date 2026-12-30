@@ -6,7 +6,7 @@ import { ListTile, peekOf } from "../../src/renderer/app/work/board/ListTile";
 import { ReadTile } from "../../src/renderer/app/work/board/ReadTile";
 import { piecesFrom } from "../../src/renderer/app/make";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
-import { agoOf } from "../../src/renderer/lib/time";
+import { whenSaid } from "../../src/renderer/app/work/board/when";
 import { createNavigator } from "../../src/renderer/store/nav";
 import userEvent from "@testing-library/user-event";
 import {
@@ -104,7 +104,7 @@ describe("a list tile while its read is unanswered", () => {
       expect(container.querySelector(part)).toBeNull();
     expect(tile).not.toHaveTextContent("rows");
     expect(tile).not.toHaveTextContent(
-      agoOf(must(piece().versions[0]).created_at * 1000, new Date(NOW)),
+      whenSaid(must(piece().versions[0]).created_at * 1000, NOW, undefined),
     );
     held.release({ sheets: [{ name: "Sheet 1", rows: ROWS, truncated: false }] });
     expect(await screen.findByRole("button", { name: "NY fintech, 4 rows" })).toBeVisible();
@@ -131,7 +131,7 @@ describe("a list tile while its read is unanswered", () => {
     await waitFor(() => expect(container.querySelector("[data-cover-glyph]")).not.toBeNull());
     const cover = must(container.querySelector("[data-cover]"));
     expect(cover).toHaveTextContent(
-      agoOf(must(piece().versions[0]).created_at * 1000, new Date(NOW)),
+      whenSaid(must(piece().versions[0]).created_at * 1000, NOW, undefined),
     );
     expect(container.querySelector("[data-tile-waiting]")).toBeNull();
   });

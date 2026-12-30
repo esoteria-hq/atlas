@@ -31,7 +31,7 @@ export function BrowserStatusPill({ status }: { status: BrowserStatus }) {
     <span
       data-browser-status={status.kind}
       className={cn(
-        "inline-flex flex-none items-center gap-1.5 rounded-full border px-2 py-0.5 text-label font-medium",
+        "inline-flex flex-none items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-label font-medium",
         PILL_TONE[status.kind],
       )}
     >

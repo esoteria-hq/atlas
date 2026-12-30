@@ -28,8 +28,11 @@ export function SpokenBar({
   doing,
   onUndo,
   undoLabel,
+  inFoot = false,
 }: {
   heard: Heard;
+  /** Over the card's keys, its Undo where the yes was. */
+  inFoot?: boolean | undefined;
   doing: string;
   /** A wait kept by the caller, not the voice store: its Undo. */
   onUndo?: (() => void) | undefined;
@@ -52,6 +55,7 @@ export function SpokenBar({
       at={heard.at}
       wait={heard.verb === "revise" ? null : undoFor(heard)}
       onUndo={onUndo ?? (() => undoHeard(heard.target))}
+      inFoot={inFoot}
     />
   );
 }
@@ -210,7 +214,7 @@ export function ProposalCard({
   status?: ReactNode | undefined;
   /** Where the work that proposed it came from, outside a chat. */
   from?: CardFrom | null | undefined;
-  /** Its Grow/Save/Answer tag (`app/approvals/CategoryTag.tsx`), when it carries one. */
+  /** Its money or Answer tag (`app/approvals/CategoryTag.tsx`), when it carries one. */
   tag?: ReactNode | undefined;
   children?: ReactNode | undefined;
 }) {

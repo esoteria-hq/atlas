@@ -1,30 +1,27 @@
-// Operations' board: vendors and time; today's meetings are the page's right column. What is still
+// Operations' board: vendors and time; today's meetings stand before it. What is still
 // open (a table of Atlas's open items, `OpenTable`), the vendors as faces, what was made, and the
 // reads Operations' skills wrote with today's meeting briefs.
 import { useState } from "react";
 import { useRestOfOpenItems } from "../../../api/open-items";
 import { useNavigator } from "../../../store/nav";
-import { useOpenPage } from "../../rolodex";
 import type { BoardProps } from "./board-data";
 import { SHELF } from "./board-words";
 import { OpenHead, OpenLine } from "./OpenTable";
-import { PersonTile } from "./PersonTile";
+import { usePersonTile } from "./PersonTile";
 import { MadeShelf, ReadsShelf } from "./shared-shelves";
 import { Shelf } from "./Shelf";
 
-/** How many open items the table shows before `All N`. */
-const OPEN_ROWS = 5;
-
-export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
+export function OperationsBoard({ reads, shelves, arrived, roomy = false }: BoardProps) {
   const navigator = useNavigator();
-  const openPage = useOpenPage();
   const { now } = reads;
+  const personTile = usePersonTile(now, reads.zone, shelves.vendors.length > 0);
   const [all, setAll] = useState(false);
   const first = shelves.open;
   const rest = useRestOfOpenItems(first.length, all && (reads.open?.total ?? 0) > first.length);
   const open = all
     ? [...new Map([...first, ...(rest.data ?? [])].map((item) => [item.id, item])).values()]
     : first;
+  const readsShelf = <ReadsShelf key="reads" reads={shelves.reads} now={now} arrived={arrived} />;
   return (
     <>
       <Shelf
@@ -34,7 +31,7 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
         items={open}
         total={reads.open?.total}
         keyOf={(item) => item.id}
-        table={{ head: <OpenHead />, rows: OPEN_ROWS }}
+        sheet={{ head: <OpenHead />, className: "w-[640px]", light: "lake" }}
         onAll={setAll}
       >
         {(item) => (
@@ -47,6 +44,8 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
           />
         )}
       </Shelf>
+      {/* A read fits under the table where the vendors, a column of faces, never do. */}
+      {roomy && readsShelf}
       <Shelf
         id="vendors"
         label={SHELF.vendors}
@@ -56,17 +55,10 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
         keyOf={(entry) => entry.path}
         all={() => navigator.go("rolodex", { tab: "vendors" })}
       >
-        {(entry) => (
-          <PersonTile
-            entry={entry}
-            now={now}
-            zone={reads.zone}
-            onOpen={() => openPage(entry.path)}
-          />
-        )}
+        {personTile}
       </Shelf>
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
-      <ReadsShelf reads={shelves.reads} now={now} arrived={arrived} />
+      {!roomy && readsShelf}
     </>
   );
 }

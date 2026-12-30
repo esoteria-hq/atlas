@@ -1,4 +1,5 @@
 // An inbox read's result, opened in its row: what it found, when it last ran and how it went.
+import { useRepZone } from "../../api/settings";
 import { pastWhenOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import type { TrailEntry } from "../../api/trail";
@@ -9,6 +10,7 @@ const STATUS = { success: "Completed", failed: "Failed", skipped: "Skipped" };
 
 export function TrailRun({ record, onClose }: { record: TrailEntry; onClose: () => void }) {
   const now = new Date(useNow(60_000));
+  const zone = useRepZone();
   const result = record.attribution?.inboxRun;
   return (
     <section
@@ -34,7 +36,7 @@ export function TrailRun({ record, onClose }: { record: TrailEntry; onClose: () 
           <>
             <dt>Last run</dt>
             <dd>
-              <time dateTime={record.at}>{pastWhenOf(Date.parse(record.at), now)}</time>
+              <time dateTime={record.at}>{pastWhenOf(Date.parse(record.at), now, zone)}</time>
             </dd>
           </>
         )}

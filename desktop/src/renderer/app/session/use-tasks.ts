@@ -196,9 +196,11 @@ export function useSessionsWaitingOnUser(sessionIds: readonly string[]): Readonl
 }
 
 function lineBetweenRuns(job: TaskView | null): string | null {
-  return job?.status === "waiting" && job.wait_reason === "children"
-    ? (job.status_line ?? null)
-    : null;
+  if (!job) return null;
+  // Running, it has a line of its own where this window didn't start it.
+  const goes =
+    job.status === "running" || (job.status === "waiting" && job.wait_reason === "children");
+  return goes ? (job.status_line ?? null) : null;
 }
 
 export interface ChatJob {

@@ -1,9 +1,10 @@
 // A read shown as itself: a document Atlas wrote, its title and first lines; it opens the document.
 import type { DocSummary } from "../../../api/documents";
 import { Icon } from "../../../components/icon";
-import { agoOf } from "../../../lib/time";
+import { useRepZone } from "../../../api/settings";
 import { NEW } from "./board-words";
 import { BoardTile, CoverFace, PeekFace } from "./Tile";
+import { whenSaid } from "./when";
 
 const MOST_POINTS = 3;
 
@@ -21,8 +22,9 @@ export function ReadTile({
   onOpen: () => void;
   arrived?: boolean;
 }) {
+  const zone = useRepZone();
   const unread = doc.readAt === null;
-  const age = agoOf(Date.parse(doc.at), new Date(now));
+  const age = whenSaid(Date.parse(doc.at), now, zone);
   const lines = linesOf(doc);
   const mark = (
     <>
@@ -37,14 +39,14 @@ export function ReadTile({
       id={doc.id}
       label={unread ? `${doc.title}, unread` : doc.title}
       {...(doc.origin?.from ? { description: doc.origin.from } : {})}
-      caption={doc.origin?.from}
+      light="lake"
       onOpen={onOpen}
       arrived={arrived}
     >
       {lines.length > 0 ? (
         <PeekFace title={doc.title} meta={mark}>
           {lines.map((line, i) => (
-            <span key={i} data-read-line="" className={i === 0 ? "text-ink" : "line-clamp-1"}>
+            <span key={i} data-read-line="" className={i === 0 ? "text-ink" : "line-clamp-2"}>
               {line}
             </span>
           ))}

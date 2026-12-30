@@ -1,6 +1,7 @@
 // The free blocks a meeting can go in: working hours on the next working days, on the half hour.
 
 import type { Busy, CalendarMeeting } from "../../api/meetings";
+import { dayOf, instantOf, type Zone } from "../../lib/day-clock";
 
 export interface FreeBlock {
   start: Date;
@@ -29,19 +30,17 @@ export function freeDays(
   busy: readonly Busy[],
   days = 5,
   from = now,
+  zone?: Zone,
 ): FreeDay[] {
   const out: FreeDay[] = [];
-  const day = new Date(Math.max(from, now));
-  day.setHours(0, 0, 0, 0);
+  const day = dayOf(Math.max(from, now), zone);
   for (let tries = 0; out.length < days && tries < 14; tries++) {
     const weekday = day.getDay();
     if (weekday !== 0 && weekday !== 6) {
       const blocks: FreeBlock[] = [];
-      const open = new Date(day);
-      open.setHours(WORK_FROM, 0, 0, 0);
-      const close = new Date(day);
-      close.setHours(WORK_TO, 0, 0, 0);
-      for (let t = open.getTime(); t + minutes * 60_000 <= close.getTime(); t += STEP_MS) {
+      const open = instantOf(day, WORK_FROM * 60, zone);
+      const close = instantOf(day, WORK_TO * 60, zone);
+      for (let t = open; t + minutes * 60_000 <= close; t += STEP_MS) {
         const end = t + minutes * 60_000;
         if (t < now + LEAD_MS || overlaps(t, end, busy)) continue;
         blocks.push({ start: new Date(t), end: new Date(end) });
@@ -68,6 +67,10 @@ export function unnamedBusy(spans: readonly Busy[], meetings: readonly Busy[]): 
   });
 }
 
-export function dayName(d: Date): string {
-  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+export function dayName(d: Date, zone: Zone): string {
+  return dayOf(d.getTime(), zone).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 }

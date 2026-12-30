@@ -167,10 +167,9 @@ it("connects 1Password from Connectors, toggles Ask before each login (auto_fill
   // Move to Connected section and open Manage drawer with active leases pushed via profile event.
   fake.pushStatus({ active_leases: 2 });
   await user.clear(screen.getByRole("searchbox", { name: "Search connectors" }));
-  const connectedTile = within(await screen.findByRole("region", { name: "Connected" })).getByRole(
-    "article",
-    { name: "1Password" },
-  );
+  const connectedTile = within(
+    await screen.findByRole("region", { name: /^(Connected|Needs you)$/ }),
+  ).getByRole("article", { name: "1Password" });
   expect(connectedTile.querySelector("[data-onepassword-mark]")).not.toBeNull();
   await user.click(within(connectedTile).getByRole("button", { name: "Manage 1Password" }));
 
@@ -234,10 +233,9 @@ it("recovers from a pairing error in OnePasswordManage", async () => {
 
   await railTo(user, /^Connectors/);
 
-  const card = within(await screen.findByRole("region", { name: "Connected" })).getByRole(
-    "article",
-    { name: /1Password/ },
-  );
+  const card = within(
+    await screen.findByRole("region", { name: /^(Connected|Needs you)$/ }),
+  ).getByRole("article", { name: /1Password/ });
   await user.click(within(card).getByRole("button", { name: "Manage 1Password" }));
 
   const manage = await screen.findByRole("dialog", { name: "1Password" });
@@ -268,7 +266,7 @@ it("shows compact 1Password zero-shared-vault status strip in Settings › Vault
   await railTo(user, "Settings");
   await user.click(
     within(await screen.findByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Vault",
+      name: "Privacy and vault",
     }),
   );
 

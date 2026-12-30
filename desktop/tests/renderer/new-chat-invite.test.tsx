@@ -13,7 +13,10 @@ describe("what a new chat offers from the user's day", () => {
     expect(
       dayInvites({
         next: { title: "Acme intro call", time: "3:00 pm" },
-        stops: [{ title: "Post in #deals" }, { title: "Email Marcus" }],
+        stops: [
+          { title: "Post in #deals", icon: "chat" },
+          { title: "Email Marcus", icon: "chat" },
+        ],
       }).map((invite) => invite.words),
     ).toEqual(["Prep me for Acme intro call", "Help me with “Post in #deals”"]);
   });
@@ -28,7 +31,7 @@ describe("what a new chat offers from the user's day", () => {
   it("says where each came from", () => {
     const [meeting, stop] = dayInvites({
       next: { title: "Acme intro call", time: "3:00 pm" },
-      stops: [{ title: "Post in #deals" }],
+      stops: [{ title: "Post in #deals", icon: "chat" }],
     });
     expect(meeting?.line).toBe("Your next meeting, at 3:00 pm");
     expect(stop?.line).toBe("Atlas is stopped on it");
@@ -129,6 +132,27 @@ describe("an empty new chat", () => {
       );
     });
 
+    it("offers it once in a chat of its own: no card for “my next meeting” beside it", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(now);
+      const engine = new FakeEngine();
+      engine.calendar.accounts = [{ id: "user", address: "user@example.com", provider: "google" }];
+      engine.calendar.meetings = [kestrel];
+      const page = await openMainWindow({ engine, served: { meetings: "engine" } });
+      await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole("list", { name: "Or try" }))
+            .getAllByRole("button")
+            .map((card) => card.textContent),
+        ).toEqual([
+          "Prep me for Kestrel Labs discoveryYour next meeting, at 8:30 pm",
+          "Catch up on emailSummarize what actually needs a reply today",
+          "Research a companyBuild a crisp brief before outreach or a call",
+        ]),
+      );
+    });
+
     it("with only one under way, no meeting row", () => {
       expect(nextToCome([workshop], now.getTime())).toBeNull();
       expect(nextToCome([workshop, kestrel], now.getTime())).toEqual({
@@ -138,16 +162,16 @@ describe("an empty new chat", () => {
     });
   });
 
-  it("a press puts its words in the box, unsent", async () => {
+  it("one with something left to say fills the box, and one that says it all is sent", async () => {
     const { user, invite, engine } = await openNewChat();
-    await user.click(within(invite).getByRole("button", { name: /^Who has gone quiet/ }));
-
-    const box = screen.getByRole("textbox", { name: "Message Atlas" });
-    await waitFor(() => expect(box).toHaveValue("Who has gone quiet this month?"));
-    expect(engine.requests.filter((request) => request.method === "prompt.submit")).toEqual([]);
-
-    await user.clear(box);
+    const sent = () => engine.requests.filter((request) => request.method === "prompt.submit");
     await user.click(within(invite).getByRole("button", { name: "Research a company" }));
+    const box = screen.getByRole("textbox", { name: "Message Atlas" });
     await waitFor(() => expect(box).toHaveValue("Research "));
+    expect(sent()).toEqual([]);
+
+    await user.click(within(invite).getByRole("button", { name: /^Who has gone quiet/ }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(JSON.stringify(sent()[0]?.params)).toContain("Who has gone quiet this month?");
   });
 });

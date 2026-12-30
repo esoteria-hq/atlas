@@ -80,12 +80,12 @@ export function PermissionCoach() {
         <div className="flex w-full flex-col gap-0.5 text-center">
           {view.completed ? (
             <p className="m-0 inline-flex items-center justify-center gap-1.5 text-meta font-medium text-paper-2">
-              <Icon name="check" size="xs" className="text-done" />
+              <Icon name="check" size="xs" />
               All set! Returning to {view.appName}…
             </p>
           ) : flashing ? (
             <p className="m-0 inline-flex items-center justify-center gap-1.5 text-meta font-medium text-paper-2">
-              <Icon name="check" size="xs" className="text-done" />
+              <Icon name="check" size="xs" />
               {step.title} allowed
             </p>
           ) : (
@@ -114,8 +114,9 @@ export function PermissionCoach() {
                       key={item.key}
                       aria-hidden="true"
                       className={cn(
-                        "size-1.5 rounded-full transition-colors",
-                        done ? "bg-done" : at === view.index ? "bg-paper-2" : "bg-paper-2/30",
+                        "h-1.5 rounded-full transition-colors",
+                        at === view.index ? "w-3.5" : "w-1.5",
+                        done || at === view.index ? "bg-paper-2" : "bg-paper-2/30",
                       )}
                     />
                   );

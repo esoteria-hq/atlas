@@ -6,7 +6,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { arrivalTarget } from "../../src/renderer/lib/scroll-into-view";
 import { $heard, $inView, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox, sessionCalls } from "./open-session";
 
 const NOW = Date.UTC(2026, 10, 12, 15, 0) / 1000;
@@ -44,15 +44,18 @@ const WINDOW = { width: 840, height: 560 };
 
 interface Layout {
   older: [number, number];
+  olderHeading: [number, number];
   olderKey: [number, number];
   group: [number, number];
   heading: [number, number];
   key: [number, number];
   end: number;
 }
+/** Under a chat's title, its day and what was asked. */
 const OPEN_CASE: Layout = {
-  older: [120, 330],
-  olderKey: [290, 322],
+  older: [220, 430],
+  olderHeading: [240, 260],
+  olderKey: [390, 422],
   group: [679, 864],
   heading: [722, 742],
   key: [820, 852],
@@ -96,10 +99,12 @@ function layOut(layout: Layout) {
     const at = ([from, to]: [number, number]) => box(from - by, to - by);
     const frame = this.closest("[data-card], .dotlight, [data-frame]");
     const region = this.querySelector(":scope > section[aria-label]")?.getAttribute("aria-label");
-    const name = (this.textContent ?? "").trim();
+    const name = (this.getAttribute("aria-label") ?? this.textContent ?? "").trim();
     if (region === "2 emails to send") return at(layout.group);
     if (region === "Email to lee@hooli.com: Following up") return at(layout.older);
     if (this.tagName === "H3" && name === "2 emails to send") return at(layout.heading);
+    if (this.tagName === "H3" && name === "Email to lee@hooli.com: Following up")
+      return at(layout.olderHeading);
     if (this.tagName === "BUTTON" && name === "Send all 2") return at(layout.key);
     if (
       this.tagName === "BUTTON" &&
@@ -129,6 +134,7 @@ afterEach(() => {
 async function arriveAtOpenCase(layout: Layout = OPEN_CASE, via: "rail" | "palette" = "rail") {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
+  reachAtlas();
   await page.user.type(messageBox(), "Follow up with everyone{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {
@@ -175,22 +181,23 @@ const inWindow = (element: Element) => {
 const pageScroll = () => (document.querySelector("main") as HTMLElement).scrollTop;
 
 describe("a chat arrives with its lit card in view", () => {
-  it("at 840x560 the open case arrives with the lit group's heading and Send all 2 in the window", async () => {
-    const { group } = await arriveAtOpenCase();
-    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
-    const heading = within(group).getByRole("heading", { name: "2 emails to send" });
-    const sendAll = within(group).getByRole("button", { name: "Send all 2" });
-    await waitFor(() => expect(inWindow(sendAll)).toBe(true));
+  it("at 840x560 the open case arrives with the first letter's heading and Send in the window", async () => {
+    const { older } = await arriveAtOpenCase();
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
+    const heading = within(older).getByRole("heading", {
+      name: "Email to lee@hooli.com: Following up",
+    });
+    await waitFor(() => expect(pageScroll()).toBeGreaterThan(0));
+    expect(inWindow(within(older).getByRole("button", { name: /^Send$/ }))).toBe(true);
     expect(inWindow(heading)).toBe(true);
-    expect(pageScroll()).toBe(OPEN_CASE.end);
+    expect(pageScroll()).toBeLessThan(OPEN_CASE.olderHeading[0]);
   });
 
   it("at 840x560 a chat opened from ⌘K arrives with its lit card in the window too", async () => {
-    const { group } = await arriveAtOpenCase(OPEN_CASE, "palette");
-    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
-    const sendAll = within(group).getByRole("button", { name: "Send all 2" });
-    await waitFor(() => expect(inWindow(sendAll)).toBe(true));
-    expect(pageScroll()).toBe(OPEN_CASE.end);
+    const { older } = await arriveAtOpenCase(OPEN_CASE, "palette");
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
+    await waitFor(() => expect(pageScroll()).toBeGreaterThan(0));
+    expect(inWindow(within(older).getByRole("button", { name: /^Send$/ }))).toBe(true);
   });
 
   it("stands nearest the newest turn that still holds the lit card's heading", () => {
@@ -205,12 +212,40 @@ describe("a chat arrives with its lit card in view", () => {
   });
 });
 
+describe("a chat whose lit card is near its start", () => {
+  it("shows its title too, whole, while the card's Send is in sight with it", async () => {
+    const { older } = await arriveAtOpenCase({
+      ...OPEN_CASE,
+      older: [130, 340],
+      olderHeading: [150, 170],
+      olderKey: [300, 332],
+    });
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
+    expect(pageScroll()).toBe(0);
+    expect(inWindow(within(older).getByRole("button", { name: /^Send$/ }))).toBe(true);
+  });
+
+  it("gives the title up for the card's Send where both can't show", async () => {
+    const { older } = await arriveAtOpenCase({
+      ...OPEN_CASE,
+      older: [130, 640],
+      olderHeading: [150, 170],
+      olderKey: [600, 632],
+    });
+    await waitFor(() => expect(pageScroll()).toBeGreaterThan(0));
+    expect(inWindow(within(older).getByRole("button", { name: /^Send$/ }))).toBe(true);
+  });
+});
+
 describe("a spoken verb acts only while the lit card's main key is in view", () => {
   it("is refused for the older letter, lit with its Send out of view, and nothing is heard", async () => {
     const { say, older } = await arriveAtOpenCase();
-    await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
+    await waitFor(() => expect(pageScroll()).toBeGreaterThan(0));
     fireEvent.pointerDown(within(older).getByText("Any thoughts on the proposal?"));
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
+    act(() => {
+      (document.querySelector("main") as HTMLElement).scrollTop = OPEN_CASE.end;
+    });
     const send = within(older).getByRole("button", { name: /^Send$/ });
     expect(inWindow(send)).toBe(false);
 
@@ -220,7 +255,7 @@ describe("a spoken verb acts only while the lit card's main key is in view", () 
 
   it("acts once the lit letter's Send is in view", async () => {
     const { say, older } = await arriveAtOpenCase();
-    await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
+    await waitFor(() => expect(pageScroll()).toBeGreaterThan(0));
     fireEvent.pointerDown(within(older).getByText("Any thoughts on the proposal?"));
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
     act(() => {
@@ -236,8 +271,9 @@ describe("a spoken verb acts only while the lit card's main key is in view", () 
 describe("a spoken verb and a lit card group", () => {
   async function sayToGroup(scrollTop: number) {
     const { say, group, engine } = await arriveAtOpenCase();
-    await waitFor(() => expect(pageScroll()).toBe(OPEN_CASE.end));
-    expect(document.querySelector(".dotlight")?.contains(group)).toBe(true);
+    await waitFor(() => expect(pageScroll()).toBeGreaterThan(0));
+    fireEvent.pointerDown(within(group).getByRole("heading", { name: "2 emails to send" }));
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
     act(() => {
       (document.querySelector("main") as HTMLElement).scrollTop = scrollTop;
     });
@@ -265,21 +301,23 @@ describe("a spoken verb and a lit card group", () => {
 });
 
 describe("a chat opened again, and a press on a card lit before", () => {
-  it("lights the older letter again on a press on its words", async () => {
-    const { user, older } = await arriveAtOpenCase();
-    fireEvent.pointerDown(within(older).getByText("Any thoughts on the proposal?"));
-    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(older)).toBe(true));
+  it("opens on the first waiting card again, and lights the later one again on a press", async () => {
+    const { user, group } = await arriveAtOpenCase();
+    const press = (card: HTMLElement) =>
+      fireEvent.pointerDown(within(card).getByRole("heading", { name: "2 emails to send" }));
+    press(group);
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
 
     await railTo(user, "Home");
     const chats = await screen.findByRole("group", { name: "Chats" });
     fireEvent.click(await within(chats).findByRole("button", { name: /^Open case/ }));
-    const group = await screen.findByRole("region", { name: "2 emails to send" });
-    const again = await screen.findByRole("region", {
+    const again = await screen.findByRole("region", { name: "2 emails to send" });
+    const first = await screen.findByRole("region", {
       name: "Email to lee@hooli.com: Following up",
     });
-    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(group)).toBe(true));
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(first)).toBe(true));
 
-    fireEvent.pointerDown(within(again).getByText("Any thoughts on the proposal?"));
+    press(again);
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(again)).toBe(true));
     expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
   });

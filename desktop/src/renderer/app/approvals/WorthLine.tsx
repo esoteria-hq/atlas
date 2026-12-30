@@ -5,8 +5,11 @@
 // own figure reads "You said".
 import { useRef, useState } from "react";
 import { figure, type CardWorth } from "../../api/worth";
-import { BOOK, BookMark } from "../../components/book-mark";
+import { BookMark } from "../../components/book-mark";
 import { FoldLayer } from "../../components/open-layer";
+import { bookWord } from "../../lib/words";
+import { PRESS_ROOM } from "../../components/ui/press-room";
+import { cn } from "../../lib/utils";
 
 export function WorthLine({ worth }: { worth: CardWorth }) {
   const [open, setOpen] = useState(false);
@@ -20,7 +23,7 @@ export function WorthLine({ worth }: { worth: CardWorth }) {
           <BookMark book={worth.book} />
           {figure(worth)}
         </span>
-        <span className="font-medium text-ink-2">{BOOK[worth.book].word}</span>
+        <span className="font-medium text-ink-2">{bookWord(worth.book)}</span>
         {worth.basis && <span className="text-ink-3">· {worth.basis}</span>}
         {yours ? (
           <span className="font-medium text-ink-2">· You said</span>
@@ -33,7 +36,10 @@ export function WorthLine({ worth }: { worth: CardWorth }) {
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="ml-auto rounded-[6px] px-1 text-ink-3 underline decoration-hair underline-offset-[3px] transition-colors hover:text-ink"
+            className={cn(
+              PRESS_ROOM,
+              "ml-auto rounded-[6px] px-1 text-ink-3 underline decoration-hair underline-offset-[3px] transition-colors hover:text-ink",
+            )}
           >
             {open ? "Hide" : "How?"}
           </button>

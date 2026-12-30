@@ -3,7 +3,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { openMainWindow, railTo, signIn, reachBox } from "./open-main-window";
 import { wait } from "./open-session";
 
 afterEach(() => vi.useRealTimers());
@@ -21,10 +21,7 @@ it("New routine waits through a reconnect and reads the sentence once Atlas is b
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.type(
-    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
-    "{Enter}",
-  );
+  await user.type(await reachBox("Tell Atlas what to do, and when"), "{Enter}");
   const drawer = within(await screen.findByRole("dialog", { name: "New routine" }));
 
   signIn.verdict = "unreachable";

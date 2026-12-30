@@ -17,7 +17,7 @@ async function openVault(engine = new FakeEngine()) {
   await railTo(page.user, "Settings");
   await page.user.click(
     within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: "Vault",
+      name: "Privacy and vault",
     }),
   );
   const section = within(await screen.findByRole("region", { name: "Vault" }));
@@ -266,7 +266,11 @@ describe("Settings › Vault logins", () => {
     const drawer = within(await screen.findByRole("dialog", { name: "New login" }));
     const save = drawer.getByRole("button", { name: "Save" });
 
-    await user.type(drawer.getByRole("textbox", { name: "Sites" }), "acme.com{Enter}app.acme.com");
+    await user.type(drawer.getByRole("textbox", { name: "Website" }), "acme.com");
+    // What few logins need waits behind More.
+    expect(drawer.getByLabelText("When to use")).not.toBeVisible();
+    await user.click(drawer.getByText("More"));
+    await user.type(drawer.getByRole("textbox", { name: "Other sites" }), "app.acme.com");
     await user.type(drawer.getByRole("textbox", { name: "Username" }), ACME.username);
     expect(save).toBeDisabled();
     await user.type(drawer.getByLabelText("Password"), ACME.password);
@@ -298,6 +302,7 @@ describe("Settings › Vault logins", () => {
 
     await user.click(login.getByRole("button", { name: "Edit" }));
     let drawer = within(await screen.findByRole("dialog", { name: "Edit Acme work" }));
+    await user.click(drawer.getByText("More"));
     await user.clear(drawer.getByRole("textbox", { name: "When to use" }));
     await user.type(drawer.getByRole("textbox", { name: "When to use" }), "Main login");
     await user.click(drawer.getByRole("button", { name: "Save" }));
@@ -335,7 +340,7 @@ describe("Settings › Vault logins", () => {
     await user.click(await section.findByRole("button", { name: "Add a login" }));
     const drawer = within(await screen.findByRole("dialog", { name: "New login" }));
 
-    await user.type(drawer.getByRole("textbox", { name: "Sites" }), "example.com");
+    await user.type(drawer.getByRole("textbox", { name: "Website" }), "example.com");
     await user.type(drawer.getByRole("textbox", { name: "Username" }), "dana@example.com");
     const pw = drawer.getByLabelText("Password");
     expect(pw).toHaveAttribute("type", "password");

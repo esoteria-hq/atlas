@@ -6,7 +6,7 @@ Linux) in the request's chat
 and waits on it, the run
 ending there. Allow lets the request use that app, Always allow every request
 (`store.mac_app_grants`); the run then makes the exact call again, and Auto Review still checks
-each change. Don't allow refuses the request's calls to that app. Checked at dispatch before
+each change. Deny refuses the request's calls to that app. Checked at dispatch before
 Auto Review (`action_decision.before_a_call`)."""
 
 import json
@@ -71,7 +71,7 @@ def summary(app: str) -> str:
 def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | Refused | None:
     """What is said in the call's place while its app isn't allowed for this request: the card
     asking for it, or the wait on that card, either of which ends the run and names the app, not the
-    call; or the refusal of a pid not known yet, or of the user's Don't allow. None when it may go
+    call; or the refusal of a pid not known yet, or of the user's Deny. None when it may go
     on."""
     pid = parsed.get("pid")
     task = context.run_state.task

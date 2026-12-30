@@ -1,0 +1,42 @@
+/* How things stand with someone (Standing.tsx). */
+.standing {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--color-ink-3);
+}
+.standing[data-light] {
+  color: var(--color-ink);
+}
+.standing[data-light] > svg {
+  color: var(--color-ink-2);
+}
+.standing-chip {
+  padding-inline: 7px 9px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+/* A debt: a chip of ink with an amber flag, the one solid thing on the card. */
+.standing-chip[data-standing="owes"] {
+  --icon-cut: var(--color-ink);
+  color: var(--color-paper-2);
+  background: var(--color-ink);
+}
+.standing-chip[data-standing="owes"] > svg {
+  color: var(--amber);
+}
+/* A reply they wait for: an outline and nothing in it. */
+.standing-chip[data-standing="reply"] {
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+@media (forced-colors: active) {
+  .standing-chip {
+    border: 1px solid ButtonText;
+  }
+}

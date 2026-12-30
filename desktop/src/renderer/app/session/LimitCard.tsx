@@ -190,12 +190,13 @@ export function LimitCard({
   return (
     <CardFrame id={task.id} label={heading} compact>
       <CardHead
-        icon="clock"
+        icon="gauge"
         kind={CARD_KIND.limit}
         tag={<CardStatePill state={{ word: byItself ? "Waiting" : "Paused", tone: "stopped" }} />}
+        plain
+        title={<CardHeading>{heading}</CardHeading>}
       />
       <div className="flex flex-col gap-0.5">
-        <CardHeading>{heading}</CardHeading>
         <p className="m-0 text-meta text-ink-2">{limitWords(waits, resets)}</p>
         {answers.keyName && (
           <p className="m-0 text-meta text-ink-3">

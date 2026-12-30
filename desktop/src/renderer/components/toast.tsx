@@ -128,7 +128,7 @@ export function usePassingStatus(): [string, (words: string) => void] {
 const floors = new Set<HTMLElement>();
 const floorChanges = new Set<() => void>();
 
-/** A box pinned at the window's foot (the chat's message box, a page's ask box, a window's keys):
+/** A box pinned at the window's foot (the chat's message box, a lane's rule, a window's keys):
  * while it shows, a toast sits above it instead of over its keys. */
 export function useToastFloor(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
@@ -143,6 +143,10 @@ export function useToastFloor(ref: RefObject<HTMLElement | null>): void {
   }, [ref]);
 }
 
+const OPEN_CARD =
+  "[data-home] :is(.home-stage, .home-leaves [data-need]) :is(.card-frame, [role='group'])";
+/** The card may still be rising to its place as the notice looks for its own. */
+const CARD_GAP = 26;
 const FOOT_GAP = 12;
 const FLOOR_GAP = 8;
 const TOAST_INSET = 16;
@@ -158,7 +162,50 @@ function toastLift(): number {
     const under = box.left < right && box.right > left;
     if (under && box.height > 0 && box.top >= 0 && box.top < height) top = Math.min(top, box.top);
   }
-  return top < height ? height - top + FLOOR_GAP : FOOT_GAP;
+  // A card open over Home is read and pressed whole: a notice stands over its top, never on it.
+  const card = document.querySelector(OPEN_CARD)?.getBoundingClientRect();
+  if (card && card.height > 0 && card.left < right && card.right > left)
+    return Math.min(height - card.top + CARD_GAP, height - TOAST_HEIGHT - FLOOR_GAP);
+  return clearOfKeys(top < height ? height - top + FLOOR_GAP : FOOT_GAP, left, right);
+}
+
+/** A toast's own height, and a little over it. */
+const TOAST_HEIGHT = 52;
+/** As far up a window as it looks for a place over none of the page's keys, a share of its height:
+ * higher, it lies in the middle of what the user reads, which is worse than over a lane's arrow. */
+const HIGHEST = 0.3;
+/** Taller than this it is a card that opens, whose edge a toast may lie on. */
+const TALLEST_KEY = 56;
+const KEYS =
+  "main :is(button, a[href], input, textarea, [role='switch']), [data-ask-float] :is(button, textarea)";
+
+/** The lowest place, from `lift` up, where a toast covers no key of the page; with none, the one
+ * that covers the fewest. */
+function clearOfKeys(lift: number, left: number, right: number): number {
+  const height = window.innerHeight;
+  const keys = [...document.querySelectorAll<HTMLElement>(KEYS)]
+    .map((key) => key.getBoundingClientRect())
+    .filter(
+      (box) =>
+        box.width > 0 &&
+        box.height > 0 &&
+        box.height <= TALLEST_KEY &&
+        box.left < right &&
+        box.right > left,
+    );
+  const covered = (at: number) =>
+    keys.filter((box) => box.bottom > height - at - TOAST_HEIGHT && box.top < height - at).length;
+  const places = [lift, ...keys.map((box) => height - box.top + FLOOR_GAP)]
+    .filter((at) => at >= lift && at <= height * HIGHEST)
+    .sort((a, b) => a - b);
+  let best = lift;
+  let fewest = covered(lift);
+  for (const at of places) {
+    if (fewest === 0) break;
+    const now = covered(at);
+    if (now < fewest) [best, fewest] = [at, now];
+  }
+  return best;
 }
 
 function useToastLift(showing: boolean): number {

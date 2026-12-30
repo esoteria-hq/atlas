@@ -90,6 +90,20 @@ describe("the rep's Account", () => {
   });
 });
 
+describe("the Account's Plan", () => {
+  it("is null where there's no gateway to answer", async () => {
+    vi.stubGlobal("fetch", answering(404));
+    expect(await readPlan(SERVER)).toBeNull();
+  });
+
+  it("a read that failed says so, so the window keeps the Plan it last read", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    await expect(readPlan(SERVER)).rejects.toThrow();
+    vi.stubGlobal("fetch", answering(502));
+    await expect(readPlan(SERVER)).rejects.toThrow();
+  });
+});
+
 describe("signing Devices out", () => {
   it("signs one out by its id", async () => {
     const fetch = answering(200, { signed_out: 1 });

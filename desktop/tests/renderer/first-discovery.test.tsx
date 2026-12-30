@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, shownCard } from "./open-main-window";
+import { openMainWindow, shownCard, reachAtlas } from "./open-main-window";
 
 it("keeps Home usable and says it is investigating rather than implying nothing needs attention", async () => {
   const engine = new FakeEngine();
@@ -165,7 +165,7 @@ it("records a normal result as seen only when its Home card enters a visible vie
   vi.unstubAllGlobals();
 });
 
-it("first run keeps the ask box open beside the email offer", async () => {
+it("first run keeps the ask box at hand beside the email offer", async () => {
   const engine = new FakeEngine();
   engine.discovery = {
     state: "waiting",
@@ -182,6 +182,7 @@ it("first run keeps the ask box open beside the email offer", async () => {
   await waitFor(() => expect(main.querySelector("[data-first-run]")).not.toBeNull());
   const connect = within(main).getByRole("button", { name: "Connect email" });
   expect(connect).toHaveAttribute("data-main-key");
+  reachAtlas();
   expect(within(main).getByRole("textbox")).toBeVisible();
   expect(main.textContent).not.toMatch(/What did you do today/);
 });
@@ -203,6 +204,7 @@ it("while the first look runs, Home keeps the orb, its words and the ask box", a
   await waitFor(() =>
     expect(main.querySelector("[data-first-run]")).toHaveAttribute("data-first-run", "looking"),
   );
+  reachAtlas();
   expect(within(main).getByRole("textbox")).toBeVisible();
 });
 it.each(["ready", "partial", "paused", "excluded", "empty"] as const)(

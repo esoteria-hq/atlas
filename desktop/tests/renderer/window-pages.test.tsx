@@ -1,12 +1,20 @@
 // The main window's pages are found by the build.
 import { cleanup, render, screen } from "@testing-library/react";
-import { Suspense } from "react";
+import { startTransition, Suspense, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { ApprovalsPage } from "../../src/renderer/app/approvals/ApprovalsPage";
-import { lazyPage, loadPageAhead, prefetchPages } from "../../src/renderer/app/lazy-page";
+import {
+  lazyPage,
+  loadPageAhead,
+  pageLoading,
+  prefetchPages,
+} from "../../src/renderer/app/lazy-page";
 import { HomeScreen } from "../../src/renderer/app/home/HomeScreen";
 import { EVERY_PAGE, TAKEOVERS } from "../../src/renderer/app/shell/nav";
 import { pageView, readPageFiles } from "../../src/renderer/app/window-pages";
+import { createNavigator, holdNavigator } from "../../src/renderer/store/nav";
+import { eventually } from "./eventually";
 
 const Calendar = () => null;
 const Meeting = () => null;
@@ -38,6 +46,58 @@ describe("the window's own pages", () => {
     expect(screen.getByText("Everyone")).toBeInTheDocument();
     expect(screen.queryByText("Nothing yet")).toBeNull();
     cleanup();
+  });
+
+  it("draw a page gone to while its code was loading, with nothing for React to warn of", async () => {
+    // Out of act, which draws a waiting page another way than the window does.
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+    const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let arrive = () => {};
+    const code = new Promise<void>((done) => (arrive = done));
+    const Rolodex = lazyPage(async () => {
+      await code;
+      return () => <p>Everyone</p>;
+    });
+    let go = () => {};
+    const Window = () => {
+      const [gone, setGone] = useState(false);
+      go = () => startTransition(() => setGone(true));
+      return <Suspense fallback={<p>Nothing yet</p>}>{gone ? <Rolodex /> : <p>Home</p>}</Suspense>;
+    };
+    const at = document.createElement("div");
+    const root = createRoot(at);
+    root.render(<Window />);
+    await eventually(() => expect(at.textContent).toBe("Home"));
+
+    go();
+    await new Promise((drawn) => setTimeout(drawn, 50));
+    arrive();
+    await eventually(() => expect(at.textContent).toBe("Everyone"));
+
+    expect(warned.mock.calls.map(([said]) => String(said))).toEqual([]);
+    root.unmount();
+    warned.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("leave the page the user is on in place until the next one can be drawn", async () => {
+    sessionStorage.clear();
+    const People = lazyPage(async () => () => <p>Everyone</p>);
+    const navigator = createNavigator("home");
+    const shown = holdNavigator(navigator, (section) =>
+      section === "rolodex" ? pageLoading(People) : null,
+    );
+    shown.go("rolodex");
+    expect(navigator.$nav.get().section).toBe("rolodex");
+    expect(shown.$nav.get().section).toBe("home");
+    // Gone on before it came: the page that was asked for last is the one that shows.
+    shown.go("work");
+    expect(shown.$nav.get().section).toBe("work");
+    await loadPageAhead(People);
+    expect(shown.$nav.get().section).toBe("work");
+    shown.go("rolodex");
+    expect(shown.$nav.get().section).toBe("rolodex");
+    sessionStorage.clear();
   });
 
   it("load the pages given first right after the window's first frame, idle or not", async () => {

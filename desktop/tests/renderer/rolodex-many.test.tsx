@@ -68,12 +68,33 @@ describe("the Rolodex with more people than a screen", () => {
 
     await user.type(screen.getByRole("textbox", { name: "Find someone" }), "client 059");
 
-    await waitFor(() => expect(rows().map((row) => row.textContent)).toEqual(["CClient 059"]));
+    await waitFor(() =>
+      expect(rows().map((row) => row.textContent)).toEqual(["CClient 059ClientNo contact yet"]),
+    );
     expect(engine.rolodexPages.asked).toContainEqual({ words: "client 059", limit: 200 });
     await user.click(within(panel()).getByRole("button", { name: /Client 059/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Client 059" })).toBeVisible();
   });
-  it("offers a top Within reach jump cue past six rows, scrolls and focuses it, and hides while searching", async () => {
+
+  it("someone Within reach stands there alone, and not on a tab that asks for others", async () => {
+    const engine = engineWithClients(2);
+    engine.rolodexPages.add(pageOf(entryOf({ path: "people/nina-ross.md", name: "Nina Ross" })));
+    engine.rolodexPages.withinReach = [
+      {
+        page: { path: "people/nina-ross.md", name: "Nina Ross" },
+        via: [{ path: "people/client-1.md", name: "Client 001" }],
+      },
+    ];
+    const { user } = await openRolodex(engine);
+
+    await screen.findByRole("region", { name: "Within reach" });
+    expect(screen.getAllByRole("button", { name: /^(NR)?Nina Ross/ })).toHaveLength(1);
+
+    await user.click(screen.getByRole("tab", { name: /^Clients/ }));
+    expect(screen.queryByRole("region", { name: "Within reach" })).toBeNull();
+  });
+
+  it("Within reach stands last on the lane, and steps aside while finding", async () => {
     const engine = engineWithClients(10);
     engine.rolodexPages.withinReach = [
       {
@@ -87,20 +108,14 @@ describe("the Rolodex with more people than a screen", () => {
     ];
     const { user } = await openRolodex(engine);
 
-    const jump = await screen.findByRole("button", { name: "Within reach · 2" });
-    expect(jump.querySelector(".bg-grow")).toBeNull();
-    const reachRegion = await screen.findByRole("region", { name: "Within reach" });
-    const reachWrapper = reachRegion.parentElement;
-    if (!reachWrapper) throw new Error("Within reach has no wrapper");
-    const scrolled = vi.fn();
-    reachWrapper.scrollIntoView = scrolled;
-
-    await user.click(jump);
-    expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
-    expect(document.activeElement).toBe(reachWrapper);
+    const reach = await screen.findByRole("region", { name: "Within reach" });
+    const [last] = rows().slice(-1);
+    if (!last) throw new Error("no one on the lane");
+    expect(last.compareDocumentPosition(reach) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(reach).getByRole("button", { name: "Omar Ali" })).toBeVisible();
 
     await user.type(screen.getByRole("textbox", { name: "Find someone" }), "client 001");
-    expect(screen.queryByRole("button", { name: /Within reach/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Within reach" })).toBeNull();
   });
 });
 

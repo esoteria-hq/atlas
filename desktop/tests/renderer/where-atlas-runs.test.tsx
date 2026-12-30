@@ -40,7 +40,7 @@ async function openWhere(place: AtlasPlace, connected?: Connected, platform = "d
   const reopen = vi.fn(async () => undefined);
   window.atlas.signIn = { ...window.atlas.signIn, reopen };
   await settingsTo(page.user, "Where Atlas runs");
-  await screen.findByRole("heading", { name: "Atlas runs on" });
+  await screen.findByRole("list", { name: "Atlas runs on" });
   return { ...page, where, reopen, selfHosting };
 }
 
@@ -50,14 +50,16 @@ describe("Settings › Where Atlas runs", () => {
   it("names this Mac and its address, and where the user's things live", async () => {
     await openWhere({ on: "this-computer", address: "http://127.0.0.1:8700" });
 
-    const runsOn = section("Atlas runs on");
+    const runsOn = screen.getByRole("list", { name: "Atlas runs on" });
     expect(runsOn).toHaveTextContent("This Mac");
-    expect(runsOn).toHaveTextContent("http://127.0.0.1:8700");
+    // An address on this computer is no help in words: it waits under the pointer.
+    expect(runsOn).not.toHaveTextContent("http://127.0.0.1:8700");
+    expect(within(runsOn).getByTitle("http://127.0.0.1:8700")).toBeInTheDocument();
     expect(runsOn).toHaveTextContent(
       "Your chats, what Atlas knows and your connections live there.",
     );
     expect(section("Connect to another computer")).toHaveTextContent(
-      "A Mac mini, Linux box or server on your network or Tailscale. On it, run atlas connect and paste the code here.",
+      "On the other computer, on your network or Tailscale, run atlas connect and paste its code.",
     );
     expect(screen.queryByRole("button", { name: "Use this Mac" })).toBeNull();
   });
@@ -65,7 +67,7 @@ describe("Settings › Where Atlas runs", () => {
   it("on Atlas Cloud, offers no code box or cloud switch, since it is already connected there", async () => {
     await openWhere({ on: "esoteria", address: "https://atlas.esoteria.ai" });
 
-    expect(section("Atlas runs on")).toHaveTextContent("Atlas Cloud");
+    expect(screen.getByRole("list", { name: "Atlas runs on" })).toHaveTextContent("Atlas Cloud");
     expect(screen.queryByRole("region", { name: "Connect to another computer" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Atlas Cloud" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Paste the connect code" })).toBeNull();
@@ -127,7 +129,7 @@ describe("Settings › Where Atlas runs", () => {
   it("names another computer as its Atlas does, and Use this Mac goes back to the Atlas here", async () => {
     const { user, where, reopen } = await openWhere(MAC_MINI);
 
-    expect(section("Atlas runs on")).toHaveTextContent("Mac mini");
+    expect(screen.getByRole("list", { name: "Atlas runs on" })).toHaveTextContent("Mac mini");
     const instead = section("Run Atlas on this Mac instead");
     expect(instead).toHaveTextContent("Back to the Atlas on this Mac");
     await user.click(within(instead).getByRole("button", { name: "Use this Mac" }));
@@ -165,7 +167,7 @@ describe("Settings › Where Atlas runs", () => {
       thisComputerToo: false,
     });
 
-    expect(section("Atlas runs on")).toHaveTextContent(
+    expect(screen.getByRole("list", { name: "Atlas runs on" })).toHaveTextContent(
       "Another computerhttp://100.64.0.9:8700 · not answering right now",
     );
     await user.click(screen.getByRole("button", { name: "Use this Mac" }));
@@ -191,7 +193,7 @@ describe("Welcome's Connect to Atlas on another computer", () => {
     window.atlas.signIn = { ...window.atlas.signIn, reopen };
     await screen.findByRole("heading", { level: 1, name: "Welcome to Atlas" });
 
-    await user.click(screen.getByRole("button", { name: "Connect to it" }));
+    await user.click(screen.getByRole("button", { name: "Connect to another computer" }));
     await screen.findByRole("heading", { level: 1, name: "Connect to Atlas on another computer" });
     await user.type(screen.getByLabelText("Paste the connect code"), "atlas1_abc");
     await user.click(screen.getByRole("button", { name: "Connect" }));
@@ -210,7 +212,7 @@ describe("Welcome's Connect to Atlas on another computer", () => {
     });
     vi.spyOn(window.navigator.clipboard, "readText").mockResolvedValue("atlas1_clip\n");
     await screen.findByRole("heading", { level: 1, name: "Welcome to Atlas" });
-    await user.click(screen.getByRole("button", { name: "Connect to it" }));
+    await user.click(screen.getByRole("button", { name: "Connect to another computer" }));
 
     await user.click(screen.getByRole("button", { name: "Paste connect code from clipboard" }));
     await eventually(() =>
@@ -254,13 +256,16 @@ describe("Settings › Where Atlas runs saved computers", () => {
     await eventually(() => expect(reopen).toHaveBeenCalledTimes(1));
   });
 
-  it("saves and clears self-hosted real-time webhooks on Where Atlas runs, and hides them on Esoteria's server", async () => {
+  it("saves and clears self-hosted real-time webhooks behind Advanced, and hides them on Esoteria's server", async () => {
     const { user, engine } = await openWhere({
       on: "this-computer",
       address: "http://127.0.0.1:8700",
     });
 
     const webhooks = await screen.findByRole("region", { name: "Real-time webhooks" });
+    await user.click(
+      within(screen.getByRole("region", { name: "Advanced" })).getByText("Advanced"),
+    );
     await user.selectOptions(within(webhooks).getByLabelText("Webhook delivery mode"), "relay");
     await user.type(
       within(webhooks).getByLabelText("Relay address"),

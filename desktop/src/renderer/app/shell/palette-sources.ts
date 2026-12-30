@@ -14,13 +14,15 @@ import { useSelfHosted } from "../../api/self-hosted";
 import { useSkills } from "../../api/skills";
 import { useTeammates } from "../../api/teammates";
 import { toast } from "../../components/toast";
-import { dayKeyOf, shortWhenOf } from "../../lib/time";
-import { useMinute, useToday } from "../../lib/use-now";
+import { useRepZone } from "../../api/settings";
+import { dayOf } from "../../lib/day-clock";
+import { dayKeyIn, dayStartIn, shortWhenOf } from "../../lib/time";
+import { useMinute, useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { dayWindow, meetingName, timeOf } from "../calendar/calendar-words";
 import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
 import { SECTIONS } from "../memory/memory-words";
-import { needIcon } from "../needs/NeedsList";
+import { needIcon, needLogo } from "../needs/need-marks";
 import { nameOf } from "../rolodex/people-words";
 import { sessionName, useChatStores } from "../session";
 import { shownTabs } from "../settings/settings-parts";
@@ -35,6 +37,20 @@ import {
 } from "../work";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
+import { revealRow } from "./reveal-row";
+
+/** The same for a part of Settings: what it holds, the section it is in, what people call it. */
+const PART_ALSO: Partial<Record<string, string>> = {
+  model: "language speech image",
+  stop: "rules emergency stop pause halt off",
+  bringing: "rules how much quiet eager",
+  reach: "rules approve allow",
+  safety: "spending spend cap budget cost money",
+  keys: "shortcuts keyboard microphone",
+  account: "you devices sign out",
+  vault: "passwords logins cards secrets",
+  where: "computer server",
+};
 
 /** The other words a page is found by: its heading, its old name, what it holds. */
 const ALSO: Partial<Record<string, string>> = {
@@ -51,6 +67,7 @@ function useNeedRows(): PaletteRow[] {
     .filter((need) => !need.heldBy && !need.leaving)
     .map((need): PaletteRow => {
       const words = needWords(need);
+      const logo = needLogo(need);
       const sub = words.line || kindWords(need);
       return {
         key: `need:${need.key}`,
@@ -58,10 +75,11 @@ function useNeedRows(): PaletteRow[] {
         label: words.title,
         sub,
         meta: {
-          label: need.when === "now" ? "Now" : "Waiting",
+          // Its heading says the rest wait; only what stops Atlas is marked.
+          label: need.when === "now" ? "Now" : "",
           ...(need.when === "now" || need.when === "today" ? { today: true as const } : {}),
         },
-        icon: needIcon(need),
+        icon: logo ? { logo, icon: needIcon(need) } : needIcon(need),
         to:
           need.from === "approval"
             ? { section: "approvals", opts: { tab: need.part.card.id } }
@@ -150,7 +168,7 @@ function useTeamRows(typed: string): PaletteRow[] {
       sub: member.description.trim() || (member.is_primary ? "Primary teammate" : "Teammate"),
       also: `${member.label} teammate team agent${member.is_primary ? " primary" : ""}`.trim(),
       meta,
-      icon: "spark",
+      icon: "team",
       to: { section: "session", opts: { id: member.session_id } },
     };
   });
@@ -163,8 +181,9 @@ function useCodeRows(): PaletteRow[] {
   const repos = useCodeGitRepos().data ?? [];
   const create = useCodeSessionCreate();
   const navigator = useNavigator();
-  const today = useToday();
-  const todayKey = dayKeyOf(today);
+  const zone = useRepZone();
+  const today = new Date(dayStartIn(useNow(60_000), zone));
+  const todayKey = dayKeyIn(today, zone);
 
   const boundById = new Map(bound.map((session) => [session.session_id, session]));
   const rows: PaletteRow[] = [];
@@ -178,7 +197,7 @@ function useCodeRows(): PaletteRow[] {
     const name = repoLabel(view?.repo, workspace);
     const branch = session.code.branch || view?.branch || "";
     const atMs = session.last_activity_at > 0 ? session.last_activity_at * 1000 : null;
-    const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+    const isToday = atMs !== null && dayKeyIn(atMs, zone) === todayKey;
     rows.push({
       key: `code:${session.id}`,
       group: "Code",
@@ -189,7 +208,7 @@ function useCodeRows(): PaletteRow[] {
         .join(" "),
       meta:
         atMs !== null
-          ? { label: shortWhenOf(atMs, today), ...(isToday ? { today: true as const } : {}) }
+          ? { label: shortWhenOf(atMs, today, zone), ...(isToday ? { today: true as const } : {}) }
           : { label: "Code" },
       icon: "eng",
       to: { section: "session", opts: { id: session.id } },
@@ -203,7 +222,7 @@ function useCodeRows(): PaletteRow[] {
     const branch = view.branch ?? "";
     const at = view.last_activity_at ?? view.updated_at ?? 0;
     const atMs = at > 0 ? at * 1000 : null;
-    const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+    const isToday = atMs !== null && dayKeyIn(atMs, zone) === todayKey;
     rows.push({
       key: `code:${view.session_id}`,
       group: "Code",
@@ -212,7 +231,7 @@ function useCodeRows(): PaletteRow[] {
       also: [view.repo, branch, view.workspace_root, "code", "repo"].filter(Boolean).join(" "),
       meta:
         atMs !== null
-          ? { label: shortWhenOf(atMs, today), ...(isToday ? { today: true as const } : {}) }
+          ? { label: shortWhenOf(atMs, today, zone), ...(isToday ? { today: true as const } : {}) }
           : { label: "Code" },
       icon: "eng",
       to: { section: "session", opts: { id: view.session_id } },
@@ -253,13 +272,14 @@ function useCodeRows(): PaletteRow[] {
 
 function useSessionRows(): PaletteRow[] {
   const list = useStore(useChatStores().sessions.$sessions);
-  const today = useToday();
-  const todayKey = dayKeyOf(today);
+  const zone = useRepZone();
+  const today = new Date(dayStartIn(useNow(60_000), zone));
+  const todayKey = dayKeyIn(today, zone);
   return list.sessions
     .filter((session) => !session.teammate_id && !session.code)
     .map((session): PaletteRow => {
       const atMs = session.last_activity_at > 0 ? session.last_activity_at * 1000 : null;
-      const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+      const isToday = atMs !== null && dayKeyIn(atMs, zone) === todayKey;
       return {
         key: `session:${session.id}`,
         group: "Sessions",
@@ -269,7 +289,7 @@ function useSessionRows(): PaletteRow[] {
         ...(atMs !== null
           ? {
               meta: {
-                label: shortWhenOf(atMs, today),
+                label: shortWhenOf(atMs, today, zone),
                 ...(isToday ? { today: true as const } : {}),
               },
             }
@@ -290,7 +310,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
             label: page.name,
             ...(page.company_name ? { sub: page.company_name } : {}),
             meta: { label: page.kind === "deal" ? "Deal" : "Topic" },
-            icon: page.kind === "deal" ? "sales" : "hash",
+            icon: page.kind === "deal" ? "deals" : "hash",
             to: { section: page.kind, opts: { id: page.path } },
           },
         ]
@@ -314,14 +334,15 @@ function usePeopleRows(typed: string): PaletteRow[] {
 const PEOPLE_FOUND = 20;
 
 function useMeetingRows(): PaletteRow[] {
-  const [from, to] = dayWindow(useMinute());
+  const zone = useRepZone();
+  const [from, to] = dayWindow(dayOf(useMinute().getTime(), zone), zone);
   const meetings = useMeetings(from, to).data?.meetings ?? [];
   return meetings.map((m) => ({
     key: `meeting:${m.id}`,
     group: "Meetings",
     label: meetingName(m),
-    sub: `Today · ${timeOf(m)}`,
-    meta: { label: "Today", today: true },
+    sub: `Today · ${timeOf(m, zone)}`,
+    meta: { label: "", today: true },
     icon: "cal",
     to: { section: "meeting", opts: { id: m.id } },
   }));
@@ -355,6 +376,7 @@ const MEMORY_ROWS: readonly PaletteRow[] = [
 }));
 
 function useSettingsRows(): PaletteRow[] {
+  const navigator = useNavigator();
   const selfHosted = useSelfHosted();
   return [
     ...shownTabs(selfHosted).map(([tab, label, icon]) => ({
@@ -362,9 +384,21 @@ function useSettingsRows(): PaletteRow[] {
       group: "Settings" as const,
       label,
       icon,
-      ...(tab === "model" ? { also: "language speech image" } : {}),
+      ...(PART_ALSO[tab] ? { also: PART_ALSO[tab] } : {}),
       to: { section: "settings" as const, opts: { tab } },
     })),
+    {
+      key: "settings:theme",
+      group: "Settings" as const,
+      label: "Theme",
+      icon: "sun" as const,
+      also: "appearance light dark obsidian mode look",
+      to: { section: "settings" as const, opts: { tab: "account" } },
+      run: () => {
+        navigator.go("settings", { tab: "account" });
+        revealRow("appearance");
+      },
+    },
     {
       key: "settings:connectors",
       group: "Settings" as const,
@@ -385,7 +419,7 @@ export function useMadeRows(typed: string): PaletteRow[] {
     key: `made:${piece.id}`,
     group: MADE_GROUP,
     label: piece.name,
-    meta: { label: "Made" },
+    meta: { label: "Library" },
     icon: "pen",
     to: { section: "make" },
     run: () => openPiece(navigator, piece.id),

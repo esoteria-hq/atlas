@@ -1,160 +1,97 @@
-// Activity's list: each day grouped in a clean card, with Behind the scenes docked at the bottom.
-import { type ReactNode, useId, useState } from "react";
+// Activity's lane: the days side by side, today first and the further along the further back, each
+// with its rows in columns, the latest on top.
+import { type ReactNode, useState } from "react";
 import { useRepZone } from "../../api/settings";
 import type { TrailEntry } from "../../api/trail";
-import { isLong, KeepsPlace } from "../../components/long-list";
-import { useRovingList } from "../../components/use-roving-list";
+import { DayLeaf } from "../../components/face";
+import { Icon } from "../../components/icon";
+import { Button } from "../../components/ui/button";
+import { Walk, WalkGroup } from "../../components/walk";
+import { useWalkGrid } from "../../components/walk-grid";
+import { dayNamed } from "../../lib/shelf-days";
+import { dayKeyIn } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
-import { cn } from "../../lib/utils";
-import { FoldRow } from "../home";
-import { TrailLong } from "./TrailLong";
-import {
-  BehindLine,
-  CARD_ROWS,
-  DAY_CARD,
-  DayHead,
-  daysOf,
-  Row,
-  type Weight,
-  WroteHead,
-} from "./trail-rows";
+import { BehindCell, TrailCell, TrailRows } from "./TrailCell";
+import { type Day, daysOf } from "./trail-rows";
+import "./trail.css";
 
 export { rowId } from "./trail-rows";
 
 export function TrailList({
+  label,
   records,
   offline,
-  openRun,
-  narrow,
   finding,
-  showKindBadge = false,
   isOpen,
   canOpen,
   onOpen,
-  onCloseRun,
-  inView = null,
+  onReach,
   children,
 }: {
+  label: string;
   records: readonly TrailEntry[];
   offline: boolean;
-  openRun: string | null;
-  narrow: boolean;
   finding: boolean;
-  showKindBadge?: boolean;
   isOpen: (record: TrailEntry) => boolean;
   canOpen: (record: TrailEntry) => boolean;
   onOpen: (record: TrailEntry) => void;
-  onCloseRun: () => void;
-  inView?: string | null;
+  onReach: (record: TrailEntry) => void;
+  /** Past the last day: the way further back. */
   children?: ReactNode;
 }) {
   const now = useMinute();
-  const row = (record: TrailEntry, weight: Weight) => (
-    <Row
+  const zone = useRepZone();
+  const days = daysOf(records, now, zone);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const { ref, onKeyDown, onFocus } = useWalkGrid<HTMLDivElement>();
+  const cell = (record: TrailEntry) => (
+    <TrailCell
       key={record.id}
       record={record}
-      weight={weight}
       offline={offline}
-      runOpen={record.id === openRun}
-      selected={isOpen(record)}
-      narrow={narrow}
-      showKindBadge={showKindBadge}
+      open={isOpen(record)}
       canOpen={canOpen(record)}
       onOpen={() => onOpen(record)}
-      onCloseRun={onCloseRun}
+      onReach={() => onReach(record)}
     />
   );
-  const { ref: rowsRef, onKeyDown, onFocus } = useRovingList<HTMLElement>({ fromRest: true });
-  const forceOpen = (quiet: readonly TrailEntry[]) =>
-    finding || quiet.some((r) => isOpen(r) || r.id === openRun);
-  const long = isLong(records.length);
-  const days = daysOf(records, now, useRepZone());
+  const drawn = ({ day, at, things, quiet }: Day) => {
+    const forced = finding || quiet.some(isOpen);
+    const shown = forced || unfolded.has(day);
+    const fold = () => {
+      const next = new Set(unfolded);
+      if (unfolded.has(day)) next.delete(day);
+      else next.add(day);
+      setUnfolded(next);
+    };
+    const named = at === null ? null : dayNamed(dayKeyIn(at, zone), dayKeyIn(now, zone));
+    return (
+      <WalkGroup key={day} name={named?.label ?? day} lead={named && <DayLeaf {...named.leaf} />}>
+        <TrailRows>
+          {things.map(cell)}
+          {quiet.length > 0 && <BehindCell records={quiet} shown={shown} onToggle={fold} />}
+          {shown && quiet.map(cell)}
+        </TrailRows>
+      </WalkGroup>
+    );
+  };
   return (
-    <KeepsPlace long={long}>
-      {long ? (
-        <div ref={rowsRef} onKeyDown={onKeyDown} onFocus={onFocus} className="min-w-0">
-          <TrailLong days={days} row={row} forceOpen={forceOpen} inView={inView}>
-            {children}
-          </TrailLong>
-        </div>
-      ) : (
-        <ol
-          ref={rowsRef}
-          onKeyDown={onKeyDown}
-          onFocus={onFocus}
-          className="m-0 flex min-w-0 list-none flex-col gap-6 p-0"
-        >
-          {days.map(({ day, acted, wrote, quiet }) => {
-            const visible = acted.length > 0 || wrote.length > 0;
-            return (
-              <li key={day} className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-3 px-0.5">
-                  <DayHead day={day} />
-                  {wrote.length > 0 && <WroteHead />}
-                </div>
-                <div className={DAY_CARD}>
-                  {visible && (
-                    <ul className={CARD_ROWS}>
-                      {acted.map((record) => row(record, "acted"))}
-                      {wrote.map((record) => row(record, "wrote"))}
-                    </ul>
-                  )}
-                  {quiet.length > 0 && (
-                    <ul className={cn("m-0 list-none p-0", visible && "border-t border-hair-2")}>
-                      <Behind records={quiet} forceOpen={forceOpen(quiet)}>
-                        {quiet.map((record) => row(record, "quiet"))}
-                      </Behind>
-                    </ul>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-          {children}
-        </ol>
-      )}
-    </KeepsPlace>
-  );
-}
-
-function Behind({
-  records,
-  forceOpen,
-  children,
-}: {
-  records: readonly TrailEntry[];
-  forceOpen: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const shown = open || forceOpen;
-  const described = useId();
-  return (
-    <>
-      <BehindLine
-        records={records}
-        shown={shown}
-        controls={described}
-        onToggle={() => setOpen(!shown)}
-      />
-      {shown && (
-        <li id={described} className="border-t border-hair-2 bg-paper/35">
-          <ul className={CARD_ROWS}>{children}</ul>
-        </li>
-      )}
-    </>
+    <Walk label={label} flat>
+      <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="contents">
+        {days.map(drawn)}
+      </div>
+      {children}
+    </Walk>
   );
 }
 
 export function TrailEmpty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <li
-      data-empty=""
-      className="flex flex-col items-center gap-3 rounded-sheet bg-paper-2 px-6 py-12 text-center shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-    >
+    <div data-empty="" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <Icon name="clock" size="xl" className="text-ink-3" />
       <b className="text-body font-normal text-ink-2">{title}</b>
       {children}
-    </li>
+    </div>
   );
 }
 
@@ -168,18 +105,14 @@ export function ShowEarlier({
   onShow: () => void;
 }) {
   return (
-    <FoldRow
-      words={
-        state === "reading"
+    <div data-walk-item="" className="flex flex-none items-start pt-[52px]">
+      <Button variant="quiet" disabled={state === "reading" || offline} onClick={onShow}>
+        {state === "reading"
           ? "Reading further back."
           : state === "failed"
             ? "Atlas couldn't read further back; try again"
-            : "Show earlier"
-      }
-      mark="down"
-      indent={false}
-      disabled={state === "reading" || offline}
-      onOpen={onShow}
-    />
+            : "Show earlier"}
+      </Button>
+    </div>
   );
 }

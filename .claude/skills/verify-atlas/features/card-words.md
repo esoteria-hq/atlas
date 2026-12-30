@@ -86,7 +86,7 @@ snapshots, and RPC reads before `down`. A fresh engine is required after Python 
 ## Gotchas
 
 - Read the full `Needs you, …` rail name from `snapshot` and pass `--exact --in navigation:Atlas`.
-  `Connectors` is no longer a top-level rail button: healthy access lives under `Plugins` › `Connectors`, while the closed-by-default account menu (`button "account and settings" --in navigation:Atlas`) shows `Connectors need a look` (`aria-label="Connectors, <N> needs you"`) only while `lost > 0`. Work areas with `N need you` likewise live inside the closed-by-default `Work` menu (`menu "Work"`).
+  `Connectors` is no longer a top-level rail button: healthy access lives under `Plugins` › `Connectors`, while the closed-by-default account menu (`button "account and settings" --in navigation:Atlas`) shows `Connectors need a look` (`aria-label="Connectors, <N> needs you"`) only while `lost > 0`. Work areas with `N need you` likewise live inside the closed-by-default `Work` menu (`menu "Work areas"`).
 - A card already open has a heading and keys, not its own row button. Close it before selecting
   its row, or use its current open-card controls.
 - Ordinary sample-world Slack rows use a nonexistent shared connection. The lost-Slack seed

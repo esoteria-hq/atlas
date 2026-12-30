@@ -13,6 +13,7 @@ import {
   runWhen,
   sentenceOf,
   stopReasonLabel,
+  totalsOf,
   waitsOn,
   whenSaid,
 } from "../../src/renderer/app/routines/routine-words";
@@ -394,4 +395,16 @@ it("Edit reads an end in the routine's clock rather than this computer's", () =>
   ).toBe(
     "Every Monday at 7 am (Pacific/Honolulu), read the market sources. Stop on October 31, 2026 at 7:30 am.",
   );
+});
+
+it("adds the month's money to one figure a book, never across currencies", () => {
+  const at = (book: "grow" | "save", usd: number) => ({ book, usd, basis: "" });
+  const euros = { ...at("grow", 0), other: { amount: 5_000, currency: "EUR" } };
+  expect(
+    totalsOf([at("grow", 31_500), at("save", 6_400), at("grow", 18_000), euros, at("save", 4_200)]),
+  ).toMatchObject([
+    { book: "grow", usd: 49_500 },
+    { book: "grow", usd: 0, other: { amount: 5_000, currency: "EUR" } },
+    { book: "save", usd: 10_600 },
+  ]);
 });

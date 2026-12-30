@@ -123,7 +123,7 @@ function ConnectorHandoffOffer({
   const signIn = useSignInHere(connector, connectorName);
   if (alreadyConnected) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-hair bg-paper px-3 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-paper px-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-row font-medium text-ink">
           Connect {connectorName} directly instead

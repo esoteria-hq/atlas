@@ -95,7 +95,7 @@ export function CommandCard({ entry }: { entry: CommandEntry }) {
           {entry.command}
         </code>
         {entry.tags.map((tag) => (
-          <span key={tag} className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">
+          <span key={tag} className="rounded-[6px] bg-paper-3 px-2 text-faint text-ink-3">
             {tag}
           </span>
         ))}

@@ -50,8 +50,11 @@ import { createScreen, type Screen } from "../../store/screen";
 import { createSidePane } from "../../store/side-pane";
 import { workBookOf, workPillWorth } from "../approvals/CategoryTag";
 import { type PlaceWords, placeWords, ScreenPane } from "../screen";
+import { stuckIcon } from "./stuck-icon";
+import { AppLogo } from "../approvals/app-logo";
+import { workLogo } from "./result-mark";
 import { TaskDetails } from "./TaskDetails";
-import { STOP_BRINGING, useCardAttention } from "./use-card-attention";
+import { STOP_BRINGING, STOP_TASK, useCardAttention } from "./use-card-attention";
 import { useCardRequest } from "./use-card-request";
 import "../screen/screen.css";
 
@@ -114,6 +117,7 @@ export function StuckCard({
   const act = useFix(work, task);
   const kind = useKind(work, fix);
   const { holder, browser } = useStore(act.screen.$screen);
+  const logo = workLogo(work);
   const place = placeWords(browser);
   const reason = typeof given === "function" ? given(place) : given;
   const paused = { tone: "stopped", word: CARD_KIND.stuck, why: reason } as const;
@@ -131,7 +135,8 @@ export function StuckCard({
   return (
     <CardFrame id={task.id} label={work.title} book={workBookOf(work)} lit={picked}>
       <CardHead
-        icon={fix === "connect" ? "plug" : "info"}
+        icon={stuckIcon(fix, task.wait_reason)}
+        mark={logo ? <AppLogo id={logo} className="size-5" /> : undefined}
         kind={kind}
         from={work}
         tag={<CardStatePill state={paused} worth={workPillWorth(work)} />}
@@ -152,7 +157,7 @@ export function StuckCard({
           <CardMore
             align="start"
             items={[
-              { label: "Stop", run: attention.dismiss, disabled: attention.busy },
+              { label: STOP_TASK, run: attention.stopWork, disabled: attention.busy },
               ...(work.own_work
                 ? [{ label: STOP_BRINGING, run: attention.stopBringing, disabled: attention.busy }]
                 : []),

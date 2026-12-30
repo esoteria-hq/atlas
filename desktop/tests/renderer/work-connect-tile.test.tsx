@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Connector } from "../../src/renderer/api/connectors";
 import { areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
-import { ConnectTile, connectTilesFor } from "../../src/renderer/app/work/ConnectTile";
-
+import { AppChip } from "../../src/renderer/app/work/board/AppChip";
+import { AreaApps, connectTilesFor } from "../../src/renderer/app/work/ConnectTile";
 import { connector } from "./work-fixtures";
 
 const finance = areaById("finance");
@@ -86,12 +86,12 @@ describe("a connect tile", () => {
     const app = { ...connector("ramp", "Ramp", "finance", "off"), what: "Your card spend." };
     render(
       <ul>
-        <ConnectTile app={app} onOpen={onOpen} />
+        <AppChip app={app} line={app.what} onOpen={onOpen} />
       </ul>,
     );
     const tile = screen.getByRole("button", { name: "Ramp" });
-    expect(tile).toHaveTextContent("Connect");
-    expect(tile).toHaveTextContent("Your card spend.");
+    expect(tile).toHaveAccessibleDescription("Connect. Your card spend.");
+    expect(tile.querySelector("[data-icon=plus]")).not.toBeNull();
     expect(tile.textContent).not.toMatch(/Unlocks/);
     expect(tile.querySelector("button")).toBeNull();
     expect(screen.getAllByRole("button")).toHaveLength(1);
@@ -103,22 +103,60 @@ describe("a connect tile", () => {
     const why = "You had Ramp open on 6 days in the past month.";
     render(
       <ul>
-        <ConnectTile
-          app={{
-            ...connector("ramp", "Ramp", "finance", "off"),
-            what: "Your card spend.",
-            copy: { why },
-          }}
+        <AreaApps
+          area={{ label: "Finance" }}
+          apps={[
+            {
+              app: {
+                ...connector("ramp", "Ramp", "finance", "off"),
+                what: "Your card spend.",
+                copy: { why },
+              },
+              unlocks: 1,
+            },
+          ]}
           onOpen={vi.fn()}
         />
       </ul>,
     );
     const tile = screen.getByRole("button", { name: "Ramp" });
-    expect(tile.querySelector("[data-connect-line]")).toHaveTextContent(why);
-    expect(tile.textContent).not.toContain("Your card spend.");
+    expect(tile).toHaveAccessibleDescription(`Connect. ${why}`);
+    expect(tile).toHaveAttribute("title", why);
   });
 });
 
 describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)", () => {});
 
-describe("the gallery's connect key, shaped as a start key", () => {});
+describe("an app on an area's page", () => {
+  it("is one line: its mark, its name, and a plus while it waits to be connected", () => {
+    render(
+      <ul>
+        <AppChip
+          app={connector("instantly", "Instantly", "outreach", "off")}
+          line="Your cold email campaigns."
+          onOpen={vi.fn()}
+        />
+      </ul>,
+    );
+    const tile = screen.getByRole("button", { name: "Instantly" });
+    expect(tile.textContent).toBe("Instantly");
+    expect(tile.querySelector('[data-app-logo="instantly"]')).not.toBeNull();
+    expect(tile.lastElementChild).toHaveAttribute("data-icon", "plus");
+  });
+
+  it("says how a connected one stands in the plus's place", () => {
+    render(
+      <ul>
+        <AppChip
+          app={connector("instantly", "Instantly", "outreach", "on")}
+          line={null}
+          state="Working"
+          onOpen={vi.fn()}
+        />
+      </ul>,
+    );
+    const tile = screen.getByRole("button", { name: "Instantly" });
+    expect(tile).toHaveTextContent("Working");
+    expect(tile.querySelector("[data-icon=plus]")).toBeNull();
+  });
+});

@@ -2,7 +2,7 @@
 import type { MeetingRecord } from "../../api/meeting";
 import type { CalendarMeeting } from "../../api/meetings";
 import { commitmentState } from "./record-words";
-import { endedSaid, isAllDay, isOver, meetingLine, type MeetingLine } from "../calendar";
+import { endedSaid, isAllDay, isOver, meetingLine, type MeetingLine, type Zone } from "../calendar";
 
 const inSentence = (text: string) =>
   text.charAt(0).toLowerCase() + text.slice(1).replace(/[.!?]$/, "");
@@ -12,6 +12,7 @@ export function pageLine(
   now: number,
   live: boolean,
   page: { record: MeetingRecord | null; writeUpShown: boolean },
+  zone: Zone,
 ): MeetingLine {
   const { record } = page;
   const named = { ...scheduled, title: record?.title?.trim() || scheduled.title };
@@ -23,10 +24,10 @@ export function pageLine(
         allDay: null,
       }
     : named;
-  if (isAllDay(m) || !isOver(m, now) || m.recording?.writeUp?.state === "drafting")
-    return meetingLine(m, now, live);
+  if (isAllDay(m) || !isOver(m, now, zone) || m.recording?.writeUp?.state === "drafting")
+    return meetingLine(m, now, live, zone);
   if (record?.writeUp?.skipped === "no_speech")
-    return { text: `${endedSaid(m, now, live)}. It was recorded, but nobody spoke.` };
+    return { text: `${endedSaid(m, now, live, zone)}. It was recorded, but nobody spoke.` };
   if (m.recording?.writeUp?.state === "ready") {
     const yours = record?.yours ?? [];
     const open = yours.find((c) => commitmentState(c, false) !== "done");
@@ -37,8 +38,8 @@ export function pageLine(
       };
     }
     if (yours.length) return { text: "Everything owed from this call is done." };
-    return meetingLine(m, now, live);
+    return meetingLine(m, now, live, zone);
   }
-  if (page.writeUpShown) return { text: `${endedSaid(m, now, live)}.` };
-  return meetingLine(m, now, live);
+  if (page.writeUpShown) return { text: `${endedSaid(m, now, live, zone)}.` };
+  return meetingLine(m, now, live, zone);
 }

@@ -1,6 +1,6 @@
 // Sample settings for development (see sample.ts); a change lasts until the window reloads.
-import { on } from "./sample-dates";
-import { sampleRoutines, sampleSetRoutineOn } from "./sample-routines";
+import { onTheirClock as on, SAMPLE_ZONE } from "./sample-dates";
+import { sampleRoutines, sampleSetBriefTime, sampleSetRoutineOn } from "./sample-routines";
 import type { Device, Forgotten, SettingsRead } from "../../src/renderer/api/settings";
 import { sleep } from "../../src/renderer/lib/timers";
 
@@ -25,19 +25,32 @@ const DEVICES: Device[] = [
 
 const moment = (ms = 400) => sleep(ms);
 
+let morningTime = "06:00";
+
+export async function sampleSetMorningTime(time: string) {
+  await moment(250);
+  morningTime = time;
+  await sampleSetBriefTime(time);
+}
+
 export async function sampleSettings(): Promise<SettingsRead> {
   const { routines } = await sampleRoutines();
-  return { morningBrief: routines.find((r) => r.id === "brief")?.on ?? true, exports: true };
+  return {
+    morningBrief: routines.find((r) => r.id === "brief:morning")?.on ?? true,
+    morningTime,
+    timezone: SAMPLE_ZONE,
+    exports: true,
+  };
 }
 
 export async function sampleSetMorningBrief(on: boolean) {
   await moment();
-  await sampleSetRoutineOn("brief", on);
+  await sampleSetRoutineOn("brief:morning", on);
 }
 
 export const sampleDevices = async () => DEVICES;
 
-export const sampleTimeZone = async () => ({ name: "America/New_York", from: "this Mac" });
+export const sampleTimeZone = async () => ({ name: SAMPLE_ZONE, from: "this Mac" });
 
 /** Signing out of a sample changes nothing behind it: the Signed out page's Check again lets the
  * window back in. */

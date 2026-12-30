@@ -84,7 +84,7 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(screen.getAllByRole("button").map((key) => key.textContent)).toEqual([
       "Get started",
       "Sign in to Atlas Cloud",
-      "Connect to it",
+      "Connect to another computer",
     ]);
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     expect(fake.runs).toBe(0);

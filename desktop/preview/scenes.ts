@@ -1,20 +1,26 @@
 // The moments the preview can open on besides the everyday app (`?scene=` in its address): the
 // takeovers, the quiet bars, an update and an empty stack. Each changes the world, this computer or
 // what main answers before the window opens.
-import type { SignInVerdict, UpdateState } from "../src/preload/bridge";
-import { CURRENT } from "../tests/renderer/fake-bridge";
+import type { PlanVerdict, SignInVerdict, UpdateState } from "../src/preload/bridge";
+import { CURRENT, FakeAccount } from "../tests/renderer/fake-bridge";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
 import { engineSkill } from "../tests/renderer/fake-skills";
 import { AREAS } from "../src/renderer/app/work/areas";
 import { FakeComputer } from "../tests/renderer/fake-grants";
+import { seedAreas } from "./world-areas";
+import { seedDealsAndCompanies } from "./world-rolodex";
 import { seedSites } from "./world-sites";
 import { WAITING } from "./world-cards";
 
 export const SCENES = {
-  app: "The everyday app: the sample world, everything allowed and connected.",
+  app: "The everyday app: the sample world, everything allowed.",
   onboarding: "A computer that hasn't finished onboarding: Let Atlas in.",
   "back-in": "macOS took Accessibility away: Let Atlas back in.",
   "signed-out": "The server refuses this computer's token: Signed out, with Check again.",
+  "plan-ended": "The Account's Plan ended: Atlas is paused, and who is signed in.",
+  "plan-none": "Signed in to an Account with no Plan: Start your Atlas.",
+  "plan-full": "The server has no room for another Atlas: Atlas is at capacity.",
+  "plan-building": "Paid, and the Atlas is still being built: Setting up.",
   offline: "Atlas can't be reached: Checking connection, then Atlas is offline.",
   "update-ready": "A newer build is downloaded: its card above the account row, with what is new.",
   "update-required": "This build is older than the server talks to: Update required.",
@@ -81,8 +87,47 @@ export function computerIn(scene: Scene): FakeComputer {
   return computer;
 }
 
+const PLAN_SCENES: Partial<Record<Scene, PlanVerdict>> = {
+  "plan-ended": "locked",
+  "plan-none": "no-plan",
+  "plan-full": "full",
+  "plan-building": "setting-up",
+};
+
+/** The Account whose Plan stops Atlas in `scene`; null in any other. */
+export function stoppedAccountIn(scene: Scene): FakeAccount | null {
+  const stopped = PLAN_SCENES[scene];
+  if (!stopped) return null;
+  const ended = Date.UTC(2026, 11, 20, 12) / 1000;
+  return new FakeAccount(
+    {
+      email: "jordan.avery@example.com",
+      signed_in_with: "google",
+      devices: [],
+      shared_key: false,
+      mac_app: null,
+    },
+    {
+      plan: stopped,
+      kind: stopped === "locked" || stopped === "setting-up" ? "paid" : null,
+      until: null,
+      since: null,
+      kept_until: stopped === "locked" ? ended + 90 * 86_400 : null,
+      ended_at: stopped === "locked" ? ended : null,
+      renews: false,
+      payment_failed: false,
+      works_until: null,
+      manage: "/plan",
+      price: "$259 a month",
+      can_pay: true,
+    },
+  );
+}
+
 /** What main's sign-in check answers in `scene`. */
 export function verdictIn(scene: Scene): SignInVerdict {
+  const stopped = PLAN_SCENES[scene];
+  if (stopped) return stopped;
   if (scene === "signed-out") return "signed-out";
   return scene === "offline" ? "unreachable" : "signed-in";
 }
@@ -120,8 +165,11 @@ export function updateIn(scene: Scene): UpdateState {
 /** The world as `scene` finds it, once seeded. */
 export function worldIn(scene: Scene, engine: FakeEngine): void {
   // A refused token looks like a socket that won't open.
-  engine.refusing = scene === "signed-out" || scene === "offline";
-  if (scene === "health") {
+  engine.refusing =
+    scene === "signed-out" || scene === "offline" || PLAN_SCENES[scene] !== undefined;
+  // HubSpot's connection and its stuck card on Needs you are lost together, or neither is.
+  if (scene !== "health") engine.executions.delete("lost-hubspot");
+  else {
     const hubspot = engine.connections.find((each) => each.provider === "hubspot");
     if (hubspot) engine.lose(hubspot.id, "HubSpot stopped accepting Atlas's sign-in.");
   }
@@ -129,9 +177,15 @@ export function worldIn(scene: Scene, engine: FakeEngine): void {
     engine.cards.clear();
     engine.executions.clear();
   }
-  // The area pages' starts need their skills listed (the sample world lists none).
-  if (scene === "acting-starter")
+  // The area pages' starts need their skills listed, as an Atlas in use has them.
+  if (scene !== "empty") {
     engine.skills.entries = AREAS.flatMap((area) => area.starters.map((s) => engineSkill(s.skill)));
+    // Someone new has no deals, no people and no job going.
+    if (scene !== "first-run") {
+      seedAreas(engine);
+      seedDealsAndCompanies(engine);
+    }
+  }
   if (scene.startsWith("failed-before")) returnedPosts(engine, scene === "failed-before");
   if (scene.startsWith("first-three")) firstThree(engine, scene === "first-three");
   if (scene === "revised-draft") revisedDraft(engine);

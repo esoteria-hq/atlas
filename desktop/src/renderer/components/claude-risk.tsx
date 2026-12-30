@@ -8,7 +8,7 @@ const CLAUDE_RISK_DETAIL =
 
 export function ClaudeRiskBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-faint font-medium text-warn">
+    <span className="inline-flex items-center rounded-[6px] border border-warn/40 bg-warn-soft px-2 py-0.5 text-faint font-medium text-warn">
       Use at your own risk
     </span>
   );

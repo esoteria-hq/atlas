@@ -3,7 +3,7 @@ import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openCard, openMainWindow, railTo, shownCard } from "./open-main-window";
+import { openCard, openMainWindow, railTo, shownCard, openWaiting } from "./open-main-window";
 
 const before = (first: HTMLElement, second: HTMLElement) =>
   expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -97,6 +97,13 @@ describe.each([
     twoQuestions(engine);
     const { user } = await openMainWindow({ engine });
     if (needsYou) await railTo(user, /^Needs you/);
+    // Home holds the first alone.
+    if (!needsYou) {
+      await openWaiting();
+      const first = await shownCard("Which day suits Dana for lunch?");
+      expect(answerTags(first)).toEqual([]);
+      return;
+    }
     const tier = await openCard(user, "Which tier should Priya's quote use?");
     expect(tagOf(tier)).toContain("$40,000");
     expect(answerTags(tier)).toEqual([]);

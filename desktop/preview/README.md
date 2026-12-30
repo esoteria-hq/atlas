@@ -54,7 +54,8 @@ and Undo puts the card back.
 ## Scenes
 
 `?scene=` opens a moment other than the everyday app (`scenes.ts`): `onboarding`, `back-in` (a
-permission lost), `signed-out`, `offline`, `update-ready`, `update-required`, `health` (a
+permission lost), `signed-out`, `plan-ended`, `plan-none`, `plan-full` and `plan-building` (the Account's Plan
+stops Atlas), `offline`, `update-ready`, `update-required`, `health` (a
 connection needs reconnecting), `empty` (nothing waits for her yes), and the capsule's window
 in place of the main window: `capsule` (a Compose press drafted an email: Send and Not now in
 the sheet, main's part played by `capsule.tsx`), `capsule-click-only` (Open in Approvals) and

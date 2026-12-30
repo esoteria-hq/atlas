@@ -1,5 +1,5 @@
-// The Calendar: the month with the chosen day beside it, a meeting open to its documents, and the
-// keyboard.
+// The Calendar's Day: the month in one line over the lane of its hours, a meeting open where it
+// stands, a free hour pressed into a new one, and the keyboard.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarMeeting } from "../../src/renderer/api/meetings";
@@ -9,7 +9,7 @@ import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
 import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
-import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses, reachBox } from "./open-main-window";
 
 /**
  * The innermost element whose whole text matches: the line's names and times are separate text
@@ -100,11 +100,11 @@ describe("the Calendar", () => {
     expect(
       screen.queryByText(whole("Globex renewal call at 2:30 pm today. The brief is ready.")),
     ).toBeNull();
-    expect(day()).toHaveTextContent("9FridayOct 2026");
-    expect(day().querySelector(".chosen-head")).not.toHaveTextContent("Today");
+    expect(day()).toHaveTextContent("Friday 9");
+    expect(day().querySelector(".lane-name")).toHaveTextContent(/^Friday 9$/);
     const rows = within(day()).getAllByRole("button", { expanded: true });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("2:30 pm30 minMLGlobex renewal call");
+    expect(rows[0]).toHaveTextContent("2:30 to 3 pm 30 minCall linkGlobex renewal call");
     expect(within(day()).getByRole("button", { name: /The brief/ })).toHaveTextContent(
       "The briefReady",
     );
@@ -112,11 +112,12 @@ describe("the Calendar", () => {
     expect(document.title).toBe("October 2026 · Calendar · Atlas");
   });
 
-  it("offers What should I push for? in the bottom Say row; the brief opens from its day", async () => {
+  it("offers What should I push for? beside Atlas; the brief opens from its day", async () => {
     const { user } = await openCalendar();
     const say = await screen.findByRole("group", { name: "Things to say" });
-    expect(within(say).getByRole("button", { name: "“What should I push for?”" })).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Ask about your calendar" })).toBeInTheDocument();
+    expect(within(say).getByRole("button", { name: "What should I push for?" })).toBeVisible();
+    expect(await reachBox("Ask about your calendar")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     expect(document.querySelector("[data-ask-cue]")).toBeNull();
     expect(document.querySelector("main")?.textContent).not.toContain("When's my next meeting?");
     await user.click(within(day()).getByRole("button", { name: /The brief/ }));
@@ -141,7 +142,7 @@ describe("the Calendar", () => {
     const { user } = await openCalendar();
     await user.click(screen.getByRole("button", { name: "Tuesday, October 6, 1 meeting" }));
 
-    expect(day()).toHaveTextContent("6TuesdayOct 20263 days ago");
+    expect(day()).toHaveTextContent("Tuesday 63 days ago");
     expect(within(day()).getByRole("button", { name: /The write-up/ })).toBeEnabled();
     expect(within(day()).getByRole("button", { name: /The transcript/ })).toBeEnabled();
     await user.click(within(day()).getByRole("button", { name: /The write-up/ }));
@@ -186,18 +187,16 @@ describe("the Calendar", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Calendar, November 2026" }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("Nothing on your calendar in November yet."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Nothing in November yet.")).toBeInTheDocument();
     expect(statuses()).toContain("November 2026.");
 
-    const [fromKeys, fromLine] = screen.getAllByRole("button", { name: "Back to today" });
-    await user.click(fromLine as HTMLElement);
+    const back = screen.getByRole("button", { name: "Back to today" });
+    await user.click(back);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Earlier month" }));
-    await user.click(fromKeys as HTMLElement);
+    await user.click(back);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" }),
     ).toBeInTheDocument();
@@ -209,10 +208,12 @@ describe("the Calendar", () => {
     const coming = await screen.findByRole("region", { name: "Coming up" });
     const rows = within(coming).getAllByRole("button");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("Mon Oct 1210 amGlobex renewal call");
+    expect(rows[0]).toHaveTextContent("Mon12Mon Oct 12Globex renewal call10 amML");
     await user.click(rows[0] as HTMLElement);
-    expect(day()).toHaveTextContent("12MondayOct 2026In 3 days");
-    expect(within(day()).getByRole("button", { expanded: true })).toHaveTextContent("10 am1 hr");
+    expect(day()).toHaveTextContent("Monday 12In 3 days");
+    expect(within(day()).getByRole("button", { expanded: true })).toHaveTextContent(
+      "10 to 11 am 1 hr",
+    );
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
   });
 
@@ -220,12 +221,12 @@ describe("the Calendar", () => {
     const { user } = await openCalendar();
     screen.getByRole("button", { name: /Friday, October 9, today/ }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(day()).toHaveTextContent("10SaturdayOct 2026Tomorrow");
+    expect(day()).toHaveTextContent("Saturday 10Nothing scheduledTomorrow");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /^Saturday, October 10/ })).toHaveFocus(),
     );
     await user.keyboard("{ArrowDown}");
-    expect(day()).toHaveTextContent("17SaturdayOct 2026In 8 days");
+    expect(day()).toHaveTextContent("Saturday 17Nothing scheduledIn 8 days");
   });
 
   it("the page keys on a day chosen by pointer move a month and show where focus went", async () => {
@@ -283,7 +284,7 @@ describe("the Calendar", () => {
       screen.getByRole("button", { name: "Thursday, October 15, no meetings, 1 all day" }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Thursday, October 15/ }));
-    expect(day()).toHaveTextContent("All daySales offsite");
+    expect(day()).toHaveTextContent("All day Sales offsite");
   });
 
   it("another month says what it holds, read apart from this month that the line speaks of", async () => {
@@ -321,18 +322,22 @@ describe("the Calendar", () => {
     const release = meetings.hold();
     await openCalendar(meetings);
     expect(screen.queryAllByRole("button", { name: /nothing scheduled/ })).toHaveLength(0);
-    expect(document.querySelectorAll(".month-days .day i").length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".day-strip [data-reading]").length).toBeGreaterThan(0);
     release();
     expect(
       await screen.findByRole("button", { name: "Friday, October 9, today, 1 meeting" }),
     ).toBeInTheDocument();
   });
 
-  it("where this Atlas reads no calendar, says so", async () => {
+  it("where this Atlas reads no calendar yet, the one thing to do is connect one", async () => {
     const meetings = new FakeMeetings([]);
     meetings.unreadable = true;
-    await openCalendar(meetings);
-    expect(await screen.findByText("This Atlas can't read a calendar yet.")).toBeInTheDocument();
+    const { user } = await openCalendar(meetings);
+    expect(
+      await screen.findByText("Connect a calendar and Atlas sees your day."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
   });
 
   it("with no calendar connected, dims the month under one line and one Connect key", async () => {
@@ -346,29 +351,29 @@ describe("the Calendar", () => {
     expect(screen.queryByText("Atlas can't see your day yet")).not.toBeInTheDocument();
     expect(screen.queryByText("Nothing scheduled")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New meeting" })).not.toBeInTheDocument();
-    const month = document.querySelector(".cal-grid .month");
-    expect(month?.closest("[inert]")).not.toBeNull();
+    const month = document.querySelector(".day-strip");
+    if (!month) throw new Error("no month drawn");
+    expect(month.closest("[inert]")).not.toBeNull();
     expect(screen.queryByText(/^0$/)).toBeNull();
     expect(screen.queryByText("today")).toBeNull();
-    expect(month?.closest(".no-calendar")).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Connect" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
   });
 
   it("prints only stats above zero, and none when all are zero", async () => {
     const ahead: CalendarMeeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     await openCalendar(new FakeMeetings([ahead]));
     await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" });
-    await screen.findByRole("textbox", { name: "Ask about your calendar" });
+    await reachBox("Ask about your calendar");
     expect(screen.queryByRole("list", { name: "At a glance" })).toBeNull();
     expect(document.querySelector("main")?.textContent).not.toContain("0 today");
   });
 
-  it("with nothing left today, offers the next brief's prompt in the bottom Say row with no redundant top line", async () => {
+  it("with nothing left today, offers the next brief's prompt beside Atlas with no redundant top line", async () => {
     const ahead: CalendarMeeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     await openCalendar(new FakeMeetings([STANDUP, ahead]));
     const say = await screen.findByRole("group", { name: "Things to say" });
-    expect(within(say).getByRole("button", { name: "“What should I push for?”" })).toBeVisible();
+    expect(within(say).getByRole("button", { name: "What should I push for?" })).toBeVisible();
     expect(screen.queryByText("Nothing else on today.")).toBeNull();
     expect(document.querySelector("[data-ask-cue]")).toBeNull();
     expect(document.querySelectorAll('main [data-variant="primary"]')).toHaveLength(0);
@@ -376,20 +381,20 @@ describe("the Calendar", () => {
 
   it("with nothing ahead in the month, shows no stats and no redundant top orb line", async () => {
     await openCalendar(new FakeMeetings([KEEL]));
-    await screen.findByRole("textbox", { name: "Ask about your calendar" });
+    await reachBox("Ask about your calendar");
     expect(screen.queryByText("Nothing else on today.")).toBeNull();
     expect(screen.queryByRole("list", { name: "At a glance" })).toBeNull();
   });
 
-  it("with a calendar connected and nothing on the day, says Nothing scheduled and puts the prompt in the bottom Say row", async () => {
+  it("with a calendar connected and nothing on the day, says Nothing scheduled and puts the prompt beside Atlas", async () => {
     await openCalendar(new FakeMeetings([]));
     const empty = await within(day()).findByText("Nothing scheduled");
     expect(empty.tagName).toBe("P");
-    expect(empty).toHaveClass("text-row", "text-ink-3");
-    expect(day().querySelector(".meetings")).toBeNull();
+    expect(empty).toHaveClass("text-meta", "text-ink-3");
+    expect(day().querySelector("[data-meeting-leaf]")).toBeNull();
     expect(screen.queryByText("Atlas can't see your day yet")).not.toBeInTheDocument();
     const say = await screen.findByRole("group", { name: "Things to say" });
-    expect(within(say).getByRole("button", { name: "“When's my next meeting?”" })).toBeVisible();
+    expect(within(say).getByRole("button", { name: "When's my next meeting?" })).toBeVisible();
     expect(document.querySelector("[data-ask-cue]")).toBeNull();
   });
 
@@ -479,7 +484,7 @@ describe("the Calendar", () => {
     expect(guests).toHaveTextContent("Globex, VP Sales");
     const figure = within(guests).getByText("$40,000");
     expect(figure).toHaveClass("text-ink");
-    expect(guests).toHaveTextContent("Grow");
+    expect(guests).toHaveTextContent("to earn");
     expect(guests).toHaveTextContent("Dana Kim");
     expect(guests).toHaveTextContent("Left out");
 

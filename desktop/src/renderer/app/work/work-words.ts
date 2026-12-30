@@ -1,6 +1,8 @@
 // Every string an area page prints, word for word, each once.
+import { waitingWords } from "../needs/NeedsLine";
 import { andList } from "../rolodex";
 import type { Area, AreaId } from "./areas";
+import { bookWord } from "../../lib/words";
 
 const things = (n: number) => (n === 1 ? "1 thing" : `${n} things`);
 
@@ -22,20 +24,20 @@ export function accountSentences({
       : ready > 0
         ? `Atlas has ${things(ready)} here ready for your yes.`
         : null;
-  const second =
-    actsThisWeek > 0
-      ? first
-        ? `It did ${things(actsThisWeek)} this week.`
-        : `Atlas did ${things(actsThisWeek)} here this week.`
-      : null;
+  const second = actsThisWeek > 0 ? `${actsThisWeek} done this week` : null;
   const said = [first, second].filter((line): line is string => line !== null);
   return said.length ? said : [NOTHING_HERE];
 }
 
+/** An area's page with nothing on it at all: what it says, and the one thing to ask there. */
+export const emptyArea = (area: Pick<Area, "label">) => `Nothing in ${area.label} yet`;
+export const ASK_WHAT = "Ask what Atlas can do here";
+export const askWhat = (area: Pick<Area, "label">) =>
+  `What can you do for my ${area.label.toLowerCase()} work, and what do you need from me to start?`;
+
 export const NOTHING_HERE = "Atlas has nothing to show here yet.";
 
 export const SECTION = {
-  needs: "Needs you",
   noticed: "Atlas noticed",
   chats: "Chats",
   start: "Start something",
@@ -53,10 +55,7 @@ export const ANYTHING = "Anything";
 export const START_KEY_NAME = "What to start";
 export const starterPlaceholder = (say: string) => `${say.trimEnd()} …`;
 
-export const TABS_NAME = "Which starts to show";
-export const MORE_KINDS = "More kinds";
 export const GALLERY_NAME = "What Atlas does here";
-export const ALL_KINDS = "All";
 export const PIN = "Pin";
 export const UNPIN = "Unpin";
 export const PINNED = "Pinned";
@@ -65,11 +64,12 @@ export const waitOnYou = (names: readonly string[]) =>
   `${andList(names)} ${names.length === 1 ? "waits" : "wait"} on you`;
 export const forMeeting = (title: string) => `For ${title}`;
 export const CONNECT = "Connect";
+export const connectApp = (name: string) => `Connect ${name}`;
 export const allOf = (n: number) => `All ${n}`;
 export const SHOW_FEWER = "Show fewer";
 export const appsFor = (area: Pick<Area, "label">) => `Apps for ${area.label}`;
 
-export const ALL_DONE = "All";
+export const ALL = "All";
 
 export const NOT_NOW = "Not now";
 export const ADD_ROUTINE = "Add routine";
@@ -86,16 +86,13 @@ export const WORK = {
   about: "Sales, marketing, finance, and operations in one place.",
   box: "Ask about a deal, a campaign, cash or what's still open",
   boxName: "Ask Atlas about your work",
+  asks: "Ask about your work",
   areas: "Areas",
-  studio: "Studio",
   makeAbout: "Decks, documents, sheets, pictures, and tools across all areas.",
   open: "Open",
   onIt: "Atlas is on it",
   failed: "its work",
 } as const;
-
-export const makePieces = (n: number) =>
-  n === 1 ? "1 piece made across Work" : `${n} pieces made across Work`;
 
 /** Concise one-line subtitle for each area, shared by WorkOverview and WorkPage. */
 export const AREA_SUBTITLE: Readonly<Partial<Record<AreaId, string>>> = {
@@ -116,23 +113,22 @@ export const AREA_GUIDE: Readonly<Partial<Record<AreaId, string>>> = {
     "Open items, vendor checks, scheduled routines, and chats filed under Operations collect here.",
 };
 
-const need = (n: number) => (n === 1 ? "1 needs you" : `${n} need you`);
-
-/** Under an area's name on its card: what needs the user there and what Atlas did this week;
- * null when both are none, so the card never says there is nothing. */
-export function areaStatus(needs: number, did: number): string | null {
-  const said = [needs > 0 ? need(needs) : null, did > 0 ? `${did} done this week` : null];
+/** What waits on the user, in Needs you's own words, and what Atlas did this week; null when both
+ * are none, so neither says there is nothing. */
+export function areaStatus(
+  waits: { stops: number; all: number; news?: number },
+  did: number,
+): string | null {
+  const said = [waitingWords(waits), did > 0 ? `${did} done this week` : null];
   return said.filter(Boolean).join(" · ") || null;
 }
 
-/** Under the Work page's title: the same, across the areas. */
-export function workStatus(needs: number, did: number): string | null {
-  const said = [
-    needs > 0 ? `${things(needs)} ${needs === 1 ? "needs" : "need"} you` : null,
-    did > 0 ? `Atlas did ${things(did)} across Work this week` : null,
-  ];
-  return said.filter(Boolean).join(" · ") || null;
-}
+/** What a figure of money means, after it: made or kept this month, else what still could be. */
+export const moneyMeans = (book: "grow" | "save", realized: boolean): string =>
+  `${bookWord(book, realized)}${realized ? " this month" : ""}`;
+
+/** The key that lets a start go from the box. */
+export const letGoOf = (title: string) => `Not “${title}”`;
 
 /** An area card's key to its page. */
 export const openArea = (area: Pick<Area, "label">) => `Open ${area.label}`;

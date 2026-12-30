@@ -47,6 +47,7 @@ export function RepMessageView({
   onResend?: (() => void) | undefined;
   onDelete?: (() => void) | undefined;
 }) {
+  const [arrives] = useState(message.messageId === null);
   const paneShowing = usePaneShowing(useSessionId());
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
   const place = usePlace();
@@ -88,7 +89,10 @@ export function RepMessageView({
       data-role="rep"
       data-message={message.id}
       {...place}
-      className="group/you flex max-w-[90%] flex-col items-end self-end"
+      className={cn(
+        "group/you flex max-w-[min(90%,560px)] flex-col items-end self-end",
+        arrives && "lands",
+      )}
     >
       <div className="flex min-w-0 flex-col items-end gap-1.5">
         {message.card && <SentCard card={message.card} />}

@@ -2,7 +2,7 @@
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openCard, openMainWindow, railTo, shownCard, actOf } from "./open-main-window";
+import { openCard, openMainWindow, railTo, shownCard, actOf, statuses } from "./open-main-window";
 import { setPressUndoMs } from "../../src/renderer/store/voice";
 import { PRICING_DRAFT, reviewingCard } from "./fake-execution-reviews";
 import { atlasWork, publishedFile, routineRun } from "./fake-atlas-work";
@@ -119,7 +119,7 @@ it("collects every answer and addresses the selected execution and question vers
   };
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
-  expect(await screen.findByText(/^Atlas is stopped on 2 things\./)).toBeInTheDocument();
+  expect(await screen.findByText(/^2 blocked/)).toBeInTheDocument();
   const run = within(await openCard(user, "Which region for fifth-monday?"));
   expect(run.getByText("fifth-monday routine")).toBeVisible();
   await user.click(run.getByRole("button", { name: "India" }));
@@ -224,7 +224,7 @@ it("submits the offered access-repair Stop value without turning it into a conti
   expect(engine.calls).not.toContain("task.continue");
 });
 
-it("holds a sent answer five seconds with Undo, then says what the user said", async () => {
+it("holds a sent answer five seconds with Undo, then settles to what was answered", async () => {
   const engine = new FakeEngine();
   const replies = readinessQuestion(engine);
   const { user } = await openMainWindow({ engine });
@@ -232,15 +232,13 @@ it("holds a sent answer five seconds with Undo, then says what the user said", a
   await region("Reconnect Maya’s account");
   setPressUndoMs(5_000);
   await user.click(await screen.findByRole("button", { name: "Stop this execution" }));
-  expect(
-    await screen.findByText(/Telling Atlas “Stop this execution” in \d s/),
-  ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(statuses()).toContain("Telling Atlas “Stop this execution”.Undo"));
+  await user.click(screen.getByRole("button", { name: /^Undo: / }));
   expect(replies).toEqual([]);
   setPressUndoMs(0);
   await user.click(await screen.findByRole("button", { name: "Stop this execution" }));
   await waitFor(() => expect(replies).toHaveLength(1));
-  expect(await screen.findByText(/You said “Stop this execution”/)).toBeInTheDocument();
+  await waitFor(() => expect(statuses()).toContain("Stop this execution"));
 });
 
 it("a result's file opens on What Atlas did, the file beside everything Atlas did", async () => {
@@ -320,9 +318,11 @@ it("labels each result by its own category, on the card and on its line", async 
     });
   await openMainWindow({ engine });
   const shown = await region("Pilot proposal");
-  expect(screen.getByRole("button", { name: actOf("Pilot proposal") })).toHaveTextContent("Grow");
+  expect(screen.getByRole("button", { name: actOf("Pilot proposal") })).toHaveTextContent(
+    "to earn",
+  );
   expect(shown.queryByText("Why")).toBeNull();
-  expect(screen.getByRole("button", { name: actOf("Invoice fee") })).toHaveTextContent("Save");
+  expect(screen.getByRole("button", { name: actOf("Invoice fee") })).toHaveTextContent("to save");
   const pilot = engine.executions.get("pilot");
   if (!pilot) throw new Error("Expected the pilot card");
   engine.executions.set("pilot", {
@@ -455,8 +455,8 @@ it("Home shows a routine's blocker as holding Atlas's work up and its finished r
   );
   await openMainWindow({ engine });
   const needs = within(await screen.findByRole("region", { name: "Needs you" }));
-  expect(await needs.findByRole("region", { name: "CRM sign-in needed" })).toBeVisible();
-  expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
+  expect(await needs.findByRole("button", { name: /^CRM sign-in needed/ })).toBeVisible();
+  expect(screen.getByText(/^1 blocked$/)).toBeInTheDocument();
   const output = within(screen.getByRole("region", { name: "Updates" }));
   expect(output.getByRole("button", { name: actOf("Monday pipeline") })).toBeVisible();
   expect(await shownCard("Monday pipeline")).toBeVisible();

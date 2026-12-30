@@ -25,12 +25,15 @@ export const ZERO_COST: RpcMethods["cost.read"]["result"] = {
 export class FakeMoneyReads {
   /** The month at a glance before any supported financial outcome. */
   financial = structuredClone(NO_FINANCIAL);
+  /** One area's own share of it; an area with none has no money of its own. */
+  byArea: Partial<Record<string, typeof this.financial>> = {};
   tally: WorthTallyResult = { month: "2026-10", figures: [], answers: 0 };
   /** What `finance.picture` answers to each ask; null leaves it unanswered, the apps still read. */
   picture: FinancePicture | null = null;
 
   readonly handlers: { [M in MoneyMethod]: Handler<M> } = {
-    "financial.summary": (_params, { answer }) => answer(structuredClone(this.financial)),
+    "financial.summary": ({ area }, { answer }) =>
+      answer(structuredClone(area ? (this.byArea[area] ?? NO_FINANCIAL) : this.financial)),
     "worth.tally": (_params, { answer }) => answer(structuredClone(this.tally)),
     "finance.picture": (_params, { answer }) => {
       if (this.picture) answer(structuredClone(this.picture));

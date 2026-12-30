@@ -142,7 +142,7 @@ function WorkQuestionCard({
       refresh={refresh}
       notNow={{
         press: (id) => attention.questionNotNow(id ?? null, task.id),
-        dismiss: (id) => attention.questionDismiss(id ?? null, task.id),
+        dismiss: (id) => attention.questionStop(id ?? null, task.id),
         ...(work.own_work && { stopBringing: attention.stopBringing }),
         busy: attention.busy,
       }}

@@ -18,6 +18,10 @@ export const SHELF = {
   vendors: "Vendors",
 } as const;
 
+/** The page that has all of a stretch's things. */
+export const ALL_IN = { today: "Calendar", routines: "All routines" } as const;
+
+export const ALL = "All";
 export const allOf = (n: number) => `All ${n}`;
 export const FEWER = "Fewer";
 
@@ -36,12 +40,7 @@ export const campaignCaption = (sent: number, replied: number) =>
 export const rowsWords = (n: number, more = false) => `${n}${more ? "+" : ""} rows`;
 
 export const NEW = "New";
-
-/** The figure tile (4.2, 8.1). */
-export const FIGURE = {
-  inPlay: "in play",
-  realized: "realized this month",
-} as const;
+export const DOWNLOAD = "Download";
 
 /** Finance's money picture: its four figures, when they were read and from where, the user's
  * refresh, and an app that didn't answer. */
@@ -88,24 +87,32 @@ export const LIST_VIEW = {
   },
 } as const;
 
-/** A person tile's foot, in the Rolodex's words: its `You owe` tab, and who wrote last. */
+/** Asking Atlas about someone from their card, in People's words. */
 export const PERSON = {
-  waiting: "Waiting on you",
-  owe: (n: number) => `You owe ${n === 1 ? "1 thing" : `${n} things`}`,
+  ask: (what: string, name: string, path: string) => `${what} (${name}, People page ${path})`,
+  asked:
+    "Atlas is on it. A message it drafts waits in Needs you unless one of your rules lets it go.",
 } as const;
 
-/** Sales' Deals table: its columns, a deal gone quiet, its close date and its last touch. A stage
- * is the Rolodex's own word (`stageWord`). */
+/** Sales' deals by stage: a deal gone quiet, its close date and its last touch, and what asking
+ * Atlas to move one says. A stage is the Rolodex's own word (`stageWord`). */
 export const DEALS = {
-  deal: "Deal",
-  stage: "Stage",
-  value: "Value",
   lastTouch: "Last touch",
   quiet: "Gone quiet",
+  quietFor: (days: number) => `Quiet ${days} days`,
   closes: (day: string) => `Closes ${day}`,
   closed: (day: string) => `Was due to close ${day}`,
   daysAgo: (days: number) => `${days} days ago`,
   never: "Never",
+  moveTo: "Move to",
+  move: (company: string) => `Move ${company}`,
+  asking: "Moving",
+  moved: (company: string, stage: string) => `${company} goes to ${stage}`,
+  undo: (company: string) => `Move ${company}`,
+  ask: (deal: string, company: string, stage: string) =>
+    `Move the ${company} deal “${deal}” to the ${stage} stage, in my CRM if it is there and on its page.`,
+  asked: (company: string, stage: string) =>
+    `Atlas is moving ${company} to ${stage}. A change that needs your yes waits in Needs you.`,
 } as const;
 
 /** Operations' `Still open` table: its columns, whose move each item waits on, how long it has

@@ -35,7 +35,7 @@ it("a morning brief Atlas couldn't start sits open on Approvals and tries again"
   );
 });
 
-it("a stuck card whose work failed, or that has no run of its own, is stopped by Stop", async () => {
+it("a stuck card whose work failed, or that has no run of its own, is stopped by Stop this task once its note has gone", async () => {
   const engine = new FakeEngine();
   atlasWork(
     engine,
@@ -55,13 +55,19 @@ it("a stuck card whose work failed, or that has no run of its own, is stopped by
   );
   expect(card.queryByRole("button", { name: "Dismiss" })).toBeNull();
   await user.click(card.getByRole("button", { name: "More" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
-  await waitFor(() =>
+  const stop = await screen.findByRole("menuitem", { name: "Stop this task" });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await user.click(stop);
+    expect(engine.requests.some((r) => r.method === "execution.attention")).toBe(false);
+    await undoRunsOut();
     expect(engine.requests.find((r) => r.method === "execution.attention")?.params).toEqual({
       task_id: "inbox-job",
       action: "dismiss",
-    }),
-  );
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("clicking a notice opens its one card on Approvals, brought into view and focused", async () => {
@@ -175,8 +181,8 @@ it("a “did it go through?” card carries its work's Save tag, and its letter 
   await railTo(user, /^Needs you/);
   const card = within(await screen.findByRole("region", { name: "Did this go through?" }));
   expect(card.getByText("$18,000")).toBeVisible();
-  expect(card.getByText("Save")).toBeVisible();
-  expect(card.queryByRole("button", { name: /^Save: / })).toBeNull();
+  expect(card.getByText("to save")).toBeVisible();
+  expect(card.queryByRole("button", { name: / to (earn|save)$/ })).toBeNull();
   expect(card.queryByText("keeps Contoso")).toBeNull();
 
   await user.click(card.getByRole("button", { name: "Answer" }));

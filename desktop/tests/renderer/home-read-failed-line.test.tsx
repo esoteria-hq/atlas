@@ -46,9 +46,7 @@ it("a failed day read says so in the pages' shape, and Try again draws the day's
   const retry = within(dayLine()).getByRole("button", { name: "Try again" });
   failing = false;
   await user.click(retry);
-  await eventually(() =>
-    expect(dayLine()).toHaveTextContent("Atlas is waiting on your yes for 3 things."),
-  );
+  await eventually(() => expect(dayLine()).toHaveTextContent("3 to approve"));
 });
 
 it("greys Try again while the read it started is in flight", async () => {

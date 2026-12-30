@@ -1,7 +1,8 @@
 // Needs you's mutually exclusive lifecycle tabs, queue stepper, safe batch send, and urgent alerts.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
+import { draftWords } from "../../src/renderer/app/needs/NeedsToolbar";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -46,12 +47,11 @@ it("steps through queued items with the header stepper and hides the tab bar whe
   expect(screen.queryByRole("tab", { name: /^Approvals/ })).toBeNull();
   expect(screen.queryByRole("tab", { name: /^Questions/ })).toBeNull();
 
-  const stepper = screen.getByRole("group", { name: "Queue navigation" });
-  expect(stepper).toHaveTextContent("1 / 3");
-
-  await user.click(within(stepper).getByRole("button", { name: "Next item" }));
+  // The arrows go through the queue; the head holds only what waits.
+  expect(screen.getByText(/^1 blocked · 2 to approve$/)).toBeInTheDocument();
+  act(() => (document.activeElement as HTMLElement | null)?.blur());
+  await user.keyboard("{ArrowRight}");
   await screen.findByRole("region", { name: INVITE.summary });
-  expect(stepper).toHaveTextContent("2 / 3");
 });
 
 it("shows only All, Set aside, and Done tabs once items exist outside the waiting queue", async () => {
@@ -78,7 +78,7 @@ it("shows only All, Set aside, and Done tabs once items exist outside the waitin
   expect(within(tabs).queryByRole("tab", { name: /^Questions/ })).toBeNull();
 
   await user.click(within(tabs).getByRole("tab", { name: /^Set aside/ }));
-  const aside = await screen.findByRole("region", { name: "Set aside" });
+  const aside = await screen.findByRole("region", { name: /^Set aside/ });
   expect(aside).toHaveTextContent(INVITE.summary);
   expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
 
@@ -97,18 +97,29 @@ it("batch-sends only safe everyday drafts and never click-only cards even withou
   await railTo(user, /^Needs you/);
 
   expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
-  const sendAll = await screen.findByRole("button", { name: /^Send 2 drafts to / });
-  await user.click(sendAll);
+  await user.click(await screen.findByRole("button", { name: "Send 2 emails" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send 2" }));
 
-  await waitFor(() => {
-    const batch = engine.requests.find((request) => request.method === "approval.decide_all");
-    expect(batch).toBeDefined();
-    const params = batch?.params as { cards: { approval_id: string }[]; decision: string };
-    expect(params.decision).toBe("approve");
-    expect(params.cards.map((card) => card.approval_id).sort()).toEqual(
-      [EMAIL.id, SECOND_EMAIL.id].sort(),
-    );
-  });
+  // Each is decided on its own, as its own Send decides it: together they are no group.
+  await waitFor(() => expect(engine.decisions).toHaveLength(2));
+  expect(engine.decisions.map((one) => one.approval_id).sort()).toEqual(
+    [EMAIL.id, SECOND_EMAIL.id].sort(),
+  );
+  expect(engine.decisions.every((one) => one.decision === "approve" && one.by === "pressed")).toBe(
+    true,
+  );
+  expect(engine.requests.some((one) => one.method === "approval.decide_all")).toBe(false);
+});
+
+it("says what one press would send, by what each is", () => {
+  const part = (kind: ApprovalCard["kind"]) => ({ kind });
+  expect(draftWords([part("email.send"), part("email.send"), part("slack.send")])).toBe(
+    "2 emails and 1 Slack message",
+  );
+  expect(draftWords([part("email.send"), part("slack.send"), part("slack.send")])).toBe(
+    "1 email and 2 Slack messages",
+  );
+  expect(draftWords([part("slack.send"), part("slack.send")])).toBe("2 Slack messages");
 });
 
 it("surfaces urgent completed findings in Needs you under Now", async () => {

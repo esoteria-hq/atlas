@@ -16,7 +16,10 @@ import { cn } from "../lib/utils";
 import { useSomethingLit } from "../store/lit-card";
 import { useKeysWait } from "../store/reach";
 import type { SaidAs } from "../store/say";
+import { AtlasOutPart } from "./atlas-out";
 import { Icon, type IconName } from "./icon";
+import { Lamp } from "./lamp";
+import { Plate } from "./plate";
 import { ComposeKeycaps, SayingBars, useSaid } from "./say";
 import { Button } from "./ui/button";
 import {
@@ -54,7 +57,6 @@ export function Page({
   about,
   right,
   line,
-  docked = false,
   measure = "wide",
   className,
   children,
@@ -71,10 +73,9 @@ export function Page({
   right?: ReactNode | undefined;
   /** The Atlas line, or the page's ask box standing in its place. */
   line?: ReactNode | undefined;
-  /** The page ends in a foot box pinned to the bottom of the window. */
-  docked?: boolean | undefined;
-  /** `read`: one centred 760 px reading column. `wide`: the 1024 px workspace frame. */
-  measure?: "read" | "wide" | undefined;
+  /** `read`: one centred 760 px reading column. `wide`: the 1024 px workspace frame. `walk`: the
+   * window's height, its things going sideways (`Walk`), the page itself still. */
+  measure?: "read" | "wide" | "walk" | undefined;
   className?: string | undefined;
   children?: ReactNode | undefined;
 }) {
@@ -82,9 +83,11 @@ export function Page({
     <div
       data-page-column={measure}
       className={cn(
-        "flex flex-col gap-8 pt-4 max-[760px]:gap-6 max-[760px]:pt-3",
-        measure === "read" ? READ_COLUMN : "mx-auto w-full max-w-[1120px] px-12 max-[760px]:px-4",
-        docked ? "min-h-full" : "pb-24",
+        "page-in flex flex-col pt-4 max-[760px]:pt-3",
+        measure === "walk" ? "walk-page gap-6" : "gap-8 max-[760px]:gap-6",
+        measure === "read" && READ_COLUMN,
+        measure === "wide" && "mx-auto w-full max-w-[1120px] px-12 max-[760px]:px-4",
+        measure === "walk" ? "pb-7" : "pb-24",
         className,
       )}
     >
@@ -322,14 +325,16 @@ export function SectionLabel({
   return (
     <Tag
       data-section-label=""
-      className={cn("m-0 flex items-baseline gap-2 text-faint font-medium text-ink-3", className)}
+      className={cn("m-0 flex items-baseline gap-2 text-meta font-medium text-ink", className)}
     >
       <span id={id} className={tone === "stopped" && !after ? "font-medium text-ink" : undefined}>
         {children}
         {said && <span className="sr-only"> {said}</span>}
       </span>
       {after && (
-        <span className={tone === "stopped" ? "font-medium text-ink" : "font-normal"}>{after}</span>
+        <span className={tone === "stopped" ? "font-medium" : "font-normal text-ink-3"}>
+          {after}
+        </span>
       )}
       {count !== undefined && " "}
       {count !== undefined && (
@@ -337,7 +342,7 @@ export function SectionLabel({
           <span aria-hidden="true" className="font-normal text-ink-3">
             ·
           </span>
-          <span>{count}</span>
+          <span className="font-normal text-ink-3">{count}</span>
         </span>
       )}
     </Tag>
@@ -417,6 +422,7 @@ export function Tabs<K extends string>({
   fold = true,
   snug = false,
   panel,
+  row: together,
 }: {
   tabs: readonly TabSpec<K>[];
   current: K;
@@ -432,9 +438,13 @@ export function Tabs<K extends string>({
   /** Segments 8 px each side of their word with no gap between them, so more fit one line (an
    * area's kinds in its 300 px right column). */
   snug?: boolean | undefined;
+  /** Two groups drawn as one row share its key: the row's name. */
+  row?: string | undefined;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
+  const own = useId();
+  const lamp = together ?? own;
   const fits = useFit(tray, row, fold ? [] : tabs.map((tab) => `${tab.label} ${tab.count ?? ""}`));
   const most = fold ? (tabs.length > SEGMENTS ? SEGMENTS - 1 : tabs.length) : fits;
   const shown = tabs.slice(0, most);
@@ -458,7 +468,7 @@ export function Tabs<K extends string>({
   return (
     <div
       ref={tray}
-      className="flex max-w-full flex-wrap gap-0.5 self-start rounded-[18px] bg-paper-3 p-[3px]"
+      className="flex min-h-9 max-w-full flex-wrap items-center gap-0.5 self-start rounded-[10px] bg-paper-2"
     >
       <div
         ref={row}
@@ -479,17 +489,28 @@ export function Tabs<K extends string>({
               data-ui-anchor={tab.anchor}
               tabIndex={on || ((inRest || nonePicked) && i === 0) ? 0 : -1}
               onClick={() => onPick(tab.key)}
-              className={cn(SEGMENT, snug && "px-2", segmentLook(on, !!tab.flag))}
+              className={cn(SEGMENT, snug && "px-2", segmentLook(on))}
             >
-              {tab.icon && <Icon name={tab.icon} size="s" />}
-              {tab.label}
-              {tab.flag && <span className="sr-only">, {tab.flag}</span>}
+              {on && <Lamp group={lamp} className="tab-key rounded-[10px]" />}
+              {tab.icon && <Icon name={tab.icon} size="s" className="relative" />}
+              <span className="relative">{tab.label}</span>
               {tab.count !== undefined && (
                 <>
                   {" "}
-                  <span className={cn("text-[11px]", on ? "text-ink-2" : "text-ink-3")}>
+                  <span
+                    className={cn(
+                      "relative top-px text-[11px]",
+                      on ? "text-paper-2/70" : "text-ink-3",
+                    )}
+                  >
                     {tab.count}
                   </span>
+                </>
+              )}
+              {tab.flag && (
+                <>
+                  <span className="sr-only">, {tab.flag}</span>
+                  <FlagDot />
                 </>
               )}
             </button>
@@ -503,19 +524,30 @@ export function Tabs<K extends string>({
               type="button"
               data-raw="segment"
               aria-label={inRest ? `${moreLabel}: ${inRest.label}` : moreLabel}
-              className={cn(
-                SEGMENT,
-                segmentLook(
-                  !!inRest,
-                  rest.some((tab) => tab.flag),
-                ),
-              )}
+              className={cn(SEGMENT, segmentLook(!!inRest))}
             >
-              <span>{inRest ? inRest.label : "More"}</span>
-              {inRest?.count !== undefined && (
-                <span className="text-[11px] text-ink-2">{inRest.count}</span>
-              )}
-              <Icon name="down" size="xs" className="-mr-1" />
+              {inRest && <Lamp group={lamp} className="tab-key rounded-[10px]" />}
+              {/* As wide as the widest it may say, so choosing one never moves the tabs beside it. */}
+              <span className="relative grid justify-items-center">
+                <span className="col-start-1 row-start-1 flex items-center gap-1.5">
+                  {inRest ? inRest.label : "More"}
+                  {inRest?.count !== undefined && (
+                    <span className="relative top-px text-[11px] text-paper-2/70">
+                      {inRest.count}
+                    </span>
+                  )}
+                  <Icon name="down" size="xs" className="-mr-1" />
+                </span>
+                {rest.map((tab) => (
+                  <span
+                    key={tab.key}
+                    aria-hidden="true"
+                    data-word={tab.label}
+                    data-count={tab.count}
+                    className="invisible col-start-1 row-start-1 flex h-0 items-center gap-1.5 overflow-hidden pr-4 before:content-[attr(data-word)] data-count:after:text-[11px] data-count:after:content-[attr(data-count)]"
+                  />
+                ))}
+              </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -593,23 +625,33 @@ function useFit(
 }
 
 const SEGMENT =
-  "inline-flex h-[30px] items-center gap-[7px] rounded-full px-3.5 text-meta font-medium whitespace-nowrap transition-colors duration-150 max-[760px]:flex-[1_0_auto] max-[760px]:justify-center";
+  "relative inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-meta font-medium whitespace-nowrap data-[state=open]:bg-paper-3 data-[state=open]:text-ink max-[760px]:flex-[1_0_auto] max-[760px]:justify-center";
 
-const segmentLook = (on: boolean, flagged: boolean) =>
+const segmentLook = (on: boolean) =>
   on
-    ? "bg-segment text-ink shadow-(--shadow-sheet)"
-    : flagged
-      ? "text-ink"
-      : "text-ink-3 hover:text-ink";
+    ? "text-paper-2 transition-colors delay-75 duration-100"
+    : "text-ink-3 hover:bg-paper-3 hover:text-ink";
+/** Something behind this tab is the user's to do. */
+const FlagDot = () => (
+  <i
+    aria-hidden="true"
+    data-light="amber"
+    className="relative size-[5px] rounded-full bg-(--light-dot)"
+  />
+);
 
 /** An empty state: one line of what will appear here and, only if the user can cause it, one key
- * under it. `inline` keeps it in the flow of a panel. */
+ * under it. On a page it stands at one height on the sheet, whatever is over it; `inline` keeps it
+ * in the flow of a panel. */
 export function Empty({
   title,
+  icon,
   inline = false,
   children,
 }: {
   title: ReactNode;
+  /** What would be here, engraved over the line. */
+  icon?: IconName | undefined;
   inline?: boolean;
   /** The one key, when the user can cause what will appear here. */
   children?: ReactNode;
@@ -617,8 +659,14 @@ export function Empty({
   return (
     <div
       data-empty=""
-      className={cn("flex flex-col items-center gap-3 text-center", inline ? "py-6" : "mt-[18vh]")}
+      className={cn(
+        "flex flex-col items-center gap-3 text-center",
+        inline
+          ? "py-6"
+          : "pointer-events-none absolute inset-x-0 top-[max(46%,260px)] mx-auto w-max max-w-[min(440px,calc(100%-48px))] -translate-y-1/2 *:pointer-events-auto",
+      )}
     >
+      {icon && <Plate icon={icon} size="l" className="mb-1" />}
       <h2 className="m-0 text-body font-normal text-ink-2">{title}</h2>
       {children}
     </div>
@@ -642,6 +690,8 @@ export function ReadFailed({
 }) {
   useSaid([{ words: "Try again", run: onRetry, effect: "goes", doing: "Trying again" }]);
   const unreachable = useKeysWait();
+  // Out of reach isn't this read's failure: it is said once, for the page (atlas-out.tsx).
+  if (unreachable) return refresh ? null : <AtlasOutPart />;
   return (
     <p role="alert" data-read-failed="" className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-body font-medium text-ink">
@@ -649,7 +699,7 @@ export function ReadFailed({
           ? `Atlas couldn't refresh ${what}.`
           : `Atlas couldn't read ${what}. Nothing was changed.`}
       </span>
-      <Button variant="ghost" size="sm" disabled={busy || unreachable} onClick={onRetry}>
+      <Button variant="ghost" size="sm" disabled={busy} onClick={onRetry}>
         Try again
       </Button>
     </p>

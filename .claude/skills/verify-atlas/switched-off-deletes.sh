@@ -7,7 +7,7 @@
 #   infra/verify-linux/verify down
 #
 # It seeds `chats` (40) finished chats, deletes the newest `deletes` (2; 0 for none) from the rail
-# one after the other (right-click, Delete, Delete chat), then runs Settings › Privacy › Forget
+# one after the other (right-click, Delete, Delete chat), then runs Settings › Privacy and vault › Forget
 # everything. For each it prints the seconds from the press to what the user sees end it (a
 # chat's row gone and its `Chat deleted.` toast; Forget everything's dialog done, with the toast
 # it left), and the engine's own seconds for the call with the cloud computer contacts made
@@ -59,7 +59,7 @@ done
 
 $V click button "account and settings" --in navigation:Atlas
 $V click menuitem Settings --exact
-$V click button Privacy --exact --in navigation:Settings
+$V click button "Privacy and vault" --exact --in navigation:Settings
 $V click button "Forget everything" --exact
 $V screenshot "switched-off/$round-forget-asked" >/dev/null
 pressed=$(now)

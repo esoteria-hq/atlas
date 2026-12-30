@@ -73,7 +73,7 @@ it("Routines' What routines can read says it may be out of date once its reads k
     });
   const { user } = await openLiveWindow({ engine });
   await railTo(user, "Routines");
-  const reads = await screen.findByRole("region", { name: "What routines can read" });
+  const reads = await screen.findByRole("region", { name: "Connected apps" });
   await within(reads).findByText("Gmail");
   const back = failing(engine, "source.list");
   await pass(30_000);
@@ -98,7 +98,7 @@ it("Needs you says it may be out of date once the set-aside cards' reads keep fa
   });
   const { user } = await openLiveWindow({ engine });
   await railTo(user, /^Needs you/);
-  const aside = await screen.findByRole("region", { name: "Set aside" });
+  const aside = await screen.findByRole("region", { name: /^Set aside/ });
   await eventually(() => expect(aside).toHaveTextContent("Send the pricing note"));
   const good = engine.handlers["approval.list"];
   engine.handlers["approval.list"] = (params, exchange) =>

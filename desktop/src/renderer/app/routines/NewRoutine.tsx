@@ -17,12 +17,14 @@ import { useRepZone } from "../../api/settings";
 import { AskFrame } from "../../components/ask-frame";
 import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
-import { Mark } from "../../components/mark";
 import { useOutOfReach } from "../../store/reach";
 import { Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
+import { rhythmOf } from "./rhythm";
+import { RhythmMark } from "./RhythmMark";
+import { markOf } from "./RoutineStarts";
 import { LIST, Named, ROW } from "./RoutineRows";
 import { type PreflightReportView, RoutinePreflightBanner } from "./RoutineResilienceBanner";
 import { cadenceOf, suggestionReading, suggestionSentence } from "./routine-words";
@@ -255,6 +257,7 @@ function Describe({
         What should Atlas do, and when?
       </label>
       <AskFrame
+        seat={false}
         onSubmit={(event) => {
           event.preventDefault();
           void sheet.save();
@@ -334,7 +337,14 @@ function Reading({
             facts={[
               {
                 term: "Runs",
-                value: reading.scheduleSaid ?? <span className="text-ink-3">Not said yet</span>,
+                value: (
+                  <span className="flex items-center gap-3">
+                    {reading.scheduleSaid ?? <span className="text-ink-3">Not said yet</span>}
+                    <span className="-my-2">
+                      <RhythmMark of={rhythmOf(reading.trigger)} />
+                    </span>
+                  </span>
+                ),
               },
               ...filtersSaid(reading.trigger),
               ...(watchingSaid(reading.trigger)
@@ -376,9 +386,9 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
             data-raw="row"
             type="button"
             onClick={() => onPick(template)}
-            className={`${ROW} w-full text-left [@media(hover:hover)]:hover:bg-paper-3`}
+            className={`${ROW} group w-full text-left [@media(hover:hover)]:hover:bg-paper-3`}
           >
-            <Mark icon="repeat" />
+            <Icon name={markOf(template)} size="m" className="text-ink-2" />
             <Named name={template.name}>
               {template.suggestion?.evidence ?? template.description}
             </Named>

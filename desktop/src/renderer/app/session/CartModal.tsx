@@ -9,6 +9,8 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useSessionCart } from "../../store/cart";
+import { bareSaving } from "../../lib/words";
+import { Money } from "../../components/book-mark";
 
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
 
@@ -110,6 +112,7 @@ export function CartModal({
             <StoreCartSection
               key={group.store_domain}
               group={group}
+              only={groups.length === 1}
               busy={busyKey !== null}
               onUpdateQty={(itemId, quantity) =>
                 void runAction(`qty:${itemId}`, () =>
@@ -135,12 +138,15 @@ export function CartModal({
 
 function StoreCartSection({
   group,
+  only,
   busy,
   onUpdateQty,
   onRemove,
   onCheckout,
 }: {
   group: CartStoreGroup;
+  /** The one store in the cart: its Checkout is the next thing to do. */
+  only: boolean;
   busy: boolean;
   onUpdateQty: (itemId: string, quantity: number) => void;
   onRemove: (itemId: string) => void;
@@ -175,7 +181,7 @@ function StoreCartSection({
             <Button
               type="button"
               size="sm"
-              variant="save"
+              variant={only ? "primary" : "quiet"}
               disabled={busy || items.length === 0}
               onClick={() => onCheckout(false)}
             >
@@ -262,10 +268,7 @@ function CartItemRow({
             {daysLeft} {daysLeft === 1 ? "day" : "days"} left
           </span>
           {item.savings_display && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-save-soft px-2 py-0.5 font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
-              <span aria-hidden="true" className="size-[7px] rounded-full bg-save" />
-              {item.savings_display}
-            </span>
+            <Money book="save" figure={bareSaving(item.savings_display)} word />
           )}
         </div>
 

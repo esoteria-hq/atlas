@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { publishedFile } from "./fake-atlas-work";
+import { pressLeaf } from "./home-today-world";
 import { openMainWindow } from "./open-main-window";
 import type { MainWindowPage } from "../../src/preload/bridge";
 import { dayKeyOf } from "../../src/renderer/lib/time";
@@ -193,10 +194,10 @@ it("a brief shows what it was written from in the reader, never on its tile", as
   const tile = within(today).getByRole("button", { name: /Your Friday brief/ });
   expect(tile).not.toHaveTextContent(/Sources|Re: Acme renewal/);
   await user.click(tile);
-  const sources = await screen.findByRole("region", { name: "Recorded sources" });
-  expect(sources).toHaveTextContent("Re: Acme renewal, Priya Shah");
-  expect(sources).toHaveTextContent("Globex renewal call, Fri 9 Oct, 2:30 pm");
-  expect(sources).toHaveTextContent("Acme pilot, Contract Sent");
+  const sources = await screen.findByRole("region", { name: "What Atlas read" });
+  expect(sources).toHaveTextContent("Re: Acme renewalPriya Shah");
+  expect(sources).toHaveTextContent("Globex renewal callFri 9 Oct, 2:30 pm");
+  expect(sources).toHaveTextContent("Acme pilotContract Sent");
 });
 
 function report(engine: FakeEngine, name: string, routine: string, minutesAgo: number) {
@@ -241,7 +242,7 @@ it("Home's Today's output lists the six newest unread, two of one kind as well, 
     "Older.md, unread",
     "Oldest.md, unread",
   ]);
-  await user.click(within(wrote).getByRole("button", { name: /^1 more today/ }));
+  await pressLeaf(user, within(wrote).getByRole("button", { name: /^1 more today/ }));
   expect(shown()).toHaveLength(7);
 });
 

@@ -6,7 +6,8 @@
 // its work prepared along, so the approval list is read again. Neither approves an action or
 // closes what the work still owes; a refusal says the engine's reason and leaves the card as it
 // was. A Dismiss of Atlas's own work where Needs you or Home drew it asks why in its place
-// (`DismissReasons`).
+// (`DismissReasons`). A Stop takes the card off at once and ends the work only when its note has
+// gone, so it can be taken back as a Not now can (`store/stopping.ts`); it asks no reasons.
 import { use, useState } from "react";
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ import { useApprovals } from "../../store/approvals";
 import { useNavigator } from "../../store/nav";
 import { toastSetAside } from "./set-aside-toast";
 import { askWhy } from "../../store/dismiss-reasons";
+import { stopAfterNote } from "../../store/stopping";
 import { ReasonPlaceContext } from "./DismissReasons";
 import { useCardRequest } from "./use-card-request";
 
@@ -57,6 +59,11 @@ export function useStopBringingMore(card: ApprovalCard): MoreItem[] {
 }
 
 export const STOP_BRINGING = "Stop bringing these";
+export const STOP_TASK = "Stop this task";
+const NOT_TAKEN = {
+  not_now: "Atlas couldn't set this card aside. It stays as it was.",
+  dismiss: "Atlas couldn't take this card off. It stays as it was.",
+} as const;
 
 export interface WorkNotNow {
   press: () => void;
@@ -75,12 +82,10 @@ export function useCardAttention(work: ExecutionCard | null) {
   async function change(
     action: "not_now" | "dismiss",
     question?: { id: string | null; task: string },
-  ) {
-    if (!work) return;
-    const notTaken =
-      action === "not_now"
-        ? "Atlas couldn't set this card aside. It stays as it was."
-        : "Atlas couldn't take this card off. It stays as it was.";
+    asksWhy = true,
+  ): Promise<boolean> {
+    if (!work) return false;
+    const notTaken = NOT_TAKEN[action];
     const asked = question ? { question_id: question.id, question_task_id: question.task } : {};
     const attend = (to: typeof action | "back_now") =>
       engine.once("execution.attention", { task_id: work.id, action: to, ...asked }).then(answerOf);
@@ -88,11 +93,11 @@ export function useCardAttention(work: ExecutionCard | null) {
       if (!(await attend("back_now")).accepted) throw new Error("Not brought back.");
       await queries.invalidateQueries({ queryKey: EXECUTIONS });
     };
-    await request(async () => {
+    return request(async () => {
       const before = queries.getQueryData<ExecutionListResult>(EXECUTIONS);
       const { accepted, until_at } = await attend(action);
       if (!accepted) throw new Error(notTaken);
-      if (action === "dismiss" && place && work.own_work)
+      if (action === "dismiss" && asksWhy && place && work.own_work)
         askWhy({ card: "atlas", ids: [work.id], heading: work.title, place });
       letGo(work.id, zone);
       const current = nav.$nav.get();
@@ -117,6 +122,22 @@ export function useCardAttention(work: ExecutionCard | null) {
       }
       void queries.invalidateQueries({ queryKey: EXECUTIONS });
     }, notTaken);
+  }
+  function stopWork(question?: { id: string | null; task: string }) {
+    if (!work) return;
+    const { section } = nav.$nav.get();
+    stopAfterNote(
+      work.id,
+      work.title,
+      async () => {
+        if (!(await change("dismiss", question, false))) toast(NOT_TAKEN.dismiss);
+      },
+      // Taken back where it was stopped, it is open again with the focus in it.
+      () => {
+        if (section === "approvals" && nav.$nav.get().section === section)
+          nav.go("approvals", { id: work.id, tab: work.id });
+      },
+    );
   }
   async function track(action: keyof typeof TRACKED) {
     if (!work) return;
@@ -163,6 +184,7 @@ export function useCardAttention(work: ExecutionCard | null) {
     notNow: () => void change("not_now"),
     dismiss: () => void change("dismiss"),
     questionNotNow: (id: string | null, task: string) => void change("not_now", { id, task }),
-    questionDismiss: (id: string | null, task: string) => void change("dismiss", { id, task }),
+    stopWork: () => stopWork(),
+    questionStop: (id: string | null, task: string) => stopWork({ id, task }),
   };
 }

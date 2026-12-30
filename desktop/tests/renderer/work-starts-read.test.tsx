@@ -9,12 +9,10 @@ import { areaById } from "../../src/renderer/app/work/areas";
 import { engineWith, open } from "./work-fixtures";
 
 const grid = () =>
-  within(screen.getByRole("main")).getByRole("list", { name: "What Atlas does here" });
+  within(screen.getByRole("main")).getByRole("group", { name: "What Atlas does here" });
 const tiles = () => within(grid()).getAllByRole("button");
 const titles = () => tiles().map((tile) => tile.getAttribute("aria-label"));
 const tile = (title: string) => within(grid()).getByRole("button", { name: title });
-const expandAll = (user: Awaited<ReturnType<typeof open>>["user"]) =>
-  user.click(within(screen.getByRole("main")).getByRole("button", { name: /^All \d+$/ }));
 const pinMark = (title: string) => tile(title).querySelector("[aria-label='Pinned']");
 const newMark = (title: string) => within(tile(title)).queryByText("New");
 const DAY_S = 24 * 60 * 60;
@@ -39,7 +37,6 @@ describe("the engine's starts on an area page", () => {
   it("pins with P through the engine", async () => {
     const engine = engineWith();
     const { user } = await open(engine, "Sales");
-    await expandAll(user);
     await within(grid()).findByRole("button", { name: "A battlecard" });
     await user.keyboard("{Tab}");
     tile("A battlecard").focus();
@@ -57,7 +54,6 @@ describe("the engine's starts on an area page", () => {
       late.push(() => exchange.answer(before));
     };
     const { user } = await open(engine, "Sales");
-    await expandAll(user);
     await within(grid()).findByRole("button", { name: "A battlecard" });
     await waitFor(() => expect(late.length).toBeGreaterThan(0));
     engine.handlers["can.list"] = list;
@@ -81,7 +77,6 @@ describe("the engine's starts on an area page", () => {
     engine.starts.pins.set("sales", four);
     const { user } = await open(engine, "Sales");
     await waitFor(() => expect(pinMark("Who decides on a deal")).not.toBeNull());
-    await expandAll(user);
     await user.keyboard("{Tab}");
     tile("A call written up").focus();
     await user.keyboard("p");
@@ -95,10 +90,12 @@ describe("the engine's starts on an area page", () => {
     engine.starts.addedAt.set("pre-call-plan", nowS() - DAY_S);
     engine.starts.lastUsedAt.set("pre-call-plan", nowS() - 60);
     engine.starts.addedAt.set("warm-outreach", nowS() - NEW_FOR_MS / 1000 - DAY_S);
-    const { user } = await open(engine, "Sales");
+    await open(engine, "Sales");
     await waitFor(() => expect(newMark("A battlecard")).not.toBeNull());
-    expect(titles()[0]).toBe("A battlecard");
-    await expandAll(user);
+    // It leads the starts of its kind.
+    expect(titles().indexOf("A battlecard")).toBeLessThan(
+      titles().indexOf("Will you hit the quarter"),
+    );
     expect(newMark("A plan for a call")).toBeNull();
     expect(newMark("A note to someone you know")).toBeNull();
     expect(newMark("People to sell to")).toBeNull();
@@ -109,10 +106,9 @@ describe("the engine's starts on an area page", () => {
     engine.starts.failing = true;
     engine.starts.pins.set("sales", ["pipeline-analysis"]);
     engine.starts.addedAt.set("competitor-battlecard", nowS() - DAY_S);
-    const { user } = await open(engine, "Sales");
+    await open(engine, "Sales");
     await within(grid()).findByRole("button", { name: "People to sell to" });
     expect(titles()[0]).toBe(sales?.starters[0]?.title);
-    await expandAll(user);
     expect(pinMark("Will you hit the quarter")).toBeNull();
     expect(newMark("A battlecard")).toBeNull();
   });

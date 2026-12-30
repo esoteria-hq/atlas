@@ -1,0 +1,195 @@
+/* The day along its hours. What has gone is print; what is on it stands off the sheet. */
+.ribbon {
+  position: relative;
+  padding-bottom: 22px;
+}
+.ribbon-track {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 76px;
+  border-radius: 14px;
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+}
+.ribbon[data-lanes="2"] .ribbon-track {
+  height: 104px;
+}
+.ribbon[data-lanes="3"] .ribbon-track {
+  height: 140px;
+}
+.ribbon.low .ribbon-track {
+  height: 40px;
+  border-radius: 10px;
+}
+.ribbon.low .ribbon-gone {
+  border-radius: 10px 0 0 10px;
+}
+.ribbon.low .ribbon-slot {
+  inset-block: 3px;
+}
+.ribbon-track.pulls {
+  touch-action: none;
+  cursor: pointer;
+}
+.ribbon-track.pulls .ribbon-meeting {
+  pointer-events: none;
+}
+.ribbon-track.pulls .ribbon-slot {
+  cursor: grab;
+}
+.ribbon.pulling .ribbon-track,
+.ribbon.pulling .ribbon-slot {
+  cursor: grabbing;
+}
+/* The slot's end, which sets how long it is: a grip in the ink, reached a little past its edge. */
+.ribbon-slot > i {
+  position: absolute;
+  inset-block: 0;
+  right: -5px;
+  width: 12px;
+  cursor: ew-resize;
+}
+.ribbon-slot > i::after {
+  content: "";
+  position: absolute;
+  inset-block: 30%;
+  right: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-paper-2);
+  opacity: 0.6;
+}
+.ribbon.low .ribbon-meeting {
+  border-radius: 6px;
+}
+.ribbon-gone {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 14px 0 0 14px;
+  color: var(--color-ink);
+  background-image: radial-gradient(circle, currentColor 0.8px, transparent 1.1px);
+  background-size: 5px 5px;
+  opacity: 0.26;
+}
+.ribbon-hour {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--color-hair);
+}
+.ribbon-all-day {
+  position: absolute;
+  inset: 0 14px auto;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: var(--color-ink);
+}
+.ribbon-meeting {
+  position: absolute;
+  min-width: 30px;
+  border-radius: 10px;
+  container-type: inline-size;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+.ribbon-meeting.open,
+.ribbon-meeting.on {
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-ink),
+    var(--shadow-card);
+}
+.ribbon-meeting.over {
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+.ribbon-meeting.over .ribbon-words {
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .ribbon-meeting:hover {
+    z-index: 1;
+    box-shadow: var(--shadow-raise);
+  }
+}
+.ribbon-words {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 3px;
+}
+.ribbon-name {
+  display: none;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+@container (min-width: 96px) {
+  .ribbon-words {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+  .ribbon-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+.ribbon-slot {
+  position: absolute;
+  inset-block: 6px;
+  min-width: 6px;
+  border-radius: 6px;
+  background: var(--color-ink);
+}
+.ribbon-now {
+  position: absolute;
+  inset-block: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-ink);
+}
+.ribbon-now::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+.ribbon-hours > span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--color-ink-3);
+}
+.ribbon-hours > span:first-child {
+  transform: none;
+}
+.ribbon-hours > span[data-near] {
+  visibility: hidden;
+}
+.ribbon-hours > .ribbon-clock {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+@media (forced-colors: active) {
+  .ribbon-track,
+  .ribbon-meeting {
+    border: 1px solid ButtonText;
+  }
+  .ribbon-now,
+  .ribbon-slot {
+    background: Highlight;
+  }
+}

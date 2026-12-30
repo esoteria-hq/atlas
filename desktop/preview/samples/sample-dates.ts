@@ -1,19 +1,15 @@
 // When sample data happened, dated from the moment it is read (see sample.ts).
+import { dayKeyIn, dayStartIn, hourIn } from "../../src/renderer/lib/time";
 
-/** Days from today to the next `weekday` (0 Sunday … 6 Saturday), never today. */
-export const untilNext = (weekday: number) => (weekday - new Date().getDay() + 7) % 7 || 7;
+/** The sample user's time zone, whose clock the pages say their times on. */
+export const SAMPLE_ZONE = "America/New_York";
 
-/** Days back from today to the last `weekday` (today counts). */
-export const sinceLast = (weekday: number) => -((new Date().getDay() - weekday + 7) % 7);
-
-/** `hour` o'clock (and `minute`) `days` from today, as ISO. */
-export function on(days: number, hour: number, minute = 0): string {
-  const day = new Date();
-  return new Date(
-    day.getFullYear(),
-    day.getMonth(),
-    day.getDate() + days,
-    hour,
-    minute,
-  ).toISOString();
+/** `hour` o'clock (and `minute`) `days` from the user's today on their own clock, whatever clock
+ * this computer keeps, as ISO. */
+export function onTheirClock(days: number, hour: number, minute = 0): string {
+  const noon = Date.parse(`${dayKeyIn(Date.now(), SAMPLE_ZONE)}T12:00:00Z`) + days * 86_400_000;
+  const midnight = dayStartIn(noon, SAMPLE_ZONE);
+  const at = midnight + (hour * 60 + minute) * 60_000;
+  // On the days the clocks change, the hour said is the hour kept.
+  return new Date(at + (hour - hourIn(at, SAMPLE_ZONE)) * 3_600_000).toISOString();
 }

@@ -6,7 +6,7 @@ import type { AccountView, BillingView, PlanView } from "../../src/contract/gene
 import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, settingsTo, signIn, statuses } from "./open-main-window";
+import { openMainWindow, settingsTo, signIn, statuses, railTo } from "./open-main-window";
 
 // Stripe's times are instants; pinned to New York's evening, a day read in UTC prints the next day.
 const ZONE = process.env.TZ;
@@ -222,7 +222,7 @@ describe("Settings' Billing", () => {
       bridge: { account: account.bridge },
       platform: "web",
     });
-    await settingsTo(opened.user, "Billing");
+    await railTo(opened.user, "Settings");
 
     expect(await screen.findByRole("dialog", { name: "Update your card" })).toBeVisible();
     expect(location.search).toBe("");
@@ -260,11 +260,8 @@ describe("Settings' Billing", () => {
   it("with no gateway to ask (development), says there is no plan here, with no Stripe rows", async () => {
     const billing = await billingOf(new FakeAccount(null, null, null));
 
-    expect(
-      await within(billing).findByText(
-        "This Atlas has no plan or card to manage. Plans belong to an Atlas account.",
-      ),
-    ).toBeVisible();
+    // Said to a screen reader and to a link that lands here; with nothing to do, never drawn.
+    expect(await within(billing).findByText(/^No plan to manage\./)).toHaveClass("sr-only");
     expect(within(billing).queryByRole("button", { name: "Update card" })).toBeNull();
   });
 

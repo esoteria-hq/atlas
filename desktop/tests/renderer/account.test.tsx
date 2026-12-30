@@ -65,7 +65,7 @@ describe("the rep's name and Account", () => {
     const engine = priya();
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(within(tabs()).getByRole("button", { name: "You" }));
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "You" })).toHaveTextContent("priya@acme.com"),
     );
@@ -106,7 +106,7 @@ describe("the rep's name and Account", () => {
       },
     });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(within(tabs()).getByRole("button", { name: "You" }));
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
@@ -142,7 +142,7 @@ describe("the rep's name and Account", () => {
       },
     });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(within(tabs()).getByRole("button", { name: "You" }));
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
@@ -194,7 +194,7 @@ describe("the rep's name and Account", () => {
       },
     });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(within(tabs()).getByRole("button", { name: "You" }));
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
@@ -227,7 +227,7 @@ describe("the rep's name and Account", () => {
       },
     });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(within(tabs()).getByRole("button", { name: "You" }));
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
@@ -242,7 +242,7 @@ describe("the rep's name and Account", () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: priya(), pageCopy: shelf });
     await railTo(first.user, "Settings");
-    await first.user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await first.user.click(within(tabs()).getByRole("button", { name: "You" }));
     await screen.findByRole("button", { name: "Sign out of Atlas" });
     await waitFor(() =>
       expect([...shelf.reads.values()].map(({ read }) => read.queryKey[0])).toContain("settings"),
@@ -288,7 +288,7 @@ describe("the rep's name and Account", () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: priya(), pageCopy: shelf });
     await railTo(first.user, "Settings");
-    await first.user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await first.user.click(within(tabs()).getByRole("button", { name: "You" }));
     await screen.findByRole("button", { name: "Sign out of Atlas" });
     await waitFor(() =>
       expect([...shelf.reads.values()].map(({ read }) => read.queryKey[0])).toContain("settings"),
@@ -368,7 +368,7 @@ describe("the rep's name and Account", () => {
       },
     });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy and vault" }));
 
     await user.click(await screen.findByRole("button", { name: "Export everything" }));
     await waitFor(() => expect(saved).toHaveLength(1));
@@ -397,7 +397,7 @@ describe("the rep's name and Account", () => {
       bridge: { links: { open: (url) => opened.push(url), openDriveFile: () => undefined } },
     });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy and vault" }));
 
     await user.click(await screen.findByRole("button", { name: "Privacy policy" }));
     await user.click(screen.getByRole("button", { name: "Delete your data" }));
@@ -419,7 +419,7 @@ describe("the rep's name and Account", () => {
       forget(params, exchange);
     };
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy and vault" }));
 
     await user.click(await screen.findByRole("button", { name: "Forget everything" }));
     const drawer = screen.getByRole("dialog", { name: "Forget everything?" });
@@ -436,7 +436,7 @@ describe("the rep's name and Account", () => {
       refuse({ code: -32603, message: "The forget didn't finish." });
     };
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy and vault" }));
 
     await user.click(await screen.findByRole("button", { name: "Forget everything" }));
     const drawer = screen.getByRole("dialog", { name: "Forget everything?" });
@@ -450,7 +450,7 @@ describe("the rep's name and Account", () => {
     const { user, computer } = await openMainWindow({ engine });
     computer.glanceStepFails = "held";
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy and vault" }));
 
     await user.click(await screen.findByRole("button", { name: "Forget everything" }));
     const drawer = screen.getByRole("dialog", { name: "Forget everything?" });
@@ -473,7 +473,7 @@ describe("the rep's name and Account", () => {
     const { user, computer } = await openMainWindow({ engine });
     computer.glanceStepFails = "released";
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy and vault" }));
 
     await user.click(await screen.findByRole("button", { name: "Forget everything" }));
     const drawer = screen.getByRole("dialog", { name: "Forget everything?" });
@@ -489,7 +489,7 @@ describe("the rep's name and Account", () => {
     const engine = priya();
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(within(tabs()).getByRole("button", { name: "You" }));
     await screen.findByRole("article", { name: "Studio" });
     expect(engine.requests.filter((r) => r.method === "rep.get")).toHaveLength(1);
   });
@@ -513,7 +513,7 @@ it("shows the health of a source selected on a Device", async () => {
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Settings");
-  await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+  await user.click(within(tabs()).getByRole("button", { name: "You" }));
   const device = within(await screen.findByRole("article", { name: "Studio" }));
   expect(await device.findByText("Apple Notes · Monitoring")).toBeVisible();
   expect(

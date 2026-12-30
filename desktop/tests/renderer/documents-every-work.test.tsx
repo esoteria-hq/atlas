@@ -58,7 +58,7 @@ it("lists Atlas's own work's documents under From Atlas, counted like the other 
     within(tabs)
       .getAllByRole("tab")
       .map((tab) => tab.textContent),
-  ).toEqual(["Everything 3", "From your chats 1", "From Atlas 2"]);
+  ).toEqual(["All 3", "From your chats 1", "From Atlas 2"]);
   await user.click(within(tabs).getByRole("tab", { name: "From Atlas 2" }));
   const own = screen.getByRole("region", { name: "From Atlas" });
   const [first] = within(own).getAllByRole("button");

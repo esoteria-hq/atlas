@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ProspectListView } from "../../src/contract/generated";
 import { ListOpened } from "../../src/renderer/app/work/board";
-import { agoOf } from "../../src/renderer/lib/time";
+import { whenSaid } from "../../src/renderer/app/work/board/when";
 import { draw, fakeEngineReads, must, NOW, REVOPS, REVOPS_ROWS } from "./board-fixtures";
 
 const answering = () =>
@@ -79,7 +79,10 @@ describe("the list view", () => {
     const { container } = drawView({ engine: reads.engine });
     await sheet();
     const signals = [...container.querySelectorAll("[data-signal]")].map((s) => s.textContent);
-    expect(signals).toEqual([`Yes, two SDR roles ${agoOf(NOW - 3_600_000, new Date(NOW))}`, "No"]);
+    expect(signals).toEqual([
+      `Yes, two SDR roles ${whenSaid(NOW - 3_600_000, NOW, undefined)}`,
+      "No",
+    ]);
     expect(container.querySelector("[data-signal]")).toHaveAttribute(
       "title",
       "Is the company hiring for sales?",

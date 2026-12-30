@@ -3,7 +3,15 @@ import type { ApprovalCard, TextDraft, TextEdits } from "../../../contract/gener
 import { CardFiles, type FilesOff } from "./card-files";
 import { useDraftFields } from "../../store/card-drafts";
 import { Lines } from "./card-parts";
-import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
+import {
+  BUBBLE,
+  ClickToEditWords,
+  type InPlaceProps,
+  sendsOnModEnter,
+  useReport,
+  WORDS,
+} from "./in-place";
+import { cn } from "../../lib/utils";
 
 const ANSWERED_CHARS = 150;
 
@@ -58,11 +66,7 @@ export function TextShown({ card, draft, off }: TextFaceProps) {
   return (
     <div className="flex flex-col gap-2.5">
       <Where draft={draft} />
-      {draft.text && (
-        <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
-          {draft.text}
-        </p>
-      )}
+      {draft.text && <p className={cn(WORDS, BUBBLE)}>{draft.text}</p>}
       {files > 0 && <CardFiles card={card} files={draft.attached ?? []} label="Files" off={kept} />}
       <Bubbles words={!!draft.text.trim()} files={files} />
     </div>
@@ -89,6 +93,7 @@ export function TextInPlace({
       <ClickToEditWords
         label="Text"
         rows={3}
+        bubble
         placeholder="Add a message"
         value={text}
         changed={marked.includes("Message")}

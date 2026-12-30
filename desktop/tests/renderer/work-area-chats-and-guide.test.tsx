@@ -6,9 +6,9 @@ import { engineWith, open } from "./work-fixtures";
 
 const main = () => screen.getByRole("main");
 
-it("lists chats filed under this area, excludes other areas, opens a chat on click, and expands past 5", async () => {
+it("lists chats filed under this area, excludes other areas, opens a chat on click, and expands past 8", async () => {
   const engine = engineWith();
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 9; i++) {
     const id = `chat-fin-${i}`;
     engine.stored.startedFrom(id, "finance");
     engine.stored.store(id, "rep", `Finance question ${i}`);
@@ -28,12 +28,12 @@ it("lists chats filed under this area, excludes other areas, opens a chat on cli
   ).toBeNull();
   expect(within(chatsSection).queryByRole("button", { name: "Acme deal review" })).toBeNull();
 
-  // Shows 5 chats first and offers "All 6" to expand.
-  expect(within(chatsSection).getAllByRole("button", { name: /^Finance review/ })).toHaveLength(5);
-  await user.click(within(chatsSection).getByRole("button", { name: "All 6" }));
+  // Shows 8 chats first and offers "All 9" to expand.
+  expect(within(chatsSection).getAllByRole("button", { name: /^Finance review/ })).toHaveLength(8);
+  await user.click(within(chatsSection).getByRole("button", { name: "All 9" }));
   await waitFor(() =>
     expect(within(chatsSection).getAllByRole("button", { name: /^Finance review/ })).toHaveLength(
-      6,
+      9,
     ),
   );
 

@@ -14,7 +14,7 @@ async function openWriting(platform = "darwin", saved = blank) {
   };
   const { user } = await openMainWindow({ platform, bridge: { writing } });
   await settingsTo(user, "Voice & keys");
-  await screen.findByRole("heading", { level: 3, name: "Shortcuts" });
+  await screen.findByRole("heading", { name: "Shortcuts" });
   return { user, writing };
 }
 

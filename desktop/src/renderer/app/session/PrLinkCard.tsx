@@ -71,7 +71,7 @@ export function PrLinkCard({
             <span
               data-pr-state={pr.state}
               className={cn(
-                "rounded-full px-2 py-0.5 text-faint font-medium",
+                "rounded-[6px] px-2 py-0.5 text-faint font-medium",
                 statePillClass(pr.state),
               )}
             >

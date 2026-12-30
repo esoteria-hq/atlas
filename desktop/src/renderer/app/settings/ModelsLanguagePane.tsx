@@ -1,4 +1,5 @@
 // Settings › Models › Language: subscriptions and API key providers.
+import { ServiceMark } from "./ServiceMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type {
@@ -32,7 +33,7 @@ import { LocalServerRow, UsageSummary } from "./ModelsLocalServerCard";
 import { ModelPicker } from "./ModelPicker";
 import { CUSTOM_VALUE, mergeModelChoices, MODEL_INPUT } from "./model-fields";
 import { accountWords, chosenAccount } from "./PlanAccount";
-import { BOX, Commands, Group, NotReady, Segmented, StatusDot } from "./settings-parts";
+import { BOX, Commands, Group, LIT, NotReady, Segmented, StatusDot, TWO } from "./settings-parts";
 import { SubagentModelSection } from "./SubagentModelSection";
 import { SubscriptionFallbackBar } from "./SubscriptionFallbackBar";
 import { SubscriptionRow } from "./SubscriptionRow";
@@ -55,7 +56,7 @@ export function LanguagePane() {
       <ActiveLanguageBar shown={shown} programs={programs} />
       {showPlans && (
         <Group title="Subscriptions" anchor="plan">
-          <div className={BOX}>
+          <div className={cn(BOX, TWO)}>
             {(["chatgpt", "claude"] as const).map((name) => (
               <SubscriptionRow
                 key={name}
@@ -76,7 +77,7 @@ export function LanguagePane() {
         </Group>
       )}
       <Group title="API providers & local" anchor="own-key">
-        <div className={BOX}>
+        <div className={cn(BOX, TWO)}>
           {keyProviders.map((provider) => (
             <ApiProviderRow
               key={provider.name}
@@ -98,8 +99,10 @@ export function LanguagePane() {
           )}
         </div>
       </Group>
-      <SubagentModelSection shown={shown} programs={programs} />
-      <BackgroundModelSection shown={shown} programs={programs} />
+      <div className="set-pair">
+        <SubagentModelSection shown={shown} programs={programs} />
+        <BackgroundModelSection shown={shown} programs={programs} />
+      </div>
       <UsageSummary />
     </>
   );
@@ -240,11 +243,11 @@ function ActiveLanguageBar({
   }
 
   return (
-    <div className="overflow-hidden rounded-sheet bg-paper shadow-[inset_0_0_0_1px_var(--color-hair)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <div className={LIT}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active model</span>
-          <span className="truncate text-body font-medium text-ink">{heading}</span>
+          <span className="text-meta text-ink-3">Active model</span>
+          <span className="truncate text-title font-medium text-ink">{heading}</span>
           {detail && <span className="text-faint text-ink-3">{detail}</span>}
         </div>
         <div className="flex items-center gap-2.5">
@@ -283,7 +286,7 @@ function ActiveLanguageBar({
       {shown.subscription && (
         <div
           data-ui-anchor="at-plan-limit"
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-5 py-3"
         >
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-meta font-medium text-ink-2">When a plan runs out</span>
@@ -301,7 +304,7 @@ function ActiveLanguageBar({
       )}
       <div
         data-ui-anchor="reasoning-effort"
-        className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-5 py-3"
       >
         <span className="text-meta font-medium text-ink-2">Reasoning effort</span>
         <Segmented
@@ -340,16 +343,17 @@ function ApiProviderRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={provider.shown} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             {provider.shown}
             {active && <Chip tone="ok">Active</Chip>}
           </span>
-          <span className="truncate text-faint text-ink-3">
-            {saved && shown.model ? shown.model : "Not connected"}
-          </span>
+          {saved && shown.model && (
+            <span className="truncate text-faint text-ink-3">{shown.model}</span>
+          )}
         </span>
         <span className="flex flex-none items-center gap-2.5">
           <StatusDot tone={saved && !shown.refused ? "ok" : saved ? "warn" : "muted"}>

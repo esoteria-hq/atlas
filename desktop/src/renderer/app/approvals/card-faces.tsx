@@ -3,15 +3,15 @@ import type { ReactNode } from "react";
 import type { ApprovalCard } from "../../../contract/generated";
 import type { CardEdits } from "../../store/chat";
 import { AutoReviewShown } from "./AutoReviewCard";
-import { BrowserShown } from "./BrowserCard";
-import { CalendarShown } from "./CalendarCard";
+import { BrowserInPlace, BrowserShown } from "./BrowserCard";
+import { CalendarInPlace, CalendarShown, changesMeeting } from "./CalendarCard";
 import type { FilesOff } from "./card-files";
 import { AppActionShown, CostInPlace, CostShown } from "./CostCard";
-import { CrmShown } from "./CrmCard";
+import { CrmInPlace, CrmShown } from "./CrmCard";
 import { EmailInPlace, EmailShown } from "./EmailCard";
 import { FinanceShown, PurchaseShown } from "./FinanceCard";
 import type { InPlaceProps } from "./in-place";
-import { AppLaunchShown, LaunchShown } from "./LaunchCard";
+import { actionTitle, AppLaunchShown, LaunchShown } from "./LaunchCard";
 import { LastsTheRequest } from "./MacAppCard";
 import { NoteInPlace, NoteShown } from "./NoteCard";
 import { RuleShown } from "./RuleCard";
@@ -83,6 +83,13 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
           />
         ),
         editor: null,
+        ...(changesMeeting(body.calendar)
+          ? {
+              inPlace: (props: InPlaceProps) => (
+                <CalendarInPlace change={body.calendar} account={card.account} {...props} />
+              ),
+            }
+          : {}),
       };
     case "slack.send":
       return {
@@ -108,11 +115,13 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       return {
         shown: <BrowserShown cardId={card.id} page={body.browser} />,
         editor: null,
+        inPlace: (props) => <BrowserInPlace cardId={card.id} page={body.browser} {...props} />,
       };
     case "crm.change":
       return {
         shown: <CrmShown change={body.crm} />,
         editor: null,
+        inPlace: (props) => <CrmInPlace change={body.crm} {...props} />,
       };
     case "google.request":
     case "microsoft.request":
@@ -126,7 +135,16 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
     case "lessons.offer":
       return { shown: <OfferShown offer={body.offer} done={done} />, editor: null };
     case "credits.app_action":
-      return { shown: <AppActionShown action={body.app_action} done={done} />, editor: null };
+      return {
+        shown: (
+          <AppActionShown
+            action={body.app_action}
+            done={done}
+            titled={(card.heading || card.summary) === actionTitle(body.app_action)}
+          />
+        ),
+        editor: null,
+      };
     case "credits.spend":
       return {
         shown: <CostShown spend={body.spend} done={done} />,
@@ -140,7 +158,13 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       };
     case "app.launch":
       return {
-        shown: <AppLaunchShown launch={body.app_launch} done={done} />,
+        shown: (
+          <AppLaunchShown
+            launch={body.app_launch}
+            done={done}
+            titled={(card.heading || card.summary) === actionTitle(body.app_launch)}
+          />
+        ),
         editor: null,
       };
     case "finance.write":

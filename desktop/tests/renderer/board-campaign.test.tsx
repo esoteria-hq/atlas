@@ -7,7 +7,7 @@ import {
   campaignsUnderWay,
   funnelOf,
 } from "../../src/renderer/app/work/board/CampaignTile";
-import { agoOf } from "../../src/renderer/lib/time";
+import { whenSaid } from "../../src/renderer/app/work/board/when";
 import { campaign, draw, NOW } from "./board-fixtures";
 
 const widths = (container: HTMLElement) =>
@@ -39,16 +39,13 @@ describe("a campaign tile", () => {
     ]);
   });
 
-  it("says its age at rest, its counts raised, and opens its chat", async () => {
+  it("says its age, its counts in its description, and opens its chat", async () => {
     const user = userEvent.setup();
     let opened = 0;
     draw(<CampaignTile campaign={campaign("a")} now={NOW} onOpen={() => (opened += 1)} />);
     const tile = screen.getByRole("button", { name: "Campaign a" });
-    expect(tile).toHaveTextContent(agoOf((NOW / 1000 - 2 * 86_400) * 1000, new Date(NOW)));
-    expect(screen.queryByText("120 sent · 14 replied")).toBeNull();
+    expect(tile).toHaveTextContent(whenSaid((NOW / 1000 - 2 * 86_400) * 1000, NOW, undefined));
     expect(tile).toHaveAccessibleDescription("120 sent · 14 replied");
-    await user.hover(tile);
-    expect(screen.getByText("120 sent · 14 replied")).toBeVisible();
     await user.click(tile);
     expect(opened).toBe(1);
   });

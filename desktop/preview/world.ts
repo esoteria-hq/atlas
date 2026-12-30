@@ -52,6 +52,7 @@ function rolodex(engine: FakeEngine): void {
 }
 
 function connections(engine: FakeEngine): void {
+  engine.rep.name = "Dana Whitfield"; // allow-word: rep
   engine.connect("dana@northwind.io");
   engine.connectMicrosoft("dana@northwind.onmicrosoft.com");
   engine.connectSlack("dana@northwind.io", "Dana", {

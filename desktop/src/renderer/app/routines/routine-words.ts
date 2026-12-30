@@ -17,6 +17,8 @@ import {
 } from "../../api/routines";
 
 export { sentenceOf };
+import type { CardWorth } from "../../api/worth";
+import type { Clock } from "./runs-ahead";
 import { clockIn, dateIn, daysFrom, monthDayOf, nextWhenOf, weekdayOf } from "../../lib/time";
 import { cap, lower } from "../../lib/words";
 
@@ -50,7 +52,8 @@ const SKIP_WHY: Partial<Record<SkipReason, string>> = {
 
 const counts = (run: Run) => !(run.status === "skipped" && run.skip.reason === "off");
 
-const runsOf = (r: Routine) => (r.hasRuns ? r.runs.filter(counts) : []);
+/** Its runs, less the times it was only off. */
+export const runsOf = (r: Routine) => (r.hasRuns ? r.runs.filter(counts) : []);
 
 export function waitsOn(r: Routine): string | null {
   const last = runsOf(r)[0];
@@ -282,6 +285,10 @@ export function howOften(
   return eventSaid(trigger) ?? cap(r.cadence.replace(` (${here})`, ""));
 }
 
+/** What a clock keeps, in words: "Every weekday at 8 am", "Once, Mon 7 am". */
+export const saidClock = (clock: Clock, now: Date, zone?: string | null): string =>
+  clock.kind === "cron" ? scheduleSaid(clock.cron) : `Once, ${nextWhenOf(clock.at, now, zone)}`;
+
 /** The row's words for a schedule, at most 40 characters. */
 export function cadenceOf(runs: string): string {
   const said = lower(runs);
@@ -318,17 +325,17 @@ function runsSaid(trigger: RoutineTrigger | null | undefined, nextAt: number | n
 }
 
 export const PAGE_WORDS = {
-  suggested: "Suggested for you",
+  suggested: "Suggested",
   yours: "Your routines",
-  ideas: "Ideas that fit your apps",
+  ideas: "Ideas",
   own: "Atlas's own",
-  ownAbout: "Built in. Atlas runs these for every meeting and morning.",
-  reads: "What routines can read",
+  reads: "Connected apps",
   connectMore: "Connect more",
   noApps: "No apps connected yet.",
   paused: "Reading is paused.",
   say: "Tell Atlas what to do, and when",
-  sayExample: "Tell Atlas what to do, and when: “Every Friday at 4, send me the week's pipeline”",
+  sayExample: "Say what, and when: “Every Friday at 4, send me the pipeline”",
+  asks: "Say what, and when",
   send: "Make the routine",
   templates: "Start from a template",
   startFrom: "Start from",
@@ -336,8 +343,8 @@ export const PAGE_WORDS = {
   change: "Change it first",
   notNow: "Not now",
   latest: "Latest",
-  noneYet:
-    "A routine is something Atlas does for you on a schedule or when something happens. Say one above, add a suggestion, or start from an idea below.",
+  noneYetAlone: "Say what, and when.",
+  noneYet: "Say what, and when, or start from one beside this.",
 } as const;
 
 export const runNowLabel = (name: string) => `Run ${name} now`;
@@ -371,46 +378,29 @@ export const wouldRun = (
 ) =>
   `Would run ${lower(s.cadence)}${s.draft?.next ? ` · first ${nextWhen(s.draft.next, now, zone)}` : ""}`;
 
-const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-/** A small count in words, a larger one in figures. */
-const counted = (n: number) => COUNTS[n] ?? String(n);
-const routinesWord = (n: number) => (n === 1 ? "routine" : "routines");
-
-/** The page's first line, before what the month put in play: how many of the user's routines run
- * and which runs next (the soonest next run of those on and not stuck); with none of theirs,
- * Atlas's own that are on and what it suggests. When is said on the clock of `zone`, the user's
- * time zone. */
-export function summarySaid({
-  mine,
-  ownOn,
-  suggested,
-  now,
-  zone,
-}: {
-  mine: readonly Routine[];
-  ownOn: number;
-  suggested: number;
-  now: Date;
-  zone: string | null | undefined;
-}): string {
-  if (mine.length === 0) {
-    const own = ownOn ? ` Atlas's own ${counted(ownOn)} ${ownOn === 1 ? "is" : "are"} on` : "";
-    const found = suggested
-      ? `${own ? ", and it" : " Atlas"} found ${suggested} ${routinesWord(suggested)} worth adding`
-      : "";
-    return `Nothing of yours yet.${own}${found}${own || found ? "." : ""}`;
-  }
-  const on = mine.filter((r) => r.on);
-  const soonest = on
-    .filter((r) => r.next && !r.stuck)
+/** Which of the user's routines runs next: the soonest of those on and not stuck. */
+export function soonestOf(mine: readonly Routine[]): Routine | undefined {
+  return mine
+    .filter((r) => r.on && r.next && !r.stuck)
     .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? "") || a.name.localeCompare(b.name))[0];
-  const all = on.length + ownOn;
-  const running = !on.length
-    ? "None of your routines on"
-    : ownOn
-      ? `${all} routines on, ${on.length} of them yours`
-      : `${all} ${routinesWord(all)} on`;
-  return soonest?.next
-    ? `${running} · next is ${soonest.name}, ${nextWhen(soonest.next, now, zone)}`
-    : running;
+}
+
+/** One figure a book, each currency by itself: no rate is guessed at, so none is added across. */
+export function totalsOf(worth: readonly CardWorth[]): CardWorth[] {
+  const sums = new Map<string, CardWorth>();
+  for (const w of worth) {
+    if (!(w.usd > 0 || w.other)) continue;
+    const key = [w.other?.currency ?? "USD", w.book, w.cadence ?? ""].join(" ");
+    const was = sums.get(key);
+    sums.set(key, {
+      book: w.book,
+      basis: "",
+      usd: (was?.usd ?? 0) + w.usd,
+      ...(w.cadence !== undefined ? { cadence: w.cadence } : {}),
+      ...(w.other
+        ? { other: { ...w.other, amount: (was?.other?.amount ?? 0) + w.other.amount } }
+        : {}),
+    });
+  }
+  return [...sums.values()].sort((a, b) => a.book.localeCompare(b.book));
 }

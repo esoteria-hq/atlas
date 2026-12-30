@@ -6,38 +6,22 @@
 // on `Lists` after the lists Atlas fills (`FilledListTile`).
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import type { FilesApi } from "../../../api/files";
 import { useFilesApi } from "../../../api/published-files";
 import { Icon } from "../../../components/icon";
-import { agoOf } from "../../../lib/time";
+import { useRepZone } from "../../../api/settings";
 import { useNearView } from "../../../lib/use-near-view";
 import { cn } from "../../../lib/utils";
-import { versionsWords } from "../../make";
+import { sheetQuery, versionsWords } from "../../make";
 import { type Piece, titleOf } from "../../make";
 import { rowsWords } from "./board-words";
 import { BoardTile, CoverFace, PeekFace, WaitingFace } from "./Tile";
+import { whenSaid } from "./when";
 
 export const PEEK_ROWS = 3;
 export const PEEK_COLUMNS = 3;
 
-export interface PeekSheet {
-  rows: string[][];
-  truncated: boolean;
-}
-
 export const peekOf = (rows: readonly (readonly string[])[]): string[][] =>
   rows.slice(0, PEEK_ROWS).map((row) => row.slice(0, PEEK_COLUMNS).map((cell) => cell ?? ""));
-
-/** A sheet's rows from the engine (`artifact.sheets`); a CSV kept as text may answer none. */
-export const sheetQuery = (files: Pick<FilesApi, "fileSheets">, id: string) => ({
-  queryKey: ["board-sheet", id] as const,
-  queryFn: async (): Promise<PeekSheet | null> => {
-    const { sheets } = await files.fileSheets(id);
-    const first = sheets[0];
-    return first ? { rows: first.rows, truncated: first.truncated } : null;
-  },
-  staleTime: 5 * 60_000,
-});
 
 export function ListTile({
   piece,
@@ -48,6 +32,7 @@ export function ListTile({
   now: number;
   onOpen: () => void;
 }) {
+  const zone = useRepZone();
   const files = useFilesApi();
   const box = useRef<HTMLSpanElement>(null);
   const near = useNearView(box);
@@ -58,7 +43,7 @@ export function ListTile({
   });
   if (!face) return null;
   const title = titleOf(face.name);
-  const age = agoOf(face.created_at * 1000, new Date(now));
+  const age = whenSaid(face.created_at * 1000, now, zone);
   const sheet = read.data ?? null;
   const rows = sheet ? peekOf(sheet.rows) : [];
   const waiting = read.isPending;
@@ -70,7 +55,7 @@ export function ListTile({
       id={piece.id}
       label={count ? `${title}, ${count}` : title}
       description={caption}
-      caption={caption}
+      light="lake"
       onOpen={onOpen}
     >
       <span ref={box} className="block size-full">
@@ -79,7 +64,7 @@ export function ListTile({
             title={title}
             meta={
               <>
-                <Icon name="grid" size="xs" className="size-3.5" />
+                <Icon name="sheet" size="xs" className="size-3.5" />
                 <span>{count}</span>
                 <span>{age}</span>
               </>

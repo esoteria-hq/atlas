@@ -66,12 +66,11 @@ describe("the morning brief on Routines", () => {
     expect(within(row).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
-  it("with no Morning brief row to stand beside, its switch is a small group in the side column", async () => {
+  it("with no Morning brief among the routines, its switch still stands with Atlas's own", async () => {
     const engine = new FakeEngine();
     const { user } = await openRoutines(new FakeRoutines([MARKET]), {}, engine);
-    const group = await screen.findByRole("region", { name: "Morning brief" });
-    expect(screen.getByRole("complementary")).toContainElement(group);
-    await user.click(within(group).getByRole("switch", { name: "Morning brief" }));
+    const own = await screen.findByRole("region", { name: "Atlas's own" });
+    await user.click(await within(own).findByRole("switch", { name: "Morning brief" }));
     await waitFor(() => expect(engine.morningBrief).toBe(false));
   });
 

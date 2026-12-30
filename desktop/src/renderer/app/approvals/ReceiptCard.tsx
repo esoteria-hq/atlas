@@ -22,11 +22,7 @@ export function ReceiptCard({ card }: { card: ApprovalCard }) {
   const money = { financial: card.financial, worth: worthOf(card), category: card.category };
   return (
     <CardFrame label="Receipt" book={bookOf(money)}>
-      <CardHead
-        icon={purchase ? "finance" : "card"}
-        kind="Receipt"
-        tag={<CategoryTag {...money} />}
-      />
+      <CardHead icon="invoice" kind="Receipt" tag={<CategoryTag {...money} />} />
       <div className="flex min-w-0 items-center gap-3">
         {picture ? (
           <img
@@ -39,7 +35,7 @@ export function ReceiptCard({ card }: { card: ApprovalCard }) {
             aria-hidden="true"
             className="grid size-16 flex-none place-items-center rounded-inset bg-paper text-ink-3"
           >
-            <Icon name={purchase ? "finance" : "card"} />
+            <Icon name="invoice" />
           </span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">

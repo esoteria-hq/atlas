@@ -1,14 +1,15 @@
-// The Documents list: kind tabs, inline filter, Today, and earlier days in elevated cards.
+// The Documents list: the Library's list for what Atlas wrote, by kind and by day.
 import { useEffect, useRef, useState } from "react";
 import type { DocSummary, DocumentsList } from "../../api/documents";
-import { Icon } from "../../components/icon";
 import { usePassingStatus } from "../../components/toast";
-import { Section, Tabs } from "../../components/page";
+import { Section } from "../../components/page";
 import { isLong, KeepsPlace } from "../../components/long-list";
-import { clockOf, shortWhenOf } from "../../lib/time";
+import { dayNamed, shortWhenIn } from "../../lib/shelf-days";
+import { clockIn } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import { HomeRows } from "../home";
-import { DocRow, Keeps } from "./doc-rows";
+import { ShelfBar } from "../library";
+import { DayHead, DocRow, Keeps } from "./doc-rows";
 import { DocumentsLong } from "./DocumentsLong";
 import {
   arrivalWords,
@@ -34,17 +35,23 @@ function matchesFilter(doc: DocSummary, needle: string): boolean {
 
 export function DocumentList({
   list,
+  zone,
   tab,
   onTab,
+  onGrid,
   onOpen,
 }: {
   list: DocumentsList;
+  /** The user's own. */
+  zone?: string | undefined;
   tab: DocTab;
   onTab: (tab: DocTab) => void;
+  /** Their covers: the Library's. */
+  onGrid: () => void;
   onOpen: (id: string) => void;
 }) {
   const said = useArrivals(list.documents);
-  const now = useMinute();
+  const now = useMinute().getTime();
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const matched = needle
@@ -73,68 +80,67 @@ export function DocumentList({
       <p className="sr-only" role="status" aria-live="polite">
         {said}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <Tabs tabs={tabs} current={tab} onPick={onTab} label="Kinds of document" />
-        <label className="flex h-8 w-52 max-w-full items-center gap-2 rounded-[10px] border border-hair-2 bg-paper-2 px-2.5 text-meta text-ink transition-colors focus-within:border-ink/30">
-          <Icon name="search" size="xs" className="flex-none text-ink-3" />
-          <input
-            type="search"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="Filter documents"
-            aria-label="Filter documents"
-            className="min-w-0 flex-1 border-0 bg-transparent text-meta text-ink outline-none placeholder:text-ink-3"
-          />
-          {filter && (
-            <button
-              type="button"
-              data-raw="chip"
-              aria-label="Clear filter"
-              onClick={() => setFilter("")}
-              className="grid size-4 flex-none place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
-            >
-              <Icon name="x" size="xs" />
-            </button>
-          )}
-        </label>
-      </div>
+      <ShelfBar
+        tabs={tabs}
+        tab={tab}
+        onTab={onTab}
+        tabsLabel="Kinds of document"
+        view="list"
+        onView={onGrid}
+        find={filter}
+        onFind={setFilter}
+        findLabel="Filter documents"
+        findType="search"
+        clearLabel="Clear filter"
+      />
       <div ref={rowsRef} onKeyDown={onRowKey} onFocus={onRowFocus} className="contents">
         {filteredEmpty ? (
           <p className="m-0 py-6 text-faint text-ink-3">No documents match “{filter.trim()}”.</p>
         ) : (
           <>
-            <Section label="Today">
+            <Section label={<DayHead {...dayNamed(list.today, list.today)} />}>
               {today.length === 0 ? (
                 <p className="m-0 text-faint text-ink-3">Nothing landed today yet.</p>
               ) : (
                 <Rows
                   docs={today}
-                  when={(doc) => shortWhenOf(new Date(doc.at), now)}
+                  when={(doc) => shortWhenIn(Date.parse(doc.at), now, zone)}
                   onOpen={onOpen}
                 />
               )}
             </Section>
             <KeepsPlace long={long}>
               {long ? (
-                <DocumentsLong list={list} earlier={earlier} tab={tab} now={now} onOpen={onOpen} />
+                <DocumentsLong
+                  list={list}
+                  earlier={earlier}
+                  tab={tab}
+                  now={now}
+                  zone={zone}
+                  onOpen={onOpen}
+                />
               ) : tab === "all" ? (
                 <>
                   {dayGroups(earlier, list.today).map((group) => (
-                    <Section key={group.day} label={group.label}>
+                    <Section key={group.day} label={<DayHead {...group} />}>
                       <Rows
                         docs={group.docs}
-                        when={(doc) => clockOf(new Date(shownAt(doc)))}
+                        when={(doc) => clockIn(Date.parse(shownAt(doc)), zone)}
                         onOpen={onOpen}
                       />
                     </Section>
                   ))}
-                  {earlier.length === 0 && !needle && (
-                    <p className="m-0 text-faint text-ink-3">Nothing before today yet.</p>
-                  )}
                   <Keeps tab="all" text={list.keeps} />
                 </>
               ) : (
-                <KindGroup list={list} earlier={earlier} tab={tab} now={now} onOpen={onOpen} />
+                <KindGroup
+                  list={list}
+                  earlier={earlier}
+                  tab={tab}
+                  now={now}
+                  zone={zone}
+                  onOpen={onOpen}
+                />
               )}
             </KeepsPlace>
           </>
@@ -162,12 +168,14 @@ function KindGroup({
   earlier,
   tab,
   now,
+  zone,
   onOpen,
 }: {
   list: DocumentsList;
   earlier: readonly DocSummary[];
   tab: Exclude<DocTab, "all">;
-  now: Date;
+  now: number;
+  zone: string | undefined;
   onOpen: (id: string) => void;
 }) {
   const group = groupOf(earlier, tab);
@@ -180,7 +188,7 @@ function KindGroup({
       ) : (
         <Rows
           docs={group.docs}
-          when={(doc) => shortWhenOf(new Date(doc.at), now)}
+          when={(doc) => shortWhenIn(Date.parse(doc.at), now, zone)}
           onOpen={onOpen}
         />
       )}
@@ -199,7 +207,7 @@ function Rows({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-[14px] bg-paper-2 shadow-(--shadow-card)">
+    <div className="-mx-3">
       <HomeRows>
         {docs.map((doc) => (
           <DocRow key={doc.id} doc={doc} when={when(doc)} onOpen={onOpen} />

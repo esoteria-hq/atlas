@@ -2,6 +2,7 @@
 import { useStore } from "@nanostores/react";
 import {
   type ReactNode,
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -10,7 +11,6 @@ import {
 } from "react";
 import { NOTHING_SEEN, seenOf, useCardSeen } from "../../api/card-seen";
 import {
-  isUrgentAlert,
   liveTasks,
   needingCardsOf,
   useExecutionCards,
@@ -18,31 +18,23 @@ import {
   workOf,
 } from "../../api/executions";
 import {
-  kindWords,
   type Need,
-  type NeedKind,
   type NeedWhen,
-  $openNeed,
   $openNeedKey,
   needCounts,
   needWords,
-  needWorth,
   needWorths,
   whenWords,
   WHENS,
 } from "../../api/needs";
-import { figure, inPlayWords } from "../../api/worth";
-import { aboutWords, CardCloses, CardStatePill, RovingCards } from "../../components/card-frame";
-import type { IconName } from "../../components/icon";
+import { inPlayWords } from "../../api/worth";
+import { CardCloses, CardPile, RovingCards } from "../../components/card-frame";
 import { OpenLayer } from "../../components/open-layer";
-import { SectionLabel } from "../../components/page";
-import type { ApprovalCard } from "../../../contract/generated";
+import { WalkGroup } from "../../components/walk";
 import { useApprovals } from "../../store/approvals";
-import { useTeammateAttention } from "../../api/teammates";
 import {
   $inView,
   $target,
-  addActable,
   arrive,
   leave,
   type MovedBy,
@@ -50,29 +42,28 @@ import {
   show,
   unlight,
 } from "../../store/voice";
-import { ApprovalCardView } from "../approvals/ApprovalCardView";
-import { DecideContext } from "../approvals/decide-context";
-import { CardGroupView } from "../approvals/CardGroupView";
-import { ICON } from "../approvals/card-view-parts";
-import { takesVoice, useActableOf } from "../approvals/card-voice";
-import { useCardState } from "../approvals/CardActionState";
-import { useLostApp } from "../approvals/lost-app";
-import { CategoryTag, type CategoryOf, WorkCategoryTag } from "../approvals/CategoryTag";
+import { DecideContext, GroupGoesContext } from "../approvals/decide-context";
+import { takesVoice } from "../approvals/card-voice";
 import { ReasonPlace } from "../cards/DismissReasons";
-import { ResultCard } from "../cards/ResultCard";
-import { WorkAsks } from "../cards/WorkAsks";
-import { useAskedRow } from "./asked-row";
-import { useRowCountdown } from "./row-countdown";
-import { RowQuickActions, rowPreview } from "./RowQuickActions";
-import { HomeMore, HomeRow, HomeRows } from "../home/home-parts";
+import { SAME_SENTENCE_MS } from "../cards/use-asking";
+import { everyday } from "./RowQuickActions";
+import { InRow } from "../home/home-leaf";
+import { HomeMore, HomeRows } from "../home/home-parts";
 import { after, nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { cn } from "../../lib/utils";
 import { type Variant, variant } from "../../lib/variant";
-import { isLong, KeepsPlace, listKey } from "../../components/long-list";
-import { longerThanShown } from "./letter-lines";
-import { NeedsLong } from "./NeedsLong";
+import { listKey } from "../../components/long-list";
+import { needLight } from "./need-marks";
+import { HearsOf, NeedRow } from "./NeedRow";
+import { ClampedLetter, OpenNeed } from "./OpenNeed";
+import "../session/hand.css";
+import { LiftsOff } from "./LiftsOff";
+import { MoreTile, WaitsTile } from "./NeedTile";
+import { useAskedWords } from "./asked-question";
+import { answerGoes, bringBack, flyOff, goesNow, groupGoes, useOffQueue } from "./flown";
+import { type StepBy, Tray } from "./tray-motion";
 
 /** How long a row or card the list drew keeps trying to take focus. */
 export const FOCUS_WAIT_MS = 1000;
@@ -128,22 +119,22 @@ function focusLost(): boolean {
 /** How long an open card takes to close before the list draws its row. */
 export const CLOSE_MS = 150;
 
-/** The mark a need wears wherever it is listed: its card's own, else its kind's. */
-export const needIcon = (need: Need): IconName =>
-  need.from === "approval" ? ICON[need.part.card.kind] : KIND_ICON[need.kind];
-
-const KIND_ICON: Record<NeedKind, IconName> = {
-  yes: "yes",
-  answer: "help",
-  unblock: "lock",
-};
-
 function useOpen(items: readonly Need[], picked: string | null, movedAtPick: UserMove) {
   const moved = useUserMove();
   const movedTo = moved ? ownCard(items, moved) : undefined;
   const pickedNeed = items.find((need) => need.key === picked);
   if (movedTo && moved !== movedAtPick) return { need: movedTo, resting: false };
   return { need: pickedNeed ?? items[0], resting: true };
+}
+
+/** The next thing in line after `key` as the list stood, else the last one before it. */
+function lineAfter(order: string, key: string, items: readonly Need[]): string | null {
+  const was = order.split("\n");
+  const at = was.indexOf(key);
+  const still = (one: string) => items.some((need) => need.key === one);
+  return (
+    was.slice(at + 1).find(still) ?? was.slice(0, Math.max(0, at)).reverse().find(still) ?? null
+  );
 }
 
 const ownCard = (items: readonly Need[], move: NonNullable<UserMove>) =>
@@ -164,7 +155,7 @@ function useUserMove(): UserMove {
 }
 
 export function NeedsList({
-  items,
+  items: given,
   grouped = false,
   first,
   more,
@@ -172,7 +163,6 @@ export function NeedsList({
   clampLetters = false,
   startShut = false,
   onShut,
-  quickActions,
 }: {
   items: readonly Need[];
   grouped?: boolean;
@@ -182,12 +172,21 @@ export function NeedsList({
   clampLetters?: boolean;
   startShut?: boolean;
   onShut?: (openFirst: (() => void) | null) => void;
-  quickActions?: boolean;
 }) {
+  const [tray] = useState(() => (grouped ? new Tray() : null));
+  const off = useOffQueue();
+  // Off the queue, though what waits out its Undo keeps its place on the tray.
+  const cells = tray ? given.filter((need) => !off.answered(need)) : given;
+  const items = tray ? cells.filter((need) => !off.flown(need)) : given;
+  // On Needs you and in Home's row a card doesn't stand where its row does, so closing it moves
+  // no page to keep the two level.
+  const inPlace = !use(InRow) && !tray;
   const [mine, setMine] = useState<{
     key: string;
     under: string | null;
     moved: UserMove;
+    /** Opened as the one before it went, not by the user. */
+    next?: true;
   } | null>(null);
   const [movedAtStart] = useState(() => usersOwn($inView.get()));
   const [atRest, setAtRest] = useState<UserMove>(movedAtStart);
@@ -196,9 +195,6 @@ export function NeedsList({
   const { need: opening, resting } = useOpen(items, picked, ours ? ours.moved : atRest);
   const moved = useUserMove();
   const movedNow = useRef(moved);
-  useEffect(() => {
-    movedNow.current = moved;
-  });
   const latestMove = () => {
     const now = $inView.get();
     return now?.by === "window" ? movedNow.current : now;
@@ -210,6 +206,23 @@ export function NeedsList({
   const shutNow = !!shut && shut.picked === pickedFromOutside && !reopened;
   const elsewhere = onRow(useStore($target));
   const open = shutNow || elsewhere ? undefined : opening;
+  // As the open card goes, the one after it opens, wherever in the queue that is, and stays open
+  // though something before it comes, or comes back.
+  const listed = items.map((need) => need.key).join("\n");
+  const [line, setLine] = useState<{ listed: string; open: string | null }>({ listed, open: null });
+  if (tray && (line.listed !== listed || line.open !== (open?.key ?? null))) {
+    setLine({ listed, open: open?.key ?? null });
+    const went = line.open !== null && !items.some((need) => need.key === line.open);
+    const next = went ? lineAfter(line.listed, line.open ?? "", items) : null;
+    if (next)
+      setMine({
+        key: next,
+        under: pickedFromOutside,
+        moved,
+        ...(next !== items[0]?.key && { next: true as const }),
+      });
+  }
+  const drawn = cells.map((need) => `${need.key}${off.flown(need) ? " waits" : ""}`).join("\n");
   const openAt = useRef<HTMLDivElement>(null);
   useCardSeen(openAt, open ? seenOf(open) : NOTHING_SEEN);
   const [closing, setClosing] = useState<string | null>(null);
@@ -244,7 +257,19 @@ export function NeedsList({
     };
     nextFrame(step);
   };
-  useLayoutEffect(() => placeFocus(focusNext.current));
+  useLayoutEffect(() => {
+    // What held the keyboard went: it goes to the card that is open now, else to the nearest tile.
+    // A wait for a card that has itself gone since is over.
+    const went = tray?.settle(open?.key ?? null, drawn);
+    const waits = focusNext.current;
+    if (tray && open && waits?.to === "card" && waits.key !== open.key)
+      watchFocus({ key: open.key, to: "card", wasAt: null });
+    else if (went && !waits) {
+      if (open) watchFocus({ key: open.key, to: "card", wasAt: null });
+      else tray?.land();
+    }
+    placeFocus(focusNext.current);
+  });
   const shutIds = shutNow
     ? items.flatMap((need) =>
         need.from === "approval" ? (need.group ?? [need.part]).map((part) => part.card.id) : [],
@@ -252,7 +277,9 @@ export function NeedsList({
     : [];
   const shutKey = shutIds.join(" ");
   useEffect(() => unlight(shutKey ? shutKey.split(" ") : []), [shutKey]);
-  const restingKey = open && resting && !ours && !pickedFromOutside ? open.key : null;
+  const cameNext = !!ours?.next && open?.key === ours.key;
+  const restingKey =
+    open && ((resting && !ours && !pickedFromOutside) || cameNext) ? open.key : null;
   const wantsLight = useRef(true);
   const wasElsewhere = useRef(elsewhere);
   const lighted = useRef(false);
@@ -260,7 +287,7 @@ export function NeedsList({
   const lightAtRest = useEffectEvent(() => {
     if (wasElsewhere.current && !elsewhere) wantsLight.current = true;
     wasElsewhere.current = elsewhere;
-    if (!restingKey || !wantsLight.current) return;
+    if (!restingKey || !(wantsLight.current || cameNext)) return;
     const need = items.find((one) => one.key === restingKey);
     const frame = need ? frameOf(need) : null;
     if (!need || !frame) return;
@@ -282,19 +309,15 @@ export function NeedsList({
     },
     [],
   );
-  const openCardId = open?.from === "approval" ? open.part.card.id : null;
   const openNeedKey = open?.key ?? null;
   useEffect(() => {
-    $openNeed.set(openCardId);
     $openNeedKey.set(openNeedKey);
-    return () => {
-      $openNeed.set(null);
-      $openNeedKey.set(null);
-    };
-  }, [openCardId, openNeedKey]);
+    return () => $openNeedKey.set(null);
+  }, [openNeedKey]);
   const approvals = useApprovals();
   const fromOf = workOf(useExecutionCards().data?.cards ?? []);
-  const openThis = (need: Need) => {
+  const openThis = (need: Need, how: "press" | "step" | "next" = "press", focus = true) => {
+    tray?.opens(how, need.key);
     const card = need.from === "approval" ? need.part.card.id : null;
     setShut(null);
     setClosing(null);
@@ -304,18 +327,43 @@ export function NeedsList({
       arrive(frame, false);
     setMine({ key: need.key, under: pickedFromOutside, moved: latestMove() });
     const find = () => document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
-    watchFocus({ key: need.key, to: "card", wasAt: null });
-    bringOpenedIntoView(find);
+    if (focus) watchFocus({ key: need.key, to: "card", wasAt: null });
+    if (!tray) bringOpenedIntoView(find);
   };
+  /** The thing after the open one, or before it, stopping at the ends; the keyboard goes along when
+   * it is on the card. */
+  const step = (by: 1 | -1, how: StepBy) => {
+    const at = open ? items.indexOf(open) : by > 0 ? -1 : items.length;
+    const next = items[at + by];
+    if (next && next !== open) openThis(next, "step", how === "card");
+  };
+  useEffect(() => {
+    movedNow.current = moved;
+    tray?.hears({
+      step,
+      next: () => {
+        const after = items[(open ? items.indexOf(open) + 1 : 0) % items.length];
+        if (after && after !== open) openThis(after, "next", false);
+      },
+      open: (key) => {
+        const need = given.find((one) => one.key === key);
+        if (need) openThis(need);
+      },
+      heard: (heard, typed) => {
+        if (open?.from === "work") answerGoes(open.work, heard, typed ? SAME_SENTENCE_MS : 0);
+        else if (open && !open.group && open.part.card.id === heard.target)
+          goesNow(open.part.card, heard, approvals.decided);
+      },
+      sent: (key) => {
+        const need = items.find((one) => one.key === key);
+        if (need?.from === "approval") flyOff(need.part.card.id);
+      },
+    });
+  });
   const aside = (need: Need) => need !== open;
-  const rowOf = (need: Need) => (
+  const drawOf = (need: Need) => (
     <ReasonPlace key={need.key} place={{ list: "needs", need }}>
-      <NeedRow
-        need={need}
-        fromOf={fromOf}
-        plain={quickActions !== undefined ? !quickActions : !grouped}
-        onOpen={() => openThis(need)}
-      />
+      <NeedRow need={need} tile={grouped} fromOf={fromOf} onOpen={() => openThis(need)} />
     </ReasonPlace>
   );
   const firstShut = shutNow && !grouped ? items[0] : undefined;
@@ -331,17 +379,22 @@ export function NeedsList({
     leave();
     const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
-    const wasAt = card?.getBoundingClientRect().top ?? null;
+    const wasAt = inPlace ? (card?.getBoundingClientRect().top ?? null) : null;
+    tray?.opens("close");
     const press = closedBy.current ?? notePress();
     closedBy.current = null;
-    const stays = startShut || need.key === restsOn?.key;
+    // On the tray a card closes to its tile and none opens in its place.
+    const stays = startShut || !!tray || need.key === restsOn?.key;
     const movedTo = document.activeElement !== press.held ? rowWithFocus() : undefined;
-    if (!movedTo) watchFocus({ key: need.key, to: "row", wasAt }, press);
+    // A card "next" opened from beyond what is listed has no row to go back to: the first has.
+    const listsIt = first === undefined || items.indexOf(need) < first;
+    const row = listsIt ? need.key : (restsOn?.key ?? need.key);
+    if (!movedTo) watchFocus({ key: row, to: "row", wasAt }, press);
     else
       watchFocus({
         key: movedTo,
         to: !stays && movedTo === restsOn?.key ? "card" : "row",
-        wasAt: document.activeElement?.getBoundingClientRect().top ?? null,
+        wasAt: inPlace ? (document.activeElement?.getBoundingClientRect().top ?? null) : null,
       });
     if (stays) setShut({ moved: latestMove(), picked: pickedFromOutside });
     else {
@@ -355,7 +408,8 @@ export function NeedsList({
   };
   const close = (need: Need) => () => {
     closedBy.current = notePress();
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) closed(need);
+    // On the tray it shrinks to its tile at once.
+    if (tray || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) closed(need);
     else setClosing(need.key);
   };
   const closeLater = useEffectEvent((key: string) => {
@@ -364,27 +418,41 @@ export function NeedsList({
     return after(CLOSE_MS, () => closed(going));
   });
   useEffect(() => (closing ? closeLater(closing) : undefined), [closing]);
+  // Work that asks for several things at once is several cards, so none of them tops the pile.
+  const underneath = (need: Need) =>
+    need.from === "work" && needingCardsOf(need.work).length > 1 ? 0 : items.length - 1;
   const opened = (need: Need) => (
     <OpenLayer key={need.key} onClose={close(need)}>
       <div
         ref={openAt}
         data-need={need.key}
         {...listKey(need.key)}
-        className={cn(
-          "flex flex-col gap-3 motion-reduce:animate-none",
-          closing === need.key ? "animate-close" : "animate-open",
-        )}
+        className={
+          tray
+            ? "need-open"
+            : cn(
+                "flex flex-col gap-3 motion-reduce:animate-none",
+                closing === need.key ? "animate-close" : "lands",
+              )
+        }
       >
+        <LiftsOff need={need.key} />
         <RovingCards value>
-          <CardCloses value={close(need)}>
-            <ReasonPlace place={{ list: "needs", need }}>
-              {clampLetters && need.from === "approval" && !need.group ? (
-                <ClampedLetter need={need} fromOf={fromOf} />
-              ) : (
-                <OpenNeed need={need} fromOf={fromOf} />
-              )}
-            </ReasonPlace>
-          </CardCloses>
+          <CardPile value={underneath(need)}>
+            <CardCloses value={close(need)}>
+              <ReasonPlace place={{ list: "needs", need }}>
+                <GroupGoesContext
+                  value={tray && need.from === "approval" ? (send) => groupGoes(need, send) : null}
+                >
+                  {clampLetters && need.from === "approval" && !need.group ? (
+                    <ClampedLetter need={need} fromOf={fromOf} />
+                  ) : (
+                    <OpenNeed need={need} fromOf={fromOf} />
+                  )}
+                </GroupGoesContext>
+              </ReasonPlace>
+            </CardCloses>
+          </CardPile>
         </RovingCards>
       </div>
     </OpenLayer>
@@ -393,13 +461,14 @@ export function NeedsList({
   if (!grouped) {
     const rest = items.filter(aside);
     const shown = first === undefined ? rest : rest.slice(0, open ? first - 1 : first);
-    const drawn = items.filter((need) => need === open || shown.includes(need));
-    const hidden = rest.length - shown.length;
+    const rows = items.filter((need) => need === open || shown.includes(need));
+    const left = rest.slice(shown.length);
+    const hidden = left.length;
     return (
       <DecideContext.Provider value={approvals.decide}>
-        {(drawn.length > 0 || (more && hidden > 0)) && (
+        {(rows.length > 0 || (more && hidden > 0)) && (
           <HomeRows>
-            {oneListWithOpenCard(drawn, open, rowOf, opened)}
+            {oneListWithOpenCard(rows, open, drawOf, opened)}
             {more && hidden > 0 && (
               <HomeMore
                 words={`${hidden} more ${hidden === 1 ? "needs" : "need"} you`}
@@ -408,20 +477,17 @@ export function NeedsList({
             )}
           </HomeRows>
         )}
+        {/* "Next" goes on to what Home has no room to list. */}
+        {!more && left.map((need) => <HearsOf key={need.key} need={need} />)}
       </DecideContext.Provider>
     );
   }
 
-  const inView = open && open.key !== ours?.key && open !== items[0] ? open.key : null;
   return (
     <DecideContext.Provider value={approvals.decide}>
-      <KeepsPlace long={isLong(items.length)}>
-        {isLong(items.length) ? (
-          <NeedsLong items={items} open={open} rowOf={rowOf} opened={opened} inView={inView} />
-        ) : (
-          <NeedGroups items={items} open={open} rowOf={rowOf} opened={opened} />
-        )}
-      </KeepsPlace>
+      <div ref={tray?.stand} className="contents">
+        <NeedGroups items={cells} open={open} flown={off.flown} tileOf={drawOf} opened={opened} />
+      </div>
     </DecideContext.Provider>
   );
 }
@@ -455,12 +521,14 @@ const T1_LABELS: Record<NeedWhen, string> = {
 function NeedGroups({
   items,
   open,
-  rowOf,
+  flown,
+  tileOf,
   opened,
 }: {
   items: readonly Need[];
   open: Need | undefined;
-  rowOf: (need: Need) => ReactNode;
+  flown: ReturnType<typeof useOffQueue>["flown"];
+  tileOf: (need: Need) => ReactNode;
   opened: (need: Need) => ReactNode;
 }) {
   const [t1] = useState(() => variant("needs"));
@@ -477,39 +545,70 @@ function NeedGroups({
     t1 === "d"
       ? inPlayWords(items.flatMap((need) => (need.kind === "yes" ? needWorths(need) : [])))
       : null;
+  const more = `${rest} more ${rest === 1 ? "is" : "are"} ready for your yes`;
   return (
     <>
       {WHENS.map((when) => {
         const group = items.filter((need) => need.when === when);
-        if (!group.length) return null;
-        if (folded && when !== "now") return null;
+        if (!group.length || (folded && when !== "now")) return null;
+        const count = needCounts(group).all;
         return (
-          <section
+          <WalkGroup
             key={when}
-            aria-label={whenWords(when, group).label}
-            className="flex flex-col gap-3"
+            name={t1 === "c" ? T1_LABELS[when] : whenWords(when, group).label}
+            {...(count > 0 ? { count } : {})}
+            keys={<WhyHere when={when} group={group} taste={t1} />}
+            className="walk-rows need-rows"
           >
-            <GroupHead when={when} group={group} taste={t1 === "d" ? "a" : t1} />
-            <HomeRows>{oneListWithOpenCard(group, open, rowOf, opened)}</HomeRows>
-          </section>
+            <ul className="contents">
+              {group.map((need) => (
+                <NeedCell key={need.key} need={need} open={need === open}>
+                  {need === open ? (
+                    opened(need)
+                  ) : need.leaving ? (
+                    <div className="need-open">{tileOf(need)}</div>
+                  ) : (
+                    (waitsOf(need, flown(need)) ?? tileOf(need))
+                  )}
+                </NeedCell>
+              ))}
+              {folded && rest > 0 && (
+                <MoreTile words={more} money={money} onOpen={() => setUnfolded(true)} />
+              )}
+            </ul>
+          </WalkGroup>
         );
       })}
-      {folded && rest > 0 && (
-        <HomeRows>
-          <HomeMore
-            words={`${rest} more ${rest === 1 ? "is" : "are"} ready for your yes`}
-            figure={money}
-            onOpen={() => setUnfolded(true)}
-          />
-        </HomeRows>
-      )}
     </>
   );
 }
 
-const PINNED_HEAD = "sticky top-0 z-[2] -my-2 bg-paper-2 py-2";
+const waitsOf = (need: Need, heard: ReturnType<ReturnType<typeof useOffQueue>["flown"]>) =>
+  heard && need.from === "approval" ? (
+    <WaitsTile heard={heard} onUndo={() => bringBack(need.part.card.id)} />
+  ) : null;
 
-function GroupHead({
+/** One thing's place on the tray, the same place whether it is open, shut or waiting to go. */
+function NeedCell({ need, open, children }: { need: Need; open: boolean; children: ReactNode }) {
+  // Read here, so a question's tile and its card are titled the same from the first.
+  const asked = useAskedWords(need);
+  return (
+    <li
+      className="need-cell"
+      data-need-cell={need.key}
+      data-walk-item={needLight(need)}
+      data-walk-name={asked ?? needWords(need).title}
+      data-open={open || need.leaving ? "" : undefined}
+      data-leads={open ? "" : undefined}
+      data-flicks={everyday(need) ? "" : undefined}
+    >
+      {children}
+    </li>
+  );
+}
+
+/** What puts a thing in the group, read out where its name already says it. */
+function WhyHere({
   when,
   group,
   taste,
@@ -518,157 +617,10 @@ function GroupHead({
   group: readonly Need[];
   taste: Variant;
 }) {
-  const words = whenWords(when, group);
-  const count = needCounts(group).all || undefined;
-  if (taste === "c")
-    return (
-      <SectionLabel
-        className={PINNED_HEAD}
-        after={words.label}
-        {...(count !== undefined ? { count } : {})}
-      >
-        {words.allStop ? "Stopping Atlas" : T1_LABELS[when]}
-      </SectionLabel>
-    );
-  const plain = taste === "a";
-  return (
-    <SectionLabel
-      className={PINNED_HEAD}
-      {...(plain && when === "today" ? { said: words.why } : { after: words.why })}
-      {...(plain && when === "now" ? { tone: "stopped" as const } : {})}
-      {...(count !== undefined ? { count } : {})}
-    >
-      {words.label}
-    </SectionLabel>
-  );
-}
-
-/** The need's own card, when it is one card and not a group. */
-const voiced = (need: Need) => (need.from === "approval" && !need.group ? need.part.card : null);
-
-function NeedRow({
-  need,
-  onOpen,
-  fromOf,
-  plain = false,
-}: {
-  need: Need;
-  onOpen: () => void;
-  fromOf: FromOf;
-  plain?: boolean;
-}) {
-  const single = voiced(need);
-  const actable = useActableOf(single);
-  useEffect(
-    () => (single && actable && takesVoice(single) ? addActable(single.id, actable) : undefined),
-    [single, actable],
-  );
-  if (need.from === "approval" && need.heldBy) return <HeldRow need={need} onOpen={onOpen} />;
-  return <NeedLine need={need} onOpen={onOpen} fromOf={fromOf} plain={plain} />;
-}
-
-function NeedLine({
-  need,
-  onOpen,
-  fromOf,
-  plain,
-}: {
-  need: Need;
-  onOpen: () => void;
-  fromOf: FromOf;
-  plain: boolean;
-}) {
-  const card = need.from === "approval" ? need.part.card : null;
-  const { title, line, detail } = needWords(need);
-  const asked = useAskedRow(need);
-  const { question, suggestion } = asked;
-  const answering = asked.held.held ?? asked.held.said;
-  const countdown = useRowCountdown(need, asked.held);
-  const refused = need.from === "approval" && !need.group ? need.part.problem : null;
-  const w = needWorth(need);
-  const from = fromWords(need, fromOf);
-  const oneLine = need.when === "now" && need.kind === "unblock";
-  const second = refused
-    ? refused
-    : answering
-      ? `Your answer: ${answering.words}`
-      : suggestion
-        ? `Suggested: ${suggestion.option} · ${suggestion.why}`
-        : oneLine
-          ? from && !String(question ?? title).includes(from)
-            ? from
-            : ""
-          : [need.kind === "yes" ? null : kindWords(need), line || from]
-              .filter(Boolean)
-              .join(" · ");
-  const preview = !plain && !detail && !second ? rowPreview(need) : undefined;
-  return (
-    <HomeRow
-      icon={card ? ICON[card.kind] : workNeedIcon(need)}
-      title={question ?? title}
-      line={refused ?? detail ?? (plain && !answering ? undefined : second || preview || undefined)}
-      end={<NeedTag need={need} fromOf={fromOf} />}
-      after={countdown ?? undefined}
-      afterRoom="pr-56"
-      hoverActions={
-        !plain && !answering && !countdown ? (
-          <RowQuickActions need={need} asked={asked} />
-        ) : undefined
-      }
-      label={`${question ?? title}, ${kindWords(need).toLowerCase()}`}
-      description={[
-        need.stops ? "Atlas is stopped on this" : null,
-        refused || answering || suggestion ? second : null,
-        detail,
-        plain ? line || from || null : oneLine ? line || null : null,
-        w ? `${w.book === "grow" ? "Grow" : "Save"} ${figure(w)}` : null,
-        card && !(need.from === "approval" && need.group) && card.summary !== (question ?? title)
-          ? card.summary
-          : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      onOpen={onOpen}
-      data={{ "data-need-row": need.key }}
-      listKey={need.key}
-      seen={seenOf(need)}
-    />
-  );
-}
-
-function HeldRow({
-  need,
-  onOpen,
-}: {
-  need: Extract<Need, { from: "approval" }>;
-  onOpen: () => void;
-}) {
-  const card = need.part.card;
-  const { title, detail } = needWords(need);
-  const lost = useLostApp(card);
-  const state = useCardState(card);
-  const said = [
-    title,
-    state?.word.toLowerCase(),
-    lost ? `held until ${lost.app.name} is reconnected` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <HomeRow
-      icon={ICON[card.kind]}
-      title={title}
-      end={<NeedTag need={need} fromOf={() => null} />}
-      label={said}
-      line={detail ?? undefined}
-      description={[kindWords(need), detail].filter(Boolean).join(", ")}
-      onOpen={onOpen}
-      data={{ "data-need-row": need.key, "data-held-by": need.heldBy ?? "" }}
-      listKey={need.key}
-      seen={seenOf(need)}
-      className="pl-9 [&>button>span:first-child]:text-ink-3"
-    />
-  );
+  const { label, why } = whenWords(when, group);
+  const said = taste === "c" ? label : why;
+  const quiet = (taste === "a" || taste === "d") && when !== "whenever";
+  return <span className={quiet ? "sr-only" : "text-meta text-ink-3"}>{said}</span>;
 }
 
 function frameOf(need: Need): string | null {
@@ -676,121 +628,4 @@ function frameOf(need: Need): string | null {
   const work = need.work;
   if (work.stuck) return work.task.id;
   return liveTasks(work).find((task) => waitsOnRep(task, work))?.id ?? null;
-}
-
-function TeammatePill({ name }: { name: string }) {
-  return (
-    <span
-      data-teammate-pill=""
-      className="inline-flex items-center rounded-full border border-hair-2 bg-paper px-2 py-0.5 text-[11px] font-medium text-ink-3"
-    >
-      {name}
-    </span>
-  );
-}
-
-function NeedTag({ need, fromOf }: { need: Need; fromOf: FromOf }) {
-  const attention = useTeammateAttention().data ?? [];
-  if (need.from === "work") {
-    const match = attention.find(
-      (item) =>
-        (item.kind === "stuck_routine" &&
-          (item.routine_id === need.work.origin.id || item.task_id === need.work.task.id)) ||
-        (item.kind === "question" && item.task_id === need.work.task.id) ||
-        (item.kind === "login" &&
-          (item.routine_id === need.work.origin.id || item.task_id === need.work.task.id)) ||
-        (item.kind === "connect" && item.task_id === need.work.task.id),
-    );
-    const tag = <WorkCategoryTag work={need.work} figureOnly />;
-    if (!match) return tag;
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <TeammatePill name={match.teammate_name} />
-        {tag}
-      </span>
-    );
-  }
-  const card = need.part.card;
-  const money: CategoryOf = need.group
-    ? { worth: needWorth(need), category: card.category }
-    : {
-        financial: card.financial,
-        worth: needWorth(need),
-        estimate: fromOf(card)?.estimate,
-        category: card.category,
-      };
-  return <ApprovalTag card={card} money={money} />;
-}
-
-function ApprovalTag({ card, money }: { card: ApprovalCard; money: CategoryOf }) {
-  const state = useCardState(card);
-  const tag = state ? <CardStatePill state={state} /> : <CategoryTag figureOnly {...money} />;
-  if (!card.teammate) return tag;
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <TeammatePill name={card.teammate.name} />
-      {tag}
-    </span>
-  );
-}
-
-function fromWords(need: Need, fromOf: FromOf): string {
-  if (need.from === "work") return aboutWords(need.work) ?? "";
-  if (need.from === "approval") {
-    const work = fromOf(need.part.card);
-    return work ? (aboutWords(work) ?? "") : "";
-  }
-  return "";
-}
-
-type FromOf = ReturnType<typeof workOf>;
-
-function workNeedIcon(need: Need): IconName {
-  if (need.from !== "work") return KIND_ICON[need.kind];
-  if (need.work.stuck?.fix === "try_again") return "reload";
-  if (isUrgentAlert(need.work)) {
-    const source = (aboutWords(need.work) ?? "").toLowerCase();
-    if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))
-      return "mail";
-    return "doc";
-  }
-  return KIND_ICON[need.kind];
-}
-
-function OpenNeed({ need, fromOf }: { need: Need; fromOf: FromOf }) {
-  if (need.from === "approval" && need.group) return <CardGroupView parts={need.group} lit />;
-  if (need.from === "approval")
-    return <ApprovalCardView part={need.part} from={fromOf(need.part.card)} />;
-  if (!needingCardsOf(need.work).length && isUrgentAlert(need.work))
-    return <ResultCard work={need.work} />;
-  return <WorkAsks work={need.work} />;
-}
-
-function ClampedLetter({
-  need,
-  fromOf,
-}: {
-  need: Extract<Need, { from: "approval" }>;
-  fromOf: FromOf;
-}) {
-  const [whole, setWhole] = useState(false);
-  const long = longerThanShown(
-    need.part.card.body.kind === "email.send" ? need.part.card.body.email.body : "",
-  );
-  return (
-    <>
-      <div className={whole ? "" : "[&_.letter]:line-clamp-3"}>
-        <OpenNeed need={need} fromOf={fromOf} />
-      </div>
-      {long && (
-        <button
-          type="button"
-          onClick={() => setWhole(!whole)}
-          className="self-start text-meta text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
-        >
-          {whole ? "Show less" : "Show the whole email"}
-        </button>
-      )}
-    </>
-  );
 }

@@ -5,7 +5,7 @@ import { FakeEngine } from "./fake-engine";
 import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { memoryShelf } from "./memory-shelf";
-import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { openAreas, openMainWindow, railTo, signIn } from "./open-main-window";
 import { engineDoes } from "./open-session";
 
 const PRIYA = pageOf(
@@ -108,7 +108,7 @@ describe("reading pages before they open", () => {
     const { user } = await openMainWindow({ engine });
     expect(asked(engine, "routine.templates")).toBe(0);
 
-    await user.hover(screen.getByRole("button", { name: /routines/i }));
+    await user.hover(rail().getByRole("button", { name: "Routines" }));
 
     await waitFor(() => {
       expect(asked(engine, "routine.templates")).toBe(1);
@@ -133,8 +133,7 @@ describe("reading pages before they open", () => {
         ),
       ),
     );
-    await user.click(rail().getByRole("button", { name: "Work" }));
-    const workMenu = within(await screen.findByRole("menu", { name: "Work" }));
+    const workMenu = within(await openAreas(user));
     await user.hover(workMenu.getByRole("menuitem", { name: "Operations" }));
     await waitFor(() => expect(asked(engine, "open_item.list")).toBe(1));
     await user.hover(workMenu.getByRole("menuitem", { name: "Sales" }));
@@ -336,7 +335,7 @@ describe("the page copy in the window", () => {
     };
     const first = await openMainWindow({ engine: withAside(), pageCopy: shelf });
     await railTo(first.user, /^Needs you/);
-    await screen.findByRole("region", { name: "Set aside" });
+    await screen.findByRole("region", { name: /^Set aside/ });
     await written();
     await waitFor(() =>
       expect([...shelf.reads.values()].map(({ read }) => read.queryKey[0])).toContain(
@@ -351,7 +350,7 @@ describe("the page copy in the window", () => {
     const next = await openMainWindow({ engine: silent, pageCopy: shelf });
     await railTo(next.user, /^Needs you/);
 
-    expect(screen.getByRole("region", { name: "Set aside" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /^Set aside/ })).toBeInTheDocument();
   });
 
   it("opens the next window's Rolodex page with its reminder, before Atlas answers", async () => {
@@ -586,9 +585,7 @@ describe("the page copy in the window", () => {
     };
     const first = await openMainWindow({ engine: watching(), pageCopy: shelf });
     await railTo(first.user, "Routines");
-    await within(await screen.findByRole("region", { name: "What routines can read" })).findByText(
-      "Gmail",
-    );
+    await within(await screen.findByRole("region", { name: "Connected apps" })).findByText("Gmail");
     await written();
     await waitFor(() =>
       expect([...shelf.reads.values()].map(({ read }) => read.queryKey[0])).toContain(
@@ -603,7 +600,7 @@ describe("the page copy in the window", () => {
     await railTo(next.user, "Routines");
 
     expect(
-      within(screen.getByRole("region", { name: "What routines can read" })).getByText("Gmail"),
+      within(screen.getByRole("region", { name: "Connected apps" })).getByText("Gmail"),
     ).toBeInTheDocument();
   });
 

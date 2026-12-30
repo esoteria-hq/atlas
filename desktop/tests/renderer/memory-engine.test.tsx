@@ -366,12 +366,12 @@ it("a voice learned this week agrees on both pages: its section named, new this 
   const voiced = within(you)
     .getByRole("button", { name: /^Writes warm, short emails\./ })
     .closest("li") as HTMLElement;
-  expect(within(voiced).getByText("Your voice")).toBeInTheDocument();
+  expect(voiced.closest(`[role="group"]`)).toHaveAccessibleName("Your voice");
   expect(within(voiced).getByText("New this week")).toBeInTheDocument();
   const about = within(you)
     .getByRole("button", { name: /^Dana covers the Nordics\./ })
     .closest("li") as HTMLElement;
-  expect(within(about).getByText("About you")).toBeInTheDocument();
+  expect(about.closest(`[role="group"]`)).toHaveAccessibleName("About you");
 
   await user.click(screen.getByRole("button", { name: "Everything Atlas knows" }));
   expect(

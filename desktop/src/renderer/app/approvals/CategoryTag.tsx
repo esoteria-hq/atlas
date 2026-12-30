@@ -1,7 +1,7 @@
-// Every card's Grow, Save or Answer as the tag at the end of its
+// Every card's money, or Answer, as the tag at the end of its
 // top line, beside its time or "‹ 1 of 3 ›" (the user, 2026-10-23: no line of its own under the
-// content). Grow and Save show only beside a figure ("● $14,000 Grow"); the tag is a label and opens
-// nothing. The figure is the financial engine's researched one (FinancialLine), else the open deal
+// content): "● $14,000 to earn", and "earned" once it was; the tag is a label and opens nothing.
+// The figure is the financial engine's researched one (FinancialLine), else the open deal
 // the work reaches or the user's own, marked "You said" (WorthLine), else Atlas's estimate, marked
 // "Estimate"; with none, the card is an Answer, grey, a question card included. A card of Atlas's
 // work reads it off that work (`WorkCategoryTag`); a card with no work behind it (one in a chat)
@@ -14,16 +14,11 @@ import type {
   WorthEstimate,
 } from "../../../contract/generated";
 import { figure, type CardWorth, worthFrom, worthFromEstimate } from "../../api/worth";
-import { BOOK, type Book, BookMark } from "../../components/book-mark";
+import { type Book, BookMark } from "../../components/book-mark";
 import type { PillWorth } from "../../components/card-frame";
-import { cn } from "../../lib/utils";
-import { financialAmount, hasFigure } from "./FinancialLine";
-
-export const CATEGORY: Record<ProductivityCategory, { word: string; dot: string; tone: string }> = {
-  grow: { word: "Grow", dot: "bg-grow", tone: "text-ink" },
-  save: { word: "Save", dot: "bg-save", tone: "text-ink" },
-  answer: { word: "Answer", dot: "bg-answer", tone: "text-answer" },
-};
+import { preciseMoney } from "../../../shared/money";
+import { bookWord } from "../../lib/words";
+import { cameTrue, financialAmount, hasFigure } from "./FinancialLine";
 
 export type WorkWorth = Pick<
   ExecutionCard,
@@ -55,39 +50,32 @@ export interface CategoryOf {
 interface Shown {
   book: Book;
   amount: string;
-  mark?: "Estimate" | "Est." | "Realized" | "You said" | undefined;
+  /** All of it has come true. */
+  done: boolean;
+  /** What the figure rests on, or how much of it has come true so far. */
+  mark?: string | undefined;
 }
 
 export function CategoryTag(of: CategoryOf): ReactNode {
   const shown = shownFigure(of);
   if (!shown) return null;
-  const { book, amount, mark } = shown;
+  const { book, amount, done, mark } = shown;
   if (of.figureOnly)
     return (
       <span data-row-money="" className="inline-flex items-center gap-1.5 text-faint">
-        <span
-          aria-hidden="true"
-          className={cn("inline-block size-[7px] flex-none rounded-full", BOOK[book].dot)}
-        />
+        <BookMark book={book} />
         <span data-row-figure="" className="font-bold text-ink">
           {amount}
         </span>{" "}
-        <span className="font-medium text-ink-2">{BOOK[book].word}</span>
+        <span className="font-medium text-ink-2">{bookWord(book, done)}</span>
         {mark && <span className="text-ink-3"> · {mark}</span>}
       </span>
     );
-  // Spaces between the parts, so a screen reader hears "$14,000 Grow · Estimate".
+  // Spaces between the parts, so a screen reader hears "$14,000 to earn · Estimate".
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-faint",
-        book === "grow"
-          ? "bg-grow-soft shadow-[inset_0_0_0_1px_var(--color-grow-line)]"
-          : "bg-save-soft shadow-[inset_0_0_0_1px_var(--color-save-line)]",
-      )}
-    >
+    <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint">
       <BookMark book={book} /> <span className="font-bold text-ink">{amount}</span>{" "}
-      <span className="font-medium text-ink-2">{BOOK[book].word}</span>
+      <span className="font-medium text-ink-2">{bookWord(book, done)}</span>
       {mark && <span className="text-ink-3"> · {mark}</span>}
     </span>
   );
@@ -95,7 +83,7 @@ export function CategoryTag(of: CategoryOf): ReactNode {
 
 export function pillWorth(of: CategoryOf): PillWorth | null {
   const shown = shownFigure(of);
-  return shown ? { amount: shown.amount, word: BOOK[shown.book].word } : null;
+  return shown ? { amount: shown.amount, word: bookWord(shown.book, shown.done) } : null;
 }
 
 export function workPillWorth(work: WorkWorth): PillWorth | null {
@@ -113,7 +101,12 @@ export function sameChip(a: CategoryOf, b: CategoryOf): boolean {
   const one = shownFigure(a);
   const other = shownFigure(b);
   if (!one || !other) return !one && !other;
-  return one.amount === other.amount && one.book === other.book && one.mark === other.mark;
+  return (
+    one.amount === other.amount &&
+    one.book === other.book &&
+    one.done === other.done &&
+    one.mark === other.mark
+  );
 }
 
 /** The book of the figure a card's tag shows; null for an Answer. */
@@ -147,9 +140,16 @@ export function WorkCategoryTag({
 function shownFigure({ financial, worth, estimate, category }: CategoryOf): Shown | null {
   if (financial && hasFigure(financial)) {
     const book = financial.category === "save" ? "save" : "grow";
-    const realized = (financial.history ?? []).reduce((sum, entry) => sum + entry.amount_cents, 0);
-    const mark = realized > 0 ? "Realized" : financial.basis === "estimated" ? "Est." : undefined;
-    return { book, amount: financialAmount(financial), mark };
+    const { cents, all } = cameTrue(financial);
+    const part = preciseMoney(cents, financial.currency ?? "USD");
+    const mark = all
+      ? undefined
+      : cents > 0
+        ? `${part} ${bookWord(book, true)}`
+        : financial.basis === "estimated"
+          ? "Est."
+          : undefined;
+    return { book, amount: financialAmount(financial), done: all, mark };
   }
   if (financial && financialSettled(financial)) return null;
   const value =
@@ -159,6 +159,7 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
   return {
     book: value.book,
     amount: figure(value),
+    done: false,
     mark:
       value.by?.kind === "user"
         ? "You said"

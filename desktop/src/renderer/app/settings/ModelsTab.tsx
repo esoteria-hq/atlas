@@ -40,7 +40,7 @@ function TabLabel({ label, ready }: { label: string; ready: boolean }) {
     <span className="inline-flex items-center gap-1.5">
       <span
         aria-hidden="true"
-        className={cn("size-1.5 rounded-full", ready ? "bg-settled" : "bg-ink-4 opacity-50")}
+        className={cn("size-1.5 rounded-full", ready ? "bg-current" : "bg-ink-4 opacity-50")}
       />
       <span>{label}</span>
     </span>

@@ -1,5 +1,6 @@
 // Settings › What Atlas brings: compact cadence, hours, watching list, learned items, and advanced
 // routing tucked out of the way.
+import { Icon } from "../../components/icon";
 import { type FormEvent, use, useState } from "react";
 import type {
   BringingLesson,
@@ -7,12 +8,8 @@ import type {
   LessonChange,
   StandingCheck,
 } from "../../../contract/generated";
-import {
-  type BringingLevel,
-  useBringing,
-  useBringingChange,
-  type WritingHours,
-} from "../../api/bringing";
+import { useBringing, useBringingChange, type WritingHours } from "../../api/bringing";
+import { clockWords } from "../../../shared/clock-words";
 import { EngineContext } from "../../api/engine-context";
 import type { ReconnectAlertChannel } from "../../api/sync";
 import { toast } from "../../components/toast";
@@ -25,10 +22,12 @@ import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { syncSetReconnectAlerts, useSyncState } from "../../store/sync-state";
 import { areaLabel } from "../work";
+import { BringingDial } from "./BringingDial";
 import { EventFilterGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsFrame";
 import {
   CARD,
+  Fold,
   Group,
   NOTE,
   NotReady,
@@ -44,16 +43,6 @@ import { FIELD_LOOK } from "../../components/ui/field";
 import { TimeField } from "../../components/ui/time-field";
 
 const FIELD = `${FIELD_LOOK} h-8 min-w-0 px-2.5 text-meta`;
-
-export const LEVELS: readonly (readonly [level: BringingLevel, name: string, line: string])[] = [
-  ["quiet", "Quiet", "Only what clearly needs you."],
-  ["balanced", "Balanced", "What Atlas judges worth your time."],
-  ["eager", "Eager", "Anything that might help."],
-];
-
-const LEVEL_OPTIONS: readonly { value: BringingLevel; label: string }[] = LEVELS.map(
-  ([value, label]) => ({ value, label }),
-);
 
 const RECONNECT_ALERT_OPTIONS: readonly { value: ReconnectAlertChannel; label: string }[] = [
   { value: "none", label: "Off" },
@@ -100,20 +89,23 @@ function BringingGroups({ page }: { page: BringingPage }) {
   const engine = use(EngineContext);
   const syncState = useSyncState();
   const tried = (made: Promise<void>) => void attempt(made);
+  const most = page.notifications_a_day ?? page.default_notifications_a_day;
   return (
     <>
-      <div data-ui-anchor="bringing-level" className="flex flex-col gap-2">
+      <BringingDial
+        level={page.level}
+        most={most}
+        locked={locked}
+        onPull={(level) => attempt(run("bringing.set_level", { level }))}
+      />
+      <Fold
+        title="Details"
+        state={[
+          page.hours ? `${spoken(page.hours.start)} to ${spoken(page.hours.end)}` : "Any hour",
+          `${page.standing_checks.length} watched`,
+        ].join(", ")}
+      >
         <ul className={ROWS}>
-          <Row title="Cadence">
-            <Segmented
-              label="How much Atlas brings"
-              value={page.level}
-              options={LEVEL_OPTIONS}
-              size="sm"
-              disabled={locked}
-              onChange={(level) => tried(run("bringing.set_level", { level }))}
-            />
-          </Row>
           <WritingFirstRow
             key={JSON.stringify([
               page.hours,
@@ -124,7 +116,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
             locked={locked}
             run={run}
           />
-          <Row title="Dollar estimates on cards">
+          <Row icon="tag" title="Dollar estimates on cards">
             <Switch
               on={page.card_valuation ?? true}
               label="Estimate dollar impact on cards"
@@ -136,7 +128,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
               }
             />
           </Row>
-          <Row title="Automated problem alerts">
+          <Row icon="alert" title="Alerts from your tools" sub="When one reports a problem">
             <Switch
               on={page.automated_alerts ?? false}
               label="Wake on automated problem alerts"
@@ -150,7 +142,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
               }
             />
           </Row>
-          <Row title="Stuck routine reconnect alerts">
+          <Row icon="repeat" title="A routine stuck on a sign-in">
             <Segmented
               label="Stuck routine reconnect alerts"
               value={syncState.reconnect_alert_channel}
@@ -163,34 +155,40 @@ function BringingGroups({ page }: { page: BringingPage }) {
             />
           </Row>
         </ul>
-      </div>
 
-      <Group anchor="bringing-checks" title={`Watching · ${page.standing_checks.length}`}>
-        <StandingChecks checks={page.standing_checks} locked={locked} run={run} />
-      </Group>
+        <Group anchor="bringing-checks" title={`Watching · ${page.standing_checks.length}`}>
+          <StandingChecks checks={page.standing_checks} locked={locked} run={run} />
+        </Group>
 
-      <Group
-        anchor="bringing-lessons"
-        title="Learned"
-        action={
-          <Button variant="link" onClick={() => navigator.go("memory")}>
-            Open Memory
-          </Button>
-        }
-      >
-        <Lessons
-          lessons={page.lessons}
-          preferences={page.preferences}
-          changes={page.changes}
-          locked={locked}
-          run={run}
-        />
-      </Group>
+        <Group
+          anchor="bringing-lessons"
+          title="Learned"
+          action={
+            <Button variant="link" onClick={() => navigator.go("memory")}>
+              Open Memory
+            </Button>
+          }
+        >
+          <Lessons
+            lessons={page.lessons}
+            preferences={page.preferences}
+            changes={page.changes}
+            locked={locked}
+            run={run}
+          />
+        </Group>
 
-      <EventFilterGroup decision={page.decision} />
+        <EventFilterGroup decision={page.decision} />
+      </Fold>
     </>
   );
 }
+
+/** "9 am" of "09:00". */
+const spoken = (time: string): string => {
+  const [hour = 0, minute = 0] = time.split(":").map(Number);
+  return clockWords(hour, minute);
+};
 
 const timeOf = (hours: WritingHours | null, end: "start" | "end") => hours?.[end] ?? "";
 
@@ -221,9 +219,12 @@ function WritingFirstRow({
     );
   };
   return (
-    <li data-ui-anchor="bringing-writing-first" className="px-5 py-3">
-      <form onSubmit={submit} className="flex flex-wrap items-center justify-between gap-2.5">
-        <span className="text-body font-medium text-ink">Hours &amp; daily cap</span>
+    <li data-ui-anchor="bringing-writing-first" className="group px-4 py-3">
+      <form onSubmit={submit} className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <Icon name="clock" className="flex-none text-ink-2" />
+        <span className="min-w-[140px] flex-1 text-body font-medium text-ink">
+          Hours &amp; daily cap
+        </span>
         <div className="flex flex-wrap items-center gap-2">
           <TimeField
             aria-label="From"
@@ -312,7 +313,7 @@ function StandingChecks({
     <div className={cn(CARD, "overflow-hidden")}>
       <form
         onSubmit={(event) => void add(event)}
-        className="flex items-center gap-2 border-b border-hair-2 bg-paper px-3 py-2.5"
+        className="flex items-center gap-2 border-b border-hair-2 p-3"
       >
         <input
           aria-label="Something to watch for"
@@ -337,7 +338,7 @@ function StandingChecks({
           {checks.map(({ check, area }) => {
             const where = area ? areaLabel(area) : undefined;
             return (
-              <Row key={`${area ?? ""}:${check}`} title={check}>
+              <Row key={`${area ?? ""}:${check}`} icon="watch" title={check}>
                 {where && <Chip tone="plain">{where}</Chip>}
                 <Button
                   size="sm"
@@ -384,7 +385,7 @@ function Lessons({
   return (
     <ul aria-label="What Atlas noticed" className={ROWS}>
       {preferences?.map((line) => (
-        <Row key={`pref:${line}`} title={line} sub="Your preference" />
+        <Row key={`pref:${line}`} icon="thup" title={line} sub="Your preference" />
       ))}
       {lessons.map((lesson) =>
         correcting === lesson.words ? (
@@ -397,7 +398,7 @@ function Lessons({
             />
           </li>
         ) : (
-          <Row key={lesson.words} title={lesson.shown}>
+          <Row key={lesson.words} icon="book" title={lesson.shown}>
             <Button
               size="sm"
               variant="ghost"
@@ -420,7 +421,7 @@ function Lessons({
         ),
       )}
       {undoable.map((change) => (
-        <Row key={change.id} title={change.shown} sub="Changed this week">
+        <Row key={change.id} icon="undo" title={change.shown} sub="Changed this week">
           <Button
             size="sm"
             variant="quiet"

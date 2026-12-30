@@ -1,16 +1,15 @@
 // Sample meeting pages for development (see sample.ts); changes last until a reload.
 import type { MeetingRecord, MeetingView } from "../../src/renderer/api/meeting";
+import { onTheirClock } from "./sample-dates";
 import { sampleMeetings } from "./sample-meetings";
 
 const ACME: () => MeetingRecord = () => {
-  const start = new Date();
-  start.setDate(start.getDate() - 1);
-  start.setHours(15, 1, 0, 0);
+  const start = Date.parse(onTheirClock(-1, 15, 1));
   return {
     id: "rec-acme",
     title: null,
-    startedAt: start.getTime(),
-    endedAt: start.getTime() + 41 * 60_000,
+    startedAt: start,
+    endedAt: start + 41 * 60_000,
     summary:
       "Priya will take the **multi-year renewal** to Acme's board if the price is in writing. She asked about a second procurement seat; the pilot results carried the call.",
     decisions: [

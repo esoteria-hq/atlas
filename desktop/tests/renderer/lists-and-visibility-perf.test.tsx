@@ -1,6 +1,6 @@
 // Hidden-window visibility pausing (TanStack focusManager + Orb rAF) and virtualized lists/grids.
 import { focusManager } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineClient } from "../../src/shared/engine-client";
 import { Orb } from "../../src/renderer/components/orb/Orb";
@@ -8,7 +8,6 @@ import { createReach } from "../../src/renderer/store/reach";
 import { $windowShown, setWindowShown } from "../../src/renderer/store/window-visibility";
 import { FakeWindowShown } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { drawnRows, fakeLayout, scrollPageTo } from "./fake-layout";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -32,6 +31,7 @@ describe("hidden-window visibility pauses pollers and Orb animation", () => {
     HTMLCanvasElement.prototype.getContext = (() => ({
       clearRect: () => painted++,
       beginPath: () => undefined,
+      moveTo: () => undefined,
       arc: () => undefined,
       fill: () => undefined,
       set fillStyle(_value: string) {
@@ -74,7 +74,8 @@ describe("hidden-window visibility pauses pollers and Orb animation", () => {
     render(<Orb size={30} state="working" />);
     expect($windowShown.get()).toBe(true);
     expect(focusManager.isFocused()).toBe(true);
-    expect(paintsOver(500)).toBeGreaterThan(20);
+    // 30 a second at rest.
+    expect(paintsOver(500)).toBeGreaterThan(12);
 
     act(() => shown.show(false));
     expect($windowShown.get()).toBe(false);
@@ -84,7 +85,8 @@ describe("hidden-window visibility pauses pollers and Orb animation", () => {
     act(() => shown.show(true));
     expect($windowShown.get()).toBe(true);
     expect(focusManager.isFocused()).toBe(true);
-    expect(paintsOver(500)).toBeGreaterThan(20);
+    // 30 a second at rest.
+    expect(paintsOver(500)).toBeGreaterThan(12);
 
     act(() => shown.show(false));
     expect($windowShown.get()).toBe(false);
@@ -99,9 +101,8 @@ describe("hidden-window visibility pauses pollers and Orb animation", () => {
 
 describe("SheetGrid row virtualization", () => {});
 
-describe("RolodexPage virtualization", () => {
-  it("renders only the visible window when more than 60 people are loaded", async () => {
-    fakeLayout();
+describe("RolodexPage with many people", () => {
+  it("draws a screen of 50 at a time, however many there are", async () => {
     const engine = new FakeEngine();
     for (let i = 1; i <= 120; i++) {
       const name = `Contact ${String(i).padStart(3, "0")}`;
@@ -122,15 +123,13 @@ describe("RolodexPage virtualization", () => {
     await screen.findByRole("heading", { level: 1, name: "People" });
     await screen.findByRole("button", { name: /Contact 001/ });
 
-    await user.click(screen.getByRole("button", { name: "Show more" }));
-
-    await waitFor(() => expect(drawnRows()).toBeGreaterThan(5));
-    expect(drawnRows()).toBeLessThan(40);
+    const drawn = () => screen.getAllByRole("button", { name: /Contact \d{3}/ }).length;
+    expect(drawn()).toBe(50);
     expect(screen.queryByRole("button", { name: /Contact 095/ })).not.toBeInTheDocument();
 
-    await scrollPageTo(95 * 56);
+    await user.click(screen.getByRole("button", { name: "Show more" }));
 
     expect(await screen.findByRole("button", { name: /Contact 095/ })).toBeInTheDocument();
-    expect(drawnRows()).toBeLessThan(40);
+    expect(drawn()).toBe(100);
   });
 });

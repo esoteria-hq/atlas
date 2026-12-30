@@ -8,7 +8,7 @@ import { SHOW_ENGINE_UPDATING_AFTER_MS } from "../../src/renderer/app/shell/use-
 import { readUpdateCard } from "../../src/renderer/store/update-card";
 import { FakeSelfHosting } from "./fake-self-hosting";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, settingsTo } from "./open-main-window";
 
 const NOTES: ReleaseNotes = {
   new: [
@@ -47,13 +47,13 @@ afterEach(() => {
 });
 
 describe("the update card", () => {
-  it("shows the download's progress in plum, and that Atlas asks before it restarts", async () => {
+  it("shows how far the download is, and that Atlas asks before it restarts", async () => {
     const updates = new FakeUpdates({ ...READY, phase: "downloading", progress: 42 });
     await openMainWindow({ bridge: updates.bridge });
     const getting = await card("Getting Atlas 0.5.0");
     const bar = within(getting).getByRole("progressbar", { name: "Update" });
     expect(bar).toHaveAttribute("aria-valuenow", "42");
-    expect(bar.querySelector("i")).toHaveClass("bg-work");
+    expect(bar.querySelector<HTMLElement>(".line")?.style.getPropertyValue("--along")).toBe("0.42");
     expect(within(getting).getByText("42%")).toBeInTheDocument();
     expect(
       within(getting).getByText("Keep working. Atlas asks before it restarts."),
@@ -361,8 +361,7 @@ describe("Settings › Updates", () => {
       bridge: updates.bridge,
       sources: new FakeSettings().sources,
     });
-    await railTo(user, "Settings");
-    await user.click(await screen.findByRole("button", { name: "Updates" }));
+    await settingsTo(user, "Updates");
     const notes = await screen.findByRole("region", { name: "What's new in Atlas 0.4.2" });
     expect(within(notes).getByText("Each new version of Atlas says what changed.")).toBeVisible();
     expect(within(notes).getByText("Plus 3 smaller fixes.")).toBeInTheDocument();

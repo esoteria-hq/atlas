@@ -6,6 +6,12 @@ import type { PieceKind } from "./kinds";
 
 export interface MakePrompt {
   readonly label: string;
+  /** What its key shows beside its kind's icon. */
+  readonly short: string;
+  /** The words on its blank: the ask's own, never a sample of what will come. */
+  readonly blank: readonly string[];
+  /** A sheet's blank: its columns. */
+  readonly columns?: readonly string[];
   readonly kind: PieceKind;
   readonly words: string;
 }
@@ -13,21 +19,30 @@ export interface MakePrompt {
 export const MAKE_PROMPTS: readonly MakePrompt[] = [
   {
     label: "Write a 1-page brief",
+    short: "1-page brief",
+    blank: ["Executive brief", "From today's meetings"],
     kind: "document",
     words: "a 1-page executive brief from today's meetings",
   },
   {
     label: "Make a 6-slide deck",
+    short: "6-slide deck",
+    blank: ["This week's update", "6 slides"],
     kind: "deck",
     words: "a 6-slide update deck for this week",
   },
   {
     label: "Make a cash forecast sheet",
+    short: "Cash forecast",
+    blank: [],
+    columns: ["Week", "In", "Out", "Left"],
     kind: "sheet",
     words: "a 13-week cash forecast sheet",
   },
   {
     label: "Make a picture",
+    short: "Picture",
+    blank: [],
     kind: "picture",
     words: "a clean visual for our announcement",
   },
@@ -124,6 +139,10 @@ export const MAKE_WORDS = {
   kindsLabel: "Which pieces to show",
   moreKinds: "More kinds",
   library: "Library",
+  recent: "Recent",
+  from: "From",
+  itsChat: "The chat it was made in",
+  all: (count: number) => `All ${count}`,
 } as const;
 
 export const versionsWords = (count: number): string | null =>

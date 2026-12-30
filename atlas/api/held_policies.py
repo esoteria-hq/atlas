@@ -21,7 +21,6 @@ ALWAYS_ON_THE_FLOOR = "This always asks first, so there's no Always allow: allow
 ALLOW_ONCE = "Allow once"
 ALLOW = "Allow"
 DENY = "Deny"
-DONT_ALLOW = "Don't allow"
 CANT_BE_UNDONE = "This can't be undone."
 RAW_REQUEST = "This runs exactly this request in your account."
 EMAILS_EVERYONE = "This emails everyone on the list as soon as you allow it."
@@ -219,7 +218,7 @@ MAC_APP = KindPolicy(
         str(card.payload["app"]), card.payload.get("platform", "macos")
     ),
     yes=YesWords(beside_always=ALLOW),
-    no=DONT_ALLOW,
+    no=DENY,
     offers_always=lambda _card: True,
     always_allow=lambda database, card, now: mac_app_cards.always_allow(database, card, now=now),
     always_allowed=lambda _database, card: mac_app_cards.always_allowed(card),
@@ -228,7 +227,7 @@ MAC_APP = KindPolicy(
 SCREEN_CONTROL = KindPolicy(
     title=lambda _card, _view, _does: screen_lease.title(),
     yes=YesWords(beside_always=ALLOW, alone=ALLOW),
-    no=DONT_ALLOW,
+    no=DENY,
     offers_always=lambda _card: False,
 )
 LAUNCH = replace(HELD, risk=_starts_at_once)

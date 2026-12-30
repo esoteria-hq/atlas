@@ -138,7 +138,7 @@ export function OwnAppSetup({
 export function OwnAppInstead({ c, app }: { c: Connector; app: OwnClientApp }) {
   return (
     <details className="text-meta text-ink-2">
-      <summary className="cursor-pointer">Use your own {c.name} app instead</summary>
+      <summary>Use your own {c.name} app instead</summary>
       <div className="pt-3">
         <OwnAppSetup c={c} app={app} folded />
       </div>

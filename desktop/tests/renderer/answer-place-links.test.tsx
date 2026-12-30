@@ -30,7 +30,7 @@ describe("a link to a place in the app", () => {
     );
   });
 
-  it("opens Auto-review alone, at the user's rules", async () => {
+  it("opens Rules at Auto-review, at the user's rules", async () => {
     const { user } = await answered(
       "Add it in [Settings › Auto-review › Your rules](#atlas/settings/reach/rules).",
     );
@@ -41,11 +41,11 @@ describe("a link to a place in the app", () => {
 
     const rules = await screen.findByRole("region", { name: "Rules" });
     await waitFor(() => expect(rules).toHaveAttribute("data-ui-marked"));
-    expect(screen.getByRole("heading", { level: 2, name: "Auto-review" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Auto-review" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Voice & keys" })).toBeNull();
     expect(
       within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
-        name: "Auto-review",
+        name: "Rules",
       }),
     ).toHaveAttribute("aria-current", "page");
   });

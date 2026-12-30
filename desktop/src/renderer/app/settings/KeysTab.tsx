@@ -1,6 +1,6 @@
 // Settings › Voice and keys, in groups: Shortcuts, Writing, Audio and App behavior.
 import { useEffect, useState } from "react";
-import { type KeyChoices, type KeyName, keysHold } from "../../../shared/keys";
+import type { KeyChoices, KeyName } from "../../../shared/keys";
 import {
   type KeyFix,
   type KeyNotice,
@@ -18,7 +18,7 @@ import { SettingsFrame } from "./SettingsFrame";
 import { SoundsRow } from "./SoundsRow";
 import { WritingSettings } from "./WritingSettings";
 import { Switch } from "../../components/ui/switch";
-import { BOX, Group, Row, ROWS, StatusDot, useKeptSwitch } from "./settings-parts";
+import { Group, Row, ROWS, StatusDot, useKeptSwitch } from "./settings-parts";
 
 const DICTATE_DOES = "Types what you say into any app.";
 const COMPOSE_DOES = "Ask or tell Atlas anything.";
@@ -34,15 +34,12 @@ export function KeysTab() {
   const backup = backupLine(health, words);
   const notices = keyNotices(health, words);
   return (
-    <SettingsFrame
-      tab="keys"
-      action={notices.length === 0 ? <StatusDot tone="ok">Keys active</StatusDot> : undefined}
-    >
+    <SettingsFrame tab="keys">
       <Group
         title="Shortcuts"
-        sub={keysHold(window.atlas.platform) ? "Click a key to change" : undefined}
+        action={notices.length === 0 && <StatusDot tone="ok">Keys active</StatusDot>}
       >
-        <div className={BOX}>
+        <div className="grid grid-cols-2 gap-3 max-[960px]:grid-cols-1">
           <KeyPicker
             key={`compose-${asked?.key === "compose" ? asked.at : 0}`}
             which="compose"
@@ -87,6 +84,7 @@ function BehaviorGroup() {
         {recordings && (
           <Row
             anchor="capsule-in-recordings"
+            icon="camera"
             title="Show capsule in recordings"
             sub="Visible in screen shares and screenshots"
           >
@@ -99,11 +97,7 @@ function BehaviorGroup() {
           </Row>
         )}
         {login && (
-          <Row
-            anchor="open-at-login"
-            title="Open Atlas at login"
-            sub="Shortcuts work right after signing in"
-          >
+          <Row anchor="open-at-login" icon="home" title="Open Atlas at login">
             <Switch
               on={login.on}
               label="Open Atlas at login"

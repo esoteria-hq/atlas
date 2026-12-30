@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { HeardOutcome, VoiceBridge } from "../../src/preload/bridge";
 import type { FakeCompose } from "./fake-bridge";
-import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses, reachAtlas } from "./open-main-window";
 
 function voiceHearing(words: string, compose: () => FakeCompose): VoiceBridge {
   return {
@@ -25,6 +25,7 @@ describe("voice at the website", () => {
     });
     compose = page.compose;
 
+    reachAtlas();
     await page.user.click(screen.getByRole("button", { name: "Talk" }));
     await page.user.click(await screen.findByRole("button", { name: "Stop and type it in" }));
 
@@ -57,6 +58,7 @@ describe("voice at the website", () => {
 
   it("the desktop omits the web-only Talk to Atlas key while offering inline mic dictation", async () => {
     await openMainWindow();
+    reachAtlas();
 
     expect(screen.queryByRole("button", { name: "Talk to Atlas" })).toBeNull();
     expect(screen.getByRole("button", { name: "Talk" })).toBeInTheDocument();

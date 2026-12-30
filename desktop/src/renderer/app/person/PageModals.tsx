@@ -11,6 +11,7 @@ import { Markdown } from "../../components/markdown";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { useRepZone } from "../../api/settings";
 import { whenOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import { waitsForAtlas } from "../rolodex";
@@ -52,6 +53,7 @@ export function PageHistory({
   const undo = useUndoChange();
   const [refused, setRefused] = useState<string | null>(null);
   const now = useMinute();
+  const zone = useRepZone();
   const undoOne = (change: RolodexChange) => {
     if (waitsForAtlas(offline)) return;
     setRefused(null);
@@ -86,7 +88,7 @@ export function PageHistory({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-meta text-ink [overflow-wrap:anywhere]">{change.why}</span>
                 <span className="text-faint text-ink-3">
-                  {BY[change.by]}, {whenOf(Date.parse(change.at), now)}
+                  {BY[change.by]}, {whenOf(Date.parse(change.at), now, zone)}
                 </span>
               </span>
               <Button

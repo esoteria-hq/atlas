@@ -2,10 +2,10 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import { $arrived, $heard, $inView, show } from "../../src/renderer/store/voice";
+import { $arrived, $heard, $inView, litBy, show } from "../../src/renderer/store/voice";
 import { teachKeyOnce } from "../../src/renderer/store/taught";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, openWaiting, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
@@ -186,7 +186,7 @@ describe("the key, taught once", () => {
   });
 });
 
-describe("Home's stopping card, lit by arrival", () => {
+describe("Home's stopping card, opened from its leaf", () => {
   const FAILED: ApprovalCard = {
     ...OLDER,
     id: "card-failed",
@@ -200,6 +200,7 @@ describe("Home's stopping card, lit by arrival", () => {
     const engine = new FakeEngine();
     for (const card of [FAILED, EMAIL]) engine.cards.set(card.id, structuredClone(card));
     const page = await openMainWindow({ engine });
+    await openWaiting();
     await screen.findByRole("region", { name: FAILED.summary });
     await waitFor(() => expect($arrived.get()).toBe(FAILED.id));
     return { ...page, engine };
@@ -214,7 +215,7 @@ describe("Home's stopping card, lit by arrival", () => {
     const printed = document.querySelectorAll("[data-card-say]");
     expect(printed).toHaveLength(1);
     expect(printed[0]?.textContent).not.toMatch(/Send|Try again/);
-    expect(screen.getByText("Atlas is stopped on 1 thing.")).toBeInTheDocument();
+    expect(screen.getByText(/^1 blocked/)).toBeInTheDocument();
 
     expect(await say("send it")).toMatchObject(NEEDS_A_CLICK);
     expect(await say("try again")).toMatchObject(NEEDS_A_CLICK);
@@ -248,6 +249,7 @@ describe("arriving on Needs you from a chat", () => {
     const engine = new FakeEngine();
     engine.cards.set(STUCK.id, structuredClone(STUCK));
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with Priya and Sam{Enter}");
     const run = await engine.nextRun();
     const drafts = Array.from({ length: count }, (_, n) => ({
@@ -312,15 +314,15 @@ describe("arriving on Needs you from a chat", () => {
     expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
   });
 
-  it("the light falling from a decided card is the window's move: the Now card stays open", async () => {
+  it("the light falling from a decided card is the window's move: the next in line opens, aimed at by nobody", async () => {
     const { engine } = await fromChat(2, false);
     await waitFor(() => expect($arrived.get()).toBe(STUCK.id));
     act(() => show("card-draft-0"));
     await screen.findByRole("region", { name: "Email to person0@acme.com: Following up" });
     await engineDoes(() => engine.settleCard("card-draft-0", "sent"));
-    await waitFor(() => expect($inView.get()?.by).toBe("window"));
-    expect(
-      screen.queryByRole("region", { name: "Email to person1@acme.com: Following up" }),
-    ).toBeNull();
+    await screen.findByRole("region", { name: "Email to person1@acme.com: Following up" });
+    expect($inView.get()?.by).not.toBe("user");
+    // Lit by coming next, never as a card the user picked: a spoken yes knows the difference.
+    await waitFor(() => expect(litBy("card-draft-1")).toBe("arrival"));
   });
 });

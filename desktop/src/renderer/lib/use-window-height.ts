@@ -20,4 +20,5 @@ export function useShorterThan(px: number): boolean {
   );
 }
 
-export const useShortWindow = (): boolean => useShorterThan(840);
+/** A laptop's window: Home keeps what waits to a row, so the page under it stays open. */
+export const useShortWindow = (): boolean => useShorterThan(1_000);

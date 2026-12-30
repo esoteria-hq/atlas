@@ -1,0 +1,136 @@
+/* People's cards and rows (PageRow.tsx, WithinReach.tsx). */
+.person-card {
+  /* A key coming up on it lays out nothing else on the page. */
+  contain: layout style;
+  position: relative;
+  width: 236px;
+  min-width: 0;
+  max-height: 288px;
+  border-radius: 16px;
+  transition:
+    box-shadow 0.22s var(--ease-paper),
+    transform 0.22s var(--ease-paper);
+}
+.person-card > button:first-child {
+  border-radius: inherit;
+}
+@media (hover: hover) {
+  .person-card:hover {
+    box-shadow: var(--shadow-raise);
+    transform: translateY(-2px);
+  }
+}
+.person-act {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  animation: person-act 0.16s var(--ease-paper);
+}
+@keyframes person-act {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+/* A dense list's row: its face on the page's own edge, a hairline between two. */
+.person-row {
+  position: relative;
+  width: 356px;
+  min-height: 52px;
+  margin-left: -12px;
+  content-visibility: auto;
+  contain-intrinsic-size: 356px 62px;
+}
+.person-row::before {
+  content: "";
+  position: absolute;
+  inset: auto 12px 0 68px;
+  border-bottom: 1px solid var(--color-hair-2);
+}
+.person-row .person-act {
+  top: calc(50% - 15px);
+  right: 10px;
+}
+.person-row:has(.person-act) > button > span:last-child {
+  visibility: hidden;
+}
+.person-row:has(> button:focus-visible) {
+  content-visibility: visible;
+}
+.people-rows {
+  column-gap: 32px;
+  row-gap: 0;
+  --rows: 7;
+}
+/* A card stops at 288 px. Two rows only where both stand clear, three where all do; a dense list
+   takes as many as there is height for. */
+.people .walk-rows {
+  grid-template-rows: repeat(var(--rows, 2), minmax(0, 288px));
+}
+.people .people-rows {
+  grid-template-rows: repeat(var(--rows), minmax(0, 68px));
+}
+@container walk (max-height: 548px) {
+  .people .walk-rows {
+    --rows: 1;
+  }
+  .people .people-rows {
+    --rows: 6;
+  }
+}
+@container walk (max-height: 460px) {
+  .people .people-rows {
+    --rows: 5;
+  }
+}
+@container walk (max-height: 400px) {
+  .people .people-rows {
+    --rows: 4;
+  }
+}
+@container walk (max-height: 320px) {
+  .people .people-rows {
+    --rows: 3;
+  }
+}
+@container walk (min-height: 660px) {
+  .people .people-rows {
+    --rows: 9;
+  }
+}
+@container walk (min-height: 768px) {
+  .people .walk-rows {
+    --rows: 3;
+  }
+  .people .people-rows {
+    --rows: 10;
+  }
+}
+/* A short window: a smaller face leaves the words their room. */
+@media (max-height: 640px) {
+  .person-card > button {
+    padding-block: 12px;
+  }
+  .person-card .face {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .person-card {
+    transition: none;
+  }
+  .person-act {
+    animation: none;
+  }
+}
+
+/* In a short window a group's name comes up over the picture's foot: it keeps its own ground. */
+@media (max-height: 640px) {
+  .people [data-walk-stop] h2 {
+    margin-inline: -6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--color-paper-2);
+  }
+}
