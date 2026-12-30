@@ -135,7 +135,7 @@ async def test_navan_userinfo_http_error_with_non_json_body_reports_status(
     transport = httpx.MockTransport(lambda _request: httpx.Response(status, text=body))
     async with httpx.AsyncClient(transport=transport) as http:
         with pytest.raises(OAuthError) as failed:
-            await NAVAN.account(http, Tokens("tok", None, 0.0, ()))
+            await NAVAN.account(http, Tokens("tok", "", 0.0, ()))
 
     assert (failed.value.error, failed.value.description) == (
         "profile_failed",

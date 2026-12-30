@@ -343,12 +343,30 @@ def test_rolodex_accuracy_prints_what_lint_graded(capsys: pytest.CaptureFixture[
     )
 
 
-def test_smolvm_up_preserves_flags_passed_before_subcommand() -> None:
-    from atlas.cli import _parser
+def test_smolvm_up_preserves_flags_passed_before_subcommand(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas import cloud_computer_smolvm
 
-    parser = _parser(["cloud-computer"])
+    seen: list[cloud_computer_smolvm.SmolvmOptions] = []
+    rewound_ports: list[int | None] = []
 
-    before_up = parser.parse_args(
+    def fake_up(
+        *,
+        options: cloud_computer_smolvm.SmolvmOptions,
+        say: object = None,
+    ) -> str:
+        seen.append(options)
+        return f"http://127.0.0.1:{options.port}"
+
+    def fake_rewind(checkpoint_name: str, *, port: int | None = None, say: object = None) -> str:
+        rewound_ports.append(port)
+        return f"http://127.0.0.1:{port or 18790}"
+
+    monkeypatch.setattr(cloud_computer_smolvm, "run_in_smolvm", fake_up)
+    monkeypatch.setattr(cloud_computer_smolvm, "smolvm_rewind", fake_rewind)
+
+    main(
         [
             "cloud-computer",
             "smolvm",
@@ -361,15 +379,25 @@ def test_smolvm_up_preserves_flags_passed_before_subcommand() -> None:
             "up",
         ]
     )
-    assert (before_up.port, before_up.image, before_up.storage) == (19000, "custom", 50)
-
-    after_up = parser.parse_args(
-        ["cloud-computer", "smolvm", "up", "--port", "19001", "--image", "other", "--storage", "60"]
+    main(
+        [
+            "cloud-computer",
+            "smolvm",
+            "up",
+            "--port",
+            "19001",
+            "--image",
+            "other",
+            "--storage",
+            "60",
+        ]
     )
-    assert (after_up.port, after_up.image, after_up.storage) == (19001, "other", 60)
+    main(["cloud-computer", "smolvm", "up"])
+    main(["cloud-computer", "smolvm", "rewind", "ckpt-1"])
 
-    defaults = parser.parse_args(["cloud-computer", "smolvm", "up"])
-    assert (defaults.port, defaults.image, defaults.storage) == (18790, "debian:13-slim", 30)
-
-    rewound = parser.parse_args(["cloud-computer", "smolvm", "rewind", "ckpt-1"])
-    assert rewound.port is None
+    assert seen == [
+        cloud_computer_smolvm.SmolvmOptions(port=19000, image="custom", storage_gb=50),
+        cloud_computer_smolvm.SmolvmOptions(port=19001, image="other", storage_gb=60),
+        cloud_computer_smolvm.SmolvmOptions(port=18790, image="debian:13-slim", storage_gb=30),
+    ]
+    assert rewound_ports == [None]
