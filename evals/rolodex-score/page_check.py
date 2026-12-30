@@ -118,11 +118,13 @@ async def judged(
 def _verdicts(text: str) -> dict[int, Json]:
     start, end = text.find("{"), text.rfind("}")
     try:
-        found: list[object] = json.loads(text[start : end + 1])["verdicts"]
+        found: object = json.loads(text[start : end + 1])["verdicts"]
+        if not isinstance(found, list):
+            return {}
+        judged = [cast(Json, each) for each in cast(list[object], found) if isinstance(each, dict)]
+        return {int(each["n"]): each for each in judged if each.get("verdict") in VERDICTS}
     except (ValueError, KeyError, TypeError):
         return {}
-    judged = [cast(Json, each) for each in found if isinstance(each, dict)]
-    return {int(each["n"]): each for each in judged if each.get("verdict") in VERDICTS}
 
 
 def counted(rows: list[Json]) -> Json:
