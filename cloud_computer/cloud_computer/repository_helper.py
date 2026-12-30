@@ -56,7 +56,7 @@ def safe_path(name: str) -> str:
     parts = name.split("/")
     if not name or name.startswith("/") or any(p in {"", ".", "..", ".git"} for p in parts):
         raise ValueError("Repository paths must stay inside the checkout, outside Git metadata.")
-    if "\\0" in name or len(name.encode()) > 4096:
+    if "\0" in name or len(name.encode()) > 4096:
         raise ValueError("Repository path is unsafe.")
     return name
 
