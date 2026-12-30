@@ -180,4 +180,47 @@ describe("References under What Atlas knows", () => {
     await user.click(previewButton);
     expect(await within(section).findByText("SOC 2 Type II renewed annually.")).toBeInTheDocument();
   });
+
+  it("clears a previously chosen file when the user later picks an empty or oversized file", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMemory(engine);
+    const section = await screen.findByRole("region", { name: "References" });
+
+    await user.click(within(section).getByRole("button", { name: "Add reference" }));
+    await user.click(
+      within(screen.getByRole("radiogroup", { name: "Reference kind" })).getByRole("radio", {
+        name: "File",
+      }),
+    );
+
+    const fileInput = screen.getByLabelText("Reference file") as HTMLInputElement;
+    const validFile = new File(["valid notes"], "notes.txt", { type: "text/plain" });
+    await user.upload(fileInput, validFile);
+    expect(await screen.findByText("Selected: notes.txt")).toBeInTheDocument();
+
+    const emptyFile = new File([], "empty.txt", { type: "text/plain" });
+    await user.upload(fileInput, emptyFile);
+    expect(await screen.findByRole("alert")).toHaveTextContent("That file is empty.");
+    expect(screen.queryByText("Selected: notes.txt")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Save reference" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a file to upload.");
+    expect(engine.references.items).toHaveLength(0);
+
+    await user.upload(fileInput, validFile);
+    expect(await screen.findByText("Selected: notes.txt")).toBeInTheDocument();
+
+    const oversizedFile = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "huge.bin", {
+      type: "application/octet-stream",
+    });
+    await user.upload(fileInput, oversizedFile);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "File exceeds the 5 MB reference limit.",
+    );
+    expect(screen.queryByText("Selected: notes.txt")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Save reference" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a file to upload.");
+    expect(engine.references.items).toHaveLength(0);
+  });
 });
