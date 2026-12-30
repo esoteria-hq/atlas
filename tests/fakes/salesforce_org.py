@@ -644,13 +644,20 @@ def _comparable(value: Value) -> Any:
     return value
 
 
+def _sort_key(org: SalesforceOrg, record: SObject, name: str) -> tuple[bool, Any]:
+    value = _value(org, record, name)
+    if value is None:
+        return (True, 0)
+    return (False, _comparable(value))
+
+
 def _ordered(
     org: SalesforceOrg, rows: list[SObject], order: list[tuple[str, bool]]
 ) -> list[SObject]:
     for name, descending in reversed(order):
         rows = sorted(
             rows,
-            key=lambda r: (_value(org, r, name) is None, _comparable(_value(org, r, name)) or 0),
+            key=lambda r, field=name: _sort_key(org, r, field),
             reverse=descending,
         )
     return rows
