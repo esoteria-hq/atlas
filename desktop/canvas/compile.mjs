@@ -296,12 +296,12 @@ function placing(sourceFile) {
           ts.factory.createIdentifier("__block"),
           ts.factory.createStringLiteral(node.tagName.text),
         );
-        const attributes = ts.factory.updateJsxAttributes(node.attributes, [
-          ...node.attributes.properties,
+        const visited = ts.visitEachChild(node, visit, context);
+        const attributes = ts.factory.updateJsxAttributes(visited.attributes, [
+          ...visited.attributes.properties,
           place,
           named,
         ]);
-        const visited = ts.visitEachChild(node, visit, context);
         return ts.isJsxOpeningElement(node)
           ? ts.factory.updateJsxOpeningElement(
               visited,
