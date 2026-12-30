@@ -252,7 +252,8 @@ def test_a_subagent_cannot_schedule_and_the_routine_run_schedules_itself(
     child_requests = [body for body in fake_openai.requests if is_child(body)]
     assert child_requests
     assert all(
-        "routine" not in {tool["name"] for tool in body.get("tools", [])} for body in child_requests
+        "UpdateRoutine" not in {tool["name"] for tool in body.get("tools", [])}
+        for body in child_requests
     )
     assert len(saved) == 1
     origin = saved[0]["automation"]["origins"][0]
