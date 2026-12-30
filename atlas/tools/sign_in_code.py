@@ -35,6 +35,7 @@ from atlas.sign_in_mail import (
     site_domain,
 )
 from atlas.tools.cloud_computer_asks import (
+    NO_CLOUD_COMPUTER,
     STOPPED,
     Stopped,
     ask_cloud_computer,
@@ -135,8 +136,8 @@ async def sign_in_code(args: JsonObject, context: ToolContext) -> str:
     reaches = [reach for reach in reachable_from(context, "mail") if reach.allows("mail")]
     if not reaches:
         return tool_error(f"No Gmail or Outlook is connected, so no inbox can be read. {_FORM}")
-    since = _since(context)
     try:
+        since = _since(context)
         origin = await ask_cloud_computer(context, _front_origin)
         domain = site_domain(origin) if origin else None
         if domain is None:
@@ -172,7 +173,8 @@ async def sign_in_code(args: JsonObject, context: ToolContext) -> str:
 def _since(context: ToolContext) -> float:
     now = context.clock().timestamp()
     computer = computer_client(context)
-    assert computer is not None
+    if computer is None:
+        raise CloudComputerError(NO_CLOUD_COMPUTER)
     acted = computer.since_acting(context.session_id)
     started = now - _LOOKED_BACK if acted is None else now - acted - _CLOCKS_APART
     return max(started, now - _LOOKED_BACK)
