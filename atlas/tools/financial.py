@@ -55,7 +55,8 @@ register(
 def history(arguments: JsonObject, context: ToolContext) -> str:
     if context.run_state.task is None or context.run_state.task.toolset != "financial":
         return tool_error("Financial history requires a financial research task.")
-    query = str(arguments.get("query", "")).strip()[:200]
+    raw_query = arguments.get("query")
+    query = ("" if raw_query is None else str(raw_query)).strip()[:200]
     rows = context.database.execute(
         "SELECT id,identity,assessment,revision FROM financial_outcomes WHERE "
         "instr(lower(identity),lower(?))>0 ORDER BY updated_at DESC LIMIT 30",
