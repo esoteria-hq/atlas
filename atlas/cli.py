@@ -639,9 +639,11 @@ def _add_cloud_computer_command(commands: "CommandParsers") -> None:
     )
     smolvm_actions = smolvm.add_subparsers(dest="smolvm_action")
     smolvm_up = smolvm_actions.add_parser("up", help="create or start the smolvm cloud computer")
-    smolvm_up.add_argument("--port", type=int, default=18790, help="the localhost port")
-    smolvm_up.add_argument("--image", default="debian:13-slim", help="base OCI image or tar")
-    smolvm_up.add_argument("--storage", type=int, default=30, help="storage disk size in GiB")
+    smolvm_up.add_argument("--port", type=int, default=argparse.SUPPRESS, help="the localhost port")
+    smolvm_up.add_argument("--image", default=argparse.SUPPRESS, help="base OCI image or tar")
+    smolvm_up.add_argument(
+        "--storage", type=int, default=argparse.SUPPRESS, help="storage disk size in GiB"
+    )
     smolvm_actions.add_parser("status", help="show the smolvm cloud computer's current state")
     smolvm_actions.add_parser("stop", help="stop the running smolvm cloud computer")
     smolvm_actions.add_parser("pause", help="save RAM and disk durably and stop the microVM")
