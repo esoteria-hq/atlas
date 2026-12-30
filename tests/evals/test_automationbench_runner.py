@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -291,3 +292,38 @@ def test_run_task_disables_card_valuation(
         run for run in exported["atlas_traces"]["runs"] if run.get("toolset") == "financial"
     ]
     assert financial_runs == []
+
+
+def test_run_task_restores_atlas_home_and_vault_key(
+    fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original_home = str(tmp_path / "kept-home")
+    original_vault = "original-vault-key"
+    monkeypatch.setenv("ATLAS_HOME", original_home)
+    monkeypatch.setenv("ATLAS_VAULT_KEY", original_vault)
+    fake_openai.reply("Done.")
+
+    task = Task(
+        "simple",
+        3002,
+        "simple.env_restore",
+        "Do not ask clarifying questions.",
+        "Say done.",
+        datetime(2026, 2, 20, 10, tzinfo=ZoneInfo("America/New_York")),
+        [],
+        USER,
+    )
+
+    run_task(
+        _StandInWorld(),
+        task,
+        model="gpt-6-luna",
+        openai=fake_openai.client(),
+        with_rules=False,
+        limit_seconds=30,
+        look_every=0.01,
+        quiet_looks=1,
+    )
+
+    assert os.environ.get("ATLAS_HOME") == original_home
+    assert os.environ.get("ATLAS_VAULT_KEY") == original_vault
