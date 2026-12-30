@@ -119,6 +119,7 @@ bool is_password_role(const std::string& role) {
 }  // namespace
 
 struct AtspiClient::Impl {
+  std::optional<std::string> lib_name;
   void* lib = nullptr;
   std::string cached_addr;
 
@@ -652,7 +653,9 @@ struct AtspiClient::Impl {
   }
 };
 
-AtspiClient::AtspiClient() : impl_(new Impl()) {}
+AtspiClient::AtspiClient(std::optional<std::string> dbus_lib_name) : impl_(new Impl()) {
+  impl_->lib_name = std::move(dbus_lib_name);
+}
 
 AtspiClient::~AtspiClient() {
   std::lock_guard<std::mutex> lk(mu_);
@@ -661,7 +664,8 @@ AtspiClient::~AtspiClient() {
 
 bool AtspiClient::ensure_lib_locked() {
   if (impl_->lib) return true;
-  impl_->lib = dlopen("libdbus-1.so.3", RTLD_LAZY | RTLD_LOCAL);
+  const char* path = impl_->lib_name ? impl_->lib_name->c_str() : nullptr;
+  impl_->lib = dlopen(path, RTLD_LAZY | RTLD_LOCAL);
   if (!impl_->lib) return false;
 
   auto sym = [this](const char* name) { return dlsym(impl_->lib, name); };

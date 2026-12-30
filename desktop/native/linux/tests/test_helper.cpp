@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 
+#include "../atspi_dbus.hpp"
 #include "../base64.hpp"
 #include "../canvas.hpp"
 #include "../jpeg_enc.hpp"
@@ -262,6 +263,14 @@ void test_exposed_atlas_rects() {
   check(unmatched.size() == 1 && unmatched[0].x == 100, "unmatched Atlas rect fails closed");
 }
 
+void test_atspi_missing_symbols_does_not_cache_broken_handle() {
+  atlas::AtspiClient client(std::nullopt);
+  check(!client.probe("unix:path=/tmp/atlas-missing-dbus"),
+        "atspi probe fails cleanly when opened handle lacks dbus symbols");
+  check(!client.probe("unix:path=/tmp/atlas-missing-dbus"),
+        "atspi repeated probe fails cleanly without dereferencing null dbus symbols");
+}
+
 }  // namespace
 
 int main() {
@@ -271,6 +280,7 @@ int main() {
   test_request_budget();
   test_pid_worker_timeouts();
   test_exposed_atlas_rects();
+  test_atspi_missing_symbols_does_not_cache_broken_handle();
   std::cout << "All " << g_passed << " Linux helper unit tests passed.\n";
   return 0;
 }
