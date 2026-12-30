@@ -325,7 +325,7 @@ main:has(> [data-home][data-home]) {
   pointer-events: none;
 }
 .home-group:is(
-    :has(.home-leaf:hover > .home-leaf-keys),
+    :has(.home-leaf:not([data-fresh], [data-still]):hover > .home-leaf-keys),
     :is(:root[data-keyboard] :has(.home-leaf :focus-visible))
   )
   > .home-group-foot {
