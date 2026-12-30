@@ -7,6 +7,7 @@ import os
 import re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import selected_tests
@@ -752,3 +753,20 @@ def test_reading_a_large_tree_starts_no_more_workers_than_the_cpus_it_may_use(
 
     assert len(graph.facts) == 601
     assert started == [2], f"the pool was started for {started} workers, not the 2 CPUs allowed"
+
+
+def test_replay_handles_empty_selection_without_crashing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tree(tmp_path, ENGINE)
+    merged = json.dumps([{"number": 42, "mergeCommit": {"oid": "abc123"}}])
+    monkeypatch.setattr(
+        selected_tests.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(stdout=merged),
+    )
+    monkeypatch.setattr(selected_tests, "_git", lambda *_args: "")
+
+    selected_tests.replay(root, 1)
+
+    assert "#42: 0 files in 0 shards, the longest 0s" in capsys.readouterr().out
