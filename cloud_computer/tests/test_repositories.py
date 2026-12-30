@@ -4,7 +4,10 @@ import base64
 import hashlib
 import json
 
+import pytest
 from fastapi.testclient import TestClient
+
+from cloud_computer.repository_helper import safe_path
 
 
 def test_checkout_edit_commit_export_and_unsafe_paths(service: TestClient) -> None:
@@ -110,3 +113,9 @@ def test_a_checkout_in_the_task_folder_is_reached_by_every_task_of_the_chat(
     assert exported.status_code == 200, exported.text
     artifact = service.post("/files/read", json={**reading, "path": exported.json()["path"]})
     assert hashlib.sha256(artifact.content).hexdigest() == exported.json()["digest"]
+
+
+def test_safe_path_rejects_nul_byte_and_allows_literal_backslash_zero() -> None:
+    with pytest.raises(ValueError, match="unsafe"):
+        safe_path("dir/file\0.txt")
+    assert safe_path(r"dir/file\0.txt") == r"dir/file\0.txt"
