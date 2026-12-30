@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib.util
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -15,7 +16,7 @@ SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas"
 
 
 def _load_fixture_computer(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    monkeypatch.syspath_prepend(str(SKILL))
+    monkeypatch.setattr(sys, "path", [str(SKILL), *sys.path])
     specification = importlib.util.spec_from_file_location(
         "fixture_computer", SKILL / "fixture_computer.py"
     )

@@ -9,7 +9,7 @@ import os
 import sqlite3
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -152,7 +152,7 @@ def _read_atlas_traces(db_path: Path) -> Json:
 
 
 @contextlib.contextmanager
-def _profile_env(home: str) -> Iterator[None]:
+def _profile_env(home: str) -> Generator[None]:
     previous = {key: os.environ.get(key) for key in ("ATLAS_HOME", "ATLAS_VAULT_KEY")}
     os.environ["ATLAS_HOME"] = home
     os.environ["ATLAS_VAULT_KEY"] = vault_key()

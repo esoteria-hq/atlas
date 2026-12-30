@@ -760,12 +760,15 @@ def test_replay_handles_empty_selection_without_crashing(
 ) -> None:
     root = tree(tmp_path, ENGINE)
     merged = json.dumps([{"number": 42, "mergeCommit": {"oid": "abc123"}}])
-    monkeypatch.setattr(
-        selected_tests.subprocess,
-        "run",
-        lambda *_args, **_kwargs: SimpleNamespace(stdout=merged),
-    )
-    monkeypatch.setattr(selected_tests, "_git", lambda *_args: "")
+
+    def fake_run(*_args: object, **_kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(stdout=merged)
+
+    def empty_git(*_args: object) -> str:
+        return ""
+
+    monkeypatch.setattr(selected_tests.subprocess, "run", fake_run)
+    monkeypatch.setattr(selected_tests, "_git", empty_git)
 
     selected_tests.replay(root, 1)
 
