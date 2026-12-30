@@ -26,6 +26,7 @@ _BOOKKEEPING = SUBAGENT_TOOLS | {
     "SendToUser",
     "ReactToMessage",
     "Skill",
+    "GetWeather",
     GET_DYNAMIC_TOOLS,
 }
 

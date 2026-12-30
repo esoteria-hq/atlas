@@ -201,7 +201,7 @@ def test_uncustomized_subagent_and_routine_default_to_medium_independent_of_chat
     assert _codex_child(child)
     assert parent.models is not None and child.models is not None
     assert len(parent.prompts) == 2
-    assert parent.models["models"][0]["default_reasoning_level"] == "high"
+    assert parent.models["models"][0]["default_reasoning_level"] == "medium"
     assert child.models["models"][0]["default_reasoning_level"] == "medium"
     assert _codex_setting(child.argv, "model_reasoning_effort") == '"medium"'
 
@@ -677,20 +677,20 @@ def test_deepseek_and_kimi_own_keys_default_background_and_subagent_effort_to_lo
 
         for prov, model_name in (("deepseek", "deepseek-flash"), ("kimi", "kimi-k3.1-pro")):
             model_keys.save(db, prov, model_name, SecretStr("sk-provider-key-12345678"), now=now)
-            assert router.effort_for(seeded["chat"], model=model) == "high"
+            assert router.effort_for(seeded["chat"], model=model) == "medium"
             assert router.effort_for(seeded["bg"], model=model) == "low"
             assert router.effort_for(seeded["sub"], model=model) == "low"
             assert router.effort_for(seeded["bg_sub"], model=model) == "low"
-            assert router.effort_for(seeded["clone_chat"], model=model) == "high"
+            assert router.effort_for(seeded["clone_chat"], model=model) == "medium"
             assert router.effort_for(seeded["clone_bg"], model=model) == "low"
 
         for prov, model_name in (("openai", "gpt-6-luna"), ("anthropic", "claude-sonnet-5-5")):
             model_keys.save(db, prov, model_name, SecretStr("sk-provider-key-12345678"), now=now)
-            assert router.effort_for(seeded["chat"], model=model) == "high"
+            assert router.effort_for(seeded["chat"], model=model) == "medium"
             assert router.effort_for(seeded["bg"], model=model) == "medium"
             assert router.effort_for(seeded["sub"], model=model) == "medium"
             assert router.effort_for(seeded["bg_sub"], model=model) == "medium"
-            assert router.effort_for(seeded["clone_chat"], model=model) == "high"
+            assert router.effort_for(seeded["clone_chat"], model=model) == "medium"
             assert router.effort_for(seeded["clone_bg"], model=model) == "medium"
 
 

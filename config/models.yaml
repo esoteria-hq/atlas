@@ -48,7 +48,7 @@ llm:
   # high, xhigh as max. DeepSeek takes none (no thinking), low, high and max: minimal goes as low,
   # medium as high, xhigh as max.
   effort:
-    run: high # chat
+    run: medium # chat (users can raise to high/xhigh in Settings or per chat)
     compose: low # Compose over the user's screen or Atlas window
     background_run: medium # rounds, wake-ups, routines, tidy-up, card valuation and Rolodex readings
     subagent_run: medium # non-clone worker subagents
