@@ -151,3 +151,20 @@ def test_a_routine_filling_a_slot_records_canvas_and_routine_lineage(
             "last_updated_at": kept["deals"].as_of,
         }
     ]
+
+
+def test_set_canvas_data_errors_reference_registered_tool_names(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    missing = _set(fake_openai, rpc, {"canvas_id": "missing", "source_id": "deals", "value": 1})
+    assert "ListCanvases" in missing["error"]
+    assert "canvas_list" not in missing["error"]
+
+    written = _canvas(fake_openai, rpc)
+    undeclared = _set(
+        fake_openai,
+        rpc,
+        {"canvas_id": written["canvas_id"], "source_id": "pipeline", "value": 1},
+    )
+    assert "EditCanvas" in undeclared["error"]
+    assert "canvas_edit" not in undeclared["error"]
