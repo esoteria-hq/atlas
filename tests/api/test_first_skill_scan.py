@@ -13,6 +13,7 @@ from atlas.api import skill_wait, ws
 from atlas.api.background_loops import BackgroundLoops
 from atlas.skills import catalog, first_scan, security
 from atlas.tools import skill_guides
+from tests.api.loop_passes import engine_acted
 from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
@@ -168,3 +169,28 @@ def test_a_scan_that_breaks_ends_the_wait_and_offers_no_skill(
     fake_openai.reply("Hello.")
     rpc.submit(session, "Hi again")
     assert "poisoned" not in prompt_sent(fake_openai.requests[0])
+
+
+def test_engine_passes_waits_for_the_first_scan_instead_of_reporting_no_engine(
+    scanning: HeldScan, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    del rpc
+    done = threading.Event()
+    errors: list[AssertionError] = []
+
+    def wait_for_passes() -> None:
+        try:
+            engine_acted(fake_openai)
+        except AssertionError as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    waiter = threading.Thread(target=wait_for_passes, daemon=True)
+    waiter.start()
+    assert quiet_for(0.2, done.is_set), f"returned before scan ended: {errors}"
+
+    scanning.release.set()
+    assert done.wait(HANG_GUARD)
+    waiter.join(HANG_GUARD)
+    assert errors == []

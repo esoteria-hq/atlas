@@ -46,9 +46,10 @@ A container goes once nobody uses it:
 - a container stops itself (and goes, its run's profile with it) after `ATLAS_VERIFY_IDLE_MINUTES`
   minutes, 60 by default and read at `up`, with no `verify` command and none running; 60 so a
   verifier waiting on CI keeps its run;
-- each `verify up` removes, on this Mac, the containers whose checkout is gone, that exited, or
-  that went their own limit unused (`verify prune` does it alone). It leaves a container another
-  `up` has created but not yet started, and one Docker can't describe.
+- each `verify up` removes, of the containers your account started, the ones whose checkout is
+  gone, that exited, or that went their own limit unused (`verify prune` does it alone). It leaves
+  a container another `up` has created but not yet started, one Docker can't describe, and every
+  other account's on a shared computer.
 
 A command other than `up` on a checkout with no container says so and starts nothing; `up` again.
 

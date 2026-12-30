@@ -2,6 +2,7 @@
 file whole, lists a page's links, finds routes to someone along the links, and lists the
 History; `rolodex_pages` changes the folder."""
 
+import asyncio
 import json
 from typing import Any, get_args
 
@@ -83,6 +84,11 @@ async def search(args: JsonObject, context: ToolContext) -> str:
         )
     else:
         message = f"No page holds any word of {words!r}. Try another name or other words."
+    if found.by_words_only:
+        message += (
+            f" {counted(found.by_words_only, 'page')} can be found only by the words on them for"
+            " now, not by meaning: before you say nobody fits, search again with other words."
+        )
     return answer(pages=[_entry(hit) for hit in found.hits], message=message)
 
 
@@ -279,11 +285,20 @@ def list_history(args: JsonObject, context: ToolContext) -> str:
 
 async def _found(context: ToolContext, words: str, limit: int) -> Found:
     if "@" in words or is_handle(words):
-        holder = pages.page_for_handle(words) or next(iter(worth.people_reached([words])), None)
-        if holder is not None:
-            page = pages.indexed(holder)
-            return Found([Hit(page, "")] if page else [], every_word=True)
+        held = await asyncio.to_thread(_page_holding, words)
+        if held is not None:
+            return held
     return await hybrid_search_rolodex(context.database, words, limit=limit)
+
+
+def _page_holding(handle: str) -> Found | None:
+    """The page holding `handle`, or None. It waits for a change to the Rolodex, so it runs off
+    the engine's loop."""
+    holder = pages.page_for_handle(handle) or next(iter(worth.people_reached([handle])), None)
+    if holder is None:
+        return None
+    page = pages.indexed(holder)
+    return Found([Hit(page, "")] if page else [], every_word=True)
 
 
 def _entry(hit: Hit) -> JsonObject:

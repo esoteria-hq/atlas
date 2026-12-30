@@ -146,6 +146,12 @@ def test_config_embeddings_fallback_and_selection(
     # Hosted (not self-hosted) without explicit config auto-activates OpenAI small when keyed
     monkeypatch.setattr(config_profile, "self_hosted", lambda: False)
     assert config_embeddings.active_embedding_model() == OPENAI_SMALL
+    # ... but nobody chose it, so it gets no text ahead of a search until the user picks it
+    assert not config_embeddings.may_embed_ahead(OPENAI_SMALL)
+    assert config_embeddings.may_embed_ahead(BGE_BASE)
+    config_embeddings.save_embedding_model(OPENAI_SMALL.id)
+    assert config_embeddings.may_embed_ahead(OPENAI_SMALL)
+    config_embeddings.save_embedding_model("")
 
     # Hosted without OPENAI_API_KEY falls back to static (None)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)

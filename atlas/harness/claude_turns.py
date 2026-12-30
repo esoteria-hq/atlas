@@ -23,8 +23,8 @@ from claude_agent_sdk import (
     RateLimitEvent,
     ResultMessage,
     SystemMessage,
-    TextBlock,
     ToolUseBlock,
+    UserMessage,
 )
 from claude_agent_sdk.types import HookContext, HookInput, HookJSONOutput
 
@@ -67,6 +67,7 @@ from atlas.harness.claude_turn_helpers import (
     build_agent_options,
     classify_finished,
     claude_warm_key,
+    collect_assistant_blocks,
     note_signed_out,
     offered_tool_names,
 )
@@ -211,7 +212,7 @@ class _Turn:
         self._seen: set[str] = set()
         self._early: dict[str, _Asked] = {}
         self._asked: list[_Asked] = []
-        self._words = ""
+        self._words = sub_common.TurnText()
         self._model = "claude"
         self._message_id: str | None = None
         self._nudged_message_id: str | None = None
@@ -438,7 +439,7 @@ class _Turn:
         self._over = False
         self._redirected = False
         self._response_done = False
-        self._words = ""
+        self._words.clear()
         self._error = None
 
     async def _steps(self) -> AsyncGenerator[RunEvent]:
@@ -456,7 +457,7 @@ class _Turn:
                 for event in stopped_calls.stop(self._run, self._so_far(), self.total):
                     yield event
             else:
-                self._words = ""
+                self._words.clear()
                 self._redirected = True
         finally:
             await self._wave.cancel_all()
@@ -470,7 +471,7 @@ class _Turn:
                 async for event in self._drain_wave():
                     yield event
                 if not self._ended:
-                    self._words = ""
+                    self._words.clear()
                     self._redirected = True
                 return
             if self._wave.active:
@@ -531,6 +532,8 @@ class _Turn:
                     ):
                         async for event in self._dispatch_asked(early):
                             yield event
+            case UserMessage():
+                self._words.break_paragraph()
             case _Asked(call=call) if call.call_id in self._seen or not item.hooked:
                 if not item.hooked:
                     # With no id of Claude's, which words on screen are its own isn't known.
@@ -610,11 +613,11 @@ class _Turn:
             self.spent = self._ended = True
             return
         self._saw_activity = True
-        before, to_type = deliver_reply(run, self._words)
+        before, to_type = deliver_reply(run, self._words.text)
         if not self._save(stored.Message("assistant", before, tool_calls=[call])):
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
-        self._words = ""
+        self._words.clear()
         if aborted := sub_common.pre_step_abort(run, call, self._so_far(), self.total):
             self._ended = True
             for event in aborted:
@@ -652,15 +655,10 @@ class _Turn:
             waterfall_store.clear_cooldown(self._run.connection, "claude")
             self._cleared_cooldown = True
         self._model = message.model or self._model
-        self._message_id = message.message_id
+        prev_id, self._message_id = self._message_id, message.message_id
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
-        for block in message.content:
-            if isinstance(block, TextBlock):
-                self._words += block.text
-            elif isinstance(block, ToolUseBlock):
-                self._seen.add(block.id)
-        if any(isinstance(block, ToolUseBlock) for block in message.content):
+        if collect_assistant_blocks(message, self._words, self._seen, prev_id):
             self._run.guard.begin_turn(message.message_id)
 
     def _after(
@@ -711,8 +709,7 @@ class _Turn:
     def _finished(self, result: ResultMessage | None) -> list[RunEvent]:
         if result is not None:
             self._response_done = True
-        words, to_type = deliver_reply(self._run, self._words)
-        self._words = ""
+        words, to_type = deliver_reply(self._run, self._words.take())
         if words.strip() and not self._save(stored.Message("assistant", words)):
             return [self._end(MessageComplete("interrupted", "", usage=self.total))]
         self._record_left()
@@ -767,7 +764,7 @@ class _Turn:
         return self._end(MessageComplete("error", "", said, usage=self.total, reason=why))
 
     def _so_far(self) -> SoFar:
-        words, _ = deliver_reply(self._run, self._words)
+        words, _ = deliver_reply(self._run, self._words.text)
         return SoFar(self._model, text=words)
 
     async def handle_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:

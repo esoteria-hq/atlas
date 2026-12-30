@@ -182,6 +182,7 @@ def with_calendar(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> Non
     rpc.event()
     connect_google(rpc, browser, fake_google, ADDRESS)
     until(lambda: calendar_looked(fake_google))
+    until(named_since(rpc, "connections"))
     settled(rpc)
 
 

@@ -174,16 +174,10 @@ class Titler:
 
     def _transport_for_session(self, session_id: str) -> OpenAITransport:
         if self._transport_for is not None:
-            code_session = code_sessions.get(self._connection, session_id)
             # Another program's model is none Atlas can call: its chat is named on Atlas's own.
-            if (
-                code_session is not None
-                and code_session.harness == code_sessions.DEFAULT_CODE_HARNESS
-                and code_session.model_override
-            ):
-                override = code_session.model_override.strip()
-                if override:
-                    return self._transport_for(override)
+            override = code_sessions.atlas_model_override(self._connection, session_id)
+            if override:
+                return self._transport_for(override)
         return self._transport
 
     async def _ask(self, session_id: str, *, tried: int) -> _Asked:

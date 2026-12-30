@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Suggested Needs you answers",
+      "sentence": "Needs you suggests an answer with the reason, puts expiring items first, and only counts waiting work as stopped."
+    },
+    {
+      "name": "Faster search and weather",
+      "sentence": "Web searches on Claude and ChatGPT plans run directly in chats, and weather questions answer directly with live forecasts."
+    },
+    {
+      "name": "Faster startup and pages",
+      "sentence": "Atlas connects and answers your first message in seconds, and Home, Routines, and Activity open faster on large accounts."
+    },
+    {
+      "name": "Smoother chats and coding",
+      "sentence": "Long replies stream without stuttering, and large diffs, code searches, and undo checkpoints keep every chat responsive."
+    },
+    {
+      "name": "Quicker tools and browsing",
+      "sentence": "Multiple Gmail threads read at once, local connectors stay warm during replies, and long browser tasks stay fast."
+    }
+  ],
+  "fixed": [
+    "Live voice chat now talks back on Claude and ChatGPT plans with steadier audio and clearer error handling.",
+    "Waking from sleep no longer leaves stuck cards while reconnecting, and mailbox history syncs without stalling.",
+    "Clicks now land accurately during Take over on sharp screens, and slow page alerts no longer stall browsing.",
+    "Words written into slower Mac apps confirm reliably with Undo, and local connectors clean up every process they start.",
+    "Hardened security boundaries and fixed crash, data-loss, sign-in, and stuck-card bugs across chats, files, and desktop actions."
+  ],
+  "more_fixes": 5
+}
