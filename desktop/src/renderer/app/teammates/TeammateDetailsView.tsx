@@ -52,6 +52,7 @@ import {
 } from "../cards/TeammateCodeCard";
 import { markOf, type TeammateMarkId } from "./teammate-marks";
 import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
+import { TeammateOutcomeSection } from "./TeammateOutcomeSection";
 import { FIELD_LOOK } from "../../components/ui/field";
 
 const MEMORY_KINDS: readonly { id: TeammateMemoryKind; label: string }[] = [
@@ -83,7 +84,13 @@ function profileSubtitle(teammate: TeammateView, activeRoutineCount: number): st
   return `${routineLabel}${codingSuffix}`;
 }
 
-export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
+export function TeammateDetailsView({
+  teammate,
+  onClose,
+}: {
+  teammate: TeammateView;
+  onClose?: (() => void) | undefined;
+}) {
   const { data: routines, isPending: routinesPending } = useTeammateRoutines(teammate.id);
   const activeRoutineCount = routines
     ? routines.filter((routine) => routine.enabled).length
@@ -99,6 +106,7 @@ export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
         onEditingChange={setEditing}
       />
       {!editing && <InstructionsCard teammate={teammate} onStartEdit={() => setEditing(true)} />}
+      <TeammateOutcomeSection teammate={teammate} onClose={onClose} />
       <CodingSessionsCard teammate={teammate} />
       <RoutinesSection teammate={teammate} routines={routines ?? []} isPending={routinesPending} />
       <MemorySection teammate={teammate} />

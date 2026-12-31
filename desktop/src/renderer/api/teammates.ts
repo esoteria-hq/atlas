@@ -2,12 +2,17 @@
 import { useEffect, useRef } from "react";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  OutcomeBudgetPeriod,
+  OutcomeEndMode,
+  OutcomeMetricAnswer,
+  OutcomePlanDecision,
   RoutineView,
   TeammateAttentionItem,
   TeammateCodeSessionCard,
   TeammateCreateParams,
   TeammateMemoryKind,
   TeammateMemoryView,
+  TeammateOutcomeGetResult,
   TeammateSkillView,
   TeammateTemplateDetailView,
   TeammateTemplatesResult,
@@ -28,6 +33,7 @@ const teammateMemoriesKey = (id: string) => ["teammates", "memories", id] as con
 const teammateRoutinesKey = (id: string) => ["teammates", "routines", id] as const;
 const teammateSkillsKey = (id: string) => ["teammates", "skills", id] as const;
 const teammateCodeSessionsKey = (id: string) => ["teammates", "code-sessions", id] as const;
+const teammateOutcomeKey = (id: string) => ["teammates", "outcome", id] as const;
 
 export function teammateTemplatesQuery(engine: EngineClient) {
   return {
@@ -49,6 +55,7 @@ export function invalidateTeammates(queries: QueryClient, teammateId?: string | 
     void queries.invalidateQueries({ queryKey: teammateRoutinesKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateSkillsKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateCodeSessionsKey(teammateId) });
+    void queries.invalidateQueries({ queryKey: teammateOutcomeKey(teammateId) });
   }
 }
 
@@ -279,5 +286,76 @@ export function useTeammateCodeSessions(teammateId: string | null) {
     },
     enabled: teammateId !== null,
     ...followed(["chats"]),
+  });
+}
+
+export function useTeammateOutcome(teammateId: string | null) {
+  const engine = useEngine();
+  return useQuery<TeammateOutcomeGetResult>({
+    queryKey: ["teammates", "outcome", teammateId ?? "none"],
+    queryFn: async () => {
+      if (!teammateId) return { outcome: null, recent: [], cards: [] };
+      return await engine.request("teammate.outcome_get", { teammate_id: teammateId });
+    },
+    enabled: teammateId !== null,
+    ...followed(["chats", "routines"]),
+  });
+}
+
+export function useStartTeammateOutcome() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { teammate_id: string; goal: string }) =>
+      answerOf(await engine.once("teammate.outcome_start", params)),
+    onSuccess: (_result, vars) => invalidateTeammates(queries, vars.teammate_id),
+  });
+}
+
+export function useAnswerOutcomeMetric() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { outcome_id: string; answer: OutcomeMetricAnswer }) =>
+      answerOf(await engine.once("teammate.outcome_answer_metric", params)),
+    onSuccess: (res) => invalidateTeammates(queries, res.outcome.teammate_id),
+  });
+}
+
+export function useDecideOutcomePlan() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      outcome_id: string;
+      revision: number;
+      decision: OutcomePlanDecision;
+      budget_period?: OutcomeBudgetPeriod | null;
+      budget_usd?: number | null;
+    }) => answerOf(await engine.once("teammate.outcome_decide_plan", params)),
+    onSuccess: (res) => invalidateTeammates(queries, res.outcome.teammate_id),
+  });
+}
+
+export function useUpdateOutcomeBudget() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: {
+      outcome_id: string;
+      budget_period: OutcomeBudgetPeriod;
+      budget_usd?: number | null;
+    }) => answerOf(await engine.once("teammate.outcome_update_budget", params)),
+    onSuccess: (res) => invalidateTeammates(queries, res.outcome.teammate_id),
+  });
+}
+
+export function useStopTeammateOutcome() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { outcome_id: string; mode: OutcomeEndMode }) =>
+      answerOf(await engine.once("teammate.outcome_stop", params)),
+    onSuccess: (res) => invalidateTeammates(queries, res.outcome.teammate_id),
   });
 }

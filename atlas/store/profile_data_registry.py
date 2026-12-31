@@ -233,7 +233,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         passed_over proactive_observations refinement_ledger rolodex_envelope_reads
         rolodex_forgotten rolodex_item_people rolodex_items rolodex_notes
         rolodex_readings rolodex_source_fills rolodex_threads_read rolodex_to_read
-        routine_proposals suggestion_events takes teammate_memories teammates
+        routine_proposals suggestion_events takes teammate_memories teammate_outcome_cards
+        teammate_outcome_readings teammate_outcomes teammates
         trace_copies trace_experiments
         trace_texts trail_seen user_references write_up_verdicts
         """,

@@ -8,7 +8,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from atlas.api import routines as rpc_routines
-from atlas.api import teammate_kickstart
+from atlas.api import teammate_kickstart, teammate_outcomes
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.teammates import (
     TeammateApprovalAttention,
@@ -37,6 +37,7 @@ from atlas.api.contracts.teammates import (
     TeammateMemoryView,
     TeammateMemoryWriteParams,
     TeammateMemoryWriteResult,
+    TeammateOutcomeSummary,
     TeammateQuestionAttention,
     TeammateResetParams,
     TeammateResetResult,
@@ -95,15 +96,17 @@ class _TeammateMetrics:
     routine_counts: dict[str, int]
     skill_counts: dict[str, int]
     statuses: dict[str, TeammateStatus]
+    outcomes: dict[str, TeammateOutcomeSummary]
 
 
-def _load_metrics(database: Any) -> _TeammateMetrics:
+def _load_metrics(database: Any, *, now: float) -> _TeammateMetrics:
     mem_counts, routine_counts = teammates.counts_by_teammate(database)
     return _TeammateMetrics(
         mem_counts=mem_counts,
         routine_counts=routine_counts,
         skill_counts=teammate_skills.count_by_teammate(),
         statuses=teammates.status_by_teammate(database),
+        outcomes=teammate_outcomes.active_summaries(database, now=now),
     )
 
 
@@ -138,11 +141,12 @@ def _view(
         coding_count=status.coding_count,
         waiting_count=status.waiting_count,
         last_activity_at=status.last_activity_at,
+        active_outcome=metrics.outcomes.get(member.id),
     )
 
 
 def _single_view(connection: RpcConnection, member: Teammate) -> TeammateView:
-    return _view(connection, member, _load_metrics(connection.database))
+    return _view(connection, member, _load_metrics(connection.database, now=connection.now()))
 
 
 def _broadcast_changed(connection: RpcConnection, teammate_id: str | None) -> None:
@@ -190,9 +194,10 @@ def _update_options(params: TeammateUpdateParams) -> TeammateUpdateOptions:
 async def _teammate_list(
     connection: RpcConnection, params: TeammateListParams
 ) -> TeammateListResult:
-    teammates.ensure_primary(connection.database, now=connection.now())
+    now = connection.now()
+    teammates.ensure_primary(connection.database, now=now)
     listed = teammates.list_teammates(connection.database, include_hidden=params.include_hidden)
-    metrics = _load_metrics(connection.database)
+    metrics = _load_metrics(connection.database, now=now)
     return TeammateListResult(teammates=[_view(connection, member, metrics) for member in listed])
 
 

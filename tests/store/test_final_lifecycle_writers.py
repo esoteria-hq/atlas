@@ -32,6 +32,7 @@ from atlas.store.chat_lifecycles import (
     DEMONSTRATIONS,
     ONEPASSWORD_LOGIN_REQUESTS,
     SECRET_REQUESTS,
+    TEAMMATE_OUTCOME_CARDS,
     WORK_AREAS,
 )
 from atlas.store.lifecycles import (
@@ -85,6 +86,7 @@ from tests.store.test_remaining_lifecycle_writers import (
     create_card,
     seed_task,
 )
+from tests.store.test_teammate_outcome_lifecycle_writers import TeammateOutcomeWriters
 from tests.store.test_terminal_lifecycle_writers import (
     RecordingDemoConnectionWriters,
     TerminalLifecycleWriters,
@@ -604,6 +606,7 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
             OnePasswordLoginRequestWriters,
             CommerceWatchWriters,
             ShoppingCartItemWriters,
+            TeammateOutcomeWriters,
         )
     }
     co_driven = {
@@ -627,6 +630,7 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
             FAILED_YESES,
             CAMPAIGN_CRM_EVENTS,
             CARD_WORK_AREAS,
+            TEAMMATE_OUTCOME_CARDS,
         )
     }
     assert primary | co_driven == {(lc.table, lc.column) for lc in DECLARED}

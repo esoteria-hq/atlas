@@ -171,3 +171,79 @@ DEMONSTRATIONS = Lifecycle[DemonstrationState, Never](
     rests=("captured", "cancelled", "failed", "generating", "draft", "saving", "saved"),
     literals=("atlas.store.chat_lifecycles.DemonstrationState",),
 )
+
+type TeammateOutcomeStatus = Literal[
+    "proposed",
+    "scoping",
+    "awaiting_approval",
+    "running",
+    "paused_budget",
+    "completed",
+    "stopped",
+]
+type TeammateOutcomeGroup = Literal["active", "closed"]
+
+# A Teammate Outcome starts proposed (`teammate_outcomes.propose_metric`) and progresses through
+# scoping, approval, active running/budget-paused work, and terminal completion or stop.
+TEAMMATE_OUTCOMES = Lifecycle[TeammateOutcomeStatus, TeammateOutcomeGroup](
+    table="teammate_outcomes",
+    column="status",
+    moves={
+        "proposed": ("proposed", "scoping", "completed", "stopped"),
+        "scoping": ("scoping", "awaiting_approval", "completed", "stopped"),
+        "awaiting_approval": (
+            "scoping",
+            "awaiting_approval",
+            "running",
+            "paused_budget",
+            "completed",
+            "stopped",
+        ),
+        "running": ("running", "paused_budget", "completed", "stopped"),
+        "paused_budget": ("paused_budget", "running", "completed", "stopped"),
+        "completed": (),
+        "stopped": (),
+    },
+    groups={
+        "active": ("proposed", "scoping", "awaiting_approval", "running", "paused_budget"),
+        "closed": ("completed", "stopped"),
+    },
+    starts=("proposed",),
+    rests=(
+        "proposed",
+        "scoping",
+        "awaiting_approval",
+        "running",
+        "paused_budget",
+        "completed",
+        "stopped",
+    ),
+    literals=(
+        "atlas.api.contracts.teammate_outcomes.OutcomeStatus",
+        "atlas.store.teammate_outcome_models.OutcomeStatus",
+        "atlas.store.chat_lifecycles.TeammateOutcomeStatus",
+    ),
+)
+
+type TeammateOutcomeCardState = Literal["pending", "approved", "declined", "superseded"]
+
+# An inline Outcome decision card starts pending and settles once (approved, declined, or
+# superseded by a newer revision or direct end).
+TEAMMATE_OUTCOME_CARDS = Lifecycle[TeammateOutcomeCardState, Never](
+    table="teammate_outcome_cards",
+    column="state",
+    moves={
+        "pending": ("approved", "declined", "superseded"),
+        "approved": (),
+        "declined": (),
+        "superseded": (),
+    },
+    groups={},
+    starts=("pending",),
+    rests=("pending", "approved", "declined", "superseded"),
+    literals=(
+        "atlas.api.contracts.teammate_outcomes.OutcomeCardState",
+        "atlas.store.teammate_outcome_models.OutcomeCardState",
+        "atlas.store.chat_lifecycles.TeammateOutcomeCardState",
+    ),
+)

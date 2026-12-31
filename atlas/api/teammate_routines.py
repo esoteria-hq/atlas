@@ -13,6 +13,7 @@ from atlas.api.contracts.routines import RoutineSaveParams
 from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.method_answers import after_the_answer
+from atlas.harness import frozen_prompt
 from atlas.harness.agent import Agent
 from atlas.store import (
     approvals,
@@ -22,6 +23,7 @@ from atlas.store import (
     routine_stuck,
     routines,
     sessions,
+    teammate_outcomes,
     teammates,
 )
 from atlas.store.db import transaction
@@ -481,6 +483,11 @@ def _deliver_one(
     ):
         return False
 
+    paused_outcome = teammate_outcomes.check_budget_pause(database, owner.id, now=now)
+    if paused_outcome is not None:
+        frozen_prompt.refresh_if_frozen(database, owner.session_id)
+    outcome_line = _outcome_loop_line(database, owner.id)
+
     with transaction(database):
         if not _claim_delivery(database, candidate, owner.session_id, pending.waiting_tokens, now):
             return False
@@ -499,6 +506,7 @@ def _deliver_one(
             summary=summary,
             waiting=waiting,
             has_deliverable=has_deliverable,
+            outcome_line=outcome_line,
         )
         chat_wakes.own_turn(agent, database, owner.session_id, note, now=now)
 
@@ -624,12 +632,34 @@ def _body_lines(candidate: _Candidate, *, summary: str, has_deliverable: bool) -
     return lines
 
 
+def _outcome_loop_line(database: sqlite3.Connection, teammate_id: str) -> str:
+    active = teammate_outcomes.get_active(database, teammate_id)
+    if active is None:
+        return ""
+    if active.status == "paused_budget":
+        cap = f"${active.budget_usd:.2f} USD" if active.budget_usd is not None else "its cap"
+        return (
+            f"Active Outcome “{active.title}” reached its budget cap ({cap}) and is paused "
+            "(paused_budget). Pause autonomous Outcome pushes until the user raises the budget, "
+            "and mention the cap clearly in your update."
+        )
+    if active.status == "running":
+        return (
+            f"Active Outcome “{active.title}” ({active.metric_name}) is running: record a fresh "
+            "reading with TeammateOutcome (action='record_readings') if you measured it, update "
+            "ROI task states with set_tasks, and continue working the next highest-ROI task until "
+            "the target or budget cap is reached."
+        )
+    return ""
+
+
 def _completion_note(
     candidate: _Candidate,
     *,
     summary: str,
     waiting: _WaitingContext,
     has_deliverable: bool,
+    outcome_line: str = "",
 ) -> str:
     closing = (
         "Tell the user concisely in this chat what failed with SendToUser (end_turn: true)."
@@ -638,10 +668,13 @@ def _completion_note(
         "(end_turn: true)."
     )
     return "\n".join(
-        [
+        part
+        for part in [
             _opening_line(candidate),
             *_body_lines(candidate, summary=summary, has_deliverable=has_deliverable),
             *_waiting_lines(waiting),
+            outcome_line,
             closing,
         ]
+        if part
     )
