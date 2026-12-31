@@ -313,11 +313,7 @@ def _revision_block(index: int, revision: DraftRevision) -> str:
 
 def _before_and_after(card: Card) -> tuple[str, str]:
     assert card.proposed_payload is not None
-    return _words(card, card.proposed_payload), _words(card, card.payload)
-
-
-def _words(card: Card, payload: JsonObject) -> str:
-    return _payload_words(card.kind, payload)
+    return _payload_words(card.kind, card.proposed_payload), _payload_words(card.kind, card.payload)
 
 
 def _payload_words(kind: str, payload: JsonObject) -> str:

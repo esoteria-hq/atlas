@@ -192,12 +192,6 @@ def stereo_samples(source: Path) -> Iterator[Stereo]:
             yield from _yield_resampled(resampler, None)
 
 
-@contextmanager
-def _spool_file() -> Generator[IO[bytes]]:
-    with tempfile.TemporaryFile() as spool:
-        yield spool
-
-
 class _DecodedStereo:
     """Single-decode stereo PCM buffer: stays in RAM for short clips, spools to disk when long."""
 
@@ -216,7 +210,9 @@ class _DecodedStereo:
             self.total_frames += n
             return
         if self.total_frames + n > _SPOOL_FRAMES:
-            spool = self._stack.enter_context(_spool_file())
+            spool = self._stack.enter_context(
+                tempfile.TemporaryFile()  # noqa: SIM115 - closed by self._stack
+            )
             for existing in self._pieces:
                 spool.write(memoryview(np.ascontiguousarray(existing)).cast("B"))
             self._pieces.clear()
