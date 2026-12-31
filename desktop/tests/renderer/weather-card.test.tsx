@@ -89,6 +89,10 @@ describe("WeatherCardView", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Hourly" }));
     expect(screen.getByText("1 pm")).toBeTruthy();
     expect(screen.getByText("3 pm")).toBeTruthy();
+    expect(screen.getByText("Moderate rain")).toBeTruthy();
+    expect(screen.getByText(/Feels like 50°/)).toBeTruthy();
+    expect(screen.getAllByText("53°").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Next 2 hours/)).toBeTruthy();
   });
 
   it("handles missing hourly and daily entries without crashing", () => {

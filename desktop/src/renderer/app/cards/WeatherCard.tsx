@@ -260,9 +260,15 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
   const hourlyList = card.hourly ?? [];
   const visibleDays = dailyList.slice(0, 7);
   const safeDayIndex = visibleDays.length > 0 ? Math.min(selectedDay, visibleDays.length - 1) : 0;
-  const activeDay = visibleDays[safeDayIndex] ?? null;
+  const effectiveDayIndex = mode === "hourly" ? 0 : safeDayIndex;
+  const activeDay = visibleDays[effectiveDayIndex] ?? null;
   const hasHourly = hourlyList.length > 0;
-  const showingToday = safeDayIndex === 0;
+  const showingToday = effectiveDayIndex === 0;
+
+  const handleModeChange = (next: ViewMode) => {
+    setMode(next);
+    if (next === "hourly") setSelectedDay(0);
+  };
 
   const headingPlace = card.region ? `${card.location}, ${card.region}` : card.location;
   const primaryTemp =
@@ -299,7 +305,7 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
                 label="Forecast view"
                 size="sm"
                 value={mode}
-                onChange={setMode}
+                onChange={handleModeChange}
                 options={[
                   { value: "daily", label: `${visibleDays.length} days` },
                   { value: "hourly", label: "Hourly" },
@@ -408,9 +414,11 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-2 text-faint text-ink-3">
           <span>
-            {activeDay
-              ? `${dayFullLabel(activeDay.date)}${sunrise && sunset ? ` · Sunrise ${sunrise} · Sunset ${sunset}` : ""}`
-              : card.timezone}
+            {mode === "hourly" && hasHourly
+              ? `Next ${Math.min(hourlyList.length, 8)} hours${sunrise && sunset ? ` · Sunrise ${sunrise} · Sunset ${sunset}` : ""}`
+              : activeDay
+                ? `${dayFullLabel(activeDay.date)}${sunrise && sunset ? ` · Sunrise ${sunrise} · Sunset ${sunset}` : ""}`
+                : card.timezone}
           </span>
           <span>{card.provider === "open-meteo" ? "Open-Meteo" : card.provider}</span>
         </div>
