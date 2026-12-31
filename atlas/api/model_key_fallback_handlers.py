@@ -112,7 +112,7 @@ def save_subscription_for_role(
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
 
-def active_subscription_limited(database: sqlite3.Connection, *, now: float) -> bool:
+def _active_subscription_limited(database: sqlite3.Connection, *, now: float) -> bool:
     """Whether a $0 subscription is connected and no runnable subscription is available at `now`."""
     return bool(subscription_waterfall.connected_subscriptions(database)) and not (
         subscription_waterfall.ordered_subscriptions(database, now=now)
@@ -126,7 +126,7 @@ def clear_holds(connection: RpcConnection) -> None:
     plan_usage.forget_readings()
     now = connection.accounts.clock().timestamp()
     database = connection.database
-    if active_subscription_limited(database, now=now):
+    if _active_subscription_limited(database, now=now):
         found = model_holds.problem(database)
         if found is None or found.kind == "plan_limit":
             return
