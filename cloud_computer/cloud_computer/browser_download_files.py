@@ -81,8 +81,6 @@ def completed_files(downloads: Path, started: dict[str, str], completed: set[str
             if not stat.S_ISREG(found.st_mode):
                 continue
             suggested = safe_name(started[guid])
-            if suggested in ("", ".", ".."):
-                suggested = "download"
             original = Path(suggested)
             for count in range(1000):
                 name = suggested if count == 0 else f"{original.stem} ({count}){original.suffix}"

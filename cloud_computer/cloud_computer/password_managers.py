@@ -124,7 +124,7 @@ class ManagerStates:
                 # On disk whole before `current` names it, or a crash could name a torn copy.
                 _flush(staging)
                 staging.rename(folder / str(generation + 1))
-                _flush_folder(folder)
+                sync_folder(folder)
                 _make_current(folder, generation + 1)
                 held[ext_id] = Loaded(generation + 1, digest)
             finally:
@@ -184,18 +184,14 @@ def _store_modes(root: Path) -> None:
 def _flush(root: Path) -> None:
     for found in sorted(root.rglob("*"), reverse=True):
         if found.is_dir():
-            _flush_folder(found)
+            sync_folder(found)
         else:
             descriptor = os.open(found, os.O_RDONLY | NOFOLLOW)
             try:
                 os.fsync(descriptor)
             finally:
                 os.close(descriptor)
-    _flush_folder(root)
-
-
-def _flush_folder(folder: Path) -> None:
-    sync_folder(folder)
+    sync_folder(root)
 
 
 def _current(folder: Path) -> int:
@@ -212,7 +208,7 @@ def _make_current(folder: Path, generation: int) -> None:
         os.fsync(file.fileno())
     os.chmod(staged, STORE_FILE)
     os.replace(staged, folder / "current")
-    _flush_folder(folder)
+    sync_folder(folder)
 
 
 def _keep_only_current(folder: Path) -> None:

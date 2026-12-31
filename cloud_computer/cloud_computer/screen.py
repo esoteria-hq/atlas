@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from starlette.websockets import WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocket
 
 from cloud_computer.file_flags import NOFOLLOW
 
@@ -204,8 +204,6 @@ async def bridge(
     ]
     try:
         await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
-    except (ValueError, WebSocketDisconnect, OSError):
-        pass
     finally:
         for pump in pumps:
             pump.cancel()
