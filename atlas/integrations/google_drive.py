@@ -182,7 +182,7 @@ async def sheet_values(
 ) -> list[tuple[str, list[list[str]]]]:
     """Each sheet's title and its cells as shown, in the workbook's order; `only` one sheet."""
     titles = [only] if only else await sheet_titles(http, access_token, sheet_id)
-    ranges = [f"'{title}'" for title in titles]
+    ranges = ["'" + title.replace("'", "''") + "'" for title in titles]
     values = await _json(
         http, access_token, f"{_SHEETS}/{segment(sheet_id)}/values:batchGet", {"ranges": ranges}
     )

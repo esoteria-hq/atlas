@@ -167,15 +167,20 @@ def _with_ranges(
     if len(all_entries) <= max_entries:
         return tuple(all_entries), False
 
+    min_lvl = min(entry.level for entry in all_entries)
     max_lvl = max(entry.level for entry in all_entries)
     chosen: list[OutlineEntry] = []
-    for depth in range(1, max_lvl + 1):
+    for depth in range(min_lvl, max_lvl + 1):
         subset = [entry for entry in all_entries if entry.level <= depth]
         if len(subset) <= max_entries:
             chosen = subset
         else:
             break
-    kept = chosen if chosen else [entry for entry in all_entries if entry.level == 1][:max_entries]
+    kept = (
+        chosen
+        if chosen
+        else [entry for entry in all_entries if entry.level == min_lvl][:max_entries]
+    )
     return tuple(kept), True
 
 

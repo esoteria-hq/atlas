@@ -152,6 +152,15 @@ describe("Atlas Code desktop remote-parity handlers", () => {
     expect(clipped.diff).toContain("diff omitted");
   });
 
+  it("preserves the leading index-status column on the first line of status_short", async () => {
+    const { handlers } = makeRunner();
+
+    writeFileSync(join(repo, "app.ts"), "export const value = 2;\n", "utf8");
+
+    const snap = await handlers["code.diff_snapshot"]({ workspace: repo });
+    expect(snap.status_short).toBe(" M app.ts");
+  });
+
   it("archives sequential pre-compaction JSONL segments inside .atlas-code/transcripts", async () => {
     const { handlers } = makeRunner();
 

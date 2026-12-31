@@ -63,7 +63,7 @@ async def _picture(args: JsonObject, context: ToolContext) -> tuple[bytes, str] 
 async def keep(args: JsonObject, context: ToolContext) -> str:
     found = canvases.find(context.database, text(args, "canvas_id") or "")
     if found is None:
-        return tool_error("No Canvas has this canvas_id. Write it first with canvas_write.")
+        return tool_error("No Canvas has this canvas_id. Write it first with WriteCanvas.")
     got = await _picture(args, context)
     if isinstance(got, str):
         return tool_error(got)

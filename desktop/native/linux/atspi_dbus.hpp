@@ -60,7 +60,7 @@ struct AtspiOpResult {
 
 class AtspiClient {
  public:
-  AtspiClient();
+  explicit AtspiClient(std::optional<std::string> dbus_lib_name = std::string("libdbus-1.so.3"));
   ~AtspiClient();
 
   AtspiClient(const AtspiClient&) = delete;

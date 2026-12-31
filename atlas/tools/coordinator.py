@@ -179,12 +179,13 @@ def coordinator_show(args: JsonObject, context: ToolContext) -> str:
     now = context.clock().timestamp()
     with transaction(context.database):
         if {"title", "text", "your_move"} & args.keys():
+            next_move = args.get("your_move")
             context.database.execute(
                 "UPDATE execution_cards SET title=?,communication=?,your_move=? WHERE task_id=?",
                 (
                     title,
                     cast(str, args.get("text") or card.communication or ""),
-                    cast(str, args.get("your_move", card.your_move)).strip(),
+                    (card.your_move if next_move is None else str(next_move)).strip(),
                     card.task_id,
                 ),
             )

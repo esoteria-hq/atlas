@@ -7,27 +7,79 @@ import { createScreen } from "../../src/renderer/store/screen";
 import { createSidePane } from "../../src/renderer/store/side-pane";
 import type { EngineClient } from "../../src/shared/engine-client";
 
+const originalClipboard = navigator.clipboard;
+
 afterEach(() => {
   vi.useRealTimers();
+  Object.defineProperty(navigator, "clipboard", {
+    value: originalClipboard,
+    configurable: true,
+    writable: true,
+  });
 });
 
 describe("QrSignInCard", () => {
+  const sampleQr = {
+    kind: "google_phone" as const,
+    url: "https://accounts.google.com/signin/v2/qr?challenge=9f3a",
+    domain: "accounts.google.com",
+    label: "Verify sign-in on your phone",
+  };
+
   it("renders inline SVG QR code and tappable HTTPS link for Google phone verification", () => {
-    render(
-      <QrSignInCard
-        qr={{
-          kind: "google_phone",
-          url: "https://accounts.google.com/signin/v2/qr?challenge=9f3a",
-          domain: "accounts.google.com",
-          label: "Verify sign-in on your phone",
-        }}
-      />,
-    );
+    render(<QrSignInCard qr={sampleQr} />);
     expect(screen.getByText("Verify sign-in on your phone")).toBeTruthy();
     expect(screen.getByText("Google verification")).toBeTruthy();
     expect(screen.getByRole("img", { name: "QR code for accounts.google.com" })).toBeTruthy();
     const link = screen.getByRole("link", { name: "Open sign-in link" }) as HTMLAnchorElement;
     expect(link.href).toBe("https://accounts.google.com/signin/v2/qr?challenge=9f3a");
+  });
+
+  it("waits for clipboard write resolution and does not show Link copied when copying fails or clipboard is unavailable", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    const { rerender } = render(<QrSignInCard qr={sampleQr} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+
+    const writeTextReject = vi.fn(() => Promise.reject(new Error("permission denied")));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextReject },
+      configurable: true,
+      writable: true,
+    });
+    rerender(<QrSignInCard qr={sampleQr} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(writeTextReject).toHaveBeenCalledWith(sampleQr.url);
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+
+    let finishCopy!: () => void;
+    const writeTextDeferred = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCopy = resolve;
+        }),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextDeferred },
+      configurable: true,
+      writable: true,
+    });
+    rerender(<QrSignInCard qr={sampleQr} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+
+    await act(async () => {
+      finishCopy();
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("button", { name: "Link copied" })).toBeTruthy();
   });
 });
 

@@ -158,7 +158,7 @@ export class FakeConnectors {
                 ...c,
                 status: "off",
                 identity: { ...c.identity, account: null },
-                access: { ...c.access, readAt: null },
+                access: { ...c.access, read: { ...c.access?.read, at: null } },
               }
             : c,
         );

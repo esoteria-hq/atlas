@@ -688,3 +688,60 @@ def test_a_passage_copied_from_the_card_as_the_run_reads_it_is_accepted_first_ti
         if item.get("role") == "user" and isinstance(item.get("content"), str)
     )
     assert passage in read
+
+
+def test_search_financial_findings_treats_null_query_as_empty(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    from contextlib import closing
+
+    from atlas.store.db import connect
+
+    with closing(connect()) as database:
+        database.execute(
+            "INSERT INTO financial_outcomes(id,identity,assessment,book,updated_at) "
+            "VALUES(?,?,?,?,?)",
+            ("out-1", "Acme Q4 renewal", "{}", "grow", 1.0),
+        )
+        database.commit()
+    fake_openai.reply(
+        ToolCall(
+            "PublishResultCard",
+            {
+                "title": "Check prior renewal",
+                "text": "Review prior renewal before answering.",
+                "category": "answer",
+                "reason": "An informational request.",
+            },
+        )
+    )
+    fake_openai.reply(
+        ToolCall("SearchFinancialFindings", {"query": None}, call_id="read-null"),
+        isolated=True,
+        when=financial_call,
+    )
+    fake_openai.reply(
+        ToolCall(
+            "SubmitFinancialFindings",
+            {
+                "category": "answer",
+                "reason": "No new amount is settled.",
+                "goal": "Check prior renewal",
+                "success_condition": "Prior renewal is checked.",
+                "evidence": [{"source": "card", "quote": "Review prior renewal before answering."}],
+            },
+        ),
+        isolated=True,
+        when=financial_call,
+    )
+    task = routine_run(rpc)
+    settled(rpc, task)
+    assessed(rpc, task, fake_openai)
+    outputs = {
+        p["call_id"]: json.loads(p["output"])
+        for r in fake_openai.isolated_requests
+        if financial_call(r)
+        for p in r["input"]
+        if p.get("type") == "function_call_output"
+    }
+    assert [row["outcome_id"] for row in outputs["read-null"]["findings"]] == ["out-1"]

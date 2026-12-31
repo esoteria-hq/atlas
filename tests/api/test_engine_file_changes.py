@@ -473,3 +473,68 @@ async def test_windows_recycle_bin_path_with_mocked_shfileoperationw(
     assert refused.value.code == "bad_request"
     assert "Recycle Bin" in refused.value.message
     assert target2.read_text() == "keep"
+
+
+async def test_patch_trailing_whitespace_fallback_counts_non_overlapping_matches(
+    files: EngineFiles, home: Path
+) -> None:
+    target = home / "Documents/overlap.txt"
+    initial = "a \na \na\n"
+    target.write_text(initial)
+    fp = hashlib.sha256(initial.encode()).hexdigest()
+
+    single = await files.ask(
+        "files.patch",
+        {
+            "path": "~/Documents/overlap.txt",
+            "old_string": "a\na",
+            "new_string": "b",
+            "replace_all": False,
+            "fingerprint": fp,
+        },
+    )
+    assert single["replaced"] == 1
+    assert target.read_text() == "b\na\n"
+
+    target.write_text(initial)
+    replaced_all = await files.ask(
+        "files.patch",
+        {
+            "path": "~/Documents/overlap.txt",
+            "old_string": "a\na",
+            "new_string": "b",
+            "replace_all": True,
+            "fingerprint": fp,
+        },
+    )
+    assert replaced_all["replaced"] == 1
+    assert target.read_text() == "b\na\n"
+
+    two_pairs = "a \na \na \na\n"
+    target.write_text(two_pairs)
+    fp2 = hashlib.sha256(two_pairs.encode()).hexdigest()
+    with pytest.raises(Refused) as refused:
+        await files.ask(
+            "files.patch",
+            {
+                "path": "~/Documents/overlap.txt",
+                "old_string": "a\na",
+                "new_string": "b",
+                "replace_all": False,
+                "fingerprint": fp2,
+            },
+        )
+    assert "matched 2 places" in refused.value.message
+
+    both = await files.ask(
+        "files.patch",
+        {
+            "path": "~/Documents/overlap.txt",
+            "old_string": "a\na",
+            "new_string": "b",
+            "replace_all": True,
+            "fingerprint": fp2,
+        },
+    )
+    assert both["replaced"] == 2
+    assert target.read_text() == "b\nb\n"

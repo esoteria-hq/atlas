@@ -288,7 +288,11 @@ class _Change:
                 raise _Refused("response is one of accepted, declined or tentative.")
             payload["response"] = response
             return cls(
-                reach, payload, [] if organizer == reach.account else [organizer], organizer, zone
+                reach,
+                payload,
+                [] if organizer in ("", reach.account) else [organizer],
+                organizer,
+                zone,
             )
         return cls(reach, payload, guests, current.organizer, zone)
 
@@ -312,8 +316,10 @@ class _Change:
                 return f"Cancel {title}, {when}, for {', '.join(self.guests)}"
             case "cancel":
                 return f"Cancel {title}, {when}"
-            case _:
+            case _ if self.organizer:
                 return f"{_VERBS[self.payload['response']]} {title} from {self.organizer}"
+            case _:
+                return f"{_VERBS[self.payload['response']]} {title}"
 
     def _when(self) -> str:
         start = _parsed(self.payload["start"])

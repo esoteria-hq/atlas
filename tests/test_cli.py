@@ -341,3 +341,63 @@ def test_rolodex_accuracy_prints_what_lint_graded(capsys: pytest.CaptureFixture[
     assert capsys.readouterr().out == (
         "4 claims checked: 3 correct (75%), 0 out of date, 1 made up.\n"
     )
+
+
+def test_smolvm_up_preserves_flags_passed_before_subcommand(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas import cloud_computer_smolvm
+
+    seen: list[cloud_computer_smolvm.SmolvmOptions] = []
+    rewound_ports: list[int | None] = []
+
+    def fake_up(
+        *,
+        options: cloud_computer_smolvm.SmolvmOptions,
+        say: object = None,
+    ) -> str:
+        seen.append(options)
+        return f"http://127.0.0.1:{options.port}"
+
+    def fake_rewind(checkpoint_name: str, *, port: int | None = None, say: object = None) -> str:
+        rewound_ports.append(port)
+        return f"http://127.0.0.1:{port or 18790}"
+
+    monkeypatch.setattr(cloud_computer_smolvm, "run_in_smolvm", fake_up)
+    monkeypatch.setattr(cloud_computer_smolvm, "smolvm_rewind", fake_rewind)
+
+    main(
+        [
+            "cloud-computer",
+            "smolvm",
+            "--port",
+            "19000",
+            "--image",
+            "custom",
+            "--storage",
+            "50",
+            "up",
+        ]
+    )
+    main(
+        [
+            "cloud-computer",
+            "smolvm",
+            "up",
+            "--port",
+            "19001",
+            "--image",
+            "other",
+            "--storage",
+            "60",
+        ]
+    )
+    main(["cloud-computer", "smolvm", "up"])
+    main(["cloud-computer", "smolvm", "rewind", "ckpt-1"])
+
+    assert seen == [
+        cloud_computer_smolvm.SmolvmOptions(port=19000, image="custom", storage_gb=50),
+        cloud_computer_smolvm.SmolvmOptions(port=19001, image="other", storage_gb=60),
+        cloud_computer_smolvm.SmolvmOptions(port=18790, image="debian:13-slim", storage_gb=30),
+    ]
+    assert rewound_ports == [None]

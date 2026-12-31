@@ -130,3 +130,13 @@ def test_a_canvas_s_page_carries_its_pictures_inline(
     drawn = client.get(f"/canvases/{written['file']['id']}")
 
     assert f'"chart":"data:image/png;base64,{data}"' in drawn.text
+
+
+def test_saving_an_image_to_a_missing_canvas_names_write_canvas(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    data = base64.b64encode(PNG).decode()
+    refused = _image(fake_openai, rpc, {"canvas_id": "missing", "data": data, "name": "chart"})
+
+    assert "WriteCanvas" in refused["error"]
+    assert "canvas_write" not in refused["error"]

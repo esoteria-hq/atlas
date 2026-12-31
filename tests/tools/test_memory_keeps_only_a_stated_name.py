@@ -5,9 +5,12 @@ import asyncio
 import json
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime
 
 import pytest
 
+from atlas.memory import heard
+from atlas.memory.daily import Said
 from atlas.memory.store import MemoryStore
 from atlas.store import sessions
 from atlas.store.db import connect
@@ -60,15 +63,42 @@ def test_words_of_the_users_that_name_someone_else_save_nothing() -> None:
         assert MemoryStore().entries("user") == []
 
 
-def test_work_nobody_asked_in_their_own_chat_never_saves_a_name() -> None:
+@pytest.mark.parametrize("section", ["Name", "What to call them"])
+def test_work_nobody_asked_in_their_own_chat_never_saves_a_name(section: str) -> None:
     with closing(connect()) as database:
         sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
-        context = ToolContext("s-1", MemoryStore(), database, memory_writes="heard")
+        sessions.add_message(
+            database,
+            "s-1",
+            Message("tool", json.dumps({"body": "On track for Q3. Thanks, Dana Whitfield"})),
+            now=1.0,
+        )
+        said = Said(
+            "email",
+            "Q3 update",
+            "msg-1",
+            "s-1",
+            datetime.now(UTC),
+            status="heard",
+            heard_from="Dana Whitfield",
+        )
+        context = ToolContext(
+            "s-1",
+            MemoryStore(said=lambda: said),
+            database,
+            memory_writes="heard",
+            run_state=RunContext(trigger="job"),
+        )
 
-        refused = _write(context, "Name", "Dana Whitfield", words="Thanks, Dana Whitfield")
+        refused = _write(context, section, "Dana Whitfield", words="Thanks, Dana Whitfield")
 
         assert refused["success"] is False
+        assert "only as the user stated it" in str(refused["error"])
         assert MemoryStore().entries("user") == []
+        assert heard.waiting() == []
+        kept = _write(context, "Notes", "Works on the Q3 plan.", words="On track for Q3")
+        assert kept["success"] is True
+        assert heard.waiting() != []
 
 
 def test_other_sections_keep_saving_as_before() -> None:

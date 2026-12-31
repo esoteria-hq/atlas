@@ -77,3 +77,35 @@ def test_breadth_first_pruning_preserves_top_levels_on_large_outlines() -> None:
 def test_single_page_and_blank_pdfs_return_empty_outline() -> None:
     assert extract_outline([(1, "Cover", 1)], ["Only page"]).format() == ""
     assert extract_outline((), ["", "   ", ""]).format() == ""
+
+
+def test_pruning_keeps_shallowest_level_when_entries_start_below_level_one() -> None:
+    pages = [f"Page {i}" for i in range(1, 81)]
+
+    all_level_two = [(2, f"2.{i} Section", i) for i in range(1, 71)]
+    pruned_flat = extract_outline(all_level_two, pages, max_entries=60)
+    assert pruned_flat.truncated
+    assert len(pruned_flat.entries) == 60
+    assert pruned_flat.entries[0].title == "2.1 Section"
+    assert pruned_flat.format() != ""
+
+    nested_from_two: list[tuple[int, str, int]] = []
+    for section in range(1, 11):
+        start = (section - 1) * 7 + 1
+        nested_from_two.append((2, f"Section {section}", start))
+        for item in range(1, 8):
+            nested_from_two.append((3, f"Section {section}.{item}", start + item - 1))
+    pruned_nested = extract_outline(nested_from_two, pages, max_entries=60)
+    assert pruned_nested.truncated
+    assert len(pruned_nested.entries) == 10
+    assert all(entry.level == 2 for entry in pruned_nested.entries)
+
+    topics = [f"{a}{b}" for a in "abcdefghij" for b in "klmnopq"]
+    note_pages = [
+        f"Note {i} - {topics[i - 1]} Disclosure\nBody prose for note {i}." for i in range(1, 71)
+    ]
+    pruned_headings = extract_outline((), note_pages, max_entries=60)
+    assert pruned_headings.origin == "headings"
+    assert pruned_headings.truncated
+    assert len(pruned_headings.entries) == 60
+    assert pruned_headings.format() != ""

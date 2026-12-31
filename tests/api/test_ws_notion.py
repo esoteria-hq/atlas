@@ -32,6 +32,7 @@ class Notion:
         self.busy = False
         self.failure: int | None = None
         self.titled = True
+        self.title_parts: list[dict[str, Any]] = [{"plain_text": "Acme account plan"}]
 
     def answer(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -103,9 +104,7 @@ class Notion:
                 json={
                     "object": "page",
                     "id": PAGE,
-                    "properties": {
-                        "Name": {"type": "title", "title": [{"plain_text": "Acme account plan"}]}
-                    },
+                    "properties": {"Name": {"type": "title", "title": self.title_parts}},
                 },
             )
         if request.url.path.endswith("/markdown"):
@@ -378,3 +377,27 @@ def test_a_reviewed_notion_page_reads_by_its_title_looked_up_once(
     card = card_of(rpc.submit(session, "Add Friday to the Acme plan"))
     page = "Acme account plan" if titled else PAGE
     assert {"label": "Page", "value": page, "before": None} in card["body"]["tool_action"]["lines"]
+
+
+def test_notion_title_ignores_rich_text_segments_without_plain_text_or_content(
+    rpc: Rpc, browser: TestClient, notion: Notion, fake_openai: FakeOpenAI
+) -> None:
+    from tests.api.test_ws_approvals import card_of
+    from tests.fakes.fake_openai import ToolCall
+
+    account = connect(rpc, browser)
+    rpc.call(
+        "permission_levels.set",
+        {"connection_id": account, "action": "AppendNotionPage", "level": "needs_approval"},
+    )
+    notion.title_parts = [{"type": "mention", "plain_text": ""}, {"type": "equation"}]
+    fake_openai.reply(
+        ToolCall(
+            "AppendNotionPage",
+            {"connection": account, "page_id": PAGE, "markdown": "Friday"},
+        )
+    )
+    fake_openai.reply("Ready for your yes.")
+    session = rpc.call("session.create")["session_id"]
+    card = card_of(rpc.submit(session, "Add Friday to the page"))
+    assert {"label": "Page", "value": PAGE, "before": None} in card["body"]["tool_action"]["lines"]

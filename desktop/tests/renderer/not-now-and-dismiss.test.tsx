@@ -409,3 +409,40 @@ it("closing a set-aside toast with Close notification hides it immediately while
   await act(() => runUndo());
   expect(await shownCard(DRAFT.summary)).toBeVisible();
 });
+
+it("dismissing two Atlas cards while the first is in flight does not resurrect the second", async () => {
+  const engine = new FakeEngine();
+  atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
+  atlasWork(engine, "renewal", { title: "Renewal review", communication: "Acme renews soon." });
+  const { user } = await openMainWindow({ engine });
+  const pilotCard = within(await shownCard("Pilot proposal"));
+
+  const heldAttention: (() => void)[] = [];
+  const baseAttention = engine.handlers["execution.attention"];
+  engine.handlers["execution.attention"] = (params, exchange) => {
+    if (params.task_id === "pilot") {
+      heldAttention.push(() => baseAttention(params, exchange));
+      return;
+    }
+    baseAttention(params, exchange);
+  };
+  const heldList: (() => void)[] = [];
+  const baseList = engine.handlers["execution.list"];
+  engine.handlers["execution.list"] = (params, exchange) => {
+    heldList.push(() => baseList(params, exchange));
+  };
+
+  await user.click(pilotCard.getByRole("button", { name: "Dismiss" }));
+  await waitFor(() => expect(heldAttention).toHaveLength(1));
+
+  const renewalCard = within(await shownCard("Renewal review"));
+  await user.click(renewalCard.getByRole("button", { name: "Dismiss" }));
+  await waitFor(() => expect(screen.queryByText("Renewal review")).not.toBeInTheDocument());
+
+  await engineDoes(() => heldAttention.splice(0).forEach((finish) => finish()));
+
+  await waitFor(() => expect(screen.queryByText("Pilot proposal")).not.toBeInTheDocument());
+  expect(screen.queryByText("Renewal review")).not.toBeInTheDocument();
+
+  await engineDoes(() => heldList.splice(0).forEach((finish) => finish()));
+});

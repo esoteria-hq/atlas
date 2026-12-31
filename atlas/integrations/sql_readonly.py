@@ -34,11 +34,11 @@ _FORBIDDEN_SQL_KEYWORDS: frozenset[str] = frozenset(
 def validate_readonly_sql(sql: object, *, dialect: SqlDialect, provider_name: str) -> str:
     """Validate that `sql` is a single read-only query; return trimmed SQL without trailing `;`."""
     stripped = _check_raw_sql(sql, provider_name)
-    tokens = _tokenize(stripped, dialect, provider_name)
-    meaningful, has_trailing_semi = _check_single_statement(tokens, provider_name)
+    tokens, semi_positions = _tokenize(stripped, dialect, provider_name)
+    meaningful, trailing_semi_pos = _check_single_statement(tokens, semi_positions, provider_name)
     _check_readonly_keywords(meaningful, provider_name)
-    if has_trailing_semi:
-        return stripped.rstrip().rstrip(";").rstrip()
+    if trailing_semi_pos is not None:
+        return (stripped[:trailing_semi_pos] + stripped[trailing_semi_pos + 1 :]).rstrip()
     return stripped
 
 
@@ -58,8 +58,8 @@ def _check_raw_sql(sql: object, provider: str) -> str:
 
 
 def _check_single_statement(
-    tokens: list[tuple[str, str]], provider: str
-) -> tuple[list[tuple[str, str]], bool]:
+    tokens: list[tuple[str, str]], semi_positions: list[int], provider: str
+) -> tuple[list[tuple[str, str]], int | None]:
     if not tokens:
         raise ProviderError(
             "not_allowed", f"{provider} query contains no executable SQL statement."
@@ -75,7 +75,7 @@ def _check_single_statement(
         raise ProviderError(
             "not_allowed", f"{provider} query contains no executable SQL statement."
         )
-    return meaningful, bool(semis)
+    return meaningful, (semi_positions[0] if semis else None)
 
 
 def _check_readonly_keywords(tokens: list[tuple[str, str]], provider: str) -> None:
@@ -94,8 +94,11 @@ def _check_readonly_keywords(tokens: list[tuple[str, str]], provider: str) -> No
             )
 
 
-def _tokenize(sql: str, dialect: SqlDialect, provider: str) -> list[tuple[str, str]]:
+def _tokenize(
+    sql: str, dialect: SqlDialect, provider: str
+) -> tuple[list[tuple[str, str]], list[int]]:
     tokens: list[tuple[str, str]] = []
+    semi_positions: list[int] = []
     n = len(sql)
     i = 0
     while i < n:
@@ -114,6 +117,7 @@ def _tokenize(sql: str, dialect: SqlDialect, provider: str) -> list[tuple[str, s
             continue
         if ch == ";":
             tokens.append(("semicolon", ";"))
+            semi_positions.append(i)
             i += 1
             continue
         if ch.isalpha() or ch == "_":
@@ -122,7 +126,7 @@ def _tokenize(sql: str, dialect: SqlDialect, provider: str) -> list[tuple[str, s
             continue
         tokens.append(("other", ch))
         i += 1
-    return tokens
+    return tokens, semi_positions
 
 
 def _scan_comment(sql: str, pos: int, dialect: SqlDialect, provider: str) -> int | None:

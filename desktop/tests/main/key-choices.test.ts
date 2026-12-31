@@ -240,6 +240,22 @@ it("restores both native and system bindings when saving fails", async () => {
   expect(saved()).toEqual(DEFAULT_KEYS);
 });
 
+it("does not register system shortcuts on rollback before hold() runs", async () => {
+  const armCase = runner();
+  armCase.failArm();
+  expect(await armCase.keys.choose({ ...DEFAULT_KEYS, compose: optionCommandK })).toContain(
+    "Couldn't apply",
+  );
+  expect([...armCase.shortcuts.registered]).toEqual([]);
+
+  const saveCase = runner();
+  saveCase.failSave();
+  expect(await saveCase.keys.choose({ ...DEFAULT_KEYS, compose: optionCommandK })).toContain(
+    "Couldn't save",
+  );
+  expect([...saveCase.shortcuts.registered]).toEqual([]);
+});
+
 it("refuses native-only shortcuts while the helper is unavailable", async () => {
   const { keys, loseHelper, saved } = runner();
   loseHelper();

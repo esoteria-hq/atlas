@@ -1,14 +1,19 @@
 """A site that blocks the cloud computer is reported on the step and counted per site per day and
 route: Cloudflare's check, a CAPTCHA, or the page itself refused (403, 429)."""
 
+import asyncio
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 from urllib.parse import urlencode
 
 import pytest
 from fastapi.testclient import TestClient
 
+from cloud_computer.browser_reading import Reading
+from cloud_computer.browser_references import References
 from tests.conftest import ASKER, Recorded, local_proxy, service_on
 
 
@@ -129,3 +134,53 @@ def test_read_page_text_surfaces_challenge_on_a_blocked_page(
 
     assert read.status_code == 200, read.text
     assert read.json()["challenge"] == {"kind": "bot_wall", "detail": "Akamai", "route": "cloud"}
+
+
+def test_summary_returns_no_challenge_when_navigating_page_cannot_be_evaluated(
+    tmp_path: Path,
+) -> None:
+    class _NavigatingPage:
+        async def get_url(self) -> str:
+            return "https://example.com/next"
+
+        async def get_title(self) -> str:
+            return "Next"
+
+        async def evaluate(self, _script: str, *_args: str) -> str:
+            raise RuntimeError("Execution context was destroyed.")
+
+    class _Session:
+        def __init__(self) -> None:
+            self._calls = 0
+
+        async def get_current_page(self) -> _NavigatingPage | None:
+            self._calls += 1
+            return None if self._calls == 1 else _NavigatingPage()
+
+        async def get_browser_state_summary(self, *, include_screenshot: bool) -> Any:
+            assert include_screenshot is False
+            return SimpleNamespace(
+                dom_state=None,
+                page_info=None,
+                url="https://example.com/start",
+                title="Start",
+            )
+
+    async def _noop(*_args: Any) -> Any:
+        return None
+
+    reading = Reading(
+        cast(Any, _Session()),
+        5.0,
+        _noop,
+        _noop,
+        _noop,
+        _noop,
+        References(tmp_path / "refs"),
+    )
+
+    page = asyncio.run(reading.summary())
+
+    assert page.url == "https://example.com/next"
+    assert page.title == "Next"
+    assert page.challenge is None

@@ -63,6 +63,7 @@ class _Notion:
                     str(
                         json_object(part).get("plain_text")
                         or json_object(json_object(part).get("text")).get("content")
+                        or ""
                     )
                     for part in prop.get("title", [])
                 ).strip()

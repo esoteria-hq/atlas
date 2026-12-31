@@ -304,11 +304,11 @@ class FakeStripe(httpx.AsyncBaseTransport):
         answer = self._route(account, method, path, _nested(params))
         failing = any(m == method and re.fullmatch(p, path) for m, p in self._on_its_side)
         status = 500 if failing else 200
+        if status == 500:
+            answer = {"error": {"type": "api_error", "message": "Oops"}}
         if method == "POST" and key is not None:
             account.seen[key] = (params, status, answer)
-        if status == 500:
-            return httpx.Response(500, json={"error": {"type": "api_error", "message": "Oops"}})
-        return httpx.Response(200, json=answer)
+        return httpx.Response(status, json=answer)
 
     def _held(self, method: str, path: str) -> bool:
         with self._lock:

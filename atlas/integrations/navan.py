@@ -77,11 +77,14 @@ def needs_admin(error: str, description: str) -> bool:
 async def _who(navan: FinanceMcp, http: httpx.AsyncClient, access_token: str) -> Account:
     try:
         response = await http.get(USERINFO_URL, headers={"Authorization": f"Bearer {access_token}"})
-        user = json_object(response.json())
-    except (httpx.HTTPError, ValueError) as error:
+    except httpx.HTTPError as error:
         raise OAuthError("profile_failed", str(error)) from error
     if response.is_error:
         raise OAuthError("profile_failed", f"Navan answered {response.status_code}.")
+    try:
+        user = json_object(response.json())
+    except ValueError as error:
+        raise OAuthError("profile_failed", str(error)) from error
     sub, email = str(user.get("sub") or ""), str(user.get("email") or "")
     if not (sub and email):
         raise OAuthError("no_account", "Navan didn't say who signed in.")

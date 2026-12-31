@@ -6,7 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../windows/Chord.cs" Link="Chord.cs" />
+    <Compile Include="../../windows/Clock.cs" Link="Clock.cs" />
     <Compile Include="../../windows/ExecutableSubsystem.cs" Link="ExecutableSubsystem.cs" />
+    <Compile Include="../../windows/KeyTap.cs" Link="KeyTap.cs" />
     <Compile Include="../../windows/Win32.cs" Link="Win32.cs" />
   </ItemGroup>
 </Project>

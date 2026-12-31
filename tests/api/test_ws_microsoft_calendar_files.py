@@ -616,3 +616,37 @@ def test_contacts_find_uses_microsofts_people(
         ("Raj Mehta", "contacts", "Acme"),
         ("Raj Iyer", "directory", ""),
     ]
+
+
+def test_responding_to_an_event_without_an_organizer_does_not_notify_or_trail_from(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_microsoft: FakeMicrosoft
+) -> None:
+    from atlas.store.approvals import cards_of_call
+    from atlas.store.db import connect
+
+    fake_microsoft.calendar(OUTLOOK).add(
+        OutlookEvent(
+            "e-blank-org",
+            "Team sync",
+            utc(9, 18),
+            utc(9, 18, 30),
+            organizer="",
+            attendees=[(OUTLOOK, "notResponded")],
+        )
+    )
+    fake_openai.reply(
+        ToolCall(
+            "EditCalendarEvent",
+            {"action": "respond", "event_id": "e-blank-org", "response": "accepted"},
+            call_id="call-1",
+        )
+    )
+    fake_openai.reply("Done.")
+    session_id = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session_id, "Accept Team sync")
+
+    with connect() as database:
+        [card] = cards_of_call(database, session_id, "call-1")
+    assert card.payload["notify"] is False
+    assert card.summary == "Accept Team sync"

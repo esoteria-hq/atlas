@@ -686,44 +686,22 @@ class PageLens:
             self._created(event, _)
         self.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
 
+    def _reset_session(self) -> None:
+        self.tab, self._session, self._sight, self._applied_fit = None, None, None, None
+        self._needs_layout_restore, self.dialog_open, self.chooser_node_id = False, False, None
+
     def _destroyed(self, event: Any, _: str | None) -> None:
         target_id = event["targetId"]
         if target_id in self.pages:
             opener = self.pages.pop(target_id)
             self.addresses.pop(target_id, None)
             if target_id == self.tab:
-                (
-                    self.tab,
-                    self._session,
-                    self._sight,
-                    self._applied_fit,
-                    self._needs_layout_restore,
-                ) = (
-                    None,
-                    None,
-                    None,
-                    None,
-                    False,
-                )
+                self._reset_session()
             self._on_closed(target_id, opener)
 
     def _detached(self, event: Any, _: str | None) -> None:
         if event.get("sessionId") == self._session:
-            (
-                self.tab,
-                self._session,
-                self._sight,
-                self._applied_fit,
-                self._needs_layout_restore,
-                self.dialog_open,
-            ) = (
-                None,
-                None,
-                None,
-                None,
-                False,
-                False,
-            )
+            self._reset_session()
             if self._on_detached is not None:
                 self._on_detached()
 

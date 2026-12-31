@@ -116,21 +116,26 @@ internal static class KeyTap
         {
             int bit = Chord.ModifierBit((int)info.vkCode, info.scanCode, info.flags);
             ReconcileModifiers(bit);
-            if (down) modifiers |= bit;
-            else if (up) modifiers &= ~bit;
-            var physical = (info.scanCode, (info.flags & 1) != 0);
-            bool consumed = up && swallowedKeys.Remove(physical);
-            if (!suspended)
-            {
-                bool composeTaken = Follow(ComposeHeld, compose, info, bit, down, up);
-                bool dictateTaken = dictateChord is { } chord && Follow(DictateHeld, chord, info, bit, down, up);
-                if (dictateChord is null) RightControl(bit, down, up);
-                if (down && (composeTaken || dictateTaken || swallowedKeys.Contains(physical)))
-                { swallowedKeys.Add(physical); consumed = true; }
-            }
-            if (consumed) return (IntPtr)1;
+            if (ApplyKey(info, bit, down, up)) return (IntPtr)1;
         }
         return Win32.CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+    }
+
+    internal static bool ApplyKey(Win32.KBDLLHOOKSTRUCT info, int bit, bool down, bool up)
+    {
+        if (down) modifiers |= bit;
+        else if (up) modifiers &= ~bit;
+        var physical = (info.scanCode, (info.flags & 1) != 0);
+        bool consumed = up && swallowedKeys.Remove(physical);
+        if (!suspended)
+        {
+            bool composeTaken = Follow(ComposeHeld, compose, info, bit, down, up);
+            bool dictateTaken = dictateChord is { } chord && Follow(DictateHeld, chord, info, bit, down, up);
+            if (dictateChord is null) RightControl(bit, down, up);
+            if (down && (composeTaken || dictateTaken || swallowedKeys.Contains(physical)))
+            { swallowedKeys.Add(physical); consumed = true; }
+        }
+        return consumed;
     }
 
     private static void RightControl(int bit, bool down, bool up)
@@ -199,17 +204,23 @@ internal static class KeyTap
             lock (Gate)
             {
                 ReconcileModifiers(0);
-                bool consumed = up && swallowedButtons.Remove(button);
-                if (!suspended)
-                {
-                    bool composeTaken = Mouse(ComposeHeld, compose, button, down);
-                    bool dictateTaken = dictateChord is { } chord && Mouse(DictateHeld, chord, button, down);
-                    if (down && (composeTaken || dictateTaken)) { swallowedButtons.Add(button); consumed = true; }
-                }
-                if (consumed) return (IntPtr)1;
+                if (ApplyMouse(button, down, up)) return (IntPtr)1;
                 if (down) Output.Line(new JsonObject { ["event"] = "click", ["x"] = info.pt.x, ["y"] = info.pt.y });
             }
         }
         return Win32.CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+    }
+
+    internal static bool ApplyMouse(int button, bool down, bool up)
+    {
+        bool consumed = up && swallowedButtons.Remove(button);
+        if (!suspended)
+        {
+            bool composeTaken = Mouse(ComposeHeld, compose, button, down);
+            bool dictateTaken = dictateChord is { } chord && Mouse(DictateHeld, chord, button, down);
+            if (dictateChord is null && down) DictateHeld.Taint();
+            if (down && (composeTaken || dictateTaken)) { swallowedButtons.Add(button); consumed = true; }
+        }
+        return consumed;
     }
 }

@@ -268,9 +268,9 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
             for step in tasks.steps(context.database, source.id)
             if step["name"] == "RecordScreen" and (call_id is None or step["call_id"] == call_id)
         ]
-        if len(steps) != 1:
+        if not steps:
             raise ValueError("Choose the recording call_id shown in this task's steps.")
-        identity = hashlib.sha256(f"{source.id}\0{steps[0]['call_id']}".encode()).hexdigest()
+        identity = hashlib.sha256(f"{source.id}\0{steps[-1]['call_id']}".encode()).hexdigest()
         can_resume = (
             context.run_state.task is not None
             and context.run_state.task.id == source.id

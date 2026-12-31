@@ -167,9 +167,14 @@ export function VoiceMemoBubble({
     const { segments } = await segmentsOf();
     const all = startsOf(segments);
     const segment = lastAtOrBefore(all, character);
+    if (segment < 0) return;
+    const start = all[segment] ?? 0;
     const length = segments[segment]?.length ?? 0;
-    if (segment < 0 || character > (all[segment] ?? 0) + length) return;
-    await playFrom(segment, length ? (character - (all[segment] ?? 0)) / length : 0);
+    if (character > start + length) {
+      if (segment + 1 < segments.length) await playFrom(segment + 1, 0);
+      return;
+    }
+    await playFrom(segment, length ? (character - start) / length : 0);
   };
 
   return (

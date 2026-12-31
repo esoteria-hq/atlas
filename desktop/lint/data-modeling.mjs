@@ -5,6 +5,9 @@ import { join, relative, resolve, sep } from "node:path";
 
 const DESKTOP = join(import.meta.dirname, "..");
 const BUDGET_PATH = "data-modeling.json";
+const DATA_MODELING_SHAPE =
+  'data-modeling.json is not the shape lint reads: write it as JSON {"about": "<why>", ' +
+  '"optionalBags": {"src/<file>": <count>}, "shadowWireTypes": {"src/<file>": <count>}}.';
 const GENERATED_CONTRACT = join(DESKTOP, "src/contract/generated.ts");
 const DISCRIMINANTS = new Set(["kind", "status", "type", "phase", "use"]);
 const IGNORED_BAG_NAMES = /(Props|Options|Config|Params|Context)$/;
@@ -120,7 +123,10 @@ function noOptionalBag() {
             found.push(node);
         },
         "Program:exit"() {
-          if (!budget) return;
+          if (!budget) {
+            context.report({ loc: { line: 1, column: 0 }, message: DATA_MODELING_SHAPE });
+            return;
+          }
           const may = budget.optionalBags[file] ?? 0;
           if (found.length < may) {
             context.report({
@@ -164,7 +170,10 @@ function noShadowWireTypes() {
         TSInterfaceDeclaration: check,
         TSTypeAliasDeclaration: check,
         "Program:exit"() {
-          if (!budget) return;
+          if (!budget) {
+            context.report({ loc: { line: 1, column: 0 }, message: DATA_MODELING_SHAPE });
+            return;
+          }
           const may = budget.shadowWireTypes[file] ?? 0;
           if (found.length < may) {
             context.report({

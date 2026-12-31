@@ -766,7 +766,9 @@ def replay(root: Path, count: int) -> None:
         if shards and shards[0]["tests"].startswith("--shard="):
             print(f"#{pr['number']}: {len(selection.tests)} files, every shard")
             continue
-        longest = max(sum(durations.get(f, 0) for f in s["tests"].split()) for s in shards)
+        longest = max(
+            (sum(durations.get(f, 0) for f in s["tests"].split()) for s in shards), default=0
+        )
         print(
             f"#{pr['number']}: {len(selection.tests)} files in {len(shards)} shards, the longest "
             f"{longest:.0f}s of test time (a full shard: {suite / SHARDS:.0f}s)"

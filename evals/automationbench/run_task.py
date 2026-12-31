@@ -9,6 +9,7 @@ import os
 import sqlite3
 import tempfile
 import time
+from collections.abc import Generator
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -150,6 +151,21 @@ def _read_atlas_traces(db_path: Path) -> Json:
     return traces
 
 
+@contextlib.contextmanager
+def _profile_env(home: str) -> Generator[None]:
+    previous = {key: os.environ.get(key) for key in ("ATLAS_HOME", "ATLAS_VAULT_KEY")}
+    os.environ["ATLAS_HOME"] = home
+    os.environ["ATLAS_VAULT_KEY"] = vault_key()
+    try:
+        yield
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def run_task(
     world: Simulation,
     task: Task,
@@ -176,10 +192,9 @@ def run_task(
 
     with (
         tempfile.TemporaryDirectory(prefix="atlas-automationbench-") as home,
+        _profile_env(home),
         task_models_file(Path(home), model),
     ):
-        os.environ["ATLAS_HOME"] = home
-        os.environ["ATLAS_VAULT_KEY"] = vault_key()
         tz = timezone_for(task.now)
         paths.config_file().write_text(f"timezone: {tz}\ncard_valuation: false\n")
         google, hubspot, salesforce, slack = (

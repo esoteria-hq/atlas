@@ -78,6 +78,7 @@ export function ReferencesSection({
     setError("");
     const result = await attempt(actions.read(item.id));
     if (!result.ok) {
+      setOpenId((current) => (current === item.id ? null : current));
       setError(messageOf(result.error, "Atlas couldn't open that reference."));
       return;
     }
@@ -281,11 +282,9 @@ function AddReferenceForm({
 
   const handleFile = async (file: File | null) => {
     setFormError("");
-    if (!file) {
-      setFileName(null);
-      setFileBase64(null);
-      return;
-    }
+    setFileName(null);
+    setFileBase64(null);
+    if (!file) return;
     if (file.size === 0) {
       setFormError("That file is empty.");
       return;

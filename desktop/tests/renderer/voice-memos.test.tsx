@@ -153,4 +153,17 @@ describe("a voice memo", () => {
     expect(within(memo()).getByRole("button", { name: "Playback speed 1x" })).toBeVisible();
     expect(audio().playbackRate).toBe(1);
   });
+
+  it("seeks across the space between stretches when the range slider lands in the inter-segment gap", async () => {
+    const engine = new FakeEngine();
+    const { user } = await memoSent(engine);
+    await user.click(within(memo()).getByRole("button", { name: "Play voice memo" }));
+    await waitFor(() => expect(played).toEqual([FIRST]));
+
+    const slider = within(memo()).getByRole("slider", { name: "Voice memo position" });
+    expect(slider).toBeEnabled();
+    fireEvent.change(slider, { target: { value: "518" } });
+
+    await waitFor(() => expect(played).toEqual([FIRST, SECOND]));
+  });
 });

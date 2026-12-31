@@ -16,7 +16,7 @@ def asked(
 ) -> None:
     """In the caller's transaction; asking again (its start retried) changes nothing."""
     database.execute(
-        "INSERT OR REPLACE INTO video_answers(task_id,file_id,question,answer,asked_at) "
+        "INSERT OR IGNORE INTO video_answers(task_id,file_id,question,answer,asked_at) "
         "VALUES(?,?,?,NULL,?)",
         (task_id, file_id, question, now),
     )

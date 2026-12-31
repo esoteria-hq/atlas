@@ -159,7 +159,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "if (title instanceof HTMLElement) title.focus({ preventScroll: true });",
     STATE,
   ],
-  ["app/page-ask/PageAnswers.tsx", "if (busy) field.current?.focus();", PRESS],
+  ["app/page-ask/PageAnswers.tsx", "field.current?.focus();", PRESS],
   [
     "app/person/PageFacts.tsx",
     "(rovingRows(list).find((row) => !before.includes(row)) ?? after)?.focus();",

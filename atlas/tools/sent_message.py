@@ -191,7 +191,7 @@ def _place_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
     address = detail.get("address")
     open_now = detail.get("open_now")
     open_text = "Open now" if open_now is True else ("Closed" if open_now is False else None)
-    extra_address = address if address and address != location else None
+    extra_address = address if location and address and address != location else None
     return card.get("name"), [
         location or address,
         _rating_text(card.get("rating")),

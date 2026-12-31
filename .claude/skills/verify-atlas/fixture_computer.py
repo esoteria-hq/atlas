@@ -114,6 +114,7 @@ class SleepingComputer(FakeCloudComputer):
         self._cleanup_held.clear()
         if self._cleanup_released is not None:
             self._cleanup_released.set()
+            self._cleanup_released = None
         return {"released": "every held removal", "reached": reached}
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:

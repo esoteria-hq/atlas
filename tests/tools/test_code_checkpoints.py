@@ -183,3 +183,13 @@ def test_atlas_changes_no_file_while_a_checkpoint_is_taken(
     assert kept.read_text(encoding="utf-8") == "v1\n"
     assert tree_sha is not None
     assert _git(repo, "show", f"{tree_sha}:kept.txt") == "mine"
+
+
+def test_workspace_diff_snapshot_preserves_unstaged_status_leading_space(tmp_path: Path) -> None:
+    repo = _make_repo(tmp_path / "repo")
+    (repo / "kept.txt").write_text("v2\n", encoding="utf-8")
+
+    snapshot = code_checkpoints.workspace_diff_snapshot(repo)
+
+    assert snapshot is not None
+    assert snapshot.status_short == " M kept.txt"

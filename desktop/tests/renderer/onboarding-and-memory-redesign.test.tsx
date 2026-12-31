@@ -1,9 +1,18 @@
 // End-to-end verification for the redesigned Onboarding (model, effort, official brand marks, and
 // clean permissions without infinite polling) and Memory (top add bar, filter pills, row edit).
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { atom } from "nanostores";
 import { describe, expect, it, vi } from "vitest";
 import type { MemoryPointItem } from "../../src/renderer/api/memory";
 import type { ServerConnection } from "../../src/preload/bridge";
+import { EngineContext } from "../../src/renderer/api/engine-context";
+import { MODEL_KEY } from "../../src/renderer/api/model-key";
+import { KeyForm } from "../../src/renderer/app/settings/KeyForm";
+import { ReachContext } from "../../src/renderer/store/reach";
+import { ALREADY_DONE, EngineClient } from "../../src/shared/engine-client";
+import type { Reach } from "../../src/shared/reach";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import { FakeMemory, NO_FILES } from "./fake-memory";
@@ -116,6 +125,56 @@ describe("Onboarding redesign", () => {
     ).toBeVisible();
     expect(engine.modelKey.view.use).toBe("own-key");
     expect(engine.modelKey.view.effort).toBe("max");
+  });
+
+  it("still applies reasoning effort in KeyForm when model_key.save resolves to AlreadyDone", async () => {
+    const fake = new FakeEngine();
+    fake.modelKey.noKeyFile();
+    const shown = structuredClone(fake.modelKey.view);
+    const updated = {
+      ...shown,
+      use: "own-key" as const,
+      provider: "openai" as const,
+      model: "gpt-6-luna",
+      effort: "max" as const,
+    };
+
+    const client = new EngineClient({
+      address: async () => ({ url: "ws://engine.test/ws", token: "test" }),
+    });
+    vi.spyOn(client, "request").mockResolvedValue({ models: [], listed: false } as never);
+    const onceSpy = vi.spyOn(client, "once").mockImplementation((async (method: string) => {
+      if (method === "model_key.save") return ALREADY_DONE;
+      if (method === "model_key.set_effort") return updated;
+      return {};
+    }) as never);
+
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queries}>
+        <EngineContext value={client}>
+          <ReachContext
+            value={{
+              $reach: atom<Reach>("open"),
+              $pressHeld: atom(false),
+              checkNow: () => new Promise<never>(() => undefined),
+            }}
+          >
+            <KeyForm shown={shown} />
+          </ReachContext>
+        </EngineContext>
+      </QueryClientProvider>,
+    );
+
+    await user.type(screen.getByLabelText("OpenAI key"), "sk-retry-dedup-key-9999");
+    await user.click(screen.getByRole("radio", { name: "Max" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(onceSpy).toHaveBeenCalledWith("model_key.set_effort", { effort: "max" }),
+    );
+    expect(queries.getQueryData(MODEL_KEY)).toEqual(updated);
   });
 
   it("keeps permission icons without replacing them with checkmarks and avoids infinite grant reads", async () => {

@@ -668,8 +668,12 @@ export class FakeEngine extends FakeWorkEngine {
       run?.stop();
     },
     "prompt.submit": this.sentMessages.once((params, exchange) => this.submit(params, exchange)),
-    "compose.release": () => ({ released: false }),
-    "compose.submit": () => Promise.reject(new Error("Never sent: Compose runs from main.")),
+    "compose.release": (_params, { answer }) => answer({ released: false }),
+    "compose.submit": (_params, { refuse }) =>
+      refuse({
+        code: RPC_ERROR_CODES.METHOD_NOT_FOUND,
+        message: "Never sent: Compose runs from main.",
+      }),
   };
 
   private submit(

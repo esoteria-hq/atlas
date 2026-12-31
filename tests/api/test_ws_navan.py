@@ -1,5 +1,6 @@
 """Navan through its MCP server: chat reads the user's trips and spend, and refuses a change."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.finance_chat import connect, query, run_tool
@@ -116,3 +117,27 @@ def test_a_navan_change_is_refused_plainly_before_any_request(
     assert step["ok"] is False
     assert len(fake_navan.requests) == asked
     assert rpc.call("approval.list")["cards"] == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(502, "<html>Bad Gateway</html>"), (401, "")],
+)
+async def test_navan_userinfo_http_error_with_non_json_body_reports_status(
+    status: int, body: str
+) -> None:
+    import httpx
+
+    from atlas.integrations.navan import NAVAN
+    from atlas.integrations.oauth import OAuthError, Tokens
+
+    transport = httpx.MockTransport(lambda _request: httpx.Response(status, text=body))
+    async with httpx.AsyncClient(transport=transport) as http:
+        with pytest.raises(OAuthError) as failed:
+            await NAVAN.account(http, Tokens("tok", "", 0.0, ()))
+
+    assert (failed.value.error, failed.value.description) == (
+        "profile_failed",
+        f"Navan answered {status}.",
+    )

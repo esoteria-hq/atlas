@@ -50,4 +50,5 @@ def test_a_comebacks_draft_notifies_as_its_card_once_the_users_hours_open(
     clock.now = at(9, 1)
     [notice] = rpc.call("notification.claim", {"device_id": "mac"})["notifications"]
     assert (notice["kind"], notice["session_id"]) == ("approval", session)
-    assert card["status"] == "pending"
+    [after] = [c for c in rpc.call("approval.list")["cards"] if c["id"] == card["id"]]
+    assert after["status"] == "pending"

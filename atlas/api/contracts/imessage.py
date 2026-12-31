@@ -35,7 +35,7 @@ def _missing_id(value: str | None) -> bool:
 
 
 def _unset(value: object) -> bool:
-    return value is None or value == []
+    return value is None or value == [] or value == {}
 
 
 # A tapback, as Messages names the kinds; `emoji` says which for an emoji one.

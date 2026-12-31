@@ -633,3 +633,17 @@ def test_ask_waits_for_delegated_child_task_before_settling(
 
     assert result["passed"] is True
     assert "IT lead" in result["answer"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"verdicts": null}',
+        '{"verdicts": [{"verdict": "supported"}]}',
+        '{"verdicts": [{"n": "one", "verdict": "supported"}]}',
+        '{"verdicts": [{"n": null, "verdict": "supported"}]}',
+    ],
+)
+def test_page_check_verdicts_degrades_malformed_json_to_empty(raw: str) -> None:
+    page_check = module("page_check")
+    assert page_check._verdicts(raw) == {}

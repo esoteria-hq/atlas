@@ -86,3 +86,18 @@ def test_the_own_key_plans_price_is_read_as_the_full_plans_is(tmp_path: Path) ->
 
     path.write_text(json.dumps({"price": "price_full", "own_key_price": ""}))
     assert settings.read(path, _memory(tmp_path, 8)).own_key_price is None
+
+
+def test_boolean_capacity_in_gateway_settings_falls_back_to_memory_default(
+    tmp_path: Path,
+) -> None:
+    meminfo = _memory(tmp_path, 32)
+    path = tmp_path / "gateway.json"
+
+    path.write_text(json.dumps({"most_reps": False}))
+    when_false = settings.read(path, meminfo).most_reps
+
+    path.write_text(json.dumps({"most_reps": True}))
+    when_true = settings.read(path, meminfo).most_reps
+
+    assert (when_false, when_true) == (10, 10)

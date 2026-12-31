@@ -6,6 +6,21 @@ using System.Text.Json.Nodes;
 static Chord? Read(string text) => Chord.Parse(JsonNode.Parse(text), Chord.AltShiftSpace);
 static void Check(bool value, string reason) { if (!value) throw new Exception(reason); }
 
+static List<JsonObject> CaptureKeyTap(Action run)
+{
+    var original = Console.Out;
+    using var buffer = new StringWriter();
+    Console.SetOut(buffer);
+    try { run(); }
+    finally { Console.SetOut(original); }
+    var events = new List<JsonObject>();
+    foreach (var line in buffer.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (JsonNode.Parse(line) is JsonObject obj) events.Add(obj);
+    }
+    return events;
+}
+
 static byte[] MakePe(
     ushort magic,
     ushort subsystem,
@@ -60,6 +75,28 @@ Check(Read("""{"kind":"mouse","button":2,"modifiers":[]}""")?.Kind == Trigger.Mo
 Check(Read("""{"kind":"mouse","button":5,"modifiers":[]}""") is null, "unsupported Windows mouse button must be refused");
 Check(Chord.ModifierBit(Win32.VK_SHIFT, 54, 0) == 32, "right Shift scan must resolve its side");
 Check(Chord.ModifierBit(Win32.VK_CONTROL, 29, 1) == 2, "extended Control scan must resolve right Ctrl");
+
+var rightCtrl = new Win32.KBDLLHOOKSTRUCT { vkCode = Win32.VK_RCONTROL, scanCode = 29, flags = 1 };
+var rightCtrlClick = CaptureKeyTap(() =>
+{
+    KeyTap.ApplyKey(rightCtrl, 2, down: true, up: false);
+    KeyTap.ApplyMouse(button: -1, down: true, up: false);
+    KeyTap.ApplyKey(rightCtrl, 2, down: false, up: true);
+});
+Check(rightCtrlClick.Count == 3, "Right Ctrl + click must emit down, taint, and up");
+Check(rightCtrlClick[0]["event"]?.GetValue<string>() == "dictate.down", "Right Ctrl down must begin dictate");
+Check(rightCtrlClick[1]["event"]?.GetValue<string>() == "dictate.taint", "Mouse down while holding default Right Ctrl must taint dictate");
+Check(rightCtrlClick[2]["event"]?.GetValue<string>() == "dictate.up", "Right Ctrl up must end dictate");
+Check(rightCtrlClick[2]["clean"]?.GetValue<bool>() == false, "Right Ctrl + click must end dictate unclean");
+
+var rightCtrlClean = CaptureKeyTap(() =>
+{
+    KeyTap.ApplyKey(rightCtrl, 2, down: true, up: false);
+    KeyTap.ApplyKey(rightCtrl, 2, down: false, up: true);
+});
+Check(rightCtrlClean.Count == 2, "Clean Right Ctrl tap must emit down and up");
+Check(rightCtrlClean[1]["event"]?.GetValue<string>() == "dictate.up", "Clean Right Ctrl up must end dictate");
+Check(rightCtrlClean[1]["clean"]?.GetValue<bool>() == true, "Clean Right Ctrl tap must stay clean");
 
 Check(IsGuiBytes(MakePe(0x010B, 2)), "PE32 GUI executable must match");
 Check(IsGuiBytes(MakePe(0x020B, 2)), "PE32+ GUI executable must match");

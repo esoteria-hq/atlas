@@ -517,6 +517,9 @@ function MonthKeys({
 }
 
 function useMonthSaid(y: number, mo: number): string {
-  const [first] = useState(`${y}-${mo}`);
-  return first === `${y}-${mo}` ? "" : `${monthName(y, mo)} ${y}.`;
+  const key = `${y}-${mo}`;
+  const [first] = useState(key);
+  const [moved, setMoved] = useState(false);
+  if (!moved && key !== first) setMoved(true);
+  return !moved && key === first ? "" : `${monthName(y, mo)} ${y}.`;
 }

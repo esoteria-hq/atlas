@@ -108,6 +108,11 @@ def _truncate(text: str, limit: int) -> str:
     head = limit * 2 // 3
     tail = max(0, limit - head - 36)
     omitted = len(cleaned) - head - tail
+    if tail == 0:
+        marker = f"\n...[omitted {omitted:,} chars]..."
+        if head + len(marker) > limit:
+            return cleaned[: max(0, limit)]
+        return f"{cleaned[:head]}{marker}"
     return f"{cleaned[:head]}\n...[omitted {omitted:,} chars]...\n{cleaned[-tail:]}"
 
 

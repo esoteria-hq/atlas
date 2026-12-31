@@ -251,3 +251,32 @@ def test_imessage_search_reads_on_from_a_cursor_through_all_history(
     found = tool_output(fake_openai)
     assert found["next_cursor"] == "page-3"
     assert "cursor set to next_cursor" in found["message"]
+
+
+def test_imessage_results_omit_empty_names_on_the_wire() -> None:
+    from atlas.api.contracts.imessage import (
+        Conversation,
+        ImessageChatsResult,
+        ImessageReadResult,
+        ImessageSearchResult,
+    )
+
+    search = ImessageSearchResult(messages=[], more=False, searched_from="2026-10-01T00:00:00Z")
+    read = ImessageReadResult(
+        conversation=Conversation(chat_id="42", name=PRIYA, group=False, people=[PRIYA]),
+        messages=[],
+        more=False,
+    )
+    chats = ImessageChatsResult(chats=[], more=False)
+
+    assert "names" not in search.model_dump()
+    assert "names" not in read.model_dump()
+    assert "names" not in chats.model_dump()
+
+    named = ImessageSearchResult(
+        messages=[],
+        more=False,
+        names={PRIYA: "Priya"},
+        searched_from="2026-10-01T00:00:00Z",
+    )
+    assert named.model_dump()["names"] == {PRIYA: "Priya"}

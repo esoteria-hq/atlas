@@ -162,10 +162,6 @@
   :root[data-theme="dark"] [data-role="atlas"] .markdown :not(pre) > code {
     background: var(--color-paper-3);
   }
-  :root[data-theme="dark"] .markdown-copy,
-  :root[data-theme="dark"] .markdown-table-btn {
-    background: var(--color-paper-2);
-  }
   :root[data-theme="dark"] .markdown-copy:hover,
   :root[data-theme="dark"] .markdown-copy:focus-visible,
   :root[data-theme="dark"] .markdown-table-btn:hover,
@@ -173,6 +169,7 @@
     background: var(--color-paper-3);
   }
   :root[data-theme="dark"] .markdown-copy[data-copied="true"],
+  :root[data-theme="dark"] .markdown-copy[aria-pressed="true"],
   :root[data-theme="dark"] .markdown-table-btn[data-copied="true"] {
     background: var(--color-ink);
     color: var(--color-paper-2);

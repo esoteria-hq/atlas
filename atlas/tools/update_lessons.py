@@ -57,10 +57,14 @@ _NOT_THEIRS = (
 )
 
 
+def _str_arg(args: JsonObject, key: str) -> str:
+    value = args.get(key)
+    return "" if value is None else str(value)
+
+
 def update_lessons(args: JsonObject, context: ToolContext) -> str:
     action = args.get("action")
-    line, words = str(args.get("line", "")), str(args.get("words", ""))
-    why = str(args.get("why", ""))
+    line, words, why = _str_arg(args, "line"), _str_arg(args, "words"), _str_arg(args, "why")
     if action in ("remove", "correct") and context.memory_writes != "full":
         return tool_error(_NOT_THEIRS, category="not_permitted", success=False)
     if carries_a_secret(f"{words}\n{why}"):

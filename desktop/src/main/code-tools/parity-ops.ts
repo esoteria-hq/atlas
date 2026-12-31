@@ -325,7 +325,7 @@ async function diffSnapshot(
     runGit(repoRoot, ["rev-parse", "--verify", "--quiet", "HEAD"], config.env),
   ]);
   const branch = branchProc.ok ? branchProc.stdout.trim() : "";
-  const statusShort = statusProc.ok ? statusProc.stdout.trim() : "";
+  const statusShort = statusProc.ok ? statusProc.stdout.trimEnd() : "";
   const diffArgs = headProc.ok
     ? ["diff", "--no-ext-diff", "HEAD", "--", ".", ":!.atlas-code"]
     : ["diff", "--no-ext-diff", "--", ".", ":!.atlas-code"];

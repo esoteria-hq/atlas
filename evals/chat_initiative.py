@@ -48,7 +48,7 @@ def run_case(args: argparse.Namespace) -> dict[str, Any]:
     from tests.fakes.fake_microsoft import FakeMicrosoft
 
     budget = EvaluationBudget(max_calls=args.max_calls, max_usd=Decimal(args.max_usd))
-    api = api_of(config.language_model().model)
+    api = api_of(args.model)
     client = bounded_client(os.environ[api.key_name], budget, base_url=api.base_url)
     google = fixture.google(args.case)
     with tempfile.TemporaryDirectory(prefix="atlas-chat-eval-") as home:

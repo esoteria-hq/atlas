@@ -132,4 +132,95 @@ describe("References under What Atlas knows", () => {
     expect(engine.references.items).toHaveLength(2);
     expect(engine.references.items.map((item) => item.kind)).toEqual(["text", "link"]);
   });
+
+  it("closes the preview box instead of staying stuck on Loading when reading fails", async () => {
+    const engine = new FakeEngine();
+    engine.references.seed(
+      {
+        id: "ref_text",
+        kind: "text",
+        title: "Security Answers",
+        url: null,
+        note: "Standard vendor responses.",
+        topics: ["security"],
+        file_name: null,
+        bytes: 31,
+        created_at: 1_791_000_100,
+        updated_at: 1_791_000_100,
+        preview: "SOC 2 Type II renewed annually.",
+      },
+      "SOC 2 Type II renewed annually.",
+    );
+    const baseRead = engine.handlers["references.read"];
+    let shouldFail = true;
+    engine.handlers["references.read"] = (params, exchange) => {
+      if (shouldFail) {
+        exchange.refuse({ code: -32603, message: "Reference store unavailable." });
+        return;
+      }
+      baseRead(params, exchange);
+    };
+
+    const { user } = await openMemory(engine);
+    const section = await screen.findByRole("region", { name: "References" });
+    await user.click(
+      within(section).getByRole("button", { name: "Preview reference: Security Answers" }),
+    );
+
+    expect(await within(section).findByRole("alert")).toHaveTextContent(
+      "Reference store unavailable.",
+    );
+    expect(within(section).queryByText("Loading…")).toBeNull();
+    const previewButton = within(section).getByRole("button", {
+      name: "Preview reference: Security Answers",
+    });
+    expect(previewButton).toHaveAttribute("aria-expanded", "false");
+
+    shouldFail = false;
+    await user.click(previewButton);
+    expect(await within(section).findByText("SOC 2 Type II renewed annually.")).toBeInTheDocument();
+  });
+
+  it("clears a previously chosen file when the user later picks an empty or oversized file", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMemory(engine);
+    const section = await screen.findByRole("region", { name: "References" });
+
+    await user.click(within(section).getByRole("button", { name: "Add reference" }));
+    await user.click(
+      within(screen.getByRole("radiogroup", { name: "Reference kind" })).getByRole("radio", {
+        name: "File",
+      }),
+    );
+
+    const fileInput = screen.getByLabelText("Reference file") as HTMLInputElement;
+    const validFile = new File(["valid notes"], "notes.txt", { type: "text/plain" });
+    await user.upload(fileInput, validFile);
+    expect(await screen.findByText("Selected: notes.txt")).toBeInTheDocument();
+
+    const emptyFile = new File([], "empty.txt", { type: "text/plain" });
+    await user.upload(fileInput, emptyFile);
+    expect(await screen.findByRole("alert")).toHaveTextContent("That file is empty.");
+    expect(screen.queryByText("Selected: notes.txt")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Save reference" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a file to upload.");
+    expect(engine.references.items).toHaveLength(0);
+
+    await user.upload(fileInput, validFile);
+    expect(await screen.findByText("Selected: notes.txt")).toBeInTheDocument();
+
+    const oversizedFile = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "huge.bin", {
+      type: "application/octet-stream",
+    });
+    await user.upload(fileInput, oversizedFile);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "File exceeds the 5 MB reference limit.",
+    );
+    expect(screen.queryByText("Selected: notes.txt")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Save reference" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a file to upload.");
+    expect(engine.references.items).toHaveLength(0);
+  });
 });

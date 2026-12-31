@@ -496,7 +496,8 @@ async def run(args: JsonObject, context: ToolContext) -> str:
         if not entrypoint.startswith("scripts/"):
             raise ValueError("Choose a helper inside the skill's scripts folder.")
         catalog.safe_file(skill.directory, entrypoint)
-        arguments: Any = args.get("arguments", [])
+        raw_arguments = args.get("arguments")
+        arguments: Any = [] if raw_arguments is None else raw_arguments
         if (
             not isinstance(arguments, list)
             or len(cast(list[Any], arguments)) > 100
@@ -512,12 +513,13 @@ async def run(args: JsonObject, context: ToolContext) -> str:
                 + ":helper"
             ).encode()
         ).hexdigest()
+        raw_stdin = args.get("stdin")
         transfers, command = skill_execution.transfer(
             files,
             entrypoint,
             cast(list[str], arguments),
             skill.packages,
-            str(args.get("stdin", "")),
+            "" if raw_stdin is None else str(raw_stdin),
             identity,
         )
         for path, content in transfers.items():

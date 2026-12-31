@@ -427,3 +427,20 @@ async def test_ask_code_advisor_uses_external_harness_for_fusion_pairing(tmp_pat
     mock_codex_once.assert_awaited_once()
     assert mock_codex_once.await_args is not None
     assert mock_codex_once.await_args.kwargs["model_override"] == "gpt-6-luna"
+
+
+def test_transcript_digest_and_truncate_respect_small_limits_without_tail_duplication() -> None:
+    from atlas.store.sessions import StoredMessage
+
+    long_body = "X" * 500
+    for limit in (30, 101, 105, 107):
+        truncated = code_advisor._truncate(long_body, limit)  # pyright: ignore[reportPrivateUsage] - exercises small-limit boundary directly
+        assert len(truncated) <= limit
+
+    history = [
+        StoredMessage(1, Message(role="user", content="Goal")),
+        StoredMessage(2, Message(role="assistant", content="A" * 500)),
+    ]
+    # opening = "[USER]: Goal" (12 chars), marker = 34 chars -> max_chars=150 leaves remaining=104.
+    digest = code_advisor._build_transcript_digest(history, max_chars=150)  # pyright: ignore[reportPrivateUsage] - exercises small-limit boundary directly
+    assert len(digest) <= 150

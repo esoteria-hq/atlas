@@ -1,8 +1,11 @@
 // The page ask (old Atlas paper/page-ask.tsx and line-ask.tsx).
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocSummary, DocumentsList } from "../../src/renderer/api/documents";
 import type { PageAnswer, PageRef, PageAnsweredAsk } from "../../src/renderer/api/page-ask";
+import { PageAskBox } from "../../src/renderer/app/page-ask/PageAnswers";
 import { calendarAsk, documentsListAsk, trailAsk } from "../../src/renderer/app/page-ask/page-asks";
 import { phrasesSaid } from "../../src/renderer/store/say";
 import { atlasSuggests } from "./atlas-suggests";
@@ -191,6 +194,51 @@ describe("the page ask at the foot of a document", () => {
       await within(answers()).findByText("Atlas hit a problem answering that."),
     ).toBeInTheDocument();
     expect(box()).toHaveValue("Who do I call first?");
+  });
+
+  it("pressing Enter while an answer is in flight keeps focus and does not submit again", async () => {
+    const asks: string[] = [];
+    let finish: ((answer: { text: string; looked: "calendar"[] }) => void) | undefined;
+    const askAboutPage = async (_page: PageRef, question: string) => {
+      asks.push(question);
+      return await new Promise<{ text: string; looked: "calendar"[] }>((resolve) => {
+        finish = resolve;
+      });
+    };
+    const { user, box } = await openBrief({ asks: [], askAboutPage });
+
+    await user.type(box(), "Who do I call first?{Enter}");
+    expect(await within(answers()).findByText("Atlas is reading this page")).toBeInTheDocument();
+
+    await user.type(box(), "  follow up  {Enter}");
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveValue("  follow up  ");
+    expect(asks).toEqual(["Who do I call first?"]);
+
+    finish?.({ text: "Call Priya first.", looked: ["calendar"] });
+    expect(await within(answers()).findByText("Call Priya first.")).toBeInTheDocument();
+  });
+
+  it("PageAskBox ignores submit while busy and keeps focus in the field", async () => {
+    const onAsk = vi.fn();
+    const field = createRef<HTMLTextAreaElement>();
+    render(
+      <PageAskBox
+        spec={calendarAsk({ month: "October 2026", today: [], next: null, connected: true })}
+        field={field}
+        text="Follow-up question"
+        busy
+        onText={() => {}}
+        onAsk={onAsk}
+      />,
+    );
+    const user = userEvent.setup();
+    const textbox = screen.getByRole("textbox", { name: "Ask about your calendar" });
+    await user.click(textbox);
+    await user.keyboard("{Enter}");
+
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(textbox).toHaveFocus();
   });
 });
 

@@ -180,7 +180,7 @@ export function parseUnifiedDiff(diff: string, fallbackPath?: string | null): Di
 
     const id = `${currentHunk.id}::line-${lineIndex}`;
     lineIndex += 1;
-    if (raw.startsWith("+") && !raw.startsWith("+++")) {
+    if (raw.startsWith("+")) {
       currentHunk.lines.push({
         id,
         raw,
@@ -189,7 +189,7 @@ export function parseUnifiedDiff(diff: string, fallbackPath?: string | null): Di
         newLine: newCursor,
       });
       newCursor += 1;
-    } else if (raw.startsWith("-") && !raw.startsWith("---")) {
+    } else if (raw.startsWith("-")) {
       currentHunk.lines.push({
         id,
         raw,
