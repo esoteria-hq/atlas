@@ -1,6 +1,3 @@
-"""The user's Auto Review rules as the store keeps them: each list's rules with where they came
-from, 20 at most in each."""
-
 import sqlite3
 from contextlib import closing
 

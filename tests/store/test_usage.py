@@ -1,13 +1,7 @@
-"""The usage table across its rebuilds: calls recorded before keep everything they had, and every
-task the code records fits the last."""
-
 from contextlib import closing
 
 from atlas.store.db import connect
 from atlas.store.usage import Task, Usage, cache_rates, record_usage
-
-ROLODEX = "202610102201_record_rolodex_reading_usage.sql"
-CALL = Usage(input_tokens=100, output_tokens=20, cost_usd=0.5)
 
 
 def test_cache_rates_put_the_worst_cached_sessions_first_and_count_each_task() -> None:
