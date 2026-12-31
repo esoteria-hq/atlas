@@ -12,7 +12,9 @@ import {
   useOnePasswordStatus,
 } from "../../api/onepassword";
 import { Icon } from "../../components/icon";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 
 interface MentionRange {
@@ -70,14 +72,16 @@ export function OnePasswordMention({
 
   const version = status.app_version ?? device.app_version;
 
-  const handleConnect = () => {
+  const handleConnect = async () => {
     setConnecting(true);
-    void connectOnePassword(engine, queries, {
-      mode: detected ? "local_desktop_relay" : "brokered_oauth",
-      ...(version ? { app_version: version } : {}),
-    })
-      .catch(() => undefined)
-      .finally(() => setConnecting(false));
+    const res = await attempt(
+      connectOnePassword(engine, queries, {
+        mode: "local_desktop_relay",
+        ...(version ? { app_version: version } : {}),
+      }),
+    );
+    if (!res.ok) toast("Atlas couldn't connect 1Password right now. Try again.");
+    setConnecting(false);
   };
 
   return (
@@ -112,7 +116,7 @@ export function OnePasswordMention({
           variant="quiet"
           size="sm"
           disabled={connecting}
-          onClick={handleConnect}
+          onClick={() => void handleConnect()}
         >
           Connect
         </Button>

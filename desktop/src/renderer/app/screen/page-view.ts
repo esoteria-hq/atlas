@@ -78,7 +78,7 @@ export function openScreenView(
     }
   };
 
-  const readView = (): FromViewer | null => {
+  const readView = (): Extract<FromViewer, { type: "view" }> | null => {
     const box = target.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return null;
     const side = (length: number) => Math.min(MAX_SIDE, Math.max(1, Math.round(length)));
@@ -97,7 +97,7 @@ export function openScreenView(
     resizeTimer.cancel();
     if (socket.readyState !== WebSocket.OPEN) return;
     const view = readView();
-    if (!view || view.type !== "view") return;
+    if (!view) return;
     const said = JSON.stringify(view);
     if (said === lastView) return;
     lastView = said;
@@ -108,7 +108,7 @@ export function openScreenView(
   const scheduleView = () => {
     if (socket.readyState !== WebSocket.OPEN) return;
     const view = readView();
-    if (!view || view.type !== "view") return;
+    if (!view) return;
     const jumped =
       lastWidth === 0 ||
       Math.abs(view.width - lastWidth) >= EXPAND_JUMP_PX ||

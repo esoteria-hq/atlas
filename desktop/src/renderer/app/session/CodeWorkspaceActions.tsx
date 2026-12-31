@@ -11,7 +11,6 @@ import type {
   CodePrReplyParams,
   CodePrResolveThreadParams,
   CodePrReviewThread,
-  CodeSessionGitActionParams,
   CodeTurnCheckpointView,
 } from "../../../contract/generated";
 import {
@@ -290,24 +289,6 @@ export function UndoTurnControl({
   );
 }
 
-function isGitActionPayload(
-  value: Record<string, unknown>,
-): value is Omit<CodeSessionGitActionParams, "request_key"> {
-  return typeof value.action === "string";
-}
-
-/** Build a `code_git.action` payload including `revert_hunk` and `merge_worktree` actions. */
-export function buildExtendedGitActionParams(
-  params: Omit<CodeSessionGitActionParams, "request_key" | "action"> & {
-    action: CodeGitActionKind | "revert_hunk" | "merge_worktree";
-    patch?: string;
-  },
-): Omit<CodeSessionGitActionParams, "request_key"> {
-  const raw: Record<string, unknown> = { ...params };
-  if (isGitActionPayload(raw)) return raw;
-  return { action: "stage" };
-}
-
 /** 1-click Merge button with inline confirmation for secondary (non-main) git worktrees. */
 export function MergeWorktreeControl({
   sessionId,
@@ -339,13 +320,14 @@ export function MergeWorktreeControl({
 
   const confirmMerge = async () => {
     setArming(false);
-    const payload = buildExtendedGitActionParams({
-      session_id: sessionId,
-      action: "merge_worktree",
-      branch,
-      worktree_path: current.path,
-    });
-    const res = await attempt(action.mutateAsync(payload));
+    const res = await attempt(
+      action.mutateAsync({
+        session_id: sessionId,
+        action: "merge_worktree",
+        branch,
+        worktree_path: current.path,
+      }),
+    );
     if (!res.ok) {
       toast(errorWords(res.error, `Atlas couldn't merge ${branch} into ${mainBranch}.`));
       return;

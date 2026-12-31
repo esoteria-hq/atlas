@@ -33,7 +33,6 @@ import { CodeDiffViewer, DiffReviewBar } from "./CodeDiffViewer";
 import { CodePtyTerminal } from "./CodePtyTerminal";
 import { CodePrPanel } from "./CodePrPanel";
 import {
-  buildExtendedGitActionParams,
   CodePaneTab,
   CodePrTabLabel,
   type GitActionExtras,
@@ -292,12 +291,13 @@ function ChangesTab({
   };
 
   const revertHunk = async (_hunk: DiffHunk, patch: string) => {
-    const payload = buildExtendedGitActionParams({
-      session_id: sessionId,
-      action: "revert_hunk",
-      patch,
-    });
-    const res = await attempt(action.mutateAsync(payload));
+    const res = await attempt(
+      action.mutateAsync({
+        session_id: sessionId,
+        action: "revert_hunk",
+        patch,
+      }),
+    );
     if (!res.ok) {
       toast(errorWords(res.error, "Atlas couldn't revert that hunk."));
       return;
