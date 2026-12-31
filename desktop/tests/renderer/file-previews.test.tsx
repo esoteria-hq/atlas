@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
-import { colourLines } from "../../src/renderer/app/files/code-colours";
+import { colourLines } from "../../src/renderer/lib/code-colours";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
 import { engineDoes, openTeammateSession, sessionLog } from "./open-session";

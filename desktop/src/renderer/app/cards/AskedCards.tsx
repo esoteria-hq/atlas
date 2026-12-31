@@ -9,18 +9,18 @@ import {
   useAskedCards,
 } from "../../api/asked-cards";
 import { ConnectCardInChat } from "./ConnectCard";
-import { McpAppInChat } from "./McpAppCard";
 import { ModelSetupCardInChat } from "./ModelSetupCard";
 import { OnePasswordLoginCard } from "./OnePasswordLoginCard";
 import { SavedLoginInChat } from "./SavedLoginRow";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { SecureFormCard } from "./SecureFormCard";
+import { ViewInChat } from "../views/ViewCard";
 
 const DRAWN: { [Name in AskedCardName]: (props: { card: AskedCards[Name] }) => ReactNode } = {
   saved_login: ({ card }) => <SavedLoginInChat row={card} />,
   connect: ({ card }) => <ConnectCardInChat card={card} />,
   model_setup: ({ card }) => <ModelSetupCardInChat card={card} />,
-  mcp_app: ({ card }) => <McpAppInChat shown={card} />,
+  mcp_app: ({ card }) => <ViewInChat shown={card} />,
   secure_form: ({ card }) => <SecureFormCard form={card} settles />,
   secret_request: ({ card }) => <SecretRequestCard request={card} />,
   onepassword_login: ({ card }) => <OnePasswordLoginCard card={card} />,
