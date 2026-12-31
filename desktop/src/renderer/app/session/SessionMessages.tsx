@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { chatWaiting, type LightMoves, lightOwner } from "../../api/card-groups";
-import { useTeammateCodeSessions } from "../../api/teammates";
+import { useTeammateCodeSessions, useTeammateOutcome } from "../../api/teammates";
 import { useStore } from "@nanostores/react";
 import type { ChatMode, CodeSessionView, TeammateView } from "../../../contract/generated";
 import { $aims, $target, unlight } from "../../store/voice";
@@ -44,6 +44,7 @@ import { RepMessageView } from "./RepMessageView";
 import { ReplyView } from "./ReplyView";
 import { SelectionQuoteBar } from "./SelectionQuoteBar";
 import { placeTeammateCodeCards, TeammateCodeCards } from "../cards/TeammateCodeCard";
+import { placeTeammateOutcomeCards, TeammateOutcomeCards } from "../cards/TeammateOutcomeCard";
 
 export function SessionMessages({
   sessionId = null,
@@ -110,7 +111,11 @@ export function SessionMessages({
   const messages = jobCardsUnderLatest(transcript);
   const activeTeammateId = codeSession ? null : (teammateId ?? teammate?.id ?? null);
   const { data: teammateCodeSessions = [] } = useTeammateCodeSessions(activeTeammateId);
+  const { data: teammateOutcomeData } = useTeammateOutcome(activeTeammateId);
   const placedCodeCards = placeTeammateCodeCards(messages, teammateCodeSessions, { hasOlder });
+  const placedOutcomeCards = placeTeammateOutcomeCards(messages, teammateOutcomeData?.cards ?? [], {
+    hasOlder,
+  });
   const questions = messages.filter((message) => message.role === "rep");
   const long = isLong(messages.length);
   const lastQuestion = questions.at(-1)?.id;
@@ -200,6 +205,8 @@ export function SessionMessages({
     }
     const turnCodeCards =
       message.role === "atlas" ? (placedCodeCards.byReplyId.get(message.id) ?? []) : [];
+    const turnOutcomeCards =
+      message.role === "atlas" ? (placedOutcomeCards.byReplyId.get(message.id) ?? []) : [];
     const direct = !codeSession && chatMode === "direct";
     const sharedReplyProps =
       message.role === "atlas"
@@ -221,6 +228,12 @@ export function SessionMessages({
               <>
                 {settledIn?.(message.id)}
                 {turnCodeCards.length > 0 && <TeammateCodeCards cards={turnCodeCards} />}
+                {turnOutcomeCards.length > 0 && (
+                  <TeammateOutcomeCards
+                    cards={turnOutcomeCards}
+                    activeOutcome={teammateOutcomeData?.outcome ?? null}
+                  />
+                )}
                 {message === last && asks}
               </>
             ),
@@ -268,6 +281,12 @@ export function SessionMessages({
       )}
       {placedCodeCards.trailing.length > 0 && (
         <TeammateCodeCards cards={placedCodeCards.trailing} />
+      )}
+      {placedOutcomeCards.trailing.length > 0 && (
+        <TeammateOutcomeCards
+          cards={placedOutcomeCards.trailing}
+          activeOutcome={teammateOutcomeData?.outcome ?? null}
+        />
       )}
       {children}
     </>

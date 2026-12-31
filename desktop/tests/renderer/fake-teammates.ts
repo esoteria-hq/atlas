@@ -4,6 +4,10 @@ import {
   type TeammateAttentionItem,
   type TeammateCodeSessionCard,
   type TeammateMemoryView,
+  type TeammateOutcomeCardView,
+  type TeammateOutcomeGetResult,
+  type TeammateOutcomeSummary,
+  type TeammateOutcomeView,
   type TeammateSkillView,
   type TeammateTemplateDetailView,
   type TeammateView,
@@ -41,6 +45,7 @@ export class FakeTeammates {
   memories = new Map<string, TeammateMemoryView[]>();
   skills = new Map<string, TeammateSkillView[]>();
   codeSessions = new Map<string, TeammateCodeSessionCard[]>();
+  outcomes = new Map<string, TeammateOutcomeGetResult>();
   templates: TeammateTemplateDetailView[] = [
     {
       summary: {
@@ -379,17 +384,224 @@ export class FakeTeammates {
       const list = this.codeSessions.get(teammate_id) ?? [];
       answer({ sessions: limit ? list.slice(0, limit) : list });
     },
-    "teammate.outcome_get": (_params, { answer }) =>
-      answer({ outcome: null, recent: [], cards: [] }),
-    "teammate.outcome_list": (_params, { answer }) => answer({ outcomes: [] }),
-    "teammate.outcome_start": (_params, { answer }) => answer({ started: true, task_id: null }),
-    "teammate.outcome_answer_metric": ({ outcome_id }, { refuse }) =>
-      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
-    "teammate.outcome_decide_plan": ({ outcome_id }, { refuse }) =>
-      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
-    "teammate.outcome_update_budget": ({ outcome_id }, { refuse }) =>
-      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
-    "teammate.outcome_stop": ({ outcome_id }, { refuse }) =>
-      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
+    "teammate.outcome_get": ({ teammate_id }, { answer }) => {
+      const stored = this.outcomes.get(teammate_id);
+      answer(
+        stored
+          ? { outcome: stored.outcome ?? null, recent: stored.recent, cards: stored.cards }
+          : { outcome: null, recent: [], cards: [] },
+      );
+    },
+    "teammate.outcome_list": ({ teammate_id, include_closed }, { answer }) => {
+      const list: TeammateOutcomeView[] = [];
+      for (const [tid, entry] of this.outcomes.entries()) {
+        if (teammate_id != null && tid !== teammate_id) continue;
+        if (entry.outcome) list.push(entry.outcome);
+        if (include_closed) list.push(...entry.recent);
+      }
+      answer({ outcomes: list });
+    },
+    "teammate.outcome_start": ({ teammate_id }, { answer, refuse }) => {
+      const member = this.teammates.find((item) => item.id === teammate_id);
+      if (!member) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No teammate '${teammate_id}'.` });
+        return;
+      }
+      if (this.outcomes.get(teammate_id)?.outcome) {
+        refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: "This teammate already has an active Outcome; complete or stop it first.",
+        });
+        return;
+      }
+      answer({ started: true, task_id: `task-outcome-${this.nextId++}` });
+    },
+    "teammate.outcome_answer_metric": ({ outcome_id, answer: choice }, { answer, refuse }) => {
+      const found = this.findOutcomeEntry(outcome_id);
+      if (!found) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` });
+        return;
+      }
+      const { teammateId, entry, outcome } = found;
+      if (outcome.status !== "proposed") {
+        answer({ result: "already_resolved", outcome });
+        return;
+      }
+      const nextStatus = choice === "track" ? "scoping" : "stopped";
+      const updated: TeammateOutcomeView = { ...outcome, status: nextStatus };
+      const cards: TeammateOutcomeCardView[] = entry.cards.map((card) =>
+        card.outcome_id === outcome_id && card.kind === "metric" && card.state === "pending"
+          ? { ...card, state: choice === "track" ? "approved" : "declined" }
+          : card,
+      );
+      this.setOutcomeState(
+        teammateId,
+        choice === "track" ? updated : null,
+        [...(choice === "track" ? [] : [updated]), ...entry.recent],
+        cards,
+      );
+      answer({ result: choice === "track" ? "approved" : "declined", outcome: updated });
+    },
+    "teammate.outcome_decide_plan": (
+      { outcome_id, revision, decision, budget_period, budget_usd },
+      { answer, refuse },
+    ) => {
+      const found = this.findOutcomeEntry(outcome_id);
+      if (!found) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` });
+        return;
+      }
+      const { teammateId, entry, outcome } = found;
+      const pending = outcome.pending_approval;
+      if (!pending || pending.revision !== revision) {
+        answer({ result: "superseded", outcome });
+        return;
+      }
+      const nextPeriod = budget_period ?? pending.budget_period;
+      const nextUsd = nextPeriod === "none" ? null : (budget_usd ?? pending.budget_usd ?? null);
+      const isTerminal =
+        decision === "approve" && (pending.kind === "complete" || pending.kind === "stop");
+      const nextStatus =
+        decision === "decline"
+          ? outcome.status === "awaiting_approval"
+            ? "scoping"
+            : outcome.status
+          : pending.kind === "complete"
+            ? "completed"
+            : pending.kind === "stop"
+              ? "stopped"
+              : "running";
+      const updated: TeammateOutcomeView =
+        decision === "approve"
+          ? {
+              ...outcome,
+              status: nextStatus,
+              revision: pending.revision,
+              title: pending.title || outcome.title,
+              goal: pending.goal || outcome.goal,
+              target: pending.target ?? outcome.target ?? null,
+              direction: pending.direction,
+              budget_period: nextPeriod,
+              budget_usd: nextUsd,
+              tasks: pending.tasks ?? outcome.tasks,
+              spend: {
+                ...outcome.spend,
+                period: nextPeriod,
+                limit_usd: nextPeriod === "none" ? null : nextUsd,
+                exceeded:
+                  nextPeriod !== "none" &&
+                  nextUsd !== null &&
+                  outcome.spend.period_spent_usd >= nextUsd,
+              },
+              pending_approval: null,
+            }
+          : { ...outcome, status: nextStatus, pending_approval: null };
+      const cards: TeammateOutcomeCardView[] = entry.cards.map((card) =>
+        card.outcome_id === outcome_id && card.revision === revision && card.state === "pending"
+          ? {
+              ...card,
+              state: decision === "approve" ? "approved" : "declined",
+              budget_period: nextPeriod,
+              budget_usd: nextUsd,
+            }
+          : card,
+      );
+      this.setOutcomeState(
+        teammateId,
+        isTerminal ? null : updated,
+        isTerminal ? [updated, ...entry.recent] : entry.recent,
+        cards,
+      );
+      answer({ result: decision === "approve" ? "approved" : "declined", outcome: updated });
+    },
+    "teammate.outcome_update_budget": (
+      { outcome_id, budget_period, budget_usd },
+      { answer, refuse },
+    ) => {
+      const found = this.findOutcomeEntry(outcome_id);
+      if (!found) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` });
+        return;
+      }
+      const { teammateId, entry, outcome } = found;
+      const limit = budget_period === "none" ? null : (budget_usd ?? null);
+      const exceeded = limit !== null && outcome.spend.period_spent_usd >= limit;
+      const resumed = outcome.status === "paused_budget" && !exceeded;
+      const nextStatus = resumed ? "running" : exceeded ? "paused_budget" : outcome.status;
+      const updated: TeammateOutcomeView = {
+        ...outcome,
+        status: nextStatus,
+        budget_period,
+        budget_usd: limit,
+        spend: {
+          ...outcome.spend,
+          period: budget_period,
+          limit_usd: limit,
+          exceeded,
+        },
+      };
+      this.setOutcomeState(teammateId, updated, entry.recent, entry.cards);
+      answer({ outcome: updated, resumed });
+    },
+    "teammate.outcome_stop": ({ outcome_id, mode }, { answer, refuse }) => {
+      const found = this.findOutcomeEntry(outcome_id);
+      if (!found) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` });
+        return;
+      }
+      const { teammateId, entry, outcome } = found;
+      const updated: TeammateOutcomeView = {
+        ...outcome,
+        status: mode === "complete" ? "completed" : "stopped",
+        pending_approval: null,
+      };
+      const cards: TeammateOutcomeCardView[] = entry.cards.map((card) =>
+        card.outcome_id === outcome_id && card.state === "pending"
+          ? { ...card, state: "superseded" }
+          : card,
+      );
+      this.setOutcomeState(teammateId, null, [updated, ...entry.recent], cards);
+      answer({ outcome: updated });
+    },
   };
+
+  private findOutcomeEntry(outcomeId: string): {
+    teammateId: string;
+    entry: TeammateOutcomeGetResult;
+    outcome: TeammateOutcomeView;
+  } | null {
+    for (const [teammateId, entry] of this.outcomes.entries()) {
+      if (entry.outcome && entry.outcome.id === outcomeId) {
+        return { teammateId, entry, outcome: entry.outcome };
+      }
+    }
+    return null;
+  }
+
+  private setOutcomeState(
+    teammateId: string,
+    outcome: TeammateOutcomeView | null,
+    recent: TeammateOutcomeView[],
+    cards: TeammateOutcomeCardView[],
+  ): void {
+    this.outcomes.set(teammateId, { outcome, recent, cards });
+    const summary: TeammateOutcomeSummary | null = outcome
+      ? {
+          id: outcome.id,
+          title: outcome.title,
+          metric_name: outcome.metric_name,
+          unit: outcome.unit,
+          direction: outcome.direction,
+          status: outcome.status,
+          baseline: outcome.baseline ?? null,
+          latest_value: outcome.latest_value ?? null,
+          target: outcome.target ?? null,
+          spend: outcome.spend,
+          has_pending_approval: outcome.status === "proposed" || outcome.pending_approval != null,
+        }
+      : null;
+    this.teammates = this.teammates.map((member) =>
+      member.id === teammateId ? { ...member, active_outcome: summary } : member,
+    );
+  }
 }

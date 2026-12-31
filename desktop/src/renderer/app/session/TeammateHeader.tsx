@@ -7,6 +7,7 @@ import { Modal } from "../../components/modal";
 import { WorkingDots } from "../../components/working-dots";
 import { TeammateAvatar } from "../teammates/TeammateAvatar";
 import { TeammateDetailsView } from "../teammates/TeammateDetailsView";
+import { headerOutcomePillLabel } from "../teammates/outcome-format";
 
 export function TeammateHeader({
   teammate,
@@ -18,6 +19,8 @@ export function TeammateHeader({
   const [open, setOpen] = useState(false);
   const description = teammate.description.trim();
   const codingCount = teammate.coding_count ?? 0;
+  const activeOutcome = teammate.active_outcome ?? null;
+  const outcomePillLabel = activeOutcome ? headerOutcomePillLabel(activeOutcome) : null;
   return (
     <>
       <button
@@ -58,13 +61,23 @@ export function TeammateHeader({
                 <span>{codingCount > 1 ? `Coding · ${codingCount}` : "Coding"}</span>
               </span>
             )}
+            {activeOutcome && outcomePillLabel && (
+              <span
+                data-teammate-outcome-status=""
+                title={`${activeOutcome.title || activeOutcome.metric_name}: ${outcomePillLabel}`}
+                className="ml-1.5 inline-flex max-w-[14rem] flex-none items-center gap-1 truncate rounded-full bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2 tabular-nums"
+              >
+                <Icon name="target" size="xs" className="flex-none text-ink-2" />
+                <span className="truncate">{outcomePillLabel}</span>
+              </span>
+            )}
           </span>
           {description && <span className="truncate text-meta text-ink-3">{description}</span>}
         </span>
       </button>
       {open && (
         <Modal title={`About ${teammate.name}`} onClose={() => setOpen(false)}>
-          <TeammateDetailsView teammate={teammate} />
+          <TeammateDetailsView teammate={teammate} onClose={() => setOpen(false)} />
         </Modal>
       )}
     </>

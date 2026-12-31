@@ -47,6 +47,7 @@ Each line names the recipe that drives it in the real app
 | Glances | Reads the text of the Mac's front window as the user moves between apps, when switched on | `glances` |
 | Compose and Dictate | Two keys that work over every app: one asks Atlas, one types what the user says | `capsule`, `compose-privacy` |
 | Routines | Does work the user describes on a schedule, at a time, or on an app's event | `routines` |
+| Teammate Outcomes | Sets one measurable goal per Teammate with inline metric, plan, and budget approval cards, a trend chart, ROI-ordered steps, and full-tree USD spend caps that pause and resume work | `teammates` |
 | Documents | Lists everything Atlas wrote: briefs, write-ups, routines' reports, Canvases | `documents` |
 | Make | Makes a picture, deck, document, sheet or tool on request, and keeps a gallery of them; an image model or a paid ChatGPT plan makes the picture, and on any other AI account, when asked to, or while the image model's account is out of credit, Atlas draws it itself, in code; OpenRouter connects by signing in, with no key to copy (the user changes one part of it by clicking that part and saying what to change) | `make` |
 | Connectors | Connects apps, remote HTTP MCP servers and local command (`stdio`) MCP servers, with each action's permission level | `connectors`, `real-accounts` |
