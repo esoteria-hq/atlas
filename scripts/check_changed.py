@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import fcntl
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -77,13 +76,7 @@ def _run(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> Ra
 
 
 def found_bun() -> Path | None:
-    """The Bun the desktop's checks run: the one on PATH, else the one the repo pins, where
-    scripts/install-bun.mjs puts it (~/.bun/bin), which a fresh shell may not have on PATH."""
-    on_path = shutil.which("bun")
-    if on_path:
-        return Path(on_path)
-    pinned = Path.home() / ".bun" / "bin" / ("bun.exe" if sys.platform == "win32" else "bun")
-    return pinned if os.access(pinned, os.X_OK) else None
+    return desktop_packages.find_bun()
 
 
 def _said(problems: list[str]) -> Ran:

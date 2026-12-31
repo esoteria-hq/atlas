@@ -1,10 +1,14 @@
 """The desktop's node_modules holds bun.lock's packages and nothing else, wherever installed."""
 
 import json
+import shutil
+import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
-from desktop_packages import install, strays
+import yaml
+from desktop_packages import find_bun, install, strays
 
 LOCK = """{
   "lockfileVersion": 2,
@@ -99,3 +103,41 @@ def test_a_failed_install_fails(tmp_path: Path) -> None:
     bun.chmod(0o755)
 
     assert not install(desktop, bun)
+
+
+def test_find_bun_falls_back_to_pinned_install_when_absent_from_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_which(_name: str) -> str | None:
+        return None
+
+    def fake_home() -> Path:
+        return tmp_path
+
+    monkeypatch.setattr(shutil, "which", no_which)
+    monkeypatch.setattr(Path, "home", staticmethod(fake_home))
+
+    assert find_bun() is None
+
+    exe = "bun.exe" if sys.platform == "win32" else "bun"
+    pinned = tmp_path / ".bun" / "bin" / exe
+    pinned.parent.mkdir(parents=True)
+    pinned.write_text("#!/bin/sh\nexit 0\n")
+    pinned.chmod(0o755)
+
+    assert find_bun() == pinned
+
+
+def test_orca_yaml_sets_up_python_and_desktop_before_agent_starts() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    config: dict[str, Any] = yaml.safe_load((repo / "orca.yaml").read_text())
+
+    assert set(config) <= {"scripts", "setupAgentStartupPolicy"}
+    assert config["setupAgentStartupPolicy"] == "wait-for-setup"
+    setup: str = config["scripts"]["setup"]
+    setup_lines = [line.strip() for line in setup.splitlines() if line.strip()]
+    assert setup_lines == [
+        "uv sync --locked",
+        "node scripts/install-bun.mjs",
+        "uv run python scripts/desktop_packages.py",
+    ]
