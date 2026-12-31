@@ -11,6 +11,7 @@ from atlas.tools.registry import (
     Effects,
     JsonObject,
     ToolContext,
+    Words,
     register,
     schema_from_model,
     tool_error,
@@ -316,103 +317,78 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     return await context.decision.routine_control(name, args, context)
 
 
-async def create_teammate(args: JsonObject, context: ToolContext) -> str:
-    return await _invoke(CREATE_TEAMMATE, args, context)
+def _register(
+    name: str,
+    description: str,
+    params: type[BaseModel],
+    *,
+    step: Words,
+) -> None:
+    async def invoke(args: JsonObject, context: ToolContext) -> str:
+        return await _invoke(name, args, context)
+
+    register(
+        name,
+        schema_from_model(description, params),
+        invoke,
+        namespace="atlas",
+        step=step,
+        effects=Effects(acts=True),
+    )
 
 
-async def update_teammate_profile(args: JsonObject, context: ToolContext) -> str:
-    return await _invoke(UPDATE_TEAMMATE_PROFILE, args, context)
-
-
-async def send_to_teammate(args: JsonObject, context: ToolContext) -> str:
-    return await _invoke(SEND_TO_TEAMMATE, args, context)
-
-
-async def atlas_code(args: JsonObject, context: ToolContext) -> str:
-    return await _invoke(ATLAS_CODE, args, context)
-
-
-async def teammate_outcome(args: JsonObject, context: ToolContext) -> str:
-    return await _invoke(TEAMMATE_OUTCOME, args, context)
-
-
-register(
+_register(
     CREATE_TEAMMATE,
-    schema_from_model(
-        "Create a new persistent specialist Teammate with its own dedicated chat session, "
-        "optional starter profile memories, and optional paused starter routines. "
-        "Not for one-off background work or quick tasks (use Task instead). "
-        "Returns JSON with the created teammate's id, name, session_id, and counts. "
-        "Announce the new Teammate to the user after creating it.",
-        CreateTeammateParams,
-    ),
-    create_teammate,
-    namespace="atlas",
+    "Create a new persistent specialist Teammate with its own dedicated chat session, "
+    "optional starter profile memories, and optional paused starter routines. "
+    "Not for one-off background work or quick tasks (use Task instead). "
+    "Returns JSON with the created teammate's id, name, session_id, and counts. "
+    "Announce the new Teammate to the user after creating it.",
+    CreateTeammateParams,
     step=("add", "a Teammate"),
-    effects=Effects(acts=True),
 )
 
-register(
+_register(
     UPDATE_TEAMMATE_PROFILE,
-    schema_from_model(
-        "Update your own Teammate profile (name, role label, standing description, or avatar). "
-        "The Primary teammate can also pass target_name or teammate_id to update another "
-        "Teammate's profile or hide/show them in the sidebar (hidden). "
-        "Not for saving user facts or preferences (use UpdateMemory instead). "
-        "Returns JSON with the updated teammate profile; description changes take effect on the "
-        "very next turn.",
-        UpdateTeammateProfileParams,
-    ),
-    update_teammate_profile,
-    namespace="atlas",
+    "Update your own Teammate profile (name, role label, standing description, or avatar). "
+    "The Primary teammate can also pass target_name or teammate_id to update another "
+    "Teammate's profile or hide/show them in the sidebar (hidden). "
+    "Not for saving user facts or preferences (use UpdateMemory instead). "
+    "Returns JSON with the updated teammate profile; description changes take effect on the "
+    "very next turn.",
+    UpdateTeammateProfileParams,
     step=("update", "a Teammate's profile"),
-    effects=Effects(acts=True),
 )
 
-register(
+_register(
     SEND_TO_TEAMMATE,
-    schema_from_model(
-        "Send an asynchronous handoff message to another persistent Teammate on your Team roster. "
-        "Wakes the target Teammate on its own session to handle the request and reply back. "
-        "Not for talking to the user (use SendToUser instead) or short parallel subtasks "
-        "(use Task). "
-        "Returns JSON confirming the handoff target and queued delivery. "
-        "When replying to an inbound handoff from another Teammate, reply via SendToTeammate and "
-        "stay silent to the user unless user approval or input is needed.",
-        SendToTeammateParams,
-    ),
-    send_to_teammate,
-    namespace="atlas",
+    "Send an asynchronous handoff message to another persistent Teammate on your Team roster. "
+    "Wakes the target Teammate on its own session to handle the request and reply back. "
+    "Not for talking to the user (use SendToUser instead) or short parallel subtasks "
+    "(use Task). "
+    "Returns JSON confirming the handoff target and queued delivery. "
+    "When replying to an inbound handoff from another Teammate, reply via SendToTeammate and "
+    "stay silent to the user unless user approval or input is needed.",
+    SendToTeammateParams,
     step=("send", "a handoff to a Teammate"),
-    effects=Effects(acts=True),
 )
 
-register(
+_register(
     ATLAS_CODE,
-    schema_from_model(
-        "Delegate repository coding to Atlas Code asynchronously in the Code bar; wakes you "
-        "automatically on completion (never poll get). Not for non-coding tasks (use Task). "
-        "Give an outcome-first brief, not line-by-line edits. "
-        "Returns JSON with status, code_session_id, task_id, and workspace details.",
-        AtlasCodeParams,
-    ),
-    atlas_code,
-    namespace="atlas",
+    "Delegate repository coding to Atlas Code asynchronously in the Code bar; wakes you "
+    "automatically on completion (never poll get). Not for non-coding tasks (use Task). "
+    "Give an outcome-first brief, not line-by-line edits. "
+    "Returns JSON with status, code_session_id, task_id, and workspace details.",
+    AtlasCodeParams,
     step=("work", "with Atlas Code"),
-    effects=Effects(acts=True),
 )
 
-register(
+_register(
     TEAMMATE_OUTCOME,
-    schema_from_model(
-        "Manage this Teammate's measurable Outcome: propose a metric, record/backfill readings, "
-        "propose an ROI plan and optional USD budget cap, update tasks, or propose completion or "
-        "stop. Not for one-off tasks or general schedules (use Task or UpdateRoutine). "
-        "Returns JSON with outcome state, metric, readings, spend, tasks, and any emitted card.",
-        TeammateOutcomeParams,
-    ),
-    teammate_outcome,
-    namespace="atlas",
+    "Manage this Teammate's measurable Outcome: propose a metric, record/backfill readings, "
+    "propose an ROI plan and optional USD budget cap, update tasks, or propose completion or "
+    "stop. Not for one-off tasks or general schedules (use Task or UpdateRoutine). "
+    "Returns JSON with outcome state, metric, readings, spend, tasks, and any emitted card.",
+    TeammateOutcomeParams,
     step=("update", "a Teammate Outcome"),
-    effects=Effects(acts=True),
 )
