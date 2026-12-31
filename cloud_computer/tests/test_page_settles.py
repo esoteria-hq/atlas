@@ -223,3 +223,52 @@ def test_tab_traffic_clears_open_requests_on_session_detach_and_clear() -> None:
     traffic.clear()
     cleared = traffic.traffic("t1")
     assert cleared is not None and cleared.fresh == 0 and not cleared.opening
+
+
+def test_tab_traffic_fences_epoch_and_allowed_and_handles_empty_detach_target() -> None:
+    traffic = TabTraffic()
+    epoch = 1
+    allowed = True
+    traffic.bind(lambda: epoch, lambda: allowed)
+    fallback = {"s0": "t1"}.get
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "r1", "type": "Document", "frameId": "t1"},
+        "s0",
+        fallback,
+    )
+    active = traffic.traffic("t1")
+    assert active is not None and active.fresh == 1 and active.opening
+
+    traffic.observe(
+        "Target.detachedFromTarget", {"sessionId": "s0", "targetId": ""}, None, fallback
+    )
+    after_empty_target_detach = traffic.traffic("t1")
+    assert (
+        after_empty_target_detach is not None
+        and after_empty_target_detach.fresh == 0
+        and not after_empty_target_detach.opening
+    )
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "r2", "type": "Fetch", "frameId": "t1"},
+        "s0",
+        fallback,
+    )
+    allowed = False
+    assert traffic.traffic("t1") is None
+    allowed = True
+    after_reallow = traffic.traffic("t1")
+    assert after_reallow is not None and after_reallow.fresh == 0
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "r3", "type": "Fetch", "frameId": "t1"},
+        "s0",
+        fallback,
+    )
+    epoch = 2
+    after_epoch = traffic.traffic("t1")
+    assert after_epoch is not None and after_epoch.fresh == 0

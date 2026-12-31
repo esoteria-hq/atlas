@@ -135,6 +135,9 @@ class _Requests:
             self._last = time.monotonic()
         return bool(dropped)
 
+    def empty(self) -> bool:
+        return not self._open
+
     def traffic(self) -> Traffic:
         now = time.monotonic()
         return Traffic(
@@ -172,6 +175,12 @@ class TabTraffic:
         self._by_target.clear()
         self._session_targets.clear()
 
+    def _sync_epoch(self) -> None:
+        epoch = self._epoch()
+        if self._seen_epoch != epoch:
+            self._by_target.clear()
+            self._seen_epoch = epoch
+
     def observe(
         self,
         method: str,
@@ -189,11 +198,10 @@ class TabTraffic:
             "Network.loadingFailed",
         }:
             if not self._allowed():
-                return
-            epoch = self._epoch()
-            if self._seen_epoch != epoch:
                 self._by_target.clear()
-                self._seen_epoch = epoch
+                self._seen_epoch = None
+                return
+            self._sync_epoch()
             self._network(method, params, session_id, fallback)
 
     def _attached(self, params: dict[str, Any]) -> None:
@@ -210,16 +218,19 @@ class TabTraffic:
             return
         raw_target = params.get("targetId")
         target_id = self._session_targets.pop(detached, None) or (
-            raw_target if isinstance(raw_target, str) else fallback(detached)
+            raw_target if isinstance(raw_target, str) and raw_target else fallback(detached)
         )
         if target_id is None:
             for requests in self._by_target.values():
                 if requests.detach_session(detached):
                     break
             return
-        if (requests := self._by_target.get(target_id)) is not None:
+        requests = self._by_target.get(target_id)
+        if requests is not None:
             requests.detach_session(detached)
-        if target_id not in self._session_targets.values():
+        if (
+            requests is None or requests.empty()
+        ) and target_id not in self._session_targets.values():
             self._by_target.pop(target_id, None)
 
     def _network(
@@ -246,12 +257,13 @@ class TabTraffic:
             requests.ended(session_id, request_id)
 
     def traffic(self, target_id: str | None) -> Traffic | None:
-        if target_id is None or not self._allowed():
+        if target_id is None:
             return None
-        epoch = self._epoch()
-        if self._seen_epoch not in {None, epoch}:
+        if not self._allowed():
             self._by_target.clear()
-            self._seen_epoch = epoch
+            self._seen_epoch = None
+            return None
+        self._sync_epoch()
         requests = self._by_target.get(target_id)
         if requests is None:
             return Traffic(fresh=0, quiet_for=time.monotonic(), opening=False)
