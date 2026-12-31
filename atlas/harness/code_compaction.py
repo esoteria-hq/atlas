@@ -123,11 +123,6 @@ class _PlanLike(Protocol):
     def revision(self) -> _RevisionLike | None: ...
 
 
-def _is_code_session(connection: sqlite3.Connection, session_id: str) -> bool:
-    """Whether `session_id` has an Atlas Code workspace binding."""
-    return code_sessions.get(connection, session_id) is not None
-
-
 def _one_line(text: str, limit: int = _MAX_LINE_CHARS) -> str:
     collapsed = " ".join(redact(text).split())
     if len(collapsed) <= limit:
@@ -402,7 +397,7 @@ def coding_hint_for_plan(
     connection: sqlite3.Connection, session_id: str, plan: _PlanLike
 ) -> tuple[bool, str]:
     """Return `(is_code_session, prompt_hint)` for a compaction plan."""
-    if not _is_code_session(connection, session_id):
+    if code_sessions.get(connection, session_id) is None:
         return False, ""
     return True, prompt_context(connection, session_id, plan.compacted, _plan_context(plan))
 

@@ -90,7 +90,7 @@ def test_format_progress_ping_formats_calm_updates() -> None:
     with_tool = format_progress_ping(4, "Read", 95.0)
     assert with_tool == "Still working (1m 35s elapsed, 4 steps completed, last: Read)."
 
-    without_tool = ProgressPingClock.format_progress_ping(1, None, 120.0)
+    without_tool = format_progress_ping(1, None, 120.0)
     assert without_tool == "Still working (2m elapsed, 1 step completed)."
 
     short = format_progress_ping(0, "WebSearch", 45.0)

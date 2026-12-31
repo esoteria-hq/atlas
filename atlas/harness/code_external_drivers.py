@@ -291,7 +291,8 @@ class _BaseParser:
         return False
 
     def followup_messages(self, prompt: str) -> list[JsonObject]:
-        return [] if prompt else []
+        del prompt
+        return []
 
     def _next_id(self, prefix: str) -> str:
         self._seq += 1

@@ -31,11 +31,6 @@ def uses_warm_side_worker(request: ModelRequest) -> bool:
     return request.cache_scope in WARM_SIDE_SCOPES
 
 
-def uses_warm_codex(request: ModelRequest) -> bool:
-    """Alias for `uses_warm_side_worker` for Codex subscription side calls."""
-    return uses_warm_side_worker(request)
-
-
 def own_slot(*, subagent: bool, background: bool, side_slot: bool) -> Slot:
     """OwnModel slot for a transport: subagent, background, side-call, or primary."""
     if subagent:

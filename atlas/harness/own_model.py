@@ -255,9 +255,11 @@ class OwnModel:
             return
         fast = self._fast_transport_for(request, slot, saved) if prepared is request else None
         if fast is not None:
+            from atlas.harness.openai_stream_events import CallTraced
+
             answered = False
             async for part in self._stream_fast(fast, request, heard, saved):
-                answered = answered or _is_answer_part(part)
+                answered = answered or not isinstance(part, CallTraced)
                 yield part
             if answered:
                 return
@@ -391,12 +393,6 @@ class OwnModel:
         )
         self._fast_made = (fast_key, transport)
         return fast_key, transport
-
-
-def _is_answer_part(part: "StreamPart") -> bool:
-    from atlas.harness.openai_stream_events import CallTraced
-
-    return not isinstance(part, CallTraced)
 
 
 @dataclass(frozen=True)

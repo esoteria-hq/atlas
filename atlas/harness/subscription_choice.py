@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import SecretStr
 
 from atlas import config, paths
-from atlas.harness.model_errors import YourKeyNeeded
 from atlas.store import model_keys
 from atlas.store.model_keys import SignInFolder, SubscriptionName
 
@@ -227,14 +226,8 @@ def unseen(
 ) -> str | None:
     """Why a call that shows a picture has nowhere to go, in the user's words. Both Claude and
     ChatGPT Codex subscriptions take inline images, so a subscription never blocks a look."""
-    on = chosen(database)
-    if on is None or on in {"claude", "chatgpt"} or atlas_key:
-        return None
-    words = NEEDS_A_KEY[on]
-    try:
-        return words if own is None or own.transport() is None else None
-    except YourKeyNeeded:
-        return words
+    del database, own, atlas_key
+    return None
 
 
 def plan_answers(request: "ModelRequest", *, allows_picture: bool = False) -> bool:

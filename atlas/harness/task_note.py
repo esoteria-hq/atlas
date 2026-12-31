@@ -93,7 +93,7 @@ def task_note(
             history=history[:-1],
         ),
     ]
-    told = _told_memory(history)
+    told = _told(history, MEMORY_CHANGED)
     is_chat = task is not None and task.trigger == "chat" and task.toolset == "chat"
     reporting = (
         task is not None
@@ -264,10 +264,6 @@ def _listed(text: str) -> list[JsonObject]:
     return [
         cast(JsonObject, skill) for skill in cast(list[object], listed) if isinstance(skill, dict)
     ]
-
-
-def _told_memory(history: Sequence[Message]) -> list[str]:
-    return _told(history, MEMORY_CHANGED)
 
 
 def _told(history: Sequence[Message], heading: str) -> list[str]:
