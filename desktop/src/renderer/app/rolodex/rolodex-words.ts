@@ -103,9 +103,6 @@ export function newestTouch(
   return days.at(-1) ?? null;
 }
 
-export const dayOf = (day: string | null | undefined, now: number, zone: string | undefined) =>
-  dayLabel(day, now, zone);
-
 export const stageWord = (stage: string) => stage.charAt(0).toUpperCase() + stage.slice(1);
 
 function whoIsIn(names: readonly string[]): string | null {

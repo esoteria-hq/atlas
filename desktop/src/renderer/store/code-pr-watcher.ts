@@ -104,13 +104,6 @@ function getManager(engine: EngineClient): PrWatcherManager {
   return manager;
 }
 
-/** Read-only nanostore of watched PR sessions isolated to `engine`. */
-function getPrWatcherStore(
-  engine: EngineClient,
-): ReadableAtom<ReadonlyMap<string, WatchedPrState>> {
-  return getManager(engine).$watched;
-}
-
 /** Read the current watch state for one session on `engine`. */
 export function getWatchedPrState(engine: EngineClient, sessionId: string): WatchedPrState {
   return getManager(engine).getEntry(sessionId);
@@ -119,7 +112,7 @@ export function getWatchedPrState(engine: EngineClient, sessionId: string): Watc
 /** React hook returning the live `WatchedPrState` for `sessionId` on the active engine. */
 export function useWatchedPrState(sessionId: string): WatchedPrState {
   const engine = useEngine();
-  const watched = useStore(getPrWatcherStore(engine));
+  const watched = useStore(getManager(engine).$watched);
   return watched.get(sessionId) ?? IDLE_WATCH_STATE;
 }
 

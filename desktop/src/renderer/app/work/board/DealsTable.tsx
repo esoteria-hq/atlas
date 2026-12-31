@@ -6,7 +6,7 @@
 import { cn } from "../../../lib/utils";
 import { ROVING_ROW } from "../../../components/use-roving-list";
 import { dayKeyIn, inSentence } from "../../../lib/time";
-import { dayOf, fmtAmount, stageWord } from "../../rolodex";
+import { dayLabel, fmtAmount, stageWord } from "../../rolodex";
 import type { DealRow } from "./board-data";
 import { DEALS } from "./board-words";
 
@@ -31,7 +31,7 @@ export function DealsHead() {
  * null for no close date. */
 function closeWords(close: string | null, now: number, zone: string | undefined): string | null {
   if (!close) return null;
-  const day = inSentence(dayOf(close, now, zone));
+  const day = inSentence(dayLabel(close, now, zone));
   return close < dayKeyIn(now, zone) ? DEALS.closed(day) : DEALS.closes(day);
 }
 
@@ -55,7 +55,7 @@ export function DealLine({
     quiet !== null
       ? DEALS.daysAgo(quiet)
       : deal.last_touch
-        ? dayOf(deal.last_touch, now, zone)
+        ? dayLabel(deal.last_touch, now, zone)
         : DEALS.never;
   const under = [quiet !== null ? stage : null, close].filter(Boolean).join(" · ");
   return (

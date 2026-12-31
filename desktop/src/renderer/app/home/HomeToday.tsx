@@ -4,7 +4,7 @@ import { useRepZone } from "../../api/settings";
 import { clockIn, dayStartIn } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
-import { HomeRow, HomeRows, HomeSection, HomeMore } from "./home-parts";
+import { FoldRow, HomeRow, HomeRows, HomeSection } from "./home-parts";
 
 export interface Today {
   left: CalendarMeeting[];
@@ -58,7 +58,7 @@ export function HomeToday({ today }: { today: Today }) {
           );
         })}
         {today.left.length > TODAY_ROWS && (
-          <HomeMore
+          <FoldRow
             words={`${today.left.length - TODAY_ROWS} more today`}
             onOpen={() => navigator.go("calendar")}
           />

@@ -1,5 +1,5 @@
 // One shelf of the board: its label, then as many tiles as one row of the grid holds.
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { Icon } from "../../../components/icon";
 import { SectionLabel } from "../../../components/page";
 import { useColumns } from "../../../lib/use-columns";
@@ -95,7 +95,7 @@ export function Shelf<T>({
           {table.head}
           <ul className="m-0 list-none p-0">
             {shown.map((item, i) => (
-              <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
+              <Fragment key={keyOf(item)}>{children(item, i)}</Fragment>
             ))}
           </ul>
         </div>
@@ -103,7 +103,7 @@ export function Shelf<T>({
       {!folded && !table && (
         <ul ref={grid} className={GRID}>
           {shown.map((item, i) => (
-            <Keyed key={keyOf(item)}>{children(item, i)}</Keyed>
+            <Fragment key={keyOf(item)}>{children(item, i)}</Fragment>
           ))}
         </ul>
       )}
@@ -115,8 +115,6 @@ const LINK = "inline-flex items-center gap-1 text-meta text-ink-3 transition-col
 
 /** A table's sheet: a tile's paper and edge, its rows ruled by hairlines. */
 const TABLE = "overflow-hidden rounded-[10px] bg-paper-2 shadow-(--shadow-card)";
-
-const Keyed = ({ children }: { children: ReactNode }) => children;
 
 export function RowShelf({
   id,

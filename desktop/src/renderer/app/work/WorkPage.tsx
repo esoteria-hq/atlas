@@ -22,7 +22,7 @@ import { cn } from "../../lib/utils";
 import { useSomethingLit } from "../../store/lit-card";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
-import { ConnectMail, HomeMore, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
+import { ConnectMail, FoldRow, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
 import { GRID } from "../make";
 import { NeedsList } from "../needs/NeedsList";
 import { useChatStores } from "../session";
@@ -332,7 +332,7 @@ function AreaPage({ area }: { area: Area }) {
                         onCloseRun={() => undefined}
                       />
                     ))}
-                    <HomeMore words={ALL_DONE} onOpen={() => navigator.go("trail")} />
+                    <FoldRow words={ALL_DONE} onOpen={() => navigator.go("trail")} />
                   </ul>
                 </HomeSection>
               </div>

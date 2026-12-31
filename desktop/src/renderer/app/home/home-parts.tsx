@@ -93,18 +93,6 @@ const OPEN_ITEM = cn(
 const OPEN_SURFACE =
   "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px] border border-hair-2";
 
-export function HomeMore({
-  words,
-  figure,
-  onOpen,
-}: {
-  words: string;
-  figure?: string | null;
-  onOpen: () => void;
-}) {
-  return <FoldRow words={words} figure={figure ?? null} onOpen={onOpen} />;
-}
-
 export function HomeRow({
   icon,
   done = false,

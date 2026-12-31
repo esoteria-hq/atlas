@@ -17,7 +17,7 @@ interface Receipt {
 export function ReceiptCard({ card }: { card: ApprovalCard }) {
   const receipt = receiptOf(card);
   const purchase = card.body.kind === "finance.buy" ? card.body.purchase : null;
-  const picture = usePicture(card, !!purchase?.receipt);
+  const picture = useCardPicture(card.id, !!purchase?.receipt);
   if (!receipt) return null;
   const money = { financial: card.financial, worth: worthOf(card), category: card.category };
   return (
@@ -76,8 +76,4 @@ function receiptOf(card: ApprovalCard): Receipt | null {
     };
   }
   return null;
-}
-
-function usePicture(card: ApprovalCard, paid: boolean): string | null {
-  return useCardPicture(card.id, paid);
 }

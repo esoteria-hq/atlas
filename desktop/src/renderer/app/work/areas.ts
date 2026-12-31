@@ -169,9 +169,6 @@ export const starterMark = (area: Pick<Area, "kinds">, starter: Starter): IconNa
 
 type SkillState = Pick<SkillView, "id" | "name" | "enabled" | "problem">;
 
-/** The engine's skill id is `<origin>:<path>` (`bundled:sales-inbox`), never the bare name. */
-export const skillName = (skill: Pick<SkillView, "name">) => skill.name;
-
 /** Of an area's starters (`rows`, area-starts.ts), the ones this profile can list, in their order:
  * only those whose skill is in
  * `skills`, enabled and with no problem. One that needs an app of a category no connected app is
@@ -183,8 +180,9 @@ export function startersFor(
   skills: readonly SkillState[],
   connectors: readonly Connector[],
 ): ListedStarter[] {
+  // The engine's skill id is `<origin>:<path>`, never the bare name.
   const healthy = new Set(
-    skills.filter((s) => s.enabled === true && s.problem === null).map(skillName),
+    skills.filter((s) => s.enabled === true && s.problem === null).map((s) => s.name),
   );
   const listed: ListedStarter[] = [];
   for (const starter of rows) {
