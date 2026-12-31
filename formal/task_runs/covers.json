@@ -1,5 +1,5 @@
 {
-  "sync": "3097ece719284ae604dd0c9bb28026700e4c08ae",
+  "sync": "5bb22d59d212d41b00f32e6e1938b9c690217a2d",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
@@ -62,7 +62,7 @@
     "atlas/api/live_sessions.py": {
       "LiveSession.start_run": "8630d7952221f5d8",
       "LiveSession.interrupt": "34180cf913ddda5e",
-      "LiveSession._forward": "4f467f90387f5480"
+      "LiveSession._forward": "c9ff3c8dfe498387"
     },
     "atlas/api/app.py": {
       "_profile_database": "3f14760c78c87e75"

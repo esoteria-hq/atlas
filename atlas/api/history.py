@@ -137,8 +137,8 @@ def _stored_detail(
 def info_cards(
     name: str,
     arguments: Mapping[str, Any],
-    *,
     result_cards: Sequence[Mapping[str, Any]] = (),
+    *,
     output: str = "",
 ) -> list[InfoCard]:
     """The info cards a step that worked showed: a `ShowInfoCards` call's own cards, or a

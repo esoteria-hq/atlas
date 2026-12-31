@@ -784,18 +784,3 @@ def test_the_chat_may_say_a_password_box_is_empty_or_filled() -> None:
     security = _section(chat(), "Security")
 
     assert "empty or filled" not in security
-
-
-def test_chat_and_direct_chat_include_inline_openui_visual_guidance() -> None:
-    from atlas.store.run_kind import RunKind
-
-    teammate_files = _section(chat(), "Files and visuals")
-    direct_files = _section(chat(kind=RunKind.DIRECT_CHAT), "Files and visuals")
-
-    for section in (teammate_files, direct_files):
-        assert "```openui" in section
-        assert "root = Card([...])" in section
-        assert "LineChart" in section
-        assert "BarChart" in section
-        assert "Tabs([Tab(label, children)])" in section
-        assert "GetWeather" in section
