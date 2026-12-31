@@ -2,6 +2,7 @@
 (free default), an optional local OpenAI-compatible TTS server (such as Voicebox or Qwen3-TTS),
 or cloud Deepgram Aura-2."""
 
+import hashlib
 from dataclasses import dataclass
 
 from atlas import local_tts, provider_keys
@@ -55,14 +56,16 @@ def media_type_of(audio: bytes) -> str:
     return deepgram_speak.MEDIA_TYPE
 
 
-def cache_voice_key(choice: TtsChoice) -> str:
+def cache_voice_key(choice: TtsChoice, words: str) -> str:
     """Stable cache key for `voice_memo_audio.voice`, preserving plain Aura-2 voice ids
-    (docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md)."""
+    (docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md). The local voice's names
+    the words too, so audio kept from before its stretches were cut finer is never played for
+    other words."""
     match choice:
         case DeepgramTtsChoice(voice=voice):
             return voice
         case LocalTtsChoice(model=model, voice=voice):
-            return f"{model.id}:{voice}"
+            return f"{model.id}:{voice}:{hashlib.sha256(words.encode()).hexdigest()[:16]}"
         case ServerTtsChoice(model=model, voice=voice):
             return f"tts-server:{model}:{voice}"
 

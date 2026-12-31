@@ -70,17 +70,18 @@ def test_read_aloud_speaks_locally_and_splits_segments(
 
     long_reply = "Sentence about quarterly metrics. " * 25
     first = rpc.call("voice.read_aloud", {"text": long_reply, "segment": 0})
-    second = rpc.call("voice.read_aloud", {"text": long_reply, "segment": 1})
+    rest = [
+        rpc.call("voice.read_aloud", {"text": long_reply, "segment": segment})
+        for segment in range(1, first["total_segments"])
+    ]
 
     assert first["segment"] == 0
-    assert first["total_segments"] == 2
     assert first["truncated"] is False
     assert first["media_type"] == "audio/mpeg"
     assert base64.b64decode(first["data"]).startswith(b"ID3-local:")
-
-    assert second["segment"] == 1
-    assert second["total_segments"] == 2
-    assert len(spoken_calls) == 2
+    assert [answer["segment"] for answer in rest] == list(range(1, first["total_segments"]))
+    assert len(spoken_calls[0][0]) <= 120
+    assert " ".join(text for text, _ in spoken_calls) == long_reply.strip()
 
 
 def test_read_aloud_rejects_empty_text_and_bad_segment(rpc: Rpc) -> None:
