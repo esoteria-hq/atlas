@@ -5,6 +5,9 @@ import { mock } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installDeferredEarlySpawnExit } from "./bun-spawn-early-exit";
+
+installDeferredEarlySpawnExit();
 
 const DESKTOP = fileURLToPath(new URL("..", import.meta.url));
 process.env.TZ = "UTC";
