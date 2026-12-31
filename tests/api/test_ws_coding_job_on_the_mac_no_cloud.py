@@ -5,8 +5,6 @@ computer is never offered. A Codex or Claude Code not signed in there is told wi
 signs it in. With a cloud computer, the same refusals offer it
 (`test_ws_coding_job_on_the_mac`)."""
 
-from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -25,8 +23,6 @@ from tests.api.test_ws_coding_job_on_the_mac import (
 )
 from tests.api.test_ws_coding_jobs import output
 from tests.fakes.fake_openai import FakeOpenAI, task_note
-
-type Json = dict[str, Any]
 
 
 @pytest.fixture(autouse=True)

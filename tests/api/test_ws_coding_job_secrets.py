@@ -2,7 +2,6 @@
 the base address it reads, with the start and with each follow-up."""
 
 import base64
-from typing import Any
 
 import pytest
 
@@ -18,8 +17,6 @@ from tests.api.test_ws_coding_jobs import LAUNCH, coding_agent, output
 from tests.api.test_ws_coding_jobs import named as named
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
-
-type Json = dict[str, Any]
 
 OWN: dict[UsersAgent, dict[str, str]] = {
     "claude_code": {

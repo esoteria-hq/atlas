@@ -14,8 +14,6 @@ from atlas.store.rolodex_top_block import RELATIONSHIPS
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
-type Json = dict[str, Any]
-
 PRIYA = """---
 kind: person
 name: Priya Shah

@@ -1,7 +1,5 @@
 """Chat reads files posted in Slack."""
 
-from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,8 +9,6 @@ from tests.fakes.documents import docx_with, pdf_with, xlsx_with
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_slack import FakeSlack, SlackMember, SlackWorkspace
 from tests.fakes.slack_content import SlackFile
-
-type Json = dict[str, Any]
 
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", display_name="Priya")

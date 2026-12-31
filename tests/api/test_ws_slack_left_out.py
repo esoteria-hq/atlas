@@ -1,7 +1,5 @@
 """Someone Left out on their Rolodex page gets no Slack DM from Atlas."""
 
-from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,8 +9,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_slack import FakeSlack
 from tests.fakes.slack_content import SlackChannel
 from tests.left_out_pages import left_out, person
-
-type Json = dict[str, Any]
 
 REFUSED = (
     "Atlas leaves Priya Rao ({}) out of every draft: the user asked it to (She moved to a"

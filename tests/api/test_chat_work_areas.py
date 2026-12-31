@@ -4,7 +4,6 @@ area on the chat, and every listing of what the chat holds says it (`task.list`,
 area is never changed once set."""
 
 from contextlib import closing
-from typing import Any
 
 import pytest
 
@@ -12,8 +11,6 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store import approvals, db
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, in_session
-
-type Json = dict[str, Any]
 
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
