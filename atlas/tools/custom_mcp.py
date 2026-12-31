@@ -242,7 +242,7 @@ async def _call(args: JsonObject, context: ToolContext, providers: Providers) ->
                 "This tool is disabled, changed or no longer available. Review it in Connectors."
             )
         parsed_arguments = parse_arguments(args.get("arguments", {}))
-        context_defaults = extract_context_defaults(current.preset_id, current.url)
+        context_defaults = extract_context_defaults(current.url)
         arguments: JsonObject = repair_arguments(
             parsed_arguments,
             tool["input_schema"],

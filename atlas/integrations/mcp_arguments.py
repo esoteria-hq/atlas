@@ -119,12 +119,10 @@ def _collect_context_item(target: dict[str, Any], raw_key: str, raw_value: objec
 
 
 def extract_context_defaults(
-    preset_id: str | None,
     server_url: str,
     metadata: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Extract known non-credential host context defaults from URL query params and metadata."""
-    _ = preset_id
     defaults: dict[str, Any] = {}
     if server_url:
         try:
