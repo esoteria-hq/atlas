@@ -38,7 +38,9 @@ import {
   formatBudgetSummary,
   formatMetricValue,
   formatUsd,
+  INVALID_BUDGET_ERROR,
   OUTCOME_STATUS_PILL,
+  parsePositiveBudgetUsd,
   TASK_STATUS_LABEL,
 } from "./outcome-format";
 import { OutcomeTrendChart } from "./OutcomeTrendChart";
@@ -206,6 +208,7 @@ function ActiveOutcomeCard({
       ? String(outcome.budget_usd)
       : "15",
   );
+  const [budgetError, setBudgetError] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
 
   const statusPill = OUTCOME_STATUS_PILL[outcome.status];
@@ -221,6 +224,7 @@ function ActiveOutcomeCard({
   const deltaLabel = computeRecentDelta(outcome.readings, outcome.unit);
 
   const openBudgetEditor = () => {
+    setBudgetError(null);
     setBudgetPeriod(outcome.budget_period);
     setBudgetInput(
       outcome.budget_usd !== null && outcome.budget_usd !== undefined
@@ -231,18 +235,21 @@ function ActiveOutcomeCard({
   };
 
   const handlePeriodChange = (next: OutcomeBudgetPeriod) => {
+    setBudgetError(null);
     setBudgetPeriod(next);
-    if (next !== "none" && (!budgetInput.trim() || Number(budgetInput) <= 0)) {
+    if (next !== "none" && parsePositiveBudgetUsd(budgetInput) === null) {
       setBudgetInput("15");
     }
   };
 
   const saveBudget = async () => {
+    setBudgetError(null);
     let parsedUsd: number | null = null;
     if (budgetPeriod !== "none") {
-      parsedUsd = Number(budgetInput);
-      if (!Number.isFinite(parsedUsd) || parsedUsd <= 0) {
-        return void toast("Enter a budget amount above 0.");
+      parsedUsd = parsePositiveBudgetUsd(budgetInput);
+      if (parsedUsd === null) {
+        setBudgetError(INVALID_BUDGET_ERROR);
+        return;
       }
     }
     const res = await attempt(
@@ -252,7 +259,10 @@ function ActiveOutcomeCard({
         budget_usd: budgetPeriod === "none" ? null : parsedUsd,
       }),
     );
-    if (!res.ok) return void toast(errorText(res.error, "Could not update budget."));
+    if (!res.ok) {
+      setBudgetError(errorText(res.error, "Could not update budget."));
+      return;
+    }
     setEditingBudget(false);
     toast(res.value.resumed ? "Budget updated. Outcome resumed." : "Budget updated.");
   };
@@ -424,6 +434,7 @@ function ActiveOutcomeCard({
 
         {editingBudget && (
           <form
+            noValidate
             className="flex flex-col gap-2 border-t border-hair-2 pt-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -452,7 +463,10 @@ function ActiveOutcomeCard({
                       data-raw="chip"
                       disabled={updateBudget.isPending}
                       aria-pressed={active}
-                      onClick={() => setBudgetInput(String(amount))}
+                      onClick={() => {
+                        setBudgetError(null);
+                        setBudgetInput(String(amount));
+                      }}
                       className={cn(
                         "rounded-full border px-2.5 py-1 text-faint font-medium tabular-nums transition-colors",
                         active
@@ -469,12 +483,21 @@ function ActiveOutcomeCard({
                   min="0.01"
                   step="any"
                   aria-label="Budget amount in USD"
+                  aria-invalid={Boolean(budgetError) || undefined}
                   disabled={updateBudget.isPending}
                   value={budgetInput}
-                  onChange={(event) => setBudgetInput(event.target.value)}
+                  onChange={(event) => {
+                    setBudgetError(null);
+                    setBudgetInput(event.target.value);
+                  }}
                   className={`${FIELD_LOOK} h-8 w-24 px-2.5 text-meta tabular-nums`}
                 />
               </div>
+            )}
+            {budgetError && (
+              <p role="alert" className="m-0 text-meta font-medium text-ink">
+                {budgetError}
+              </p>
             )}
             <div className="flex items-center justify-end gap-1.5">
               <Button
@@ -482,7 +505,10 @@ function ActiveOutcomeCard({
                 size="sm"
                 variant="quiet"
                 disabled={updateBudget.isPending}
-                onClick={() => setEditingBudget(false)}
+                onClick={() => {
+                  setBudgetError(null);
+                  setEditingBudget(false);
+                }}
               >
                 Cancel
               </Button>

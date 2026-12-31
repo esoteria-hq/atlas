@@ -168,6 +168,54 @@ def test_outcome_ws_rpcs_start_track_and_approve(fake_openai: FakeOpenAI, rpc: R
     assert stale["result"] == "superseded"
 
 
+def test_outcome_decide_plan_budget_override_persists_on_resolved_card(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    [primary] = rpc.call("teammate.list")["teammates"]
+    with closing(db.connect()) as database:
+        outcome, _ = teammate_outcomes.propose_metric(
+            database,
+            primary["id"],
+            primary["session_id"],
+            MetricProposalOptions(
+                metric_name="Qualified first meetings",
+                title="Book 15 first meetings",
+                unit="meetings",
+                baseline=4.0,
+            ),
+            now=T0,
+        )
+        teammate_outcomes.answer_metric(database, outcome.id, "track", now=T0 + 1)
+        _, plan_card = teammate_outcomes.propose_plan(
+            database,
+            outcome.id,
+            PlanProposalOptions(target=15.0, budget_period="monthly", budget_usd=20.0),
+            now=T0 + 2,
+        )
+
+    _reply_text(fake_openai, "Approved with $25 lifetime cap.", "call-approve-override")
+    decided = rpc.call(
+        "teammate.outcome_decide_plan",
+        {
+            "request_key": "out-override-1",
+            "outcome_id": outcome.id,
+            "revision": plan_card.revision,
+            "decision": "approve",
+            "budget_period": "lifetime",
+            "budget_usd": 25.0,
+        },
+    )
+    assert decided["result"] == "approved"
+
+    fetched = rpc.call("teammate.outcome_get", {"teammate_id": primary["id"]})
+    assert fetched["outcome"]["budget_period"] == "lifetime"
+    assert fetched["outcome"]["budget_usd"] == 25.0
+    resolved_card = next(card for card in fetched["cards"] if card["id"] == plan_card.id)
+    assert resolved_card["state"] == "approved"
+    assert resolved_card["budget_period"] == "lifetime"
+    assert resolved_card["budget_usd"] == 25.0
+
+
 def test_outcome_ws_rpcs_budget_resume_list_and_stop(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
     [primary] = rpc.call("teammate.list")["teammates"]
     with closing(db.connect()) as database:

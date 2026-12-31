@@ -200,9 +200,12 @@ def test_outcome_full_lifecycle_readings_tasks_and_single_active_guard(
     )
     assert planned.status == "awaiting_approval"
     assert planned.revision == 2
+    assert planned.pending_approval is not None
+    assert planned.pending_approval.previous is None
     assert plan_card.kind == "plan"
     assert plan_card.revision == 2
     assert plan_card.state == "pending"
+    assert plan_card.snapshot["previous"] is None
 
     approved = teammate_outcomes.decide_plan(
         database,
@@ -222,6 +225,14 @@ def test_outcome_full_lifecycle_readings_tasks_and_single_active_guard(
     assert approved.outcome.budget_usd == 25.0
     assert approved.outcome.started_at == T0 + 50
     assert approved.outcome.pending_approval is None
+    resolved_plan = next(
+        card
+        for card in teammate_outcomes.list_cards(database, member.id)
+        if card.id == plan_card.id
+    )
+    assert resolved_plan.state == "approved"
+    assert resolved_plan.snapshot["budget_period"] == "lifetime"
+    assert resolved_plan.snapshot["budget_usd"] == 25.0
 
 
 def test_versioned_cards_supersede_and_running_proposals_keep_running(
@@ -510,6 +521,151 @@ def test_full_tree_spend_budget_pause_and_resume(database: sqlite3.Connection) -
     summaries = teammate_outcomes.active_summary_by_teammate(database, now=T0 + 43)
     assert member.id in summaries
     assert summaries[member.id].spend.total_spent_usd == pytest.approx(10.25)
+
+
+def test_completed_and_stopped_outcomes_bound_spend_at_completion(
+    database: sqlite3.Connection,
+) -> None:
+    member = _make_teammate(database, name="Tessa")
+    outcome, _ = teammate_outcomes.propose_metric(
+        database,
+        member.id,
+        member.session_id,
+        MetricProposalOptions(metric_name="First meetings", unit="meetings", direction="up"),
+        now=T0,
+    )
+    teammate_outcomes.answer_metric(database, outcome.id, "track", now=T0 + 1)
+    _, plan_card = teammate_outcomes.propose_plan(
+        database,
+        outcome.id,
+        PlanProposalOptions(target=15.0, budget_period="monthly", budget_usd=20.0),
+        now=T0 + 2,
+    )
+    running = teammate_outcomes.decide_plan(
+        database,
+        outcome.id,
+        PlanDecisionOptions(revision=plan_card.revision, decision="approve"),
+        now=T0 + 10,
+    ).outcome
+
+    task = _begin_task(
+        database,
+        member.session_id,
+        "Run outreach",
+        trigger="chat",
+        toolset="chat",
+        now=T0 + 15,
+    )
+    _insert_usage(database, member.session_id, 4.25, T0 + 20)
+    database.execute(
+        "INSERT INTO call_allowances (id, task_id, amount, status, created_at, actual_usd, kind) "
+        "VALUES ('ca-before', ?, 1.0, 'billed', ?, 1.25, 'image')",
+        (task.id, T0 + 25),
+    )
+    database.commit()
+
+    completed = teammate_outcomes.direct_end(database, running.id, mode="complete", now=T0 + 30)
+    assert completed.status == "completed"
+    assert completed.completed_at == T0 + 30
+
+    _insert_usage(database, member.session_id, 17.5, T0 + 31)
+    _insert_usage(database, member.session_id, 8.0, T0 + 20 * 86400)
+    database.execute(
+        "INSERT INTO call_allowances (id, task_id, amount, status, created_at, actual_usd, kind) "
+        "VALUES ('ca-after', ?, 3.0, 'billed', ?, 3.0, 'image')",
+        (task.id, T0 + 40),
+    )
+    database.commit()
+
+    next_month_now = T0 + 35 * 86400
+    spend = teammate_outcomes.spend_for_outcome(database, completed, now=next_month_now)
+    assert spend.total_spent_usd == pytest.approx(5.5)
+    assert spend.period_spent_usd == pytest.approx(5.5)
+
+    second, _ = teammate_outcomes.propose_metric(
+        database,
+        member.id,
+        member.session_id,
+        MetricProposalOptions(metric_name="Bounce rate", unit="%", direction="down"),
+        now=T0 + 100,
+    )
+    teammate_outcomes.answer_metric(database, second.id, "track", now=T0 + 101)
+    _, second_plan = teammate_outcomes.propose_plan(
+        database,
+        second.id,
+        PlanProposalOptions(target=10.0, budget_period="lifetime", budget_usd=10.0),
+        now=T0 + 102,
+    )
+    teammate_outcomes.decide_plan(
+        database,
+        second.id,
+        PlanDecisionOptions(revision=second_plan.revision, decision="approve"),
+        now=T0 + 110,
+    )
+    _insert_usage(database, member.session_id, 2.0, T0 + 115)
+    stopped = teammate_outcomes.direct_end(database, second.id, mode="stop", now=T0 + 120)
+    _insert_usage(database, member.session_id, 9.0, T0 + 125)
+    database.commit()
+
+    stopped_spend = teammate_outcomes.spend_for_outcome(database, stopped, now=T0 + 200)
+    assert stopped_spend.total_spent_usd == pytest.approx(2.0)
+    assert stopped_spend.period_spent_usd == pytest.approx(2.0)
+
+
+def test_initial_plan_omits_previous_and_approved_card_records_budget_override(
+    database: sqlite3.Connection,
+) -> None:
+    member = _make_teammate(database, name="Lin")
+    outcome, _ = teammate_outcomes.propose_metric(
+        database,
+        member.id,
+        member.session_id,
+        MetricProposalOptions(metric_name="Qualified demos", unit="demos", baseline=4.0),
+        now=T0,
+    )
+    teammate_outcomes.answer_metric(database, outcome.id, "track", now=T0 + 1)
+
+    v2, card2 = teammate_outcomes.propose_plan(
+        database,
+        outcome.id,
+        PlanProposalOptions(target=15.0, budget_period="monthly", budget_usd=20.0),
+        now=T0 + 2,
+    )
+    assert card2.kind == "plan"
+    assert v2.pending_approval is not None
+    assert v2.pending_approval.previous is None
+    assert card2.snapshot["previous"] is None
+
+    v3, card3 = teammate_outcomes.propose_plan(
+        database,
+        outcome.id,
+        PlanProposalOptions(target=18.0, budget_period="monthly", budget_usd=20.0),
+        now=T0 + 3,
+    )
+    assert card3.kind == "plan"
+    assert v3.pending_approval is not None
+    assert v3.pending_approval.previous is None
+    assert card3.snapshot["previous"] is None
+
+    decided = teammate_outcomes.decide_plan(
+        database,
+        outcome.id,
+        PlanDecisionOptions(
+            revision=card3.revision,
+            decision="approve",
+            budget_period="lifetime",
+            budget_usd=25.0,
+        ),
+        now=T0 + 4,
+    )
+    assert decided.status == "approved"
+    assert decided.outcome.budget_period == "lifetime"
+    assert decided.outcome.budget_usd == 25.0
+
+    cards = {card.id: card for card in teammate_outcomes.list_cards(database, member.id)}
+    assert cards[card3.id].state == "approved"
+    assert cards[card3.id].snapshot["budget_period"] == "lifetime"
+    assert cards[card3.id].snapshot["budget_usd"] == 25.0
 
 
 def test_delete_teammate_and_forget_everything_clean_up_outcomes(

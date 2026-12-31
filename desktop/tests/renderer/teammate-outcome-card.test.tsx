@@ -302,6 +302,87 @@ describe("TeammateOutcomeCards", () => {
     await user.click(screen.getByRole("button", { name: "Track goal" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Engine offline");
   });
+
+  it("never renders strike-through diffs on initial plan cards or unset previous targets", () => {
+    const planCard = makeCard({
+      id: "oc_initial_plan",
+      kind: "plan",
+      revision: 2,
+      state: "pending",
+      baseline: 4,
+      target: 15,
+      budget_period: "monthly",
+      budget_usd: 20,
+      previous: {
+        title: "Book 15 first meetings",
+        goal: "Book 15 qualified first meetings this month",
+        target: null,
+        direction: "up",
+        budget_period: "none",
+        budget_usd: null,
+      },
+    });
+    const { container, unmount } = renderCards(<TeammateOutcomeCards cards={[planCard]} />);
+
+    expect(container.querySelectorAll(".line-through")).toHaveLength(0);
+    expect(screen.queryByText("Budget")).toBeNull();
+    expect(screen.getByText("15 meetings")).toBeVisible();
+    unmount();
+
+    const changeWithUnsetTarget = makeCard({
+      id: "oc_change_unset_target",
+      kind: "change",
+      revision: 3,
+      state: "pending",
+      baseline: 4,
+      target: 15,
+      budget_period: "monthly",
+      budget_usd: 20,
+      previous: {
+        title: "Book 15 first meetings",
+        goal: "Book 15 qualified first meetings this month",
+        target: null,
+        direction: "up",
+        budget_period: "monthly",
+        budget_usd: 10,
+      },
+    });
+    const second = renderCards(<TeammateOutcomeCards cards={[changeWithUnsetTarget]} />);
+    const struck = Array.from(second.container.querySelectorAll(".line-through")).map(
+      (el) => el.textContent,
+    );
+    expect(struck).toEqual(["$10.00 / month"]);
+    expect(struck).not.toContain("Pending");
+  });
+
+  it("shows an inline error when approving a capped plan with 0 or empty USD", async () => {
+    const card = makeCard({
+      id: "oc_zero_budget",
+      kind: "plan",
+      revision: 2,
+      state: "pending",
+      budget_period: "monthly",
+      budget_usd: 20,
+    });
+    const { user, once } = renderCards(<TeammateOutcomeCards cards={[card]} />);
+
+    const usdInput = screen.getByRole("spinbutton", { name: "Budget amount in USD" });
+    await user.clear(usdInput);
+    await user.type(usdInput, "0");
+    await user.click(screen.getByRole("button", { name: "Start Outcome" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter an amount above $0, or choose No cap.",
+    );
+    expect(once).not.toHaveBeenCalled();
+
+    await user.clear(usdInput);
+    await user.click(screen.getByRole("button", { name: "Start Outcome" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter an amount above $0, or choose No cap.",
+    );
+    expect(once).not.toHaveBeenCalled();
+  });
 });
 
 describe("placeTeammateOutcomeCards", () => {

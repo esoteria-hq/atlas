@@ -38,6 +38,15 @@ export const BUDGET_PERIOD_OPTIONS: readonly { value: OutcomeBudgetPeriod; label
 
 export const BUDGET_PRESETS: readonly number[] = [5, 15, 50];
 
+export const INVALID_BUDGET_ERROR = "Enter an amount above $0, or choose No cap.";
+
+export function parsePositiveBudgetUsd(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 export const TASK_STATUS_LABEL: Record<OutcomeTaskStatus, string> = {
   todo: "Todo",
   working: "Working",

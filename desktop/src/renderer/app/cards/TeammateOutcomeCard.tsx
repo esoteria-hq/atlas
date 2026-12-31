@@ -33,6 +33,8 @@ import {
   formatBudgetSummary,
   formatMetricValue,
   formatUsd,
+  INVALID_BUDGET_ERROR,
+  parsePositiveBudgetUsd,
 } from "../teammates/outcome-format";
 import { useCardRequest } from "./use-card-request";
 
@@ -307,13 +309,21 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
   const effectiveState: OutcomeCardState = supersededLocally ? "superseded" : card.state;
   const heading = card.title || card.metric_name || "Outcome plan";
   const pill = cardPillState(card.kind, effectiveState);
-  const previous = card.previous ?? null;
-  const titleChanged = Boolean(previous && previous.title && previous.title !== card.title);
-  const goalChanged = Boolean(previous && previous.goal && previous.goal !== card.goal);
-  const targetChanged = Boolean(previous && previous.target !== card.target);
+  const diffPrevious = card.kind !== "plan" ? (card.previous ?? null) : null;
+  const titleChanged = Boolean(
+    diffPrevious && diffPrevious.title && diffPrevious.title !== card.title,
+  );
+  const goalChanged = Boolean(diffPrevious && diffPrevious.goal && diffPrevious.goal !== card.goal);
+  const targetChanged = Boolean(
+    diffPrevious &&
+    diffPrevious.target !== null &&
+    diffPrevious.target !== undefined &&
+    diffPrevious.target !== card.target,
+  );
   const budgetChanged = Boolean(
-    previous &&
-    (previous.budget_period !== card.budget_period || previous.budget_usd !== card.budget_usd),
+    diffPrevious &&
+    (diffPrevious.budget_period !== card.budget_period ||
+      diffPrevious.budget_usd !== card.budget_usd),
   );
   const tasks = card.tasks ?? [];
   const primaryLabel =
@@ -326,7 +336,7 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
   const handlePeriodChange = (next: OutcomeBudgetPeriod) => {
     setValidationError(null);
     setBudgetPeriod(next);
-    if (next !== "none" && (!budgetInput.trim() || Number(budgetInput) <= 0)) {
+    if (next !== "none" && parsePositiveBudgetUsd(budgetInput) === null) {
       setBudgetInput("15");
     }
   };
@@ -335,9 +345,9 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
     setValidationError(null);
     let parsedUsd: number | null = null;
     if (decision === "approve" && budgetPeriod !== "none") {
-      parsedUsd = Number(budgetInput);
-      if (!Number.isFinite(parsedUsd) || parsedUsd <= 0) {
-        setValidationError("Enter a budget amount above 0.");
+      parsedUsd = parsePositiveBudgetUsd(budgetInput);
+      if (parsedUsd === null) {
+        setValidationError(INVALID_BUDGET_ERROR);
         return;
       }
     }
@@ -381,15 +391,17 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
 
         <div className="flex flex-col gap-1">
           <CardHeading>
-            {titleChanged && previous && (
-              <span className="mr-1.5 font-normal text-ink-3 line-through">{previous.title}</span>
+            {titleChanged && diffPrevious && (
+              <span className="mr-1.5 font-normal text-ink-3 line-through">
+                {diffPrevious.title}
+              </span>
             )}
             <span>{heading}</span>
           </CardHeading>
           {card.goal && (
             <CardSub>
-              {goalChanged && previous && (
-                <span className="mr-1.5 text-ink-3 line-through">{previous.goal}</span>
+              {goalChanged && diffPrevious && (
+                <span className="mr-1.5 text-ink-3 line-through">{diffPrevious.goal}</span>
               )}
               <span>{card.goal}</span>
             </CardSub>
@@ -407,9 +419,9 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
             <span aria-hidden="true" className="mx-1 text-ink-3">
               →
             </span>
-            {targetChanged && previous && (
+            {targetChanged && diffPrevious && (
               <span className="mr-1.5 text-ink-3 line-through tabular-nums">
-                {formatMetricValue(previous.target, card.unit)}
+                {formatMetricValue(diffPrevious.target, card.unit)}
               </span>
             )}
             <span className="font-medium text-ink tabular-nums">
@@ -423,9 +435,9 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
           {(effectiveState !== "pending" || budgetChanged) && (
             <span>
               <span className="text-ink-3">Budget </span>
-              {budgetChanged && previous && (
+              {budgetChanged && diffPrevious && (
                 <span className="mr-1.5 text-ink-3 line-through">
-                  {formatBudgetSummary(previous.budget_period, previous.budget_usd)}
+                  {formatBudgetSummary(diffPrevious.budget_period, diffPrevious.budget_usd)}
                 </span>
               )}
               <span className="font-medium text-ink">
@@ -518,6 +530,7 @@ function PlanOutcomeCard({ card }: { card: TeammateOutcomeCardView }) {
                   min="0.01"
                   step="any"
                   aria-label="Budget amount in USD"
+                  aria-invalid={Boolean(validationError) || undefined}
                   disabled={busy}
                   value={budgetInput}
                   onChange={(event) => {

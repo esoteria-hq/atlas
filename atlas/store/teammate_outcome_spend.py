@@ -8,6 +8,7 @@ from typing import Any
 
 from atlas.store.db import transaction
 from atlas.store.teammate_outcome_models import (
+    TERMINAL_STATUSES,
     Outcome,
     OutcomeCard,
     OutcomeReading,
@@ -111,9 +112,24 @@ def _month_start_utc(now: float) -> float:
     return datetime(moment.year, moment.month, 1, tzinfo=UTC).timestamp()
 
 
-def _tree_spend_since(database: sqlite3.Connection, outcome: Outcome, *, since: float) -> float:
+def _tree_spend_since(
+    database: sqlite3.Connection,
+    outcome: Outcome,
+    *,
+    since: float,
+    until: float | None = None,
+) -> float:
     """Sum `usage.cost_usd` plus unsettled or non-model `call_allowances` across the full
     Teammate work tree (chat session, delegated Atlas Code sessions, routines, and subagents)."""
+    params: dict[str, Any] = {
+        "tid": outcome.teammate_id,
+        "outcome_session": outcome.session_id,
+        "since": since,
+    }
+    upper_clause = ""
+    if until is not None:
+        upper_clause = " AND created_at <= :until"
+        params["until"] = until
     row = database.execute(
         "WITH RECURSIVE "
         "seed_sessions(session_id) AS ("
@@ -149,11 +165,12 @@ def _tree_spend_since(database: sqlite3.Connection, outcome: Outcome, *, since: 
         ") "
         "SELECT "
         "  (SELECT COALESCE(SUM(cost_usd), 0.0) FROM usage "
-        "   WHERE session_id IN (SELECT session_id FROM tree_sessions) AND created_at >= :since) "
+        "   WHERE session_id IN (SELECT session_id FROM tree_sessions) "
+        f"   AND created_at >= :since{upper_clause}) "
         "  + (SELECT COALESCE(SUM(COALESCE(actual_usd, amount)), 0.0) FROM call_allowances "
-        "   WHERE task_id IN (SELECT id FROM tree_tasks) AND created_at >= :since "
+        f"   WHERE task_id IN (SELECT id FROM tree_tasks) AND created_at >= :since{upper_clause} "
         "   AND (status IN ('reserved', 'uncertain') OR (status = 'billed' AND kind != 'model')))",
-        {"tid": outcome.teammate_id, "outcome_session": outcome.session_id, "since": since},
+        params,
     ).fetchone()
     return round(float(row[0]) if row is not None and row[0] is not None else 0.0, 6)
 
@@ -163,10 +180,16 @@ def spend_for_outcome(
 ) -> OutcomeSpend:
     """Compute lifetime and current-period full-tree USD spend for `outcome`."""
     origin = outcome.started_at if outcome.started_at is not None else outcome.created_at
-    total_spent = _tree_spend_since(database, outcome, since=origin)
+    until: float | None = (
+        (outcome.completed_at if outcome.completed_at is not None else outcome.updated_at)
+        if outcome.status in TERMINAL_STATUSES
+        else None
+    )
+    total_spent = _tree_spend_since(database, outcome, since=origin, until=until)
     if outcome.budget_period == "monthly":
-        period_start = max(origin, _month_start_utc(now))
-        period_spent = _tree_spend_since(database, outcome, since=period_start)
+        anchor = until if until is not None else now
+        period_start = max(origin, _month_start_utc(anchor))
+        period_spent = _tree_spend_since(database, outcome, since=period_start, until=until)
     else:
         period_spent = total_spent
     limit_usd = outcome.budget_usd if outcome.budget_period != "none" else None

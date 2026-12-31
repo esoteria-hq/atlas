@@ -8,6 +8,7 @@ import sqlite3
 import uuid
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any, cast
 
 from atlas.store.db import transaction
 from atlas.store.teammate_outcome_models import (
@@ -468,14 +469,6 @@ def propose_plan(
     budget_period, budget_usd = normalize_budget(next_period, raw_budget)
     tasks = normalize_tasks(options.tasks) if options.tasks is not None else current.tasks
 
-    previous = OutcomePrevious(
-        title=current.title,
-        goal=current.goal,
-        target=current.target,
-        direction=current.direction,
-        budget_period=current.budget_period,
-        budget_usd=current.budget_usd,
-    )
     draft = PendingProposal(
         kind="plan",
         revision=current.revision + 1,
@@ -487,10 +480,22 @@ def propose_plan(
         budget_usd=budget_usd,
         tasks=tasks,
         note=options.note.strip(),
-        previous=previous,
+        previous=None,
     )
     resolved_kind = options.kind or _infer_proposal_kind(current, draft)
-    proposal = replace(draft, kind=resolved_kind)
+    previous = (
+        OutcomePrevious(
+            title=current.title,
+            goal=current.goal,
+            target=current.target,
+            direction=current.direction,
+            budget_period=current.budget_period,
+            budget_usd=current.budget_usd,
+        )
+        if resolved_kind in ("change", "budget") or current.started_at is not None
+        else None
+    )
+    proposal = replace(draft, kind=resolved_kind, previous=previous)
     next_status: OutcomeStatus = (
         "awaiting_approval" if current.status == "scoping" else current.status
     )
@@ -617,11 +622,26 @@ def _apply_approved_proposal(
                 current.id,
             ),
         )
-        database.execute(
-            "UPDATE teammate_outcome_cards SET state = 'approved', resolved_at = ? "
+        pending_cards = database.execute(
+            "SELECT id, snapshot_json FROM teammate_outcome_cards "
             "WHERE outcome_id = ? AND revision = ? AND state = 'pending'",
-            (now, current.id, pending.revision),
-        )
+            (current.id, pending.revision),
+        ).fetchall()
+        for card_id, raw_snapshot in pending_cards:
+            try:
+                parsed_snap = json.loads(str(raw_snapshot))
+            except json.JSONDecodeError:
+                parsed_snap = {}
+            snap: dict[str, Any] = (
+                cast(dict[str, Any], parsed_snap) if isinstance(parsed_snap, dict) else {}
+            )
+            snap["budget_period"] = budget_period
+            snap["budget_usd"] = budget_usd
+            database.execute(
+                "UPDATE teammate_outcome_cards "
+                "SET state = 'approved', resolved_at = ?, snapshot_json = ? WHERE id = ?",
+                (now, json.dumps(snap, ensure_ascii=False), card_id),
+            )
     return _require_outcome(database, current.id)
 
 

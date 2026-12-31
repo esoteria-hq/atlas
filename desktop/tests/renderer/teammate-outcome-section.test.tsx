@@ -246,4 +246,43 @@ describe("TeammateOutcomeSection", () => {
       ]);
     });
   });
+
+  it("shows an inline error instead of silently doing nothing when saving a 0 or empty capped budget", async () => {
+    const engine = new FakeEngine();
+    seedOpsTeammate(engine, makeRunningOutcome());
+
+    const { user, card } = await openAboutOps(engine);
+    await user.click(within(card).getByRole("button", { name: "Adjust budget" }));
+
+    const usdInput = within(card).getByRole("spinbutton", { name: "Budget amount in USD" });
+    await user.clear(usdInput);
+    await user.type(usdInput, "0");
+    await user.click(within(card).getByRole("button", { name: "Save budget" }));
+
+    expect(within(card).getByRole("alert")).toHaveTextContent(
+      "Enter an amount above $0, or choose No cap.",
+    );
+    expect(engine.paramsSent("teammate.outcome_update_budget")).toEqual([]);
+
+    await user.clear(usdInput);
+    await user.click(within(card).getByRole("button", { name: "Save budget" }));
+    expect(within(card).getByRole("alert")).toHaveTextContent(
+      "Enter an amount above $0, or choose No cap.",
+    );
+    expect(engine.paramsSent("teammate.outcome_update_budget")).toEqual([]);
+
+    await user.type(usdInput, "30");
+    expect(within(card).queryByRole("alert")).toBeNull();
+    await user.click(within(card).getByRole("button", { name: "Save budget" }));
+
+    await waitFor(() => {
+      expect(engine.paramsSent("teammate.outcome_update_budget")).toEqual([
+        expect.objectContaining({
+          outcome_id: "out_run_1",
+          budget_period: "monthly",
+          budget_usd: 30,
+        }),
+      ]);
+    });
+  });
 });
