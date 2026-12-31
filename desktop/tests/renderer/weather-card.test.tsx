@@ -69,7 +69,7 @@ const SAMPLE_WEATHER: WeatherCard = {
 
 describe("WeatherCardView", () => {
   it("renders grounded weather data and switches units, days, and hourly view", () => {
-    render(<InfoCards cards={[{ callId: "w1", card: SAMPLE_WEATHER }]} />);
+    render(<InfoCards cards={[{ card: SAMPLE_WEATHER, at: null }]} />);
 
     expect(screen.getByText("Weather · Mountain View, California")).toBeTruthy();
     expect(screen.getByText("12°")).toBeTruthy();
@@ -93,7 +93,7 @@ describe("WeatherCardView", () => {
 
   it("handles missing hourly and daily entries without crashing", () => {
     render(
-      <InfoCards cards={[{ callId: "w2", card: { ...SAMPLE_WEATHER, daily: [], hourly: [] } }]} />,
+      <InfoCards cards={[{ card: { ...SAMPLE_WEATHER, daily: [], hourly: [] }, at: null }]} />,
     );
 
     expect(screen.getByText("12°")).toBeTruthy();

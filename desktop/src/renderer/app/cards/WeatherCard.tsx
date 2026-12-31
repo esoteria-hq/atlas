@@ -160,17 +160,25 @@ function DailyCurve({
   const span = Math.max(max - min, 1);
   const width = 560;
   const padX = 36;
-  const xs = days.map((_, idx) =>
-    days.length === 1 ? width / 2 : padX + (idx * (width - padX * 2)) / (days.length - 1),
-  );
-  const ys = temps.map((t) => 58 - ((t - min) / span) * 38);
+  const points = days.map((day, idx) => ({
+    day,
+    x: days.length === 1 ? width / 2 : padX + (idx * (width - padX * 2)) / (days.length - 1),
+    y: 58 - (((unit === "C" ? day.high_c : day.high_f) - min) / span) * 38,
+  }));
+  const firstPoint = points[0];
+  const lastPoint = points.at(-1);
+  if (!firstPoint || !lastPoint) return null;
 
-  let linePath = `M ${xs[0]} ${ys[0]}`;
-  for (let i = 0; i < xs.length - 1; i++) {
-    const mx = (xs[i] + xs[i + 1]) / 2;
-    linePath += ` C ${mx} ${ys[i]}, ${mx} ${ys[i + 1]}, ${xs[i + 1]} ${ys[i + 1]}`;
+  let linePath = `M ${firstPoint.x} ${firstPoint.y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const curr = points[i];
+    const next = points[i + 1];
+    if (!curr || !next) continue;
+    const mx = (curr.x + next.x) / 2;
+    linePath += ` C ${mx} ${curr.y}, ${mx} ${next.y}, ${next.x} ${next.y}`;
   }
-  const areaPath = days.length > 1 ? `${linePath} L ${xs[xs.length - 1]} 70 L ${xs[0]} 70 Z` : null;
+  const areaPath =
+    points.length > 1 ? `${linePath} L ${lastPoint.x} 70 L ${firstPoint.x} 70 Z` : null;
 
   return (
     <svg
@@ -180,7 +188,7 @@ function DailyCurve({
     >
       <line x1="12" y1="70" x2={width - 12} y2="70" className="stroke-hair-2" strokeWidth="1" />
       {areaPath && <path d={areaPath} className="fill-ink/[0.06]" />}
-      {days.length > 1 && (
+      {points.length > 1 && (
         <path
           d={linePath}
           fill="none"
@@ -189,20 +197,20 @@ function DailyCurve({
           strokeLinecap="round"
         />
       )}
-      {days.map((day, i) => {
+      {points.map(({ day, x, y }, i) => {
         const active = i === selectedIndex;
         return (
           <g key={day.date}>
             <circle
-              cx={xs[i]}
-              cy={ys[i]}
+              cx={x}
+              cy={y}
               r={active ? 3.8 : 2.4}
               className={active ? "fill-ink stroke-ink" : "fill-paper-2 stroke-ink"}
               strokeWidth="1.4"
             />
             <text
-              x={xs[i]}
-              y={ys[i] - 9}
+              x={x}
+              y={y - 9}
               textAnchor="middle"
               className={cn(
                 "text-[11px] tabular-nums",
@@ -248,10 +256,12 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
   const [mode, setMode] = useState<ViewMode>("daily");
   const [selectedDay, setSelectedDay] = useState(0);
 
-  const visibleDays = card.daily.slice(0, 7);
+  const dailyList = card.daily ?? [];
+  const hourlyList = card.hourly ?? [];
+  const visibleDays = dailyList.slice(0, 7);
   const safeDayIndex = visibleDays.length > 0 ? Math.min(selectedDay, visibleDays.length - 1) : 0;
   const activeDay = visibleDays[safeDayIndex] ?? null;
-  const hasHourly = card.hourly.length > 0;
+  const hasHourly = hourlyList.length > 0;
   const showingToday = safeDayIndex === 0;
 
   const headingPlace = card.region ? `${card.location}, ${card.region}` : card.location;
@@ -270,142 +280,140 @@ export function WeatherCardView({ card }: { card: WeatherCard }) {
   const rainPct = activeDay?.precipitation_probability_pct ?? null;
   const windValue =
     showingToday || !activeDay
-      ? formatWind(card.wind_kmh, unit)
-      : formatWind(activeDay.wind_max_kmh, unit);
+      ? formatWind(card.wind_kmh ?? 0, unit)
+      : formatWind(activeDay.wind_max_kmh ?? 0, unit);
   const sunrise = formatClockTime(activeDay?.sunrise);
   const sunset = formatClockTime(activeDay?.sunset);
 
   return (
-    <CardFrame
-      className="gap-3.5 px-4 py-3.5"
-      aria-label={`Weather for ${headingPlace}`}
-      data-card-kind="weather"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-faint font-medium text-ink-3">
-          <WeatherGlyphIcon condition={primaryCondition} />
-          <span className="truncate">Weather · {headingPlace}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {hasHourly && visibleDays.length > 0 && (
-            <Segmented<ViewMode>
-              label="Forecast view"
+    <CardFrame label={`Weather for ${headingPlace}`}>
+      <div className="flex flex-col gap-3.5" data-card-kind="weather">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-faint font-medium text-ink-3">
+            <WeatherGlyphIcon condition={primaryCondition} />
+            <span className="truncate">Weather · {headingPlace}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {hasHourly && visibleDays.length > 0 && (
+              <Segmented<ViewMode>
+                label="Forecast view"
+                size="sm"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: "daily", label: `${visibleDays.length} days` },
+                  { value: "hourly", label: "Hourly" },
+                ]}
+              />
+            )}
+            <Segmented<TempUnit>
+              label="Temperature unit"
               size="sm"
-              value={mode}
-              onChange={setMode}
+              value={unit}
+              onChange={setUnit}
               options={[
-                { value: "daily", label: `${visibleDays.length} days` },
-                { value: "hourly", label: "Hourly" },
+                { value: "C", label: "°C" },
+                { value: "F", label: "°F" },
               ]}
             />
-          )}
-          <Segmented<TempUnit>
-            label="Temperature unit"
-            size="sm"
-            value={unit}
-            onChange={setUnit}
-            options={[
-              { value: "C", label: "°C" },
-              { value: "F", label: "°F" },
-            ]}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-baseline gap-3">
-          <span className="text-[36px] leading-none font-bold tracking-tight text-ink tabular-nums">
-            {primaryTemp}
-          </span>
-          <div className="min-w-0">
-            <div className="text-body font-medium text-ink">{primaryCondition}</div>
-            <div className="text-meta text-ink-3 tabular-nums">{subLine}</div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-faint text-ink-3">
-          {rainPct !== null && (
-            <div>
-              <div>Rain</div>
-              <div className="text-meta font-medium text-ink tabular-nums">{rainPct}%</div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <span className="text-[36px] leading-none font-bold tracking-tight text-ink tabular-nums">
+              {primaryTemp}
+            </span>
+            <div className="min-w-0">
+              <div className="text-body font-medium text-ink">{primaryCondition}</div>
+              <div className="text-meta text-ink-3 tabular-nums">{subLine}</div>
             </div>
-          )}
-          <div>
-            <div>Wind</div>
-            <div className="text-meta font-medium text-ink tabular-nums">{windValue}</div>
           </div>
-          {showingToday && (
+
+          <div className="flex flex-wrap items-center gap-4 text-faint text-ink-3">
+            {rainPct !== null && (
+              <div>
+                <div>Rain</div>
+                <div className="text-meta font-medium text-ink tabular-nums">{rainPct}%</div>
+              </div>
+            )}
             <div>
-              <div>Humidity</div>
-              <div className="text-meta font-medium text-ink tabular-nums">
-                {card.humidity_pct}%
+              <div>Wind</div>
+              <div className="text-meta font-medium text-ink tabular-nums">{windValue}</div>
+            </div>
+            {showingToday && (
+              <div>
+                <div>Humidity</div>
+                <div className="text-meta font-medium text-ink tabular-nums">
+                  {card.humidity_pct ?? 0}%
+                </div>
+              </div>
+            )}
+            {sunset && (
+              <div>
+                <div>Sunset</div>
+                <div className="text-meta font-medium text-ink tabular-nums">{sunset}</div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {mode === "hourly" && hasHourly ? (
+          <HourlyStrip hours={hourlyList} unit={unit} />
+        ) : (
+          visibleDays.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <DailyCurve days={visibleDays} selectedIndex={safeDayIndex} unit={unit} />
+              <div
+                className="grid gap-1"
+                style={{
+                  gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {visibleDays.map((day, index) => {
+                  const active = index === safeDayIndex;
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      data-raw="chip"
+                      aria-pressed={active}
+                      aria-label={`${dayFullLabel(day.date)}, ${day.condition}, high ${formatTemp(day.high_c, day.high_f, unit)}, low ${formatTemp(day.low_c, day.low_f, unit)}`}
+                      onClick={() => setSelectedDay(index)}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-inset px-1 py-1.5 text-center transition-colors duration-150",
+                        active ? "bg-paper-3 shadow-(--shadow-edge)" : "hover:bg-paper",
+                      )}
+                    >
+                      <span className="text-faint font-medium text-ink-2">
+                        {dayShortLabel(day.date)}
+                      </span>
+                      <WeatherGlyphIcon condition={day.condition} className="text-ink-2" />
+                      <span className="text-faint font-medium text-ink tabular-nums">
+                        {formatTemp(day.high_c, day.high_f, unit)}{" "}
+                        <span className="font-normal text-ink-3">
+                          {formatTemp(day.low_c, day.low_f, unit)}
+                        </span>
+                      </span>
+                      <span className="text-[11px] text-ink-3 tabular-nums">
+                        {day.precipitation_probability_pct}%
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          )}
-          {sunset && (
-            <div>
-              <div>Sunset</div>
-              <div className="text-meta font-medium text-ink tabular-nums">{sunset}</div>
-            </div>
-          )}
+          )
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-2 text-faint text-ink-3">
+          <span>
+            {activeDay
+              ? `${dayFullLabel(activeDay.date)}${sunrise && sunset ? ` · Sunrise ${sunrise} · Sunset ${sunset}` : ""}`
+              : card.timezone}
+          </span>
+          <span>{card.provider === "open-meteo" ? "Open-Meteo" : card.provider}</span>
         </div>
-      </div>
-
-      {mode === "hourly" && hasHourly ? (
-        <HourlyStrip hours={card.hourly} unit={unit} />
-      ) : (
-        visibleDays.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <DailyCurve days={visibleDays} selectedIndex={safeDayIndex} unit={unit} />
-            <div
-              className="grid gap-1"
-              style={{
-                gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))`,
-              }}
-            >
-              {visibleDays.map((day, index) => {
-                const active = index === safeDayIndex;
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    data-raw="chip"
-                    aria-pressed={active}
-                    aria-label={`${dayFullLabel(day.date)}, ${day.condition}, high ${formatTemp(day.high_c, day.high_f, unit)}, low ${formatTemp(day.low_c, day.low_f, unit)}`}
-                    onClick={() => setSelectedDay(index)}
-                    className={cn(
-                      "flex flex-col items-center gap-1 rounded-inset px-1 py-1.5 text-center transition-colors duration-150",
-                      active ? "bg-paper-3 shadow-(--shadow-edge)" : "hover:bg-paper",
-                    )}
-                  >
-                    <span className="text-faint font-medium text-ink-2">
-                      {dayShortLabel(day.date)}
-                    </span>
-                    <WeatherGlyphIcon condition={day.condition} className="text-ink-2" />
-                    <span className="text-faint font-medium text-ink tabular-nums">
-                      {formatTemp(day.high_c, day.high_f, unit)}{" "}
-                      <span className="font-normal text-ink-3">
-                        {formatTemp(day.low_c, day.low_f, unit)}
-                      </span>
-                    </span>
-                    <span className="text-[11px] text-ink-3 tabular-nums">
-                      {day.precipitation_probability_pct}%
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-2 text-faint text-ink-3">
-        <span>
-          {activeDay
-            ? `${dayFullLabel(activeDay.date)}${sunrise && sunset ? ` · Sunrise ${sunrise} · Sunset ${sunset}` : ""}`
-            : card.timezone}
-        </span>
-        <span>{card.provider === "open-meteo" ? "Open-Meteo" : card.provider}</span>
       </div>
     </CardFrame>
   );

@@ -110,6 +110,14 @@ grammar `tree-sitter-bash.wasm`).
 - [tree-sitter-bash](https://github.com/tree-sitter/tree-sitter-bash), copyright Max Brunsfeld and
   contributors, MIT License.
 
+## OpenUI Lang Core and Zod
+
+Atlas's inline generative UI renderer (`desktop/src/renderer/components/openui/`) parses and
+validates `openui` fenced blocks locally using `@openuidev/lang-core` and `zod`.
+
+- [@openuidev/lang-core](https://github.com/thesysdev/openui), copyright Thesys Inc., MIT License.
+- [zod](https://github.com/colinhacks/zod), copyright Colin McDonnell, MIT License.
+
 - Library: [daviddrysdale/python-phonenumbers](https://github.com/daviddrysdale/python-phonenumbers),
   copyright David Drysdale and contributors, Apache License 2.0.
 - Metadata: [google/libphonenumber](https://github.com/google/libphonenumber), copyright Google

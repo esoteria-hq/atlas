@@ -20,6 +20,7 @@ import {
 import { useTimer } from "../lib/timers";
 import { useTheme } from "../store/theme";
 import { MermaidDiagramBlock } from "./mermaid-diagram";
+import { OpenUiBlock } from "./openui/OpenUiBlock";
 
 const COPY_FEEDBACK_MS = 1800;
 const STREAM_HIGHLIGHT_MS = 120;
@@ -283,8 +284,13 @@ function FencedCodeBlock({ className, text }: { className: string | undefined; t
 
 export function MarkdownCodeBlock({ children }: { children?: ReactNode }) {
   const { className, text } = extractCodeInfo(children);
-  if (languageTokenFromClassName(className)?.toLowerCase() === "mermaid") {
+  const streaming = use(MarkdownStreamingContext);
+  const lang = languageTokenFromClassName(className)?.toLowerCase();
+  if (lang === "mermaid") {
     return <MermaidDiagramBlock code={text} />;
+  }
+  if (lang === "openui" || lang === "openui-lang") {
+    return <OpenUiBlock code={text} streaming={streaming} />;
   }
   return <FencedCodeBlock className={className} text={text} />;
 }
