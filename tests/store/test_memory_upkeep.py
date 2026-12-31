@@ -7,7 +7,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any
 
-from atlas.store import memory_upkeep, sessions, tasks
+from atlas.store import jobs, memory_upkeep, sessions, tasks
 from atlas.store.display_metadata import DisplayMetadata
 from atlas.store.question_steps import SEND_TO_USER
 from atlas.store.run_kind import DISCUSSIONS
@@ -239,3 +239,39 @@ def test_new_session_user_messages_reads_only_requested_session_via_index(
         (unread_id, "s-target", "user", "I always prefer concise morning updates.", "chat")
     ]
     assert memory_upkeep.new_session_user_messages(db, "s-job", DISCUSSIONS, budget=12_000) == []
+
+
+def test_checked_at_ignores_running_failed_and_cut_off_runs(
+    database_in_memory: sqlite3.Connection,
+) -> None:
+    db = database_in_memory
+    jobs.add_job(db, memory_upkeep.JOB, memory_upkeep.JOB, every_seconds=3600.0, next_run_at=_NOW)
+    assert memory_upkeep.checked_at(db) is None
+
+    first = jobs.claim_due_job(db, now=_NOW, leases={memory_upkeep.JOB: 300.0})
+    assert first is not None
+    assert memory_upkeep.checked_at(db) is None
+
+    assert jobs.record_failure(db, first, now=_NOW + 1, error="model down")
+    assert memory_upkeep.checked_at(db) is None
+
+    second_at = _NOW + 10_000.0
+    second = jobs.claim_due_job(db, now=second_at, leases={memory_upkeep.JOB: 300.0})
+    assert second is not None
+    jobs.cut_off_run(db, memory_upkeep.JOB, now=second_at + 1, error="forgotten")
+    assert memory_upkeep.checked_at(db) is None
+
+    third_at = second_at + 3600.0
+    jobs.run_at(db, memory_upkeep.JOB, third_at)
+    third = jobs.claim_due_job(db, now=third_at, leases={memory_upkeep.JOB: 300.0})
+    assert third is not None
+    assert memory_upkeep.checked_at(db) is None
+    assert jobs.record_success(db, third, now=third_at + 5, summary={"read": 1})
+    assert memory_upkeep.checked_at(db) == third_at
+
+    fourth_at = third_at + 3600.0
+    fourth = jobs.claim_due_job(db, now=fourth_at, leases={memory_upkeep.JOB: 300.0})
+    assert fourth is not None
+    assert memory_upkeep.checked_at(db) == third_at
+    assert jobs.record_failure(db, fourth, now=fourth_at + 1, error="transient")
+    assert memory_upkeep.checked_at(db) == third_at
