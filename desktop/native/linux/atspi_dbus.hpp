@@ -101,10 +101,6 @@ class AtspiClient {
   AtspiOpResult scroll_value(const AtspiRef& ref, const std::string& direction, int amount,
                              const RequestBudget& budget, const std::string& x11_bus_prop);
 
-  // Checks whether an AT-SPI2 element currently has the password role or editable/enabled state.
-  bool check_is_password(const AtspiRef& ref, const RequestBudget& budget,
-                         const std::string& x11_bus_prop);
-
  private:
   struct Impl;
   Impl* impl_ = nullptr;

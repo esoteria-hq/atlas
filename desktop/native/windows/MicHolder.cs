@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -54,37 +53,6 @@ internal static class MicHolder
             image = up.Image;
         }
         return image;
-    }
-    public static int Watch()
-    {
-        var done = new ManualResetEventSlim(false);
-        new Thread(() =>
-        {
-            try { while (Console.In.ReadLine() != null) { } } catch { }
-            done.Set();
-        }) { IsBackground = true }.Start();
-        string? last = null;
-        while (!done.IsSet)
-        {
-            string line;
-            try
-            {
-                var zoom = Process.GetProcessesByName("CptHost").Length > 0 ? 1 : 0;
-                line = $"{Find() ?? ""}\t{zoom}";
-            }
-            catch
-            {
-                line = "\t0";
-            }
-            if (line != last)
-            {
-                Console.Out.WriteLine(line);
-                Console.Out.Flush();
-                last = line;
-            }
-            done.Wait(1_000);
-        }
-        return 0;
     }
 }
 internal static class ProcessTree
