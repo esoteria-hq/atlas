@@ -256,7 +256,7 @@ def test_vault_status_reports_health_fingerprint_and_backup_without_exposing_key
     assert isinstance(info["key_fingerprint"], str) and len(info["key_fingerprint"]) == 12
     assert info["sealed_entries"] == 1
     assert info["unreadable_entries"] == 1
-    assert info["sealed_files"] >= 0
+    assert info["sealed_files"] == 0
     assert info["backup_command"] is not None
     assert "ATLAS_VAULT_KEY" in info["backup_command"]
     assert KEY not in str(info)

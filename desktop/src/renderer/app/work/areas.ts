@@ -85,7 +85,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in sales",
     also: ["outreach", "prospecting", "pipeline", "campaigns", "deals", "crm"],
     apps: ["sales"],
-    // The page prints no example sentence beside the keys: the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "people", word: "People", mark: "people" },
@@ -103,7 +102,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in marketing",
     also: ["ads", "content", "social", "launch", "competitors", "seo"],
     apps: ["marketing"],
-    // The page prints no example sentence beside the keys: the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "plans", word: "Plans", mark: "flag" },
@@ -120,7 +118,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in finance",
     also: ["invoices", "cash", "spend", "payments", "subscriptions", "books"],
     apps: ["finance"],
-    // The page prints no example sentence beside the keys: the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "cash", word: "Cash", mark: "trend" },
@@ -137,7 +134,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in operations",
     also: ["ops", "contracts", "vendors", "hiring", "events", "tasks", "scheduling"],
     apps: ["productivity", "operations", "support", "hr"],
-    // The page prints no example sentence beside the keys: the box and the tiles invite.
     ask: null,
     kinds: [
       { id: "time", word: "Time", mark: "cal" },

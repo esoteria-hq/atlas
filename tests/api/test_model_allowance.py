@@ -33,9 +33,10 @@ def test_a_used_up_allowance_holds_the_users_chat_with_no_model_call_and_says_wh
     assert held(rpc, session)[0]["status"] == "waiting"
     assert fake_openai.requests == []
     assert fake_openai.side_requests == []
-    assert rpc.call("model.health") == {
+    health = rpc.call("model.health")
+    assert isinstance(health["since"], float) and health["since"] > 0
+    assert {k: v for k, v in health.items() if k != "since"} == {
         "problem": USED_UP,
-        "since": rpc.call("model.health")["since"],
         "allowance_used": True,
         "fix": "ours",
         "kind": "allowance_used",

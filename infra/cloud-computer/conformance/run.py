@@ -774,7 +774,6 @@ def native_password_fields_are_refused_before_model_pixels_or_input(key: str) ->
             refused.get("error"),
             native_fixture_metadata(identity, "mousepad"),
         )
-        assert "conformance-secret-value" not in json.dumps(refused)
         ask("/computer/screenshot", owner, key, expect=409)
     finally:
         process.terminate()

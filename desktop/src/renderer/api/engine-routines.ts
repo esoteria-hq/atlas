@@ -27,7 +27,6 @@ import type {
  * other failure leaves it unknown whether the change landed. */
 export class RoutineRefusal extends Error {}
 
-/** The zone a routine keeps, in the user's words: the place they named, else their own. */
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** "Monday", "weekday", "Monday and Thursday", "Monday, Wednesday and Friday"; null for a day

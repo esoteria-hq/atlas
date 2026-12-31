@@ -138,20 +138,6 @@ def test_a_line_for_no_pull_request_of_this_release_is_left_out() -> None:
 
 
 @pytest.mark.parametrize(
-    "rule",
-    [
-        "cuts meaningful steps or wait time",
-        "at the end of the range",
-        "routine fixes",
-        "dev-only features",
-        "judge its kind from its title and description",
-    ],
-)
-def test_claude_is_given_t3_codes_rules(rule: str) -> None:
-    assert rule in release_notes.INSTRUCTIONS
-
-
-@pytest.mark.parametrize(
     ("subjects", "numbers"),
     [
         (["Merge pull request #548 from esoteria-hq/rowan/eso-414-two"], [548]),

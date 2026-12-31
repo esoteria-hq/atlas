@@ -250,9 +250,8 @@ def test_remote_checkpoint_restore_device_switch_and_remote_harnesses_rpc(
         atlas_entry = next(h for h in harnesses if h["id"] == "atlas")
         assert atlas_entry["installed"] is True
         assert "Atlas Code" in atlas_entry["description"]
-        pi_entry = next((h for h in harnesses if h["command"] == "pi"), None)
-        if pi_entry is not None:
-            assert pi_entry["installed"] is True
+        pi_entry = next(h for h in harnesses if h["command"] == "pi")
+        assert pi_entry["installed"] is True
 
         back_local = rpc.call(
             "code_session.update",

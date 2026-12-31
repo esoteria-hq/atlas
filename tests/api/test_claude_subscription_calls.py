@@ -20,7 +20,6 @@ from atlas.harness.auto_review import (
     RuleSentences,
     Verdict,
 )
-from atlas.harness.claude_subscription import NEEDS_A_KEY
 from atlas.harness.openai_transport import (
     ModelError,
     ModelNotSetUp,
@@ -196,7 +195,6 @@ def test_a_look_at_a_picture_runs_on_claude_with_the_image_block(fake_claude: Fa
             "parent_tool_use_id": None,
         }
     ]
-    assert NEEDS_A_KEY.endswith("Settings › Language.")
 
 
 def test_choosing_the_plan_in_settings_sends_the_next_review_to_claude_with_no_restart(

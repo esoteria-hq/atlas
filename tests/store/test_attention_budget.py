@@ -32,7 +32,6 @@ from atlas.store.attention_budget import (
     policy_from_config,
     policy_from_settings,
     recall_offer,
-    record_approval_outcome,
     record_offer,
     reopen_offer,
     reopen_topic,
@@ -728,7 +727,6 @@ def test_reopen_offer_restores_pending_unanswered_state_without_marking_acted() 
             policy=policy,
         ).allow
         assert mark_acted(database, "task-reopen", now=offered_at + 240)
-        assert record_approval_outcome is not None
 
 
 def test_policy_from_settings_cooldown_defaults_by_mode_and_explicit_overrides() -> None:

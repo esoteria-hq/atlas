@@ -193,7 +193,7 @@ def test_teammate_launches_atlas_code_session_visible_in_code_bar_and_wakes_on_c
 
     requests_before = len(fake_openai.requests)
     wake_queue.signal_all()
-    assert engine_acted(fake_openai) or True
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests_before
 
 

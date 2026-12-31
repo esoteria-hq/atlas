@@ -43,7 +43,6 @@ describe("Settings → Auto-review", () => {
     ]);
   });
 
-  // jsdom can't measure layout, so this checks the classes that let a long link break.
   it("adds a rule to the list the user picked, saved from Settings", async () => {
     const engine = new FakeEngine();
     const { user, section } = await openAutoReview(engine);

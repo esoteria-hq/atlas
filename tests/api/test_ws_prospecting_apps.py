@@ -236,7 +236,6 @@ def test_creating_a_theirstack_webhook_says_what_its_events_cost_on_its_card(
     assert [tool for tool, _ in theirstack.tool_calls] == ["get_billing_credit_balance"]
 
 
-# RocketReach's account tool answers with the raw API key.
 NEVER_RUN = [
     ("theirstack", "TheirStack", "cancel_subscription"),
     ("theirstack", "TheirStack", "cancel_billing_invoice"),

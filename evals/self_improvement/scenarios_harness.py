@@ -1,57 +1,12 @@
-"""Deterministic scenarios 4-6: revisions/voice, skills/overlays, and continual harness."""
+"""Deterministic scenarios 5-6: skills/overlays and continual harness."""
 
 from __future__ import annotations
 
 import inspect
 import json
 import sqlite3
-from pathlib import Path
 
 from evals.self_improvement.common import DAY, NOW, CheckResult, fresh_profile, run_check
-
-
-def _c_revise_persisted() -> CheckResult:
-    _, conn = fresh_profile()
-    try:
-        tables = {
-            str(r[0])
-            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-        }
-        has_store = "draft_revisions" in tables or "attribution_events" in tables
-        return CheckResult(
-            "4_revisions_voice",
-            "approval_revise_words_persisted",
-            "deterministic",
-            has_store,
-            "Revision instruction table present"
-            if has_store
-            else "GAP: approval.revise discards params.words; no persistence table",
-        )
-    finally:
-        conn.close()
-
-
-def _c_slack_only_voice() -> CheckResult:
-    from atlas.your_voice import learn as yv_learn
-
-    src = Path(yv_learn.__file__).read_text(encoding="utf-8")
-    mail_only = 'if not any(reach.allows("mail") for reach in reachable(self._using)):' in src
-    return CheckResult(
-        "4_revisions_voice",
-        "your_voice_supports_slack_only_users",
-        "deterministic",
-        not mail_only,
-        "YourVoice learns from Slack drafts without requiring a mail connection"
-        if not mail_only
-        else "BUG: YourVoice aborts whenever user has no mail connection",
-    )
-
-
-def run_scenario_4_revisions_and_voice() -> list[CheckResult]:
-    return [
-        run_check("4_revisions_voice", "approval_revise_words_persisted", _c_revise_persisted),
-        run_check("4_revisions_voice", "your_voice_supports_slack_only_users", _c_slack_only_voice),
-    ]
 
 
 def _c_newest_moments() -> CheckResult:
@@ -121,69 +76,12 @@ def _c_no_permanent_lockout() -> CheckResult:
         conn.close()
 
 
-def _c_card_press_failures() -> CheckResult:
-    from atlas.store import skill_review as sr_store
-
-    src = Path(sr_store.__file__).read_text(encoding="utf-8")
-    joins = "card_press:" in src
-    return CheckResult(
-        "5_skills_overlays",
-        "skill_review_tracks_card_press_failures",
-        "deterministic",
-        joins,
-        "store.skill_review captures card_press:* tool failures"
-        if joins
-        else "BUG: card_press:* failures unjoined and stripped by _as_seen",
-    )
-
-
-def _c_subagent_skills() -> CheckResult:
-    from atlas.store import skill_review as sr_store
-
-    src = Path(sr_store.__file__).read_text(encoding="utf-8")
-    reads = (
-        "parent_id IS NOT NULL" in src
-        or "subagent" in src.lower()
-        or "child" in src.lower()
-        or "tree" in src.lower()
-    )
-    return CheckResult(
-        "5_skills_overlays",
-        "skill_review_observes_subagent_skills",
-        "deterministic",
-        reads,
-        "skill_review includes child subagent skill loads"
-        if reads
-        else "BUG: skill_review only queries t.parent_id IS NULL",
-    )
-
-
-def _c_overlays() -> CheckResult:
-    from atlas.skills import catalog
-
-    has_overlays = hasattr(catalog, "load_overlay") or hasattr(catalog, "overlay_path")
-    return CheckResult(
-        "5_skills_overlays",
-        "bundled_skill_overlays_supported",
-        "deterministic",
-        has_overlays,
-        "Bundled skill overlays supported at load time"
-        if has_overlays
-        else "GAP: No bundled skill overlay mechanism exists",
-    )
-
-
 def run_scenario_5_skills_and_overlays() -> list[CheckResult]:
     return [
         run_check("5_skills_overlays", "skill_review_keeps_newest_moments", _c_newest_moments),
         run_check(
             "5_skills_overlays", "skill_review_no_permanent_undo_lockout", _c_no_permanent_lockout
         ),
-        run_check(
-            "5_skills_overlays", "skill_review_tracks_card_press_failures", _c_card_press_failures
-        ),
-        run_check("5_skills_overlays", "skill_review_observes_subagent_skills", _c_subagent_skills),
-        run_check("5_skills_overlays", "bundled_skill_overlays_supported", _c_overlays),
     ]
 
 

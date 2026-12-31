@@ -152,8 +152,6 @@ def _public_top_level_defs(source: str) -> dict[str, int]:
 def unused_added_definitions(
     root: Path, old_text: Callable[[str], str], changed: set[str]
 ) -> list[str]:
-    """Each public top-level function or class added to an `atlas/` module that no other file in
-    the repo references (and that isn't called inside its own module)."""
     candidates: list[tuple[str, str, int]] = []
     for rel in sorted(changed):
         if not rel.startswith("atlas/") or not rel.endswith(".py"):

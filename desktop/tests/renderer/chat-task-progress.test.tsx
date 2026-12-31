@@ -193,7 +193,7 @@ it("a turn waiting on helpers with no status_line shows Atlas is working, never 
   ) as HTMLElement;
 
   const line = await within(reply).findByRole("status", { name: "Atlas is working" });
-  expect(line).toHaveTextContent("");
+  expect(line).toHaveTextContent(/^$/);
   expect(reply).not.toHaveTextContent(/Running background tasks/i);
 });
 

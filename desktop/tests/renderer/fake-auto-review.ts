@@ -1,5 +1,3 @@
-// The fake engine's Auto Review rules (auto_review.*), kept as the engine keeps them, 20 at most a
-// list.
 import type {
   AutoReviewRule,
   AutoReviewRuleKind,

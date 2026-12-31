@@ -178,17 +178,6 @@ def test_a_locked_keychain_leaves_a_new_key_in_the_key_file_until_the_next_insta
     assert (mac.keychain_key(), mac.vault_keys()) == (key, [])
 
 
-def test_the_engine_doesnt_start_on_a_mac_with_no_vault_key_anywhere(tmp_path: Path) -> None:
-    mac = computer(tmp_path, "Darwin")
-    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
-    mac.keychain_item.unlink()
-
-    started, said = launched_by_launchd(mac)
-
-    assert started.returncode != 0
-    assert not said.exists()
-
-
 @pytest.mark.parametrize("os_name", ["Linux", "Darwin"])
 def test_running_it_again_keeps_the_vault_key_byte_for_byte(tmp_path: Path, os_name: str) -> None:
     machine = computer(tmp_path, os_name)

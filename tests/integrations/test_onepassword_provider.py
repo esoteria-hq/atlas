@@ -39,7 +39,7 @@ async def test_connect_seals_pairing_state_and_disconnect_deletes_it() -> None:
     raw_disk = sealed_path.read_text()
     assert secret_pairing_token not in raw_disk
     stored = json.loads(raw_disk)
-    assert "sealed" in stored or "ciphertext" in stored or isinstance(stored, dict)
+    assert set(stored) == {"sealed", "v"}
     decrypted = read_private(sealed_path)
     assert decrypted["pairing_token"] == secret_pairing_token
     assert decrypted["account_label"] == "Work Vault"
