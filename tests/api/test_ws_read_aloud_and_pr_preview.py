@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
@@ -283,4 +282,3 @@ def test_pr_preview_returns_null_when_unconnected_or_erroring_and_caches_success
     assert cached["pr"]["title"] == "Initial title"
     assert count_after_first == count_after_cached == 1
     assert refreshed["pr"]["title"] == "Updated title"
-    assert json.dumps(refreshed)

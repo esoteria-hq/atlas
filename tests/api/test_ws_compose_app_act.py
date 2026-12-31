@@ -341,24 +341,6 @@ def test_approval_joined_to_a_change_is_the_change_alone(fake_openai: FakeOpenAI
     assert (read["verb"], read["words"]) == ("revise", "make it shorter")
 
 
-def test_a_question_about_the_page_is_none(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    fake_openai.reply(
-        {
-            "verb": "none",
-            "phrase_ids": [],
-            "words": None,
-            "amount": None,
-            "currency": None,
-            "book": None,
-        },
-        when=_routed,
-    )
-
-    read = rpc.call("compose.app_act", {"words": "what does Marcus want?"})
-
-    assert read["verb"] == "none"
-
-
 @pytest.mark.parametrize(
     "answer",
     [

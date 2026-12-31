@@ -10,7 +10,7 @@ import pytest
 
 from atlas import config_embeddings
 from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
-from atlas.harness import conversation_notes, loop, task_note
+from atlas.harness import loop, task_note
 from atlas.harness.compression import Compressor
 from atlas.harness.control import RunControl
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport, StreamPart
@@ -220,7 +220,6 @@ async def test_task_note_attaches_relevant_skills_in_trusted_section(
         )
         assert "<relevant_skills>" in note.trusted
         assert "- stakeholder-map:" in note.trusted
-        assert conversation_notes is not None
     finally:
         conn.close()
 
