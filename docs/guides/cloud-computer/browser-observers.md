@@ -56,9 +56,11 @@ protected DOM capture and existing full/Markdown/search/find paths.
 `browser_diagnostics.py` owns a separate current-tab CDP observer, preserving SDK loading
 listeners and disabled HAR. It retains only bounded classified counters (200 events/50 groups):
 HTTP status/resource type, network failure type, console severity and whitelisted exception
-class. No URLs, headers/bodies, request IDs, console arguments/messages or stacks survive. It
-also keeps the tab's requests in flight (an ID and start time each, held only until the request
-ends) for settling, which reads only their counts and times.
+class. No URLs, headers/bodies, request IDs, console arguments/messages or stacks survive.
+Settling reads each tab's requests in flight (a session/request ID pair and start time each, held
+only until the request ends or its session detaches) directly from `ReadySession`'s main Chrome
+CDP connection via `TabTraffic` in `browser_settle.py`, so unavailable or disconnected
+diagnostics never weaken settling.
 Replayed Runtime history is discarded. Composite execution/control and source bindings fence
 callbacks; a monitor closes lost/stale sockets, and private control/Browser teardown drain
 observation. A disconnected or reset driver invalidates ownership before its CDP client is read;

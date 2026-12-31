@@ -148,6 +148,7 @@ class Browser:
         self._proxy = proxy
         self._give_up_after = give_up_after
         self._control_epoch = control_epoch
+        self._allowed = automation_allowed
         self._parking = ParkedPages(
             self._started,
             self._dispatched,
@@ -266,9 +267,9 @@ class Browser:
         await self.managers.before_start()
         cdp_url = await self._chrome.start()
         await self._attachments.discard_abandoned()
-        self._session = session_for(cdp_url, self.downloads)
-        session = self._session
+        session = self._session = session_for(cdp_url, self.downloads)
         session.dialogs.bind(self._control_epoch)
+        session.bind_traffic(self._control_epoch, self._allowed)
         await session.start()
         await self.transfers.bind(session)
         if self._sign_ins:
@@ -308,6 +309,8 @@ class Browser:
         """Sleep invalidates visual authority even when a monotonic clock did not advance."""
         self.pixels.clear()
         self.diagnostics.clear()
+        if self._session is not None:
+            self._session.clear_traffic()
         self.references.clear()
         self.regions.clear()
         self._parking.clear()
@@ -576,6 +579,7 @@ class Browser:
         """Take over: observers stop, and what the private fill typed is the user's from now on."""
         if self._session is not None:
             self._session.held_fills.disown()
+            self._session.clear_traffic()
         await self.diagnostics.close()
         if self._session is not None:
             await self._session.dialogs.suspend()
@@ -706,7 +710,7 @@ class Browser:
                 self._off_parked_tabs,
                 self._answering_tab,
                 self._read,
-                Signals(self.diagnostics.traffic, lambda: self.transfers.arriving(known)),
+                Signals(self._started().traffic, lambda: self.transfers.arriving(known)),
                 opens_a_page=opens_a_page,
             )
         except BrowserRefusal as refused:

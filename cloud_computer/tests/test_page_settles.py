@@ -3,8 +3,12 @@
 import time
 from typing import Any
 
+import pytest
+from cdp_use import CDPClient
 from fastapi.testclient import TestClient
 
+from cloud_computer import browser_diagnostics
+from cloud_computer.browser_settle import TabTraffic
 from tests.conftest import ASKER
 from tests.test_working_a_page import open_page, ref_of
 
@@ -21,6 +25,29 @@ def test_a_save_that_answers_later_is_read_after_it_lands(service: TestClient, p
     page = open_page(service, f"{pages}/settling.html")
     clicked = click(service, page, "button", "Save slowly")
     assert "Saved to the CRM" in clicked["snapshot"]
+    assert clicked["change"] == "changed"
+
+
+def test_a_save_still_settles_when_diagnostics_is_unreachable(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Unreachable(CDPClient):
+        async def start(self) -> None:
+            raise ConnectionError("Controlled diagnostic connection loss")
+
+    monkeypatch.setattr(browser_diagnostics, "CDPClient", Unreachable)
+    page = open_page(service, f"{pages}/settling.html")
+    clicked = click(service, page, "button", "Save slowly")
+    assert "Saved to the CRM" in clicked["snapshot"]
+    assert clicked["change"] == "changed"
+
+
+def test_a_save_still_settles_after_an_oversized_console_error_disconnects_diagnostics(
+    service: TestClient, pages: str
+) -> None:
+    page = open_page(service, f"{pages}/settling.html")
+    clicked = click(service, page, "button", "Save after oversized log")
+    assert "Saved after oversized log" in clicked["snapshot"]
     assert clicked["change"] == "changed"
 
 
@@ -91,3 +118,157 @@ def test_a_page_whose_load_never_finishes_opens_once_parsed(
     read = service.post("/browser/snapshot", json=ASKER)
     assert read.status_code == 200, read.text
     assert "Standard: $14 per seat each month" in read.json()["snapshot"]
+
+
+def test_tab_traffic_tracks_sessions_per_target_and_ignores_non_settling_resources() -> None:
+    traffic = TabTraffic()
+    fallback = {"s0": "t1"}.get
+
+    assert traffic.traffic(None) is None
+    idle = traffic.traffic("t1")
+    assert idle is not None and idle.fresh == 0 and not idle.opening
+
+    for session_id, target_id in (("s1", "t1"), ("s2", "t1"), ("s3", "t2")):
+        traffic.observe(
+            "Target.attachedToTarget",
+            {"sessionId": session_id, "targetInfo": {"targetId": target_id, "type": "page"}},
+            None,
+            fallback,
+        )
+
+    for ignored in ("Image", "Font", "WebSocket", "EventSource", "Media", "Ping", "Prefetch"):
+        traffic.observe(
+            "Network.requestWillBeSent",
+            {"requestId": f"ign-{ignored}", "type": ignored, "frameId": "t1"},
+            "s1",
+            fallback,
+        )
+    after_ignored = traffic.traffic("t1")
+    assert after_ignored is not None and after_ignored.fresh == 0 and not after_ignored.opening
+
+    for session_id in ("s1", "s2"):
+        traffic.observe(
+            "Network.requestWillBeSent",
+            {"requestId": "req-1", "type": "Fetch", "frameId": "t1"},
+            session_id,
+            fallback,
+        )
+    t1, t2 = traffic.traffic("t1"), traffic.traffic("t2")
+    assert t1 is not None and t1.fresh == 2 and not t1.opening
+    assert t2 is not None and t2.fresh == 0 and not t2.opening
+
+    traffic.observe("Network.loadingFinished", {"requestId": "req-1"}, "s1", fallback)
+    t1 = traffic.traffic("t1")
+    assert t1 is not None and t1.fresh == 1
+
+    traffic.observe("Network.loadingFailed", {"requestId": "req-1"}, "s2", fallback)
+    t1 = traffic.traffic("t1")
+    assert t1 is not None and t1.fresh == 0
+
+
+def test_tab_traffic_clears_open_requests_on_session_detach_and_clear() -> None:
+    traffic = TabTraffic()
+    fallback = {"s0": "t1"}.get
+
+    for session_id, target_id in (("s1", "t1"), ("s2", "t1"), ("s3", "t2")):
+        traffic.observe(
+            "Target.attachedToTarget",
+            {"sessionId": session_id, "targetInfo": {"targetId": target_id, "type": "page"}},
+            None,
+            fallback,
+        )
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "subdoc", "type": "Document", "frameId": "subframe-1"},
+        "s0",
+        fallback,
+    )
+    t1 = traffic.traffic("t1")
+    assert t1 is not None and t1.fresh == 1 and not t1.opening
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "topdoc", "type": "Document", "frameId": "t1"},
+        "s1",
+        fallback,
+    )
+    t1 = traffic.traffic("t1")
+    assert t1 is not None and t1.fresh == 2 and t1.opening
+
+    traffic.observe("Target.detachedFromTarget", {"sessionId": "s1"}, None, fallback)
+    t1 = traffic.traffic("t1")
+    assert t1 is not None and t1.fresh == 1 and not t1.opening
+
+    traffic.observe("Target.detachedFromTarget", {"sessionId": "s0"}, None, fallback)
+    t1 = traffic.traffic("t1")
+    assert t1 is not None and t1.fresh == 0 and not t1.opening
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "t2-req", "type": "XHR", "frameId": "t2"},
+        "s3",
+        fallback,
+    )
+    traffic.observe("Target.detachedFromTarget", {"sessionId": "s3"}, None, fallback)
+    t2 = traffic.traffic("t2")
+    assert t2 is not None and t2.fresh == 0 and not t2.opening
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "cleared", "type": "Fetch", "frameId": "t1"},
+        "s2",
+        fallback,
+    )
+    traffic.clear()
+    cleared = traffic.traffic("t1")
+    assert cleared is not None and cleared.fresh == 0 and not cleared.opening
+
+
+def test_tab_traffic_fences_epoch_and_allowed_and_handles_empty_detach_target() -> None:
+    traffic = TabTraffic()
+    epoch = 1
+    allowed = True
+    traffic.bind(lambda: epoch, lambda: allowed)
+    fallback = {"s0": "t1"}.get
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "r1", "type": "Document", "frameId": "t1"},
+        "s0",
+        fallback,
+    )
+    active = traffic.traffic("t1")
+    assert active is not None and active.fresh == 1 and active.opening
+
+    traffic.observe(
+        "Target.detachedFromTarget", {"sessionId": "s0", "targetId": ""}, None, fallback
+    )
+    after_empty_target_detach = traffic.traffic("t1")
+    assert (
+        after_empty_target_detach is not None
+        and after_empty_target_detach.fresh == 0
+        and not after_empty_target_detach.opening
+    )
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "r2", "type": "Fetch", "frameId": "t1"},
+        "s0",
+        fallback,
+    )
+    allowed = False
+    assert traffic.traffic("t1") is None
+    allowed = True
+    after_reallow = traffic.traffic("t1")
+    assert after_reallow is not None and after_reallow.fresh == 0
+
+    traffic.observe(
+        "Network.requestWillBeSent",
+        {"requestId": "r3", "type": "Fetch", "frameId": "t1"},
+        "s0",
+        fallback,
+    )
+    epoch = 2
+    after_epoch = traffic.traffic("t1")
+    assert after_epoch is not None and after_epoch.fresh == 0

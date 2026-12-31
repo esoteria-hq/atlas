@@ -1,5 +1,6 @@
 <!doctype html><title>Settling</title>
 <button onclick="fetch('/answer-after?ms=300').then(() => { document.querySelector('#saved').textContent = 'Saved to the CRM'; })">Save slowly</button>
+<button onclick="console.error('x'.repeat(180000)); fetch('/answer-after?ms=300').then(() => { document.querySelector('#saved').textContent = 'Saved after oversized log'; })">Save after oversized log</button>
 <button onclick="requestAnimationFrame(() => { document.querySelector('#saved').textContent = 'Shown next frame'; })">Show next frame</button>
 <button>Does nothing</button>
 <button onclick="frames[0].document.querySelector('p').textContent = 'Frame updated'">Update the frame</button>

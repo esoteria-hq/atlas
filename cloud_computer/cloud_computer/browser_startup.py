@@ -30,6 +30,7 @@ from cloud_computer.async_cleanup import finish_cleanup as finish_cleanup
 from cloud_computer.browser_dialogs import Dialogs
 from cloud_computer.browser_errors import PageStuck, refuse_failed_action
 from cloud_computer.browser_events import RequestEventBus
+from cloud_computer.browser_settle import TabTraffic, Traffic
 from cloud_computer.held_fills import HeldFills
 
 _ATTACH_SECONDS = 30.0
@@ -70,6 +71,8 @@ class ReadySession(BrowserSession):
     _previous_page: str | None = PrivateAttr(default=None)
     _window_closed: Callable[[], None] | None = PrivateAttr(default=None)
     _page_sessions: dict[TargetID, str] = PrivateAttr(default_factory=dict[TargetID, str])
+    _traffic: TabTraffic = PrivateAttr(default_factory=TabTraffic)
+    _traffic_client: Any = PrivateAttr(default=None)
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """On the user's own computer, while they hold the shown Chrome: tell `told` once its last
@@ -137,6 +140,7 @@ class ReadySession(BrowserSession):
                 raise error.__cause__ from None
             raise
         _fail_detached_sessions(self._cdp_client_root)
+        self._attach_traffic(self._cdp_client_root)
 
     async def reconnect(self) -> None:
         """Clear failed replacement state and finish cleanup despite repeated cancellation; a
@@ -147,6 +151,7 @@ class ReadySession(BrowserSession):
             await self._clear_connection()
             raise
         _fail_detached_sessions(self._cdp_client_root)
+        self._attach_traffic(self._cdp_client_root)
 
     async def reconnect_existing(self) -> None:
         """Reattach only the last verified page; never create or choose a substitute tab."""
@@ -168,6 +173,7 @@ class ReadySession(BrowserSession):
                 self._cdp_client_root = client
                 await client.start()
                 _fail_detached_sessions(client)
+                self._attach_traffic(client)
                 targets = (await client.send.Target.getTargets())["targetInfos"]
                 if not any(
                     item["targetId"] == target and item["type"] == "page" for item in targets
@@ -206,11 +212,52 @@ class ReadySession(BrowserSession):
     def keep_page_session(self, target_id: TargetID, session_id: str) -> None:
         self._page_sessions[target_id] = session_id
 
+    def _target_for_session(self, session_id: str) -> str | None:
+        manager = self.session_manager
+        return manager.get_target_id_from_session_id(session_id) if manager is not None else None
+
+    def bind_traffic(self, epoch: Callable[[], int], allowed: Callable[[], bool]) -> None:
+        self._traffic.bind(epoch, allowed)
+
+    def _attach_traffic(self, client: Any) -> None:
+        if client is None or self._traffic_client is client:
+            return
+        self._traffic.clear()
+        registry = client._event_registry
+        orig_handle_event = registry.handle_event
+
+        async def handle_event(method: str, params: Any, session_id: str | None = None) -> bool:
+            if self._traffic_client is client and isinstance(params, dict):
+                self._traffic.observe(
+                    method, cast(dict[str, Any], params), session_id, self._target_for_session
+                )
+            return bool(await orig_handle_event(method, params, session_id))
+
+        object.__setattr__(registry, "handle_event", handle_event)
+        self._traffic_client = client
+
+    def traffic(self) -> Traffic | None:
+        if not self.is_cdp_connected or self._traffic_client is not self._cdp_client_root:
+            return None
+        return self._traffic.traffic(self.agent_focus_target_id)
+
+    def clear_traffic(self) -> None:
+        self._traffic.clear()
+
+    async def reset(self) -> None:
+        try:
+            await super().reset()
+        finally:
+            self._traffic_client = None
+            self.clear_traffic()
+
     async def _clear_connection(self) -> None:
         client, manager = self._cdp_client_root, self.session_manager
         self._cdp_client_root = None
         self.session_manager = None
         self.agent_focus_target_id = None
+        self._traffic_client = None
+        self.clear_traffic()
 
         async def cleanup() -> None:
             try:
