@@ -43,7 +43,7 @@ def test_direct_chat_streams_deltas_tools_and_persists_thinking_traces(
     assert "tool.complete" in types
     assert "reasoning.thought" in types
     assert "message.sent" not in types
-    assert fake_openai.requests[0]["reasoning"] == {"effort": "high", "summary": "auto"}
+    assert fake_openai.requests[0]["reasoning"] == {"effort": "medium", "summary": "auto"}
 
     thought_texts = [e["payload"]["text"] for e in events if e["type"] == "reasoning.thought"]
     assert thought_texts == ["Checking the weather", "Summarizing forecast"]

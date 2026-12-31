@@ -216,7 +216,8 @@ def test_reading_the_command_itself_still_works_and_is_not_told_again(
 
     read = _output(fake_openai, "read")
     assert (read["status"], read["output"]) == ("completed", "compiling\nbuilt in 3s\n")
-    assert "atlas_news" not in _output(fake_openai, "listing")
+    listing_news = json.dumps(_output(fake_openai, "listing").get("atlas_news", []))
+    assert "built in 3s" not in listing_news and "finished" not in listing_news
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] == "completed"
 

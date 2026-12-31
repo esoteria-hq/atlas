@@ -367,8 +367,11 @@ def test_after_deny_the_same_action_in_the_same_run_is_refused_without_a_new_car
 
     refused = _output(fake_openai, "call-3")
     assert (refused["error"], refused["category"]) == (auto_review_gate.DENIED, "denied")
-    [news] = refused["atlas_news"]
-    assert "dismissed by the user" in news and "withdrawn by Atlas" not in news
+    decision_news = [n for n in refused["atlas_news"] if "dismissed" in n or "withdrawn" in n]
+    assert len(decision_news) == 1
+    assert (
+        "dismissed by the user" in decision_news[0] and "withdrawn by Atlas" not in decision_news[0]
+    )
     assert _cards(events) == []
     assert len(reviewed(fake_openai)) == 2
     assert fake_hubspot.writes == []

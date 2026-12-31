@@ -27,7 +27,7 @@ def test_the_heading_of_each_thought_reaches_the_app_and_one_naming_a_tool_does_
 
     thoughts = [event["payload"] for event in events if event["type"] == "reasoning.thought"]
     assert [thought["text"] for thought in thoughts] == ["Checking when Acme renews"]
-    assert fake_openai.requests[0]["reasoning"] == {"effort": "high", "summary": "auto"}
+    assert fake_openai.requests[0]["reasoning"] == {"effort": "medium", "summary": "auto"}
     assert events[-1]["payload"]["text"] == "Acme renews in March."
 
 
@@ -69,4 +69,8 @@ def test_when_openai_refuses_summaries_the_run_goes_on_without_them(
     assert first[-1]["payload"]["text"] == "Acme renews in March."
     assert later[-1]["payload"]["text"] == "Globex is stalled."
     asked = [request["reasoning"] for request in fake_openai.requests]
-    assert asked == [{"effort": "high", "summary": "auto"}, {"effort": "high"}, {"effort": "high"}]
+    assert asked == [
+        {"effort": "medium", "summary": "auto"},
+        {"effort": "medium"},
+        {"effort": "medium"},
+    ]

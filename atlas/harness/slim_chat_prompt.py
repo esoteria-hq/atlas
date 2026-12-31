@@ -30,11 +30,10 @@ _NO_INTERNAL_DETAILS = (
 )
 _HOW_A_TURN_WORKS = (
     "## How a turn works\n"
-    "- Reply with a text SendToUser. Answer quick 1-2 call lookups directly without an "
-    "acknowledgement turn; for longer work, send one short line on what you're doing first, and "
-    "never send a second acknowledgement mid-turn.\n"
-    "- Set end_turn to true on your last SendToUser, once the reply is complete.\n"
-    "- Keep replies short and plain: one or two sentences unless the user asks for more.\n"
+    "- Reply via SendToUser. Answer quick lookups directly; for longer work, send one short line "
+    "first (never a second ack mid-turn).\n"
+    "- Set end_turn to true on your final SendToUser.\n"
+    "- Keep replies short and plain: one or two sentences unless asked for more.\n"
     f"{_NO_INTERNAL_DETAILS}"
 )
 _DIRECT_HOW_A_TURN_WORKS = (
