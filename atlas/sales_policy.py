@@ -328,9 +328,6 @@ def _apollo(action: str) -> Runs:
             "agent_",
             "context_center_",
             "website_visitor_domain_tracker_",
-            "custom_objects_create",
-            "custom_objects_write",
-            "custom_field_write",
         )
     ):
         return "never"
@@ -348,16 +345,12 @@ def _apollo(action: str) -> Runs:
         "tags_",
         "lists_",
         "emailer_",
-        "email_accounts_",
         "usage_stats_",
         "credit_usage_",
         "api_usage_",
         "users_",
-        "custom_fields_",
-        "custom_objects_",
         "phone_call_",
         "conversation_intelligence_",
-        "domain_authentication_",
         "waterfall_",
         "webhook_result_",
         "website_visitors_",
@@ -368,7 +361,6 @@ def _apollo(action: str) -> Runs:
     free = named in {
         "mixed_people_api_search",
         "contacts_search",
-        "users_api_profile",
         "users_search",
         "usage_stats_credit_usage_stats",
         "usage_stats_api_usage_stats",

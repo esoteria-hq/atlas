@@ -285,12 +285,14 @@ def _int_to_words(number: int) -> str:
         hundreds, rem = divmod(number, 100)
         head = f"{_ONES[hundreds]} hundred"
         return head if rem == 0 else f"{head} {_int_to_words(rem)}"
-    for scale, label in ((1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")):
+    for scale, label in ((1_000_000_000, "billion"), (1_000_000, "million")):
         if number >= scale:
             major, rem = divmod(number, scale)
             head = f"{_int_to_words(major)} {label}"
             return head if rem == 0 else f"{head} {_int_to_words(rem)}"
-    return " ".join(_ONES[int(digit)] for digit in str(number))
+    major, rem = divmod(number, 1_000)
+    head = f"{_int_to_words(major)} thousand"
+    return head if rem == 0 else f"{head} {_int_to_words(rem)}"
 
 
 def _ordinal_words(number: int) -> str:

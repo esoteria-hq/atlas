@@ -203,7 +203,7 @@ def _said(
             return _exported(profiles[0].database, args.run, parser)
         case "size":
             return "".join(
-                _named(
+                trace_profiles.named(
                     profile,
                     trace_view.size_line(
                         traces.size(profile.database), trace_outbox.health(profile.database)
@@ -264,7 +264,12 @@ def _listed(
     args: argparse.Namespace, profiles: list[trace_profiles.Profile], since: float | None
 ) -> str:
     listed = [
-        (run.started_at, _named(profile, trace_view.run_line(run, marks(profile, run))))
+        (
+            run.started_at,
+            trace_profiles.named(
+                profile, trace_view.run_line(run, run_marks.marks_of(profile.database, run.id))
+            ),
+        )
         for profile in profiles
         for run in runs.recent(
             profile.database,
@@ -335,14 +340,6 @@ def _outbox(database: sqlite3.Connection, do: str, item: int | None, *, now: flo
                 if item is None or refused.id == item
             ]
             return "".join(listed) or "Langfuse has refused nothing.\n"
-
-
-def marks(profile: trace_profiles.Profile, run: runs.Run) -> dict[str, float]:
-    return run_marks.marks_of(profile.database, run.id)
-
-
-def _named(profile: trace_profiles.Profile, line: str) -> str:
-    return trace_profiles.named(profile, line)
 
 
 def _shown(database: sqlite3.Connection, which: str, parser: argparse.ArgumentParser) -> str:

@@ -4,7 +4,7 @@ runtime is unavailable, sealed Deepgram key storage, and dynamic dispatch withou
 import pytest
 from pydantic import SecretStr
 
-from atlas import local_models, paths, speech_models
+from atlas import paths, speech_models
 from atlas.store import model_keys
 from atlas.store.db import connect
 from atlas.voice import speech_keys
@@ -15,10 +15,10 @@ def _no_local_runtime(*_args: object) -> bool:
 
 
 def test_runtime_supported_returns_false_on_windows() -> None:
-    assert local_models.runtime_supported("darwin", "arm64") is True
-    assert local_models.runtime_supported("linux", "x86_64") is True
-    assert local_models.runtime_supported("windows", "amd64") is False
-    assert local_models.runtime_supported("windows", "arm64") is False
+    assert speech_models.runtime_supported("darwin", "arm64") is True
+    assert speech_models.runtime_supported("linux", "x86_64") is True
+    assert speech_models.runtime_supported("windows", "amd64") is False
+    assert speech_models.runtime_supported("windows", "arm64") is False
 
 
 def test_windows_falls_back_to_deepgram_then_openai_automatically(

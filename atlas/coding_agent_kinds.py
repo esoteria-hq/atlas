@@ -399,11 +399,6 @@ def requires_relay(agent: str) -> bool:
     return agent == ATLAS
 
 
-def is_relayed(agent: str) -> bool:
-    """Whether `agent` requires Atlas's model relay."""
-    return requires_relay(agent)
-
-
 def has_provider_api_key(secret_names: Iterable[str]) -> bool:
     """Whether any secret name looks like a model provider API key (`*_API_KEY`)."""
     return any(name.endswith("_API_KEY") for name in secret_names)
