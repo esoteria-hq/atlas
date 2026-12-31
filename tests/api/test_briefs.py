@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from atlas import config
+from tests.api.loop_passes import brief_passes, engine_acted
 from tests.api.rpc import Rpc
 from tests.api.test_ws_notifications import stalls
 from tests.api.tool_runs import run_tool
@@ -108,19 +109,23 @@ def test_morning_runs_once_at_rep_local_time_and_obeys_its_switch(
 
 
 def test_saved_late_morning_time_controls_delivery_in_the_reps_timezone(
-    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from datetime import UTC, datetime
 
+    passes = brief_passes(monkeypatch, "morning")
     config.save_rep_timezone("Asia/Kolkata")
     clock.now = datetime(2026, 10, 10, 18, 28, tzinfo=UTC)
     assert rpc.call("brief.configure", {"morning_time": "23:59"})["morning_time"] == "23:59"
+    passes.wait()
     assert rpc.call("document.list")["documents"] == []
     fake_openai.reply("Morning at the user's chosen 23:59 local time.")
     clock.now = datetime(2026, 10, 10, 18, 29, tzinfo=UTC)
     docs = wait_documents(rpc, 1)
     assert docs[0]["for_date"] == "2026-10-10"
     clock.now = datetime(2026, 10, 10, 18, 30, tzinfo=UTC)
+    passes.wait()
+    engine_acted(fake_openai)
     assert len(rpc.call("document.list")["documents"]) == 1
 
 
@@ -269,9 +274,11 @@ def test_routines_switch_stops_waiting_automatic_briefs_but_allows_explicit_requ
     end = time.monotonic() + HANG_GUARD
     runs: list[dict[str, Any]] = []
     while time.monotonic() < end:
-        runs = next(
-            r["runs"] for r in rpc.call("routine.list")["routines"] if r["id"] == "brief:morning"
+        found = next(
+            (r for r in rpc.call("routine.list")["routines"] if r["id"] == "brief:morning"),
+            None,
         )
+        runs = found["runs"] if found else []
         if runs and runs[0]["status"] == "waiting":
             break
         time.sleep(0.05)

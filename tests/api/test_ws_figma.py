@@ -319,13 +319,17 @@ def test_design_size_is_bounded_and_unknown_asset_destinations_are_refused(
 
 
 def test_compose_can_read_a_selected_figma_frame(
-    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
+    rpc: Rpc, browser: TestClient, figma: Figma, fake_openai: FakeOpenAI
 ) -> None:
-    from tests.fakes.fake_openai import ToolCall
+    from tests.fakes.fake_openai import ToolCall, conversation
 
     account = connect(rpc, browser)
     fake_openai.reply(
-        ToolCall("ReadFigmaFile", {"connection": account, "file": "AbC123", "node": "1:2"})
+        ToolCall(
+            "ReadFigmaFile",
+            {"connection": account, "file": "AbC123", "node": "1:2"},
+            call_id="figma-read-1",
+        )
     )
     fake_openai.reply("Checkout uses Buy for its button.")
     rpc.call(
@@ -336,6 +340,16 @@ def test_compose_can_read_a_selected_figma_frame(
         },
     )
     assert rpc.events_until_complete()[-1]["payload"]["text"] == "Checkout uses Buy for its button."
+    [node_read] = [r for r in figma.requests if r.url.path == "/v1/files/AbC123/nodes"]
+    assert node_read.url.params["ids"] == "1:2"
+    [tool_output] = [
+        json.loads(item["output"])
+        for body in fake_openai.requests
+        for item in conversation(body)
+        if item.get("type") == "function_call_output" and item.get("call_id") == "figma-read-1"
+    ]
+    assert "error" not in tool_output
+    assert tool_output["nodes"]["1:2"]["document"]["name"] == "Checkout"
 
 
 def test_a_compose_press_that_comments_on_figma_ends_saying_it_acted(

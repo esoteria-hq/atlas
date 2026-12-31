@@ -367,7 +367,17 @@ def test_untold_teams_polls_incrementally_and_passes_graph_fresh_read(
             tenant_id="tenant-1",
         ),
     )
-    assert config.proactivity_settings().enabled is True
-    assert any(
-        bound.product == "teams" for _route, bound in graph_event_bindings.for_connection(ms.id)
-    )
+    later_msg = {
+        "id": "m-after-binding",
+        "from": {"user": {"id": "user-priya", "displayName": "Priya"}},
+        "body": {"content": "Should arrive via webhook instead of polling."},
+    }
+    fake.answer("GET", "/chats/chat-1/messages", {"value": [later_msg, own_msg, new_msg, old_msg]})
+    calls_before = len(fake.calls("/chats/chat-1/messages"))
+    clock.now = NOW + timedelta(minutes=12)
+    asyncio.run(graph_observers.collect(reach))
+    assert len(fake.calls("/chats/chat-1/messages")) == calls_before
+    after_binding = {
+        obs.resource for obs in observations.pending(database, [ms.id], now=clock().timestamp())
+    }
+    assert "chats/chat-1/messages/m-after-binding" not in after_binding

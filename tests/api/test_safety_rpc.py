@@ -24,8 +24,8 @@ def test_safety_read_stop_and_resume_over_rpc(rpc: Rpc) -> None:
     assert stopped["engaged_by"] == "desktop"
     assert stopped["engaged_at"] is not None
     assert stopped["released_at"] is None
-    assert stopped["stopped_tasks"] >= 0
-    assert stopped["stopped_live_runs"] >= 0
+    assert stopped["stopped_tasks"] == 0
+    assert stopped["stopped_live_runs"] == 0
 
     after_stop = rpc.call("safety.read")
     assert after_stop["active"] is True
