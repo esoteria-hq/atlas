@@ -127,7 +127,6 @@ def test_forget_everything_says_so_when_a_file_holding_forgotten_text_cant_be_de
 
 
 def test_forgetting_a_page_alone_takes_its_name_handles_and_notes_from_everywhere() -> None:
-    tom = TOM.replace("([note](../raw/2026/10/gm-7.md))", "([note](../raw/2026/10/gm-7.md))")
     acme = (
         "---\nkind: company\nname: Acme\ndomains: [acme.com]\n"
         "deals:\n  - {name: Pilot, stage: meeting, people: [people/tom-reed]}\n"
@@ -136,7 +135,7 @@ def test_forgetting_a_page_alone_takes_its_name_handles_and_notes_from_everywher
     )
     write(
         [
-            Change("people/tom-reed.md", tom),
+            Change("people/tom-reed.md", TOM),
             Change("raw/2026/10/gm-7.md", NOTE),
             Change("companies/acme.md", acme),
         ],

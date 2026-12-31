@@ -13,8 +13,6 @@ from atlas.store import chat_areas, tasks
 from atlas.store.db import connect
 from atlas.store.sessions import Message, add_message, create_session
 
-CHANGE = "202612061500_chosen_work_areas.sql"
-
 
 def _chat(database: sqlite3.Connection, session_id: str, *, parent: str | None = None) -> str:
     """A chat's session with one turn's task, or a Subagent's under the task `parent`; the

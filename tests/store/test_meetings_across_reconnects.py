@@ -2,11 +2,9 @@
 Atlas keeps, its row as the release before wrote it."""
 
 import sqlite3
-from pathlib import Path
 
 from atlas.store import meetings
 
-MIGRATIONS = Path(meetings.__file__).parent / "migrations"
 ACCOUNT = "google:user@example.com"
 
 
