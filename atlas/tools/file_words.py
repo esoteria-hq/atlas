@@ -244,7 +244,8 @@ def _said(summary: _ReadSummary) -> str:
     if summary.ocr_count:
         said.append(f"{counted(summary.ocr_count, 'scanned page')} read locally with OCR.")
     if read := summary.looked.count(True):
-        said.append(f"{counted(read, 'scanned page')} read by looking at {_them(read)}.")
+        them = "it" if read == 1 else "them"
+        said.append(f"{counted(read, 'scanned page')} read by looking at {them}.")
     if failed := summary.looked.count(False):
         said.append(f"Atlas couldn't read {counted(failed, 'scanned page')}.")
     if unread := len(summary.remaining_scanned) - len(summary.looked) - len(summary.left):
@@ -260,7 +261,3 @@ def _said(summary: _ReadSummary) -> str:
             f" from page {summary.left[0]}."
         )
     return "".join(" " + each for each in said)
-
-
-def _them(n: int) -> str:
-    return "it" if n == 1 else "them"

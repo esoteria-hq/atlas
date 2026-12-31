@@ -142,7 +142,7 @@ def search(context: ToolContext, query: str) -> JsonObject:
 def suggest(context: ToolContext) -> JsonObject:
     """Up to `SUGGESTIONS` available, unconnected apps to offer when the user asks what Atlas can
     connect without naming a service: companions of connected apps first, then popular apps."""
-    connected, reconnectable, blocked = _connection_states(context)
+    connected, reconnectable, blocked = _connection_states_of(context.database)
     connected_set = set(connected)
     excluded = connected_set | blocked | {_SUITE_PEER[p] for p in connected_set if p in _SUITE_PEER}
     picks: list[tuple[str, str]] = []
@@ -213,10 +213,6 @@ def companions_for(
         seen.add(companion)
         offers.append((companion, connections.PROVIDER_NAMES[companion], tile_line(companion)))
     return offers
-
-
-def _connection_states(context: ToolContext) -> tuple[list[str], set[str], set[str]]:
-    return _connection_states_of(context.database)
 
 
 def _connection_states_of(database: sqlite3.Connection) -> tuple[list[str], set[str], set[str]]:

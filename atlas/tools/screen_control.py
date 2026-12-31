@@ -417,10 +417,6 @@ _SPECS: tuple[_Spec, ...] = (
 )
 
 
-def _schema(spec: _Spec) -> JsonObject:
-    return schema_from_model(spec.description, spec.model)
-
-
 def _on_the_users_computer(words: Words) -> Step:
     verb, rest = words
     return Step(words, about=lambda _: (verb, rest))
@@ -429,7 +425,7 @@ def _on_the_users_computer(words: Words) -> Step:
 for _spec in _SPECS:
     register(
         _spec.name,
-        _schema(_spec),
+        schema_from_model(_spec.description, _spec.model),
         _handler(_spec),
         needs=OnTheMac(SCREEN_CONTROL_CONNECTOR),
         namespace="computer",

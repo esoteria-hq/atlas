@@ -36,10 +36,6 @@ _NO_AUDIO_MODEL = (
 )
 
 
-def _clock(seconds: float) -> str:
-    return audio_parts.clock(seconds)
-
-
 def _guess_audio_type(name: str, media_type: str) -> str:
     if media_type and media_type.startswith("audio/"):
         return media_type
@@ -157,7 +153,7 @@ async def _add_transcript(
         return None, f"Atlas can't listen to audio here, so it can't read {name}."
     except (deepgram.ListenFailed, ValueError) as failed:
         return None, str(failed)
-    length = _clock(seconds)
+    length = audio_parts.clock(seconds)
     shown = kept(context, f"{name} audio transcript", formatted, _TEXT_CHARS)
     result["length"] = length
     result["speakers"] = speakers
