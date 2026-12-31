@@ -3,8 +3,11 @@
 import time
 from typing import Any
 
+import pytest
+from cdp_use import CDPClient
 from fastapi.testclient import TestClient
 
+from cloud_computer import browser_diagnostics
 from tests.conftest import ASKER
 from tests.test_working_a_page import open_page, ref_of
 
@@ -21,6 +24,29 @@ def test_a_save_that_answers_later_is_read_after_it_lands(service: TestClient, p
     page = open_page(service, f"{pages}/settling.html")
     clicked = click(service, page, "button", "Save slowly")
     assert "Saved to the CRM" in clicked["snapshot"]
+    assert clicked["change"] == "changed"
+
+
+def test_a_save_still_settles_when_diagnostics_is_unreachable(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Unreachable(CDPClient):
+        async def start(self) -> None:
+            raise ConnectionError("Controlled diagnostic connection loss")
+
+    monkeypatch.setattr(browser_diagnostics, "CDPClient", Unreachable)
+    page = open_page(service, f"{pages}/settling.html")
+    clicked = click(service, page, "button", "Save slowly")
+    assert "Saved to the CRM" in clicked["snapshot"]
+    assert clicked["change"] == "changed"
+
+
+def test_a_save_still_settles_after_an_oversized_console_error_disconnects_diagnostics(
+    service: TestClient, pages: str
+) -> None:
+    page = open_page(service, f"{pages}/settling.html")
+    clicked = click(service, page, "button", "Save after oversized log")
+    assert "Saved after oversized log" in clicked["snapshot"]
     assert clicked["change"] == "changed"
 
 
