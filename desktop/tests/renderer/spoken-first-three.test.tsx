@@ -198,11 +198,10 @@ describe("every way out of the question", () => {
   });
 
   it("“next”: the question goes with the light", async () => {
-    const { engine, say, card } = await asked();
+    const { engine, say } = await asked();
     expect((await say("next")).kind).toBe("acted");
     await waitFor(() => expect($asking.get()).toBeNull());
     expect(document.querySelector("[data-card-question]")).toBeNull();
-    void card;
     expect(decides(engine)).toEqual([]);
   });
 
