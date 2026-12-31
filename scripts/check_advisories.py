@@ -220,10 +220,6 @@ def _post(url: str, body: object) -> dict[str, list[dict[str, list[dict[str, str
     )
 
 
-def _get(url: str) -> Record:
-    return _ask(url)
-
-
 def advisory_ids(packages: list[Package]) -> dict[Package, list[str]]:
     """Each package's advisory ids, from OSV's batch query, 1000 queries a request."""
     found: dict[Package, list[str]] = {}
@@ -345,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         lines = report(
-            findings(packages, advisory_ids(packages), lambda id_: _get(f"{OSV}/vulns/{id_}"))
+            findings(packages, advisory_ids(packages), lambda id_: _ask(f"{OSV}/vulns/{id_}"))
         )
     except Unreachable as error:
         print(f"check_advisories: {error}", file=sys.stderr)

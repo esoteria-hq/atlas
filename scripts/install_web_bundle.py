@@ -6,6 +6,8 @@ and Windows can serve `/app` and Canvases directly without Docker, and by releas
 sign the `atlas-web-<version>.tar.gz` bundle.
 """
 
+from __future__ import annotations
+
 import argparse
 import base64
 import hashlib
@@ -21,7 +23,11 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 DEFAULT_FEED = "https://downloads.esoteria.ai/atlas/stable/web"
 FORMAT_VERSION = 1
@@ -51,11 +57,11 @@ def bundle_present(code_root: Path) -> bool:
     )
 
 
-def _load_public_keys(keys_pem: str) -> list[object]:
+def _load_public_keys(keys_pem: str) -> list[Ed25519PublicKey]:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-    keys: list[object] = []
+    keys: list[Ed25519PublicKey] = []
     for block in re.findall(
         r"-----BEGIN PUBLIC KEY-----.+?-----END PUBLIC KEY-----", keys_pem, re.DOTALL
     ):
@@ -67,15 +73,12 @@ def _load_public_keys(keys_pem: str) -> list[object]:
 
 def _verify_ed25519(payload: bytes, signature_b64: str, keys_pem: str) -> bool:
     from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
     try:
         signature = base64.b64decode(signature_b64.strip(), validate=True)
     except ValueError:
         return False
     for key in _load_public_keys(keys_pem):
-        if not isinstance(key, Ed25519PublicKey):
-            continue
         try:
             key.verify(signature, payload)
             return True

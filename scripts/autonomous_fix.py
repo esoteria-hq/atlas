@@ -378,25 +378,6 @@ def _deterministic_details(
     return True, "\n".join(parts)
 
 
-def run_deterministic(
-    repo: Path = REPO,
-    *,
-    limit: int | None = None,
-    dry_run: bool = False,
-    count_runs: Callable[[str, str], int] | None = None,
-    min_clean_runs: int = 30,
-) -> int:
-    """Auto-ratchet zero-finding lint rules and prune 30-clean-run flaky test rows."""
-    _apply_deterministic(
-        repo,
-        limit=limit,
-        dry_run=dry_run,
-        count_runs=count_runs,
-        min_clean_runs=min_clean_runs,
-    )
-    return 0
-
-
 def agent_prompt(mode: str, *, slice_hint: str = "", explore_dir: Path | None = None) -> str:
     """Build a tightly scoped prompt for headless Claude execution."""
     if mode == "explore":

@@ -67,14 +67,10 @@ PYTHON_FILES = frozenset(
 )
 
 
-def _is_ignored(path: str) -> bool:
-    return path.startswith(IGNORED_PREFIXES)
-
-
 def _matches_language(language: str, path: str) -> bool:
     if language == "actions":
         return path.startswith((".github/workflows/", ".github/actions/"))
-    if _is_ignored(path):
+    if path.startswith(IGNORED_PREFIXES):
         return False
     if language == "csharp":
         return path.startswith("desktop/native/windows/") or path.endswith((".cs", ".csproj"))

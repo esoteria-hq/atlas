@@ -506,10 +506,6 @@ def model_file(folder: Path) -> Path:
     return model
 
 
-def spec_name(folder: Path) -> str:
-    return model_file(folder).stem
-
-
 def _checked(
     folder: Path,
     model: Path,
