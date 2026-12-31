@@ -49,7 +49,6 @@ class _Round:
     end: int
     words: str | None = None
     in_flight: bool = False
-    elapsed: float = 0.0
 
 
 class WholeTakeStream:
@@ -244,13 +243,10 @@ class WholeTakeStream:
             return
         current = _Round(start=start, end=self._looked_at, in_flight=True)
         self._round = current
-        started = time.monotonic()  # real clock: measures round duration for adaptive pacing
         try:
             words = await self._hear(start, self._looked_at)
         finally:
             current.in_flight = False
-            # real clock: measures round duration for adaptive pacing
-            current.elapsed = time.monotonic() - started
         current.words = words
         if spoken(words):
             self._first_words = words
@@ -263,13 +259,10 @@ class WholeTakeStream:
         end = len(self._audio)
         current = _Round(start=start, end=end, in_flight=True)
         self._round = current
-        started = time.monotonic()  # real clock: measures round duration for adaptive pacing
         try:
             words = await self._hear(start, end)
         finally:
             current.in_flight = False
-            # real clock: measures round duration for adaptive pacing
-            current.elapsed = time.monotonic() - started
         current.words = words
         if spoken(words):
             await self._emit_partial(self._text_with(words))
