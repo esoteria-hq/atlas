@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from enum import Enum
 
-JOBS = ("python-tests", "desktop", "real-app", "formal")
+JOBS = ("python-tests", "desktop", "real-app", "formal", "dst", "mutation")
 DOCS = ("docs/", ".scratch/", ".claude/")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", "GEMINI.md")
 # Looks like docs, but a check reads it.
@@ -40,6 +40,30 @@ ENGINE_SIDE = (
     "THIRD_PARTY_NOTICES.md",
 )
 FORMAL = ("formal/", "scripts/formal.py")
+DST = ("atlas/", "tests/simulation/", "scripts/run_dst.py")
+MUTATION_CRITICAL_PREFIXES = (
+    "atlas/tools/action_decision/",
+    "atlas/approvals/",
+    "atlas/store/lifecycle",
+    "atlas/store/money_lifecycles.py",
+    "atlas/store/campaign_lifecycles.py",
+    "atlas/store/chat_lifecycles.py",
+    "atlas/store/proactive_lifecycles.py",
+    "atlas/store/approvals.py",
+    "atlas/store/vault.py",
+    "atlas/store/action_permissions.py",
+    "atlas/store/allowances.py",
+    "atlas/vault_",
+    "atlas/key_file.py",
+    "atlas/bearer.py",
+    "atlas/local_secrets.py",
+    "atlas/authority.py",
+    "atlas/text_security.py",
+    "atlas/skills/security.py",
+    "atlas/credential_values.py",
+    "atlas/credential_privacy.py",
+)
+MUTATION_PATHS = (*MUTATION_CRITICAL_PREFIXES, "scripts/mutate_diff.py")
 # On the engine's side, but the desktop's tests read their JSON examples.
 EXAMPLES_READ_BY_DESKTOP = ("tests/", "cloud_computer/tests/")
 # On the engine's side, but the desktop reads them whole.
@@ -125,6 +149,8 @@ def jobs_for(changed: list[str]) -> dict[str, bool]:
         "desktop": any(not is_engine_side(path) for path in code),
         "real-app": bool(code),
         "formal": any(path.startswith(FORMAL) or _unknown(path) for path in code),
+        "dst": any(path.startswith(DST) or _unknown(path) for path in code),
+        "mutation": any(path.startswith(MUTATION_PATHS) or _unknown(path) for path in code),
     }
 
 

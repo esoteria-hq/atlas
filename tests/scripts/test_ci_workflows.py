@@ -456,6 +456,8 @@ ON_OWN = {
     "desktop": "ubuntu-24.04",
     "real-app": "ubuntu-24.04",
     "formal": "ubuntu-24.04",
+    "dst": "ubuntu-24.04",
+    "mutation": "ubuntu-24.04",
 }
 ON_MACHINE = "needs.changes.outputs.machine"
 
