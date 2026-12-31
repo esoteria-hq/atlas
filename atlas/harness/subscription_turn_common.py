@@ -60,6 +60,10 @@ class TurnText:
     def text(self) -> str:
         return self._text
 
+    @property
+    def needs_break(self) -> bool:
+        return self._separate
+
     def break_paragraph(self) -> None:
         if self._text.strip():
             self._separate = True
