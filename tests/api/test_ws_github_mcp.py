@@ -195,10 +195,6 @@ def test_atlas_never_writes_a_repositorys_files_and_sends_the_change_to_a_coding
     assert offered.isdisjoint({"create_or_update_file", "push_files", "delete_file"})
 
 
-def change(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    return read(fake_openai, rpc, action, arguments)
-
-
 def pending(rpc: Rpc) -> list[Json]:
     return [card for card in rpc.call("approval.list")["cards"] if card["status"] == "pending"]
 
@@ -211,7 +207,7 @@ def test_an_issue_the_user_asked_for_is_filed_without_a_click(
     )
     filed = {"method": "create", "owner": "acme", "repo": "private", "title": "Signup fails"}
 
-    result = change(fake_openai, rpc, "issue_write", filed)
+    result = read(fake_openai, rpc, "issue_write", filed)
 
     assert github.mcp.tool_calls == [("issue_write", filed)]
     assert result["status"] == "sent"
@@ -219,7 +215,7 @@ def test_an_issue_the_user_asked_for_is_filed_without_a_click(
 
 
 def test_a_label_is_never_deleted(fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub) -> None:
-    result = change(
+    result = read(
         fake_openai,
         rpc,
         "label_write",
@@ -236,7 +232,7 @@ def test_atlas_never_makes_a_branch_but_its_own(
 ) -> None:
     branch = {"owner": "acme", "repo": "private", "branch": name, "from_branch": "main"}
 
-    result = change(fake_openai, rpc, "create_branch", branch)
+    result = read(fake_openai, rpc, "create_branch", branch)
 
     assert result["error"] == (
         f"Not sent: Atlas makes only its own branches, named atlas/<something>, never {name}."
@@ -249,7 +245,7 @@ def test_a_branch_of_atlass_own_for_a_coding_job_is_made_without_a_click(
 ) -> None:
     branch = {"owner": "acme", "repo": "private", "branch": "atlas/fix-typo", "from_branch": "main"}
 
-    change(fake_openai, rpc, "create_branch", branch)
+    read(fake_openai, rpc, "create_branch", branch)
 
     assert github.mcp.tool_calls == [("create_branch", branch)]
     assert pending(rpc) == []
@@ -270,7 +266,7 @@ def test_a_pull_request_waits_on_its_card_and_approve_opens_exactly_it(
 ) -> None:
     github.mcp.answer("create_pull_request", {"number": 9})
 
-    change(fake_openai, rpc, "create_pull_request", OPEN_PR)
+    read(fake_openai, rpc, "create_pull_request", OPEN_PR)
 
     assert github.mcp.tool_calls == []
     [card] = pending(rpc)
@@ -294,7 +290,7 @@ def test_a_pull_request_waits_on_its_card_and_approve_opens_exactly_it(
 def test_what_other_people_see_waits_on_its_card_though_the_request_covers_it(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub, action: str, arguments: Json
 ) -> None:
-    change(fake_openai, rpc, action, {"owner": "acme", "repo": "private", **arguments})
+    read(fake_openai, rpc, action, {"owner": "acme", "repo": "private", **arguments})
 
     assert github.mcp.tool_calls == []
     [card] = pending(rpc)
@@ -304,7 +300,7 @@ def test_what_other_people_see_waits_on_its_card_though_the_request_covers_it(
 def test_a_pull_request_from_a_branch_that_isnt_atlass_own_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub
 ) -> None:
-    result = change(fake_openai, rpc, "create_pull_request", {**OPEN_PR, "head": "sasha/feature"})
+    result = read(fake_openai, rpc, "create_pull_request", {**OPEN_PR, "head": "sasha/feature"})
 
     assert result["error"].startswith("Not sent: Atlas opens pull requests only from its own")
     assert github.mcp.tool_calls == []
@@ -326,7 +322,7 @@ def test_closing_an_issue_waits_on_its_card_only_when_someone_else_opened_it(
     github.mcp.answer("issue_read", {"number": 4, "user": author})
     closing = {"method": "update", "owner": "acme", "repo": "private", "issue_number": 4}
 
-    change(fake_openai, rpc, "issue_write", {**closing, "state": "closed"})
+    read(fake_openai, rpc, "issue_write", {**closing, "state": "closed"})
 
     read_author = (
         "issue_read",
@@ -366,7 +362,7 @@ def test_a_change_github_couldnt_be_checked_for_says_nothing_was_sent(
     filed = {"method": "create", "owner": "acme", "repo": "private", "title": "Signup fails"}
     github.fail_next(1)
 
-    result = change(fake_openai, rpc, "issue_write", filed)
+    result = read(fake_openai, rpc, "issue_write", filed)
 
     assert result["error"].startswith("Nothing was sent:")
     assert "uncertain" not in result

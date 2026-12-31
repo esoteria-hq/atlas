@@ -1,7 +1,6 @@
 """The proactivity proof suite's runner."""
 
 import json
-import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field, replace
@@ -575,7 +574,3 @@ def every_item() -> list[open_items.Item]:
 
 def wait_quiet(world: World) -> None:
     until(lambda: at_rest(world.rpc.call("task.list")["tasks"]) and not deciding())
-
-
-def stamp() -> float:
-    return time.time()

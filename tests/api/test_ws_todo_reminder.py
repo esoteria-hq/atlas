@@ -27,11 +27,6 @@ def _todos(*items: tuple[str, str], revision: int = 0) -> ToolCall:
     )
 
 
-def _history(rpc: Rpc, session_id: str) -> list[Json]:
-    messages: list[Json] = rpc.call("session.history", {"session_id": session_id})["messages"]
-    return messages
-
-
 def test_open_items_get_one_reminder_and_the_answer_before_it_stays(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -47,7 +42,7 @@ def test_open_items_get_one_reminder_and_the_answer_before_it_stays(
     assert task_note(reminded).endswith(TODO_REMINDER)
     assert str(after["input"]).count(TODO_REMINDER[:60]) == 1
     assert events[-1]["payload"]["text"] == "Acme is done; I dropped Globex."
-    shown = _history(rpc, session_id)
+    shown: list[Json] = rpc.call("session.history", {"session_id": session_id})["messages"]
     assert [message["role"] for message in shown] == ["rep", "atlas"]
     assert [part["text"] for part in shown[1]["parts"] if part["kind"] == "text"] == [
         "All done.",
