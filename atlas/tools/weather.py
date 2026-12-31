@@ -7,6 +7,7 @@ import json
 from pydantic import BaseModel, Field
 
 from atlas.integrations.weather import WeatherError, WeatherQuery, fetch_forecast
+from atlas.tools import info_card_ids
 from atlas.tools.arguments import count, flag, text
 from atlas.tools.registry import (
     JsonObject,
@@ -103,13 +104,22 @@ async def get_weather(args: JsonObject, context: ToolContext) -> str:
     place = forecast.location.name
     if forecast.location.region:
         place = f"{place}, {forecast.location.region}"
-    payload = {
+    card_dict = forecast.to_card().model_dump(mode="json")
+    card_id = info_card_ids.register_card(context, card_dict)
+    payload: JsonObject = {
         **forecast.to_payload(),
+        "card_id": card_id,
+        "card": card_dict,
         "untrusted": FROM_THE_WEB,
         "message": (
             f"Weather for {place}: {forecast.current.condition}, "
             f"{forecast.current.temperature_c}°C ({forecast.current.temperature_f}°F) with "
             f"{len(forecast.daily)}-day forecast and sunrise/sunset times."
+            + (
+                f' Include "{card_id}" in SendToUser cards to show the weather card.'
+                if card_id
+                else ""
+            )
         ),
     }
     return json.dumps(payload, ensure_ascii=False)

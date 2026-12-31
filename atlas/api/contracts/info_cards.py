@@ -42,6 +42,14 @@ class PortfolioHolding(info_card_shapes.PortfolioHolding):
     """One asset, cash, or treasury holding inside a PortfolioCard."""
 
 
+class WeatherDay(info_card_shapes.WeatherDay):
+    """One daily forecast entry inside a WeatherCard."""
+
+
+class WeatherHour(info_card_shapes.WeatherHour):
+    """One hourly forecast entry inside a WeatherCard."""
+
+
 class HotelStay(BaseModel):
     """Structured stay pricing, cancellation terms, and safe photo previews for a hotel card."""
 
@@ -233,6 +241,10 @@ class PortfolioCard(info_card_shapes.PortfolioCard):
     """An interactive personal or company portfolio snapshot card."""
 
 
+class WeatherCard(info_card_shapes.WeatherCard):
+    """Live weather and forecast card produced directly by GetWeather."""
+
+
 class HotelCard(BaseModel):
     """A hotel option or stay Atlas found."""
 
@@ -351,6 +363,7 @@ type InfoCard = (
     | InboxCleanupCard
     | FinanceSpendCard
     | PortfolioCard
+    | WeatherCard
 )
 
 

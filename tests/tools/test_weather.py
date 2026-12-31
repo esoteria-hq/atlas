@@ -74,6 +74,13 @@ _FORECAST_MV = {
         "uv_index_max": [1.8, 2.6],
         "wind_speed_10m_max": [28.0, 14.0],
     },
+    "hourly": {
+        "time": ["2026-12-28T13:00", "2026-12-28T14:00", "2026-12-28T15:00"],
+        "temperature_2m": [11.7, 12.4, 12.1],
+        "precipitation_probability": [95, 85, 70],
+        "weather_code": [63, 61, 3],
+        "is_day": [1, 1, 1],
+    },
 }
 
 
@@ -247,3 +254,65 @@ def test_get_weather_is_parallel_safe_and_eager_in_chat_toolsets() -> None:
     assert "GetWeather" in discovery.CHAT_ALWAYS_SENT
     assert "GetWeather" in discovery.DIRECT_CHAT_ALWAYS_SENT
     assert "GetWeather" in discovery.CORE
+
+
+def test_get_weather_registers_weather_card_in_teammate_chat_and_surfaces_in_direct_chat(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas.api.history import info_cards as extract_info_cards
+    from atlas.store import info_card_ids as stored_ids
+    from atlas.store import sessions as session_store
+    from atlas.tools.sent_message import fallback_line
+
+    session_store.create_session(
+        database, "weather-teammate-session", source="chat", model="test", now=NOW.timestamp()
+    )
+
+    seen: list[httpx.Request] = []
+    monkeypatch.setattr(weather_api, "transport", lambda: _mock_open_meteo(seen))
+
+    direct_ctx = _context(database, _Clock())
+    direct_payload = _call_weather({"location": "94040", "days": 2}, direct_ctx)
+    assert direct_payload["card_id"] is None
+    assert direct_payload["card"]["kind"] == "weather"
+    assert direct_payload["card"]["location"] == "Mountain View"
+    assert len(direct_payload["card"]["hourly"]) == 3
+    assert len(direct_payload["card"]["daily"]) == 2
+    assert "SendToUser cards" not in direct_payload["message"]
+
+    direct_cards = extract_info_cards(
+        "GetWeather", {"location": "94040"}, output=json.dumps(direct_payload)
+    )
+    assert len(direct_cards) == 1
+    assert direct_cards[0].kind == "weather"
+    assert direct_cards[0].location == "Mountain View"
+
+    teammate_ctx = ToolContext(
+        database=database,
+        memory=MemoryStore(),
+        session_id="weather-teammate-session",
+        clock=_Clock(),
+        catalog=CatalogContext(offered=frozenset({"GetWeather", toolsets.SEND_TO_USER})),
+    )
+    teammate_outcome = asyncio.run(
+        registry.dispatch(
+            "GetWeather",
+            json.dumps({"location": "94040", "days": 2}),
+            teammate_ctx,
+            offered=frozenset({"GetWeather", toolsets.SEND_TO_USER}),
+        )
+    )
+    teammate_payload = json.loads(teammate_outcome.output)
+    card_id = teammate_payload["card_id"]
+    assert isinstance(card_id, str) and card_id
+    assert card_id in teammate_payload["message"]
+    registered = stored_ids.find(database, "weather-teammate-session", card_id)
+    assert registered is not None
+    assert registered.card["kind"] == "weather"
+    assert (
+        extract_info_cards("GetWeather", {"location": "94040"}, output=teammate_outcome.output)
+        == []
+    )
+    assert fallback_line(teammate_payload["card"]) == (
+        "- Mountain View, California · Moderate rain · 11.7°C (53.1°F)"
+    )

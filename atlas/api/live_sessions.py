@@ -540,7 +540,11 @@ class LiveSession:
                         )
                         self._ended = True
                     if isinstance(event, ToolComplete) and event.ok and event.call_id in started:
-                        shown = info_cards(event.name, started[event.call_id].arguments)
+                        shown = info_cards(
+                            event.name,
+                            started[event.call_id].arguments,
+                            result_cards=event.cards,
+                        )
                         payload = payload.model_copy(update={"info_cards": shown})
                     self.publish(payload)
                     if self._ended:

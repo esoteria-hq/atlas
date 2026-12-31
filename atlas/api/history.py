@@ -85,13 +85,15 @@ def tool_step(
 
 @dataclass(frozen=True)
 class StepOutcome:
-    """How a step ended, as its part shows it: whether it worked, how it went, when, and an Atlas
-    Code step's structured outcome."""
+    """How a step ended, as its part shows it: whether it worked, how it went, when, an Atlas
+    Code step's structured outcome, and any tool-owned info cards surfaced directly."""
 
     ok: bool
     summary: str
     at: float | None = None
     detail: CodeStepDetail | None = None
+    result_cards: Sequence[Mapping[str, Any]] = ()
+    output: str = ""
 
 
 def finish_tool_step(parts: Sequence[HistoryPart], call_id: str, outcome: StepOutcome) -> None:
@@ -102,7 +104,12 @@ def finish_tool_step(parts: Sequence[HistoryPart], call_id: str, outcome: StepOu
             if outcome.at is not None:
                 part.at = outcome.at
             if outcome.ok:
-                part.info_cards = info_cards(part.name, part.arguments)
+                part.info_cards = info_cards(
+                    part.name,
+                    part.arguments,
+                    result_cards=outcome.result_cards,
+                    output=outcome.output,
+                )
             if outcome.detail is not None:
                 part.detail = outcome.detail
 
@@ -127,12 +134,31 @@ def _stored_detail(
     return None
 
 
-def info_cards(name: str, arguments: Mapping[str, Any]) -> list[InfoCard]:
-    """The info cards a step that worked showed: a `ShowInfoCards` call's own cards, read from
-    its arguments; none for any other step."""
-    if current_name(name) != SHOW_INFO_CARDS:
-        return []
-    return _INFO_CARDS.validate_python(cards_shown(dict(arguments)))
+def info_cards(
+    name: str,
+    arguments: Mapping[str, Any],
+    *,
+    result_cards: Sequence[Mapping[str, Any]] = (),
+    output: str = "",
+) -> list[InfoCard]:
+    """The info cards a step that worked showed: a `ShowInfoCards` call's own cards, or a
+    Direct Chat `GetWeather` result card; none for any other step."""
+    canonical = current_name(name)
+    if canonical == SHOW_INFO_CARDS:
+        return _INFO_CARDS.validate_python(cards_shown(dict(arguments)))
+    if result_cards:
+        try:
+            return _INFO_CARDS.validate_python([dict(card) for card in result_cards])
+        except ValidationError:
+            return []
+    if canonical == "GetWeather" and output:
+        parsed = parse_arguments(output)
+        if parsed and parsed.get("card_id") is None and isinstance(parsed.get("card"), dict):
+            try:
+                return _INFO_CARDS.validate_python([parsed["card"]])
+            except ValidationError:
+                return []
+    return []
 
 
 def history_messages(
@@ -227,6 +253,7 @@ def history_messages(
                             shown_summary(result.summary),
                             message.created_at,
                             _stored_detail(target.parts, call_id, message.content),
+                            output=message.content,
                         ),
                     )
                     _add_cards(target.parts, call_id, cards.get(call_id, []))
