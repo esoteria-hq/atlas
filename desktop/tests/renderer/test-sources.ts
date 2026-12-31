@@ -250,7 +250,6 @@ const API_FOR_KEY: Record<Exclude<keyof TestSources, "backs">, AnyDomainApi> = {
 export function applyTestSources(engine: EngineClient, patch: TestSourcePatch): void {
   const byApi = new Map<AnyDomainApi, Record<string, unknown>>();
   for (const key of Object.keys(patch) as (keyof TestSources)[]) {
-    if (!Object.hasOwn(patch, key)) continue;
     if (key === "backs") {
       if (patch.backs !== undefined) backsApi.replace(engine, patch.backs);
       continue;
