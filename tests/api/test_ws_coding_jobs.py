@@ -45,7 +45,6 @@ FIX = (
     "Find the cause, fix it, and add a test that would have caught it."
 )
 LAUNCH: Json = {"action": "launch", "prompt": FIX, "repo": "acme/private", "title": "Fix the login"}
-SHA = "a" * 40
 
 
 @pytest.fixture(autouse=True)

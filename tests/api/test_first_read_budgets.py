@@ -18,7 +18,6 @@ from tests.fakes.clock import MovableClock
 type Json = dict[str, Any]
 
 KB = 1_000
-MB = 1_000_000
 
 
 def sent(answer: Json | list[Json]) -> int:

@@ -197,7 +197,6 @@ class PreMeeting:
     answer: str
     before: tuple[int, ...]
     written: bool
-    all_day: bool = False
     xfail: str = ""
 
 

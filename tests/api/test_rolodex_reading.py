@@ -52,7 +52,6 @@ PRIYA = (
     "---\nkind: person\nname: Priya Shah\nupdated: 2026-10-09\n---\n\n# Priya Shah\n"
     "\nUncertainties: none.\n"
 )
-STARTED = "# Log\n## [2026-10-09] user | carried over from the old Rolodex: 0 pages\n"
 MAC_OFFLINE = "Rowan's MacBook Pro is offline (asleep, or Atlas isn't open on it)"
 READING_REACHES_A_CRM = (
     "A Rolodex reading reads only the user's CRM among their apps; chat reads the others when"
