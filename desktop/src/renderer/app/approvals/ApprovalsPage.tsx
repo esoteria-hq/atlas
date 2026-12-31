@@ -4,15 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ExecutionCard } from "../../../contract/generated";
 import { useCardSeen } from "../../api/card-seen";
+import { useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { needingCardsOf, resultWords, useExecutionCards } from "../../api/executions";
-import { $openNeedKey, type Need, needCounts, useNeeds } from "../../api/needs";
-import { useTodayActivity } from "../../api/today-activity";
+import { type Need, needCounts, useNeeds } from "../../api/needs";
+import { useHandledToday } from "../../api/today-activity";
+import { AtlasOut, useUnanswered } from "../../components/atlas-out";
 import { Empty, Page, ReadFailed, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
+import { Walk } from "../../components/walk";
 import { variant } from "../../lib/variant";
-import { SayHint } from "../../components/say";
 import { useModelOff } from "../../api/health";
 import { useDayPhrase } from "../session";
 import { useNavigator } from "../../store/nav";
@@ -22,10 +24,12 @@ import { $whyDismissed, leavingOpened } from "../../store/dismiss-reasons";
 import { ReasonPlace } from "../cards/DismissReasons";
 import { ResultCard } from "../cards/ResultCard";
 import { WorkAsks } from "../cards/WorkAsks";
-import { DoneToday } from "../needs/DoneToday";
 import { NeedsLine } from "../needs/NeedsLine";
 import { NeedsList } from "../needs/NeedsList";
-import { DoneTodayList, type NeedsTab, NeedsToolbar, QueueStepper } from "../needs/NeedsToolbar";
+import { SayNext, SunSay } from "../needs/NeedsSays";
+import { DoneTray } from "../needs/DoneTray";
+import { useOffQueue } from "../needs/flown";
+import { type NeedsTab, NeedsToolbar } from "../needs/NeedsToolbar";
 import { focusFree } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ActionUpdates } from "./ActionUpdates";
@@ -34,10 +38,14 @@ import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { after, every } from "../../lib/timers";
 import { useRovingList } from "../../components/use-roving-list";
 
+const DONE = "done";
+
 export function ApprovalsPage() {
   useScreenMeta({ crumbs: [["Needs you"]] });
   const nav = useNavigator();
-  const { id: selected, tab: openedCard, visit } = useStore(nav.$nav);
+  const { id: selected, tab: asked, visit } = useStore(nav.$nav);
+  // Home's "handled today" opens what it counts; any other tab named is a card to open.
+  const openedCard = asked === DONE ? null : asked;
   useOpenedCard(openedCard, visit);
   const read = useExecutionCards();
   const works = read.data?.cards ?? [];
@@ -52,27 +60,19 @@ export function ApprovalsPage() {
   // The cards set aside are read on their own timer; theirs failing on and on says it too.
   const setAside = useSetAside();
   const setAsideCount = setAside.data?.length ?? 0;
-  const doneCount = useTodayActivity().acted.length;
+  const doneCount = useHandledToday();
+  const connectors = useConnectors();
   const setAsideOutOfDate = useOutOfDate([setAside]);
   const stale = (failingLong || setAsideOutOfDate) && !offline;
-  const drawn = bothListsRead || (readFailed && items.length > 0);
+  // Out of reach, what was kept of either list shows; with nothing kept, the page says so.
+  const drawn = bothListsRead || ((readFailed || offline) && items.length > 0);
+  const neverRead = useUnanswered([{ data: drawn || undefined }]);
   const [t1] = useState(() => variant("needs"));
-  const [tab, setTab] = useState<NeedsTab>("all");
-  const [steppedKey, setSteppedKey] = useState<string | null>(null);
-  const openKey = useStore($openNeedKey);
-  const queueTab = tab === "all";
-  const tabShown = queueTab ? shown : [];
-  const activePicked =
-    steppedKey && tabShown.some((need) => need.key === steppedKey)
-      ? steppedKey
-      : pickedBy(tabShown, selected, openedCard);
-  const openIndex = tabShown.findIndex((need) => need.key === (openKey ?? activePicked));
-  const stepQueue = (delta: -1 | 1) => {
-    if (tabShown.length < 2) return;
-    const base = Math.max(openIndex, 0);
-    const next = tabShown[(base + delta + tabShown.length) % tabShown.length];
-    if (next) setSteppedKey(next.key);
-  };
+  const [tab, setTab] = useState<NeedsTab>(asked === DONE ? DONE : "all");
+  const off = useOffQueue();
+  const listed = shown.filter((need) => !off.answered(need));
+  const tabShown = listed.filter((need) => !off.flown(need));
+  const picked = pickedBy(tabShown, selected, openedCard);
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
   const unlisted = !!selected && read.isSuccess && !works.some((work) => work.id === selected);
   const leaving = leavingOpened(useStore($whyDismissed));
@@ -81,62 +81,61 @@ export function ApprovalsPage() {
     ref: walkRef,
     onKeyDown: walkKeys,
     onFocus: walkFocus,
-  } = useRovingList<HTMLElement>({ fromRest: true });
+  } = useRovingList<HTMLElement>({ fromRest: true, inPageOrder: true });
+  const resultShown = result && resultWords(result) !== null ? result : null;
+  const unlistedShown = unlisted && selected !== leaving?.id ? selected : null;
+  // With no app connected and nothing done, there is no day to ask about yet.
+  const connected =
+    doneCount > 0 ||
+    (connectors.data?.connectors.some((one) => one.status === "on" || one.status === "need") ??
+      true);
+  const nothing = bothListsRead && !readFailed && listed.length === 0;
   return (
     <Page
       title="Needs you"
-      measure="wide"
-      right={
-        <div className="flex items-center gap-2">
-          {stale && <OutOfDateNote />}
-          {queueTab && drawn && (
-            <QueueStepper index={openIndex} total={tabShown.length} onStep={stepQueue} />
-          )}
-          <Button size="sm" variant="quiet" onClick={() => nav.go("trail")}>
-            Activity
-          </Button>
-        </div>
-      }
+      measure="walk"
+      right={stale && <OutOfDateNote />}
       about={
-        t1 === "b" || !bothListsRead ? undefined : (
+        tab === "done" ? (
+          doneCount > 0 && `${doneCount} handled today`
+        ) : tab === "aside" ? (
+          setAsideCount > 0 && `${setAsideCount} set aside`
+        ) : t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).now > 0} />
         )
       }
     >
       {drawn && (
         <NeedsToolbar
-          items={items}
+          items={tabShown}
+          all={needCounts(items).all}
           tab={tab}
           setAsideCount={setAsideCount}
           doneCount={doneCount}
-          onTab={(next) => {
-            setTab(next);
-            setSteppedKey(null);
-          }}
+          onTab={setTab}
         />
       )}
-      {result && resultWords(result) !== null && (
-        <SeenWork key={result.id} id={result.id}>
-          <ReasonPlace place={{ list: "opened", work: result }}>
-            <ResultCard work={result} />
-          </ReasonPlace>
-        </SeenWork>
-      )}
-      {unlisted && selected !== leaving?.id && (
-        <SeenWork key={selected} id={selected}>
-          <UnlistedWork id={selected} />
-        </SeenWork>
-      )}
       {readFailed && <ReadFailed what="its cards" busy={busy} onRetry={retry} />}
-      {!bothListsRead && !readFailed && <Skeleton rows={4} />}
-      {tab === "aside" ? (
-        <SetAsideCards read={setAside} showEmpty />
-      ) : tab === "done" ? (
-        <DoneTodayList />
-      ) : (
+      {!drawn && !readFailed && !neverRead && <Skeleton rows={4} />}
+      {neverRead && <AtlasOut />}
+      {tab === "done" ? (
+        <DoneTray />
+      ) : tab === "aside" ? (
+        setAsideCount > 0 ? (
+          <Walk key="aside" label="What is set aside">
+            <SetAsideCards read={setAside} />
+          </Walk>
+        ) : (
+          <SetAsideCards read={setAside} showEmpty />
+        )
+      ) : neverRead ? null : nothing && !resultShown && !unlistedShown ? (
         <>
-          {bothListsRead && !readFailed && tabShown.length === 0 && (
-            <Empty title="Nothing is stopping Atlas.">
+          <section
+            aria-label="What needs you"
+            data-ui-anchor="cards"
+            className="needs-empty flex min-h-0 flex-1 flex-col"
+          >
+            <Empty title="Nothing is stopping Atlas." inline={setAsideCount > 0}>
               {(doneCount > 0 || setAsideCount > 0) && (
                 <p className="m-0 text-meta text-ink-3">
                   {[
@@ -148,8 +147,38 @@ export function ApprovalsPage() {
                 </p>
               )}
               {/* It asks what only the model answers, so with the model off it gives way. */}
-              {!modelOff && <EmptySay />}
+              {connected ? (
+                !modelOff && <EmptySay />
+              ) : (
+                <Button variant="quiet" onClick={() => nav.go("connectors")}>
+                  Connect an app
+                </Button>
+              )}
             </Empty>
+            {setAsideCount > 0 && (
+              <Walk key="rest" label="What is set aside">
+                <SetAsideCards read={setAside} />
+              </Walk>
+            )}
+          </section>
+          <div className="w-full max-w-[520px] self-center empty:hidden">
+            <ActionUpdates recentOnly />
+          </div>
+        </>
+      ) : (
+        <Walk key="all" label="What waits on you">
+          <SayNext items={tabShown} />
+          {resultShown && (
+            <SeenWork key={resultShown.id} id={resultShown.id}>
+              <ReasonPlace place={{ list: "opened", work: resultShown }}>
+                <ResultCard work={resultShown} />
+              </ReasonPlace>
+            </SeenWork>
+          )}
+          {unlistedShown && (
+            <SeenWork key={unlistedShown} id={unlistedShown}>
+              <UnlistedWork id={unlistedShown} />
+            </SeenWork>
           )}
           <section
             ref={walkRef}
@@ -157,22 +186,22 @@ export function ApprovalsPage() {
             onFocus={walkFocus}
             aria-label="What needs you"
             data-ui-anchor="cards"
-            className="flex flex-col gap-8"
+            className="contents"
           >
-            {drawn && <NeedsList items={tabShown} grouped quickActions picked={activePicked} />}
+            {drawn && <NeedsList items={shown} grouped picked={picked} />}
           </section>
-          <ActionUpdates recentOnly />
           <SetAsideCards read={setAside} />
-        </>
+          <div className="w-[380px] flex-none pt-1.5 empty:hidden">
+            <ActionUpdates recentOnly />
+          </div>
+        </Walk>
       )}
-      <DoneToday />
     </Page>
   );
 }
 
 function EmptySay() {
-  const today = useDayPhrase();
-  return <SayHint say={[today]} className="justify-center" />;
+  return <SunSay {...useDayPhrase()} />;
 }
 
 /** How long the cards' refresh may fail, with no read succeeding, before the page says so. */
@@ -204,8 +233,10 @@ function useOpenedCard(card: string | null, visit: number) {
     show(card);
     const look = every(100, () => {
       if (!focusFree(document.querySelector("main"))) return look();
-      const found = [...document.querySelectorAll("[data-card]")].find(
-        (element) => element.getAttribute("data-card") === card,
+      const found = [...document.querySelectorAll("[data-card], [data-need]")].find(
+        (element) =>
+          element.getAttribute("data-card") === card ||
+          element.getAttribute("data-need") === `work:${card}`,
       );
       const sheet = found?.querySelector("section");
       if (!sheet) return;
@@ -224,7 +255,11 @@ function useOpenedCard(card: string | null, visit: number) {
 function SeenWork({ id, children }: { id: string; children: ReactNode }) {
   const at = useRef<HTMLDivElement>(null);
   useCardSeen(at, [{ card_id: id, card: "atlas" }]);
-  return <div ref={at}>{children}</div>;
+  return (
+    <div ref={at} className="need-opened" data-walk-item="">
+      <div className="need-open">{children}</div>
+    </div>
+  );
 }
 
 function UnlistedWork({ id }: { id: string }) {

@@ -1,0 +1,17 @@
+/* The logo on a card's plate, in the card's own ink. The six inks are in app/main-window.css. */
+/* An app's logo wears the ink of what the card does in it. The files are black, some with their
+   sign in white: the white is cut out. */
+.card-logo {
+  display: inline-block;
+  background: currentColor;
+  mask:
+    var(--logo) center / contain no-repeat alpha,
+    var(--logo) center / contain no-repeat luminance;
+  mask-composite: subtract;
+}
+
+/* A QR code is dark on white in every theme: many phones can't read it the other way round. */
+.qr-code {
+  background: #ffffff;
+  color: #121117;
+}

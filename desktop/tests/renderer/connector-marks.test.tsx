@@ -84,7 +84,7 @@ async function markOf(user: User, name: string): Promise<string> {
   const tile = within(screen.getByRole("region", { name: "Add an app" })).getByRole("article", {
     name,
   });
-  const mark = tile.firstElementChild?.firstElementChild;
+  const mark = tile.querySelector(".plate");
   if (!mark) return "none";
   if (mark.hasAttribute("data-letter-mark")) return `letter ${mark.textContent ?? ""}`;
   const glyph = mark.querySelector("svg[data-icon]");
@@ -106,9 +106,10 @@ it("an app wears its vendor's logo whichever id the catalog gives it", async () 
   expect(await markOf(user, "Speko")).toBe("brand-icon");
   expect(await markOf(user, "UnknownApp")).toBe("letter U");
 
-  const connectedCard = within(screen.getByRole("region", { name: "Connected" })).getByRole(
+  await user.clear(screen.getByRole("searchbox", { name: "Search connectors" }));
+  const connectedCard = within(screen.getByRole("region", { name: /^Connected/ })).getByRole(
     "article",
     { name: "AirOps" },
   );
-  expect(connectedCard.firstElementChild?.querySelector("img[data-brand-icon]")).not.toBeNull();
+  expect(connectedCard.querySelector("img[data-brand-icon]")).not.toBeNull();
 });

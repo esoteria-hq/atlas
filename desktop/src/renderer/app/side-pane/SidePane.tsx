@@ -1,4 +1,5 @@
 // The side pane beside a session's chat: one item at a time, with a switcher, Expand and Close.
+import { useSomethingLit } from "../../store/lit-card";
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { type CSSProperties, use, useEffect, useRef, useState } from "react";
@@ -326,7 +327,7 @@ function SegmentedPaneTabs({
   const tabClass = (active: boolean) =>
     cn(
       "inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-faint font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
-      active ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
+      active ? "bg-ink text-paper-2" : "text-ink-3 hover:text-ink",
     );
 
   return (
@@ -334,7 +335,7 @@ function SegmentedPaneTabs({
       role="tablist"
       data-pane-tabs="segmented"
       aria-label={showDetails ? "Teammate panel" : "Chat panel"}
-      className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-paper-3 p-[3px]"
+      className="inline-flex min-w-0 items-center gap-0.5 rounded-[6px] bg-paper-3 p-[3px]"
     >
       <button
         type="button"
@@ -349,7 +350,7 @@ function SegmentedPaneTabs({
         {sessionFiles.length > 0 && (
           <span
             data-tab-count=""
-            className="rounded-full bg-paper-3 px-1.5 py-0.5 text-[10px] leading-none font-medium text-ink-2"
+            className="rounded-[6px] bg-paper-3 px-1.5 py-0.5 text-[10px] leading-none font-medium text-ink-2"
           >
             {sessionFiles.length}
           </span>
@@ -548,6 +549,8 @@ function ScreenKeys() {
   const holder = state.holder;
   const asked = waitsForRep(state, useNewestReply());
   const words = placeWords(state.browser);
+  // A lit card in the chat beside it has the one black key, unless this is what Atlas waits on.
+  const lit = useSomethingLit();
   return (
     <>
       {holder === "user" ? (
@@ -563,7 +566,7 @@ function ScreenKeys() {
         </Button>
       ) : (
         <Button
-          variant="yes"
+          variant={asked || !lit ? "yes" : "quiet"}
           size="sm"
           disabled={state.opening || state.pending !== null}
           aria-busy={state.pending === "takeOver" || undefined}
@@ -617,7 +620,7 @@ function OnScreen({
     <>
       {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (
         <div className="flex min-w-0 flex-none items-center gap-2 border-b border-hair-2 bg-paper-2 px-3 py-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-3 py-1 text-faint text-ink-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[6px] border border-hair-2 bg-paper px-3 py-1 text-faint text-ink-2">
             <Icon name="globe" size="xs" className="flex-none text-ink-3" />
             {state.pageTitle && (
               <span className="truncate font-medium text-ink">{state.pageTitle}</span>

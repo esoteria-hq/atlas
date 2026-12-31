@@ -4,24 +4,33 @@ import { type Cancel, nextFrame, whenIdle } from "../lib/timers";
 
 const loaders: (() => Promise<unknown>)[] = [];
 const loadOf = new WeakMap<object, () => Promise<unknown>>();
+const drawable = new WeakSet<object>();
 const IDLE_AT_MOST_MS = 2_000;
 
 export function lazyPage<P extends object>(
   load: () => Promise<ComponentType<P>>,
 ): FunctionComponent<P> {
-  let page: ComponentType<P> | null = null;
   let loading: Promise<ComponentType<P>> | null = null;
-  const get = () =>
-    (loading ??= load().then(
-      (loaded) => (page = loaded),
+  const get = () => {
+    if (loading) return loading;
+    const asked = load().then(
+      (loaded) => {
+        drawable.add(LazyPage);
+        // As React marks a promise it has read, so `use` draws the page at once.
+        Object.assign(asked, { status: "fulfilled", value: loaded });
+        return loaded;
+      },
       (error: unknown) => {
         loading = null;
         throw error;
       },
-    ));
+    );
+    return (loading = asked);
+  };
   loaders.push(get);
   const LazyPage = function LazyPage(props: P) {
-    return createElement(page ?? use(get()), props);
+    // Always read: React warns of a page that waited on `use` once and is then drawn without it.
+    return createElement(use(get()), props);
   };
   loadOf.set(LazyPage, get);
   return LazyPage;
@@ -34,6 +43,10 @@ export async function loadPageAhead(view: object): Promise<void> {
     .get(view)?.()
     .catch(() => undefined);
 }
+
+/** The wait for a page's code, or null when it can be drawn now. */
+export const pageLoading = (view: object): Promise<void> | null =>
+  loadOf.has(view) && !drawable.has(view) ? loadPageAhead(view) : null;
 
 export const loadPages = (): Promise<unknown> => Promise.all(loaders.map((load) => load()));
 

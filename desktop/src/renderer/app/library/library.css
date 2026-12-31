@@ -1,0 +1,9 @@
+/* The list goes out softly over the foot, never in the middle of a row. */
+.library-list::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 36px;
+  background: linear-gradient(to top, var(--color-paper-2), transparent);
+  pointer-events: none;
+}

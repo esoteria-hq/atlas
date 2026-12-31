@@ -149,7 +149,7 @@ describe("sessions in the rail", () => {
     expect(row("Best player")).not.toHaveAccessibleDescription();
   });
 
-  it("marks a session new only once Atlas finishes its reply, its name in bold and no word", async () => {
+  it("marks a session new only once Atlas finishes its reply, a dot beside its name and no word", async () => {
     const engine = new FakeEngine();
     engine.seed(
       "acme",
@@ -177,7 +177,8 @@ describe("sessions in the rail", () => {
       name: "Acme",
       description: "Something new",
     });
-    expect(within(acme).getByText("Acme")).toHaveClass("font-bold");
+    expect(acme.querySelector("[data-unread-dot]")).not.toBeNull();
+    expect(within(acme).getByText("Acme")).not.toHaveClass("font-bold");
     expect(acme.querySelector('[data-icon="pause"]')).toBeNull();
     expect(acme).toHaveTextContent(/^Acme$/);
   });

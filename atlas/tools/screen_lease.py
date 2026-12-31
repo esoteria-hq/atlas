@@ -233,7 +233,7 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
 
 
 def not_allowed(database: sqlite3.Connection, card_id: str) -> str | None:
-    """What the run hears of the user's Don't allow on a `screen_control.lease` card."""
+    """What the run hears of the user's Deny on a `screen_control.lease` card."""
     card = find_card(database, card_id)
     if card is None or card.kind != SCREEN_CONTROL_CARD:
         return None

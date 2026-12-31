@@ -40,9 +40,7 @@ describe("Home's line of money", () => {
     // The window as `bun run dev` opens it, with the samples where it reads them.
     await openMainWindow({ engine, build: "dev" });
 
-    expect(
-      await screen.findByRole("group", { name: "Realized this month · Grow $5,000" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("group", { name: "$5,000 earned this month" })).toBeVisible();
     expect(screen.queryByText(/31,200/)).toBeNull();
   });
 
@@ -56,7 +54,7 @@ describe("Home's line of money", () => {
     };
     const { user } = await openMainWindow({ engine });
 
-    const money = await screen.findByRole("group", { name: "Realized this month · Save $500" });
+    const money = await screen.findByRole("group", { name: "$500 saved this month" });
     expect(money).toBeVisible();
     expect(money).toHaveTextContent("this month");
     expect(screen.queryByText(/^In play/)).toBeNull();
@@ -66,11 +64,11 @@ describe("Home's line of money", () => {
     ]);
 
     expect(screen.queryByRole("button", { name: "What makes it up" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /\$500 Save/ }));
+    await user.click(screen.getByRole("button", { name: /\$500 saved/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeInTheDocument();
     const doors = screen.getByRole("group", { name: "This month's doors" });
-    expect(within(doors).queryByRole("button", { name: /^Grow/ })).toBeNull();
-    expect(within(doors).getByRole("button", { name: /^Save/ })).toHaveTextContent("$500");
+    expect(within(doors).queryByRole("button", { name: / earned$/ })).toBeNull();
+    expect(within(doors).getByRole("button", { name: / saved$/ })).toHaveTextContent("$500");
     expect(within(doors).getByRole("button", { name: /^\d+ answers?$/ })).toHaveTextContent("14");
   });
 
@@ -84,9 +82,7 @@ describe("Home's line of money", () => {
     };
     await openMainWindow({ engine });
 
-    expect(
-      await screen.findByRole("group", { name: "Realized this month · Save €9,000" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("group", { name: "€9,000 saved this month" })).toBeVisible();
   });
 
   it("with answers but no money yet, draws no money line (answers are not drawn on Home)", async () => {
@@ -155,26 +151,26 @@ describe("What makes it up", () => {
     };
     const { user } = await openMainWindow({ engine });
     const line = await screen.findByRole("group", {
-      name: "Realized this month · Grow $5,000",
+      name: "$5,000 earned this month",
     });
-    expect(line).toHaveTextContent("Grow: $5,000 Growthis month");
+    expect(line).toHaveTextContent("$5,000 earnedthis month");
     expect(within(line).getByText("$5,000").tagName).toBe("B");
     expect(line).not.toHaveTextContent("3 answers");
-    await user.click(within(line).getByRole("button", { name: /\$5,000 Grow/ }));
+    await user.click(within(line).getByRole("button", { name: /\$5,000 earned/ }));
     await screen.findByRole("heading", { level: 1, name: "Activity" });
 
     expect(screen.queryByRole("region", { name: "Financial benefits" })).toBeNull();
     expect(screen.queryByText(/press one to see what makes it up/)).toBeNull();
     const doors = screen.getByRole("group", { name: "This month's doors" });
-    expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveTextContent("$5,000");
+    expect(within(doors).getByRole("button", { name: / earned$/ })).toHaveTextContent("$5,000");
     expect(within(doors).getByRole("button", { name: /^\d+ answers?$/ })).toHaveTextContent("3");
 
-    expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveAttribute(
+    expect(within(doors).getByRole("button", { name: / earned$/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    const behind = screen.getByRole("region", { name: "What makes up Grow" });
-    expect(behind).toHaveTextContent("$5,000Grow· Acme pilot");
+    const behind = screen.getByRole("region", { name: "What was earned" });
+    expect(behind).toHaveTextContent("$5,000earned· Acme pilot");
     expect(behind).not.toHaveTextContent("Globex expansion");
   });
 
@@ -188,13 +184,13 @@ describe("What makes it up", () => {
     };
     const { user } = await openMainWindow({ engine });
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("group", { name: /Grow \$31,200/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /\$31,200 earned/ })).toBeNull();
     expect(screen.queryByText(/31,200/)).toBeNull();
 
     await searchTo(user, "Activity");
     await screen.findByRole("heading", { level: 1, name: "Activity" });
     expect(screen.queryByRole("group", { name: "This month's doors" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Grow/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: / earned$/ })).toBeNull();
   });
 });
 
@@ -224,7 +220,7 @@ describe("routines' worth", () => {
         (_, node) =>
           node?.tagName === "P" &&
           node.textContent ===
-            "4 routines onThis month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
+            "$40,000 to earn, €12,000 to earn and $6,400 to save in play this month",
       ),
     ).toBeInTheDocument();
     const yours = screen.getByRole("region", { name: "Your routines" });

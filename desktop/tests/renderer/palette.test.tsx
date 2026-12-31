@@ -159,6 +159,9 @@ describe("⌘K", () => {
     const { user } = await openSessionPage(engine);
     await user.keyboard("{Meta>}k{/Meta}");
 
+    // The kinds are asked for: the box opens as a field and what it finds.
+    expect(within(palette()).queryByRole("tablist")).toBeNull();
+    await user.click(within(palette()).getByRole("button", { name: "Filters" }));
     const tabs = within(palette()).getByRole("tablist", { name: "Search scope" });
     expect(within(tabs).getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
 
@@ -239,6 +242,9 @@ describe("⌘K", () => {
     const { user } = await openSessionPage(engine);
 
     await user.keyboard("{Meta>}k{/Meta}");
+    // The kinds are asked for: the box opens as a field and what it finds.
+    expect(within(palette()).queryByRole("tablist")).toBeNull();
+    await user.click(within(palette()).getByRole("button", { name: "Filters" }));
     const tabs = within(palette()).getByRole("tablist", { name: "Search scope" });
     await user.click(within(tabs).getByRole("tab", { name: "Team" }));
     expect(within(results()).getByRole("option", { name: /Primary/ })).toBeInTheDocument();
@@ -293,6 +299,9 @@ describe("⌘K", () => {
 
     const { user } = await openSessionPage(engine);
     await user.keyboard("{Meta>}k{/Meta}");
+    // The kinds are asked for: the box opens as a field and what it finds.
+    expect(within(palette()).queryByRole("tablist")).toBeNull();
+    await user.click(within(palette()).getByRole("button", { name: "Filters" }));
     const tabs = within(palette()).getByRole("tablist", { name: "Search scope" });
     await user.click(within(tabs).getByRole("tab", { name: "Code" }));
 

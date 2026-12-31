@@ -3,6 +3,7 @@
 // each key is fixed by the table's order so it never moves.
 import { describe, expect, it } from "vitest";
 import {
+  ATLAS,
   DAY,
   EVERY_PAGE,
   GO_KEYS,
@@ -16,8 +17,8 @@ import { FIXED_GO } from "../../src/preload/bridge";
 import { isAreaId } from "../../src/renderer/app/work/areas";
 
 describe("the rail's groups", () => {
-  it("are the day, the Work page and its five areas, then the records", () => {
-    expect(DAY.map((p) => p.label)).toEqual(["Home", "Needs you"]);
+  it("are the user's day, their business, then Atlas itself", () => {
+    expect(DAY.map((p) => p.label)).toEqual(["Home", "Needs you", "Calendar"]);
     expect(WORK.map((p) => p.label)).toEqual([
       "Sales",
       "Marketing",
@@ -25,10 +26,12 @@ describe("the rail's groups", () => {
       "Operations",
       "Make",
     ]);
-    expect(RECORDS.map((p) => p.label)).toEqual(["People", "Plugins"]);
+    expect(RECORDS.map((p) => p.label)).toEqual(["People", "Library"]);
+    expect(ATLAS.map((p) => p.label)).toEqual(["Routines", "Plugins"]);
     expect(PAGES.map((p) => p.label)).toEqual([
       "Home",
       "Needs you",
+      "Calendar",
       "Work",
       "Sales",
       "Marketing",
@@ -36,6 +39,8 @@ describe("the rail's groups", () => {
       "Operations",
       "Make",
       "People",
+      "Library",
+      "Routines",
       "Plugins",
     ]);
   });

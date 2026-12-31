@@ -18,7 +18,7 @@ export function SkillShown({ skill, done }: { skill: SkillSuggestion; done: bool
           {skill.why}
         </p>
       )}
-      <CardDetails label="The recipe">
+      <CardDetails label="Read the recipe">
         <pre className="m-0 mt-1 overflow-x-auto rounded-inset bg-paper p-2.5 font-mono text-faint whitespace-pre-wrap text-ink-2">
           {skill.body}
         </pre>

@@ -5,7 +5,7 @@ import type { ApprovalCard, ExecutionCard, NotificationTarget } from "../../src/
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
-import { openMainWindow, railTo, shownCard, rowOf } from "./open-main-window";
+import { openMainWindow, railTo, shownCard, rowOf, openWaiting } from "./open-main-window";
 
 function finishedWith(
   engine: FakeEngine,
@@ -61,9 +61,7 @@ it("a completed routine result's pending review shows on Needs you and in the ra
   const { user } = await openMainWindow({ engine });
 
   expect(await rail().findByRole("button", { name: "Needs you, 1" })).toBeInTheDocument();
-  expect(
-    screen.getByText(/^Atlas is (stopped on|waiting on your yes for) 1 thing/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/^1 (blocked|to approve)$/)).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: PRICING_DRAFT.summary })).not.toBeInTheDocument();
   expect(screen.queryByText(/Atlas needs your input/)).not.toBeInTheDocument();
 
@@ -127,13 +125,15 @@ it("a work's result stays on Home while the email it prepared failed to send", a
 
   act(() => engine.settleCard(PRICING_DRAFT.id, "failed", "Gmail refused it."));
 
+  await openWaiting();
   expect(await screen.findByText("Gmail refused it.")).toBeInTheDocument();
   const read = engine.calls.filter((call) => call === "execution.list").length;
   await waitFor(() =>
     expect(engine.calls.filter((call) => call === "execution.list").length).toBeGreaterThan(read),
   );
-  await shownCard("An intro to Nina is ready");
-  expect(await screen.findByText(/Nina leads sales at Fabrikam/)).toBeInTheDocument();
+  expect(await shownCard("An intro to Nina is ready")).toHaveTextContent(
+    "Nina leads sales at Fabrikam",
+  );
 });
 
 it("a notice still opens a work's result on Approvals after its email went", async () => {
@@ -181,8 +181,6 @@ it("a review whose card is set aside still waits on Approvals", async () => {
   await railTo(user, /^Needs you/);
 
   expect(await screen.findByRole("region", { name: PRICING_DRAFT.summary })).toBeVisible();
-  expect(
-    screen.getByText(/^Atlas is (stopped on|waiting on your yes for) 1 thing/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/^1 to approve$/)).toBeInTheDocument();
   expect(rail().getByRole("button", { name: "Needs you, 1" })).toBeInTheDocument();
 });

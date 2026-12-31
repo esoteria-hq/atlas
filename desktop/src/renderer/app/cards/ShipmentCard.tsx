@@ -1,10 +1,12 @@
 // Shared 4-stage shipment tracker with folded scan history for chat cards and Routines.
 import { useId, useState } from "react";
 import type { DeliveryView, ShipmentCard, ShipmentStage } from "../../../contract/generated";
-import { CardFrame, CardHeading, CardStatePill, CardSub } from "../../components/card-frame";
+import { CardFrame, CardStatePill } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
-import { buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
+import { said } from "./card-chat-action";
+import { FoldKey, FoundFoot, FoundHead } from "./found-card";
+import { Progress } from "../../components/progress";
 
 type ShipmentCardViewProps =
   { delivery: DeliveryView; card?: never } | { card: ShipmentCard; delivery?: never };
@@ -111,7 +113,7 @@ function StagePill({ stage }: { stage: ShipmentStage }) {
       return (
         <span
           data-shipment-stage="delivered"
-          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] select-none"
+          className="inline-flex flex-none items-center gap-1 rounded-[6px] bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] select-none"
         >
           <Icon name="check" size="xs" />
           <span>{look.label}</span>
@@ -121,7 +123,7 @@ function StagePill({ stage }: { stage: ShipmentStage }) {
       return (
         <span
           data-shipment-stage={stage}
-          className="inline-flex flex-none items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] select-none"
+          className="inline-flex flex-none items-center gap-1 rounded-[6px] bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] select-none"
         >
           <span>{look.label}</span>
         </span>
@@ -150,27 +152,24 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
 
   return (
     <CardFrame label={data.item} compact>
-      <div className="flex flex-wrap items-center justify-between gap-2 select-none">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-faint text-ink-3">
-          <Icon name="layers" size="xs" className="flex-none text-ink-2" />
-          <span className={cn("font-medium text-ink-2", data.merchant && "select-text")}>
-            {data.merchant || "Shipment"}
-          </span>
-          {orderText && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="select-text">{orderText}</span>
-            </>
-          )}
-        </div>
-        <StagePill stage={data.stage} />
-      </div>
-
+      <FoundHead
+        icon="parcel"
+        kind="Shipment"
+        title={data.item}
+        sub={said(data.merchant, orderText, metaLine)}
+        tag={<StagePill stage={data.stage} />}
+      />
       <div
         role="group"
         aria-label="Delivery progress"
-        className="grid grid-cols-4 gap-1.5 select-none"
+        className="grid grid-cols-4 gap-x-1.5 gap-y-1.5 select-none"
       >
+        <Progress
+          share={
+            (look.completedCount + (look.activeIndex === null ? 0 : 0.5)) / TRACK_STAGES.length
+          }
+          className="col-span-full"
+        />
         {TRACK_STAGES.map((step, index) => {
           const completed = index < look.completedCount;
           const active = look.activeIndex === index;
@@ -182,13 +181,6 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
               data-working={active ? "" : undefined}
               className="flex min-w-0 flex-col gap-1"
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "block h-1.5 w-full rounded-full",
-                  active ? "bg-work" : completed ? "bg-ink" : "bg-paper-3",
-                )}
-              />
               <span
                 className={cn(
                   "truncate text-faint",
@@ -202,60 +194,13 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
         })}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <CardHeading>{data.item}</CardHeading>
-        {metaLine && <CardSub>{metaLine}</CardSub>}
-        {data.latestScan && (
-          <p className="m-0 text-meta text-ink-2 select-text [overflow-wrap:anywhere]">
-            {data.latestScan}
-          </p>
-        )}
-      </div>
-
-      {(earlierCount > 0 || safeUrl) && (
-        <div className="flex flex-wrap items-center gap-2 pt-0.5 select-none">
-          {earlierCount > 0 && (
-            <button
-              type="button"
-              aria-expanded={updatesOpen}
-              aria-controls={updatesId}
-              onClick={() => setUpdatesOpen(!updatesOpen)}
-              className="inline-flex items-center gap-1 text-faint font-medium text-ink-3 hover:text-ink"
-            >
-              <span>
-                {earlierCount === 1
-                  ? "Updated · 1 earlier scan"
-                  : `Updated · ${earlierCount} earlier scans`}
-              </span>
-              <Icon
-                name="down"
-                size="xs"
-                className={cn(
-                  "transition-transform motion-reduce:transition-none",
-                  updatesOpen && "rotate-180",
-                )}
-              />
-            </button>
-          )}
-          {safeUrl && (
-            <a
-              href={safeUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({
-                variant: "quiet",
-                size: "sm",
-                className: "ml-auto flex-none",
-              })}
-            >
-              Track package
-            </a>
-          )}
-        </div>
+      {data.latestScan && (
+        <p className="m-0 text-meta text-ink-2 select-text [overflow-wrap:anywhere]">
+          {data.latestScan}
+        </p>
       )}
-
       {updatesOpen && earlierCount > 0 && (
-        <div id={updatesId} className="rounded-inset bg-paper px-3 py-2 text-faint text-ink-2">
+        <div id={updatesId} className="text-meta text-ink-3">
           {data.previousUpdates.length > 0 ? (
             <ul
               aria-label="Earlier scans"
@@ -275,6 +220,25 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
             </span>
           )}
         </div>
+      )}
+      {(earlierCount > 0 || safeUrl) && (
+        <FoundFoot
+          url={safeUrl}
+          open="Track package"
+          left={
+            earlierCount > 0 && (
+              <FoldKey
+                open={updatesOpen}
+                controls={updatesId}
+                onToggle={() => setUpdatesOpen(!updatesOpen)}
+              >
+                {earlierCount === 1
+                  ? "Updated · 1 earlier scan"
+                  : `Updated · ${earlierCount} earlier scans`}
+              </FoldKey>
+            )
+          }
+        />
       )}
     </CardFrame>
   );

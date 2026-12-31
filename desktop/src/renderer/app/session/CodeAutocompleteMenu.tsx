@@ -249,7 +249,7 @@ export function CodeAutocompleteMenu({
             )}
           >
             <Icon
-              name={kind === "file" ? "file" : "spark"}
+              name={kind === "file" ? "file" : "bolt"}
               size="xs"
               className={cn("flex-none", active ? "text-ink" : "text-ink-3")}
             />

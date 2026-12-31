@@ -47,7 +47,7 @@ export const KIND_MARK: Record<PieceKind, IconName> = {
   picture: "camera",
   deck: "computer",
   document: "doc",
-  sheet: "grid",
+  sheet: "sheet",
   canvas: "dashboard",
   video: "play",
   audio: "wave",
@@ -145,8 +145,6 @@ export const KINDS: readonly MakeKind[] = [
     mark: KIND_MARK.audio,
   },
 ];
-
-export const KIND_KEY_CH = Math.max(...KINDS.filter((k) => !k.coming).map((k) => k.word.length));
 
 const known = new Map(KINDS.map((kind) => [kind.id, kind]));
 

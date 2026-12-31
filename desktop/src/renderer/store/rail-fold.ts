@@ -1,19 +1,20 @@
 // The rail's fold (old Atlas apps/desktop/src/renderer/paper/shell/rail-mini.ts):
 // it folds to icons on the user's press, and on its own at 1000px and below. The user's
-// press is remembered per width, so the fold never fights a choice they made at that width. At
-// 760px and below the rail is a menu, which always shows its words. Per-viewer conveniences, kept
-// in localStorage; the one owner of their keys (stored-values.json).
+// press is remembered per width, so the fold never fights a choice they made at that width. Under
+// 760px (as the styles' `max-[760px]`) the rail is a menu, which always shows its words. Per-viewer
+// conveniences, kept in localStorage; the one owner of their keys (stored-values.json).
 import { useEffect, useState } from "react";
 import { holdKept, keep, readKept } from "./kept";
 
 const WIDE_KEY = "atlas.rail.folded";
 const NARROW_KEY = "atlas.rail.folded.narrow";
 const WIDTH_KEY = "atlas.rail.width";
-const NARROW_QUERY = "(min-width: 761px) and (max-width: 1000px)";
-const MENU_QUERY = "(max-width: 760px)";
+const NARROW_QUERY = "(min-width: 760px) and (max-width: 1000px)";
+const ROOMY_QUERY = "(min-width: 760px)";
 
-function useMedia(query: string): boolean {
-  const matches = () => typeof matchMedia === "function" && matchMedia(query).matches;
+/** `untold`: what is said where the window can't be asked. */
+function useMedia(query: string, untold = false): boolean {
+  const matches = () => (typeof matchMedia === "function" ? matchMedia(query).matches : untold);
   const [now, setNow] = useState(matches);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
@@ -83,7 +84,7 @@ export interface RailFold {
 
 export function useRailFold(): RailFold {
   const narrow = useMedia(NARROW_QUERY);
-  const menu = useMedia(MENU_QUERY);
+  const menu = !useMedia(ROOMY_QUERY, true);
   const viewportWidth = useViewportWidth();
   const [picks, setPicks] = useState(() => ({
     wide: readKept(WIDE_KEY),

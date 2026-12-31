@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, messageBox, openSettled } from "./open-session";
-import { openMainWindow, cardOf } from "./open-main-window";
+import { openMainWindow, cardOf, reachAtlas } from "./open-main-window";
 
 const RULE = "Update deal stages in HubSpot when the user asks";
 
@@ -43,6 +43,7 @@ const card = () => screen.getByRole("region", { name: cardOf(blocked(BLOCK).summ
 async function proposed(block: AutoReviewBlock = BLOCK, more: Partial<ApprovalCard> = {}) {
   const engine = new FakeEngine();
   const { user } = await openMainWindow({ engine });
+  reachAtlas();
   await user.type(messageBox(), "Move the Acme pilot to Contract sent{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

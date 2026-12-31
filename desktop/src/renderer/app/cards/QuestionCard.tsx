@@ -1,103 +1,46 @@
 // Question cards in chat and on Approvals: lettered options, the user's own words, and dismissal.
-import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
-import { answerOf, failureWords } from "../../api";
-import type { AskedQuestion, TaskQuestionsResult, TaskView } from "../../../contract/generated";
+import { type Ref, useRef } from "react";
+import type { AskedQuestion, TaskView } from "../../../contract/generated";
 import { useTaskQuestions } from "../../api/asked-cards";
-import { useEngine } from "../../api/engine-context";
-import { EXECUTIONS } from "../../api/executions";
-import { attempt } from "../../lib/attempt";
-import { dismissedNow } from "../session/use-tasks";
 import { useRepZone } from "../../api/settings";
+import { useSettles } from "../../lib/use-settles";
 import { useNow } from "../../lib/use-now";
 import {
   CARD_KIND,
   CardFoot,
   CardFrame,
-  type CardFrom,
   CardHead,
   CardHeading,
   CardMainKey,
+  CardMark,
   CardProblem,
 } from "../../components/card-frame";
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
 import { Skeleton } from "../../components/page";
-import { SayingBars, useSaid } from "../../components/say";
+import { SayingBars } from "../../components/say";
 import { NotNowKey } from "../../components/not-now-key";
 import { CardMore } from "../../components/card-more";
 import { Button } from "../../components/ui/button";
-import { STOP_BRINGING } from "./use-card-attention";
-import { WorkCategoryTag, workBookOf, workMoney, type WorkWorth } from "../approvals/CategoryTag";
+import { STOP_BRINGING, STOP_TASK } from "./use-card-attention";
+import { WorkCategoryTag, workBookOf, workMoney } from "../approvals/CategoryTag";
 import { FigureSource } from "../approvals/FigureSource";
-import { setAside, setAsideWords } from "../../../shared/card-outcome";
-import { useLitCard } from "../../store/lit-card";
+import { setAsideWords } from "../../../shared/card-outcome";
 import { useStore } from "@nanostores/react";
-import { FocusForPress } from "../shell/keep-place";
 import { $arrived } from "../../store/voice";
 import { useKeysWait } from "../../store/reach";
-import { cn } from "../../lib/utils";
+import { HeldAnswer } from "../session/held-answer";
+import { AnswerKeycap, AnswerTray } from "./AnswerTray";
+import { AttachKey, QuestionFiles } from "./QuestionFiles";
+import { ANSWER, DONE, letterOf, SKIPPED, SOMETHING_ELSE, useSteps } from "./question-steps";
 import {
-  HeldAnswer,
-  optionsToSay,
-  useHeldAnswer,
-  useQuestionTakesWords,
-} from "../session/held-answer";
-import type { QuestionReply } from "../../store/question-answers";
-import { AnswerBox } from "./answer-box";
-import { AttachKey, QuestionFiles, useQuestionFiles } from "./QuestionFiles";
-import {
-  ANSWER,
-  answerToSay,
-  choicesToSay,
-  DONE,
-  letterKey,
-  letterOf,
-  SKIPPED,
-  suggestionOf,
-  SOMETHING_ELSE,
-  useSteps,
-} from "./question-steps";
-
-export type AnswerInput = Required<QuestionReply> & {
-  questionId: TaskQuestionsResult["question_id"];
-  fileIds: readonly string[];
-};
-
-/** True once the exact question's answer and attached file IDs were accepted. */
-export type Answer = (input: AnswerInput) => Promise<boolean>;
-
-export interface AnsweredQuestions {
-  questions: readonly AskedQuestion[];
-  answers: readonly string[];
-}
+  type AnsweredQuestions,
+  type AskedProps,
+  type QuestionCardProps,
+  useAsking,
+} from "./use-asking";
 
 const FILES_ONLY = "Use the attached files for this question.";
-const DISMISS_FAILED = "Atlas couldn't dismiss this question. Try again in a moment.";
-
-interface QuestionCardProps {
-  task: TaskView;
-  chatSessionId?: string | null | undefined;
-  answer: Answer;
-  canSend?: boolean | undefined;
-  takesWords?: boolean | undefined;
-  holdPress?: boolean | undefined;
-  from?: CardFrom | null | undefined;
-  work?: WorkWorth | null | undefined;
-  meta?: string | undefined;
-  problem?: string | null | undefined;
-  notNow?:
-    | {
-        press: (question?: string | null) => void;
-        dismiss: (question?: string | null) => void;
-        busy: boolean;
-        backNow?: (question?: string | null) => void;
-        stopBringing?: () => void;
-      }
-    | undefined;
-  settled?: boolean | undefined;
-  inChat?: boolean | undefined;
-}
 
 export function QuestionCard(props: QuestionCardProps) {
   const asked = useTaskQuestions(props.task, {
@@ -115,54 +58,64 @@ export function AnsweredQuestionCard({
   answered: AnsweredQuestions;
 }) {
   const { questions, answers } = answered;
+  const card = useRef<HTMLDivElement>(null);
+  useSettles(card, { id, open: false });
   return (
-    <CardFrame
-      id={id}
-      label={questions[0]?.question ?? CARD_KIND.question}
-      settled={{
-        icon: "help",
-        source: CARD_KIND.question,
-        outcome: "Answered",
-        tone: "success",
-        detail: answers.map(answerWords).join(" · "),
-      }}
-    >
-      {questions.map((question, index) => {
-        const said = answers[index] ?? SKIPPED;
-        const picks = question.multi_select ? said.split("\n") : [];
-        const own = (question.multi_select ? picks : [said]).filter(
-          (one) => one !== SKIPPED && !question.options.includes(one),
-        );
-        return (
-          <div key={`${index}:${question.question}`} className="flex flex-col gap-2">
-            <CardHeading>{question.question}</CardHeading>
-            <Options
-              question={question}
-              answer={said}
-              picks={picks}
-              disabled
-              readOnly
-              onPick={() => {}}
-            />
-            {own.length > 0 && (
-              <p className="m-0 px-2 text-meta text-ink-2">Your answer: {own.join(", ")}</p>
-            )}
-          </div>
-        );
-      })}
-    </CardFrame>
+    <div ref={card} data-answered="">
+      <CardFrame
+        id={id}
+        label={questions[0]?.question ?? CARD_KIND.question}
+        settled={answeredLine(questions, answers)}
+      >
+        {questions.map((question, index) => {
+          const said = answers[index] ?? SKIPPED;
+          const picks = question.multi_select ? said.split("\n") : [];
+          const own = (question.multi_select ? picks : [said]).filter(
+            (one) => one !== SKIPPED && !question.options.includes(one),
+          );
+          return (
+            <div key={`${index}:${question.question}`} className="flex flex-col gap-2">
+              <CardHeading>{question.question}</CardHeading>
+              {question.options.length > 0 && (
+                <AnswerTray
+                  question={question}
+                  answer={said}
+                  picks={picks}
+                  disabled
+                  readOnly
+                  onPick={() => {}}
+                />
+              )}
+              {own.length > 0 && (
+                <p className="m-0 px-2 text-meta text-ink-2">Your answer: {own.join(", ")}</p>
+              )}
+            </div>
+          );
+        })}
+      </CardFrame>
+    </div>
   );
 }
 
-const answerWords = (said: string) => (said === SKIPPED ? "Skipped" : said.split("\n").join(", "));
+/** What was asked, then what was said: `answer-tray.css` gives the question the room to run. */
+const answeredLine = (questions: readonly AskedQuestion[], answers: readonly string[]) =>
+  ({
+    icon: "help",
+    source: questions.map((each) => each.question).join(" "),
+    outcome: answers.map(answerWords).join(" · "),
+    tone: "success",
+  }) as const;
 
-type AskedProps = QuestionCardProps & { asked: UseQueryResult<TaskQuestionsResult> };
+const answerWords = (said: string) => (said === SKIPPED ? "Skipped" : said.split("\n").join(", "));
 
 function Asked(props: AskedProps) {
   const outOfReach = useKeysWait();
   const { task, asked, from, work, meta, problem, notNow, settled = false } = props;
-  const asking = useAsking(props);
-  const { quiet, questionId, files, voice, disabled, steps, write, ownWords } = asking;
+  const card = useRef<HTMLDivElement>(null);
+  const ownWords = useRef<HTMLInputElement>(null);
+  const pressedAt = useRef(0);
+  const asking = useAsking(props, { card, ownWords });
+  const { quiet, questionId, files, voice, disabled, steps } = asking;
   const { step, several, last, question } = steps;
   if (!question)
     return (asked.isPending && !settled) || asked.isError ? (
@@ -176,6 +129,15 @@ function Asked(props: AskedProps) {
       />
     ) : null;
   const filesAnswer = !several && !steps.draft && files.ids.length > 0;
+  const ready = steps.pending || filesAnswer;
+  // One question answered in words has its key beside them; every other key is at the card's foot.
+  const answersHere =
+    !several &&
+    !question.multi_select &&
+    !asking.going &&
+    (ready || question.options.length === 0 || question.answer_kind === "file");
+  const ownGoing =
+    !!asking.going && !question.multi_select && !question.options.includes(asking.going.words);
   const main = () => {
     if (several && !last) return steps.next();
     if (filesAnswer)
@@ -187,22 +149,34 @@ function Asked(props: AskedProps) {
     steps.done();
   };
   return (
-    <div data-question-card={task.id}>
+    <div
+      ref={card}
+      data-question-card={task.id}
+      // The second press of a pair is for the question the first answered, not the one after it.
+      onClickCapture={(event) => {
+        if (event.detail < 2) pressedAt.current = step;
+        else if (pressedAt.current !== step) event.stopPropagation();
+      }}
+      data-keys-on-card={asking.keysOnCard ? "" : undefined}
+      data-answered={asking.gone ? "" : undefined}
+    >
       <CardFrame
         id={task.id}
         label={question.question}
         lit={asking.lit}
         book={workBookOf(work)}
         settled={
-          settled
-            ? {
-                icon: "help",
-                source: CARD_KIND.question,
-                outcome: "Dismissed",
-                tone: "quiet",
-                detail: question.question,
-              }
-            : null
+          asking.gone
+            ? answeredLine(asking.questions, [asking.gone])
+            : settled
+              ? {
+                  icon: "help",
+                  source: CARD_KIND.question,
+                  outcome: "Dismissed",
+                  tone: "quiet",
+                  detail: question.question,
+                }
+              : null
         }
       >
         {!props.inChat && (
@@ -214,54 +188,79 @@ function Asked(props: AskedProps) {
             tag={<WorkCategoryTag work={work} />}
           />
         )}
+        {props.inChat && <CardMark icon="help" />}
         {!props.inChat && work && <FigureSource of={workMoney(work)} />}
         <CardHeading>{question.question}</CardHeading>
         {props.inChat && meta && <p className="m-0 text-meta text-ink-3">{meta}</p>}
         {question.help_text && <p className="m-0 text-ink-2">{question.help_text}</p>}
         {from && asked.data?.happened && <Markdown text={withoutMedia(asked.data.happened)} />}
-        <HeldAnswer held={voice.held} said={voice.said} onUndo={voice.undo} />
-        {!voice.taken && !quiet && (
+        {!quiet && several && voice.taken && (
+          <HeldAnswer held={voice.held} said={voice.said} onUndo={voice.undo} />
+        )}
+        {!quiet && !(several && voice.taken) && (
           <>
-            <Options
+            {question.multi_select && (
+              <p className="m-0 text-meta text-ink-3">Choose all that apply</p>
+            )}
+            <AnswerTray
               question={question}
               answer={steps.answers[step]}
-              picks={steps.picks[step] ?? []}
-              disabled={disabled}
-              onPick={steps.pick}
-              other={
-                question.allow_custom !== false ? { open: steps.writing, onOpen: write } : undefined
+              picks={steps.picks[step]}
+              going={asking.going}
+              disabled={disabled || (voice.taken && !voice.held)}
+              step={step}
+              drafting={steps.draft !== ""}
+              onPick={asking.pick}
+              keyless={asking.keyless}
+              files={
+                <QuestionFiles
+                  files={files}
+                  disabled={disabled || voice.taken}
+                  drops={question.answer_kind === "file" && question.options.length === 0}
+                />
+              }
+              own={
+                steps.writing || ownGoing ? (
+                  <>
+                    {question.options.length > 0 && (
+                      <AnswerKeycap picked={ownGoing} icon={asking.inChatBox ? "pen" : undefined}>
+                        {letterOf(question.options.length)}
+                      </AnswerKeycap>
+                    )}
+                    <OwnWords
+                      ref={ownWords}
+                      question={question}
+                      value={ownGoing ? (asking.going?.words ?? "") : (steps.drafts[step] ?? "")}
+                      disabled={disabled}
+                      readOnly={!!asking.going}
+                      onChange={steps.setDraft}
+                      onEnter={main}
+                      onFirst={asking.onFirst}
+                    />
+                    {question.answer_kind === "file" && question.options.length > 0 && (
+                      <AttachKey files={files} disabled={disabled || voice.taken} />
+                    )}
+                    {answersHere && (
+                      <CardMainKey size="sm" disabled={disabled || !ready} onClick={main}>
+                        {ANSWER}
+                      </CardMainKey>
+                    )}
+                  </>
+                ) : undefined
               }
             />
             {asking.waitingSaid.length > 0 && <SayingBars waiting={asking.waitingSaid} />}
-            <QuestionFiles files={files} disabled={disabled} />
-            {steps.writing && (
-              <div className="flex">
-                <AnswerBox
-                  label={
-                    question.presentation === "widget" && question.options.length > 0
-                      ? "Or write your own answer"
-                      : "Your answer"
-                  }
-                  value={steps.drafts[step] ?? ""}
-                  disabled={disabled}
-                  ref={ownWords}
-                  attach={
-                    question.answer_kind === "file" ? (
-                      <AttachKey files={files} disabled={disabled} />
-                    ) : undefined
-                  }
-                  onChange={steps.setDraft}
-                  onEnter={main}
-                />
-              </div>
+            {asking.going ? (
+              <GoingFoot card={task.id} asking={asking} words={asking.going.words} />
+            ) : (
+              <QuestionKeys
+                task={task}
+                asking={asking}
+                notNow={notNow}
+                ready={ready}
+                onMain={main}
+              />
             )}
-            <QuestionKeys
-              task={task}
-              asking={asking}
-              notNow={notNow}
-              ready={steps.pending || filesAnswer}
-              onMain={main}
-            />
           </>
         )}
         {!settled && quiet && asked.data?.set_aside_until && notNow?.backNow && (
@@ -310,138 +309,6 @@ function SetAsideFoot({
   );
 }
 
-function useAsking({
-  task,
-  chatSessionId,
-  asked,
-  answer,
-  canSend = true,
-  takesWords = false,
-  holdPress = false,
-  notNow,
-  settled = false,
-  inChat = false,
-}: AskedProps) {
-  const engine = useEngine();
-  const queries = useQueryClient();
-  const questions = asked.data?.questions ?? [];
-  const quiet =
-    settled ||
-    setAside({
-      lifecycle: { status: "pending", set_aside_until: asked.data?.set_aside_until ?? null },
-    });
-  const questionId = asked.data?.question_id;
-  const chatSession = chatSessionId ?? task.session_id;
-  const files = useQuestionFiles(task, asked, inChat);
-  const litCard = useLitCard();
-  const [sending, setSending] = useState(false);
-  const [dismissing, setDismissing] = useState(false);
-  const [dismissProblem, setDismissProblem] = useState<string | null>(null);
-  const send = async ({ text, by, answers = [] }: QuestionReply) => {
-    setSending(true);
-    setDismissProblem(null);
-    const went = await answer({ text, by, questionId, fileIds: [...files.ids], answers });
-    setSending(false);
-    if (went) void asked.refetch();
-    return went;
-  };
-  const voice = useHeldAnswer({
-    taskId: task.id,
-    sessionId: task.session_id,
-    ...(chatSessionId ? { chatSessionId } : {}),
-    questionId: questionId ?? null,
-    fileIds: files.ids,
-  });
-  const outOfReach = useKeysWait();
-  const disabled =
-    sending || dismissing || !!notNow?.busy || files.busy || !canSend || quiet || outOfReach;
-  const dismissInChat =
-    inChat && !notNow && questionId && !task.optional_question_id && asked.data?.blocking !== false
-      ? () => {
-          if (disabled) return;
-          setDismissing(true);
-          setDismissProblem(null);
-          void attempt(
-            engine
-              .once("task.dismiss_question", {
-                task_id: task.id,
-                question_id: questionId,
-              })
-              .then(answerOf),
-          )
-            .then(async (done) => {
-              if (!done.ok) {
-                setDismissProblem(failureWords(done.error, DISMISS_FAILED));
-                return;
-              }
-              if (!done.value.accepted) {
-                setDismissProblem(DISMISS_FAILED);
-                return;
-              }
-              await dismissedNow(queries, chatSession, task.id);
-              void queries.invalidateQueries({ queryKey: EXECUTIONS });
-            })
-            .finally(() => setDismissing(false));
-        }
-      : undefined;
-  const go = (reply: QuestionReply) => {
-    if (!holdPress) return void send(reply);
-    const { answers, ...base } = reply;
-    voice.hold(reply.by === "spoken" && answers !== undefined ? { ...base, answers } : base);
-  };
-  const steps = useSteps({ questions, answer: go, disabled, tapAnswers: holdPress });
-  const [wrote] = useState(() => new FocusForPress());
-  const only = steps.several ? undefined : questions[0];
-  useQuestionTakesWords({
-    takes: takesWords && !!only && !voice.taken && !disabled,
-    hold: voice.hold,
-  });
-  const listening = !voice.taken && !disabled;
-  const lit = takesWords && listening && !!only && litCard === null;
-  const write = () => {
-    wrote.press();
-    steps.write();
-  };
-  useLetterKeys({ live: listening && !!steps.question, lit, card: task.id }, (event) =>
-    letterKey(event, steps.question, steps.pick, write),
-  );
-  const waitingSaid = useSaid(
-    !listening
-      ? []
-      : steps.several
-        ? [
-            ...choicesToSay({ questions, pickAt: steps.pickAt }),
-            ...(steps.answered ? answerToSay(steps.sendAll) : []),
-          ]
-        : only?.multi_select
-          ? [
-              ...choicesToSay({ questions, pickAt: steps.pickAt }),
-              ...(steps.pending ? answerToSay(steps.done) : []),
-            ]
-          : optionsToSay({
-              options: only?.options ?? [],
-              click: (option) => steps.settle({ said: option }),
-              hold: voice.hold,
-            }),
-  );
-  return {
-    questions,
-    quiet,
-    questionId,
-    files,
-    voice,
-    disabled,
-    dismissInChat,
-    dismissProblem,
-    go,
-    steps,
-    ownWords: wrote.take,
-    write,
-    lit,
-    waitingSaid,
-  };
-}
-
 function QuestionKeys({
   task,
   asking,
@@ -462,7 +329,7 @@ function QuestionKeys({
       ? "Next"
       : several || (question?.multi_select && question.presentation !== "widget")
         ? DONE
-        : steps.writing || question?.multi_select
+        : question?.multi_select
           ? ANSWER
           : null;
   const arrived = useStore($arrived) === task.id;
@@ -475,13 +342,7 @@ function QuestionKeys({
       card={task.id}
       lit={asking.lit || arrived}
       {...(words !== undefined ? { words } : {})}
-      menu={
-        several ? (
-          <span className="text-meta text-ink-3">
-            {step + 1} of {questions.length}
-          </span>
-        ) : undefined
-      }
+      menu={several ? <Trail questions={questions} steps={steps} /> : undefined}
     >
       {notNow && (
         <>
@@ -495,7 +356,7 @@ function QuestionKeys({
             disabled={disabled}
             onClick={() => notNow.dismiss(questionId)}
           >
-            Stop
+            {STOP_TASK}
           </Button>
         </>
       )}
@@ -523,22 +384,130 @@ function QuestionKeys({
   );
 }
 
-function useLetterKeys(
-  { live, lit, card }: { live: boolean; lit: boolean; card: string },
-  onKey: (event: KeyboardEvent) => void,
-) {
-  useEffect(() => {
-    if (!live) return;
-    const press = (event: KeyboardEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      const inCard = target?.closest("[data-question-card]");
-      if (inCard ? inCard.getAttribute("data-question-card") !== card : !lit) return;
-      if (!inCard && target?.closest("[data-card]")) return;
-      onKey(event);
-    };
-    window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
-  });
+/** What was said to each question so far, each a press from being changed. */
+function Trail({
+  questions,
+  steps,
+}: {
+  questions: readonly AskedQuestion[];
+  steps: ReturnType<typeof useSteps>;
+}) {
+  return (
+    <>
+      <span className="flex-none text-meta text-ink-3">
+        {steps.step + 1} of {questions.length}
+      </span>
+      {questions.map((question, index) => {
+        const said = steps.answers[index];
+        if (said === undefined || index === steps.step) return null;
+        return (
+          <Button
+            key={index}
+            size="sm"
+            variant="ghost"
+            aria-label={`${question.question} ${answerWords(said)}. Change`}
+            onClick={() => steps.goTo(index)}
+            className="max-w-36 min-w-0"
+          >
+            <span className="truncate">{answerWords(said)}</span>
+          </Button>
+        );
+      })}
+    </>
+  );
+}
+
+/** While an answer waits out its Undo, in its keys' place. */
+function GoingFoot({
+  card,
+  asking,
+  words,
+}: {
+  card: string;
+  asking: ReturnType<typeof useAsking>;
+  words: string;
+}) {
+  const { held, problem, again } = asking.voice;
+  return (
+    <div data-going-foot="" className="mt-auto">
+      <CardFoot
+        card={card}
+        menu={
+          problem ? (
+            <CardProblem>{problem}</CardProblem>
+          ) : (
+            <>
+              <span role="status" className="text-meta text-ink-3">
+                Telling Atlas <span className="sr-only">“{answerWords(words)}”</span>
+              </span>
+              <Button size="sm" variant="ghost" disabled={!held} onClick={asking.takeBack}>
+                Undo
+              </Button>
+            </>
+          )
+        }
+      >
+        {problem ? (
+          <>
+            <Button size="sm" variant="ghost" onClick={asking.takeBack}>
+              Change
+            </Button>
+            <CardMainKey disabled={asking.disabled} onClick={again}>
+              Try again
+            </CardMainKey>
+          </>
+        ) : (
+          <Button size="sm" variant="quiet" disabled={!held} onClick={asking.sendNow}>
+            Send now
+          </Button>
+        )}
+      </CardFoot>
+    </div>
+  );
+}
+
+function OwnWords({
+  ref,
+  question,
+  value,
+  disabled,
+  readOnly,
+  onChange,
+  onEnter,
+  onFirst,
+}: {
+  ref: Ref<HTMLInputElement>;
+  question: AskedQuestion;
+  value: string;
+  disabled: boolean;
+  readOnly: boolean;
+  onChange: (words: string) => void;
+  onEnter: () => void;
+  /** A key in the box while it is empty. */
+  onFirst: (event: KeyboardEvent) => void;
+}) {
+  const beside = question.options.length > 0;
+  return (
+    <input
+      ref={ref}
+      type="text"
+      value={value}
+      disabled={disabled}
+      readOnly={readOnly}
+      aria-label={
+        question.presentation === "widget" && beside ? "Or write your own answer" : "Your answer"
+      }
+      placeholder={beside ? SOMETHING_ELSE : "Your answer"}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (value === "" && !readOnly) onFirst(event.nativeEvent);
+        if (event.key !== "Enter" || event.nativeEvent.isComposing || readOnly) return;
+        if (event.metaKey || event.ctrlKey) return;
+        event.preventDefault();
+        onEnter();
+      }}
+    />
+  );
 }
 
 function Unread({
@@ -578,146 +547,17 @@ function Unread({
   );
 }
 
+/** A question's answers alone, for a card that keeps its own keys. */
 export function Options({
   question,
   answer,
-  picks = [],
   disabled,
-  readOnly = false,
   onPick,
-  other,
 }: {
   question: AskedQuestion;
   answer: string | undefined;
-  picks?: readonly string[] | undefined;
   disabled: boolean;
-  readOnly?: boolean | undefined;
   onPick: (option: string) => void;
-  other?: { open: boolean; onOpen: () => void } | undefined;
 }) {
-  const optionId = useId();
-  const suggested = readOnly ? null : suggestionOf(question);
-  if (question.options.length === 0) return null;
-  return (
-    <div role="group" aria-label={question.question} className="flex flex-col gap-2">
-      {question.multi_select && (
-        <p className="m-0 px-2 text-meta text-ink-3">Choose all that apply</p>
-      )}
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        {question.options.map((option, index) => {
-          const details = question.option_details?.[option];
-          const descriptionId = details?.description ? `${optionId}-${index}` : undefined;
-          return (
-            <li key={option}>
-              <OptionRow
-                letter={letterOf(index)}
-                picked={question.multi_select ? picks.includes(option) : answer === option}
-                disabled={disabled}
-                onClick={() => onPick(option)}
-                danger={details?.style === "danger" || option === question.danger}
-                primary={details?.style === "primary"}
-                suggested={suggested?.option === option}
-                descriptionId={descriptionId}
-              >
-                {option}
-              </OptionRow>
-              {details?.description && (
-                <p id={descriptionId} className="m-0 pb-1.5 pl-10 text-meta text-ink-3">
-                  {details.description}
-                </p>
-              )}
-            </li>
-          );
-        })}
-        {other && (
-          <li>
-            <OptionRow
-              letter={letterOf(question.options.length)}
-              expanded={other.open}
-              disabled={disabled}
-              onClick={other.onOpen}
-              quiet
-            >
-              {SOMETHING_ELSE}
-            </OptionRow>
-          </li>
-        )}
-      </ul>
-      {answer === SKIPPED && (
-        <p className="m-0 px-2 text-faint text-ink-3">
-          {readOnly ? "Skipped." : "Skipped. Pick one to answer it after all."}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function OptionRow({
-  letter,
-  picked,
-  primary = false,
-  suggested = false,
-  expanded,
-  disabled,
-  danger = false,
-  descriptionId,
-  quiet = false,
-  onClick,
-  children,
-}: {
-  letter: string;
-  picked?: boolean | undefined;
-  expanded?: boolean | undefined;
-  disabled: boolean;
-  danger?: boolean | undefined;
-  primary?: boolean | undefined;
-  suggested?: boolean | undefined;
-  descriptionId?: string | undefined;
-  quiet?: boolean | undefined;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      data-raw="row"
-      type="button"
-      disabled={disabled}
-      aria-pressed={picked}
-      aria-expanded={expanded}
-      aria-keyshortcuts={letter}
-      aria-describedby={descriptionId}
-      onClick={onClick}
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-2.5 rounded-inset px-2 py-1 text-left outline-offset-2 hover:bg-paper disabled:cursor-default disabled:opacity-60",
-        picked && "bg-paper-3",
-        quiet ? "text-ink-3" : "text-ink",
-      )}
-    >
-      <OptionLetter letter={letter} picked={picked} />
-      <span className={cn((picked || primary) && "font-medium", danger && "text-warn")}>
-        {children}
-      </span>
-      {suggested && <span className="flex-none text-meta text-ink-3">Suggested</span>}
-    </button>
-  );
-}
-
-export function OptionLetter({
-  letter,
-  picked = false,
-}: {
-  letter: string;
-  picked?: boolean | undefined;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex size-[22px] flex-none items-center justify-center rounded-[6px] text-faint font-medium",
-        picked ? "bg-ink text-paper-2" : "bg-paper text-ink-2",
-      )}
-    >
-      {letter}
-    </span>
-  );
+  return <AnswerTray question={question} answer={answer} disabled={disabled} onPick={onPick} />;
 }

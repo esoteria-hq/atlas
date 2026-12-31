@@ -457,7 +457,7 @@ function ZoomBar({ zoom }: { zoom: Zoom }) {
       <div
         role="toolbar"
         aria-label="Zoom"
-        className="flex items-center gap-1 rounded-full bg-paper-2 p-1 shadow-(--shadow-raise)"
+        className="flex items-center gap-1 rounded-[10px] bg-paper-2 p-1 shadow-(--shadow-raise)"
       >
         <Button
           size="icon-sm"

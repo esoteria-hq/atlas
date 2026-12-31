@@ -6,10 +6,11 @@ import { MEMORY_KEY, type PointKind, type ShownLine, useMemoryMarkers } from "..
 import { useMemoryApi } from "../../api/engine-memory";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { WalkGroup } from "../../components/walk";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { LINE, LINES, OFF, SectionHead, THIRD } from "./memory-parts";
+import { LINE, LINES, OFF, SectionHead, TextKey, THIRD } from "./memory-parts";
 
 /** The overview's kinds whose lines live in USER.md or MEMORY.md, which Forget reaches. */
 export const FORGETTABLE: ReadonlySet<PointKind> = new Set<PointKind>([
@@ -31,9 +32,12 @@ const STORE_LABEL: Record<string, string> = {
 export function ForgetLine({
   line: { text, shown },
   disabled,
+  inWords = false,
 }: {
   line: ShownLine;
   disabled?: boolean;
+  /** Its key is a word among a line's others, not a button of its own. */
+  inWords?: boolean;
 }) {
   const memoryApi = useMemoryApi();
   const queries = useQueryClient();
@@ -61,6 +65,16 @@ export function ForgetLine({
     setBusy(false);
   };
 
+  if (!asking && inWords)
+    return (
+      <TextKey
+        label={`Forget: ${shown}`}
+        disabled={disabled || offline}
+        onClick={() => setAsking(true)}
+      >
+        Forget
+      </TextKey>
+    );
   if (!asking)
     return (
       <Button
@@ -89,7 +103,8 @@ export function ForgetLine({
   );
 }
 
-export function DontRelearn() {
+/** What the user had Atlas forget, a few words each; `onLane`, as a leaf beside Memory's others. */
+export function DontRelearn({ onLane = false }: { onLane?: boolean }) {
   const memoryApi = useMemoryApi();
   const queries = useQueryClient();
   const offline = useOffline();
@@ -107,31 +122,46 @@ export function DontRelearn() {
     setBusy(null);
   };
 
+  const words = (
+    <p className="m-0 max-w-[62ch] text-body text-ink-3">
+      What you had Atlas forget. It keeps only these few words, so it doesn't learn the same thing
+      again. Remove one and Atlas may learn it again.
+    </p>
+  );
+  const list = (
+    <ul className={LINES}>
+      {markers.map((marker) => (
+        <li key={marker.id} className={LINE}>
+          <span className="col-start-1">{marker.topic}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Remove marker: ${marker.topic}`}
+            title={offline ? OFF : undefined}
+            disabled={offline || busy === marker.id}
+            onClick={() => void remove(marker.id, marker.topic)}
+            className={cn(THIRD)}
+          >
+            Remove
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+  if (onLane)
+    return (
+      <WalkGroup name="Don't relearn">
+        <div data-walk-item="" className="leaf memory-leaf w-[308px]">
+          {words}
+          <div className="min-h-0 overflow-y-auto px-2">{list}</div>
+        </div>
+      </WalkGroup>
+    );
   return (
     <section aria-label="Don't relearn" className="flex flex-col gap-2">
       <SectionHead title="Don't relearn" />
-      <p className="m-0 max-w-[62ch] text-body text-ink-3">
-        What you had Atlas forget. It keeps only these few words, so it doesn't learn the same thing
-        again. Remove one and Atlas may learn it again.
-      </p>
-      <ul className={LINES}>
-        {markers.map((marker) => (
-          <li key={marker.id} className={LINE}>
-            <span className="col-start-1">{marker.topic}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`Remove marker: ${marker.topic}`}
-              title={offline ? OFF : undefined}
-              disabled={offline || busy === marker.id}
-              onClick={() => void remove(marker.id, marker.topic)}
-              className={cn(THIRD)}
-            >
-              Remove
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {words}
+      {list}
     </section>
   );
 }

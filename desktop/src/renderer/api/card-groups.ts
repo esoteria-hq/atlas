@@ -131,14 +131,15 @@ export function groupKeys(card: ApprovalCard, count: number): { yes: string; no:
 /** One thing waiting in a chat: a card group (by its group) or a single card (by its id). */
 export type ChatWaiting = { kind: "group" | "card"; id: string };
 
-/** What waits in a chat, in its order: the newest waiting thing, a single card or a group, which
- * takes the light as it arrives; and the single waiting cards, unlit while a group holds it. */
+/** What waits in a chat, in its order: the oldest waiting thing, a single card or a group, which
+ * holds the light until it is answered and then hands it down; and the single waiting cards, unlit
+ * while a group holds it. */
 export function chatWaiting(replies: readonly (readonly CardPart[])[]): {
-  newest: ChatWaiting | null;
+  oldest: ChatWaiting | null;
   singles: string[];
   groups: string[];
 } {
-  let newest: ChatWaiting | null = null;
+  let oldest: ChatWaiting | null = null;
   const singles: string[] = [];
   const groups: string[] = [];
   const waits = (part: CardPart) => part.card.status === "pending" && !part.deciding;
@@ -148,19 +149,19 @@ export function chatWaiting(replies: readonly (readonly CardPart[])[]): {
       const group = groupOf(drawn, part);
       if (group) {
         if (group[0] !== part || !group.some(waits) || !part.card.group) continue;
-        newest = { kind: "group", id: part.card.group };
+        oldest ??= { kind: "group", id: part.card.group };
         groups.push(part.card.group);
       } else if (waits(part)) {
-        newest = { kind: "card", id: part.card.id };
+        oldest ??= { kind: "card", id: part.card.id };
         singles.push(part.card.id);
       }
     }
   }
-  return { newest, singles, groups };
+  return { oldest, singles, groups };
 }
 
 /** How the user has moved a chat's light: their aim and how many aims they have made, the same two
- * as the chat's newest waiting thing arrived, and the group they picked with the aim it found. */
+ * as the chat was opened, and the group they picked with the aim it found. */
 export interface LightMoves {
   target: string | null;
   aims: number;
@@ -168,13 +169,15 @@ export interface LightMoves {
   picked: { group: string; at: string | null; aims: number } | null;
 }
 
+/** Who holds a chat's light, and so its one black key: a group or card the user went to since they
+ * opened the chat, else the oldest thing still waiting. */
 export function lightOwner(
-  { newest, singles, groups }: ReturnType<typeof chatWaiting>,
+  { oldest, singles, groups }: ReturnType<typeof chatWaiting>,
   { target, aims, arrival, picked }: LightMoves,
 ): ChatWaiting | null {
   if (picked && picked.at === target && picked.aims === aims && groups.includes(picked.group))
     return { kind: "group", id: picked.group };
   const aimedSince = target !== arrival.target || aims !== arrival.aims;
   if (target && aimedSince && singles.includes(target)) return { kind: "card", id: target };
-  return newest;
+  return oldest;
 }

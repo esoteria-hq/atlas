@@ -522,7 +522,9 @@ export class FakeEngine extends FakeWorkEngine {
       const task = this.work.tasks.get(params.task_id);
       if (task)
         this.work.keepAnswer(task, params, exchange.socket, this.handlers["task.questions"]);
-      if (!task || task.parent_id || task.optional_question_id) {
+      // Atlas's own work has no chat of the user's to send into: its task goes on by itself.
+      const inChat = !!task && this.sessions.has(task.session_id);
+      if (!task || !inChat || task.parent_id || task.optional_question_id) {
         this.work.handlers["task.answer"](params, exchange);
         return;
       }

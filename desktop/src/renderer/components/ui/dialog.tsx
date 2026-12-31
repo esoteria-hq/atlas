@@ -4,7 +4,7 @@ import type * as React from "react";
 import { cn } from "@renderer/lib/utils";
 
 const SCRIM =
-  'fixed inset-0 z-60 bg-[rgba(18,17,23,0.22)] [:root[data-theme="dark"]_&]:bg-[rgba(0,0,0,0.62)] backdrop-blur-[2px] animate-scrim-in motion-reduce:animate-none reduce-transparency:bg-[rgba(18,17,23,0.5)] [:root[data-theme="dark"]_&]:reduce-transparency:bg-[rgba(0,0,0,0.82)] reduce-transparency:backdrop-blur-none';
+  'screen-print fixed inset-0 z-60 bg-[rgba(243,242,244,0.66)] [:root[data-theme="dark"]_&]:bg-[rgba(0,0,0,0.62)] backdrop-blur-[3px] animate-scrim-in motion-reduce:animate-none reduce-transparency:bg-paper [:root[data-theme="dark"]_&]:reduce-transparency:bg-[rgba(0,0,0,0.82)] reduce-transparency:backdrop-blur-none';
 const SCRIM_BLUR = "backdrop-blur-[8px]";
 
 const Dialog = Primitive.Root;
@@ -13,7 +13,7 @@ const DialogTitle = Primitive.Title;
 /** The one window that floats in front of a page: under the top of the screen, so it grows down and
  * its head never moves, white, with the app's own corner and shadow. */
 const WINDOW =
-  "inset-x-0 top-[12vh] mx-auto flex max-h-[min(760px,80vh)] flex-col rounded-paper-2 bg-paper-2 shadow-pop animate-window-in motion-reduce:animate-none max-[560px]:top-4 max-[560px]:max-h-[calc(100dvh-32px)]";
+  "inset-x-0 top-[12vh] mx-auto flex max-h-[min(760px,80vh)] flex-col rounded-[18px] bg-paper-2 shadow-pop animate-window-in motion-reduce:animate-none max-[560px]:top-4 max-[560px]:max-h-[calc(100dvh-32px)]";
 const WINDOW_SIZES = {
   /** A question, or a form of a few fields. */
   sm: "w-[min(440px,calc(100vw-32px))]",

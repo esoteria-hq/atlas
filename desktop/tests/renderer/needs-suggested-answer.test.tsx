@@ -1,5 +1,5 @@
 // A question Atlas suggests an answer to, on its card and on its row in Needs you.
-import { act, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
 import { setPressUndoMs, UNDO_MS } from "../../src/renderer/store/voice";
@@ -63,20 +63,20 @@ describe("a suggested answer", () => {
     expect(card.getByRole("button", { name: /Friday/ })).not.toHaveTextContent("Suggested");
   });
 
-  it("is said on the row with its reason, and its key there answers after the Undo", async () => {
+  it("is said on its tile with the reason, and its key there answers after the Undo", async () => {
     const { user, row, answers } = await twoQuestions(DAY);
     expect(row).toHaveTextContent(`Suggested: Thursday · ${WHY}`);
     setPressUndoMs(UNDO_MS);
     await user.click(within(row).getByRole("button", { name: "Thursday" }));
-    expect(row).toHaveTextContent("Your answer: Thursday");
+    expect(screen.getByText("Telling Atlas “Thursday”.")).toBeVisible();
     expect(answers).toEqual([]);
 
-    await user.click(within(row).getByRole("button", { name: "Undo" }));
-    expect(row).toHaveTextContent("Suggested: Thursday");
+    await user.click(screen.getByRole("button", { name: /^Undo/ }));
+    const back = await shownCard(DAY.question);
     expect(answers).toEqual([]);
 
     act(() => setPressUndoMs(0));
-    await user.click(within(row).getByRole("button", { name: "Thursday" }));
+    await user.click(within(back).getByRole("button", { name: /Thursday/ }));
     await waitFor(() =>
       expect(answers).toEqual([{ task_id: "demo", question_id: "q-demo", text: "Thursday" }]),
     );

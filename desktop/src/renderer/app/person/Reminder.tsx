@@ -11,21 +11,26 @@ import { Modal, ModalField } from "../../components/modal";
 import { toast, toastWithSilentUndo, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { DateField } from "../../components/ui/date-field";
-import { dayKeyOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { dayOf } from "../../lib/day-clock";
+import { dayKeyIn, dayKeyOf } from "../../lib/time";
+import { after } from "../../lib/timers";
 import { useChatStores } from "../session";
 import { useNow } from "../../lib/use-now";
 import { lower } from "../../lib/words";
 import { reminderWhen } from "./reminder-words";
 import { waitsForAtlas } from "../rolodex";
+import { focusFree } from "../shell/keep-place";
 import { FIELD_LABEL } from "../../components/ui/field";
 
 const OFFLINE = "Atlas hasn't answered yet, so no reminder is set yet. Ask again when it's back.";
 
 export function useReminder(email: string | null, first: string, offline: boolean) {
   const reminders = useRemindersApi();
+  const zone = useRepZone();
   const queries = useQueryClient();
   const reminder = useReminders(email).data?.[0] ?? null;
-  const reload = () => void queries.invalidateQueries({ queryKey: ["people", "reminders", email] });
+  const reload = () => queries.invalidateQueries({ queryKey: ["people", "reminders", email] });
   const slot = `reminder-${email}`;
 
   const set = async (ask: ReminderAsk): Promise<boolean> => {
@@ -35,14 +40,14 @@ export function useReminder(email: string | null, first: string, offline: boolea
     }
     try {
       const { reminder: set, existed } = await reminders.setReminder(ask);
-      reload();
+      await reload();
       if (existed) {
         toast(
-          `You already have a reminder about ${first} for ${reminderWhen(set)}: ${lower(set.what)}.`,
+          `You already have a reminder about ${first} for ${reminderWhen(set, zone)}: ${lower(set.what)}.`,
         );
       } else {
         toastWithSilentUndo(
-          `Reminder set for ${reminderWhen(set)}: ${lower(set.what)}. Nothing goes to ${first}.`,
+          `Reminder set for ${reminderWhen(set, zone)}: ${lower(set.what)}. Nothing goes to ${first}.`,
           { label: "Set reminder", run: () => void cancel(set, true) },
           { slot },
         );
@@ -61,8 +66,8 @@ export function useReminder(email: string | null, first: string, offline: boolea
       toast("Atlas couldn't cancel that reminder. It is still set; try again.");
       return;
     }
-    reload();
-    const when = reminderWhen(canceled);
+    void reload();
+    const when = reminderWhen(canceled, zone);
     if (isUndo) {
       toast(`Undone: no reminder for ${when}.`, { slot });
       return;
@@ -76,7 +81,7 @@ export function useReminder(email: string | null, first: string, offline: boolea
             .setReminder({ email: canceled.email, day: canceled.day, what: canceled.what })
             .then(
               () => {
-                reload();
+                void reload();
                 toast(`Reminder back for ${when}.`, { slot });
               },
               () => toast("Atlas couldn't bring that reminder back. Set it again from the page."),
@@ -86,9 +91,47 @@ export function useReminder(email: string | null, first: string, offline: boolea
     );
   };
 
+  /** Carries the reminder to another day: the new one is set before the old one goes. */
+  const move = async (day: string, words?: string): Promise<boolean> => {
+    if (!reminder || !email) return false;
+    const what = words ?? reminder.what;
+    if (waitsForAtlas(offline)) return false;
+    if (day === reminder.day && what === reminder.what) return true;
+    const was = reminder;
+    try {
+      const { reminder: moved } = await reminders.setReminder({ email, day, what });
+      if (moved.id !== was.id) await reminders.cancelReminder(was.id);
+      await queries.invalidateQueries({ queryKey: ["people", "reminders", email] });
+      toastWithUndo(
+        `Reminder moved to ${reminderWhen(moved, zone)}.`,
+        {
+          label: "Move reminder",
+          run: () =>
+            void reminders
+              .setReminder({ email, day: was.day, what: was.what })
+              .then(() => reminders.cancelReminder(moved.id))
+              .then(
+                () => {
+                  void reload();
+                  toast(`Reminder back on ${reminderWhen(was, zone)}.`, { slot });
+                },
+                () => toast("Atlas couldn't move that reminder back. Try again from the page."),
+              ),
+        },
+        { slot },
+      );
+      return true;
+    } catch {
+      void reload();
+      toast("Atlas couldn't move that reminder. Try again.");
+      return false;
+    }
+  };
+
   return {
     reminder,
     set,
+    move,
     cancelSet: () => {
       if (!reminder) return;
       if (!waitsForAtlas(offline)) void cancel(reminder);
@@ -106,30 +149,49 @@ export function ReminderSheet({
   email,
   first,
   offline,
+  on = null,
+  carried = null,
   onSet,
+  onMove,
   onClose,
 }: {
   email: string;
   first: string;
   offline: boolean;
+  /** The day it opens on, where one was picked on the line. */
+  on?: string | null;
+  /** The reminder being changed, rather than a new one. */
+  carried?: PersonReminder | null;
+  onMove: (day: string, what: string) => Promise<boolean>;
   onSet: (ask: ReminderAsk) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { unsent } = useChatStores();
+  const zone = useRepZone();
   const kept = { what: `reminder-what:${email}`, day: `reminder-day:${email}` };
-  const [what, setWhat] = useState(() => unsent.get(kept.what));
-  const [day, setDay] = useState(() => unsent.get(kept.day) || nextWorkday(new Date()));
+  const [what, setWhat] = useState(() => carried?.what ?? unsent.get(kept.what));
+  const [day, setDay] = useState(
+    () => carried?.day ?? on ?? (unsent.get(kept.day) || nextWorkday(dayOf(Date.now(), zone))),
+  );
   const [busy, setBusy] = useState(false);
-  const today = dayKeyOf(useNow(60_000));
+  const today = dayKeyIn(useNow(60_000), zone);
   const go = async () => {
     if (busy || !day || day < today) return;
     setBusy(true);
-    const ok = await onSet({ email, day, what: what.trim() || `Follow up with ${first}` });
+    const words = what.trim() || `Follow up with ${first}`;
+    const ok = await (carried ? onMove(day, words) : onSet({ email, day, what: words }));
     setBusy(false);
     if (!ok) return;
     unsent.set(kept.what, "");
     unsent.set(kept.day, "");
     onClose();
+    // It stands on its day now, so that is where the user is, unless they have gone on since: a
+    // window opened meanwhile would take the focus back with its field's words picked, to be typed
+    // over.
+    after(60, () => {
+      const landed = document.querySelector<HTMLElement>("[data-carry]");
+      if (landed && focusFree(landed.closest("main"))) landed.focus();
+    });
   };
   return (
     <Modal
@@ -147,7 +209,7 @@ export function ReminderSheet({
             aria-busy={busy}
             onClick={() => void go()}
           >
-            {busy ? "Setting…" : "Set the reminder"}
+            {busy ? "Setting…" : carried ? "Change the reminder" : "Set the reminder"}
           </Button>
         </>
       }
@@ -159,7 +221,7 @@ export function ReminderSheet({
         placeholder={`Follow up with ${first}`}
         onChange={(event) => {
           setWhat(event.target.value);
-          unsent.set(kept.what, event.target.value);
+          if (!carried) unsent.set(kept.what, event.target.value);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -178,7 +240,7 @@ export function ReminderSheet({
           value={day}
           onChange={(picked) => {
             setDay(picked);
-            unsent.set(kept.day, picked);
+            if (!carried) unsent.set(kept.day, picked);
           }}
           className="w-full"
         />

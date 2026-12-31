@@ -24,7 +24,7 @@ async function openConnectors(engine: FakeEngine) {
     bridge: { links: { open: links, openDriveFile: () => undefined } },
   });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   return { ...page, links };
 }
 
@@ -115,7 +115,7 @@ describe("Connecting with a key", () => {
       { connection_id: "connection-1", settings: { crm_recording: "not_sure" } },
     ]);
     expect(engine.connections[0]?.settings).toEqual({ crm_recording: "not_sure" });
-    const tile = within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+    const tile = within(screen.getByRole("region", { name: /^Connected/ })).getByRole("article", {
       name: "Instantly",
     });
     expect(tile.getAttribute("title")).toContain("Acme Outbound");
@@ -127,7 +127,7 @@ describe("Connecting with a key", () => {
     const page = await openConnectors(engine);
 
     await page.user.click(
-      within(screen.getByRole("region", { name: "Connected" })).getByRole("button", {
+      within(screen.getByRole("region", { name: /^Connected/ })).getByRole("button", {
         name: "Manage Instantly",
       }),
     );
@@ -226,7 +226,7 @@ describe("Connecting Clay", () => {
     await waitFor(() =>
       expect(statuses()).toContain(`Clay connected as Acme Research. ${NOT_FOUND}`),
     );
-    const tile = within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+    const tile = within(screen.getByRole("region", { name: /^Connected/ })).getByRole("article", {
       name: "Clay",
     });
     expect(tile.getAttribute("title")).toContain(NOT_FOUND);
@@ -316,7 +316,7 @@ describe("Connecting Stripe, by Esoteria's app or a restricted key", () => {
     engine.connectedByAdmin("stripe", "finance@acme.com", "Acme Inc");
     await openConnectors(engine);
 
-    const tile = within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+    const tile = within(screen.getByRole("region", { name: /^Connected/ })).getByRole("article", {
       name: "Stripe",
     });
 

@@ -47,9 +47,9 @@ export function AskingClock({ asking }: { asking: Asking }) {
   useEffect(() => (still ? undefined : nextFrame(() => setRunning(true))), [still, asking]);
   const share = asking.waitMs > 0 ? Math.min(1, left / asking.waitMs) : 0;
   return (
-    <div aria-hidden="true" data-asking-clock="" className="-mb-3 h-px w-full">
+    <div aria-hidden="true" data-asking-clock="" className="-mb-3 h-0.5 w-full">
       <div
-        className="h-px origin-left bg-ink/[0.32]"
+        className="h-0.5 rounded-full bg-[linear-gradient(to_right,var(--ice-to-amber))]"
         style={{
           width: running ? "0%" : `${still ? 100 : share * 100}%`,
           transition: running ? `width ${left}ms linear` : undefined,

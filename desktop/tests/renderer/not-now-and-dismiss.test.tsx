@@ -101,7 +101,7 @@ it("Needs you lists what is set aside, and Bring it back now puts each back (liv
     expect(screen.queryByRole("region", { name: DRAFT.summary })).not.toBeInTheDocument(),
   );
 
-  const aside = within(await screen.findByRole("region", { name: "Set aside" }));
+  const aside = within(await screen.findByRole("region", { name: /^Set aside/ }));
   const row = within(await aside.findByRole("listitem", { name: DRAFT.heading ?? DRAFT.summary }));
   expect(row.getByText(/^Back (tomorrow |\w+day )?at 8 am\.$/)).toBeVisible();
   await user.click(row.getByRole("button", { name: "Bring it back now" }));
@@ -112,7 +112,7 @@ it("Needs you lists what is set aside, and Bring it back now puts each back (liv
     decision: "back_now",
     by: "pressed",
   });
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Set aside" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("region", { name: /^Set aside/ })).toBeNull());
 });
 it.each([
   [
@@ -151,14 +151,20 @@ it.each([
     const name = "stuck" in card ? card.title : "Which region should Atlas look in?";
     const shown = within(await screen.findByRole("region", { name }));
 
-    if ("stuck" in card) {
-      await user.click(shown.getByRole("button", { name: "More" }));
-      await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
-    } else {
-      await user.click(shown.getByRole("button", { name: "Stop" }));
-    }
+    if ("stuck" in card) await user.click(shown.getByRole("button", { name: "More" }));
+    const stop =
+      "stuck" in card
+        ? await screen.findByRole("menuitem", { name: "Stop this task" })
+        : shown.getByRole("button", { name: "Stop this task" });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await user.click(stop);
 
     await waitFor(() => expect(screen.queryByRole("region", { name })).not.toBeInTheDocument());
+    // It is held back for as long as its note stands.
+    expect(engine.requests.some((one) => one.method === "execution.attention")).toBe(false);
+    await undoRunsOut();
+    vi.useRealTimers();
+    expect(engine.requests.some((one) => one.method === "execution.attention")).toBe(true);
     await searchTo(user, "Activity");
     await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
     const dismissed = within(await shownCard("Dismissed"));
@@ -176,8 +182,9 @@ it("a result's Dismiss takes the approval card its work prepared, and What Atlas
   const engine = new FakeEngine();
   reviewingCard(engine);
   const { user } = await openMainWindow({ engine });
-  const result = within(await shownCard("Pricing follow-up"));
+  // One card at a time stands over Home's row.
   expect(await shownCard(PRICING_DRAFT.summary)).toBeVisible();
+  const result = within(await shownCard("Pricing follow-up"));
 
   await user.click(result.getByRole("button", { name: "Dismiss" }));
 
@@ -315,7 +322,7 @@ it("an approval card's set-aside toast has Undo, which brings the card back at o
   expect(
     draft?.lifecycle.status === "pending" ? draft.lifecycle.set_aside_until : undefined,
   ).toBeNull();
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Set aside" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("region", { name: /^Set aside/ })).toBeNull());
 });
 
 it("an Atlas card's set-aside toast has Undo, which brings the card back at once", async () => {

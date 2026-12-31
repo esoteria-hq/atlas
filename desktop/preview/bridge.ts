@@ -10,7 +10,7 @@ import {
   fakeBridge,
 } from "../tests/renderer/fake-bridge";
 import type { FakeComputer } from "../tests/renderer/fake-grants";
-import { type Scene, updateIn, verdictIn } from "./scenes";
+import { type Scene, stoppedAccountIn, updateIn, verdictIn } from "./scenes";
 
 /** Recording a meeting as main would say it goes: starting, recording, then saving to idle. */
 function recorder(): AtlasBridge["meetings"] {
@@ -51,6 +51,7 @@ export function previewBridge(
   computer: FakeComputer,
   compose: FakeCompose,
 ): AtlasBridge {
+  const stopped = stoppedAccountIn(scene);
   return {
     ...fakeBridge({
       computer,
@@ -77,10 +78,16 @@ export function previewBridge(
           mac_app: null,
         }),
       }),
+      ...(stopped && { account: stopped }),
       // No provider signs a preview in; the page says it waits for the sign-in.
       openSignIn: async (url) => console.info("[preview] a sign-in would open", url),
     }),
     meetings: recorder(),
+    whereAtlasRuns: {
+      place: async () => ({ on: "esoteria", address: "wss://atlas.example" }) as const,
+      connect: async () => ({ ok: true }) as const,
+      switchToThisComputer: async () => "none-here" as const,
+    },
     links: {
       open: (url) => {
         window.open(url, "_blank", "noopener");

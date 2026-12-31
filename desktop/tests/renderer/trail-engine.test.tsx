@@ -485,7 +485,7 @@ describe("What Atlas did, from the engine", () => {
 
     const behind = await within(list()).findByRole("button", { name: /^Behind the scenes · 10/ });
     expect(behind).toHaveAttribute("aria-expanded", "false");
-    expect(behind).toHaveTextContent(/^Behind the scenes · 10$/);
+    expect(behind).toHaveTextContent(/^Behind the scenes · 10Kept 142 People pages up to date/);
     expect(behind).toHaveAccessibleDescription(
       "Kept 142 People pages up to date · Ran your mail digest routine · Checked 1 open item · " +
         "Looked into 1 thing on its own · Learned 3 things about how you work",
@@ -536,18 +536,19 @@ describe("What Atlas did, from the engine", () => {
     let open = await menu();
     const item = open.getByRole("menuitem", { name: "Activity" });
     expect(item).toHaveAttribute("aria-current", "page");
-    expect(icons(item)).toEqual(["layers"]);
+    expect(icons(item)).toEqual(["clock"]);
     expect(icons(open.getByRole("menuitem", { name: "Settings" }))).toEqual(["gear"]);
-    expect(icons(open.getByRole("menuitem", { name: "Library" }))).toEqual(["doc"]);
+    expect(icons(open.getByRole("menuitem", { name: "Memory" }))).toEqual(["book"]);
+    expect(open.queryByRole("menuitem", { name: "Library" })).toBeNull();
     await user.keyboard("{Escape}");
     await user.click(rail().getByRole("button", { name: "Collapse sidebar" }));
     open = await menu();
-    expect(icons(open.getByRole("menuitem", { name: "Activity" }))).toEqual(["layers"]);
+    expect(icons(open.getByRole("menuitem", { name: "Activity" }))).toEqual(["clock"]);
     await user.keyboard("{Escape}");
     await user.click(rail().getByRole("button", { name: "Expand sidebar" }));
 
     await railTo(user, "Connectors");
-    await screen.findByRole("heading", { level: 1, name: "Connectors" });
+    await screen.findByRole("heading", { level: 1, name: "Plugins" });
     await user.keyboard("{Meta>}{Alt>}i{/Alt}{/Meta}");
     expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
     await user.keyboard("{Escape}");
@@ -581,7 +582,7 @@ describe("What Atlas did, from the engine", () => {
     ).toBeVisible();
   });
 
-  it("counts today's actions across trail pages for Needs you's Done today", async () => {
+  it("counts today's actions across trail pages for Needs you's Done", async () => {
     const engine = new FakeEngine();
     engine.trail.pageSize = 2;
     const at = Date.now() / 1000;
@@ -597,7 +598,13 @@ describe("What Atlas did, from the engine", () => {
     );
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
-    expect(await screen.findByText(/^Done today:/)).toHaveTextContent("Done today: 5");
+    const done = await screen.findByRole("tab", { name: /^Done/ });
+    await waitFor(() => expect(done).toHaveTextContent(/^Done\W*5$/));
+    await user.click(done);
+    const today = await screen.findByRole("region", { name: "Today" });
+    await waitFor(() =>
+      expect(within(today).getAllByRole("button", { name: /Sent update \d/ })).toHaveLength(5),
+    );
   });
 
   it("Routines names the apps routines can read: a connected app Atlas reads, never nothing", async () => {
@@ -628,7 +635,7 @@ describe("What Atlas did, from the engine", () => {
       });
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Routines");
-    const reads = await screen.findByRole("region", { name: "What routines can read" });
+    const reads = await screen.findByRole("region", { name: "Connected apps" });
     expect(await within(reads).findByText("Gmail")).toBeVisible();
     expect(within(reads).getByText("Calendar")).toBeVisible();
     expect(within(reads).queryByText("Contacts")).toBeNull();
@@ -671,7 +678,7 @@ describe("What Atlas did, from the engine", () => {
         within(list())
           .queryAllByRole("button", { name: /^Answered/ })
           .map((b) => b.textContent),
-      ).toEqual([expect.stringMatching(/^Answered “Who signs off/)]),
+      ).toEqual([expect.stringMatching(/^Who signs off/)]),
     );
   });
 

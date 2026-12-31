@@ -53,6 +53,33 @@ def _settings_tabs() -> dict[str, str]:
     return dict(re.findall(r'\["(\w+)", "([^"]+)"', tabs.group(1)))
 
 
+def _settings_titles() -> dict[str, str]:
+    """Each part's title: the section that holds it, then its own name where the page draws one."""
+    source = _source("settings/settings-parts.tsx")
+    tabs = _settings_tabs()
+    held = {
+        part: section
+        for section, parts in re.findall(
+            r'label: "([^"]+)",\s*icon: "\w+",\s*parts: \[([^\]]*)\]', source
+        )
+        for part in re.findall(r'"(\w+)"', parts)
+    }
+    named = re.search(r"TITLED_BY_SECTION[^=]*= new Set\(\[(.*?)\]\)", source, re.S)
+    assert named
+    titled = set(re.findall(r'"(\w+)"', named.group(1)))
+    assert set(tabs) - set(held) == {"tellUs"}
+    return {
+        tab: " › ".join(
+            [
+                "Settings",
+                *([held[tab]] if tab in held else []),
+                *([] if tab in held and tab in titled else [label]),
+            ]
+        )
+        for tab, label in tabs.items()
+    }
+
+
 def test_every_rows_words_are_in_the_file_that_draws_them() -> None:
     missing = [
         (surface, row["anchor"], words)
@@ -125,8 +152,10 @@ def test_every_page_and_settings_section_says_its_own_link() -> None:
 
 def test_every_settings_section_and_sidebar_page_has_its_place() -> None:
     surfaces = {surface["id"]: surface for surface in MAP["surfaces"]}
-    for tab, label in _settings_tabs().items():
-        assert surfaces[f"settings/{tab}"]["title"] == f"Settings › {label}"
+    for tab, title in _settings_titles().items():
+        surface = surfaces[f"settings/{tab}"]
+        assert surface["title"] == title
+        assert all(row["path"].startswith(title) for row in surface["rows"])
     labels = {row["label"] for row in surfaces["sidebar"]["rows"]}
     pages = re.findall(r'label: "([^"]+)"', _source("shell/nav.ts"))
     shown = [p for p in pages if p not in {"Documents", "What Atlas did", "What Atlas knows"}]

@@ -1,4 +1,5 @@
 // Subscription row & form (primary and backup) inside Settings › Models › Language.
+import { ServiceMark } from "./ServiceMark";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type {
@@ -11,7 +12,7 @@ import { AlreadyDone, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { MODEL_KEY, PROGRAMS } from "../../api/model-key";
 import { usePlanUsage } from "../../api/plan-usage";
-import { ClaudeRiskBadge, ClaudeRiskNotice } from "../../components/claude-risk";
+import { ClaudeRiskNotice } from "../../components/claude-risk";
 import { Icon } from "../../components/icon";
 import { PlanLimits } from "../../components/plan-limits";
 import { toast } from "../../components/toast";
@@ -69,16 +70,19 @@ export function SubscriptionRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={plan} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
             {plan}
             {active && <Chip tone="ok">Active</Chip>}
             {backup && <Chip tone="plain">Backup</Chip>}
-            {name === "claude" && <ClaudeRiskBadge />}
+            {name === "claude" && (
+              <span className="text-faint font-normal text-ink-3">At your own risk</span>
+            )}
           </span>
-          <span className="truncate text-faint text-ink-3">{subtitle}</span>
+          <span className="text-faint text-ink-3 [overflow-wrap:anywhere]">{subtitle}</span>
         </span>
         <span className="flex flex-none items-center gap-2.5">
           <StatusDot tone={connected ? "ok" : "muted"}>

@@ -28,6 +28,7 @@ const FRIDAY_BRIEF: FakeDocument = {
   sections: [
     { key: "lead", label: "Top priority", lines: ["Call Acme before their board meets."] },
     { key: "first_move", label: "First move", lines: ["Send Globex the renewal terms."] },
+    { key: "watching", label: "Heads-up", lines: ["Northwind went quiet."] },
   ],
 };
 
@@ -58,7 +59,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Home's Today's output", () => {
-  it("draws the unread brief as a raised row, lists the rest of today's, and the brief opens in Documents, marked read", async () => {
+  it("draws the unread brief as the first leaf, lists the rest of today's, and the brief opens in Documents, marked read", async () => {
     const fake = new FakeDocuments(
       [...DOCS, { id: "desk", kind: "routine", title: "Deal desk summary", hoursAgo: 1 }],
       NOW,
@@ -66,7 +67,8 @@ describe("Home's Today's output", () => {
     const { user } = await openMainWindow({ sources: fake.sources });
     const written = await homeWritten();
     const brief = within(written).getByRole("button", { name: /^Your Friday brief, / });
-    expect(brief).toHaveClass("unread-rest");
+    expect(brief.closest('[data-behind="0"]')).not.toBeNull();
+    expect(within(brief).getByText("Your Friday brief")).not.toHaveClass("font-normal");
     expect(brief).toHaveTextContent("Two renewals need you before noon.");
     expect(
       within(written).getByRole("button", { name: /^Deal desk summary/ }),
@@ -90,10 +92,9 @@ describe("Home's Today's output", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     const back = await homeWritten();
     expect(within(back).getByRole("button", { name: /^Deal desk summary/ })).toBeInTheDocument();
-    expect(within(back).getByRole("button", { name: "Your Friday brief" })).toBeInTheDocument();
-    expect(within(back).getByRole("button", { name: "Your Friday brief" })).not.toHaveClass(
-      "unread-rest",
-    );
+    // Read, its title steps back.
+    const read = within(back).getByRole("button", { name: "Your Friday brief" });
+    expect(within(read).getByText("Your Friday brief")).toHaveClass("font-normal");
   });
 
   it("with nothing written today, Home draws no Today's output", async () => {
@@ -102,7 +103,7 @@ describe("Home's Today's output", () => {
       NOW,
     );
     await openMainWindow({ sources: fake.sources });
-    await screen.findByRole("textbox", { name: "Ask Atlas" });
+    await screen.findByRole("group", { name: "Quick prompts" });
     await settle();
 
     expect(screen.queryByRole("region", { name: "Updates" })).not.toBeInTheDocument();
@@ -141,7 +142,7 @@ describe("the Documents page", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Everything 4", "Morning briefs 2", "Routine reports 1", "From your chats 1"]);
+    ).toEqual(["All 4", "Morning briefs 2", "Routine reports 1", "From your chats 1"]);
     const yesterday = screen.getByRole("region", { name: "Yesterday" });
     expect(
       within(yesterday)
@@ -161,7 +162,13 @@ describe("the Documents page", () => {
       .querySelector(".font-medium");
     expect(unread).toHaveTextContent("Your Friday brief");
     expect(unread).not.toHaveClass("font-bold");
-    expect(within(breadcrumb()).getByRole("button", { name: "Home" })).toBeInTheDocument();
+    expect(within(breadcrumb()).getByRole("button", { name: "Library" })).toBeInTheDocument();
+    expect(within(breadcrumb()).queryByRole("button", { name: "Home" })).toBeNull();
+    expect(
+      within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+        name: "Library",
+      }),
+    ).toHaveAttribute("aria-current", "page");
 
     await user.click(within(tabs).getByRole("tab", { name: "From your chats 1" }));
     const chats = screen.getByRole("region", { name: "From your chats" });
@@ -287,20 +294,16 @@ describe("the reader", () => {
       within(index)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Top priority", "First move"]);
+    ).toEqual(["Top priority", "First move", "Heads-up"]);
     expect(brief).toHaveTextContent("Call Acme before their board meets.");
-    const sources = within(brief).getByRole("region", { name: "Recorded sources" });
-    const words = within(brief).getByText("Call Acme before their board meets.");
-    expect(words.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const arrow = within(sources).getByRole("button", { name: /What Atlas read/ });
-    expect(arrow).toHaveAttribute("aria-expanded", "false");
-    expect(within(sources).queryByRole("button", { name: "Open it" })).toBeNull();
-    await user.click(arrow);
-    expect(arrow).toHaveAttribute("aria-expanded", "true");
-    expect(sources).toHaveTextContent("Re: Acme renewal, Priya Shah, Tuesday · Open it");
-    expect(sources).toHaveTextContent("Globex terms v3 · connect your mailbox to open this");
+    // What it was written from stands beside it, each opening where it is kept.
+    const beside = within(brief).getByRole("complementary", { name: "With it" });
+    const sources = within(beside).getByRole("region", { name: "What Atlas read" });
+    expect(sources).toHaveTextContent("Re: Acme renewalPriya Shah, Tuesday");
+    expect(sources).toHaveTextContent("Globex terms v3connect your mailbox to open this");
+    expect(within(sources).queryByRole("button", { name: /Globex terms/ })).toBeNull();
     const opened = vi.spyOn(window.atlas.links, "open");
-    await user.click(within(sources).getAllByRole("button", { name: "Open it" })[0] as HTMLElement);
+    await user.click(within(sources).getByRole("button", { name: /^Re: Acme renewal/ }));
     expect(opened).toHaveBeenCalledWith("https://mail.example/acme");
     expect(within(brief).getByRole("button", { name: "Later" })).toBeDisabled();
 

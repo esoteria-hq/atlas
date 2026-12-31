@@ -1,11 +1,13 @@
 // Interactive place cards and inline SVG coordinate map for PlaceCards with PlaceDetail.
-import { type PointerEvent, useState } from "react";
+import { type PointerEvent, useRef, useState } from "react";
 import type { GeoPoint, PlaceCard } from "../../../contract/generated";
-import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
+import { CardFrame } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { Button, buttonVariants } from "../../components/ui/button";
+import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { cn } from "../../lib/utils";
 import { said, useCardChatAction } from "./card-chat-action";
+import { FoldKey, FoundFoot, FoundHead } from "./found-card";
 
 interface MapBounds {
   centerLat: number;
@@ -72,7 +74,19 @@ export function PlacesMapGroup({ places }: { places: readonly PlaceCard[] }) {
   const [selected, setSelected] = useState(0);
   const [view, setView] = useState<MapBounds>(() => initialBounds(places));
   const [drag, setDrag] = useState<DragOrigin | null>(null);
+  /** The place under the hand, on the map or beside it: both show it. */
+  const [over, setOver] = useState<number | null>(null);
+  const lane = useRef<HTMLDivElement>(null);
   const { sendPrompt } = useCardChatAction();
+  const pick = (index: number) => {
+    setSelected(index);
+    const card = lane.current?.children.item(index);
+    if (card instanceof HTMLElement && lane.current && typeof lane.current.scrollTo === "function")
+      lane.current.scrollTo({
+        left: card.offsetLeft - lane.current.offsetLeft - 4,
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+  };
 
   const activeIndex = selected < places.length ? selected : 0;
 
@@ -129,7 +143,7 @@ export function PlacesMapGroup({ places }: { places: readonly PlaceCard[] }) {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         className={cn(
-          "relative h-52 select-none overflow-hidden rounded-[14px] border border-hair bg-paper",
+          "relative h-52 select-none overflow-hidden rounded-paper-2 bg-paper",
           drag ? "cursor-grabbing" : "cursor-grab",
         )}
       >
@@ -177,13 +191,16 @@ export function PlacesMapGroup({ places }: { places: readonly PlaceCard[] }) {
               data-raw="chip"
               aria-label={`Pin ${index + 1}: ${place.name}`}
               aria-pressed={isSelected}
-              onClick={() => setSelected(index)}
+              onClick={() => pick(index)}
+              onPointerEnter={() => setOver(index)}
+              onPointerLeave={() => setOver(null)}
+              data-over={over === index || undefined}
               style={{ left: `${pos.left}%`, top: `${pos.top}%` }}
               className={cn(
-                "absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-faint font-medium shadow-(--shadow-raise) transition-transform motion-reduce:transition-none",
+                "absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-faint font-medium shadow-(--shadow-raise) transition-[scale] duration-150 ease-paper data-over:scale-[1.18] motion-reduce:transition-none",
                 isSelected
-                  ? "z-20 scale-110 border-paper-2 bg-ink text-paper"
-                  : "z-10 border-hair bg-paper-2 text-ink hover:bg-paper-3",
+                  ? "z-20 bg-ink text-paper-2 ring-2 ring-paper-2"
+                  : "z-10 bg-paper-2 text-ink",
               )}
             >
               {index + 1}
@@ -191,15 +208,28 @@ export function PlacesMapGroup({ places }: { places: readonly PlaceCard[] }) {
           );
         })}
       </div>
-      <div className="flex flex-col gap-2">
+      {/* The places stand side by side under their map; a pin brings its own card into view. */}
+      <div
+        ref={lane}
+        className="-mx-1 flex snap-x items-stretch gap-2.5 overflow-x-auto px-1 pt-0.5 pb-4 [scrollbar-width:none]"
+      >
         {places.map((place, index) => (
-          <InteractivePlaceCard
+          <div
             key={`${place.name}-${index}`}
-            card={place}
-            pinNumber={index + 1}
-            selected={index === activeIndex}
-            onSelect={() => setSelected(index)}
-          />
+            onPointerEnter={() => setOver(index)}
+            onPointerLeave={() => setOver(null)}
+            className={cn(
+              "min-w-0 flex-none snap-start *:h-full [&_section]:h-full",
+              places.length > 1 ? "w-[min(100%,380px)]" : "w-full",
+            )}
+          >
+            <InteractivePlaceCard
+              card={place}
+              pinNumber={places.length > 1 ? index + 1 : undefined}
+              selected={places.length > 1 && index === activeIndex}
+              onSelect={() => setSelected(index)}
+            />
+          </div>
         ))}
       </div>
     </div>
@@ -255,6 +285,9 @@ export function InteractivePlaceCard({
   const canCheckTables = DINING_CATEGORY.test(card.category);
   const telHref = detail?.phone ? `tel:${detail.phone.replace(/[^\d+]/g, "")}` : null;
 
+  const openNow =
+    detail?.open_now === true ? "Open now" : detail?.open_now === false ? "Closed" : null;
+
   return (
     <CardFrame label={card.name} compact>
       <div
@@ -264,115 +297,92 @@ export function InteractivePlaceCard({
           if (event.target instanceof Element && event.target.closest("button, a")) return;
           onSelect();
         }}
-        className={cn(
-          "flex min-w-0 flex-col gap-2 rounded-[10px] transition-colors",
-          onSelect && "cursor-pointer",
-          selected && "bg-paper px-2.5 py-2 -mx-1 -my-1 border border-hair",
-        )}
+        className="flex h-full min-w-0 flex-col gap-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-paper after:transition-shadow after:duration-150 data-selected:after:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
       >
-        <div className="flex min-w-0 items-start gap-2.5">
-          {pinNumber !== undefined ? (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid size-8 flex-none place-items-center rounded-full border text-faint font-medium select-none",
-                selected ? "border-ink bg-ink text-paper" : "border-hair-2 bg-paper text-ink-2",
-              )}
-            >
-              {pinNumber}
-            </span>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
-            >
-              <Icon name="pin" size="s" />
-            </span>
+        <FoundHead
+          icon="place"
+          kind="Place"
+          title={card.name}
+          sub={said(
+            openNow,
+            card.category,
+            detail?.address ?? card.location,
+            rating,
+            card.price_level,
+            card.note,
           )}
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-1.5 select-none">
-              <span className="text-faint text-ink-3">{card.category}</span>
-              {detail?.open_now === true && (
-                <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint font-medium text-ink">
-                  Open now
-                </span>
-              )}
-              {detail?.open_now === false && (
-                <span className="rounded-full border border-hair-2 bg-paper-3 px-2 py-px text-faint text-ink-3">
-                  Closed
-                </span>
-              )}
-            </div>
-            <CardHeading>{card.name}</CardHeading>
-            <CardSub>
-              {said(detail?.address ?? card.location, rating, card.price_level, card.note)}
-            </CardSub>
-          </div>
-        </div>
-
+          tag={
+            pinNumber !== undefined && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-6 place-items-center rounded-full text-faint font-medium transition-colors duration-150",
+                  selected
+                    ? "bg-ink text-paper-2"
+                    : "text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]",
+                )}
+              >
+                {pinNumber}
+              </span>
+            )
+          }
+        />
         {hoursOpen && hours.length > 0 && (
-          <div className="rounded-[10px] border border-hair-2 bg-paper px-3 py-2 text-faint text-ink-2 select-text">
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              {hours.map((line, index) => (
-                <li key={`${line}-${index}`}>{line}</li>
-              ))}
-            </ul>
-          </div>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-meta text-ink-2 select-text">
+            {hours.map((line, index) => (
+              <li key={`${line}-${index}`}>{line}</li>
+            ))}
+          </ul>
         )}
-
-        <div className="flex flex-wrap items-center gap-1.5 select-none">
-          {address && (
-            <Button
-              type="button"
-              variant="quiet"
-              size="sm"
-              onClick={() => copyText(address, "Address copied")}
-            >
-              <Icon name="copy" size="xs" />
-              Copy address
-            </Button>
-          )}
-          {hours.length > 0 && (
-            <Button
-              type="button"
-              variant="quiet"
-              size="sm"
-              aria-expanded={hoursOpen}
-              onClick={() => setHoursOpen((open) => !open)}
-            >
-              <Icon name="clock" size="xs" />
-              Hours
-            </Button>
-          )}
-          {detail?.phone && telHref && (
-            <a href={telHref} className={buttonVariants({ variant: "quiet", size: "sm" })}>
-              <Icon name="phone" size="xs" />
-              Call
-            </a>
-          )}
-          {canCheckTables && (
-            <Button
-              type="button"
-              variant="quiet"
-              size="sm"
-              onClick={() =>
-                sendPrompt(
-                  `Check live table availability at ${card.name} (${card.location})`,
-                  "Check tables",
-                )
-              }
-            >
-              Check tables
-            </Button>
-          )}
-          <a
-            href={card.url}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "quiet", size: "sm" })}
+        <div className="mt-auto">
+          <FoundFoot
+            url={card.url}
+            left={
+              hours.length > 0 && (
+                <FoldKey open={hoursOpen} onToggle={() => setHoursOpen((open) => !open)}>
+                  Hours
+                </FoldKey>
+              )
+            }
           >
-            Open
-          </a>
+            {address && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="icon-sm"
+                aria-label="Copy address"
+                title="Copy address"
+                onClick={() => copyText(address, "Address copied")}
+              >
+                <Icon name="copy" size="s" />
+              </Button>
+            )}
+            {detail?.phone && telHref && (
+              <a
+                href={telHref}
+                aria-label="Call"
+                title={`Call ${detail.phone}`}
+                className={buttonVariants({ variant: "quiet", size: "icon-sm" })}
+              >
+                <Icon name="phone" size="s" />
+              </a>
+            )}
+            {canCheckTables && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="sm"
+                onClick={() =>
+                  sendPrompt(
+                    `Check live table availability at ${card.name} (${card.location})`,
+                    "Check tables",
+                  )
+                }
+              >
+                Check tables
+              </Button>
+            )}
+          </FoundFoot>
         </div>
       </div>
     </CardFrame>

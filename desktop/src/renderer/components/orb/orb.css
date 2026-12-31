@@ -1,0 +1,446 @@
+/* Atlas's orb out of its seat, in one, and in the hand (orb-air.ts). */
+.orb-home {
+  /* Drawn many times a second on its own, it asks nothing of the page round it. */
+  contain: layout style;
+  /* It is where it is put: with Reduce Motion everything else is given a moment's transition. */
+  transition: none !important;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+.orb-air {
+  position: fixed;
+  inset: 0;
+  /* Over a window it is flying to, under a menu. */
+  z-index: 73;
+  pointer-events: none;
+}
+.orb-air > .orb-home {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  will-change: transform;
+}
+.orb-key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: default;
+}
+/* The bead itself: the dots are drawn over it. */
+.orb-key::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--bead);
+  box-shadow: var(--bead-rim);
+  transition:
+    inset 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 0.3s ease-out,
+    transform var(--dur-swap) var(--ease-paper);
+}
+.orb-key:is(:hover, [data-state="open"])::before {
+  transform: scale(1.06);
+}
+.orb-key > canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  max-width: none;
+  will-change: transform;
+  transition: scale 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.orb-key:active::before {
+  transform: scale(0.94) !important;
+}
+.orb-key:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
+/* The same glass, larger, on a card. */
+.glass-orb {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+}
+.glass-orb::before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--bead);
+  box-shadow: var(--bead-rim);
+}
+
+/* Out of its seat it is a thing over the page, so it has a shadow. */
+.orb-air .orb-key::before {
+  inset: 4px;
+  box-shadow: var(--bead-rim), var(--shadow-raise);
+}
+
+/* In the hand it is bigger, casts a shadow, and names what it is over. */
+.orb-home[data-held],
+.orb-home[data-held] * {
+  pointer-events: none;
+}
+.orb-home[data-held] .orb-key::before {
+  inset: 2px;
+  box-shadow: var(--bead-rim), var(--shadow-pop);
+}
+.orb-home[data-held] .orb-key > canvas {
+  scale: 0.667;
+}
+.orb-says {
+  position: absolute;
+  top: 50%;
+  left: 50px;
+  max-width: 280px;
+  translate: 0 -50%;
+  animation: menu-in 0.17s cubic-bezier(0.23, 1, 0.32, 1);
+  transform-origin: left center;
+}
+.orb-says[data-side="left"] {
+  right: 50px;
+  left: auto;
+  transform-origin: right center;
+}
+:root[data-orb-held],
+:root[data-orb-held] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+[data-orb-over] {
+  outline: 2px solid var(--color-ink) !important;
+  outline-offset: 3px;
+}
+
+/* A box beside the one the orb is in keeps its place for it. */
+.orb-seat:is([data-orb-seat="box"], [data-orb-seat="find"])[data-away]:empty::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px dotted var(--color-ink-4);
+  opacity: 0;
+  animation: orb-place 0.3s 0.25s ease-out forwards;
+}
+@keyframes orb-place {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* Up in the sky (app/shell/AtlasSun.tsx): Atlas is the sun, and the moon at night. The disc is
+   theirs, pale on every theme; the light round it is the sky's own. */
+.atlas-sun {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 0;
+  height: 0;
+}
+.sun-seat {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+}
+/* The dots fill the bead, whatever its size: 28 px in a box, 32 in the air, 38 over a page and 54
+   over Home, where they are drawn at their own size. */
+.orb-key > canvas {
+  scale: 0.519;
+}
+.orb-air .orb-key > canvas {
+  scale: 0.593;
+}
+.sun-seat .orb-key > canvas {
+  scale: calc(0.704 + var(--near, 0) * 0.296);
+}
+.sun-seat .orb-key::before {
+  inset: calc(1px - var(--near, 0) * 8px);
+}
+/* Their light on the sky: a still picture of its own, never drawn again as the orb turns. */
+.sun-glow {
+  --light: color-mix(in oklab, var(--sun-light), var(--sun-dusk) calc(var(--low, 0) * 46%));
+
+  position: absolute;
+  top: -80px;
+  left: -80px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--light) 78%, transparent) 27%,
+    color-mix(in srgb, var(--light) 42%, transparent) 40%,
+    color-mix(in srgb, var(--light) 14%, transparent) 64%,
+    transparent
+  );
+  scale: calc(0.86 + var(--near, 0) * 0.3);
+  pointer-events: none;
+  transition: opacity 0.24s ease-out;
+}
+:root[data-theme="dark"] .sun-glow {
+  opacity: 0.42;
+}
+/* Its light goes with it, wherever the user carries it (components/orb/SunWay.tsx). */
+.atlas-sun:is(:not([data-up]), [data-held]) .sun-glow {
+  opacity: 0;
+}
+.sun-seat .orb-key:focus-visible {
+  outline-offset: 8px;
+}
+/* What may be said to Atlas, floating beside them. */
+.sun-says {
+  position: absolute;
+  top: -15px;
+  left: 32px;
+  display: flex;
+  width: var(--room);
+  transition: opacity 0.18s ease-out;
+}
+.atlas-sun[data-side="left"] .sun-says {
+  right: 32px;
+  left: auto;
+  justify-content: flex-end;
+}
+.atlas-sun:is([data-tight], [data-home-sun], :not([data-up])) .sun-says {
+  opacity: 0;
+  visibility: hidden;
+}
+.sun-says > .says {
+  min-width: 0;
+  flex: 1;
+}
+.sun-say {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-paper-2) 92%, transparent);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--shadow-raise);
+  transition:
+    translate var(--dur-swap) var(--ease-paper),
+    background-color var(--dur-tap);
+  animation: say-in 0.34s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.sun-say:hover:not(:disabled) {
+  translate: 0 -2px;
+  background: var(--color-paper-2);
+}
+[data-say-chip]:nth-child(2) > .sun-say {
+  animation-delay: 60ms;
+}
+[data-say-chip]:nth-child(3) > .sun-say {
+  animation-delay: 120ms;
+}
+@keyframes say-in {
+  from {
+    opacity: 0;
+    translate: -10px 0;
+  }
+}
+/* Set down by hand: it stays, over whatever page is open. */
+.orb-perch {
+  position: fixed;
+  z-index: 40;
+  width: 0;
+  height: 0;
+}
+.orb-perch > .orb-seat {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+}
+.orb-perch .orb-key::before {
+  inset: 2px;
+  box-shadow: var(--bead-rim), var(--shadow-pop);
+}
+.orb-perch .orb-key > canvas {
+  scale: 0.667;
+}
+
+/* The box, unfolding round Atlas as they come down (components/ask-float.tsx). */
+.ask-host {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.ask-float[data-ask-float="over"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100% - 32px);
+}
+.ask-float[data-ask-float="over"][data-open] {
+  pointer-events: auto;
+}
+.ask-float[data-ask-float="over"] .ask-float-box > form {
+  box-shadow: var(--shadow-pop);
+}
+.ask-float[data-ask-float="over"] > * {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+  transform-origin: 27px 0;
+  transition:
+    opacity 0.15s ease-out,
+    transform 0.15s ease-in;
+}
+.ask-float[data-ask-float="over"][data-open] > * {
+  opacity: 1;
+  transform: none;
+  animation: ask-unfold 0.3s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.ask-float[data-open] > .ask-float-says {
+  animation-delay: 70ms;
+}
+@keyframes ask-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.94, 0.8);
+  }
+}
+.ask-float-says:has(> .say-open) {
+  display: none;
+}
+.ask-float-says {
+  display: flex;
+  padding-left: 12px;
+}
+.ask-float-answers {
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 18px 20px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-pop);
+}
+:root[data-theme="dark"] :is(.ask-float-answers, .ask-float[data-ask-float="over"] form) {
+  background: var(--surface-elevated);
+}
+
+/* Home opens it in its own place, pushing the things to ask down. */
+.home-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ask-float[data-ask-float="here"] {
+  display: grid;
+  width: 100%;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.17s cubic-bezier(0.4, 0, 0.7, 0.4),
+    opacity 0.13s ease-out;
+}
+.ask-float[data-ask-float="here"] > .ask-float-box {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 40px;
+}
+.ask-float[data-ask-float="here"][data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  animation: ask-room 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ask-float[data-ask-float="here"][data-open] .ask-float-box > form {
+  margin-bottom: 14px;
+}
+@keyframes ask-room {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+/* One row: a narrow window shows as many as it has room for. */
+.home-starts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  /* What wraps is out of sight, and far enough down that nothing cuts the shade of what isn't. */
+  gap: 60px 10px;
+  height: 40px;
+  overflow: clip;
+  overflow-clip-margin: 40px;
+  contain: paint;
+}
+.home-start {
+  padding: 0 16px 0 14px;
+  border-radius: 12px;
+  animation: start-floats 0.5s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.home-start:nth-child(2) {
+  animation-delay: 70ms;
+}
+.home-start:nth-child(3) {
+  animation-delay: 140ms;
+}
+/* Where three don't fit side by side the last isn't offered, by hand or by key. */
+.home-ask {
+  container: home-ask / inline-size;
+}
+@container home-ask (max-width: 720px) {
+  .home-start:nth-child(3) {
+    display: none;
+  }
+}
+@keyframes start-floats {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+.home-how {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 9px;
+  padding: 3px 10px;
+  background: var(--color-paper-2);
+  font-size: 0.8125rem;
+  color: var(--color-ink-2);
+}
+.home-how:hover {
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-key::before,
+  .orb-key > canvas {
+    transition: none;
+  }
+  .orb-says,
+  .sun-say,
+  .home-start,
+  .ask-float,
+  .ask-float > * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .orb-key:focus-visible {
+    outline-color: CanvasText;
+  }
+}

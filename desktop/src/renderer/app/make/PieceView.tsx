@@ -1,22 +1,22 @@
-// An opened piece as a full-width focus reader: a slim top studio bar holding the title, inline
-// versions, Details popover, Say what to change window toggle, Download (⌘Return) and Close;
-// beneath it a 100%-width preview stage, with an on-demand slide-over revise window when opened.
+// An opened piece in Make's place: its name, its versions and its keys on one line, the piece
+// itself, and at the foot the box that says what to change. Where its preview can't be drawn its
+// own cover stands there. The way out is the top bar's Back, and Escape.
 import { DismissableLayer } from "@radix-ui/react-dismissable-layer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { ArtifactView } from "../../../contract/generated";
 import { chatOf, openFile, useFilesApi } from "../../api/published-files";
+import { useRepZone } from "../../api/settings";
 import { CardMainKey, pressMainKey } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
+import { Plate } from "../../components/plate";
 import { OpenLayer } from "../../components/open-layer";
-import { ComposeKeycaps } from "../../components/say";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { useComposeKey } from "../../lib/compose-key";
 import { showInFolderWord } from "../../lib/platform";
-import { pastWhenOf } from "../../lib/time";
+import { alsoOn, pastWhenIn } from "../../lib/shelf-days";
 import { after } from "../../lib/timers";
 import { useMinute } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
@@ -29,15 +29,22 @@ import { FileBody } from "../files/FileView";
 import { SharePanel } from "../files/SharePanel";
 import { fileWord, sizeOf } from "../files/file-words";
 import { useChatStores } from "../session";
-import { CloseKey } from "./CloseKey";
+import { FileCover, LargeCover } from "./FileCover";
 import { KIND_MARK } from "./kinds";
 import { changeVersionHeading, MAKE_WORDS } from "./make-words";
 import { type Piece, titleOf } from "./pieces";
+import { lookOf } from "./RecentPiece";
+import { BesideGroup, BesidePieces, BesideRow, lightOf, WithBeside } from "./shelf";
 import { Versions } from "./Versions";
 
 export const DELETE_AGAIN_MS = 4_000;
 
 const isWorkbook = (name: string) => /\.xlsx?$/i.test(name);
+/** Read as words or cells on a sheet of its own, at reading width; any other has a stage. */
+export const isRead = (piece: Piece, file: ArtifactView): boolean =>
+  (piece.kind === "document" || piece.kind === "sheet" || piece.kind === "other") &&
+  (!isPdfOrPagedOffice(file) || isWorkbook(file.name));
+
 const isPdfOrPagedOffice = (file: ArtifactView) =>
   file.kind === "pdf" || (file.kind === "office" && !isWorkbook(file.name));
 
@@ -46,30 +53,32 @@ export function PieceView({
   selected,
   onSelect,
   changing,
-  revising,
-  onToggleRevise,
   onClose,
   onDeleted,
   pending = false,
-  reviseBox,
+  changeBox,
   canvas,
   picture,
+  sameDay,
+  onOpenPiece,
 }: {
   piece: Piece;
   selected: string;
   onSelect: (id: string) => void;
   changing: boolean;
-  revising: boolean;
-  onToggleRevise: (open?: boolean) => void;
   onClose: () => void;
   onDeleted: () => void;
   /** Something said of it waits to be sent: that is the thing to do next, and Download steps
    * back. */
   pending?: boolean;
-  reviseBox: ReactNode;
+  /** The box that changes it, at the page's foot. */
+  changeBox: ReactNode;
   canvas?: ReactNode;
-  /** A picture to point at, with the box that changes it below: it opens no panel. */
+  /** A picture to point at, with the box that changes it below: it holds that box itself. */
   picture?: ReactNode;
+  /** The other pieces of its day. */
+  sameDay: readonly Piece[];
+  onOpenPiece: (piece: Piece) => void;
 }) {
   const [sharingFor, setSharingFor] = useState<string | null>(null);
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
@@ -79,6 +88,11 @@ export function PieceView({
   const shownIndex = piece.versions.findIndex((one) => one.id === shown.id);
   const versionNumber = piece.versions.length - Math.max(shownIndex, 0);
   const paged = piece.kind !== "canvas" && isPdfOrPagedOffice(shown);
+  const read = isRead(piece, shown);
+  const light = lightOf(
+    { as: "file", kind: piece.kind, versions: piece.versions },
+    KIND_MARK[piece.kind],
+  );
 
   return (
     <OpenLayer onClose={onClose}>
@@ -86,18 +100,18 @@ export function PieceView({
         aria-labelledby={titleId}
         data-piece-open={piece.id}
         onKeyDown={(event) => pressMainKey(event, true)}
-        className="flex min-h-0 flex-1 flex-col gap-3"
+        className="flex min-h-0 flex-1 flex-col gap-6"
       >
         <header
           data-piece-bar=""
-          className="flex flex-wrap items-center justify-between gap-3 rounded-paper-2 bg-paper-2 px-4 py-2.5 shadow-(--shadow-sheet)"
+          className="flex min-h-[84px] flex-wrap items-start justify-between gap-3"
         >
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Icon name={KIND_MARK[piece.kind]} size="s" className="flex-none text-ink-3" />
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Plate icon={KIND_MARK[piece.kind]} light={light} size="m" />
             <h1
               id={titleId}
               title={shown.name}
-              className="m-0 min-w-0 truncate text-title font-medium text-ink"
+              className="m-0 ml-1 line-clamp-2 min-w-0 text-[22px] leading-7 font-medium text-ink [overflow-wrap:anywhere]"
             >
               {titleOf(shown.name)}
             </h1>
@@ -115,99 +129,113 @@ export function PieceView({
             key={shown.id}
             piece={piece}
             file={shown}
-            revising={revising}
-            onToggleRevise={() => onToggleRevise()}
-            panel={!picture}
             pending={pending}
             sharing={sharing}
             onToggleShare={() => setSharingFor((was) => (was === shown.id ? null : shown.id))}
-            onClose={onClose}
             onDeleted={onDeleted}
           />
         </header>
 
         {sharing && <SharePanel file={openFile(shown)} />}
 
-        <div className="flex min-h-0 flex-1 gap-4 max-[860px]:flex-col">
+        <WithBeside
+          beside={
+            <WithPiece file={shown} at={piece.at} sameDay={sameDay} onOpenPiece={onOpenPiece} />
+          }
+        >
           <div
             aria-current="true"
             tabIndex={-1}
             data-piece-frame=""
+            data-light={light}
             className={cn(
-              "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col rounded-sheet shadow-(--shadow-line) outline-none",
+              "relative flex min-w-0 flex-1 flex-col outline-none",
+              read ? "piece-read" : "piece-stage min-h-[calc(100dvh-228px)] rounded-sheet",
               // A comment box reaches past the picture it sits on, and must not be cut.
-              !picture && "overflow-hidden",
-              paged
-                ? "bg-paper"
-                : shown.kind === "image" || piece.kind === "video" || piece.kind === "audio"
-                  ? "items-center justify-center bg-paper p-6 max-[760px]:p-3"
-                  : "bg-paper-2 p-6",
+              !read && !picture && "overflow-hidden",
+              !read &&
+                !paged &&
+                piece.kind !== "canvas" &&
+                "items-center justify-center p-6 max-[760px]:p-3",
             )}
           >
-            {picture ?? canvas ?? <Shown file={shown} kind={piece.kind} />}
+            {picture ?? canvas ?? (
+              <Shown file={shown} kind={piece.kind} title={titleOf(shown.name)} />
+            )}
           </div>
-
-          {revising && !picture && (
-            <aside
-              aria-label={MAKE_WORDS.placeholderChange}
-              data-revise-drawer=""
-              className="flex w-[320px] flex-none flex-col justify-between gap-4 rounded-sheet bg-paper-2 p-4 shadow-(--shadow-sheet) max-[860px]:w-full"
-            >
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="m-0 text-body font-medium text-ink">
-                    {piece.versions.length > 1
-                      ? changeVersionHeading(versionNumber)
-                      : MAKE_WORDS.placeholderChange}
-                  </h2>
-                  <Button
-                    type="button"
-                    variant="plain"
-                    size="icon-sm"
-                    aria-label="Close revise panel"
-                    onClick={() => onToggleRevise(false)}
-                  >
-                    <Icon name="x" size="s" />
-                  </Button>
-                </div>
-                <p className="m-0 rounded-[10px] bg-paper px-3 py-2.5 text-meta text-ink-2">
-                  {MAKE_WORDS.reviseHint}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2">
-                {reviseBox}
-                <SayIt />
-              </div>
-            </aside>
-          )}
-        </div>
+        </WithBeside>
+        {!picture && (
+          <div
+            data-change-dock=""
+            className="sticky bottom-0 z-[4] mt-auto bg-paper-2 pt-1 pb-[18px] *:mx-auto *:max-w-[1024px]"
+          >
+            {piece.versions.length > 1 && (
+              <p className="m-0 mb-1.5 px-1 text-faint text-ink-3">
+                {changeVersionHeading(versionNumber)}
+              </p>
+            )}
+            {changeBox}
+          </div>
+        )}
       </section>
     </OpenLayer>
+  );
+}
+
+/** What goes with it: the chat it came from, and what else was made that day. */
+function WithPiece({
+  file,
+  at,
+  sameDay,
+  onOpenPiece,
+}: {
+  file: ArtifactView;
+  at: number;
+  sameDay: readonly Piece[];
+  onOpenPiece: (piece: Piece) => void;
+}) {
+  const navigator = useNavigator();
+  const now = useMinute().getTime();
+  const zone = useRepZone();
+  const chat = useStore(useChatStores().sessions.$sessions).sessions.find(
+    (one) => one.id === chatOf(file),
+  );
+  return (
+    <>
+      <BesideGroup name={MAKE_WORDS.from}>
+        <BesideRow
+          icon="chat"
+          line={pastWhenIn(file.created_at * 1000, now, zone)}
+          onOpen={() => navigator.go("session", { id: chatOf(file) })}
+        >
+          {chat?.title || MAKE_WORDS.itsChat}
+        </BesideRow>
+      </BesideGroup>
+      <BesidePieces
+        name={alsoOn(at, now, zone)}
+        pieces={sameDay.map((piece) => lookOf(piece, now, zone))}
+        onOpen={(id) => {
+          const piece = sameDay.find((one) => one.id === id);
+          if (piece) onOpenPiece(piece);
+        }}
+      />
+    </>
   );
 }
 
 function BarActions({
   piece,
   file,
-  revising,
-  onToggleRevise,
-  panel,
   pending,
   sharing,
   onToggleShare,
-  onClose,
   onDeleted,
 }: {
   piece: Piece;
   file: ArtifactView;
-  revising: boolean;
-  onToggleRevise: () => void;
-  /** Whether changing it takes a panel of its own. */
-  panel: boolean;
   pending: boolean;
   sharing: boolean;
   onToggleShare: () => void;
-  onClose: () => void;
   onDeleted: () => void;
 }) {
   const filesApi = useFilesApi();
@@ -264,13 +292,15 @@ function BarActions({
         <Button
           ref={detailsBtnRef}
           type="button"
-          variant="ghost"
-          size="sm"
+          variant="quiet"
+          size="icon-sm"
+          aria-label={MAKE_WORDS.details}
+          title={MAKE_WORDS.details}
           aria-expanded={detailsOpen}
           aria-haspopup="dialog"
           onClick={() => setDetailsOpen((was) => !was)}
         >
-          {MAKE_WORDS.details}
+          <Icon name="info" size="s" />
         </Button>
         {detailsOpen && (
           <DismissableLayer
@@ -337,19 +367,6 @@ function BarActions({
         )}
       </div>
 
-      {panel && (
-        <Button
-          type="button"
-          variant={revising ? "outline" : "quiet"}
-          size="sm"
-          aria-pressed={revising}
-          onClick={onToggleRevise}
-        >
-          <Icon name="spark" size="xs" />
-          {MAKE_WORDS.placeholderChange}
-        </Button>
-      )}
-
       {file.kind === "image" && <CopyPicture file={file} />}
 
       <Button
@@ -365,7 +382,7 @@ function BarActions({
       </Button>
 
       {copy && showDownload && (
-        <Button size="sm" variant="ghost" onClick={() => void showCopy(copy)}>
+        <Button size="sm" variant="quiet" onClick={() => void showCopy(copy)}>
           {showInFolderWord()}
         </Button>
       )}
@@ -379,8 +396,6 @@ function BarActions({
         <Icon name="download" size="xs" />
         {MAKE_WORDS.download}
       </CardMainKey>
-
-      <CloseKey onClose={onClose} />
     </div>
   );
 }
@@ -413,13 +428,22 @@ async function asPng(picture: Blob): Promise<Blob> {
   return canvas.convertToBlob({ type: "image/png" });
 }
 
-function Shown({ file, kind }: { file: ArtifactView; kind: Piece["kind"] }) {
+function Shown({ file, kind, title }: { file: ArtifactView; kind: Piece["kind"]; title: string }) {
   const opened = openFile(file);
-  if (kind === "audio" && opened.kind !== "audio")
-    return <FileBody file={{ ...opened, kind: "audio" }} />;
-  if (kind === "video" && opened.kind !== "video")
-    return <FileBody file={{ ...opened, kind: "video" }} />;
-  return <FileBody file={opened} />;
+  const media = kind === "audio" || kind === "video" ? { ...opened, kind } : opened;
+  // Where its preview can't be drawn, its cover stands in its place.
+  return (
+    <FileBody
+      sideways
+      titled={title}
+      file={media}
+      cover={
+        <LargeCover>
+          <FileCover named file={file} kind={kind} title={title} />
+        </LargeCover>
+      }
+    />
+  );
 }
 
 function Details({
@@ -433,6 +457,7 @@ function Details({
 }) {
   const made = piece.made;
   const now = useMinute();
+  const zone = useRepZone();
   const chat = useStore(useChatStores().sessions.$sessions).sessions.find(
     (one) => one.id === chatOf(file),
   );
@@ -453,7 +478,7 @@ function Details({
             ? [{ label: MAKE_WORDS.madeBy, value: chat.title, action: onOpenChat }]
             : []),
         ]),
-    { label: MAKE_WORDS.madeAt, value: pastWhenOf(file.created_at * 1000, now) },
+    { label: MAKE_WORDS.madeAt, value: pastWhenIn(file.created_at * 1000, now.getTime(), zone) },
     ...(file.drive_file
       ? [{ label: MAKE_WORDS.savedIn, value: DRIVE[file.drive_file.provider] }]
       : []),
@@ -461,9 +486,7 @@ function Details({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-9 flex-none items-center justify-center rounded-paper bg-paper text-ink-2 shadow-(--shadow-line)">
-          <Icon name={KIND_MARK[piece.kind]} size="s" />
-        </span>
+        <Icon name={KIND_MARK[piece.kind]} size="l" className="flex-none text-ink-2" />
         <span className="flex min-w-0 flex-col">
           <span className="font-medium text-ink">{fileWord(file.name)}</span>
           <span className="text-meta text-ink-3">{sizeOf(file.size)}</span>
@@ -498,23 +521,5 @@ function Details({
         </Button>
       )}
     </div>
-  );
-}
-
-function SayIt() {
-  const key = useComposeKey();
-  if (!key) return null;
-  return (
-    <p
-      data-card-say=""
-      aria-label={MAKE_WORDS.placeholderChange}
-      className="m-0 flex flex-none items-center gap-x-1.5 text-faint whitespace-nowrap text-ink-3"
-    >
-      <span aria-hidden="true">{key.how}</span>
-      <span aria-hidden="true" className="contents">
-        <ComposeKeycaps />
-      </span>
-      <span aria-hidden="true">{MAKE_WORDS.sayIt}</span>
-    </p>
   );
 }

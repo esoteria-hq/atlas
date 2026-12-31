@@ -14,7 +14,7 @@ import { olderEngineOutcome } from "../../src/shared/older-engine-outcome";
 import { $arrived, $heard, $inView, $target, show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
-import { cardOf, openMainWindow, railTo } from "./open-main-window";
+import { cardOf, openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 const mainKey = (card: HTMLElement) => card.querySelector("[data-main-key]");
@@ -279,6 +279,7 @@ describe("a returned card in a chat while its app is still lost", () => {
   async function openInChat() {
     const { engine, slack } = slackEngine({ lost: true });
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Tell #deals the pilot starts Monday{Enter}");
     const run = await engine.nextRun();
     const card = marked(
@@ -315,11 +316,12 @@ describe("a returned card in a chat while its app is still lost", () => {
   });
 });
 
-describe("a returned card in a chat beside a newer lit thing", () => {
+describe("a returned card in a chat behind the lit one", () => {
   it("is unlit: its Send now is quiet, in the same place, with no say line", async () => {
     const engine = new FakeEngine();
     const google = engine.connect("rowan@example.com");
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with Lee and Priya{Enter}");
     const run = await engine.nextRun();
     const email = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
@@ -337,17 +339,17 @@ describe("a returned card in a chat beside a newer lit thing", () => {
       proposed_at: Date.now() / 1000 - minutesAgo * 60,
     });
     await engineDoes(() => {
-      run.proposeCard("call-old", marked(email("card-lee", "lee@hooli.com", 9), google.id));
-      run.proposeCard("call-new", email("card-priya", "priya@acme.com", 1));
+      run.proposeCard("call-first", email("card-priya", "priya@acme.com", 9));
+      run.proposeCard("call-back", marked(email("card-lee", "lee@hooli.com", 1), google.id));
       run.complete("They wait for your Send.");
     });
     const returned = await screen.findByRole("region", {
       name: cardOf("Email to lee@hooli.com: Following up"),
     });
-    const newer = await screen.findByRole("region", {
+    const first = await screen.findByRole("region", {
       name: cardOf("Email to priya@acme.com: Following up"),
     });
-    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(newer)).toBe(true));
+    await waitFor(() => expect(document.querySelector(".dotlight")?.contains(first)).toBe(true));
     const sendNow = within(returned).getByRole("button", { name: "Send now" });
     expect(sendNow).not.toHaveAttribute("data-main-key");
     expect(sendNow).toBeVisible();
@@ -416,6 +418,7 @@ describe("a returned held action through a custom connector", () => {
     let state: McpConnectionView["state"] = "needs_reconnect";
     engine.handlers["mcp.list"] = (_, { answer }) => answer({ connections: [crm(state)] });
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Update Priya in Company CRM{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {

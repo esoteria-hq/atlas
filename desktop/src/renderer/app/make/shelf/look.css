@@ -1,0 +1,93 @@
+/* A piece lifted off the shelf (app/make/shelf/QuickLook.tsx): the leaf that is up stands in the
+   middle, as large as the window lets its proportions be, the ones beside it at its sides. */
+.look-stage {
+  /* 220px: the foot, and air over and under. */
+  --wide: min(
+    calc(100vw - 200px),
+    calc((100dvh - 220px) * var(--ratio)),
+    calc(420px + 380px * var(--ratio))
+  );
+  --between: 32px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+}
+.look-stage[data-bare] {
+  --wide: min(calc(100vw - 200px), 460px);
+}
+.look-known {
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+}
+.look-track {
+  --drag: 0px;
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--up) * -1 * (var(--wide) + var(--between)) + var(--drag)));
+  transition: transform 0.3s var(--ease-paper);
+}
+.look-stage[data-dragging] .look-track {
+  transition: none;
+}
+.look-stage[data-dragging] {
+  cursor: grabbing;
+}
+.look-leaf {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--i) * (var(--wide) + var(--between)));
+  width: var(--wide);
+  aspect-ratio: var(--ratio);
+  translate: -50% -50%;
+}
+.look-leaf .leaf-art > * {
+  opacity: 0.35;
+  transition: opacity 0.25s var(--ease-paper);
+}
+.look-leaf:hover .leaf-art > * {
+  opacity: 0.7;
+}
+.look-leaf[data-leaf-up] .leaf-art > * {
+  opacity: 1;
+}
+.look-leaf .leaf-art {
+  border-radius: 10px;
+  box-shadow: var(--shadow-pop);
+}
+.look-leaf .piece-words::after {
+  height: 10%;
+}
+.look-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 24px 24px;
+}
+.look-scrub {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding-block: 9px;
+  touch-action: none;
+}
+.look-scrub > i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-ink) 18%, transparent);
+  transition: background-color 0.15s ease-out;
+}
+.look-scrub > i[data-up] {
+  background: var(--color-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .look-track,
+  .look-leaf .leaf-art > * {
+    transition: none;
+  }
+}

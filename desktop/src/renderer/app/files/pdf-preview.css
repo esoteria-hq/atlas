@@ -32,6 +32,23 @@
   max-width: 100%;
   margin: 0 auto 12px;
 }
+/* Slides stand side by side, the one being looked at in the middle. */
+.pdf-pages-scroll[data-sideways] {
+  display: flex;
+  gap: 24px;
+  scroll-snap-type: x proximity;
+}
+.pdf-pages-scroll[data-sideways] > .pdf-page-slot {
+  flex: none;
+  margin: auto 0;
+  scroll-snap-align: center;
+}
+/* Room before the first and after the last for each to stand in the middle. */
+.pdf-pages-scroll[data-sideways]::before,
+.pdf-pages-scroll[data-sideways]::after {
+  content: "";
+  flex: 1 0 24px;
+}
 .pdf-page-wrap {
   width: 100%;
 }
@@ -127,8 +144,8 @@
 }
 
 [data-piece-open] .file-preview-stage {
-  height: calc(100dvh - 165px);
-  min-height: 520px;
+  height: calc(100dvh - 228px);
+  min-height: 300px;
 }
 
 [data-piece-open] .file-preview-stage > :not(.pdf-reader, .m-auto, .overflow-auto) {

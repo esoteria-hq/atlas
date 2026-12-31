@@ -3,7 +3,6 @@
 import type React from "react";
 import { useState } from "react";
 import type { Routine, RoutineStopReason, StopReasonInput } from "../../api/routines";
-import { type AreaId, areaById } from "../work";
 import { DELETE_REASONS } from "./routine-words";
 import { Icon } from "../../components/icon";
 import { Button, buttonVariants } from "../../components/ui/button";
@@ -50,6 +49,7 @@ export function Named({
 export function Tag({ warn = false, children }: { warn?: boolean; children: React.ReactNode }) {
   return (
     <span
+      data-tag=""
       className={cn(
         "rounded-[6px] px-[7px] py-[3px] text-label font-medium whitespace-nowrap",
         warn ? "bg-warn-soft text-warn" : "bg-paper-3 text-ink-2",
@@ -58,11 +58,6 @@ export function Tag({ warn = false, children }: { warn?: boolean; children: Reac
       {children}
     </span>
   );
-}
-
-export function AreaTag({ area }: { area?: AreaId | null | undefined }) {
-  const named = area ? areaById(area) : null;
-  return named ? <Tag>{named.label}</Tag> : null;
 }
 
 export function RoutineMenu({
@@ -83,7 +78,7 @@ export function RoutineMenu({
       <DropdownMenuTrigger
         aria-label={`More for ${r.name}`}
         title="More"
-        className={buttonVariants({ variant: "ghost", size: "icon" })}
+        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
       >
         <Icon name="more" />
       </DropdownMenuTrigger>

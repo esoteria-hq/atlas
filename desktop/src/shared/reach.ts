@@ -44,6 +44,9 @@ export interface ReachWords {
 export const OUT_OF_REACH = "Atlas can't be reached.";
 const NOT_CONNECTED = OUT_OF_REACH;
 
+/** Said after it only where something kept is on the page. */
+export const SHOWING_LAST = "Showing what it last had.";
+
 /** What a card's press that never left this computer says once it failed, in the window and the
  * capsule alike: past tense, so the user knows nothing was sent. `OUT_OF_REACH` stays the line a
  * card waits under before a press. */
@@ -78,7 +81,7 @@ export const REACH_WORDS: Record<Reach, ReachWords> = {
   },
   offline: {
     tray: "Offline",
-    banner: { name: "Offline", words: "Atlas can't be reached. Showing what it last had." },
+    banner: { name: "Offline", words: OUT_OF_REACH },
     askFailed: NOT_CONNECTED,
   },
   "signed-out": takenOver("Signed out"),

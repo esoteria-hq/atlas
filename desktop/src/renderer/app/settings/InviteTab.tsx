@@ -7,9 +7,11 @@ import { COULDNT_EMAIL_INVITE } from "../../../shared/gateway-answer";
 import { useInvite } from "../../api/invite";
 import { dayOf } from "../../api/plan";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
+import { Face } from "../../components/face";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { accountInitials } from "../rolodex";
 import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
@@ -17,7 +19,7 @@ export function InviteTab() {
   const invite = useInvite();
   const outOfDate = useOutOfDate([invite]);
   return (
-    <SettingsFrame tab="invite">
+    <SettingsFrame tab="invite" row={invite.data === null ? "joins" : undefined}>
       {outOfDate && <OutOfDateNote />}
       {invite.data !== undefined ? (
         <Invite invite={invite.data} />
@@ -33,9 +35,9 @@ export function InviteTab() {
 function Invite({ invite }: { invite: InviteView | null }) {
   if (!invite)
     return (
-      <Group title="Your invite link" anchor="invite-link">
-        <p className={NOTE}>Invites aren't open on this server.</p>
-      </Group>
+      <p data-ui-anchor="invite-link" className="sr-only">
+        Invites aren&apos;t open on this server.
+      </p>
     );
   const full = invite.places_left <= 0;
   return (
@@ -121,10 +123,7 @@ function OnYourPhone({ phonePage }: { phonePage: string }) {
         </div>
       ) : (
         <ul className={ROWS}>
-          <Row
-            title="Show your invite from your phone"
-            sub="Out without your computer? Keep your invite's code on your phone."
-          >
+          <Row icon="phone" title="Show your invite from your phone">
             <Button size="sm" onClick={() => setShown(true)}>
               Put it on my phone
             </Button>
@@ -173,6 +172,12 @@ function WhoJoined({ guests }: { guests: readonly InvitedGuest[] }) {
           {guests.map((guest) => (
             <Row
               key={`${guest.email ?? ""}-${guest.joined_at}`}
+              lead={
+                <Face
+                  name={guest.name ?? guest.email ?? "Someone"}
+                  initials={accountInitials(guest.name, guest.email)}
+                />
+              }
               title={guest.name ?? guest.email ?? "Someone"}
               sub={[guest.name ? guest.email : null, `Joined ${dayOf(guest.joined_at)}`]
                 .filter(Boolean)

@@ -6,6 +6,7 @@ import { resultWords } from "../../api/executions";
 import { aboutLine, aboutSaid } from "../../components/card-about";
 import { CardYourMove } from "../../components/card-frame";
 import { Icon, type IconName } from "../../components/icon";
+import { Plate } from "../../components/plate";
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
 import { Button } from "../../components/ui/button";
@@ -62,8 +63,8 @@ export function AttachedCardChip({
   const preview = plainPreview(card.summary ?? "");
   const subline = [source, preview].filter(Boolean).join(" · ");
   return (
-    <div className="mx-2.5 mt-2.5 flex items-start gap-2.5 rounded-[14px] bg-paper px-3 py-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
-      <Icon name={cardSourceIcon(card.about)} size="s" className="mt-0.5 flex-none text-ink-3" />
+    <div className="mx-2.5 mt-2.5 flex items-start gap-3 rounded-inset bg-paper p-2.5">
+      <Plate icon={cardSourceIcon(card.about)} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-row font-medium text-ink">{card.title}</span>
         {subline && <span className="line-clamp-2 text-faint leading-4 text-ink-3">{subline}</span>}
@@ -92,9 +93,9 @@ export function SentCard({ card }: { card: AttachedCard }) {
   const isLong = summary.length > LONG_SUMMARY || summary.includes("\n");
   const about = aboutLine(card.about);
   return (
-    <div className="flex w-full max-w-[480px] flex-col gap-1.5 rounded-[14px] bg-paper-2 px-3.5 py-2.5 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
-      <div className="flex min-w-0 items-center gap-2">
-        <Icon name={cardSourceIcon(card.about)} size="s" className="flex-none text-ink-3" />
+    <div className="flex w-full max-w-[480px] flex-col gap-1.5 rounded-paper-2 bg-paper-2 p-3 text-left shadow-(--shadow-card)">
+      <div className="flex min-w-0 items-center gap-3">
+        <Plate icon={cardSourceIcon(card.about)} />
         <span className="min-w-0 flex-1 truncate text-row font-medium text-ink">{card.title}</span>
       </div>
       {about && <div className="flex min-w-0 text-faint leading-4 text-ink-3">{about}</div>}

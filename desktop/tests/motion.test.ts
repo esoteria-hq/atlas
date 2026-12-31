@@ -8,6 +8,18 @@ const SRC = join(import.meta.dirname, "../src");
 const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
   "wave-waking": { why: "the mic opening, about a second" },
   "sheet-dot": { why: "Compose writing, seconds" },
+  prints: {
+    why: "the next dots of Atlas's mark while a step or its thinking goes on",
+    only: /^\.work-mark \[data-dot="next"\]$/,
+  },
+  joining: {
+    why: "a teammate being added, until the engine answers",
+    only: /^\.teammate-portrait\[data-joining\] \[data-lace\]$/,
+  },
+  "line-goes": {
+    why: "an update going in, or a new Atlas being built, about a minute: how far along isn't known",
+    only: /^\.line\[data-goes\] > i$/,
+  },
   "sheet-breathe": { why: "Compose's step going, seconds" },
 };
 

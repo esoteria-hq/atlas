@@ -15,7 +15,7 @@ import { ConnectByCode } from "../where-atlas-runs";
 import { WebhooksGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsFrame";
 import {
-  CARD,
+  Fold,
   Group,
   NOTE,
   NotReady,
@@ -49,41 +49,42 @@ export function WhereAtlasRunsTab() {
   return (
     <SettingsFrame tab="where">
       {!place ? (
-        <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
+        <NotReady failed={read.isError || place === null} onRetry={() => void read.refetch()} />
       ) : place.on === "nowhere" ? null : (
         <>
-          <Group title="Atlas runs on">
-            <ul className={ROWS}>
-              <Row
-                anchor="runs-on"
-                title={runsOn(place)}
-                sub={
-                  place.on === "another-computer" && place.computer === null
-                    ? `${place.address} · not answering right now`
-                    : place.address
-                }
-              />
-            </ul>
-            <p className={NOTE}>Your chats, what Atlas knows and your connections live there.</p>
-          </Group>
+          <ul className={ROWS} aria-label="Atlas runs on">
+            <Row
+              icon={place.on === "esoteria" ? "globe" : "server"}
+              anchor="runs-on"
+              title={runsOn(place)}
+              sub={
+                <span title={place.address}>
+                  {place.on === "another-computer"
+                    ? `${place.address}${place.computer === null ? " · not answering right now" : ""}`
+                    : "Your chats, what Atlas knows and your connections live there."}
+                </span>
+              }
+            />
+          </ul>
           {place.on !== "esoteria" && (
-            <Group title="Connect to another computer">
-              <div className={`${CARD} flex flex-col gap-3 px-5 py-4`} data-ui-anchor="connect">
-                <p className="m-0 text-faint text-ink-3">
-                  A Mac mini, Linux box or server on your network or Tailscale. On it, run atlas
-                  connect and paste the code here.
+            <Fold title="Connect to another computer">
+              <div className="flex flex-col gap-3 px-1" data-ui-anchor="connect">
+                <p className="m-0 text-meta text-ink-2">
+                  On the other computer, on your network or Tailscale, run{" "}
+                  <code className="font-mono">atlas connect</code> and paste its code.
                 </p>
                 <ConnectByCode />
+                <p className="m-0 text-faint text-ink-3">
+                  Switching never moves or deletes anything on either computer.
+                </p>
               </div>
-              <p className={NOTE}>Switching never moves or deletes anything on either computer.</p>
-            </Group>
+            </Fold>
           )}
           {place.on !== "esoteria" && <AtlasCloudGroup />}
           {place.on !== "esoteria" && <SavedComputersGroup />}
           {place.on === "another-computer" && (
             <UseThisComputer computer={computer} setUpHere={place.thisComputerToo} />
           )}
-          {place.on !== "esoteria" && <SelfHostedWebhooks />}
         </>
       )}
     </SettingsFrame>
@@ -123,6 +124,7 @@ function UseThisComputer({ computer, setUpHere }: { computer: string; setUpHere:
     <Group title={`Run Atlas on this ${computer} instead`}>
       <ul className={ROWS}>
         <Row
+          icon="computer"
           anchor="use-this-computer"
           title={`Use this ${computer}`}
           sub={
@@ -169,12 +171,13 @@ function AtlasCloudGroup() {
     }
   };
   return (
-    <Group title="Atlas Cloud">
+    <section aria-label="Atlas Cloud" className="flex flex-col gap-2">
       <ul className={ROWS}>
         <Row
           anchor="atlas-cloud"
-          title="Sign in to Atlas Cloud"
-          sub="Run Atlas 24/7 in the cloud with a cloud browser, even while this computer sleeps. Your local setup stays untouched."
+          icon="globe"
+          title="Runs while this computer sleeps"
+          sub="With a browser of its own. Your local setup stays untouched."
         >
           <Button size="sm" disabled={busy} onClick={() => void signInToCloud()}>
             {busy ? "Signing in…" : "Sign in to Atlas Cloud"}
@@ -186,11 +189,11 @@ function AtlasCloudGroup() {
           {failed}
         </p>
       )}
-    </Group>
+    </section>
   );
 }
 
-function SelfHostedWebhooks() {
+export function SelfHostedWebhooks() {
   const page = useBringing().data;
   const change = useBringingChange();
   const { one, locked } = useOneChange();
@@ -256,6 +259,7 @@ function SavedComputersGroup() {
         {saved.map((item) => (
           <Row
             key={item.serverUrl}
+            icon="computer"
             title={item.computer ?? item.serverUrl}
             sub={item.computer ? item.serverUrl : undefined}
           >

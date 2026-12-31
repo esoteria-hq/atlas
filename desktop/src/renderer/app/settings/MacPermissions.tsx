@@ -96,6 +96,7 @@ export function MacPermissions() {
     <Group title="Glances">
       <ul className={ROWS} aria-label="Glances">
         <Row
+          icon="eye"
           anchor="glances"
           title={`Glances on ${here}`}
           sub={
@@ -151,13 +152,13 @@ export function MacPermissions() {
           </Button>
           <Switch on={glances.on} label="Glances" disabled={glances.saving} onFlip={glances.flip} />
         </Row>
-        <li className="flex flex-col gap-2 px-5 py-3">
+        <li className="flex flex-col gap-2 px-4 py-3.5">
           <span className="text-faint font-medium text-ink-3">Never read</span>
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Blocked apps and sites">
             {privacy.state.apps.map((app) => (
               <span
                 key={`app:${app}`}
-                className="inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-paper px-2.5 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
               >
                 {app}
                 <button
@@ -173,7 +174,7 @@ export function MacPermissions() {
             {privacy.state.hosts.map((host) => (
               <span
                 key={`host:${host}`}
-                className="inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-paper px-2.5 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
               >
                 {host}
                 <button

@@ -12,10 +12,10 @@ const DropdownMenuTrigger = Primitive.Trigger;
 type MenuLook = "plain" | "rail";
 
 const LOOKS: Record<MenuLook, { panel: string; row: string }> = {
-  plain: { panel: "bg-paper-2 p-1", row: "h-8 rounded-[6px] text-meta text-ink" },
+  plain: { panel: "bg-paper-2 p-1.5", row: "h-[34px] rounded-[10px] text-meta text-ink" },
   rail: {
     panel: "bg-paper-2 p-1.5",
-    row: "h-[34px] rounded-md text-body text-ink-2 data-[highlighted]:text-ink aria-[current=page]:bg-paper-3 aria-[current=page]:font-medium aria-[current=page]:text-ink",
+    row: "h-9 rounded-[10px] text-body text-ink-2 data-[highlighted]:text-ink aria-[current=page]:bg-paper-3 aria-[current=page]:font-medium aria-[current=page]:text-ink",
   },
 };
 
@@ -37,7 +37,7 @@ function DropdownMenuContent({
           data-look={look}
           className={cn(
             // Over a window (z-70), which may hold its key, and under a toast (z-80).
-            "z-75 flex min-w-[176px] flex-col rounded-inset shadow-pop",
+            "menu-in z-75 flex min-w-[184px] origin-(--radix-dropdown-menu-content-transform-origin) flex-col rounded-[16px] shadow-pop",
             LOOKS[look].panel,
             className,
           )}
@@ -98,7 +98,7 @@ function DropdownMenuRadioItem({
   return (
     <Primitive.RadioItem
       className={cn(
-        "flex h-8 cursor-default items-center justify-between gap-2.5 rounded-[6px] px-2.5 text-meta text-ink outline-none select-none data-[highlighted]:bg-paper-3 data-[disabled]:text-ink-3",
+        "flex h-[34px] cursor-default items-center justify-between gap-2.5 rounded-[10px] px-2.5 text-meta text-ink outline-none select-none data-[highlighted]:bg-paper-3 data-[disabled]:text-ink-3",
         className,
       )}
       {...props}

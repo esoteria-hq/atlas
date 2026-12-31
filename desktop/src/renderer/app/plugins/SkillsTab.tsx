@@ -1,26 +1,35 @@
-// Skills tab inside Plugins: Personal, Built-in, and Role workflow skills (auto-loaded connector
-// and internal runtime files stay out of the way).
-import { type FormEvent, useState } from "react";
+// Skills tab inside Plugins: the user's own, then each line of work's, in columns along one lane
+// (auto-loaded connector and internal runtime files stay out of the way). A switch answers at once,
+// and one held and drawn down the column sets every switch it passes the same.
+import {
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { SkillKind, SkillView } from "../../../contract/generated";
 import { failureWords } from "../../api";
 import { useSkillActions, useSkills } from "../../api/skills";
 import { Modal, ModalField, ModalText } from "../../components/modal";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
-import { Empty, ReadFailed, Skeleton, Tabs, SectionLabel } from "../../components/page";
-import { toast } from "../../components/toast";
+import { Empty, ReadFailed, Skeleton } from "../../components/page";
+import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { SearchField } from "../../components/ui/search-field";
 import { Switch } from "../../components/ui/switch";
+import { WalkGroup } from "../../components/walk";
 import { attempt } from "../../lib/attempt";
+import { after, useTimer } from "../../lib/timers";
+import type { Light } from "../../lib/lights";
 import { useOffline } from "../../store/reach";
-import { CATALOG_GRID } from "../connectors";
+import { ConnectorMark, Lane, LaneHead, oneLine, toFirstFound } from "../connectors";
 import { SkillInspectModal } from "./SkillFolderModal";
-import { PUBLISHER } from "./TeammatesTab";
-
-type SkillScope = "all" | "personal" | "builtin" | "template";
-
-const INITIAL_GROUP_LIMIT = 18;
+import { teachSweepOnce } from "../../store/taught";
+import { skillApp, skillIcon } from "../teammates/skill-icon";
+import { skillTitle } from "../teammates/skill-title";
+import { apart, skillWork, workLight, workPlace } from "../teammates/skill-work";
+import { PUBLISHER } from "./teammate-templates";
 
 function skillKindOf(skill: SkillView): SkillKind {
   if (skill.kind) return skill.kind;
@@ -34,15 +43,14 @@ export function isUserFacingSkill(skill: SkillView): boolean {
   return kind === "personal" || kind === "builtin" || kind === "template";
 }
 
-function displayTitle(name: string): string {
-  const words = name.replaceAll("-", " ").trim();
-  return words ? words.slice(0, 1).toUpperCase() + words.slice(1) : name;
-}
+/** A skill's description is written for Atlas ("When the user asks to find a hotel"); its tile says
+ * the thing itself ("Find a hotel"). */
+const FOR_ATLAS =
+  /^(?:use (?:this )?(?:skill )?)?when(?:ever)? (?:the user|someone|you) (?:asks?|wants?|needs?|is asked)(?: you| atlas)?(?: to| for)? /i;
 
-function skillInitials(name: string): string {
-  const parts = name.split("-").filter(Boolean);
-  if (parts.length >= 2) return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
-  return name.slice(0, 2).toUpperCase() || "SK";
+function whatItDoes(description: string): string {
+  const said = oneLine(description.trim().replace(FOR_ATLAS, ""));
+  return said.slice(0, 1).toUpperCase() + said.slice(1);
 }
 
 function matchesSkill(skill: SkillView, query: string): boolean {
@@ -55,39 +63,155 @@ function matchesSkill(skill: SkillView, query: string): boolean {
   );
 }
 
+/** The skills by the work they do, the user's own first, no two alike in their mark side by
+ * side. */
+function groupsOf(skills: readonly SkillView[]) {
+  const works = new Map<string, SkillView[]>();
+  for (const skill of skills) {
+    const work = skillWork(skill, skillKindOf(skill) === "personal");
+    works.set(work, [...(works.get(work) ?? []), skill]);
+  }
+  return [...works]
+    .sort(([a], [b]) => workPlace(a) - workPlace(b))
+    .map(([name, items]) => ({
+      name,
+      items: apart(items, (skill) => skillApp(skill) ?? skillIcon(skill)),
+    }));
+}
+
+/** Each skill's switch as the user last left it, ahead of the engine's answer. */
+function useSwitches() {
+  const actions = useSkillActions();
+  const [asked, setAsked] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const latest = useRef(new Map<string, number>());
+  const set = async (skill: SkillView, enabled: boolean): Promise<void> => {
+    const turn = (latest.current.get(skill.id) ?? 0) + 1;
+    latest.current.set(skill.id, turn);
+    setAsked((was) => new Map(was).set(skill.id, enabled));
+    const done = await attempt(actions.setEnabled(skill.id, enabled));
+    if (!done.ok) toast(failureWords(done.error, "Atlas could not save that. Nothing changed."));
+    if (latest.current.get(skill.id) !== turn) return;
+    setAsked((was) => {
+      const next = new Map(was);
+      next.delete(skill.id);
+      return next;
+    });
+  };
+  return { isOn: (skill: SkillView) => asked.get(skill.id) ?? skill.enabled, set };
+}
+
+type Switches = ReturnType<typeof useSwitches>;
+
+const switchAt = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest('[role="switch"]') : null;
+
+const skillAt = (x: number, y: number): string | undefined =>
+  document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-skill]")?.dataset.skill;
+
+/** A switch held and drawn over others sets each as it sets the first; let go on its own row it is
+ * an ordinary press. */
+function sweeper(skills: readonly SkillView[], switches: Switches) {
+  return (event: ReactPointerEvent<HTMLElement>) => {
+    const pressed = switchAt(event.target);
+    const first = event.target instanceof Element && event.target.closest("[data-skill]");
+    if (!pressed || pressed.matches(":disabled") || event.button !== 0) return;
+    if (!(first instanceof HTMLElement)) return;
+    const find = (id: string | undefined) => skills.find((one) => one.id === id);
+    const start = find(first.dataset.skill);
+    if (!start) return;
+    const to = !switches.isOn(start);
+    const swept: SkillView[] = [];
+    const sweep = (skill: SkillView | undefined) => {
+      if (!skill || swept.includes(skill) || switches.isOn(skill) === to) return;
+      swept.push(skill);
+      void switches.set(skill, to);
+    };
+    const root = document.documentElement;
+    let sweeping = false;
+    const move = (at: PointerEvent) => {
+      const over = skillAt(at.clientX, at.clientY);
+      if (!sweeping && (!over || over === start.id)) return;
+      if (!sweeping) {
+        sweeping = true;
+        root.dataset.sweeping = "";
+        sweep(start);
+      }
+      sweep(find(over));
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      delete root.dataset.sweeping;
+      if (!sweeping) return;
+      // Let go over a switch, the browser would press it too, and undo the last one swept.
+      const refuse = (click: Event) => {
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      window.addEventListener("click", refuse, { capture: true, once: true });
+      after(0, () => window.removeEventListener("click", refuse, { capture: true }));
+      if (swept.length < 2) return;
+      toastWithUndo(`${swept.length} skills turned ${to ? "on" : "off"}.`, {
+        label: `Turn ${swept.length} skills ${to ? "on" : "off"}`,
+        run: () => {
+          for (const skill of swept) void switches.set(skill, !to);
+        },
+      });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+  };
+}
+
+const HINT_AFTER_MS = 350;
+
+/** The first time the hand rests on a switch, or flips one, that row says it can be drawn over
+ * others: once on this computer, until the hand leaves the row. */
+function useSweepHint() {
+  const [on, setOn] = useState<string | null>(null);
+  const timer = useTimer();
+  const show = (id: string) => {
+    timer.cancel();
+    if (teachSweepOnce()) setOn(id);
+  };
+  const rowOf = (target: EventTarget | null) =>
+    target instanceof Element ? target.closest<HTMLElement>("[data-skill]") : null;
+  return {
+    on,
+    flipped: show,
+    hands: {
+      onPointerOver: (event: ReactPointerEvent<HTMLElement>) => {
+        const id = rowOf(event.target)?.dataset.skill;
+        if (on && id !== on) setOn(null);
+        if (on || !id || event.pointerType === "touch" || !switchAt(event.target))
+          return timer.cancel();
+        if (!timer.armed()) timer.start(HINT_AFTER_MS, () => show(id));
+      },
+      onPointerLeave: () => {
+        timer.cancel();
+        setOn(null);
+      },
+    },
+  };
+}
+
 export function SkillsTab({
-  onOpenTeammates,
+  head,
   onOpenConnectors,
 }: {
-  onOpenTeammates: () => void;
+  head: HTMLElement | null;
   onOpenConnectors: () => void;
 }) {
   const read = useSkills();
-  const [scope, setScope] = useState<SkillScope>("all");
-  const [category, setCategory] = useState("all");
   const [find, setFind] = useState("");
+  const [at, setAt] = useState<string | null>(null);
   const [inspectingId, setInspectingId] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-
   const allSkills = (read.data ?? []).filter(isUserFacingSkill);
-  const personalAll = allSkills.filter((s) => skillKindOf(s) === "personal");
-  const builtinAll = allSkills.filter((s) => skillKindOf(s) === "builtin");
-  const templateAll = allSkills.filter((s) => skillKindOf(s) === "template");
-
-  const templateCategories = Array.from(
-    new Set(
-      templateAll.map((s) => s.category).filter((c): c is string => Boolean(c) && c !== PUBLISHER),
-    ),
-  ).sort();
-
-  const filtered = allSkills.filter((skill) => {
-    const kind = skillKindOf(skill);
-    if (scope !== "all" && kind !== scope) return false;
-    if (scope === "template" && category !== "all" && skill.category !== category) return false;
-    return matchesSkill(skill, find);
-  });
-
-  const inspecting = inspectingId ? (allSkills.find((s) => s.id === inspectingId) ?? null) : null;
+  const switches = useSwitches();
+  const sweep = sweeper(allSkills, switches);
+  const hint = useSweepHint();
 
   if (read.isPending && !read.data) {
     return <Skeleton rows={9} height={56} columns={3} />;
@@ -98,238 +222,180 @@ export function SkillsTab({
     );
   }
 
-  const allSections: readonly {
-    key: Exclude<SkillScope, "all">;
-    title: string;
-    note: string;
-    items: SkillView[];
-  }[] = [
-    {
-      key: "personal",
-      title: "Your skills",
-      note: "Imported, written, or taught to Atlas",
-      items: filtered.filter((s) => skillKindOf(s) === "personal"),
-    },
-    {
-      key: "builtin",
-      title: "Built-in",
-      note: "Always-ready core capabilities for briefs, docs, research, and everyday work",
-      items: filtered.filter((s) => skillKindOf(s) === "builtin"),
-    },
-    {
-      key: "template",
-      title: "Workflows by role",
-      note: "Specialized playbooks bundled with specialist teammates",
-      items: filtered.filter((s) => skillKindOf(s) === "template"),
-    },
-  ];
-  const sections = allSections.filter((sec) => sec.items.length > 0);
-
+  const found = allSkills.filter((skill) => matchesSkill(skill, find));
+  // Set apart before Find narrows them, so finding one never moves another past it.
+  const all = groupsOf(allSkills);
+  const groups = all
+    .map(({ name, items }) => ({ name, items: items.filter((one) => matchesSkill(one, find)) }))
+    .filter(({ items }) => items.length > 0);
+  const inspecting = allSkills.find((skill) => skill.id === inspectingId);
+  const [only] = found;
   return (
-    <div className="@container flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Tabs
-          label="Skill groups"
-          fold={false}
-          tabs={[
-            { key: "all", label: "All", count: allSkills.length },
-            { key: "personal", label: "Your skills", count: personalAll.length },
-            { key: "builtin", label: "Built-in", count: builtinAll.length },
-            ...(templateAll.length > 0
-              ? [{ key: "template" as const, label: "Workflows", count: templateAll.length }]
-              : []),
-          ]}
-          current={scope}
-          onPick={(next) => {
-            setScope(next);
-            setCategory("all");
-          }}
-        />
-        <SearchField
-          value={find}
-          onValue={setFind}
-          placeholder="Find a skill or /command"
-          label="Search skills"
-          type="search"
-          search={false}
-          className="ml-auto max-w-[320px] flex-[1_1_220px]"
-          end={
-            find.trim() ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Clear search"
-                onClick={() => setFind("")}
-              >
-                <Icon name="x" size="xs" />
+    <>
+      <LaneHead
+        slot={head}
+        find={find}
+        onFind={setFind}
+        onEnter={() => {
+          if (find.trim() && found.length === 1 && only) setInspectingId(only.id);
+          else toFirstFound();
+        }}
+        searchLabel="Search skills"
+        menuLabel="Go to"
+        stops={all.map(({ name }) => ({
+          name,
+          count: groups.find((group) => group.name === name)?.items.length ?? 0,
+        }))}
+        at={at}
+        onPick={setAt}
+      />
+      {groups.length > 0 ? (
+        <Lane
+          label="Skills"
+          order={groups.flatMap(({ items }) => items.map((skill) => skill.id)).join(" ")}
+          find={find}
+          onStop={setAt}
+        >
+          <div className="contents" onPointerDown={sweep} {...hint.hands}>
+            {groups.map(({ name, items }) => (
+              <WalkGroup key={name} name={name} count={items.length} className="lane-chips">
+                {items.map((skill) => (
+                  <SkillTile
+                    key={skill.id}
+                    skill={skill}
+                    light={workLight(name)}
+                    on={switches.isOn(skill)}
+                    find={find}
+                    hinted={hint.on === skill.id}
+                    onFlip={() => void switches.set(skill, !switches.isOn(skill))}
+                    onPressed={() => hint.flipped(skill.id)}
+                    onInspect={() => setInspectingId(skill.id)}
+                  />
+                ))}
+              </WalkGroup>
+            ))}
+          </div>
+          {!find.trim() && (
+            <p className="m-0 flex w-[190px] flex-none flex-col items-start justify-center gap-2 text-meta text-ink-3">
+              An app&apos;s own skills come with it.
+              <Button variant="quiet" size="sm" onClick={onOpenConnectors}>
+                View Connectors
               </Button>
-            ) : undefined
-          }
-        />
-      </div>
-
-      {scope === "template" && templateCategories.length > 0 && (
-        <Tabs
-          label="Workflow roles"
-          fold={false}
-          tabs={[
-            { key: "all", label: "All roles" },
-            ...templateCategories.map((cat) => ({
-              key: cat,
-              label: cat,
-              count: templateAll.filter((s) => s.category === cat).length,
-            })),
-          ]}
-          current={category}
-          onPick={setCategory}
-        />
-      )}
-
-      {sections.length > 0 ? (
-        <div className="flex flex-col gap-7">
-          {sections.map((section) => {
-            const isSearching = find.trim() !== "";
-            const isExpanded = Boolean(expanded[section.key]) || isSearching;
-            const shown = isExpanded ? section.items : section.items.slice(0, INITIAL_GROUP_LIMIT);
-            const remaining = section.items.length - shown.length;
-            return (
-              <section
-                key={section.key}
-                aria-label={section.title}
-                className="flex flex-col gap-2.5"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <SectionLabel count={section.items.length}>{section.title}</SectionLabel>
-                  <span className="text-faint text-ink-3">{section.note}</span>
-                </div>
-                <div className={CATALOG_GRID}>
-                  {shown.map((skill) => (
-                    <SkillCard
-                      key={skill.id}
-                      skill={skill}
-                      onInspect={() => setInspectingId(skill.id)}
-                    />
-                  ))}
-                </div>
-                {remaining > 0 && (
-                  <div className="pt-1">
-                    <Button
-                      variant="quiet"
-                      size="sm"
-                      onClick={() => setExpanded((prev) => ({ ...prev, [section.key]: true }))}
-                    >
-                      Show {remaining} more in {section.title}
-                    </Button>
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
+            </p>
+          )}
+        </Lane>
       ) : (
-        <Empty
-          inline
-          title={
-            find.trim()
-              ? `No skill matches "${find.trim()}".`
-              : scope === "personal"
-                ? "No personal skills yet. Import or create one above."
-                : "No skills in this group yet."
-          }
-        />
+        <Empty title={find.trim() ? `No skill matches "${find.trim()}".` : "No skills yet."} />
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-paper bg-paper px-4 py-3 text-meta text-ink-2 shadow-line">
-        <span>
-          App-specific skills load automatically when you connect an app and can be managed per
-          connector.
-        </span>
-        <div className="flex items-center gap-3">
-          <Button variant="link" onClick={onOpenTeammates}>
-            View Teammates
-          </Button>
-          <Button variant="link" onClick={onOpenConnectors}>
-            View Connectors
-          </Button>
-        </div>
-      </div>
-
       {inspecting && <SkillInspectModal skill={inspecting} onClose={() => setInspectingId(null)} />}
-    </div>
+    </>
   );
 }
 
-function SkillCard({ skill, onInspect }: { skill: SkillView; onInspect: () => void }) {
-  const actions = useSkillActions();
+/** One skill, printed in the ink of its work while it is on and plain paper while it is off. Its
+ * switch comes out under the hand or the keyboard, and stays in sight on one that is off. */
+function SkillTile({
+  skill,
+  light,
+  on,
+  find,
+  hinted,
+  onFlip,
+  onPressed,
+  onInspect,
+}: {
+  skill: SkillView;
+  light: Light;
+  on: boolean;
+  find: string;
+  /** Says once that its switch can be drawn over others. */
+  hinted: boolean;
+  onFlip: () => void;
+  /** Its switch was pressed by hand. */
+  onPressed: () => void;
+  onInspect: () => void;
+}) {
   const offline = useOffline();
-  const [saving, setSaving] = useState(false);
-
-  const flip = async () => {
-    setSaving(true);
-    const done = await attempt(actions.setEnabled(skill.id, !skill.enabled));
-    if (!done.ok) toast(failureWords(done.error, "Atlas could not save that. Nothing changed."));
-    setSaving(false);
-  };
-
-  const title = displayTitle(skill.name);
-  const kind = skill.category === PUBLISHER ? "General" : skill.category;
+  const described = useId();
+  const title = skillTitle(skill.name);
   const isPersonal = skillKindOf(skill) === "personal";
-  const fileLabel =
-    isPersonal && skill.file_count && skill.file_count > 0
+  const kind = skill.category === PUBLISHER ? "General" : skill.category;
+  const files =
+    isPersonal && skill.file_count
       ? ` · ${skill.file_count} ${skill.file_count === 1 ? "file" : "files"}`
       : "";
-  const badge = `${kind ?? (isPersonal ? "Personal" : "Built-in")}${fileLabel}`;
+  const badge = `${kind ?? (isPersonal ? "Personal" : "Built-in")}${files}`;
+  const app = skillApp(skill);
+  // Found by what it does and not by its name, it says why.
+  const words = find.trim().toLowerCase().replace(/^\//, "");
+  const said = words !== "" && !title.toLowerCase().includes(words);
 
   return (
     <article
       aria-label={title}
-      tabIndex={0}
+      aria-describedby={described}
+      aria-keyshortcuts="Space"
+      tabIndex={-1}
+      data-roving=""
+      data-roving-words={title}
       data-app-tile=""
+      data-skill={skill.id}
+      data-place={skill.id}
+      data-light={light}
+      data-walk-item={light}
+      data-off={on ? undefined : ""}
+      data-said={said ? "" : undefined}
       {...actsOnReturn}
+      ref={(tile) => {
+        // The tile is the one Tab stop; Space on it is its switch.
+        tile?.querySelector('[role="switch"]')?.setAttribute("tabindex", "-1");
+      }}
       onKeyDown={(event) => {
-        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
-        event.preventDefault();
-        onInspect();
+        if (event.target !== event.currentTarget || event.repeat) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          onInspect();
+        } else if (event.key === " ") {
+          event.preventDefault();
+          if (!offline) onFlip();
+        }
       }}
       onClick={(event) => {
-        if (event.target instanceof Element && event.target.closest("button")) return;
-        onInspect();
+        if (!switchAt(event.target)) return onInspect();
+        event.currentTarget.focus({ preventScroll: true });
+        onPressed();
       }}
-      className="flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-paper bg-paper-2 p-3.5 shadow-edge transition-colors duration-150 ease-paper hover:bg-paper motion-reduce:transition-none"
+      title={`/${skill.name}\n${badge}\n${skill.description}`}
+      className="skill-tile leaf"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="grid size-9 flex-none place-items-center rounded-inset bg-paper text-faint font-medium text-ink-2"
-        >
-          {skillInitials(skill.name)}
+      <span className="flex h-[22px] flex-none items-center justify-between">
+        <span data-mark="">
+          {app ? (
+            <ConnectorMark c={{ id: app, monogram: title }} size="row" />
+          ) : (
+            <Icon name={skillIcon(skill)} solid />
+          )}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <b className="truncate text-body font-medium text-ink">{title}</b>
-          <code className="truncate font-mono text-faint text-ink-3">/{skill.name}</code>
+        <span data-switch="">
+          <Switch on={on} label={title} disabled={offline} onFlip={onFlip} />
         </span>
-        <Switch
-          on={skill.enabled}
-          label={title}
-          disabled={offline || saving}
-          onFlip={() => void flip()}
-        />
-      </div>
-      {skill.description && (
-        <p className="m-0 line-clamp-2 text-faint leading-[1.45] text-ink-3">{skill.description}</p>
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <b className="line-clamp-3 text-body leading-[19px] font-medium">{title}</b>
+        <span data-more="" aria-hidden="true">
+          <span className="line-clamp-2 text-faint leading-4">
+            {whatItDoes(skill.description) || `/${skill.name}`}
+          </span>
+        </span>
+        <span id={described} className="sr-only">
+          <span>{badge}</span> <span>{skill.description}</span>
+        </span>
+      </span>
+      {hinted && (
+        <span aria-hidden="true" className="sweep-hint">
+          Drag to set several
+        </span>
       )}
-      <div className="mt-auto flex items-center justify-between pt-0.5 text-faint text-ink-3">
-        <span className="chip">
-          <span
-            aria-hidden="true"
-            className={
-              skill.enabled ? "size-1.5 rounded-full bg-ink" : "size-1.5 rounded-full bg-ink-4"
-            }
-          />
-          {badge}
-        </span>
-        <span>Inspect</span>
-      </div>
     </article>
   );
 }
@@ -388,7 +454,7 @@ export function NewSkillModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="New skill"
-      sub={<span className="text-faint text-ink-3">Saved to Your skills as SKILL.md</span>}
+      sub={<span className="text-faint text-ink-3">Saved to Your skills</span>}
       onClose={onClose}
       foot={
         <>
@@ -397,7 +463,7 @@ export function NewSkillModal({ onClose }: { onClose: () => void }) {
           </Button>
           <Button
             variant="primary"
-            disabled={offline || saving}
+            disabled={offline || saving || !slugOf(name) || !description.trim()}
             onClick={(event) => void submit(event)}
           >
             {saving ? "Saving" : "Save skill"}

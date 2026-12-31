@@ -74,7 +74,6 @@ it("several picks stay out of the own-answer box, and words written there go wit
   });
   await user.click(within(card).getByRole("button", { name: "Founders" }));
   await user.click(within(card).getByRole("button", { name: "Sales leaders" }));
-  await user.click(within(card).getByRole("button", { name: "Something else…" }));
   const own = within(card).getByRole("textbox", { name: "Or write your own answer" });
   expect(own).toHaveValue("");
   await user.type(own, "CFOs too");

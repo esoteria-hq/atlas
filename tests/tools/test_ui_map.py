@@ -26,7 +26,7 @@ def test_a_surface_answers_with_all_its_rows() -> None:
     vault = ask(surface="settings/vault")
 
     assert vault["surface"] == "settings/vault"
-    assert vault["title"] == "Settings › Vault"
+    assert vault["title"] == "Settings › Privacy and vault › Vault"
     assert [row["label"] for row in vault["rows"]] == ["Add a login", "Add an entry", "Remove"]
     assert vault["rows"][0]["link"] == "#atlas/settings/vault/add-login"
     assert "source" not in vault["rows"][0]
@@ -91,7 +91,7 @@ def test_a_hosted_atlas_keeps_its_plan_and_invite() -> None:
     _hosted()
 
     assert ask(surface="settings/billing")["rows"][1]["label"] == "Payment method"
-    assert ask(surface="settings/invite")["title"] == "Settings › Invite"
+    assert ask(surface="settings/invite")["title"] == "Settings › You › Invite"
     assert ask(surface="settings/account", item="sign-out")["row"]["label"] == "Sign out of Atlas"
     assert "Billing, Invite" in ask(surface="sidebar", item="settings")["row"]["about"]
     assert "included in the plan" in ask(surface="settings/model")["about"]
@@ -121,7 +121,7 @@ def test_a_hosted_atlas_names_the_side_panes_screen_for_the_cloud_computer() -> 
 def test_a_self_hosted_atlas_maps_settings_search() -> None:
     search = ask(surface="settings/search")
 
-    assert search["title"] == "Settings › Search"
+    assert search["title"] == "Settings › Models › Search"
     assert [row["label"] for row in search["rows"]] == ["Web search"]
     assert search["rows"][0]["link"] == "#atlas/settings/search"
     assert "Search" in ask(surface="sidebar", item="settings")["row"]["about"]

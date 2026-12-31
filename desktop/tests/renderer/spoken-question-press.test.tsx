@@ -5,7 +5,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { $asking, $heard, $inView, $needsClick, $target } from "../../src/renderer/store/voice";
 import { INVITE } from "./approvals-world";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 import { decides, EMAIL, OLDER, ruled } from "./spoken-cards";
 
@@ -44,6 +44,7 @@ describe("a press on a chat card's key while its question shows", () => {
   ])("%s decides at once, the chat standing still under the pointer", async (_, card, yes) => {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Get the Acme pilot moving{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {

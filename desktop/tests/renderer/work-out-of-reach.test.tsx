@@ -1,5 +1,5 @@
 // Out of reach, an area page's and Make's own Try again wait as every main key does.
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
@@ -46,4 +46,21 @@ it("an area page says nothing that looks ready beside the top bar's line", async
   await dropAtlas(engine);
   for (const key of within(main).queryAllByRole("button", { name: "Try again" }))
     expect(key).toBeDisabled();
+});
+
+it("an area nothing was read for says it shows once Atlas is back, never bare grey bars", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  for (const area of ["Marketing", "Finance", "Operations"]) {
+    const engine = new FakeEngine();
+    engine.handlers["approval.list"] = () => undefined;
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, area);
+    await dropAtlas(engine);
+    await act(() => vi.advanceTimersByTimeAsync(21_000));
+    const page = await screen.findByRole("region", { name: area });
+    expect(page).toHaveTextContent("This shows once Atlas can be reached again.");
+    expect(within(page).queryByLabelText("Loading")).toBeNull();
+    cleanup();
+    signIn.verdict = "signed-in";
+  }
 });

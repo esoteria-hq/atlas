@@ -9,8 +9,8 @@ import { EngineClient } from "../../src/shared/engine-client";
 import { STRIPE } from "./fake-catalogue";
 import { connectionView } from "./fake-connections";
 import type { FakeEngine } from "./fake-engine";
-import { railTo } from "./open-main-window";
-import { engineWith, open } from "./work-fixtures";
+import { railTo, reachAtlas } from "./open-main-window";
+import { engineWith, open, areaBox } from "./work-fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -135,7 +135,8 @@ it("reads Finance when a money app is connected even before email is connected",
   await open(engine, "Finance");
   await waitFor(() => expect(main().querySelector("[data-first-run]")).not.toBeNull());
   await waitFor(() => expect(reads(engine)).toBe(1));
-  expect(within(main()).getByRole("textbox")).toBeVisible();
+  reachAtlas();
+  expect(areaBox()).toHaveFocus();
 });
 
 it("never reads them on Finance with no money app connected", async () => {

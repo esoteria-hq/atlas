@@ -130,10 +130,10 @@ html, body { margin: 0; background: var(--ac-bg); color: var(--ac-text); font-fa
 .ac-field > span { color: var(--ac-text-3); font-size: 12px; }
 .ac-field input, .ac-field select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--ac-line); background: var(--ac-bg); color: var(--ac-text); }
 .ac-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.ac-switch { width: 28px; height: 16px; border-radius: 99px; background: var(--ac-line-strong); position: relative; }
-.ac-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 99px; background: var(--ac-bg); transition: left 0.15s; }
+.ac-switch { width: 30px; height: 18px; flex: none; border-radius: 6px; background: var(--ac-line-strong); position: relative; }
+.ac-switch::after { content: ""; position: absolute; top: 4px; left: 5px; width: 4px; height: 10px; border-radius: 2px; background: var(--ac-text-3); transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1); }
 .ac-switch[data-on="true"] { background: var(--ac-fill-accent); }
-.ac-switch[data-on="true"]::after { left: 14px; }
+.ac-switch[data-on="true"]::after { transform: translateX(16px); background: var(--ac-bg); }
 .ac-chart { width: 100%; display: block; overflow: visible; }
 .ac-chart text { fill: var(--ac-text-3); font-size: 11px; font-family: var(--ac-font); }
 .ac-chart .ac-value { fill: var(--ac-text); font-variant-numeric: tabular-nums; }

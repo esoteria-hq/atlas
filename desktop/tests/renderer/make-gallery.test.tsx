@@ -13,7 +13,7 @@ afterEach(() => vi.useRealTimers());
 const reads = (engine: FakeEngine) =>
   engine.calls.filter((method) => method === "artifact.list").length;
 
-it("shows each published file once, newest first, with clean two-tone covers and example chips", async () => {
+it("shows each published file once, newest first, each as its own cover, with example chips", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png", created_at: Date.now() / 1000 - 60 });
   publish(engine, {
@@ -28,84 +28,62 @@ it("shows each published file once, newest first, with clean two-tone covers and
     "Acme renewal.pptx",
     "Harbour.png",
   ]);
-  expect(screen.getByRole("heading", { name: "Today" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Recent" })).toBeVisible();
   const cover = tiles()[0];
   expect(cover).toHaveTextContent("Acme renewal");
-  expect(cover?.querySelector("[data-cover-band]")).toHaveTextContent("Deck");
+  expect(cover?.querySelector("[data-shape=slide]")).not.toBeNull();
+  expect(cover?.querySelector("[data-tile-caption]")).toHaveTextContent("Acme renewal");
   await user.click(screen.getByRole("button", { name: "Make a 6-slide deck" }));
   expect(makeBox()).toHaveValue("a 6-slide update deck for this week");
   expect(screen.getByRole("button", { name: "What to make: Deck" })).toBeVisible();
 });
 
-it("raises a focused tile and keeps pictures captioned clearly", async () => {
+it("walks into the tiles from the box and keeps pictures captioned clearly", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   publish(engine, { name: "Dunes.png" });
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(2));
   makeBox().focus();
+  // The box is at the foot, so what stands on the shelf is up; down from it is the box again.
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Write a 1-page brief" }));
   await user.keyboard("{ArrowDown}");
-  const first = tiles()[0];
-  expect(document.activeElement).toBe(first);
-  expect(first?.querySelector("[data-tile-cell]")).toHaveClass("raise");
-  const captions = [...document.querySelectorAll("[data-tile-caption]")];
+  expect(makeBox()).toHaveFocus();
+  const captions = [...document.querySelectorAll("[data-piece] [data-tile-caption]")];
   expect(captions[0]?.textContent).toMatch(/^Harbour/);
   expect(captions[1]?.textContent).toMatch(/^Dunes/);
 });
 
-it("offers the kinds that have pieces, and filters by them", async () => {
+it("keeps Recent to the newest few, and leaves the rest, with the kinds and Find, to the Library", async () => {
   const engine = new FakeEngine();
-  publish(engine, { name: "Harbour.png" });
-  publish(engine, { name: "Pitch.pptx", kind: "office" });
-  const { user } = await openMake(engine);
-  const control = await screen.findByRole("tablist", { name: "Which pieces to show" });
-  expect(
-    within(control)
-      .getAllByRole("tab")
-      .map((tab) => tab.textContent),
-  ).toEqual(["All", "Pictures", "Decks"]);
-  await user.click(within(control).getByRole("tab", { name: "Decks" }));
-  expect(tiles().map((tile) => tile.getAttribute("aria-label")?.split(",")[0])).toEqual([
-    "Pitch.pptx",
-  ]);
-});
-
-it("folds the kinds past the third into Atlas's own More menu, which never lists More", async () => {
-  const engine = new FakeEngine();
-  publish(engine, { name: "Harbour.png" });
+  for (let i = 0; i < 12; i += 1) publish(engine, { name: `Harbour ${i}.png` });
   publish(engine, { name: "Pitch.pptx", kind: "office" });
   publish(engine, { name: "Plan.docx", kind: "office" });
   publish(engine, { name: "Pipeline.xlsx", kind: "office" });
   const { user } = await openMake(engine);
-  await screen.findByRole("tablist", { name: "Which pieces to show" });
-  expect(screen.queryByRole("combobox", { name: /More kinds/ })).toBeNull();
-
-  await user.click(screen.getByRole("button", { name: "More kinds" }));
-  const menu = await screen.findByRole("menu");
-  expect(
-    within(menu)
-      .getAllByRole("menuitemradio")
-      .map((item) => [item.textContent, item.getAttribute("aria-checked")]),
-  ).toEqual([
-    ["Documents", "false"],
-    ["Sheets", "false"],
-  ]);
-
-  await user.click(within(menu).getByRole("menuitemradio", { name: "Sheets" }));
-  expect(tiles().map((tile) => tile.getAttribute("aria-label")?.split(",")[0])).toEqual([
-    "Pipeline.xlsx",
-  ]);
-  const key = screen.getByRole("button", { name: "More kinds: Sheets" });
-  expect(key).toHaveTextContent("Sheets");
-  await user.click(key);
-  expect(
-    within(await screen.findByRole("menu")).getByRole("menuitemradio", { name: "Sheets" }),
-  ).toHaveAttribute("aria-checked", "true");
+  await waitFor(() => expect(tiles()).toHaveLength(12));
+  const make = within(screen.getByRole("main"));
+  expect(make.queryByRole("tablist")).toBeNull();
+  expect(make.getByRole("button", { name: "All 15" })).toBeVisible();
+  await user.click(make.getByRole("button", { name: "Library" }));
+  const kinds = await screen.findByRole("tablist", { name: "Library categories" });
+  const names = [...document.querySelectorAll("[data-library-item]")];
+  expect(names).toHaveLength(15);
+  await user.click(within(kinds).getByRole("tab", { name: /^Decks/ }));
+  expect(document.querySelectorAll("[data-library-item]")).toHaveLength(1);
+  expect(document.querySelector("[data-library-item]")).toHaveTextContent("Pitch");
+  await user.click(within(kinds).getByRole("tab", { name: /^Sheets/ }));
+  expect(document.querySelector("[data-library-item]")).toHaveTextContent("Pipeline");
+  expect(within(kinds).queryByRole("tab", { name: /^Canvases/ })).toBeNull();
 });
 
-it("says what appears here when nothing was made", async () => {
+it("with nothing made, offers what to ask for and no empty shelf", async () => {
   await openMake();
-  expect(await screen.findByText("Say what to make and it appears here.")).toBeVisible();
+  const starts = await screen.findByRole("region", { name: "Start from" });
+  expect(within(starts).getAllByRole("button")).toHaveLength(4);
+  await waitFor(() => expect(document.querySelector("[data-skeleton]")).toBeNull());
+  expect(screen.queryByRole("heading", { name: "Recent" })).toBeNull();
 });
 
 it("says what was not read when the files can't be", async () => {
@@ -232,7 +210,7 @@ it("says Atlas's words in a make that ended as plain text, never cut at a list's
   expect(await screen.findByText("Here's the shape: Why we're here.")).toBeVisible();
 });
 
-it("says the file space is nearly full, and Manage sorts by size", async () => {
+it("says the file space is nearly full, and Manage opens the Library with the largest first", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Small.png", size: 10 });
   publish(engine, { name: "Large.png", size: 9_000_000 });
@@ -245,8 +223,10 @@ it("says the file space is nearly full, and Manage sorts by size", async () => {
   const { user } = await openMake(engine);
   expect(await screen.findByText("Atlas's file space is nearly full.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Manage" }));
-  expect(tiles().map((tile) => tile.getAttribute("aria-label")?.split(",")[0])).toEqual([
-    "Large.png",
-    "Small.png",
-  ]);
+  await screen.findByRole("region", { name: "Largest first" });
+  expect(
+    [...document.querySelectorAll("[data-library-item] [data-tile-caption]")].map(
+      (foot) => foot.textContent,
+    ),
+  ).toEqual(["Large", "Small"]);
 });

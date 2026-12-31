@@ -1,6 +1,6 @@
 // Opens the whole main window as the user sees it, over a fake engine and a fake window.atlas.
 import type { FakeKeys } from "./fake-keys";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type {
@@ -241,22 +241,49 @@ export async function settle(): Promise<void> {
   });
 }
 
-/** Goes to one of the rail's pages, as the user would: its row, the Work flyout menu for Work and
- * its areas, or the account row's menu for What Atlas did, Connectors and Settings. */
+/** Atlas: the sun over a page, or in the box the user is talking to them in. */
+export const orb = () => screen.getByRole("button", { name: /^Atlas, / });
+
+/** Reaches for Atlas as the user does, by a press on the orb: the page's box, put away until then,
+ * opens with the cursor in it. A click, not user-event: some tests run on a fake clock. */
+export function reachAtlas(): void {
+  const at = orb();
+  fireEvent.pointerDown(at);
+  fireEvent.pointerUp(at);
+  fireEvent.click(at);
+}
+
+/** The box of a page, reached for once the page is there unless it is open already; until the page
+ * is, and on one with no box, Search or ask stands beside the sun. */
+export async function reachBox(name: string | RegExp): Promise<HTMLElement> {
+  const open = screen.queryByRole("textbox", { name });
+  if (open) return open;
+  const beside = within(document.querySelector<HTMLElement>("[data-atlas-sun]") ?? document.body);
+  await waitFor(() => {
+    if (beside.queryByRole("button", { name: /^Search or ask/ })) throw new Error("No box here");
+  });
+  reachAtlas();
+  return screen.getByRole("textbox", { name });
+}
+
+/** The Work row's menu of areas, opened by the arrow at the row's end. */
+export async function openAreas(user: ReturnType<typeof userEvent.setup>) {
+  const rail = await screen.findByRole("navigation", { name: "Atlas" });
+  await user.click(within(rail).getByRole("button", { name: "Work areas" }));
+  return screen.findByRole("menu", { name: "Work areas" });
+}
+
+/** Goes to one of the rail's pages, as the user would: its row, the Work row's menu for an area,
+ * search for Connectors, or the account row's menu for Settings, Memory and Activity. */
 export async function railTo(user: ReturnType<typeof userEvent.setup>, page: string | RegExp) {
   const rail = within(await screen.findByRole("navigation", { name: "Atlas" }));
   const named = ({ label }: { label: string }) =>
     typeof page === "string" ? page === label : page.test(label);
   const isWorkPage = typeof page === "string" ? page === "Work" : page.test("Work");
-  if (isWorkPage || WORK.some(named)) {
-    await user.click(rail.getByRole("button", { name: /^Work/ }));
-    const open = await screen.findByRole("menu", { name: "Work" });
-    const item = isWorkPage
-      ? /^All work$/
-      : typeof page === "string"
-        ? new RegExp(`^${page}(,|$)`)
-        : page;
-    return user.click(within(open).getByRole("menuitem", { name: item }));
+  if (isWorkPage) return user.click(rail.getByRole("button", { name: "Work" }));
+  if (WORK.some(named)) {
+    const item = typeof page === "string" ? new RegExp(`^${page}(,|$)`) : page;
+    return user.click(within(await openAreas(user)).getByRole("menuitem", { name: item }));
   }
   const target =
     page === "Rolodex"
@@ -266,21 +293,9 @@ export async function railTo(user: ReturnType<typeof userEvent.setup>, page: str
         : page;
   const row = rail.queryByRole("button", { name: target });
   if (row) return user.click(row);
-  const offRail =
-    target === "Calendar" ||
-    target === "Routines" ||
-    target === "Connectors" ||
-    (target instanceof RegExp &&
-      (target.test("Calendar") || target.test("Routines") || target.test("Connectors")));
+  const offRail = typeof target === "string" ? target === "Connectors" : target.test("Connectors");
   if (offRail) {
-    const query =
-      typeof target === "string"
-        ? target
-        : target.test("Calendar")
-          ? "Calendar"
-          : target.test("Routines")
-            ? "Routines"
-            : "Connectors";
+    const query = "Connectors";
     await user.click(rail.getByRole("button", { name: /^Search or ask/ }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("combobox"), query);
@@ -302,17 +317,38 @@ export async function openAccountMenu(user: ReturnType<typeof userEvent.setup>) 
   return screen.findByRole("menu", { name: "Account and settings" });
 }
 
+/** The section of Settings that holds each part. */
+export const HOLDS: Readonly<Record<string, string>> = {
+  Account: "You",
+  Billing: "You",
+  Invite: "You",
+  "What Atlas brings": "Rules",
+  "Auto-review": "Rules",
+  "Voice & keys": "Voice",
+  Models: "Models",
+  Search: "Models",
+  "Stop everything": "Rules",
+  "Spending limit": "Spending",
+  Vault: "Privacy and vault",
+  Privacy: "Privacy and vault",
+  "Where Atlas runs": "Computer",
+  "This Mac": "Computer",
+  Coding: "Computer",
+  Updates: "Computer",
+};
+
 /**
- * Settings open at one section, reached as the user does: the account row's menu, then the section.
+ * One part of Settings, reached as the user does: the account row's menu, then the section that
+ * holds it.
  */
-export async function settingsTo(user: ReturnType<typeof userEvent.setup>, section: string) {
+export async function settingsTo(user: ReturnType<typeof userEvent.setup>, part: string) {
   await railTo(user, "Settings");
   await user.click(
     within(await screen.findByRole("navigation", { name: "Settings" })).getByRole("button", {
-      name: section,
+      name: HOLDS[part] ?? part,
     }),
   );
-  return screen.findByRole("region", { name: section, hidden: true });
+  return screen.findByRole("region", { name: part, hidden: true });
 }
 
 /**
@@ -407,6 +443,16 @@ export async function shownCard(name: string | RegExp): Promise<HTMLElement> {
   });
 }
 
+/** Presses Home's leaf of what waits, which opens its card over the row. */
+export async function openWaiting(): Promise<void> {
+  const leaf = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>("main [data-home] [data-need-row]");
+    if (!found) throw new Error("Nothing waits on Home");
+    return found;
+  });
+  act(() => leaf.click());
+}
+
 /** Goes to a page that isn't in the rail as the user does: ⌘K, its name, Enter. */
 export async function searchTo(user: ReturnType<typeof userEvent.setup>, page: string) {
   await user.click(screen.getByRole("button", { name: "Search or ask" }));
@@ -447,12 +493,25 @@ export async function openOffer(user: ReturnType<typeof userEvent.setup>, name: 
   return screen.findByRole("region", { name });
 }
 
+/** Goes to a kind of app on Connectors, "Sales 3" with its count: by the menu when there are more
+ * than the lane's rule names, else it already stands there. */
 export async function pickKind(user: ReturnType<typeof userEvent.setup>, kind: string | RegExp) {
-  const keys = await screen.findByRole("tablist", { name: "Sections" });
-  await user.click(within(keys).getByRole("tab", { name: kind }));
+  await screen.findByRole("searchbox", { name: "Search connectors" });
+  const key = screen.queryByRole("button", { name: /^Go to: / });
+  if (key) {
+    await user.click(key);
+    await user.click(await screen.findByRole("menuitemradio", { name: kind }));
+    return;
+  }
+  await waitFor(() => {
+    const kinds = shownKinds();
+    const there = kinds.some((one) => (typeof kind === "string" ? one === kind : kind.test(one)));
+    if (!there) throw new Error(`No ${String(kind)} among ${kinds.join(", ")}`);
+  });
 }
 
-export const shownKind = async () =>
-  within(await screen.findByRole("tablist", { name: "Sections" })).getByRole("tab", {
-    selected: true,
-  }).textContent ?? "";
+/** The groups on Connectors' lane in order, each with how many it has: "Sales 3". */
+export const shownKinds = (): string[] =>
+  within(screen.getByRole("region", { name: "Connectors" }))
+    .getAllByRole("heading", { level: 2 })
+    .map((one) => (one.textContent ?? "").replace(" · ", " "));

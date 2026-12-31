@@ -438,7 +438,7 @@ it("a chat opened while Atlas is offline says nothing of its own beside the top 
     await openFromRail("Acme");
     await act(() => vi.advanceTimersByTimeAsync(21_000));
     expect(screen.getByRole("status", { name: "Offline" })).toHaveTextContent(
-      "Atlas can't be reached. Showing what it last had.",
+      "Atlas can't be reached.",
     );
     expect(screen.queryByRole("status", { name: "Out of date" })).not.toBeInTheDocument();
   } finally {

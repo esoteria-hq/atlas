@@ -3,6 +3,7 @@
 // and its areas, and RailMenus.tsx the account menu with them.
 import type { ComponentProps, ReactNode } from "react";
 import { useId } from "react";
+import { Lamp } from "../../components/lamp";
 import { cn } from "../../lib/utils";
 import { RAIL_PARENT, type Section } from "./nav";
 import { needYou } from "../connectors/connector-words";
@@ -11,11 +12,17 @@ import { needYou } from "../connectors/connector-words";
 export const SHORT_FOLDED_ROW = "[@media(max-height:674px)]:h-7!";
 export const RAIL_ROW = "h-[31px] [@media(max-height:760px)]:h-[29px]";
 
-export function railPlace(nav: { section: Section; tab?: string | null }): {
+/** Which row is lit. What the Library opened, or started there, is still the Library's. */
+export function railPlace(nav: {
+  section: Section;
+  tab?: string | null;
+  view?: Readonly<Record<string, string>> | null;
+}): {
   lit: Section | null;
   onAccount: boolean;
 } {
   const onAccount = nav.section === "settings" && nav.tab === "account";
+  if (nav.section === "make" && nav.view?.under === "library") return { lit: "library", onAccount };
   return { lit: onAccount ? null : (RAIL_PARENT[nav.section] ?? nav.section), onAccount };
 }
 
@@ -85,15 +92,15 @@ export function RailButton({
           onAhead?.();
         }}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-body whitespace-nowrap text-ink-2 transition-colors duration-150",
+          "relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-body whitespace-nowrap text-ink-2 transition-colors duration-150",
           RAIL_ROW,
           "hover:bg-paper-3 hover:text-ink data-[state=open]:bg-paper-3 data-[state=open]:text-ink",
-          here &&
-            "rail-here bg-paper-2 font-medium text-ink shadow-(--shadow-sheet) hover:bg-paper-2",
+          here && "rail-here font-medium text-ink hover:bg-transparent",
           folded && cn("justify-center px-0", SHORT_FOLDED_ROW),
           "[:root[data-keyboard]_&:focus-visible]:z-1",
         )}
       >
+        {here && <Lamp group="rail" className="rounded-[10px]" />}
         <span className="relative inline-flex">
           {children}
           {folded && drawn ? (
@@ -109,7 +116,7 @@ export function RailButton({
             </span>
           ) : null}
         </span>
-        {!folded && <span className="min-w-0 flex-1 truncate">{label}</span>}
+        {!folded && <span className="relative min-w-0 flex-1 truncate">{label}</span>}
         {!folded && end}
         {!folded && drawn ? <RailCount tone={badge?.tone ?? "ink"}>{drawn}</RailCount> : null}
       </button>

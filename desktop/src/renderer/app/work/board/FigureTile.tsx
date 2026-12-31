@@ -8,11 +8,14 @@
 import type { ReactNode } from "react";
 import type { FinancePicture } from "../../../../contract/generated";
 import { minorMoney, preciseMoney } from "../../../../shared/money";
-import { BOOK, type Book, BookMark } from "../../../components/book-mark";
-import { clockOf } from "../../../lib/time";
+import { useRepZone } from "../../../api/settings";
+import { type Book, BookMark } from "../../../components/book-mark";
+import { clockIn } from "../../../lib/time";
 import { cn } from "../../../lib/utils";
+import { cap } from "../../../lib/words";
 import type { AreaMoney } from "../area-money";
-import { FIGURE, PICTURE } from "./board-words";
+import { moneyMeans } from "../work-words";
+import { PICTURE } from "./board-words";
 import { BoardTile } from "./Tile";
 
 /** The picture's figures, in the order the board draws them. */
@@ -85,6 +88,7 @@ export function picturesOf(read: PictureRead | null): Figure[] {
 }
 
 export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => void }) {
+  const zone = useRepZone();
   let amount: string;
   let said: string;
   let label: ReactNode;
@@ -92,14 +96,14 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
   let tone = "";
   if ("book" in figure) {
     amount = preciseMoney(figure.cents, figure.currency);
-    said = BOOK[figure.book].word;
+    said = cap(moneyMeans(figure.book, figure.realized));
     label = (
       <span className="inline-flex items-center gap-1.5">
         <BookMark book={figure.book} />
-        <span aria-hidden="true">{said}</span>
+        {said}
       </span>
     );
-    foot = figure.realized ? FIGURE.realized : FIGURE.inPlay;
+    foot = "In all areas";
     tone = "text-ink";
   } else {
     const { seen } = figure;
@@ -108,7 +112,7 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
     if (seen.state === "reading") amount = PICTURE.reading;
     else {
       amount = seen.state === "amount" ? minorMoney(seen.minor, seen.currency) : PICTURE.none;
-      foot = PICTURE.read(clockOf(new Date(seen.readAt * 1000)), seen.apps);
+      foot = PICTURE.read(clockIn(seen.readAt * 1000, zone), seen.apps);
       tone = seen.state === "amount" ? "text-ink" : "text-ink-3";
     }
   }
@@ -116,7 +120,6 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
   return (
     <BoardTile
       tile="figure"
-      face
       id={figure.id}
       label={`${said}, ${amount}`}
       {...(foot ? { description: foot } : {})}

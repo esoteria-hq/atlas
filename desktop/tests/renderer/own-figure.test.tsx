@@ -94,7 +94,7 @@ describe("the rep's own figure", () => {
       notice: "Setting it to $30,000.",
     });
     await undoRunsOut();
-    await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
+    await waitFor(() => expect(card).toHaveTextContent("$30,000 to earn · You said"));
     expect(engine.cardValues.said).toEqual([
       { approval_id: LUNCH.id, amount_cents: 3_000_000, currency: "USD" },
     ]);
@@ -112,7 +112,7 @@ describe("the rep's own figure", () => {
     });
     await undoRunsOut();
 
-    await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
+    await waitFor(() => expect(card).toHaveTextContent("$30,000 to earn · You said"));
     expect(engine.cardValues.said).toEqual([{ approval_id: EMAIL.id, amount_cents: 3_000_000 }]);
   });
   it("“forget my figure” over a card carrying the user's figure puts Atlas's back", async () => {
@@ -120,7 +120,7 @@ describe("the rep's own figure", () => {
     const { engine, say, speak } = await approvalsWith([EMAIL]);
     const card = region(EMAIL.summary);
     await say("it's worth 30k", 30_000, null);
-    await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
+    await waitFor(() => expect(card).toHaveTextContent("$30,000 to earn · You said"));
 
     engine.reader.reads("forget my figure", { verb: "forget_figure" });
     expect(await speak("forget my figure")).toMatchObject({
@@ -129,7 +129,7 @@ describe("the rep's own figure", () => {
       short: "Forgetting your figure.",
     });
 
-    await waitFor(() => expect(card).toHaveTextContent("Grow: $40,000"));
+    await waitFor(() => expect(card).toHaveTextContent("$40,000 to earn"));
     expect(card).not.toHaveTextContent("You said");
     expect(engine.cardValues.said.at(-1)).toEqual({ approval_id: EMAIL.id, amount_cents: null });
   });

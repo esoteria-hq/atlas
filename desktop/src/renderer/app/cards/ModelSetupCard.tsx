@@ -12,6 +12,8 @@ import { useEngine } from "../../api/engine-context";
 import { IMAGE_KEY, imageQuery, offeredSignIn } from "../../api/image";
 import { VIDEO_KEY } from "../../api/video";
 import { CardMainKey, CardProblem, CardStatePill } from "../../components/card-frame";
+import { Plate } from "../../components/plate";
+import { PickChip } from "./found-card";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -133,23 +135,13 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
         )}
       >
         <div className={cn("flex min-w-0 items-center gap-3", offered ? "flex-auto" : "flex-1")}>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex size-8 flex-none items-center justify-center rounded-paper",
-              card.state === "configured"
-                ? "bg-settled-soft text-settled"
-                : "bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-            )}
-          >
-            <Icon name={CAPABILITY_ICON[card.capability]} size="s" />
-          </span>
+          <Plate icon={CAPABILITY_ICON[card.capability]} light="lake" />
           <div className="mr-2 flex min-w-0 flex-1 flex-col">
             <h3 className="m-0 truncate text-body font-medium text-ink" title={title}>
               {title}
             </h3>
             {sub && (
-              <p className={cn("m-0 text-meta text-ink-3", !offered && "truncate")} title={sub}>
+              <p className="m-0 line-clamp-2 text-meta text-ink-3" title={sub}>
                 {sub}
               </p>
             )}
@@ -197,25 +189,17 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
             {providers.map((provider) => {
               const selected = provider.id === chosen.id;
               return (
-                <button
+                <PickChip
                   key={provider.id}
-                  type="button"
-                  data-raw="chip"
-                  aria-pressed={selected}
+                  picked={selected}
                   disabled={busy}
                   onClick={() => {
                     setPickedId(provider.id);
                     setRefused(null);
                   }}
-                  className={cn(
-                    "inline-flex h-7 items-center rounded-full border px-3 text-faint font-medium transition-colors",
-                    selected
-                      ? "border-ink bg-ink text-paper-2"
-                      : "border-hair bg-paper-2 text-ink-2 hover:bg-paper-3 hover:text-ink",
-                  )}
                 >
                   {provider.name}
-                </button>
+                </PickChip>
               );
             })}
           </div>

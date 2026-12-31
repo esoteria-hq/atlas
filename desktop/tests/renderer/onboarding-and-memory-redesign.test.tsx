@@ -146,7 +146,7 @@ describe("Onboarding redesign", () => {
 });
 
 describe("Memory overview redesign", () => {
-  it("places RememberBox above the list, filters by category pills, and edits a row on click", async () => {
+  it("keeps the remember box at the foot, filters by category pills, and edits a row on click", async () => {
     const points: MemoryPointItem[] = [
       {
         id: "about:1",
@@ -170,7 +170,7 @@ describe("Memory overview redesign", () => {
 
     const box = screen.getByLabelText("Tell Atlas something to remember");
     const aboutRow = await screen.findByRole("button", { name: "Based in Bangalore." });
-    expect(box.compareDocumentPosition(aboutRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.compareDocumentPosition(aboutRow) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 
     await user.click(screen.getByRole("tab", { name: /Remembered/ }));
     expect(screen.queryByRole("region", { name: "You and how you work" })).toBeNull();

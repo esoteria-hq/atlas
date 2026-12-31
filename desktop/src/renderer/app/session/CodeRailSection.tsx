@@ -358,7 +358,7 @@ function RepoRows({
           disabled={busy}
           onClick={onNewWorktree}
         >
-          <Icon name="layers" size="xs" />
+          <Icon name="copy" size="xs" />
         </Button>
         <Button
           variant="ghost"
@@ -512,7 +512,7 @@ function ThreadRow({
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
-              fresh && "font-bold text-ink",
+              fresh && "text-ink",
               !thread.title && "text-ink-3",
             )}
           >
@@ -574,7 +574,7 @@ function ThreadRow({
   );
 }
 
-function RepoPicker({
+export function RepoPicker({
   busy,
   onClose,
   onPick,

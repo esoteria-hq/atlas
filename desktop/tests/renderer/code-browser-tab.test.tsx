@@ -125,6 +125,7 @@ function renderTab(options: {
       boxCalls.put.push({ text, from });
       return options.putResult ?? true;
     },
+    ask: () => false,
     stageMarkup: (file, prompt) => {
       boxCalls.staged.push({ file, prompt });
       return options.stageMarkupResult ?? true;

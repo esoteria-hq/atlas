@@ -429,13 +429,17 @@ export function answerView(answer: Answer): CapsuleView {
   };
 }
 
-export function questionsView(questions: Extract<Phase, { kind: "questions" }>): CapsuleView {
+export function questionsView(
+  questions: Extract<Phase, { kind: "questions" }>,
+  zone: string | null,
+): CapsuleView {
   const closesAt = questions.timer.closesAt;
   return {
     kind: "questions",
     lead: questions.lead,
     questions: questions.questions,
     line: questions.line,
+    ...(zone !== null && { zone }),
     ...(closesAt !== null && { closesAt }),
   };
 }

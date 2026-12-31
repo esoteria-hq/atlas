@@ -81,7 +81,7 @@ export function CodingHarnessModal({
 }) {
   return (
     <Modal
-      title={draft.editing ? `Edit ${draft.name || draft.id}` : "Add coding harness"}
+      title={draft.editing ? `Edit ${draft.name || draft.id}` : "Add a coding agent"}
       onClose={() => {
         if (!locked) onClose();
       }}
@@ -91,7 +91,7 @@ export function CodingHarnessModal({
             Cancel
           </Button>
           <Button variant="primary" disabled={locked} onClick={onSave}>
-            Save harness
+            Save
           </Button>
         </>
       }
@@ -99,7 +99,7 @@ export function CodingHarnessModal({
       <div className="flex flex-col gap-4">
         {!draft.editing && availablePresets.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-faint font-medium text-ink-3">Quick fill:</span>
+            <span className="text-faint font-medium text-ink-3">Start from</span>
             {availablePresets.map((preset) => (
               <Button
                 key={preset.id}
@@ -117,7 +117,7 @@ export function CodingHarnessModal({
         <ul className={ROWS}>
           <Row title="Name">
             <input
-              aria-label="Harness name"
+              aria-label="Agent name"
               className={FIELD}
               placeholder="Goose"
               value={draft.name}
@@ -134,7 +134,7 @@ export function CodingHarnessModal({
           </Row>
           <Row title="ID">
             <input
-              aria-label="Harness ID"
+              aria-label="Agent ID"
               className={FIELD}
               placeholder="goose"
               value={draft.id}
@@ -144,7 +144,7 @@ export function CodingHarnessModal({
           </Row>
           <Row title="Command">
             <input
-              aria-label="Harness command"
+              aria-label="Agent command"
               className={FIELD}
               placeholder="goose"
               value={draft.command}
@@ -154,7 +154,7 @@ export function CodingHarnessModal({
           </Row>
           <Row title="Arguments">
             <input
-              aria-label="Harness arguments"
+              aria-label="Agent arguments"
               className={FIELD}
               placeholder="acp"
               value={draft.args}
@@ -164,7 +164,7 @@ export function CodingHarnessModal({
           </Row>
           <Row title="State folders">
             <input
-              aria-label="Harness state folders"
+              aria-label="Agent state folders"
               className={FIELD}
               placeholder=".config/goose"
               value={draft.stateDirs}
@@ -174,7 +174,7 @@ export function CodingHarnessModal({
           </Row>
           <Row title="Default model">
             <input
-              aria-label="Harness default model"
+              aria-label="Agent default model"
               className={FIELD}
               placeholder="Optional"
               value={draft.model}

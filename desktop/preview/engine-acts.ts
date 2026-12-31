@@ -1,6 +1,6 @@
 // What the preview's fake engine does on its own, where a test would drive it: a chat gets a canned
-// answer streamed back, an approved card goes out a moment later with what each kind says once done,
-// and a website card has a picture of its page.
+// answer streamed back, an approved card goes out a moment later with what each kind says once
+// done, and a website card has a picture of its page.
 import type { ApprovalCard } from "../src/contract/generated";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
 
@@ -107,10 +107,26 @@ function pagePicture(card: ApprovalCard): string | null {
   return canvas.toDataURL("image/jpeg", 0.85).split(",")[1] ?? null;
 }
 
+/** An answer to a question Atlas's own work asked, which has no chat in this world: the work goes
+ * on and needs the user no more. */
+function takeAnswers(engine: FakeEngine): void {
+  const answer = engine.handlers["task.answer"];
+  engine.handlers["task.answer"] = (params, exchange) => {
+    const task = engine.tasks.get(params.task_id);
+    const work = [...engine.executions.values()].find((card) => card.task.id === params.task_id);
+    if (!task || !work?.needs_you) return answer(params, exchange);
+    const now = Date.now() / 1000;
+    Object.assign(task, { status: "running", wait_reason: null, updated_at: now });
+    Object.assign(work, { task, needs_you: false });
+    exchange.answer({ accepted: true });
+  };
+}
+
 /** Sets the fake engine acting on its own, as the real one would. */
 export function actLikeTheEngine(engine: FakeEngine): void {
   void answerChats(engine);
   sendApproved(engine);
+  takeAnswers(engine);
   for (const card of engine.cards.values()) {
     const picture = card.body.kind === "browser.send" ? pagePicture(card) : null;
     if (picture) engine.pictures.set(card.id, picture);

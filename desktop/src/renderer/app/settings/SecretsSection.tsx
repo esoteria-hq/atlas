@@ -3,6 +3,7 @@
 // user adds one or replaces one by name with a masked box (`secret.save`), and deletes one
 // (`secret.delete`), after which no command gets it. A value is never shown, here or anywhere.
 // The Vault's last group: its Add by its heading, its secrets in its box, and the form under them.
+import { Icon } from "../../components/icon";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { reason } from "../../../shared/engine-client";
@@ -11,7 +12,7 @@ import { SECRETS_KEY, secretsQuery } from "../../api/vault-reads";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
-import { BOX, Group, NOTE } from "./settings-parts";
+import { BOX, Group, NoneYet, NOTE } from "./settings-parts";
 import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
 const INPUT = `${FIELD_LOOK} px-3 py-[7px] text-body`;
 
@@ -25,7 +26,7 @@ export function SecretsSection() {
   return (
     <Group
       title="Secrets"
-      sub="API keys your cloud computer's scripts use, as $NAME."
+      sub="For your cloud computer's scripts, as $NAME"
       action={
         adding === null && (
           <Button
@@ -42,7 +43,7 @@ export function SecretsSection() {
       {read.isError ? (
         <p className={NOTE}>{reason(read.error)}</p>
       ) : (
-        read.data && count === 0 && adding === null && <p className={NOTE}>None yet</p>
+        read.data && count === 0 && adding === null && <NoneYet icon="key">No secrets yet</NoneYet>
       )}
       {(count > 0 || adding !== null) && (
         <div className={BOX}>
@@ -52,7 +53,8 @@ export function SecretsSection() {
               className="m-0 list-none p-0 [&>li+li]:border-t [&>li+li]:border-hair-2"
             >
               {read.data?.map(({ name }) => (
-                <li key={name} className="flex items-center gap-3 px-5 py-3">
+                <li key={name} className="group flex items-center gap-4 px-4 py-3">
+                  <Icon name="key" className="flex-none text-ink-2" />
                   <code className="min-w-0 flex-1 truncate text-body">{name}</code>
                   {deleting === name ? (
                     <DeleteSecret name={name} onDone={() => setDeleting(null)} />

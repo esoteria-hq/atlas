@@ -7,7 +7,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { SEEN_AFTER_MS, SENT_AFTER_MS } from "../../src/renderer/api/card-seen";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
@@ -190,6 +190,7 @@ it("Home's Findings are told as Atlas cards by their work", async () => {
 it("a card in a chat, a Comeback's among them, is told as Needs you's are", async () => {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
+  reachAtlas();
   await page.user.type(messageBox(), "Check back on Sam's pricing in an hour{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

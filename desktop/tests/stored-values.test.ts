@@ -48,6 +48,11 @@ function withoutComments(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 }
 
+/** Files that write a key's word for something else, each named with what it means there. */
+const SAME_WORD: Readonly<Record<string, readonly (readonly [file: string, means: string])[]>> = {
+  models: [["src/renderer/app/settings/settings-parts.tsx", "Settings' Models section"]],
+};
+
 function namers(value: Stored): string[] {
   const key = value.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`["'\`]${key}${value.prefix ? "" : "[\"'`]"}`);
@@ -208,7 +213,8 @@ describe("stored values", () => {
   it.each(STORED.map((value) => [value.key, value] as const))(
     "%s is named by its owner alone",
     (_key, value) => {
-      expect(namers(value)).toEqual([value.owner]);
+      const elsewhere = (SAME_WORD[value.key] ?? []).map(([file]) => file);
+      expect(namers(value).sort()).toEqual([value.owner, ...elsewhere].sort());
     },
   );
 

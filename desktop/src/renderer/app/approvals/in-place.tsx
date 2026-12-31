@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { CardEdits } from "../../store/chat";
+import { Icon } from "../../components/icon";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import { actsOnReturn } from "../../components/fresh-press-guard";
@@ -98,6 +99,26 @@ export function useLeaveAfterPress(leave: () => void) {
   };
 }
 
+/** The words that would go, as they will arrive: larger than the card's own lines, and with nothing
+ * round them. */
+export const WORDS =
+  "m-0 text-body leading-[1.65] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]";
+/** The same words as a message in a chat, for a card that sends a text. */
+export const BUBBLE = "w-fit max-w-full rounded-[16px_16px_16px_6px] bg-paper-3 px-3.5 py-2.5";
+
+/** The pen a pointer finds over words that can be changed. */
+export function EditCue() {
+  return (
+    <span
+      aria-hidden="true"
+      title="Click to edit"
+      className="pointer-events-none absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-paper-2 text-ink-2 opacity-0 shadow-(--shadow-card) transition-opacity duration-150 ease-paper [@media(hover:hover)]:group-hover:opacity-100"
+    >
+      <Icon name="pen" size="xs" />
+    </span>
+  );
+}
+
 export const CHANGED = "Changed in this revision";
 
 /** Words as they will arrive until clicked or Entered (`onEdit`); a click on a link opens it. */
@@ -123,7 +144,7 @@ export function InPlacePreview({
       tabIndex={0}
       {...actsOnReturn}
       className={cn(
-        "cursor-text rounded-[10px] py-1 pr-2 transition-colors [@media(hover:hover)]:hover:bg-paper",
+        "-mx-2.5 cursor-text rounded-[10px] px-2.5 py-1.5 transition-colors [@media(hover:hover)]:hover:bg-paper",
         changed && "bg-paper-3",
       )}
       onClick={(event) => {
@@ -198,6 +219,7 @@ export function ClickToEditWords({
   rows,
   placeholder,
   changed = false,
+  bubble = false,
   onChange,
 }: {
   label: string;
@@ -205,6 +227,8 @@ export function ClickToEditWords({
   rows: number;
   placeholder?: string;
   changed?: boolean;
+  /** Drawn as the message it will be. */
+  bubble?: boolean;
   onChange: (value: string) => void;
 }) {
   const [writing, setWriting] = useState(false);
@@ -223,14 +247,9 @@ export function ClickToEditWords({
     );
   return (
     <div className="group relative">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1.5 right-2 text-faint text-ink-3 opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100"
-      >
-        Click to edit
-      </span>
+      <EditCue />
       <InPlacePreview label={label} changed={changed} onEdit={() => setWriting(true)}>
-        <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+        <p className={cn(WORDS, bubble && BUBBLE)}>
           {value.trim() ? value : <span className="text-ink-3">{placeholder ?? "Add text"}</span>}
         </p>
       </InPlacePreview>

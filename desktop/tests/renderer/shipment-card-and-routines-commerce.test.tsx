@@ -12,7 +12,7 @@ import type {
 
 import { ShipmentCardView } from "../../src/renderer/app/cards/ShipmentCard";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachBox } from "./open-main-window";
 
 const TRACKING_URL = "https://www.ups.com/track?tracknum=1Z999AA10123456784";
 
@@ -84,24 +84,72 @@ function watchRow(overrides: Partial<WatchView> = {}): WatchView {
   };
 }
 
+/** How far along the line over the stages is drawn. */
+const along = (card: HTMLElement) =>
+  card.querySelector<HTMLElement>(".line")?.style.getPropertyValue("--along");
+
+/** Each stage of the way, and how it stands. */
+const stages = (card: HTMLElement) =>
+  [...card.querySelectorAll<HTMLElement>("[data-stage-step]")].map((step) => [
+    step.dataset.stageStep,
+    step.dataset.stageState,
+  ]);
+
 describe("ShipmentCardView 4-stage progress and folded scan history", () => {
-  it("renders Out for delivery in Plum with Ink completed segments and folded Updated history", async () => {
+  it("renders Ordered stage with its first stage done and a neutral pill", () => {
+    render(
+      <ShipmentCardView
+        card={shipmentCard({
+          status: "Order confirmed",
+          arrival: "Dec 19",
+          tracking: {
+            stage: "ordered",
+            merchant: "Breville",
+            order_number: "BB-4821",
+            previous_updates: [],
+            superseded_count: 0,
+          },
+        })}
+      />,
+    );
+
+    const card = screen.getByRole("region", { name: "Breville Bambino Plus" });
+    expect(card).toHaveTextContent("Breville");
+    expect(card).toHaveTextContent("Order #BB-4821");
+    const pill = card.querySelector('[data-shipment-stage="ordered"]');
+    expect(pill).toHaveTextContent("Ordered");
+    expect(pill).toHaveClass("bg-paper-2", "text-ink");
+
+    expect(stages(card)).toEqual([
+      ["ordered", "completed"],
+      ["shipped", "pending"],
+      ["out_for_delivery", "pending"],
+      ["delivered", "pending"],
+    ]);
+    expect(along(card)).toBe("0.25");
+    expect(within(card).queryByRole("button", { name: /Updated/ })).toBeNull();
+    const track = within(card).getByRole("link", { name: "Track package" });
+    expect(track).toHaveAttribute("href", TRACKING_URL);
+    expect(track).toHaveAttribute("target", "_blank");
+    expect(track).toHaveAttribute("rel", "noreferrer");
+  });
+
+  it("renders Out for delivery as the stage under way, the ones before it done, and folded Updated history", async () => {
     const user = userEvent.setup();
     render(<ShipmentCardView card={shipmentCard()} />);
 
     const card = screen.getByRole("region", { name: "Breville Bambino Plus" });
     const pill = card.querySelector('[data-card-state="working"]');
     expect(pill).toHaveTextContent("Out for delivery");
-    expect(pill).toHaveClass("bg-work-soft", "text-work");
+    expect(pill).toHaveClass("bg-paper-3", "text-ink-2");
 
-    const orderedBar = card.querySelector('[data-stage-step="ordered"] span');
-    const shippedBar = card.querySelector('[data-stage-step="shipped"] span');
-    const outBar = card.querySelector('[data-stage-step="out_for_delivery"] span');
-    const deliveredBar = card.querySelector('[data-stage-step="delivered"] span');
-    expect(orderedBar?.className).toContain("bg-ink");
-    expect(shippedBar?.className).toContain("bg-ink");
-    expect(outBar?.className).toContain("bg-work");
-    expect(deliveredBar?.className).toContain("bg-paper-3");
+    expect(stages(card)).toEqual([
+      ["ordered", "completed"],
+      ["shipped", "completed"],
+      ["out_for_delivery", "active"],
+      ["delivered", "pending"],
+    ]);
+    expect(along(card)).toBe("0.625");
 
     expect(card).toHaveTextContent("UPS · Out for delivery · arrives today by 7 PM");
     expect(card).toHaveTextContent("Loaded on UPS delivery vehicle in San Francisco, CA");
@@ -125,9 +173,9 @@ describe("Routines Active deliveries & Watches section", () => {
   it("renders nothing on Routines when deliveries and watches are empty", async () => {
     const { user } = await openMainWindow();
     await railTo(user, "Routines");
-    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" });
-    expect(screen.queryByRole("region", { name: "Active deliveries" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Price, restock & reorder watches" })).toBeNull();
+    await reachBox("Tell Atlas what to do, and when");
+    expect(screen.queryByRole("region", { name: "Deliveries" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Watches" })).toBeNull();
   });
 
   it("renders deliveries, watches, savings pill, paused ceiling badge, toggle, delete, and live updates", async () => {
@@ -177,18 +225,18 @@ describe("Routines Active deliveries & Watches section", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Routines");
 
-    const deliveriesRegion = await screen.findByRole("region", { name: "Active deliveries" });
-    expect(deliveriesRegion).toHaveTextContent("Saved $144.00 this month");
+    const deliveriesRegion = await screen.findByRole("region", { name: "Deliveries" });
+    expect(deliveriesRegion).toHaveTextContent("$144.00 saved this month");
     expect(deliveriesRegion.querySelector(".bg-save")).toBeInTheDocument();
     expect(
       within(deliveriesRegion).getByRole("region", { name: "Fellow Ode Gen 2 Grinder" }),
     ).toBeVisible();
 
-    const watchesRegion = screen.getByRole("region", { name: "Price, restock & reorder watches" });
+    const watchesRegion = screen.getByRole("region", { name: "Watches" });
     expect(watchesRegion).toHaveTextContent("Breville Bambino Plus");
     expect(watchesRegion).toHaveTextContent("Seller Breville Direct");
-    expect(watchesRegion).toHaveTextContent("Save $144.00");
-    expect(watchesRegion.querySelector(".bg-save-soft .bg-save")).toBeInTheDocument();
+    expect(watchesRegion).toHaveTextContent("$144.00 to save");
+    expect(watchesRegion.querySelector(".bg-save")).toBeInTheDocument();
 
     const hokaRow = watchesRegion.querySelector('[data-commerce-watch="watch-2"]');
     if (!(hokaRow instanceof HTMLElement)) throw new Error("Missing watch-2 row");

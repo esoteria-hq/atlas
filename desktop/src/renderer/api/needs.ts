@@ -15,7 +15,9 @@ import { roughDollars } from "../../shared/money";
 import { useToday } from "../lib/use-now";
 import { useOutOfReachSince, useReachNow } from "../store/reach";
 import { $whyDismissed, leavingNeed } from "../store/dismiss-reasons";
+import { $stopping } from "../store/stopping";
 import { lostAppOf } from "./lost-app";
+import { shortTitle } from "./need-title";
 import { type CustomsRead, failedBeforeWords } from "./failed-before-mark";
 import { cardGroups, groupOf, groupTitle } from "./card-groups";
 import { type Connector, useConnectors } from "./connectors";
@@ -31,11 +33,6 @@ import {
 
 export type NeedKind = "yes" | "answer" | "unblock";
 
-/**
- * The approval card open on Needs you or Home now, if one is: "Show me the next one" moves on from
- * it.
- */
-export const $openNeed = atom<string | null>(null);
 /** The `Need.key` currently open on Needs you, so the queue stepper reflects the open item. */
 export const $openNeedKey = atom<string | null>(null);
 export type NeedWhen = "now" | "today" | "whenever";
@@ -194,6 +191,28 @@ export function needCounts(items: readonly Need[]): { stops: number; now: number
     if (need.stops) stops += 1;
   }
   return { stops, now, all };
+}
+
+/** What waits on the user, in the one wording every page says it: "5 blocked · 27 to approve". A
+ * page that is one area or one person counts its own needs and says them the same way. */
+export function waitingWords({
+  stops,
+  all,
+  news = 0,
+}: {
+  stops: number;
+  all: number;
+  /** Of them, urgent news: it stops nothing and asks for no yes. */
+  news?: number;
+}): string {
+  const ready = all - stops - news;
+  return [
+    stops > 0 && `${stops} blocked`,
+    news > 0 && `${news} urgent`,
+    ready > 0 && `${ready} to approve`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** The connections whose loss has its own card in the list, which no other place says again. */
@@ -413,10 +432,12 @@ export function useNeeds(): {
   // draws.
   const asked = useStore($whyDismissed);
   const leaving = leavingNeed(asked);
+  const stopping = useStore($stopping);
+  const works = read.data?.cards ?? [];
   const shown = needsOf({
     waiting: waitingParts(state),
     stuck: stuckParts(state),
-    works: read.data?.cards ?? [],
+    works: stopping.size > 0 ? works.filter((work) => !stopping.has(work.id)) : works,
     ...(connectors !== undefined ? { connectors } : {}),
     ...(customs !== undefined ? { customs } : {}),
     now: today,
@@ -448,12 +469,19 @@ export function useNeeds(): {
   };
 }
 
-/** What a row says: its title and the line under it. */
-export function needWords(need: Need): { title: string; line: string; detail: string | null } {
+/** What a row says: its whole title, by which it is named and found, the short one it shows, and
+ * the line under it. */
+export function needWords(need: Need): {
+  title: string;
+  short: string;
+  line: string;
+  detail: string | null;
+} {
   if (need.from === "approval") {
     const card = need.part.card;
     return {
       title: need.group ? groupTitle(need.group) : card.row_title || card.heading || card.summary,
+      short: need.group ? groupTitle(need.group) : shortTitle(card),
       detail: need.group ? null : (card.row_detail ?? null),
       line:
         need.kind === "unblock"
@@ -466,10 +494,11 @@ export function needWords(need: Need): { title: string; line: string; detail: st
               : "",
     };
   }
-  return { title: need.work.title, line: "", detail: null };
+  return { title: need.work.title, short: need.work.title, line: "", detail: null };
 }
 
-/** How many things need the user, each once: the rail, ⌘K, Home and Needs you say the same number. */
+/** How many things need the user, each once: the rail, ⌘K, Home and Needs you say the same
+ * number. */
 export function useNeedingCount(): number {
   return needCounts(useNeeds().items).all;
 }

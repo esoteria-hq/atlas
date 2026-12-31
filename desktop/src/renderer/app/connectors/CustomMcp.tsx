@@ -17,7 +17,7 @@ export function AddCustomConnector() {
     <>
       <Button size="sm" data-ui-anchor="custom" disabled={offline} onClick={() => setSetup(true)}>
         <Icon name="plus" size="xs" />
-        Add a custom connector
+        Add a connector
       </Button>
       {setup && <McpSetup target={{ kind: "new-custom" }} onClose={() => setSetup(false)} />}
     </>

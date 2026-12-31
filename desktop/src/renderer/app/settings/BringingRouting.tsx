@@ -37,12 +37,9 @@ export function EventFilterGroup({ decision }: { decision: BringingDecision }) {
   const live = useDecision().data;
   const label = live ? `Active: ${live.active_label}` : decisionSummary(decision);
   return (
-    <Group anchor="bringing-decision" title="Event filter" sub={label}>
+    <Group anchor="bringing-decision" title="Event filter">
       <ul className={ROWS}>
-        <Row
-          title="Decision model"
-          sub="Choose None (direct to Language model), same as Language, or any dedicated decision provider."
-        >
+        <Row icon="bolt" title="Decision model" sub={label}>
           <Button
             size="sm"
             variant="quiet"
@@ -129,10 +126,7 @@ function WebhooksForm({
   return (
     <form onSubmit={(event) => void save(event)} className="flex flex-col gap-2">
       <ul className={ROWS}>
-        <Row
-          title="Delivery mode"
-          sub="Push events arrive right away instead of waiting for a poll."
-        >
+        <Row icon="bolt" title="Delivery mode" sub="Push arrives at once; polling waits its turn.">
           <Select
             className="w-[260px]"
             aria-label="Webhook delivery mode"
@@ -151,10 +145,7 @@ function WebhooksForm({
           </Select>
         </Row>
         {showRelay && (
-          <Row
-            title="Relay address"
-            sub="WebSocket endpoint for real-time webhooks behind home Wi-Fi."
-          >
+          <Row icon="link" title="Relay address" sub="For a computer behind home Wi-Fi.">
             <input
               type="text"
               aria-label="Relay address"
@@ -168,6 +159,7 @@ function WebhooksForm({
         )}
         {showRelay && (
           <Row
+            icon="key"
             title="Relay token"
             sub={
               webhooks.relay_token_set
@@ -202,10 +194,7 @@ function WebhooksForm({
           </Row>
         )}
         {showDirect && (
-          <Row
-            title="Public HTTPS address"
-            sub="Your server's public origin when running directly on the internet."
-          >
+          <Row icon="globe" title="Public HTTPS address" sub="For a server on the open internet.">
             <input
               type="text"
               aria-label="Public HTTPS address"
@@ -218,7 +207,7 @@ function WebhooksForm({
           </Row>
         )}
         <Row title="Save webhook settings">
-          <Button type="submit" variant="primary" size="sm" disabled={locked}>
+          <Button type="submit" variant="quiet" size="sm" disabled={locked}>
             Save webhooks
           </Button>
         </Row>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { WebAuthnChallenge } from "../../../contract/generated";
 import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
+import { Plate } from "../../components/plate";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { attempt as tryCall } from "../../lib/attempt";
@@ -79,11 +80,12 @@ export function WebAuthnPickerCard({
 
   return (
     <div
-      className="flex flex-col gap-2.5 rounded-[10px] border border-hair bg-paper p-3"
+      className="flex flex-col gap-2.5 rounded-[10px] bg-paper p-3"
       aria-label={`Security key sign-in for ${challenge.rp_id}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-row font-medium text-ink">
+        <span className="flex min-w-0 items-center gap-2.5 text-row font-medium text-ink">
+          <Plate icon="key" />
           Choose a passkey for {challenge.rp_name ?? challenge.rp_id}
         </span>
         <Chip tone={phase === "timed_out" ? "work" : phase === "selected" ? "ok" : "plain"}>
@@ -114,10 +116,10 @@ export function WebAuthnPickerCard({
                   aria-checked={active}
                   onClick={() => setSelectedId(account.credential_id)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-[6px] border px-3 py-2 text-left transition-colors",
+                    "flex w-full items-center justify-between gap-2 rounded-[10px] bg-paper-2 px-3 py-2 text-left transition-shadow duration-150",
                     active
-                      ? "border-ink bg-paper-2 text-ink"
-                      : "border-hair bg-paper text-ink-2 hover:bg-paper-2",
+                      ? "text-ink shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+                      : "text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] hover:shadow-[inset_0_0_0_1px_var(--color-ink-4)]",
                   )}
                 >
                   <div className="flex min-w-0 flex-col">
@@ -135,10 +137,11 @@ export function WebAuthnPickerCard({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" size="sm" disabled={busy} onClick={startKeyWait}>
-              Wait for hardware key
+              Use a security key
             </Button>
             <Button
               size="sm"
+              variant="primary"
               disabled={busy || !selectedId}
               onClick={() => void reportSelection("selected", selectedId)}
             >
@@ -150,11 +153,8 @@ export function WebAuthnPickerCard({
 
       {phase === "waiting" && (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-faint text-ink-2">
-            Plug in or touch your hardware security key. Atlas will time out cleanly after{" "}
-            {secondsLeft}s if no key is detected.
-          </p>
-          <div className="flex gap-2">
+          <p className="m-0 text-meta text-ink-2">Plug in or touch your security key.</p>
+          <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
               size="sm"

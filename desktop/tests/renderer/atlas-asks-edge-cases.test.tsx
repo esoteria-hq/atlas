@@ -249,7 +249,7 @@ it("dismissing a chat question does not flash Stop while task.list refetches", a
   await user.click(within(asks).getByRole("button", { name: "Skip" }));
 
   await waitFor(() => expect(heldLists.length).toBeGreaterThan(0));
-  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Stop this task" })).toBeNull();
   await engineDoes(() => heldLists.splice(0).forEach((release) => release()));
 });
 
@@ -291,7 +291,7 @@ it("disables question options while dismiss or subagent attention is in flight",
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which contract version?" });
 
-  await user.click(within(asks).getByRole("button", { name: "Stop" }));
+  await user.click(within(asks).getByRole("button", { name: "Stop this task" }));
 
   await waitFor(() => expect(within(asks).getByRole("button", { name: "Current" })).toBeDisabled());
   await engineDoes(() => releaseAttention());
@@ -386,7 +386,7 @@ it("dismissing a subagent question settles it as Dismissed in the parent chat", 
   const { user } = await openAcme(engine);
   const asks = await screen.findByRole("region", { name: "Which contract version?" });
 
-  await user.click(within(asks).getByRole("button", { name: "Stop" }));
+  await user.click(within(asks).getByRole("button", { name: "Stop this task" }));
 
   await waitFor(() =>
     expect(

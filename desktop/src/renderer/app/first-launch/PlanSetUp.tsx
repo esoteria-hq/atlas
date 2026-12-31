@@ -127,7 +127,7 @@ export function PlanSetUp({
       </div>
       <ol
         aria-label={`Setting up your ${words.plan} plan`}
-        className="m-0 flex w-full max-w-[480px] list-none flex-col rounded-paper-2 bg-paper-2 p-0 text-left shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+        className="m-0 flex w-full max-w-[480px] list-none flex-col p-0 text-left"
       >
         <Step
           at={installAt}
@@ -174,7 +174,7 @@ export function PlanSetUp({
         </Step>
       </ol>
       {stage === "ready" && (
-        <div className="flex w-full max-w-[480px] flex-col gap-3 rounded-[14px] bg-paper-2 p-4 text-left shadow-(--shadow-card)">
+        <div className="flex w-full max-w-[480px] flex-col gap-3 rounded-paper-2 bg-paper p-4 text-left">
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor={`plan-setup-model-${name}`}
@@ -247,7 +247,7 @@ export function Step({
     <li
       aria-label={title}
       aria-current={at === "now" ? "step" : undefined}
-      className="flex items-center gap-3 border-b border-hair-2 px-[18px] py-4 last:border-b-0"
+      className="flex items-center gap-3 border-b border-hair-2 py-4 last:border-b-0"
     >
       <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center">
         {at === "done" && <Icon name="check" size="s" className="text-done" />}

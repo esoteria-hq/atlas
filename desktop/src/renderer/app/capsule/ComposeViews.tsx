@@ -453,7 +453,15 @@ export function leadFor(lead: string, questions: readonly CapsuleQuestion[]): st
   return oneQuestion ? "" : kept;
 }
 
-function QuestionsView({ lead, questions, line, closesAt, sheetWidest, sheetTallest }: Questions) {
+function QuestionsView({
+  lead,
+  questions,
+  line,
+  zone,
+  closesAt,
+  sheetWidest,
+  sheetTallest,
+}: Questions) {
   const [chosen, setChosen] = useState<(string | null)[]>(() => questions.map(() => null));
   const choose = (index: number, option: string) =>
     setChosen((now) => now.map((was, i) => (i === index ? option : was)));
@@ -463,7 +471,7 @@ function QuestionsView({ lead, questions, line, closesAt, sheetWidest, sheetTall
   if (times)
     return (
       <SheetFrame kind="questions" widest={sheetWidest} tallest={sheetTallest}>
-        <TimeCard lead={shownLead || (questions[0]?.question ?? "")} options={times} />
+        <TimeCard lead={shownLead || (questions[0]?.question ?? "")} options={times} zone={zone} />
       </SheetFrame>
     );
   return (

@@ -1,16 +1,23 @@
 // One of ⌘K's results: icon, title, subtitle or snippet, metadata, and row actions.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type PointerEvent, type ReactNode } from "react";
 import type { SnippetPart } from "../../../contract/generated";
-import { Icon, type IconName } from "../../components/icon";
+import { Icon } from "../../components/icon";
 import { Keycap } from "../../components/ui/keycap";
 import { cn } from "../../lib/utils";
 
-const RAISED = "bg-paper shadow-(--shadow-line)";
+const RAISED = "bg-ink/[0.045]";
+
+/** Whether the hand moved: a list drawn or scrolled under a resting pointer is no choice. */
+export const moves = (event: PointerEvent): boolean =>
+  event.movementX !== 0 || event.movementY !== 0;
+
+/** A file an answer names on a line of its own, which the chat draws as a card. */
+const FILE_LINES = /\s*\bMEDIA:\S+(?: \S+\.\w+)*/g;
 
 export function PaletteOption({
   id,
   selected,
-  icon,
+  lead,
   tone,
   group,
   sub,
@@ -24,7 +31,7 @@ export function PaletteOption({
 }: {
   id: string;
   selected: boolean;
-  icon?: IconName;
+  lead?: ReactNode;
   tone?: "needs" | undefined;
   group?: string;
   sub?: string | undefined;
@@ -43,26 +50,16 @@ export function PaletteOption({
       data-group={group}
       aria-selected={selected}
       onClick={onPick}
-      onMouseEnter={onHover}
+      onPointerMove={(event) => moves(event) && onHover?.()}
       className={cn(
-        "group/opt flex min-h-[42px] flex-none cursor-pointer items-center justify-between gap-2.5 rounded-inset px-2.5 py-1.5 text-left text-body text-ink transition-colors",
-        "[@media(hover:hover)]:hover:bg-paper",
+        "group/opt flex min-h-12 flex-none cursor-pointer items-center justify-between gap-3 rounded-[14px] px-2.5 py-1.5 text-left text-body text-ink transition-colors",
+        "[@media(hover:hover)]:hover:bg-ink/[0.045]",
         selected && RAISED,
       )}
     >
-      {icon && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-7 flex-none place-items-center rounded-[6px] transition-colors",
-            tone === "needs" ? "bg-paper-3 text-ink" : selected ? "text-ink" : "text-ink-2",
-          )}
-        >
-          <Icon name={icon} size="s" />
-        </span>
-      )}
+      {lead}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span data-label className="truncate">
+        <span data-label className="truncate font-medium">
           {children}
         </span>
         {sub && !snippet && <span className="truncate text-faint text-ink-3">{sub}</span>}
@@ -74,7 +71,7 @@ export function PaletteOption({
                   {part.text}
                 </mark>
               ) : (
-                <Fragment key={i}>{part.text}</Fragment>
+                <Fragment key={i}>{part.text.replace(FILE_LINES, "")}</Fragment>
               ),
             )}
           </span>
@@ -90,7 +87,7 @@ export function PaletteOption({
                 className={cn(
                   "flex-none text-faint",
                   tone === "needs"
-                    ? "rounded-full bg-paper-3 px-2 py-0.5 font-medium text-ink"
+                    ? "rounded-[6px] bg-paper-3 px-2 py-0.5 font-medium text-ink"
                     : "text-ink-3",
                 )}
               >

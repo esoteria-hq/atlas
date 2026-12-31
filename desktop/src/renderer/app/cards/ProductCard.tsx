@@ -16,11 +16,15 @@ import { useOptionalCommerceApi } from "../../api/engine-commerce";
 import { CardFrame, CardHeading } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { cartQueryKey } from "../../store/cart";
+import { bareSaving } from "../../lib/words";
+import { Money, BookMark } from "../../components/book-mark";
 import { ChatContext } from "../session/chat-context";
+
+import { FoldKey, FoundFoot, PickChip } from "./found-card";
 
 const NO_CHAT = atom<{ sessionId: string | null }>({ sessionId: null });
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
@@ -213,13 +217,13 @@ export function ProductRichCard({
           <div className="flex flex-wrap items-center gap-1.5 text-faint">
             <span className="font-medium text-ink-2 select-text">{card.seller}</span>
             {rich?.badge && (
-              <span className="rounded-full bg-paper-3 px-2 py-0.5 font-medium text-ink-2 select-none">
+              <span className="rounded-[6px] bg-paper-3 px-2 py-0.5 font-medium text-ink-2 select-none">
                 {rich.badge}
               </span>
             )}
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 font-medium select-none",
+                "rounded-[6px] px-2 py-0.5 font-medium select-none",
                 inStock
                   ? "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
                   : "bg-paper-3 text-ink-2",
@@ -234,12 +238,15 @@ export function ProductRichCard({
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-title font-bold text-ink select-text">{activePrice}</span>
             {originalPrice && <s className="text-meta text-ink-3 select-text">{originalPrice}</s>}
-            {rich?.savings_label && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] select-none">
-                <span aria-hidden="true" className="inline-block size-[7px] rounded-full bg-save" />
-                <span>{rich.savings_label}</span>
-              </span>
-            )}
+            {rich?.savings_label &&
+              (/^save\b/i.test(rich.savings_label) ? (
+                <Money book="save" figure={bareSaving(rich.savings_label)} word />
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-faint font-medium text-ink select-none">
+                  <BookMark book="save" />
+                  {rich.savings_label}
+                </span>
+              ))}
           </div>
 
           {(ratingLabel || rich?.review_summary) && (
@@ -257,23 +264,13 @@ export function ProductRichCard({
           className="flex flex-wrap items-center gap-1.5 pt-0.5 select-none"
         >
           {variants.map((variant, idx) => {
-            const selected = idx === selectedVariantIdx;
             const swatchColor = safeColorHex(variant.color_hex);
             const variantInStock = variant.in_stock ?? true;
             return (
-              <button
+              <PickChip
                 key={`${variant.label}-${idx}`}
-                type="button"
-                data-raw="chip"
-                aria-pressed={selected}
+                picked={idx === selectedVariantIdx}
                 onClick={() => setSelectedVariantIdx(idx)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-faint font-medium transition-colors",
-                  selected
-                    ? "bg-ink text-paper-2 shadow-(--shadow-sheet)"
-                    : "bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper-3 hover:text-ink",
-                  !variantInStock && !selected && "opacity-75",
-                )}
               >
                 {swatchColor && (
                   <span
@@ -283,135 +280,106 @@ export function ProductRichCard({
                   />
                 )}
                 <span>{variant.label}</span>
-                {!variantInStock && <span className="text-ink-3">(Out)</span>}
-              </button>
+                {!variantInStock && <span className="font-normal text-ink-3">(Out)</span>}
+              </PickChip>
             );
           })}
         </div>
       )}
 
-      {(offers.length > 0 || hasSpecsOrAbout) && (
-        <div className="flex flex-col gap-1.5 border-t border-hair-2 pt-2 text-meta">
-          {offers.length > 0 && (
-            <div>
-              <button
-                type="button"
-                aria-expanded={offersOpen}
-                aria-controls={offersId}
-                onClick={() => setOffersOpen((was) => !was)}
-                className="flex w-fit items-center gap-1 font-medium text-ink-2 select-none hover:text-ink"
+      {(offersOpen || specsOpen) && (
+        <div className="flex flex-col gap-2.5 text-meta">
+          <ul
+            id={offersId}
+            hidden={!offersOpen}
+            className="m-0 flex list-none flex-col gap-1.5 p-0 [&[hidden]]:hidden"
+          >
+            {offers.map((offer, idx) => (
+              <li
+                key={`${offer.seller}-${idx}`}
+                className="flex flex-wrap items-center justify-between gap-2 text-meta"
               >
-                <span>Where to buy · {offers.length}</span>
-                <Icon
-                  name="down"
-                  size="s"
-                  className={cn(
-                    "flex-none transition-transform motion-reduce:transition-none",
-                    offersOpen && "rotate-180",
-                  )}
-                />
-              </button>
-              <ul
-                id={offersId}
-                hidden={!offersOpen}
-                className="m-0 mt-1.5 flex list-none flex-col gap-1.5 rounded-inset bg-paper p-2.5"
-              >
-                {offers.map((offer, idx) => (
-                  <li
-                    key={`${offer.seller}-${idx}`}
-                    className="flex flex-wrap items-center justify-between gap-2 text-meta"
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 select-text">
+                  <span className="font-medium text-ink">{offer.seller}</span>
+                  {offer.delivery && <span className="text-ink-3">· {offer.delivery}</span>}
+                  {offer.note && <span className="text-ink-3">· {offer.note}</span>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-ink select-text">{offer.price}</span>
+                  <span
+                    className={cn(
+                      "rounded-[6px] px-2 py-0.5 text-faint font-medium select-none",
+                      offer.in_stock === false
+                        ? "bg-paper-3 text-ink-2"
+                        : "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
+                    )}
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 select-text">
-                      <span className="font-medium text-ink">{offer.seller}</span>
-                      {offer.delivery && <span className="text-ink-3">· {offer.delivery}</span>}
-                      {offer.note && <span className="text-ink-3">· {offer.note}</span>}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-ink select-text">{offer.price}</span>
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-faint font-medium select-none",
-                          offer.in_stock === false
-                            ? "bg-paper-3 text-ink-2"
-                            : "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-                        )}
-                      >
-                        {offer.in_stock === false ? "Out of stock" : "In stock"}
-                      </span>
-                      {offer.url && (
-                        <a
-                          href={offer.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-faint text-ink underline underline-offset-[3px] select-none"
-                        >
-                          Visit
-                        </a>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {hasSpecsOrAbout && (
-            <div>
-              <button
-                type="button"
-                aria-expanded={specsOpen}
-                aria-controls={specsId}
-                onClick={() => setSpecsOpen((was) => !was)}
-                className="flex w-fit items-center gap-1 font-medium text-ink-2 select-none hover:text-ink"
-              >
-                <span>Specs &amp; about</span>
-                <Icon
-                  name="down"
-                  size="s"
-                  className={cn(
-                    "flex-none transition-transform motion-reduce:transition-none",
-                    specsOpen && "rotate-180",
+                    {offer.in_stock === false ? "Out of stock" : "In stock"}
+                  </span>
+                  {offer.url && (
+                    <a
+                      href={offer.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-faint text-ink underline underline-offset-[3px] select-none"
+                    >
+                      Visit
+                    </a>
                   )}
-                />
-              </button>
-              <div
-                id={specsId}
-                hidden={!specsOpen}
-                className="mt-1.5 flex flex-col gap-2 rounded-inset bg-paper p-2.5 text-meta text-ink-2 select-text"
-              >
-                {rich?.about && <p className="m-0 leading-[1.45]">{rich.about}</p>}
-                {specs.length > 0 && (
-                  <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                    {specs.map((spec) => (
-                      <div key={spec.label} className="contents">
-                        <dt className="text-ink-3">{spec.label}</dt>
-                        <dd className="m-0 text-ink">{spec.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
-            </div>
-          )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div
+            id={specsId}
+            hidden={!specsOpen}
+            className="flex flex-col gap-2 text-meta text-ink-2 select-text [&[hidden]]:hidden"
+          >
+            {rich?.about && <p className="m-0 leading-[1.45]">{rich.about}</p>}
+            {specs.length > 0 && (
+              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                {specs.map((spec) => (
+                  <div key={spec.label} className="contents">
+                    <dt className="text-ink-3">{spec.label}</dt>
+                    <dd className="m-0 text-ink">{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
         </div>
       )}
 
-      <div className="mt-0.5 flex flex-wrap items-center gap-2 border-t border-hair-2 pt-2.5 select-none">
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          disabled={!inStock || adding}
-          onClick={() => void handleAddToCart()}
-        >
-          {adding ? "Adding…" : "Add to cart"}
-        </Button>
-
+      <FoundFoot
+        url={activeUrl}
+        left={
+          <>
+            {offers.length > 0 && (
+              <FoldKey
+                open={offersOpen}
+                controls={offersId}
+                onToggle={() => setOffersOpen((was) => !was)}
+              >
+                Where to buy · {offers.length}
+              </FoldKey>
+            )}
+            {hasSpecsOrAbout && (
+              <FoldKey
+                open={specsOpen}
+                controls={specsId}
+                onToggle={() => setSpecsOpen((was) => !was)}
+              >
+                Specs &amp; about
+              </FoldKey>
+            )}
+          </>
+        }
+      >
         {watchEligible &&
           (isWatching ? (
             <span
               role="status"
-              className="inline-flex items-center gap-1.5 rounded-full bg-paper-2 px-2.5 py-1 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
+              className="inline-flex items-center gap-1.5 rounded-[6px] bg-paper-2 px-2.5 py-1 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
             >
               <Icon name="check" size="xs" />
               Watching in Routines
@@ -427,16 +395,16 @@ export function ProductRichCard({
               {notifying ? "Saving…" : "Notify me"}
             </Button>
           ))}
-
-        <a
-          href={activeUrl}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ variant: "quiet", size: "sm", className: "ml-auto" })}
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          disabled={!inStock || adding}
+          onClick={() => void handleAddToCart()}
         >
-          Open
-        </a>
-      </div>
+          {adding ? "Adding…" : "Add to cart"}
+        </Button>
+      </FoundFoot>
     </CardFrame>
   );
 }
@@ -455,14 +423,16 @@ function ProductThumb({
       <img
         src={imageUrl}
         alt={name}
-        className="size-20 flex-none rounded-[10px] border border-hair-2 bg-paper object-cover select-none"
+        className="size-20 flex-none rounded-[10px] bg-paper object-cover select-none"
       />
     );
   }
   return (
     <span
       aria-hidden="true"
-      className="grid size-20 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-title font-medium text-ink-2 select-none"
+      data-plate="light"
+      data-light="pine"
+      className="plate grid size-20 flex-none place-items-center rounded-[10px] text-title font-medium select-none"
     >
       {monogramOf(seller || name)}
     </span>

@@ -4,6 +4,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { publishedFile } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
+import { pressLeaf } from "./home-today-world";
 import { openMainWindow } from "./open-main-window";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 import { atMidday } from "./midday";
@@ -45,7 +46,7 @@ it("coming back from a document opened behind Home's fold reopens the fold, focu
   const region = within(await screen.findByRole("region", { name: "Updates" }));
   await region.findByRole("button", { name: /^Report 0/ });
   expect(region.queryByRole("button", { name: /^Report 7/ })).toBeNull();
-  await user.click(region.getByRole("button", { name: /^2 more today/ }));
+  await pressLeaf(user, region.getByRole("button", { name: /^2 more today/ }));
   const row = await region.findByRole("button", { name: /^Report 7/ });
   expect(keyOf(row)).toBe(`wrote:${folded}`);
   act(() => row.focus());

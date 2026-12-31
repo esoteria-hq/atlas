@@ -7,20 +7,21 @@ import type { Person } from "../../../api/people";
 import type { Me } from "../../calendar";
 import { Button } from "../../../components/ui/button";
 import { ROVING_ROW } from "../../../components/use-roving-list";
+import { dayEndIn } from "../../../lib/time";
 import { JOIN } from "./board-words";
 
 /** The meetings left in the user's day from `now`, not declined, in order. */
 export function meetingsToday(
   meetings: readonly CalendarMeeting[],
   now: number,
+  zone?: string,
 ): CalendarMeeting[] {
-  const night = new Date(now);
-  night.setHours(24, 0, 0, 0);
+  const night = dayEndIn(now, zone);
   return meetings
     .filter(
-      (m) => !m.flags?.declined && !isAllDay(m) && endOf(m) > now && startOf(m) < night.getTime(),
+      (m) => !m.flags?.declined && !isAllDay(m) && endOf(m, zone) > now && startOf(m, zone) < night,
     )
-    .sort((a, b) => startOf(a) - startOf(b));
+    .sort((a, b) => startOf(a, zone) - startOf(b, zone));
 }
 
 /** Who is on it, as the Calendar's guest line says them: "Dana Ortiz, Sam Lee and 2 others". */

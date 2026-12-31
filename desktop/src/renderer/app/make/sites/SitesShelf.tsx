@@ -1,11 +1,9 @@
-// Make's `Sites and apps`: one tile a project, above Make's `Today`, inside Make's one roving grid.
-import { useState } from "react";
+// Make's `Sites and apps`: one piece a project, along the same lane as what else Atlas made.
 import { useAllCodingJobs } from "../../../api/coding-jobs";
-import { SectionLabel } from "../../../components/page";
-import { useColumns } from "../../../lib/use-columns";
+import { WalkGroup } from "../../../components/walk";
 import { useNavigator } from "../../../store/nav";
-import { GRID } from "../PieceTile";
-import { type Project, projectsOf, siteFileIds } from "./sites";
+import { RATIOS, ShelfRows } from "../shelf";
+import { footOf, type Project, projectsOf, siteFileIds } from "./sites";
 import { SITE_WORDS } from "./site-words";
 import { SiteTile } from "./SiteTile";
 
@@ -16,40 +14,28 @@ export function useSiteFiles(): ReadonlySet<string> | null {
   return projects.length > 0 ? siteFileIds(projects) : null;
 }
 
-export function SitesShelf({ now }: { now: number }) {
+/** `live`: only the ones with something going on, for the page they are started from; the Library
+ * holds them all. */
+export function SitesShelf({
+  now,
+  rows = 2,
+  live = false,
+}: {
+  now: number;
+  rows?: number;
+  live?: boolean;
+}) {
   const jobs = useAllCodingJobs();
   const navigator = useNavigator();
-  const [grid, columns] = useColumns();
-  const [all, setAll] = useState(false);
-  const projects = jobs ? projectsOf(jobs) : [];
+  const every = jobs ? projectsOf(jobs) : [];
+  const projects = live ? every.filter((project) => footOf(project) !== null) : every;
   if (projects.length === 0) return null;
-  const more = projects.length > columns;
-  const shown = all ? projects : projects.slice(0, columns);
   const open = (project: Project) => navigator.remember({ site: project.name });
   return (
-    <section
-      data-sites-shelf=""
-      data-shelf="sites"
-      aria-label={SITE_WORDS.shelf}
-      className="flex flex-col gap-3"
-    >
-      <div className="flex items-baseline gap-3">
-        <SectionLabel as="h2">{SITE_WORDS.shelf}</SectionLabel>
-        {more && (
-          <button
-            type="button"
-            onClick={() => setAll(!all)}
-            className="ml-auto text-meta text-ink-3 transition-colors hover:text-ink"
-          >
-            {all ? SITE_WORDS.fewer : SITE_WORDS.all(projects.length)}
-          </button>
-        )}
-      </div>
-      <ul ref={grid} className={GRID}>
-        {shown.map((project) => (
-          <SiteTile key={project.name} project={project} now={now} onOpen={open} />
-        ))}
-      </ul>
-    </section>
+    <WalkGroup name={SITE_WORDS.shelf} className="shelf-rows">
+      <ShelfRows items={projects} rows={rows} ratioOf={() => RATIOS.window}>
+        {(project) => <SiteTile key={project.name} project={project} now={now} onOpen={open} />}
+      </ShelfRows>
+    </WalkGroup>
   );
 }

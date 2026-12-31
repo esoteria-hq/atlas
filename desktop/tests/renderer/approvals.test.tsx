@@ -91,9 +91,7 @@ describe("approval cards", () => {
     expect(shown).not.toHaveTextContent("rowan@example.com");
     expect(shown).toHaveTextContent("To priya@acme.com");
     expect(shown).toHaveTextContent("Cc raj@acme.com");
-    expect(shown).toHaveTextContent("Subject Contract");
-    expect(within(shown).queryByRole("combobox")).toBeNull();
-    expect(within(shown).queryByRole("textbox", { name: "Subject" })).toBeNull();
+    expect(within(shown).getByRole("textbox", { name: "Subject" })).toHaveValue("Contract");
     expect(within(shown).getByRole("list", { name: "Attached" })).toHaveTextContent(
       "Acme proposal.pdf",
     );

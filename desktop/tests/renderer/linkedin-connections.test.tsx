@@ -57,7 +57,7 @@ describe("Connectors: LinkedIn connections", () => {
       { name: "Connections.csv", text: CONNECTIONS, continues: false },
     ]);
     expect(
-      await within(ways).findByText(/Last file: 9 Oct 2026 · 1,240 connections\.$/),
+      await within(ways).findByText(/Last file: Oct 9 · 1,240 connections\.$/),
     ).toBeInTheDocument();
     expect(within(ways).getByRole("list", { name: "Files you handed Atlas" })).toHaveTextContent(
       "Basic_LinkedInDataExport_10-09-2026.zip",

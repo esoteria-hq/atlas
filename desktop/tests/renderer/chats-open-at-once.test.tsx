@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, statuses } from "./open-main-window";
 import { said } from "./open-session";
 
 const chats = async () => within(await screen.findByRole("group", { name: "Chats" }));
@@ -181,7 +181,7 @@ describe("chats that open at once", () => {
       ),
     );
     await first.user.click(within(asks).getByRole("button", { name: "Current" }));
-    await screen.findByText("Answered");
+    await waitFor(() => expect(statuses()).toContain("Current"));
     cleanup();
 
     const next = await openMainWindow({ engine: silentAcme(), pageCopy: shelf });
@@ -192,7 +192,7 @@ describe("chats that open at once", () => {
 
     expect(screen.queryByRole("button", { name: "Current" })).toBeNull();
     expect((await chats()).queryByRole("button", { name: /waits on you/ })).toBeNull();
-    expect(await screen.findByText("Answered", {}, { timeout: 300 })).toBeInTheDocument();
+    await waitFor(() => expect(statuses()).toContain("Current"), { timeout: 300 });
   });
 
   it("the rail stops saying a chat waits on the user as soon as its question is answered", async () => {

@@ -1,5 +1,5 @@
 // Settings › What Atlas brings you.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
@@ -37,12 +37,20 @@ function seeded(): FakeEngine {
 async function openBringing(engine: FakeEngine) {
   const page = await openMainWindow({ engine, sources: new FakeSettings().sources });
   const section = await settingsTo(page.user, "What Atlas brings");
-  await within(section).findByRole("radiogroup", { name: "How much Atlas brings" });
+  await within(section).findByRole("slider", { name: "How much Atlas brings" });
   return { ...page, section };
 }
 
 const part = (section: HTMLElement, name: string | RegExp) =>
   within(section).getByRole("region", { name });
+
+const dial = (section: HTMLElement) =>
+  within(section).getByRole("slider", { name: "How much Atlas brings" });
+/** Pulls the bar to a stop, less to more, and lets go. */
+const pull = (section: HTMLElement, stop: number) => {
+  fireEvent.change(dial(section), { target: { value: String(stop) } });
+  fireEvent.pointerUp(dial(section));
+};
 
 const keysOf = (engine: FakeEngine, method: string) =>
   engine.requestKeys.sent.filter((each) => each.method === method).map((each) => each.key);
@@ -80,16 +88,18 @@ describe("Settings › What Atlas brings", () => {
 
   it("choosing Quiet sends the level under a request key", async () => {
     const engine = seeded();
-    const { user, section } = await openBringing(engine);
+    const { section } = await openBringing(engine);
 
-    const quiet = within(section).getByRole("radio", { name: /^Quiet/ });
-    expect(within(section).getByRole("radio", { name: /^Balanced/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await user.click(quiet);
+    expect(dial(section)).toHaveAttribute("aria-valuetext", expect.stringMatching(/^Balanced/));
+    // Pulled past, it says what it would mean, and nothing is sent until the hand lets go.
+    fireEvent.change(dial(section), { target: { value: "2" } });
+    expect(section).toHaveTextContent("Anything that might help.");
+    fireEvent.change(dial(section), { target: { value: "0" } });
+    expect(engine.bringing.changes).toEqual([]);
+    fireEvent.pointerUp(dial(section));
 
-    await waitFor(() => expect(quiet).toHaveAttribute("aria-checked", "true"));
+    await waitFor(() => expect(engine.bringing.changes).toHaveLength(1));
+    expect(dial(section)).toHaveAttribute("aria-valuetext", expect.stringMatching(/^Quiet/));
     expect(engine.bringing.changes).toEqual([
       { method: "bringing.set_level", params: { level: "quiet" } },
     ]);
@@ -104,8 +114,6 @@ describe("Settings › What Atlas brings", () => {
       land = () => setLevel(params, exchange);
     };
     const { user, section } = await openBringing(engine);
-    const quiet = within(section).getByRole("radio", { name: /^Quiet/ });
-    const eager = within(section).getByRole("radio", { name: /^Eager/ });
     const removeCheck = within(part(section, /^Watching/)).getByRole("button", {
       name: "Remove Watch for any charge over $100",
     });
@@ -114,14 +122,15 @@ describe("Settings › What Atlas brings", () => {
         (request) => request.method.startsWith("bringing.") && request.method !== "bringing.read",
       ).length;
 
-    await user.click(quiet);
+    pull(section, 0);
     await waitFor(() => expect(sent()).toBe(1));
-    await user.click(eager);
+    pull(section, 2);
     await user.click(removeCheck);
     expect(sent()).toBe(1);
 
     act(() => land());
-    await waitFor(() => expect(quiet).toHaveAttribute("aria-checked", "true"));
+    await waitFor(() => expect(dial(section)).toBeEnabled());
+    expect(dial(section)).toHaveAttribute("aria-valuetext", expect.stringMatching(/^Quiet/));
     await user.click(removeCheck);
     await waitFor(() =>
       expect(engine.bringing.changes.map((change) => change.method)).toEqual([

@@ -6,7 +6,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { statusOf } from "../../src/renderer/app/connectors";
+import { cardStatus } from "../../src/renderer/app/connectors";
 import type { Connector } from "../../src/renderer/api/connectors";
 import { AppsSide, boardShelves } from "../../src/renderer/app/work/board";
 import { ReadTile } from "../../src/renderer/app/work/board/ReadTile";
@@ -29,15 +29,16 @@ const QUICKBOOKS: Connector = {
 };
 
 const side = (apps: readonly Connector[]) => (
-  <AppsSide id="moneyApps" label="Money apps" apps={apps} offline={false} now={NOW} />
+  <AppsSide id="moneyApps" label="Money apps" apps={apps} offline={false} />
 );
 
 describe("an area's apps", () => {
   it("says each app's state in the Connectors page's words, with what Atlas found there", () => {
     draw(side([STRIPE]));
     const row = screen.getByRole("button", { name: "Stripe" });
-    expect(row).toHaveTextContent(statusOf(STRIPE, false, new Date(NOW)));
-    expect(row).toHaveTextContent("38 subscriptions");
+    expect(row).toHaveTextContent(cardStatus(STRIPE, { offline: false }).words);
+    expect(row).toHaveAccessibleDescription(/38 subscriptions/);
+    expect(row).toHaveAttribute("title", "38 subscriptions");
     expect(row.querySelector('[data-icon="pause"]')).toBeNull();
   });
 
@@ -45,7 +46,7 @@ describe("an area's apps", () => {
     draw(side([QUICKBOOKS]));
     const row = screen.getByRole("button", { name: "QuickBooks" });
     expect(row.querySelector('[data-icon="pause"]')).not.toBeNull();
-    expect(row).toHaveTextContent(statusOf(QUICKBOOKS, false, new Date(NOW)));
+    expect(row).toHaveTextContent(cardStatus(QUICKBOOKS, { offline: false }).words);
   });
 
   it("opens Connectors on that app", async () => {
@@ -79,9 +80,11 @@ describe("an area's apps", () => {
     };
     draw(side([mercury]));
     const row = screen.getByRole("button", { name: "Mercury" });
-    expect(row).toHaveTextContent("Connect");
-    expect(row).toHaveTextContent("Bank accounts, balances and transactions, read-only");
-    // The row is the one key: the word invites, the press opens the connect steps.
+    expect(row).toHaveAccessibleDescription(
+      "Connect. Bank accounts, balances and transactions, read-only",
+    );
+    expect(row.querySelector("[data-icon=plus]")).not.toBeNull();
+    // The row is the one key: the plus invites, the press opens the connect steps.
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 
@@ -100,9 +103,11 @@ describe("an area's apps", () => {
     expect(shelves.moneyApps.map((a) => a.id)).toEqual(["mercury", "ramp"]);
     draw(side(shelves.moneyApps));
     const mercury = screen.getByRole("button", { name: "Mercury" });
-    expect(mercury).toHaveTextContent(why);
+    expect(mercury).toHaveAccessibleDescription(`Connect. ${why}`);
     expect(mercury.textContent).not.toContain("Bank accounts");
-    expect(screen.getByRole("button", { name: "Ramp" })).toHaveTextContent("Card spend");
+    expect(screen.getByRole("button", { name: "Ramp" })).toHaveAccessibleDescription(
+      "Connect. Card spend",
+    );
   });
 
   it("draws only connected apps once one is connected", () => {

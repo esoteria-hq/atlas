@@ -1,5 +1,6 @@
 // Appearance theme (System, Light, Dark, Obsidian): owned by localStorage key
-// "atlas.appearance.theme" (stored-values.json), synced to :root[data-theme] and
+// "atlas.appearance.theme", with the dark one last worn in "atlas.appearance.dark"
+// (stored-values.json), synced to :root[data-theme] and
 // :root[data-theme-variant], and reactive via nanostores.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
@@ -10,6 +11,7 @@ type ResolvedAppearance = "light" | "dark" | "obsidian";
 export type ResolvedTheme = "light" | "dark";
 
 const THEME_KEY = "atlas.appearance.theme";
+const DARK_KEY = "atlas.appearance.dark";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function isThemeChoice(value: string | null): value is ThemeChoice {
@@ -72,12 +74,23 @@ export function initTheme(): void {
 /** Persist and immediately apply the user's chosen appearance theme. */
 export function setTheme(choice: ThemeChoice): void {
   keep(THEME_KEY, choice);
+  if (choice === "dark" || choice === "obsidian")
+    keep(DARK_KEY, choice === "obsidian" ? choice : null);
   $themeChoice.set(choice);
   syncFromCurrent();
 }
 
+/** Light or dark, where that is all that is asked: dark is the one last worn, and what already
+ * looks
+ * so, System among them, is left as it is. */
+export function wear(look: ResolvedTheme): void {
+  if ($resolvedTheme.get() === look) return;
+  if (look === "light") setTheme("light");
+  else setTheme(readKept(DARK_KEY) === "obsidian" ? "obsidian" : "dark");
+}
+
 /** Hold the computer's appearance theme across Sign out's storage clear. */
-export const holdTheme = () => holdKept([THEME_KEY]);
+export const holdTheme = () => holdKept([THEME_KEY, DARK_KEY]);
 
 export function useTheme(): {
   choice: ThemeChoice;

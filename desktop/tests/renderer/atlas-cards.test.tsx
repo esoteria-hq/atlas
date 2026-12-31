@@ -1,13 +1,20 @@
 // Atlas cards on the desktop, one thing each: a result, a question, a stuck card and an approval
 // card.
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { WAITING } from "../../preview/world-cards";
 import { atlasWork, publishedFile, routineRun } from "./fake-atlas-work";
-import { openCard, openMainWindow, railTo, shownCard, actOf } from "./open-main-window";
+import {
+  openCard,
+  openMainWindow,
+  railTo,
+  shownCard,
+  actOf,
+  undoRunsOut,
+} from "./open-main-window";
 import { atMidday } from "./midday";
 
 atMidday();
@@ -39,11 +46,11 @@ describe("a result card", () => {
 
     const result = await card("Three deals went quiet");
     expect(row("Three deals went quiet")).toHaveAccessibleDescription(/Weekly prospects routine/);
-    expect(result.queryByRole("heading")).toBeNull();
+    expect(result.getByRole("heading", { name: "Three deals went quiet" })).toBeVisible();
     expect(result.getByText(/haven't replied in two weeks/)).toBeVisible();
     expect(result.getByRole("group", { name: "Quiet deals.md" })).toBeVisible();
     expect(row("Three deals went quiet")).not.toHaveTextContent("Answer");
-    expect(row("Three deals went quiet")).not.toHaveTextContent("Grow");
+    expect(row("Three deals went quiet")).not.toHaveTextContent("to earn");
     expect(result.queryByText(/Each quiet deal is pipeline at risk/)).toBeNull();
     expect(result.queryByText("Why")).toBeNull();
     expect(result.queryByText(/^(Completed|Done|Latest progress|Working|Needs you)$/)).toBeNull();
@@ -168,8 +175,8 @@ describe("a result card", () => {
     const { user } = await openMainWindow({ engine });
     const seats = await card("Wingtip is hiring 40 reps");
     expect(row("Wingtip is hiring 40 reps")).toHaveTextContent("$40,000"); // allow-word: rep
-    expect(row("Wingtip is hiring 40 reps")).toHaveTextContent("Grow"); // allow-word: rep
-    expect(seats.queryByRole("button", { name: /^Grow: / })).toBeNull();
+    expect(row("Wingtip is hiring 40 reps")).toHaveTextContent("to earn"); // allow-word: rep
+    expect(seats.queryByRole("button", { name: / to (earn|save)$/ })).toBeNull();
     for (const words of ["Worked out", "40 seats × $1,000 a year"])
       for (const shown of seats.queryAllByText(words)) expect(shown).not.toBeVisible();
     await user.click(screen.getByRole("button", { name: actOf("Acme's security review is done") }));
@@ -241,9 +248,7 @@ describe("a result card", () => {
     const needs = await screen.findByRole("region", { name: "Needs you" });
     const output = await screen.findByRole("region", { name: "Updates" });
     expect(
-      within(needs).getByRole("region", {
-        name: "HubSpot stopped letting Atlas in",
-      }),
+      within(needs).getByRole("button", { name: /^HubSpot stopped letting Atlas in/ }),
     ).toBeVisible();
     expect(
       within(output).getByRole("button", { name: actOf("Three deals went quiet") }),
@@ -322,7 +327,10 @@ describe("a stuck card", () => {
     expect(keys.slice(-2)).toEqual(["Not now", "Try again"]);
     expect(stuckCard.queryByRole("button", { name: "Dismiss" })).toBeNull();
     await user.click(stuckCard.getByRole("button", { name: "More" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await user.click(await screen.findByRole("menuitem", { name: "Stop this task" }));
+    await undoRunsOut();
+    vi.useRealTimers();
     await waitFor(() =>
       expect(engine.requests.find((r) => r.method === "execution.attention")?.params).toEqual({
         task_id: "pipeline-run",
@@ -453,7 +461,7 @@ describe("a question card", () => {
     const asked = await card("Which region should Atlas look in?");
     expect(asked.getByText("Weekly prospects routine")).toBeVisible();
     expect(asked.getByText("$40,000")).toBeVisible();
-    expect(asked.getByText("Grow")).toBeVisible();
+    expect(asked.getByText("to earn")).toBeVisible();
     expect(
       asked.getByRole("heading", {
         name: "Which region should Atlas look in?",
@@ -587,11 +595,9 @@ describe("Approvals", () => {
     expect(
       rail().getByRole("button", { name: "Needs you, 1 stopping Atlas, 2 in all" }),
     ).toBeInTheDocument();
-    const head = screen.getByText("Atlas is stopped on 1 thing.");
+    const head = screen.getByText("1 blocked · 1 to approve");
     expect(head).toHaveClass("font-medium", "text-ink");
-    expect(head.parentElement).toHaveTextContent(
-      /^Atlas is stopped on 1 thing\. 1 more is ready for your yes\./,
-    );
+    expect(head.parentElement).toHaveTextContent(/^1 blocked · 1 to approve/);
   });
   it("Home's way to Needs you counts what needs the user as the rail does, one work's two cards as one thing", async () => {
     const engine = new FakeEngine();

@@ -3,10 +3,9 @@ import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useState } from "react";
 import { type DocSummary, useDocuments } from "../../api/documents";
-import { useDocumentsApi } from "../../api/engine-documents";
 import { isUrgentAlert, resultsOf, useExecutionCards } from "../../api/executions";
 import { useHomeResults, useResultsShown, useTodayRecords } from "../../api/home-results";
-import { needCounts, useNeeds } from "../../api/needs";
+import { $openNeedKey, useNeeds } from "../../api/needs";
 import { useTeammates } from "../../api/teammates";
 import type { TrailEntry } from "../../api/trail";
 import { useNavigator } from "../../store/nav";
@@ -22,21 +21,24 @@ import type {
 } from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
-import type { IconName } from "../../components/icon";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
-import { clockIn, daysFrom } from "../../lib/time";
+import { putAwayFor } from "../../components/row-hand";
+import { clockIn, daysFrom, pastWhenOf } from "../../lib/time";
 import { useRepZone, useTimeZone } from "../../api/settings";
 import { useNow } from "../../lib/use-now";
 import { bringOpenedIntoView } from "../shell/open-in-view";
 import { $comingBackTo } from "../shell/keep-place";
-import { useShorterThan } from "../../lib/use-window-height";
 import { ResultCard } from "../cards/ResultCard";
+import { AppPlate } from "../approvals";
+import { resultIcon, resultLight, workLogo } from "../cards/result-mark";
 import { ReasonPlace } from "../cards/DismissReasons";
 import { $whyDismissed, leavingFinding } from "../../store/dismiss-reasons";
-import { HomeMore, HomeRow, HomeRows, HomeSection, newName, ROW_TIME } from "./home-parts";
+import { CutWords } from "../../components/cut-words";
+import { HomeMore, HomeRow, HomeRows, HomeSection, newName } from "./home-parts";
 import { HomeResult, ownWordsMarked } from "./HomeResult";
 import { homeByWords } from "./result-words";
+import { useOpenDoc } from "./use-open-doc";
 import { docIcon, headingOf, kindName, titleLook, topLine, unreadName } from "../documents";
 import { CategoryTag, WorkCategoryTag } from "../approvals";
 import { TeammateAvatar } from "../teammates/TeammateAvatar";
@@ -76,11 +78,17 @@ function isDocRead(doc: DocSummary, sync: SyncState): boolean {
 /** How Today's output stands; "empty" only once every read has answered with nothing today. */
 export const $homeOutput = atom<"reading" | "failed" | "empty" | "some">("reading");
 const SINCE_LAST = 5;
+/** What came in is a stack: this many deep, and the rest a press away. */
+const DEEP = 6;
 
-export function HomeOutput() {
+/** The morning briefs that stood first in this window. */
+const first = new Set<string>();
+
+/** `told`: the meetings with a leaf of their own, which holds their brief. */
+export function HomeOutput({ told }: { told: readonly string[] }) {
   const navigator = useNavigator();
   const documents = useDocuments();
-  const documentsApi = useDocumentsApi();
+  const openDoc = useOpenDoc();
   const { data: teammates = [] } = useTeammates({ includeHidden: true });
   const primaryTeammate = teammates.find((member) => member.is_primary) ?? null;
   const syncState = useSyncState();
@@ -92,9 +100,6 @@ export function HomeOutput() {
   const unseen = useHomeResults();
   const todays = useTodayRecords();
   const needs = useNeeds();
-  const holding = !needs.bothListsRead || needCounts(needs.items).now > 0;
-  const low = useShorterThan(760);
-  const lowest = useShorterThan(640);
   const leaving = leavingFinding(useStore($whyDismissed));
   const findings = (
     cards.data && !timeZone.isPending
@@ -103,7 +108,15 @@ export function HomeOutput() {
   ).filter((work) => !work.status_card && !isUrgentAlert(work) && today(work.scheduled_at * 1000));
   const asking = findings.some((work) => work.id === leaving?.id) ? 1 : 0;
   const [opened, setOpened] = useState<string | null>(null);
-  useEffect(() => (opened ? () => dropRow(opened) : undefined), [opened]);
+  // One card at a time over the row: what waits, opened, puts away what was being read.
+  useEffect(() => {
+    if (!opened) return;
+    const stop = $openNeedKey.listen((key) => key && setOpened(null));
+    return () => {
+      stop();
+      dropRow(opened);
+    };
+  }, [opened]);
   const [reading, setReading] = useState<TrailEntry | null>(null);
   const noCard = (unseen.data ?? []).filter(
     (record) => isNoCardResult(record) && record.display?.link?.to !== "session" && !!record.at,
@@ -127,13 +140,25 @@ export function HomeOutput() {
   const results = keepReading(listed).filter(isToday);
   const carded = new Set(findings.map((work) => work.id));
   const [all, setAll] = useState(false);
-  const wrote = (documents.data?.documents ?? []).filter(
+  const written = documents.data?.documents ?? [];
+  // One leaf a call: its brief is in the meeting's own, and once it is written up, in that.
+  const saidElsewhere = (doc: DocSummary) =>
+    doc.kind === "pre" &&
+    !!doc.meeting?.id &&
+    (told.includes(doc.meeting.id) ||
+      written.some((one) => one.kind === "post" && one.meeting?.id === doc.meeting?.id));
+  const wrote = written.filter(
     (doc) =>
       doc.kind !== "document" &&
+      !saidElsewhere(doc) &&
       today(Date.parse(doc.at)) &&
       !(doc.origin?.taskId && carded.has(doc.origin.taskId)),
   );
-  const brief = wrote.find((doc) => doc.kind === "morning" && !isDocRead(doc, syncState));
+  // Read, it keeps its place until the window closes: nothing moves as the user comes back.
+  const brief = wrote.find(
+    (doc) => doc.kind === "morning" && (first.has(doc.id) || !isDocRead(doc, syncState)),
+  );
+  if (brief) first.add(brief.id);
   const lines: OutputLine[] = [
     ...findings.map((work) => ({ kind: "found" as const, at: work.scheduled_at * 1000, work })),
     ...wrote
@@ -156,11 +181,11 @@ export function HomeOutput() {
           .sort((a, b) => b.at - a.at)
       : [];
   const returning = earlier.length > 0;
-  const shown = holding ? (lowest ? (brief ? 0 : 1) : brief ? 1 : low ? 2 : 3) : 6;
   const backTo = useStore($comingBackTo);
-  if (!all && !returning && backTo && lines.slice(shown).some((line) => keyOf(line) === backTo))
+  if (!all && !returning && backTo && lines.slice(DEEP).some((line) => keyOf(line) === backTo))
     setAll(true);
-  const rows = returning ? earlier.slice(0, SINCE_LAST) : all ? lines : lines.slice(0, shown);
+  const whole = returning ? earlier : lines;
+  const rows = all ? whole : whole.slice(0, returning ? SINCE_LAST : DEEP);
   const settled =
     needs.bothListsRead &&
     [documents, cards, unseen, todays].every((read) => !read.isPending && !read.isFetching);
@@ -179,18 +204,22 @@ export function HomeOutput() {
   if (loading)
     return (
       <HomeSection label="Updates">
-        <Skeleton rows={3} />
+        <div className="home-note leaf">
+          <Skeleton rows={1} />
+        </div>
       </HomeSection>
     );
   if (failed)
     return (
-      <ReadFailed
-        what="today's work"
-        busy={reads.some((read) => read.isFetching)}
-        onRetry={() => {
-          for (const read of reads) void read.refetch();
-        }}
-      />
+      <div className="home-note leaf">
+        <ReadFailed
+          what="today's work"
+          busy={reads.some((read) => read.isFetching)}
+          onRetry={() => {
+            for (const read of reads) void read.refetch();
+          }}
+        />
+      </div>
     );
   if (count === 0) return null;
   const openPrimary = (delivery: PrimaryDeliveryLink) => {
@@ -199,17 +228,9 @@ export function HomeOutput() {
       message: `s${delivery.message_id}`,
     });
   };
-  const openDoc = (doc: DocSummary) => {
-    const delivery = doc.attachment?.primaryDelivery;
-    if (delivery) {
-      if (doc.readAt === null) void documentsApi.markDocumentRead(doc.id).catch(() => undefined);
-      openPrimary(delivery);
-      return;
-    }
-    navigator.go("documents", { id: doc.id });
-  };
   const toggle = (key: string) => () => {
     if (opened !== key) {
+      if ($openNeedKey.get()) putAwayFor(document.activeElement);
       pickRow(key);
       if (key.startsWith("found:")) readFinding(key.slice("found:".length), zone);
       bringOpenedIntoView(() =>
@@ -222,17 +243,16 @@ export function HomeOutput() {
     <HomeSection
       label={returning ? "Since you were last here" : "Updates"}
       count={count - asking || undefined}
-      links={
-        (documents.data?.documents.length ?? 0) > 0
-          ? [{ label: "Documents", go: () => navigator.go("documents") }]
-          : []
-      }
-      more={{ label: "All", go: () => navigator.go("trail") }}
     >
       {(brief || rows.length > 0) && (
         <HomeRows>
           {brief && (
-            <BriefRow brief={brief} primary={primaryTeammate} onRead={() => openDoc(brief)} />
+            <Wrote
+              doc={brief}
+              pinned={!isDocRead(brief, syncState)}
+              primary={primaryTeammate}
+              onOpen={() => openDoc(brief)}
+            />
           )}
           {rows.map((line) => {
             const key = keyOf(line);
@@ -277,21 +297,29 @@ export function HomeOutput() {
               }
             }
           })}
-          {rows.length < lines.length && (
+          {rows.length < whole.length && (
             <HomeMore
-              words={`${lines.length - rows.length} more today`}
+              words={`${whole.length - rows.length} more${returning ? "" : " today"}`}
               onOpen={() => setAll(true)}
             />
           )}
         </HomeRows>
       )}
-      {outOfDate && <OutOfDateNote />}
+      {outOfDate && (
+        <div className="home-note leaf">
+          <OutOfDateNote />
+        </div>
+      )}
     </HomeSection>
   );
 }
 
-function RowTime({ at, shown = false }: { at: string; shown?: boolean }) {
-  return <span className={shown ? "opacity-100" : ROW_TIME}>{at}</span>;
+/** The hour a thing came in; the day too, once that isn't today. */
+function useWhen(at: number): { said: string; today: boolean } {
+  const zone = useRepZone();
+  const now = new Date(useNow(60_000));
+  const today = daysFrom(at, now.getTime(), zone) === 0;
+  return today ? { said: clockIn(at, zone), today } : { said: pastWhenOf(at, now, zone), today };
 }
 
 function briefKindLabel(doc: Pick<DocSummary, "kind" | "meeting">): string | null {
@@ -301,61 +329,55 @@ function briefKindLabel(doc: Pick<DocSummary, "kind" | "meeting">): string | nul
   return null;
 }
 
-function docEnd(doc: DocSummary, at: string, pinned = false) {
-  const badge = briefKindLabel(doc);
-  if (!badge) return <RowTime at={at} />;
-  return (
-    <span className="grid items-center justify-items-end">
-      <span
-        className={`col-start-1 row-start-1 rounded-full px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0 ${
-          pinned ? "bg-paper" : "bg-paper-2"
-        }`}
-      >
-        {badge}
-      </span>
-      <span className="col-start-1 row-start-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-        {at}
-      </span>
-    </span>
-  );
-}
+/** What the clock calls it: a call's brief is not the call. */
+const spokenOf = (doc: DocSummary): string => {
+  const word = doc.kind === "pre" ? "Brief" : doc.kind === "post" ? "Write-up" : null;
+  return word ? `${word}: ${headingOf(doc)}` : headingOf(doc);
+};
+
+/** Its hour, and before it what kind of page it is or who sent it, where the plate can't say. */
+const kindAndHour = (kind: string | null, at: string) => (kind ? `${kind} · ${at}` : at);
 
 function Wrote({
   doc,
   primary,
+  pinned = false,
   onOpen,
 }: {
   doc: DocSummary;
   primary: TeammateView | null;
+  /** The morning's brief, first until it is read. */
+  pinned?: boolean;
   onOpen: () => void;
 }) {
   const syncState = useSyncState();
-  const read = isDocRead(doc, syncState);
-  const at = clockIn(new Date(doc.at), useRepZone());
-  const inPrimary = Boolean(doc.attachment?.primaryDelivery);
+  const read = !pinned && isDocRead(doc, syncState);
+  const made = Date.parse(doc.at);
+  const { said: at, today } = useWhen(made);
+  const from = doc.attachment?.primaryDelivery ? (primary?.name ?? "Atlas") : null;
   return (
     <HomeRow
-      {...(inPrimary
-        ? {
-            lead: <TeammateAvatar color={primary?.avatar_color} size="xs" />,
-          }
-        : { icon: docIcon(doc) })}
-      title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
+      {...(from ? { lead: <TeammateLead primary={primary} /> } : { icon: docIcon(doc) })}
+      title={<CutWords className={read ? titleLook(read) : undefined}>{headingOf(doc)}</CutWords>}
       line={doc.line || undefined}
-      end={docEnd(doc, at)}
+      when={kindAndHour(briefKindLabel(doc) ?? from, at)}
+      {...(today ? { time: { at: made, title: spokenOf(doc) } } : {})}
       label={unreadName(headingOf(doc), !read)}
-      description={[
-        inPrimary ? (primary?.name ?? "Atlas") : "Wrote",
-        doc.line ? kindName(doc) : null,
-        doc.line || topLine(doc),
-        at,
-      ]
+      description={(pinned
+        ? [from, kindName(doc), doc.line, at]
+        : [from ?? "Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
+      )
         .filter(Boolean)
         .join(", ")}
       onOpen={onOpen}
       listKey={`wrote:${doc.id}`}
     />
   );
+}
+
+/** Atlas's own mark, in the plate's place, on what it sent the user in their chat. */
+function TeammateLead({ primary }: { primary: TeammateView | null }) {
+  return <TeammateAvatar color={primary?.avatar_color} size="lg" />;
 }
 
 function resultSeen(record: TrailEntry): readonly SeenCard[] {
@@ -377,8 +399,9 @@ function Did({
   onToggle: () => void;
 }) {
   const lit = useStore($target) === rowKey;
-  const zone = useRepZone();
-  const at = record.at ? clockIn(new Date(record.at), zone) : null;
+  const done = record.at ? Date.parse(record.at) : 0;
+  const { said, today } = useWhen(done);
+  const at = record.at ? said : null;
   return (
     <HomeRow
       icon={iconOf(record)}
@@ -386,21 +409,18 @@ function Did({
         record.flags?.unseen ? (
           record.text
         ) : (
-          <span className="font-normal text-ink-2">{record.text}</span>
+          <CutWords className="font-normal text-ink-2">{record.text}</CutWords>
         )
       }
       line={ownWordsMarked(homeByWords(record.attribution?.by)) || undefined}
+      when={at}
+      {...(done && today ? { time: { at: done, title: record.text } } : {})}
       end={
-        <>
-          {at && <RowTime at={at} shown={open} />}
-          <CategoryTag
-            figureOnly={!open}
-            {...(record.value?.financial !== undefined
-              ? { financial: record.value.financial }
-              : {})}
-            {...(typeof record.value?.worth === "object" ? { worth: record.value.worth } : {})}
-          />
-        </>
+        <CategoryTag
+          figureOnly
+          {...(record.value?.financial !== undefined ? { financial: record.value.financial } : {})}
+          {...(typeof record.value?.worth === "object" ? { worth: record.value.worth } : {})}
+        />
       }
       label={newName(record.text, !!record.flags?.unseen)}
       expanded={open}
@@ -411,77 +431,18 @@ function Did({
       lit={lit}
       onClose={onToggle}
       seen={resultSeen(record)}
-      body={
-        open && (
-          <div className="animate-open px-4 pt-1 pb-3.5 motion-reduce:animate-none">
-            <HomeResult record={record} bare />
-          </div>
-        )
-      }
+      body={open && <HomeResult record={record} />}
     />
   );
 }
 
-function BriefRow({
-  brief,
-  primary,
-  onRead,
-}: {
-  brief: DocSummary;
-  primary: TeammateView | null;
-  onRead: () => void;
-}) {
-  const at = clockIn(new Date(brief.at), useRepZone());
-  const inPrimary = Boolean(brief.attachment?.primaryDelivery);
-  return (
-    <HomeRow
-      {...(inPrimary
-        ? {
-            lead: <TeammateAvatar color={primary?.avatar_color} size="xs" />,
-          }
-        : { icon: docIcon(brief) })}
-      unread
-      title={headingOf(brief)}
-      line={brief.line || undefined}
-      end={docEnd(brief, at, true)}
-      label={unreadName(headingOf(brief), true)}
-      description={[inPrimary ? (primary?.name ?? "Atlas") : null, kindName(brief), brief.line, at]
-        .filter(Boolean)
-        .join(", ")}
-      onOpen={onRead}
-      listKey={`wrote:${brief.id}`}
-    />
-  );
-}
-
-function primarySummaryLine(communication: string | null | undefined): string | undefined {
+function summaryOf(communication: string | null | undefined): string | undefined {
   if (!communication) return undefined;
   const collapsed = communication.replace(/\s+/g, " ").trim();
   if (!collapsed) return undefined;
-  return collapsed.length > 140 ? `${collapsed.slice(0, 139).trimEnd()}…` : collapsed;
-}
-
-function primaryBadgeEnd(name: string, at: string) {
-  return (
-    <span className="grid items-center justify-items-end">
-      <span className="col-start-1 row-start-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
-        {name}
-      </span>
-      <span className="col-start-1 row-start-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-        {at}
-      </span>
-    </span>
-  );
-}
-
-function findingIcon(work: ExecutionCard): IconName {
-  const source = (aboutWords(work) ?? "").toLowerCase();
-  if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))
-    return "mail";
-  if (source.includes("slack") || source.includes("message")) return "chat";
-  if (source.includes("calendar")) return "cal";
-  if (work.origin.kind === "routine") return "repeat";
-  return "doc";
+  if (collapsed.length <= 140) return collapsed;
+  const cut = collapsed.slice(0, 140);
+  return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[\s,;:.]+$/, "")}…`;
 }
 
 function Finding({
@@ -508,69 +469,50 @@ function Finding({
     (findingRead(work.id, zone) || isPrimaryDeliveryRead(delivery, syncState, work.scheduled_at)) &&
     (delivery !== null || !open);
   const at = clockIn(work.scheduled_at * 1000, zone);
-  const primaryName = primary?.name ?? "Atlas";
-  if (delivery !== null) {
-    const summary = primarySummaryLine(work.communication) ?? aboutWords(work) ?? undefined;
-    return (
-      <HomeRow
-        lead={<TeammateAvatar color={primary?.avatar_color} size="xs" />}
-        title={
-          <span ref={seen} className={read ? "font-normal text-ink-2" : undefined}>
-            {work.title}
-          </span>
-        }
-        line={summary}
-        end={
-          <>
-            {primaryBadgeEnd(primaryName, at)}
-            <WorkCategoryTag work={work} figureOnly />
-          </>
-        }
-        label={newName(work.title, !read)}
-        description={[primaryName, aboutWords(work), at].filter(Boolean).join(", ")}
-        onOpen={() => {
-          readFinding(work.id, zone);
-          onJumpPrimary(delivery);
-        }}
-        listKey={rowKey}
-        card={rowKey}
-        lit={lit}
-        seen={[{ card_id: work.id, card: "atlas" }]}
-      />
-    );
-  }
+  const from = delivery ? (primary?.name ?? "Atlas") : null;
+  const fact = summaryOf(work.communication) ?? aboutWords(work) ?? undefined;
+  const light = resultLight(work);
+  const logo = workLogo(work);
   return (
     <HomeRow
-      icon={findingIcon(work)}
+      {...(from
+        ? { lead: <TeammateLead primary={primary} /> }
+        : logo
+          ? { lead: <AppPlate id={logo} light={light} small /> }
+          : { icon: resultIcon(work) })}
+      {...(!from || light === "amber" ? { light } : {})}
       title={
-        <span ref={seen} className={read ? "font-normal text-ink-2" : undefined}>
-          {work.title}
+        <span ref={seen}>
+          <CutWords className={read ? "font-normal text-ink-2" : undefined}>{work.title}</CutWords>
         </span>
       }
-      end={
-        <>
-          <RowTime at={at} shown={open} />
-          <WorkCategoryTag work={work} figureOnly={!open} />
-        </>
-      }
+      fact={fact}
+      when={kindAndHour(from, at)}
+      time={{ at: work.scheduled_at * 1000, title: work.title }}
+      end={<WorkCategoryTag work={work} figureOnly />}
       label={newName(work.title, !read)}
-      expanded={open}
-      description={["Found", aboutWords(work), at].filter(Boolean).join(", ")}
-      onOpen={onToggle}
+      description={[from ?? "Found", aboutWords(work), at].filter(Boolean).join(", ")}
       listKey={rowKey}
       card={rowKey}
       lit={lit}
-      onClose={onToggle}
       seen={[{ card_id: work.id, card: "atlas" }]}
-      body={
-        open && (
-          <div className="animate-open px-4 pt-1 pb-3.5 motion-reduce:animate-none">
-            <ReasonPlace place={{ list: "found", work }}>
-              <ResultCard work={work} bare />
-            </ReasonPlace>
-          </div>
-        )
-      }
+      {...(delivery
+        ? {
+            onOpen: () => {
+              readFinding(work.id, zone);
+              onJumpPrimary(delivery);
+            },
+          }
+        : {
+            expanded: open,
+            onOpen: onToggle,
+            onClose: onToggle,
+            body: open && (
+              <ReasonPlace place={{ list: "found", work }}>
+                <ResultCard work={work} />
+              </ReasonPlace>
+            ),
+          })}
     />
   );
 }

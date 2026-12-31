@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { BillingCancelReason, BillingCard, BillingInvoice } from "../../../contract/generated";
-import { dayOf, useBilling, usePlan } from "../../api/plan";
+import { dayOf, PLAN_KEY, useBilling, usePlan } from "../../api/plan";
 import { toast, toastWithSilentUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import {
@@ -54,7 +54,7 @@ export function BillingTab() {
     const refused = renews
       ? await window.atlas.account.keepPlan()
       : await window.atlas.account.cancelPlan(reason);
-    await queries.invalidateQueries({ queryKey: ["plan"] });
+    await queries.invalidateQueries({ queryKey: PLAN_KEY });
     if (refused) toast(refused);
     return !refused;
   };
@@ -80,12 +80,12 @@ export function BillingTab() {
   const cardSaved = async () => {
     setCarding(false);
     await queries.invalidateQueries({ queryKey: ["billing"] });
-    await queries.invalidateQueries({ queryKey: ["plan"] });
+    await queries.invalidateQueries({ queryKey: PLAN_KEY });
     toast("Card saved.");
   };
 
   return (
-    <SettingsFrame tab="billing">
+    <SettingsFrame tab="billing" row={plan ? undefined : "joins"}>
       {plan?.kind === "paid" && plan.payment_failed && (
         <div
           role="alert"
@@ -156,7 +156,7 @@ function StripeRows({
       )}
       <Group title="Payment method" anchor="payment-method">
         <ul className={ROWS}>
-          <Row title={answered ? cardWords(card) : "Card"}>
+          <Row icon="card" title={answered ? cardWords(card) : "Card"}>
             <Button size="sm" onClick={onUpdateCard}>
               Update card
             </Button>
@@ -168,6 +168,7 @@ function StripeRows({
         <Group title="Cancel" anchor="cancel-plan">
           <ul className={ROWS}>
             <Row
+              icon="stop"
               title="Cancel plan"
               sub={
                 until

@@ -103,7 +103,7 @@ the chat to include in the report, not a credential (`atlas/api/debug_reports.py
 
 Evidence: `add_sign_out_route()` and the token check in `atlas/api/auth.py`; `answerSignOut()` in
 `desktop/src/main/sign-in.ts`; `SignOut()` and `selfHostedSignOutWords()` in
-`desktop/src/renderer/app/settings/AccountTab.tsx`;
+`desktop/src/renderer/app/settings/SignOut.tsx`;
 `docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md`, with its
 2026-12-08 section on the Mac app's Sign out.
 

@@ -1,0 +1,131 @@
+/* Things in a reply side by side, in a row that goes sideways when they are many (SideRow.tsx). */
+.side-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  /* Room for a shadow and a lifted cover, which a scrolling box would cut. */
+  margin: -8px -12px -10px;
+  padding: 8px 12px 10px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.side-row > * {
+  flex: none;
+}
+/* One alone keeps the conversation's width, and its light round it. */
+.side-row:has(> [data-alone]) {
+  overflow: visible;
+}
+.side-row > [data-alone] {
+  width: 100%;
+}
+.side-row[data-level] {
+  align-items: stretch;
+}
+.side-row[data-level] > *,
+.side-row[data-level] > * > * {
+  display: flex;
+  flex-direction: column;
+}
+.side-row[data-level] > * > *,
+.side-row[data-level] > * > * > section {
+  flex: 1 1 auto;
+}
+
+.side-row[data-level] ~ .side-row-key {
+  top: calc(50% - 15px);
+}
+/* An end with more goes out under the page's own colour, laid over as a lane's is. */
+.side-row-frame {
+  position: relative;
+  min-width: 0;
+}
+.side-row-frame::before,
+.side-row-frame::after {
+  content: "";
+  position: absolute;
+  inset: -8px auto -10px -12px;
+  z-index: 1;
+  width: 56px;
+  background: linear-gradient(to right, var(--color-paper-2), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease-out;
+}
+.side-row-frame::after {
+  inset: -8px -12px -10px auto;
+  background: linear-gradient(to left, var(--color-paper-2), transparent);
+}
+.side-row-frame:has(> .side-row[data-more-left])::before,
+.side-row-frame:has(> .side-row[data-more-right])::after {
+  opacity: 1;
+}
+.side-row[data-pulled] {
+  cursor: grabbing;
+  user-select: none;
+}
+.side-row[data-pulled] * {
+  pointer-events: none;
+}
+.side-row-key {
+  position: absolute;
+  z-index: 2;
+  top: var(--key-at, 62px);
+  transition: opacity 0.16s ease-out;
+}
+.side-row:not([data-more-left]) ~ .side-row-key[data-way="back"],
+.side-row:not([data-more-right]) ~ .side-row-key[data-way="on"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Cards to read, side by side. The row leaves the column for the sheet's right edge; `--peek` is
+   what shows of the first that doesn't fit, short of where its words begin: its icon beside a card
+   wide enough to stand its words clear of it, else its edge alone. */
+.side-row-frame[data-wide] {
+  --peek: 0px;
+  --end: 20px;
+  container: side-row / inline-size;
+  margin-right: calc((100% - 100cqw) / 2);
+}
+/* Its height is what is in view (lib/use-pulled-row.ts). */
+.side-row-frame[data-wide] > .side-row {
+  box-sizing: border-box;
+  align-items: flex-start;
+  margin-right: 0;
+  padding-right: var(--end);
+}
+.side-row-frame[data-wide] > .side-row > [data-out] {
+  opacity: 0;
+}
+.side-row-frame[data-wide]::after {
+  display: none;
+}
+.side-row-frame[data-wide] > .side-row > * {
+  width: calc(100cqw - 12px - var(--peek));
+}
+.side-row-frame[data-wide] > .side-row-key[data-way="on"] {
+  right: 14px;
+}
+@container side-row (min-width: 540px) and (max-width: 751px) {
+  .side-row-frame[data-wide] > .side-row > * {
+    width: calc(100cqw - 72px);
+  }
+}
+@container side-row (min-width: 752px) {
+  .side-row-frame[data-wide] > .side-row > * {
+    width: min(460px, (100cqw - 12px - var(--end)) / 2);
+  }
+  .side-row-frame[data-wide] > .side-row:has(> :nth-child(3)) > * {
+    width: min(560px, (100cqw - 24px - var(--peek)) / 2);
+  }
+}
+@container side-row (min-width: 1184px) {
+  .side-row-frame[data-wide] > .side-row:has(> :nth-child(3)) > * {
+    width: min(460px, (100cqw - 24px - var(--end)) / 3);
+  }
+  .side-row-frame[data-wide] > .side-row:has(> :nth-child(4)) > * {
+    width: min(560px, (100cqw - 36px - var(--peek)) / 3);
+  }
+}

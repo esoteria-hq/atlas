@@ -1,11 +1,12 @@
 // Sample documents for development (see sample.ts): a week of what Atlas writes, dated from now.
-import { dayKeyOf } from "../../src/renderer/lib/time";
+import { dayKeyIn } from "../../src/renderer/lib/time";
 import type {
   DocSummary,
   DocumentsList,
   OpenDocument,
   ReaderSection,
 } from "../../src/renderer/api/documents";
+import { onTheirClock, SAMPLE_ZONE } from "./sample-dates";
 
 interface SampleDoc extends Omit<DocSummary, "at" | "forDate" | "readAt"> {
   /** Hours before now that Atlas wrote it. */
@@ -25,7 +26,7 @@ const SAMPLES: SampleDoc[] = [
     id: "brief-today",
     taskId: "brief-morning",
     kind: "morning",
-    title: "Two renewals need you before noon",
+    title: "Two renewals need you today",
     line: "Acme's board meets at 2 pm; Globex is waiting on terms.",
     points: [
       "Call Priya at Acme before their 2 pm board meeting.",
@@ -127,7 +128,7 @@ const SAMPLES: SampleDoc[] = [
     meetingId: "m-globex",
     title: "Globex renewal call",
     line: "Marcus Lee and two from procurement; they want a lower price.",
-    startsAt: new Date(new Date().setHours(14, 30, 0, 0)).toISOString(),
+    startsAt: onTheirClock(0, 14, 30),
     hoursAgo: 1,
     sections: [
       {
@@ -257,7 +258,7 @@ const summaryOf = (sample: SampleDoc): DocSummary => {
     ...(Object.keys(meeting).length ? { meeting } : {}),
     ...(Object.keys(origin).length ? { origin } : {}),
     at: at.toISOString(),
-    forDate: dayKeyOf(at),
+    forDate: dayKeyIn(at, SAMPLE_ZONE),
     readAt: read ? at.toISOString() : null,
   };
 };
@@ -273,7 +274,7 @@ function summaries(): DocSummary[] {
 
 export async function sampleDocuments(): Promise<DocumentsList> {
   const documents = summaries();
-  const today = dayKeyOf(new Date());
+  const today = dayKeyIn(Date.now(), SAMPLE_ZONE);
   const unread = documents.filter((doc) => !doc.readAt);
   return {
     documents,

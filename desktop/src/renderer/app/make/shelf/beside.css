@@ -1,0 +1,105 @@
+/* An open piece on its sheet, what goes with it in a column beside it. */
+.with-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 40px;
+  align-items: start;
+  min-height: 0;
+}
+.beside {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.beside-row {
+  border-radius: 8px;
+  transition: background-color 0.15s ease-out;
+}
+@media (hover: hover) {
+  .beside-row:hover {
+    background: var(--color-paper);
+    box-shadow: 0 0 0 6px var(--color-paper);
+  }
+}
+@media (max-width: 1080px) {
+  .with-beside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .beside {
+    position: static;
+    flex-flow: row wrap;
+  }
+  .beside > section {
+    flex: 1 1 240px;
+  }
+}
+
+/* A piece read as words stands on the reading sheet, its cells and code in their own frames. */
+.piece-read .document-page {
+  padding: 36px 44px 40px;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+}
+.piece-read table {
+  background: var(--color-paper-2);
+}
+.piece-stage {
+  background: var(--color-paper);
+}
+/* The sheet itself: plain paper. */
+.reading-sheet {
+  position: relative;
+  max-width: 760px;
+  padding: 40px 48px 44px;
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 760px) {
+  .reading-sheet {
+    padding: 24px 20px;
+  }
+}
+/* A page of words stands on a whole sheet however few they are: it runs on to the page's foot, or
+   to the box that stands there. */
+.page-in:has(.reading-sheet, .piece-read .document-page) {
+  min-height: 100%;
+  padding-bottom: 24px;
+}
+.page-in:has(.piece-read .document-page):has([data-change-dock]) {
+  padding-bottom: 0;
+}
+.page-in > [data-reading] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+.with-beside:has(.reading-sheet, .piece-read .document-page) {
+  flex: 1 0 auto;
+  grid-template-rows: 1fr;
+  align-items: stretch;
+}
+.with-beside:has(.reading-sheet, .piece-read .document-page) > .beside {
+  align-self: start;
+}
+.with-beside > :first-child > .reading-sheet,
+.with-beside > :first-child > :has(> .piece-read .document-page),
+.with-beside > :first-child .piece-read:has(.document-page),
+.piece-read > :has(> .document-page),
+.piece-read .document-page {
+  flex: 1 0 auto;
+}
+.piece-read:has(.document-page) {
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 1080px) {
+  .with-beside:has(.reading-sheet, .piece-read .document-page) {
+    grid-template-rows: 1fr auto;
+  }
+}

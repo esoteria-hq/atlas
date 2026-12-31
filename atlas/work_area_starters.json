@@ -21,7 +21,7 @@
       "say": "Sort my ",
       "whole": false,
       "acts": false,
-      "mark": "scale",
+      "mark": "tiers",
       "added_at": "2026-11-13"
     },
     {
@@ -98,7 +98,7 @@
       "say": "Reconnect with ",
       "whole": false,
       "acts": false,
-      "mark": "link",
+      "mark": "person",
       "added_at": "2026-11-13"
     },
     {
@@ -111,7 +111,7 @@
       "whole": false,
       "acts": false,
       "app": "instantly",
-      "mark": "sales",
+      "mark": "mails",
       "added_at": "2026-11-13"
     },
     {
@@ -123,7 +123,7 @@
       "say": "Are we going to hit the quarter? Look at my pipeline and tell me how much is at risk of slipping.",
       "whole": true,
       "acts": false,
-      "mark": "trend",
+      "mark": "plan",
       "added_at": "2026-11-13"
     },
     {
@@ -135,7 +135,7 @@
       "say": "Make me a battlecard for when we go up against ",
       "whole": false,
       "acts": false,
-      "mark": "legal",
+      "mark": "swords",
       "added_at": "2026-11-13"
     },
     {
@@ -152,7 +152,7 @@
       ],
       "acts": true,
       "app": "hubspot",
-      "mark": "flag",
+      "mark": "bell",
       "added_at": "2026-11-13"
     },
     {
@@ -170,7 +170,7 @@
       ],
       "acts": false,
       "app": "salesforce",
-      "mark": "grid",
+      "mark": "sheet",
       "added_at": "2026-11-13"
     },
     {
@@ -206,7 +206,7 @@
       "say": "Put together a marketing plan for ",
       "whole": false,
       "acts": false,
-      "mark": "flag",
+      "mark": "plan",
       "added_at": "2026-11-13"
     },
     {
@@ -218,7 +218,7 @@
       "say": "Should we move from per-seat pricing to usage-based? Work from what we know about our customers.",
       "whole": true,
       "acts": false,
-      "mark": "legal",
+      "mark": "tag",
       "added_at": "2026-11-13"
     },
     {
@@ -233,7 +233,7 @@
         "I want to start a referral program"
       ],
       "acts": false,
-      "mark": "people",
+      "mark": "gift",
       "added_at": "2026-11-13"
     },
     {
@@ -245,7 +245,7 @@
       "say": "Write me a LinkedIn ad for ",
       "whole": false,
       "acts": false,
-      "mark": "target",
+      "mark": "frame",
       "added_at": "2026-11-13"
     },
     {
@@ -275,7 +275,7 @@
       ],
       "acts": true,
       "app": "canva",
-      "mark": "dashboard",
+      "mark": "sizes",
       "added_at": "2026-11-13"
     },
     {
@@ -287,7 +287,7 @@
       "say": "Put this into ",
       "whole": false,
       "acts": false,
-      "mark": "globe",
+      "mark": "quote",
       "added_at": "2026-11-13"
     },
     {
@@ -304,7 +304,7 @@
       ],
       "acts": true,
       "app": "twilio",
-      "mark": "bell",
+      "mark": "phone",
       "added_at": "2026-11-13"
     },
     {
@@ -319,7 +319,7 @@
         "What have our competitors changed"
       ],
       "acts": false,
-      "mark": "eye",
+      "mark": "watch",
       "added_at": "2026-11-13"
     },
     {
@@ -335,7 +335,7 @@
         "Which of my LinkedIn posts last month"
       ],
       "acts": false,
-      "mark": "scale",
+      "mark": "dashboard",
       "added_at": "2026-11-13"
     },
     {
@@ -393,7 +393,7 @@
       "say": "I'm thinking about buying ",
       "whole": false,
       "acts": false,
-      "mark": "legal",
+      "mark": "wallet",
       "added_at": "2026-11-13"
     },
     {
@@ -438,7 +438,7 @@
       ],
       "acts": true,
       "app": "quickbooks",
-      "mark": "bell",
+      "mark": "invoice",
       "added_at": "2026-11-13"
     },
     {
@@ -486,7 +486,7 @@
       "whole": true,
       "acts": true,
       "app": "ramp",
-      "mark": "doc",
+      "mark": "clip",
       "added_at": "2026-11-13"
     },
     {
@@ -523,7 +523,7 @@
       "say": "Book me a flight to ",
       "whole": false,
       "acts": false,
-      "mark": "globe",
+      "mark": "flight",
       "added_at": "2026-11-13"
     },
     {
@@ -535,7 +535,7 @@
       "say": "Get me a table for ",
       "whole": false,
       "acts": false,
-      "mark": "bell",
+      "mark": "table",
       "added_at": "2026-11-13"
     },
     {
@@ -544,7 +544,7 @@
       "skill": "writing-routines",
       "kind": "time",
       "title": "A routine in one sentence",
-      "say": "Every Monday at 8am, send me a summary of ",
+      "say": "Every Monday at 8 am, send me a summary of ",
       "whole": false,
       "acts": false,
       "mark": "repeat",
@@ -575,7 +575,7 @@
       "say": "We're choosing between ",
       "whole": false,
       "acts": false,
-      "mark": "legal",
+      "mark": "parcel",
       "added_at": "2026-11-13"
     },
     {
@@ -588,7 +588,7 @@
       "whole": false,
       "acts": false,
       "app": "glean",
-      "mark": "people",
+      "mark": "person",
       "added_at": "2026-11-13"
     },
     {
@@ -600,7 +600,7 @@
       "say": "Find my notes from ",
       "whole": false,
       "acts": false,
-      "mark": "doc",
+      "mark": "book",
       "added_at": "2026-11-13"
     },
     {
@@ -613,7 +613,7 @@
       "whole": false,
       "acts": false,
       "app": "atlassian",
-      "mark": "list",
+      "mark": "doc",
       "added_at": "2026-11-13"
     },
     {
@@ -643,7 +643,7 @@
       "whole": false,
       "acts": false,
       "app": "linear",
-      "mark": "flag",
+      "mark": "bug",
       "added_at": "2026-11-13"
     },
     {
@@ -656,7 +656,7 @@
       "whole": false,
       "acts": false,
       "app": "asana",
-      "mark": "cal",
+      "mark": "tasks",
       "added_at": "2026-11-13"
     },
     {

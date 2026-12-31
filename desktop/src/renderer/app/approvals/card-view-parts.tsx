@@ -1,9 +1,9 @@
-// The parts of an approval card's view around its body, in the one card layout:
-// its top line (the app or site it acts in, then its kind, its tag or state pill), its
-// title, why it failed on one line under it, and the summary under it, a tool's write or a raw request with the exact call under Details, the source its
-// settled line names, and the one caption under the card (its risk, else why it always asks).
+// The parts of an approval card's view around its body, in the one card layout: its top line (the
+// app or site it acts in, then its kind, its tag or state pill), its title, why it failed on one
+// line under it, and the summary under it, a tool's write or a raw request with the exact call
+// under Details, the source its settled line names, and the one caption under the card (its risk,
+// else why it always asks).
 import type { ReactNode } from "react";
-import type { IconName } from "../../components/icon";
 import {
   CardFolded,
   CardHead,
@@ -13,32 +13,14 @@ import {
   type CardFrom,
 } from "../../components/card-frame";
 import type { ApprovalCard } from "../../../contract/generated";
-import { ToolActionShown } from "./card-parts";
+import type { CardEdits } from "../../store/chat";
+import { AppLogo, logoIdOf } from "./app-logo";
+import { ICON } from "./card-icons";
+import { changesMeeting } from "./CalendarCard";
+import { actionTitle, actionWords } from "./LaunchCard";
+import { Lines, ToolActionShown } from "./card-parts";
+import { requestFacts } from "./request-facts";
 import { kindsWhere } from "../../../shared/card-kind-facts";
-
-export const ICON: Record<ApprovalCard["kind"], IconName> = {
-  "email.send": "mail",
-  "calendar.change": "cal",
-  "google.request": "plug",
-  "microsoft.request": "plug",
-  "slack.send": "slack",
-  "notes.append": "doc",
-  "imessage.send": "chat",
-  "crm.change": "crm",
-  "browser.send": "browser",
-  "credits.spend": "card",
-  "instantly.send": "sales",
-  "app.launch": "sales",
-  "finance.write": "finance",
-  "finance.buy": "finance",
-  "tool.action": "plug",
-  "rule.change": "shield",
-  "auto_review.action": "shield",
-  "mac_app.use": "computer",
-  "screen_control.lease": "computer",
-  "skill.save": "book",
-  "lessons.offer": "spark",
-};
 
 export function sourceOf(card: ApprovalCard): { source?: string; kind: string } {
   const { body } = card;
@@ -98,6 +80,8 @@ export function sourceOf(card: ApprovalCard): { source?: string; kind: string } 
   }
 }
 
+const NO_EDITS: CardEdits = {};
+
 export function ApprovalHead({
   card,
   from,
@@ -105,8 +89,11 @@ export function ApprovalHead({
   state,
   letter = false,
   reminder = null,
+  edits = NO_EDITS,
 }: {
   card: ApprovalCard;
+  /** What the user has changed on it so far. */
+  edits?: CardEdits | undefined;
   from?: CardFrom | null | undefined;
   tag: ReactNode;
   state: CardState | null;
@@ -114,6 +101,7 @@ export function ApprovalHead({
   letter?: boolean | undefined;
 }) {
   const { source, kind } = sourceOf(card);
+  const logo = logoIdOf(card);
   return (
     <header className="flex flex-col gap-0.5 empty:hidden">
       {!letter && (
@@ -130,9 +118,11 @@ export function ApprovalHead({
               : null
           }
           tag={tag}
+          mark={logo ? <AppLogo id={logo} className="size-5" /> : undefined}
+          plain={!source || !!logo || titleOf(card).includes(source)}
+          title={<DrawnTitle card={card} edits={edits} />}
         />
       )}
-      {!letter && <CardHeading>{titleOf(card)}</CardHeading>}
       {reminder && (
         <p data-failed-before="" className="m-0 text-meta font-normal text-ink-2">
           {reminder}
@@ -143,6 +133,73 @@ export function ApprovalHead({
         <p className="m-0 text-meta text-ink-3 [overflow-wrap:anywhere]">In {card.acts_from}</p>
       )}
     </header>
+  );
+}
+
+/** The card's title as it is drawn: the engine's, without what the card says under it, and never
+ * naming what the user has since changed. `said` is the whole of it, for a screen reader. */
+function drawnTitle(card: ApprovalCard, edits: CardEdits): { drawn: string; said: string } {
+  const said = titleOf(card);
+  const { body } = card;
+  if (body.kind === "email.send") {
+    // Atlas's own heading says why; the line made from its fields says its subject a second time.
+    const subject = body.email.subject.replace(/^(?:re|fwd?):\s*/i, "");
+    const drawn = said.endsWith(`: ${subject}`) ? said.slice(0, -subject.length - 2) : said;
+    const [first] = body.email.to;
+    if ("to" in edits && edits.to && first && drawn.includes(first)) {
+      const now = `Email to ${edits.to.join(", ")}`;
+      return { drawn: now, said: now };
+    }
+    return { drawn, said: "subject" in edits ? drawn : said };
+  }
+  if (body.kind === "crm.change") {
+    const drawn = `Change ${body.crm.name} in ${body.crm.crm}`;
+    if (!said.startsWith(`${drawn}:`)) return { drawn: said, said };
+    return { drawn, said: Object.keys(edits).length ? drawn : said };
+  }
+  if (body.kind === "calendar.change" && changesMeeting(body.calendar)) {
+    const { title } = body.calendar;
+    const drawn = title ? said.replace(`: ${title}`, "") : said;
+    if ("attendees" in edits && edits.attendees && body.calendar.attendees[0]) {
+      const now = edits.attendees.length
+        ? `Invite ${edits.attendees.join(", ")}`
+        : "Put it on your calendar";
+      if (drawn.includes(body.calendar.attendees[0])) return { drawn: now, said: now };
+    }
+    return { drawn, said: "title" in edits ? drawn : said };
+  }
+  if (body.kind === "credits.app_action" || body.kind === "app.launch") {
+    // "Run Email-Finder in Hunter" names the action as its program does.
+    const { action, app } = body.kind === "app.launch" ? body.app_launch : body.app_action;
+    if (said === actionTitle({ action, app }))
+      return { drawn: `${actionWords(action)} in ${app}`, said };
+  }
+  return { drawn: said, said };
+}
+
+function DrawnTitle({ card, edits }: { card: ApprovalCard; edits: CardEdits }) {
+  const { drawn, said } = drawnTitle(card, edits);
+  if (card.body.kind === "finance.buy")
+    return (
+      <CardHeading said={titleOf(card)}>
+        <PriceTitle card={card} />
+      </CardHeading>
+    );
+  return <CardHeading said={said === drawn ? undefined : said}>{drawn}</CardHeading>;
+}
+
+/** What a yes would pay, the largest thing on its card. */
+function PriceTitle({ card }: { card: ApprovalCard }) {
+  if (card.body.kind !== "finance.buy") return null;
+  const { item, amount } = card.body.purchase;
+  return (
+    <>
+      {item}
+      <span className="sr-only"> · </span>
+      <span className="block font-display text-page-narrow leading-[1.25] font-bold text-ink">
+        {amount.display}
+      </span>
+    </>
   );
 }
 
@@ -159,8 +216,8 @@ export function lineSource(card: ApprovalCard): string {
 export const DRAFTS = kindsWhere((facts) => facts.family === "draft");
 
 /** A tool's write, line by line as the engine drew it from its call (before → after where it
- * changes something), or a raw Google or Microsoft request: where it acts, and the exact call
- * under Details. The summary is the card's sub, under its title. */
+ * changes something), or a raw Google or Microsoft request: where it acts and what it holds, with
+ * the exact call under Details. The summary is the card's sub, under its title. */
 export function RequestShown({ card }: { card: ApprovalCard }) {
   const { body } = card;
   const action = body.kind === "tool.action" ? body.tool_action : null;
@@ -173,9 +230,10 @@ export function RequestShown({ card }: { card: ApprovalCard }) {
   return (
     <div className="flex flex-col gap-2">
       {!card.acts_from && <p className="m-0 text-meta text-ink-3">In {card.account}</p>}
-      {(action || request) && (
+      {action && <ToolActionShown action={action} title={titleOf(card)} />}
+      {request && <Lines lines={requestFacts(request, titleOf(card))} />}
+      {request && (
         <CardFolded>
-          {action && <ToolActionShown action={action} />}
           {request?.http_method && (
             <p className="m-0 font-mono text-faint break-all text-ink-2">
               {request.http_method} {request.url}

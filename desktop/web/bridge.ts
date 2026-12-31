@@ -269,10 +269,10 @@ export function webBridge(): AtlasBridge {
       signOut: async (deviceId) =>
         signOutAt(`/account/devices/${encodeURIComponent(deviceId)}/sign-out`),
       plan: async () => {
-        const answer = await fetch("/account/plan", { credentials: "same-origin" }).catch(
-          () => null,
-        );
-        return answer?.ok ? await contractAnswer(answer, isPlanView) : null;
+        const answer = await fetch("/account/plan", { credentials: "same-origin" });
+        if (answer.status === 404) return null;
+        if (!answer.ok) throw new Error(`The Plan read failed with ${answer.status}.`);
+        return contractAnswer(answer, isPlanView);
       },
       openPlan: async (asked) => window.location.assign(asked ? "/plan?delete=1" : "/plan"),
       // The Plan's page, as the app opens it: it offers each Plan on offer (on a guest's free

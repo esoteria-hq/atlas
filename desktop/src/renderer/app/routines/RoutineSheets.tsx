@@ -21,6 +21,8 @@ import { Button } from "../../components/ui/button";
 import { cap } from "../../lib/words";
 import { useOffline } from "../../store/reach";
 import { RoutineAutomationFacts } from "./RoutineAutomationFacts";
+import { rhythmOf, saidRhythm } from "./rhythm";
+import { RhythmMark } from "./RhythmMark";
 import { LIST } from "./RoutineRows";
 import {
   READS_NOTHING,
@@ -121,6 +123,7 @@ export function RoutineRuns({
         found: false,
       };
   const schedule = r.schedule;
+  const rhythm = rhythmOf(schedule?.trigger) ?? saidRhythm(r.cadence);
   const triggerKind = schedule?.trigger?.kind;
   const showEnds = !r.builtIn && triggerKind !== "once";
   const ends = endsSaid(schedule?.endsAt, schedule?.timezone);
@@ -186,7 +189,17 @@ export function RoutineRuns({
       )}
       <Facts
         facts={[
-          { term: "How often", value: howOften(r) },
+          {
+            term: "How often",
+            value: (
+              <span className="flex items-center gap-3">
+                {howOften(r)}
+                <span className="-my-2">
+                  <RhythmMark of={rhythm} />
+                </span>
+              </span>
+            ),
+          },
           ...(r.on && next ? [{ term: "Next", value: cap(next) }] : []),
           ...(showEnds ? [{ term: "Ends", value: endsValue }] : []),
           ...(r.on ? [] : [{ term: "Mode", value: modeValue }]),

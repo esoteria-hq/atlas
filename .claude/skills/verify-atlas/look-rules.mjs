@@ -1,9 +1,9 @@
 // What `look.mjs` holds every screen to, read from the drawn page itself. Each rule is something a
 // user would call broken, never a matter of taste: words cut off with no way to read them, two keys
 // on one spot, words too faint to read, a page that scrolls sideways, a window that isn't in front
-// of the middle of the page, an orb missing or doubled, or screens that don't match: two main keys
-// in one place, a page's line in a size of its own, fields side by side at two heights. `lookOver`
-// runs inside the page.
+// of the middle of the page, an orb missing, doubled or out of its place, or screens that don't
+// match: two main keys in one place, a page's line in a size of its own, fields side by side at two
+// heights. `lookOver` runs inside the page.
 
 export function lookOver({ shell }) {
   const found = [];
@@ -63,9 +63,12 @@ export function lookOver({ shell }) {
       e.clientHeight > 1
     )
       say("cut off below", e);
-    if (box.right > wide + 1) say("off the right edge", e, `${Math.round(box.right)} of ${wide}`);
+    // A lane runs off the right on purpose: it is walked (components/walk.tsx, Home's row).
+    if (box.right > wide + 1 && !e.closest("[data-walk],.walk-lane,.home-row,.week-strip")) say("off the right edge", e, `${Math.round(box.right)} of ${wide}`);
     if (/\bundefined\b|\bNaN\b|\[object /.test(e.textContent)) say("not words", e);
-    if (parseFloat(style.fontSize) < 10) say("too small to read", e, style.fontSize);
+    // A cover is a picture of a page, its words the page's own, small.
+    const pictured = e.closest('[aria-hidden="true"],.leaf-art');
+    if (parseFloat(style.fontSize) < 10 && !pictured) say("too small to read", e, style.fontSize);
     if (e.closest('[aria-hidden="true"],:disabled,[aria-disabled="true"],.kc')) continue;
     let ground = null;
     let solid = 1;
@@ -73,6 +76,9 @@ export function lookOver({ shell }) {
       const drawn = getComputedStyle(at);
       solid *= Number(drawn.opacity);
       const fill = colour(drawn.backgroundColor);
+      // What is chosen stands on a lamp laid beside its words (components/lamp.tsx).
+      const lamp = !ground && at.querySelector(":scope > [data-lamp]");
+      if (lamp) ground = colour(getComputedStyle(lamp).backgroundColor);
       if (!ground && drawn.backgroundImage !== "none") break;
       if (!ground && fill[3] > 0.95) ground = fill;
     }
@@ -113,15 +119,45 @@ export function lookOver({ shell }) {
       if (["sticky", "fixed", "absolute"].includes(getComputedStyle(at).position)) return at;
     return null;
   };
-  const spots = keys.map((key) => ({ key, box: seen(key), pinned: pinned(key) }));
+  // Cards on a lane are drawn in piles at its two ends, one behind the other, on purpose (the app's
+  // components/pile.css): those are held to where the lane has them, and may not share that.
+  const laid = (key) => {
+    const item = key.closest("[data-walk-lane]:not([data-flat]) [data-walk-item]:not([data-unpiled])");
+    const lane = item?.closest("[data-walk-lane]");
+    if (!item || lane.scrollWidth <= lane.clientWidth + 1) return null;
+    const box = { item, lane, left: 0, top: 0, wide: item.offsetWidth, tall: item.offsetHeight };
+    for (let at = item; at && at !== lane; at = at.offsetParent) {
+      box.left += at.offsetLeft;
+      box.top += at.offsetTop;
+    }
+    return box;
+  };
+  const onlyPiled = (one, two) =>
+    !!one &&
+    !!two &&
+    one.lane === two.lane &&
+    one.item !== two.item &&
+    (one.left + one.wide <= two.left + 4 ||
+      two.left + two.wide <= one.left + 4 ||
+      one.top + one.tall <= two.top + 4 ||
+      two.top + two.tall <= one.top + 4);
+  const spots = keys.map((key) => ({
+    key,
+    box: seen(key),
+    pinned: pinned(key),
+    laid: laid(key),
+  }));
   for (const [i, one] of spots.entries())
     for (const two of spots.slice(i + 1)) {
       if (one.key.contains(two.key) || two.key.contains(one.key)) continue;
+      // A leaf on Home is all one key, and what else can be pressed stands over it.
+      if ([one, two].some(({ key }) => key.matches(".home-leaf-key"))) continue;
       const left = Math.max(one.box.left, two.box.left);
       const right = Math.min(one.box.right, two.box.right);
       const above = Math.max(one.box.top, two.box.top);
       const below = Math.min(one.box.bottom, two.box.bottom);
       if (right - left <= 4 || below - above <= 4 || one.pinned !== two.pinned) continue;
+      if (onlyPiled(one.laid, two.laid)) continue;
       const hit = document.elementFromPoint((left + right) / 2, (above + below) / 2);
       if (hit && (one.key.contains(hit) || two.key.contains(hit)))
         found.push(`on one spot: ${name(one.key)} and ${name(two.key)}`);
@@ -136,7 +172,8 @@ export function lookOver({ shell }) {
     const over = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
     if (!last.contains(over)) say("open behind something", last);
   }
-  if (top && !top.hasAttribute("data-look-anchored")) {
+  // Search or ask comes down where Atlas is, not in the middle.
+  if (top && !top.matches('[data-look-anchored],[aria-label="Search"]')) {
     const box = top.getBoundingClientRect();
     const middle = Math.abs((box.left + box.right) / 2 - wide / 2);
     if (middle > 2) say("window not in the middle", top, `${Math.round(middle)} px off`);
@@ -174,6 +211,7 @@ export function lookOver({ shell }) {
   if (shell) {
     const orbs = [...document.querySelectorAll("[data-page-orb]")].filter((e) => e.offsetWidth > 0);
     if (orbs.length !== 1) found.push(`orb: ${orbs.length} on this page, where one belongs`);
+    else if (!orbs[0].closest("[data-orb-seat]")) found.push("orb: out of its box, at rest");
   }
   return [...new Set(found)];
 }

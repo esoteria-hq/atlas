@@ -61,39 +61,24 @@ it("puts focus on the opened card, then back on its row after Escape, on a short
   expect(document.activeElement).not.toBe(document.body);
 });
 
-it("keeps the rows above and below Home's stopping card the same rows as it opens and closes", async () => {
-  windowOf(560);
+it("keeps the leaves beside Home's stopping card the same as it opens and closes", async () => {
   const engine = new FakeEngine();
-  for (let i = 0; i < 3; i++) {
-    const card = {
-      ...structuredClone(EMAIL),
-      id: `card-${i}`,
-      proposed_at: Date.now() / 1000 - 600 - i * 60,
-      status: "failed" as const,
-      lifecycle: {
-        status: "failed" as const,
-        problem: "Gmail said the address bounced.",
-        stuck: true,
-      },
-      summary: `Email to sam${i}@globex.com: Pricing ${i}`,
-    };
-    engine.cards.set(card.id, card);
-  }
+  engine.cards.set("card-0", {
+    ...structuredClone(EMAIL),
+    id: "card-0",
+    proposed_at: Date.now() / 1000 - 600,
+    status: "failed",
+    lifecycle: { status: "failed", problem: "Gmail said the address bounced.", stuck: true },
+    summary: "Email to sam0@globex.com: Pricing 0",
+  });
   const { user } = await openMainWindow({ engine });
   const held = await screen.findByRole("region", { name: "Needs you" });
-  const rowFor = (i: number) =>
-    within(held).getByRole("button", { name: new RegExp(`^Email to sam${i}@`) });
-  await waitFor(() => expect(rowFor(2)).toBeInTheDocument());
-  const above = rowFor(0);
-  const below = rowFor(2);
-
-  await user.click(rowFor(1));
-  const card = await within(held).findByRole("region", { name: /^Email to sam1@globex.com/ });
-  expect(rowFor(0)).toBe(above);
-  expect(rowFor(2)).toBe(below);
-
+  const beside = screen.getByRole("button", { name: "Activity" });
+  await user.click(await within(held).findByRole("button", { name: /^Email to sam0@/ }));
+  const card = await within(held).findByRole("region", { name: /^Email to sam0@globex.com/ });
+  expect(screen.getByRole("button", { name: "Activity" })).toBe(beside);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(card).not.toBeInTheDocument());
-  expect(rowFor(0)).toBe(above);
-  expect(rowFor(2)).toBe(below);
+  expect(within(held).getByRole("button", { name: /^Email to sam0@/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Activity" })).toBe(beside);
 });

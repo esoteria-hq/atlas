@@ -148,7 +148,8 @@ export const leave = () => {
 /** What is waiting out its undo, by card: each card's spoken or pressed verb keeps its own
  * countdown, so a second yes never cancels the first. */
 export const $heard = atom<Readonly<Record<string, Heard>>>({});
-export const hear = (heard: Heard) => {
+/** `undo`: what ⌘Z does, where taking the verb back is more than dropping it. */
+export const hear = (heard: Heard, undo = () => undoHeard(heard.target)) => {
   if ($asking.get()?.target === heard.target) dropAsking();
   if ($needsClick.get() === heard.target) $needsClick.set(null);
   const reviewedCard = heard.submission?.reviewedCard ?? actableCard(heard.target)?.approval?.card;
@@ -160,7 +161,7 @@ export const hear = (heard: Heard) => {
     key: heardKey(heard.target),
     label: heard.verb === "approve" && heard.pressed ? heard.words : HEARD_LABEL[heard.verb],
     until: heard.at + undoFor(heard),
-    undo: () => undoHeard(heard.target),
+    undo,
   });
 };
 
@@ -443,7 +444,13 @@ export function lightNext(ids: readonly string[]): void {
     if (ids[0]) show(ids[0]);
     return;
   }
-  const lit = litOf(ids, $target.get());
+  // A chat keeps the light off every card but its next one, so that one is where "next" starts.
+  const unlit = $unlit.get();
+  const lit =
+    litOf(
+      ids.filter((id) => !unlit.has(id)),
+      $target.get(),
+    ) ?? litOf(ids, $target.get());
   const next = lit && ids.length > 1 ? ids[(ids.indexOf(lit) + 1) % ids.length] : undefined;
   if (next) show(next);
 }

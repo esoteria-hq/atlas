@@ -168,7 +168,7 @@ it("goes on with a change after the picture is closed, and its tile takes the ne
   const { user } = await openBoy(engine);
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
   await screen.findByText(/^Changing it · /);
-  await user.click(screen.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: "Back" }));
   await waitFor(() => expect(tiles()).toHaveLength(1));
   publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT + 90 });
   job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
@@ -228,7 +228,7 @@ it("says what became of a change though another picture was changed after it", a
     const box = await screen.findByRole("textbox", { name: "Say what to change" });
     await user.type(box, `${words}{Enter}`);
     await screen.findByText(/^Changing it · /);
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
   };
   await change(0, "a red shirt");
   await change(1, "a black cat");

@@ -1,0 +1,352 @@
+/* Home's stacks (components/stack-hand.ts): the leaf in front whole and the next two an edge each over
+   it, until the stack is opened and each is a row. ASCII only, as home.css. */
+.home-group {
+  --edge: 8px;
+  --one-back: color-mix(in srgb, var(--color-ink) 3%, var(--color-paper-2));
+  --two-back: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper-2));
+
+  position: relative;
+  z-index: 0;
+}
+:root[data-theme="dark"] .home-group {
+  --one-back: color-mix(in srgb, black 16%, var(--surface-elevated));
+  --two-back: color-mix(in srgb, black 30%, var(--surface-elevated));
+}
+/* What a leaf opens to is placed by the page, over every stack. */
+.home-group:has(.home-stage, [data-need]) {
+  position: static;
+  z-index: 6;
+}
+.home-group[data-fan] {
+  z-index: 5;
+}
+.home-group:not([data-fan]) > .home-leaves[data-stack] {
+  display: grid;
+  align-items: stretch;
+  isolation: isolate;
+}
+.home-group:has(.home-stage, [data-need]) > .home-leaves[data-stack] {
+  isolation: auto;
+}
+.home-group:not([data-fan]) > .home-leaves[data-stack] > * {
+  grid-area: 1 / 1;
+  z-index: 3;
+  transform-origin: 50% 0;
+  transition:
+    transform 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.2s ease-out;
+}
+.home-leaves[data-stack] :is(.home-leaf, .home-leaf-key, [data-fold-row] > button) {
+  height: 100%;
+}
+.home-group:not([data-fan]) > .home-leaves[data-stack] > [data-behind="1"] {
+  z-index: 2;
+  transform: translateY(calc(var(--edge) * -1)) scale(0.95);
+}
+.home-group:not([data-fan]) > .home-leaves[data-stack] > [data-behind="2"] {
+  z-index: 1;
+  transform: translateY(calc(var(--edge) * -1.85)) scale(0.9);
+}
+.home-group:not([data-fan]) > .home-leaves[data-stack] > [data-behind="under"] {
+  z-index: 0;
+  transform: translateY(calc(var(--edge) * -1.85)) scale(0.88);
+  opacity: 0;
+}
+/* With the one in front lifted off and open, those behind it wait: a blank leaf says nothing. */
+.home-group:has(.home-leaves [data-need]) > .home-leaves[data-stack] > li:not(:has([data-need])) {
+  opacity: 0;
+}
+/* And the way to the rest of them stands by itself then, under nothing. */
+.home-group:has(.home-leaves [data-need]) > :is(.home-group-foot, .home-group-more) {
+  visibility: hidden;
+}
+/* Behind, a leaf is an edge of paper a shade back: the key over it opens the stack. */
+.home-group:not([data-fan]) > .home-leaves[data-stack] > :not([data-behind="0"]) {
+  pointer-events: none;
+}
+.home-group:not([data-fan])
+  > .home-leaves[data-stack]
+  > :not([data-behind="0"])
+  :is(.home-leaf-key, button)
+  > * {
+  opacity: 0;
+}
+.home-group:not([data-fan]) > .home-leaves[data-stack] > :not([data-behind="0"]) .home-leaf-keys {
+  display: none;
+}
+.home-group:not([data-fan])
+  > .home-leaves[data-stack]
+  > :not([data-behind="0"])
+  .home-leaf
+  .home-leaf-more.home-leaf-more {
+  grid-template-rows: 0fr;
+}
+.home-leaves[data-stack] .home-leaf-key > * {
+  transition: opacity 0.2s ease-out;
+}
+:is(:root, :root[data-theme="dark"])
+  .home-group:not([data-fan])
+  > .home-leaves[data-stack]
+  > [data-behind="1"]
+  :is(.home-leaf.leaf, [data-fold-row] > button) {
+  background: var(--one-back);
+}
+:is(:root, :root[data-theme="dark"])
+  .home-group:not([data-fan])
+  > .home-leaves[data-stack]
+  > :is([data-behind="2"], [data-behind="under"])
+  :is(.home-leaf.leaf, [data-fold-row] > button) {
+  background: var(--two-back);
+}
+/* The one in front shades the one behind it. */
+.home-group:not([data-fan])
+  > .home-leaves[data-stack]
+  > :is([data-behind="0"], [data-behind="1"])
+  > .home-leaf:not(:hover) {
+  box-shadow:
+    0 -4px 9px -3px rgb(18 17 23 / 0.1),
+    var(--shadow-card);
+}
+
+/* Whose stack it is and how many are in it. With the edges under it, it is the key that opens it: as
+   wide as the stack, so there is no small thing to hit. */
+.home-stack-name.home-stack-name {
+  grid-area: auto;
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  color: var(--color-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+span.home-stack-name {
+  pointer-events: none;
+}
+/* Its words, its count and its arrow. */
+.home-stack-name > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--color-paper-2);
+  font-weight: inherit;
+}
+.home-stack-name > b > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 6px;
+  background: var(--color-paper-3);
+  font-size: 0.75rem;
+}
+.home-stack-name > b > svg {
+  margin-left: -1px;
+  transition: translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) {
+  /* The hand over it: the edges rise to it, saying what a press will do. */
+  .home-group:has(> button.home-stack-name:hover) {
+    --edge: 12px;
+  }
+  button.home-stack-name:hover {
+    color: var(--color-ink);
+  }
+  .home-group:not([data-fan]) > button.home-stack-name:hover > b > svg {
+    translate: 0 -2px;
+  }
+}
+:root[data-keyboard] button.home-stack-name:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
+/* Open: a row each, the first at the top, over the page. */
+.home-group[data-fan] {
+  width: var(--stack-wide);
+  min-height: var(--leaf-rest);
+}
+/* What stands beside it steps back while it is read. */
+.home-row > :is(.home-group, .home-rest) :is(.home-leaf-key, .home-stack-name, button) > * {
+  transition: opacity 0.2s ease-out;
+}
+/* Its words do, not its paper: the page would show through them. */
+.home-row:has(> [data-fan])
+  > :is(.home-group:not([data-fan]), .home-rest)
+  :is(
+    [data-behind="0"] .home-leaf-key,
+    .home-stack-name,
+    .home-group-foot,
+    .home-group-more,
+    button.leaf
+  )
+  > * {
+  opacity: 0.4;
+}
+/* One that is half under it says nothing: its paper stays, its words go. */
+[data-home]
+  .home-row
+  > [data-under][data-under][data-under][data-under]
+  :is(.home-leaf-key, .home-stack-name, .home-group-foot, .home-group-more, button.leaf)
+  > * {
+  opacity: 0;
+}
+.home-row:has(> [data-fan]) > .home-group:not([data-fan]) > .home-stack-name {
+  color: color-mix(in srgb, var(--color-ink-2) 45%, transparent);
+}
+.home-group[data-fan] > .home-leaves {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: max(100%, min(372px, calc(100cqw - 48px)));
+  max-height: var(--fan-room, calc(100cqh - 134px));
+  margin: -8px;
+  padding: 8px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.home-group[data-fan][data-fan-left] > .home-leaves {
+  right: 0;
+  left: auto;
+}
+.home-group[data-fan] > .home-leaves > li:is(li) {
+  width: 100%;
+}
+.home-group[data-fan] .home-leaf {
+  box-shadow: var(--shadow-raise);
+}
+.home-group[data-fan] .home-leaf-key {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px 8px 12px;
+}
+.home-group[data-fan] .home-leaf-key > span:first-child {
+  flex: 1;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+}
+.home-group[data-fan] .home-leaf-more.home-leaf-more {
+  display: none;
+}
+.home-group[data-fan] .home-leaf-foot {
+  flex: none;
+  max-width: 42%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+/* What it is worth is said first, and alone. */
+.home-group[data-fan] .home-leaf-foot:has(> .ml-auto):not(:has(.home-leaf-brief)) > :first-child {
+  display: none;
+}
+/* Of a meeting its hour is, and that there is a brief can wait. */
+.home-group[data-fan] .home-leaf-foot > .ml-auto:has(.home-leaf-brief) {
+  display: none;
+}
+.home-group[data-fan] [data-row-money] > :nth-child(n + 4) {
+  display: none;
+}
+.home-group[data-fan] .home-leaf-foot > .ml-auto {
+  position: static;
+  flex-wrap: wrap;
+  height: 18px;
+  overflow: hidden;
+}
+.home-group[data-fan] .home-leaf-foot:not(:has(> :not(:empty))) {
+  display: none;
+}
+.home-group[data-fan] [data-fold-row] > button {
+  justify-content: center;
+  height: 40px;
+}
+/* Its keys come up in its own row as the hand or the keyboard is on it: nothing covers another. */
+.home-group[data-fan] .home-leaf-keys.home-leaf-keys {
+  top: 0;
+  right: 8px;
+  bottom: 0;
+  align-items: center;
+  padding: 0 0 0 28px;
+  background: linear-gradient(to right, transparent, var(--leaf-face) 24px);
+}
+/* Its words make room for them, on their two lines. */
+.home-group[data-fan]:not([data-still])
+  .home-leaf:has(> .home-leaf-keys):is(:hover, :is(:root[data-keyboard] :has(:focus-visible))) {
+  & .home-leaf-key {
+    padding-right: 150px;
+  }
+  & .home-leaf-foot {
+    display: none;
+  }
+}
+/* Its name and the way to the rest are the head of it, on paper of their own. */
+.home-group[data-fan] > .home-stack-name {
+  right: auto;
+  bottom: calc(var(--fan-tall) + 4px);
+  align-items: center;
+  width: var(--fan-wide);
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-raise);
+}
+:root[data-theme="dark"] .home-group[data-fan] > .home-stack-name {
+  background: var(--surface-elevated);
+}
+.home-group[data-fan] > .home-stack-name > b > svg {
+  margin-top: 0;
+}
+.home-group[data-fan][data-fan-left] > .home-stack-name {
+  right: 0;
+  left: auto;
+}
+.home-group[data-fan] > .home-group-more {
+  right: auto;
+  bottom: calc(var(--fan-tall) + 12px);
+  left: 0;
+  justify-content: flex-end;
+  width: var(--fan-wide);
+  padding-right: 14px;
+  pointer-events: none;
+}
+.home-group[data-fan][data-fan-left] > .home-group-more {
+  right: 0;
+  left: auto;
+}
+.home-group[data-fan] > .home-group-more > button {
+  pointer-events: auto;
+}
+.home-group[data-fan] > .home-group-foot {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-leaves[data-stack] > *,
+  .home-stack-name > b > svg {
+    transition: none !important;
+  }
+}
+/* The rows come up under a hand that hasn't moved: none of them is taken for the one it is on. */
+.home-group[data-fan][data-still] .home-leaf-keys.home-leaf-keys {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}

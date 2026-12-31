@@ -1,6 +1,6 @@
 // Sample meetings for development (see sample.ts), dated from the moment they're read.
 import type { CalendarMeeting, MeetingsRead } from "../../src/renderer/api/meetings";
-import { on } from "./sample-dates";
+import { onTheirClock as on } from "./sample-dates";
 
 const dayOf = (days: number) => on(days, 12).slice(0, 10);
 const ME = "Dana Whitfield";

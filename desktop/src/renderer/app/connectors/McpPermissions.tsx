@@ -11,9 +11,7 @@ export const AUTHENTICATION: Readonly<Record<McpAuth, string>> = {
 export function McpPermissions({ preset }: { preset: McpPresetView }) {
   return (
     <details className={PANEL_BOX}>
-      <summary className="cursor-pointer px-4 py-3 text-meta font-medium text-ink-2">
-        Permissions
-      </summary>
+      <summary className="px-4 py-3 text-meta font-medium text-ink-2">Permissions</summary>
       <div className="flex flex-col gap-2 px-4 py-3 text-meta text-ink-2">
         {preset.advertised_scopes.length > 0 ? (
           <>

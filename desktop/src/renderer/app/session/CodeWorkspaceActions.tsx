@@ -114,7 +114,7 @@ export function CodePrTabLabel({ sessionId, enabled }: { sessionId: string; enab
       {prNumber !== null && (
         <span
           data-tab-count=""
-          className="rounded-full bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-3"
+          className="rounded-[6px] bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-3"
         >
           #{prNumber}
         </span>
@@ -392,7 +392,6 @@ export function MergeWorktreeControl({
           title={`Merge ${branch} into ${mainBranch}`}
           onClick={() => setArming(true)}
         >
-          <Icon name="layers" size="xs" />
           Merge
         </Button>
       )}

@@ -1,24 +1,13 @@
 // Versioned History list and Roll back confirmation dialog for personal skill folders.
 import { useRef } from "react";
 import type { SkillRevisionView } from "../../../contract/generated";
+import { useRepZone } from "../../api/settings";
 import { Modal } from "../../components/modal";
 import { Button } from "../../components/ui/button";
+import { pastWhenOf } from "../../lib/time";
 import { cn } from "../../lib/utils";
-
-function formatRevisionTime(atMs: number): string {
-  const when = new Date(atMs);
-  if (Number.isNaN(when.getTime())) return "";
-  const now = new Date();
-  const timeText = when
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-    .replace(/\s?(AM|PM)$/i, (_, m: string) => ` ${m.toLowerCase()}`);
-  if (when.toDateString() === now.toDateString()) return `Today, ${timeText}`;
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (when.toDateString() === yesterday.toDateString()) return `Yesterday, ${timeText}`;
-  const day = when.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return `${day}, ${timeText}`;
-}
+import { useMinute } from "../../lib/use-now";
+import { cap } from "../../lib/words";
 
 export function SkillHistoryPane({
   loading,
@@ -35,6 +24,8 @@ export function SkillHistoryPane({
   onToggleDiff: (id: string) => void;
   onRequestRollback: (revision: SkillRevisionView) => void;
 }) {
+  const zone = useRepZone();
+  const now = useMinute();
   if (loading) {
     return (
       <div className="rounded-paper bg-paper p-4 text-faint text-ink-3 shadow-line">
@@ -68,7 +59,7 @@ export function SkillHistoryPane({
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-body font-medium text-ink">{rev.line}</span>
                   <span className="text-faint text-ink-3 tabular-nums">
-                    {formatRevisionTime(rev.at_ms)}
+                    {cap(pastWhenOf(rev.at_ms, now, zone))}
                     {index === 0 ? " · Current" : ""}
                   </span>
                 </div>
@@ -96,7 +87,7 @@ export function SkillHistoryPane({
                   {rev.paths.map((path) => (
                     <code
                       key={path}
-                      className="rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[11px] text-ink-3 shadow-line"
+                      className="rounded-[6px] bg-paper-2 px-2 py-0.5 font-mono text-[11px] text-ink-3 shadow-line"
                     >
                       {path}
                     </code>
@@ -173,7 +164,7 @@ export function RollbackConfirmModal({
             {revision.paths.map((p) => (
               <code
                 key={p}
-                className="rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[11px] text-ink-3 shadow-line"
+                className="rounded-[6px] bg-paper-2 px-2 py-0.5 font-mono text-[11px] text-ink-3 shadow-line"
               >
                 {p}
               </code>

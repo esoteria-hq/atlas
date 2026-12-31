@@ -36,20 +36,16 @@ describe("a Result opened on Home", () => {
     clearUndo();
   });
 
-  it("shows what went under its row, saying nothing the row says, no time, and marks it seen", async () => {
+  it("shows what went on its card over the row, with no time, and marks it seen", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [priya()];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
-    // Each thing is said once (docs/adr/2026-11-06-cards-say-each-thing-once.md): the row, never
-    // the body under it.
     const row = screen.getByRole("button", { name: actOf(PRIYA_TEXT) });
     expect(row).toHaveTextContent(`Allowed by your rule “${RULE}”`);
-    expect(row).toHaveTextContent("$48,000 Grow");
-    expect(card).not.toHaveTextContent(PRIYA_TEXT);
-    for (const shown of within(card).queryAllByText(/\$48,000/)) expect(shown).not.toBeVisible();
-    expect(card.querySelector("[data-card-state]")).toBeNull();
+    expect(row).toHaveTextContent("$48,000 to earn");
+    expect(within(card).getByRole("region", { name: PRIYA_TEXT })).toBeVisible();
     expect(card).not.toHaveTextContent("11:54 am");
     expect(card).toHaveTextContent("To Priya Shah <priya@acme.com>");
     expect(card).toHaveTextContent("Subject Acme pilot: security review notes");
@@ -57,11 +53,11 @@ describe("a Result opened on Home", () => {
     await eventually(() => expect(engine.trail.read).toContain("card:priya"));
 
     expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
-    await user.click(within(await output()).getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Activity" }));
     await screen.findByRole("heading", { level: 1, name: "Activity" });
     vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
     await user.click(screen.getByRole("button", { name: "Home" }));
-    await screen.findByRole("textbox", { name: "Ask Atlas" });
+    await output();
     await eventually(() =>
       expect(
         within(screen.getByRole("button", { name: actOf(PRIYA_TEXT) })).getByText(PRIYA_TEXT),
@@ -138,9 +134,7 @@ describe("a Result opened on Home", () => {
       const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
       const card = await openResult(user, PRIYA_TEXT);
-      const box = within(card).getByRole("region", {
-        name: by.kind === "rule" ? "Went without asking, by your rule." : "Went without asking",
-      });
+      const box = within(card).getByRole("region", { name: "Went without asking" });
       if (said) expect(box).toHaveTextContent(said);
       else expect(box).toHaveTextContent(/^Went without asking$/);
       expect(box).not.toHaveTextContent(/Auto Review/i);
@@ -173,7 +167,7 @@ describe("a Result opened on Home", () => {
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
-    const box = within(card).getByRole("region", { name: "Went without asking, by your rule." });
+    const box = within(card).getByRole("region", { name: "Went without asking" });
     expect(within(box).queryByRole("button", { name: "Edit rule" })).toBeNull();
   });
 

@@ -1,5 +1,103 @@
-/* The components whose looks are awkward as utilities: pill keys, the keycap and the chip. */
+/* The components whose looks are awkward as utilities: icons, keys, the keycap and the chip. */
 @layer components {
+  /* An icon is a line until it is chosen; then its body fills and what is drawn inside is cut. */
+  :is(.icon[data-solid], [aria-current="page"] > .icon, [aria-current="page"] > * > .icon)
+    .icon-body {
+    fill: currentColor;
+  }
+  :is(.icon[data-solid], [aria-current="page"] > .icon, [aria-current="page"] > * > .icon)
+    .icon-cut {
+    stroke: var(--icon-cut, var(--color-paper-2));
+  }
+
+  /* Each icon does the one thing it is for when its key is touched, on a spring. */
+  .icon {
+    --icon-spring: linear(
+      0,
+      0.36 9%,
+      0.86 20%,
+      1.09 30%,
+      1.12 36%,
+      1.04 49%,
+      0.98 60%,
+      0.99 74%,
+      1
+    );
+    transition: transform 0.45s var(--icon-spring);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :is(a, button, [role="option"], [role="menuitem"], .group):not(:disabled):hover {
+      & .icon:is([data-icon="plus"], [data-icon="x"]) {
+        transform: rotate(90deg);
+      }
+      & .icon[data-icon="gear"] {
+        transform: rotate(60deg);
+      }
+      & .icon[data-icon="reload"] {
+        transform: rotate(180deg);
+      }
+      & .icon[data-icon="repeat"] {
+        transform: rotate(-180deg);
+      }
+      & .icon[data-icon="undo"] {
+        transform: rotate(-28deg);
+      }
+      & .icon[data-icon="spark"] {
+        transform: rotate(60deg) scale(1.08);
+      }
+      & .icon[data-icon="sun"] {
+        transform: rotate(45deg);
+      }
+      & .icon[data-icon="moon"] {
+        transform: rotate(-18deg);
+      }
+      & .icon[data-icon="right"] {
+        transform: translateX(3px);
+      }
+      & .icon[data-icon="left"] {
+        transform: translateX(-3px);
+      }
+      & .icon:is([data-icon="up"], [data-icon="upload"]) {
+        transform: translateY(-2px);
+      }
+      & .icon[data-icon="download"] {
+        transform: translateY(2px);
+      }
+      & .icon:is([data-icon="out"], [data-icon="sales"]) {
+        transform: translate(2px, -2px);
+      }
+      & .icon[data-icon="search"] {
+        transform: rotate(-12deg) scale(1.08);
+      }
+      & .icon[data-icon="pen"] {
+        transform: rotate(-12deg) translateY(-1px);
+      }
+      & .icon:is([data-icon="bell"], [data-icon="marketing"]) {
+        transform: rotate(-14deg);
+      }
+      & .icon:is([data-icon="layers"], [data-icon="ops"], [data-icon="puzzle"]) {
+        transform: translateY(-1px) scale(1.08);
+      }
+      &
+        .icon:is(
+          [data-icon="home"],
+          [data-icon="yes"],
+          [data-icon="work"],
+          [data-icon="people"],
+          [data-icon="mail"],
+          [data-icon="cal"],
+          [data-icon="chat"],
+          [data-icon="mic"],
+          [data-icon="plug"],
+          [data-icon="folder"],
+          [data-icon="doc"],
+          [data-icon="globe"],
+          [data-icon="computer"]
+        ) {
+        transform: scale(1.1);
+      }
+    }
+  }
   .raise {
     position: relative;
     z-index: 1;
@@ -20,11 +118,11 @@
   .btn {
     --btn-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --btn-lift: none;
-    --btn-edge: rgba(18, 17, 23, 0.15);
+    --btn-edge: rgba(18, 17, 23, 0.12);
     --btn-edge-h: rgba(18, 17, 23, 0.26);
     --btn-edge-a: rgba(18, 17, 23, 0.26);
-    --btn-paper: inset 0 0 0 1px var(--btn-edge);
-    --btn-paper-h: inset 0 0 0 1px var(--btn-edge-h);
+    --btn-paper: inset 0 0 0 1px var(--btn-edge), 0 1px 2px rgba(18, 17, 23, 0.06);
+    --btn-paper-h: inset 0 0 0 1px var(--btn-edge-h), 0 1px 2px rgba(18, 17, 23, 0.08);
     --btn-paper-a: inset 0 0 0 1px var(--btn-edge-a);
     --btn-tint-h: rgba(18, 17, 23, 0.05);
     --btn-tint-a: rgba(18, 17, 23, 0.09);
@@ -36,15 +134,15 @@
     justify-content: center;
     gap: 8px;
     height: 36px;
-    padding: 0 16px;
-    border-radius: 999px;
+    padding: 0 14px;
+    border-radius: 10px;
     font-family: var(--font-sans);
     font-size: 0.875rem;
     line-height: 20px;
     font-weight: 500;
     letter-spacing: -0.005em;
     white-space: nowrap;
-    background: var(--btn-bg, transparent);
+    background-color: var(--btn-bg, transparent);
     color: var(--btn-fg, inherit);
     box-shadow: var(--btn-sh, none);
     transition:
@@ -55,15 +153,15 @@
   }
   .btn-sm {
     height: 30px;
-    padding: 0 12px;
-    border-radius: 999px;
+    padding: 0 11px;
+    border-radius: 9px;
     font-size: 0.8125rem;
     line-height: 18px;
     gap: 7px;
   }
   /* A mark beside a key's words is drawn to be read with them, not as a speck: 15px, its words
-     6px after it and its side of the pill a little tighter, so the pair sits centred to the eye. */
-  .btn:not(.btn-icon) > svg[width="13"] {
+     6px after it and its side of the key a little tighter, so the pair sits centred to the eye. */
+  .btn:not(.btn-icon) > svg[width="14"] {
     width: 15px;
     height: 15px;
   }
@@ -82,20 +180,23 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    border-radius: 999px;
+    border-radius: 9px;
   }
   .btn-icon-sm {
     width: 28px;
     height: 28px;
+    border-radius: 8px;
   }
   .btn-icon-lg {
     width: 40px;
     height: 40px;
+    border-radius: 12px;
   }
   /* Drawn 24px; an unseen 2px around it makes the press 28px, the Mac's least target. */
   .btn-icon-xs {
     width: 24px;
     height: 24px;
+    border-radius: 7px;
   }
   .btn-icon-xs::after {
     content: "";
@@ -104,6 +205,8 @@
   }
   .btn-lg {
     height: 48px;
+    padding: 0 20px;
+    border-radius: 14px;
   }
   .btn-link {
     height: auto;
@@ -135,22 +238,20 @@
     --btn-bg-h: var(--f-h);
     --btn-bg-a: var(--f-a);
     --btn-y-h: var(--btn-lift);
-    --btn-sh: none;
-    --btn-sh-h: none;
-    --btn-sh-a: none;
+    --btn-sh: var(--btn-lit), 0 1px 2px rgba(18, 17, 23, 0.32);
+    --btn-sh-h:
+      var(--btn-lit), 0 2px 4px rgba(18, 17, 23, 0.26), 0 8px 16px -8px rgba(18, 17, 23, 0.5);
+    --btn-sh-a: inset 0 1px 2px rgba(0, 0, 0, 0.4);
     --ring: var(--f);
+    --icon-cut: var(--f);
+    /* A key is lit from above: a bright lip, a fine edge, its face a shade lighter at the top. */
+    --btn-lit: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    background-image: linear-gradient(rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0) 88%);
   }
-  .btn-yes::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--color-grow);
-    box-shadow: 0 0 0 2px rgba(104, 196, 255, 0.22);
-  }
-  .btn-save::before {
-    background: var(--color-save);
-    box-shadow: 0 0 0 2px rgba(255, 138, 61, 0.22);
+  /* A key turned main as its card comes to lead has its words' colour at once: faded, they would
+     stand dark on the dark key. */
+  .btn:is(.btn-primary, .btn-yes, .btn-quiet) {
+    transition-property: transform, box-shadow, background-color;
   }
   .btn-quiet {
     --btn-bg: var(--color-paper-2);
@@ -243,17 +344,17 @@
 
   @media (hover: hover) {
     .btn:not(:disabled, [aria-disabled="true"]):hover {
-      background: var(--btn-bg-h, var(--btn-bg, transparent));
+      background-color: var(--btn-bg-h, var(--btn-bg, transparent));
       color: var(--btn-fg-h, var(--btn-fg, inherit));
       box-shadow: var(--btn-sh-h, var(--btn-sh, none));
       transform: var(--btn-y-h, none);
     }
   }
   .btn:not(:disabled, [aria-disabled="true"]):active {
-    background: var(--btn-bg-a, var(--btn-bg, transparent));
+    background-color: var(--btn-bg-a, var(--btn-bg, transparent));
     color: var(--btn-fg-a, var(--btn-fg, inherit));
     box-shadow: var(--btn-sh-a, var(--btn-sh, none));
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
   .btn:is(:disabled, [aria-disabled="true"]) {
     background: var(--color-well);
@@ -332,8 +433,8 @@
     align-items: center;
     gap: 6px;
     height: 24px;
-    padding: 0 10px;
-    border-radius: 999px;
+    padding: 0 9px;
+    border-radius: 6px;
     font-size: 0.75rem;
     font-weight: 500;
     color: var(--color-ink-2);
@@ -455,10 +556,26 @@
   }
 }
 
-/* A checkbox and a radio: white with a hairline, ink once chosen, the tick or the dot cut out of it.
-   One drawing on every computer, where the system's differs on each. A range keeps the system's. */
-input[type="range"] {
-  accent-color: var(--color-ink);
+/* A checkbox is white with a hairline, ink once chosen, the tick cut out of it. A radio is a
+   ring, and a full one once chosen. A range is a tick on its line. */
+input[type="range"]:not(.opacity-0) {
+  appearance: none;
+  height: 18px;
+  margin: 0;
+  background: linear-gradient(
+      color-mix(in srgb, var(--color-ink) 16%, transparent),
+      color-mix(in srgb, var(--color-ink) 16%, transparent)
+    )
+    0 50% / 100% 2px no-repeat;
+  cursor: grab;
+}
+input[type="range"]:not(.opacity-0)::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-paper-2);
 }
 input[type="checkbox"],
 input[type="radio"] {

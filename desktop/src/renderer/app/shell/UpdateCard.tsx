@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
 import { useShownArrival, useUpdateStore } from "../../store/update";
 import type { UpdateCard as Card } from "./update-foot";
-import { RailIcon } from "./RailIcon";
 import {
   MOVE_TO_APPLICATIONS_COPY,
   RESTARTING_WHEN_IDLE_COPY,
@@ -18,6 +17,7 @@ import {
   useUpdateState,
   WAITING_COPY,
 } from "./use-update";
+import { Progress } from "../../components/progress";
 
 type UpdateModal = { kind: "confirm" | "notes"; version: string } | null;
 
@@ -66,7 +66,7 @@ export function UpdateCard({ card }: { card: Card }) {
       className="mt-2 mb-1 flex flex-col gap-2 rounded-[14px] border border-hair-2 bg-paper-2 p-3 shadow-(--shadow-card)"
     >
       <div className="flex items-center gap-2 text-meta">
-        <RailIcon name={icon} size="s" className="flex-none text-ink-2" />
+        <Icon name={icon} size="s" className="flex-none text-ink-2" />
         <b id={title} className="min-w-0 flex-1 truncate font-medium text-ink">
           {words}
         </b>
@@ -210,17 +210,8 @@ function UpdateProgressBar({ progress }: { progress?: number }) {
       aria-valuemin={determinate ? 0 : undefined}
       aria-valuemax={determinate ? 100 : undefined}
       aria-valuenow={progress}
-      className="relative h-1 overflow-hidden rounded-full bg-paper-3"
     >
-      <i
-        className={cn(
-          "block h-full rounded-full bg-work",
-          determinate
-            ? "transition-[width] duration-300 motion-reduce:transition-none"
-            : "absolute inset-y-0 left-0 w-[35%] motion-safe:animate-progress-slide motion-reduce:left-[20%]",
-        )}
-        style={determinate ? { width: `${progress}%` } : undefined}
-      />
+      <Progress share={determinate ? progress / 100 : undefined} />
     </div>
   );
 }

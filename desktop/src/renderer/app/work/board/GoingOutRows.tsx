@@ -6,8 +6,9 @@ import { type Need, needWords } from "../../../api/needs";
 import { useNavigator } from "../../../store/nav";
 import { HomeRow, HomeRows } from "../../home";
 import { isAreaId } from "../areas";
+import { NeedMark } from "../NeedMark";
 import { SHELF } from "./board-words";
-import { RowShelf } from "./Shelf";
+import { Panel, ShelfStop } from "./Shelf";
 
 /** A thing's area as the engine sends it, read defensively; none when it sends none it knows. */
 export function sentArea(thing: object): string | null {
@@ -39,22 +40,24 @@ export function GoingOutRows({ going }: { going: readonly Need[] }) {
       ? navigator.go("approvals", { tab: need.part.card.id })
       : navigator.go("approvals", { id: need.work.id });
   return (
-    <RowShelf id="goingOut" label={SHELF.goingOut} count={going.length}>
-      <HomeRows>
-        {going.map((need) => {
-          const { title } = needWords(need);
-          return (
-            <HomeRow
-              key={need.key}
-              icon="marketing"
-              title={title}
-              label={title}
-              onOpen={() => open(need)}
-              listKey={`going:${need.key}`}
-            />
-          );
-        })}
-      </HomeRows>
-    </RowShelf>
+    <ShelfStop id="goingOut" label={SHELF.goingOut} count={going.length}>
+      <Panel label={SHELF.goingOut} light="amber" className="work-wide p-1.5">
+        <HomeRows>
+          {going.map((need) => {
+            const { title, short } = needWords(need);
+            return (
+              <HomeRow
+                key={need.key}
+                lead={<NeedMark need={need} />}
+                title={short}
+                label={title}
+                onOpen={() => open(need)}
+                listKey={`going:${need.key}`}
+              />
+            );
+          })}
+        </HomeRows>
+      </Panel>
+    </ShelfStop>
   );
 }

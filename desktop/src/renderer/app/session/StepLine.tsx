@@ -1,7 +1,7 @@
 // Chat activity: thinking time and expandable tool steps, how many are done and how long they took.
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/icon";
-import { WorkingDots } from "../../components/working-dots";
+import { WorkMark } from "./WorkMark";
 import { cn } from "../../lib/utils";
 import type { StepState, StepView } from "./steps";
 import { every } from "../../lib/timers";
@@ -31,8 +31,9 @@ export function StepLine({ steps }: { steps: StepView[] }) {
   const headLine = (
     <>
       <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center">
-        {LOOKS[head.state].line === "dots" && <WorkingDots />}
-        {LOOKS[head.state].line === "check" && <Check />}
+        {(LOOKS[head.state].line === "dots" || LOOKS[head.state].line === "check") && (
+          <WorkMark done={finishedSteps.length} working={head.state === "now"} />
+        )}
         {LOOKS[head.state].line === "cross" && <Cross />}
       </span>
       <StepWords step={head} className="truncate" />
@@ -59,7 +60,7 @@ export function StepLine({ steps }: { steps: StepView[] }) {
         <Icon name={open ? "down" : "chev"} size="xs" />
       </button>
       {open && (
-        <ol className="mt-1.5 mb-0.5 flex list-none flex-col gap-1.5 p-0">
+        <ol className="mt-1.5 mb-0.5 ml-[8.5px] flex list-none flex-col gap-2 border-l border-hair pl-4">
           {steps.map((step) => (
             <li
               key={step.key}
@@ -152,7 +153,7 @@ function Check() {
     <span
       aria-hidden="true"
       data-mark="done"
-      className="grid size-[15px] flex-none place-items-center rounded-full bg-ink text-paper-2"
+      className="grid size-[15px] flex-none place-items-center text-ink"
     >
       <Icon name="check" size="xs" />
     </span>

@@ -10,4 +10,6 @@ export {
 export { boardHolds, type BoardReads, boardShelves, SHELF_ORDER } from "./board-data";
 export { ListOpened } from "./ListView";
 export { AppMark } from "./AppMark";
-export { AppsSide, RoutinesSide, SIDE_CARD, TodaySide, UnderWay } from "./side";
+export { AppChip } from "./AppChip";
+export { AllKey, Panel } from "./Shelf";
+export { AppsSide, AppsStop, RoutinesSide, TodaySide, UnderWay } from "./side";

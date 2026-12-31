@@ -151,7 +151,7 @@ export function CodeWorkspacePane({
             {changed > 0 && (
               <span
                 data-tab-count=""
-                className="rounded-full bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3"
+                className="rounded-[6px] bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3"
               >
                 {changed}
               </span>
@@ -416,7 +416,7 @@ function ChangesTab({
                   aria-pressed={pressed}
                   onClick={() => setStaged(label === "Staged")}
                   className={cn(
-                    "h-[24px] rounded-full px-2.5 text-faint text-ink-3 hover:text-ink",
+                    "h-[24px] rounded-[6px] px-2.5 text-faint text-ink-3 hover:text-ink",
                     pressed && "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
                   )}
                 >

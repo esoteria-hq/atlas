@@ -8,7 +8,7 @@ import { type AreaId, AREAS } from "../../src/renderer/app/work/areas";
 import { waitingPart } from "../../src/renderer/store/approvals";
 import { FakeEngine } from "./fake-engine";
 import { engineSkill } from "./fake-skills";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 
 export function connector(
@@ -109,6 +109,15 @@ export async function open(
   await railTo(opened.user, label);
   await screen.findByRole("heading", { level: 1, name: label });
   return opened;
+}
+
+/** An area's box, once it has been reached for. */
+export const areaBox = () =>
+  document.querySelector<HTMLTextAreaElement>("[data-ask-float][data-open] [data-area-box]");
+
+/** Reaches for the page's box unless it is open already. */
+export function unfoldBox(): void {
+  if (!document.querySelector("[data-ask-float][data-open]")) reachAtlas();
 }
 
 /** A routine suggestion as the engine sends one, with `evidence`, in `area`. */

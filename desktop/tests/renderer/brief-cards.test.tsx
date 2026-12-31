@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { ExecutionCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { routineRun } from "./fake-atlas-work";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, openWaiting } from "./open-main-window";
 import { runWords } from "../../src/renderer/api/engine-routines";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
@@ -57,7 +57,7 @@ it("a finished brief is a document, not a result: under Atlas wrote, opening in 
   expect(screen.queryByRole("region", { name: "Morning brief" })).toBeNull();
 });
 
-it("a morning brief is headed by its headline on Home's raised row and in the reader, its kind in its description", async () => {
+it("a morning brief is headed by its headline on Home's leaf and in the reader, its kind in its description", async () => {
   const headline = "Answer Sasha's five questions before tonight's call";
   const engine = new FakeEngine();
   morningBrief(engine);
@@ -67,7 +67,6 @@ it("a morning brief is headed by its headline on Home's raised row and in the re
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
   const row = await screen.findByRole("button", { name: `${headline}, unread` });
-  expect(row).toHaveClass("unread-rest");
   expect(row).toHaveTextContent(new RegExp(`^${headline}`));
   expect(row).toHaveAccessibleDescription(/^Morning brief/);
   expect(row).not.toHaveTextContent(/Morning brief.*Morning brief/);
@@ -125,6 +124,7 @@ it.each(["brief:morning", "brief:pre", "brief:post"])(
       },
     });
     await openMainWindow({ engine, served: { meetings: "engine" } });
+    await openWaiting();
     const card = within(await screen.findByRole("region", { name: "Morning brief" }));
     expect(card.queryByText("Answer")).toBeNull();
     expect(card.queryByText("Save")).toBeNull();

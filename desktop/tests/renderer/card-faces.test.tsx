@@ -70,7 +70,7 @@ describe("a calendar card", () => {
     ]);
     const update = cardNamed("Move Pilot review");
 
-    expect(update).toHaveTextContent("Renamed to Pilot review, final");
+    expect(update).toHaveTextContent("Title Pilot review, finalwas Pilot review");
     expect(update).not.toHaveTextContent("Change to a meeting");
     expect(update).toHaveTextContent(/When .* → .*/);
     expect(update.querySelector("s")).toHaveTextContent(/Oct 15|Oct 16/);
@@ -247,7 +247,10 @@ describe("a redrafted card", () => {
     expect(card.getByRole("textbox", { name: "Body" })).toHaveAccessibleDescription(
       "Changed in this revision",
     );
-    expect(card.getByText("Pricing, shorter").closest("mark")).not.toBeNull();
+    expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("Pricing, shorter");
+    expect(card.getByRole("textbox", { name: "Subject" })).toHaveAccessibleDescription(
+      "Changed in this revision",
+    );
     expect(card.getByText("priya@acme.com").closest("mark")).toBeNull();
   });
 
@@ -332,7 +335,7 @@ describe("a money card", () => {
 });
 
 describe("a website card", () => {
-  it("shows each filled field cleanly as read-only metadata with no hidden editor", async () => {
+  it("shows each filled field where it is changed, with no form to open", async () => {
     const { user } = await shown([
       {
         ...BASE,
@@ -355,10 +358,10 @@ describe("a website card", () => {
     ]);
     const inmail = cardNamed("InMail to Rosa");
     expect(within(inmail).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(inmail).toHaveTextContent("Subject Q4");
+    expect(within(inmail).getByRole("textbox", { name: "Subject" })).toHaveValue("Q4");
     expect(inmail).toHaveTextContent("Message Hi Rosa");
     await user.click(within(inmail).getByText("Hi Rosa"));
-    expect(within(inmail).queryByRole("textbox")).toBeNull();
+    expect(within(inmail).getByRole("textbox", { name: "Message" })).toHaveValue("Hi Rosa");
   });
 });
 

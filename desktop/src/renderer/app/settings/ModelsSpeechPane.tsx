@@ -1,4 +1,5 @@
 // Settings › Models › Speech: local on-device speech models and cloud speech providers.
+import { ServiceMark } from "./ServiceMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type {
@@ -20,7 +21,7 @@ import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { AudioUnderstandingSection } from "./ModelsAudioUnderstandingSection";
 import { VoiceMemoTtsSection } from "./ModelsVoiceMemoTtsSection";
-import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
+import { BOX, LIT, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 import { FIELD_GROUP } from "../../components/ui/field";
 
 function formatBytes(bytes: number): string {
@@ -66,10 +67,10 @@ export function SpeechPane() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <div className={`${LIT} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active speech</span>
-          <span className="truncate text-body font-medium text-ink">{activeLabel}</span>
+          <span className="text-meta text-ink-3">Active speech</span>
+          <span className="truncate text-title font-medium text-ink">{activeLabel}</span>
         </div>
         <StatusDot tone="ok">Ready</StatusDot>
       </div>
@@ -178,14 +179,14 @@ function VoiceAndLanguageSection({
   return (
     <Group title="Voice and language" anchor="voice-and-language">
       <div className={BOX}>
-        <div className="flex items-center justify-between gap-4 px-4 py-3">
+        <div className="group flex min-h-[60px] items-center justify-between gap-4 px-4 py-3">
+          <Icon name="globe" className="flex-none text-ink-2" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <label htmlFor="speech-language-select" className="text-body font-medium text-ink">
               Speech language
             </label>
             <span className="text-faint text-ink-3">
-              English by default. Choose Auto-detect to listen across languages on local
-              multilingual and cloud speech.
+              Auto-detect hears every language, on local multilingual and cloud speech.
             </span>
           </div>
           <Select
@@ -208,7 +209,8 @@ function VoiceAndLanguageSection({
             ))}
           </Select>
         </div>
-        <div className="flex items-center justify-between gap-4 px-4 py-3">
+        <div className="group flex min-h-[60px] items-center justify-between gap-4 px-4 py-3">
+          <Icon name="wave" className="flex-none text-ink-2" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <label htmlFor="speech-voice-select" className="text-body font-medium text-ink">
               Voice memo voice
@@ -357,16 +359,15 @@ function CloudSpeechRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={model.provider.name} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             {model.provider.name}
             {active && <Chip tone="ok">Active</Chip>}
           </span>
-          <span className="truncate text-faint text-ink-3">
-            {connected ? currentModel : "Select model & API key"}
-          </span>
+          {connected && <span className="truncate text-faint text-ink-3">{currentModel}</span>}
         </span>
         <span className="flex flex-none items-center gap-2.5">
           <StatusDot tone={connected ? "ok" : "muted"}>

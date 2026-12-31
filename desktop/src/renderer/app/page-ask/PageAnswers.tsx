@@ -15,7 +15,7 @@ import { startSession, useChatStores } from "../session";
 import type { AskChip, PageRef } from "../../api/page-ask";
 import type { PageAskSpec } from "./page-asks";
 import type { Ask } from "./use-page-ask";
-import { useSuggestionReports } from "../../api/suggestion-reports";
+import { type Reported, useSuggestionReports } from "../../api/suggestion-reports";
 import { useMeasuredFitting } from "../../lib/use-fitting";
 import { cn } from "../../lib/utils";
 
@@ -55,15 +55,7 @@ export function PageAskBox({
     onAsk();
   };
   return (
-    <AskFrame
-      onSubmit={submit}
-      ring={ring}
-      attach={
-        <span aria-hidden="true" className="grid size-10 flex-none place-items-center text-ink-3">
-          <Icon name="plus" size="s" />
-        </span>
-      }
-    >
+    <AskFrame onSubmit={submit} ring={ring}>
       <PromptField
         ref={field}
         aria-label={spec.placeholder}
@@ -91,6 +83,7 @@ export function Suggestions({
   actions = [],
   asks,
   disabled,
+  reported,
   onAsk,
 }: {
   page: PageRef;
@@ -98,6 +91,7 @@ export function Suggestions({
   actions?: readonly PageAction[];
   asks: readonly Ask[];
   disabled: boolean;
+  reported: Reported;
   onAsk: (question: string) => void;
 }) {
   const asked = new Set(asks.map((one) => one.question.toLowerCase()));
@@ -118,7 +112,7 @@ export function Suggestions({
   const shownCount = Math.max(1, fit ?? total);
   const shownActions = actions.slice(0, shownCount);
   const shownChips = left.slice(0, Math.max(0, shownCount - shownActions.length));
-  const pick = useSuggestionReports(page, fit === null ? [] : shownChips);
+  const pick = useSuggestionReports(page, fit === null ? [] : shownChips, reported);
   const waiting = useSaid(
     disabled
       ? []
@@ -158,9 +152,8 @@ export function Suggestions({
       ref={line}
       role="group"
       aria-label="Things to say"
-      className="relative flex flex-nowrap items-center gap-x-1 overflow-clip text-meta text-ink-3 [overflow-clip-margin:4px]"
+      className="says relative flex flex-nowrap items-center gap-2 overflow-clip [overflow-clip-margin:12px]"
     >
-      <span className="mr-1 flex-none">Say</span>
       {items.map((item, i) => {
         const cut = i >= shownCount;
         return (
@@ -170,21 +163,20 @@ export function Suggestions({
             aria-hidden={cut || undefined}
             inert={cut}
             className={cn(
-              "inline-flex min-w-0 flex-none items-center gap-1",
-              i === 0 && "max-w-[calc(100%-2.5rem)]",
+              "inline-flex min-w-0 flex-none",
+              i === 0 && "max-w-full",
               cut && "invisible",
             )}
           >
-            {i > 0 && <span aria-hidden="true">·</span>}
             <button
-              data-raw="word"
+              data-raw="chip"
               type="button"
               title={item.title}
               disabled={disabled}
               onClick={item.onClick}
-              className="min-w-0 truncate rounded-[6px] px-1 py-0.5 font-medium text-ink transition-colors hover:bg-paper disabled:text-ink-3"
+              className="sun-say disabled:text-ink-3"
             >
-              “{item.label}”
+              <span className="min-w-0 truncate">{item.label}</span>
             </button>
           </span>
         );
@@ -273,14 +265,10 @@ function Answer({
         ) : (
           <>
             <Markdown text={withoutMedia(ask.answer)} />
-            <ul aria-label="Where Atlas looked" className="m-0 flex list-none gap-1.5 p-0">
+            <ul aria-label="Where Atlas looked" className="m-0 flex list-none gap-3 p-0">
               {[source, ...ask.looked.map((place) => PLACES[place])].map(({ icon, label }) => (
-                <li
-                  key={label}
-                  title={label}
-                  className="grid size-[30px] place-items-center rounded-[10px] bg-paper-3 text-ink-2"
-                >
-                  <Icon name={icon} size="s" />
+                <li key={label} title={label} className="flex">
+                  <Icon name={icon} size="s" className="text-ink-2" />
                   <span className="sr-only">{label}</span>
                 </li>
               ))}

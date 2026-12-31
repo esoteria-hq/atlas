@@ -2,6 +2,7 @@
 import type { UpdateState } from "../../../preload/bridge";
 import { RELEASE_CHANNELS, type ReleaseChannel } from "../../../shared/client-version";
 import { readyToInstall, type UpdatePhase } from "../../../shared/update-phase";
+import { AtlasMark } from "../../components/brand";
 import { Button } from "../../components/ui/button";
 import {
   MOVE_TO_APPLICATIONS_COPY,
@@ -91,7 +92,11 @@ export function UpdatesTab() {
   return (
     <SettingsFrame tab="updates">
       <ul className={ROWS}>
-        <Row title={said.title} sub={failure ?? state?.error ?? said.sub}>
+        <Row
+          lead={<AtlasMark size={32} />}
+          title={said.title}
+          sub={failure ?? state?.error ?? said.sub}
+        >
           {moveRequired && (
             <Button
               size="sm"
@@ -130,11 +135,12 @@ export function UpdatesTab() {
         </Row>
         {state?.checks && (
           <Row
+            icon="layers"
             title="Release channel"
             sub={
               channel === "nightly"
-                ? "Receiving nightly builds from main before stable releases."
-                : "Receiving tested stable releases."
+                ? "Every night's build, before it is stable."
+                : "Tested releases."
             }
           >
             <div className="flex items-center gap-1.5" role="group" aria-label="Release channel">

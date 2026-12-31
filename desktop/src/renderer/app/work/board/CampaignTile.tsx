@@ -2,10 +2,11 @@
 import type { CampaignView } from "../../../../contract/generated";
 import { underWay } from "../../../api/campaigns";
 import { Icon } from "../../../components/icon";
-import { agoOf } from "../../../lib/time";
+import { useRepZone } from "../../../api/settings";
 import { cn } from "../../../lib/utils";
 import { CAMPAIGN, campaignCaption } from "./board-words";
 import { BoardTile, PeekFace } from "./Tile";
+import { whenSaid } from "./when";
 
 export function campaignsUnderWay(campaigns: readonly CampaignView[]): CampaignView[] {
   return campaigns.filter(underWay).sort((a, b) => b.updated_at - a.updated_at);
@@ -57,12 +58,13 @@ export function CampaignTile({
   now: number;
   onOpen: () => void;
 }) {
+  const zone = useRepZone();
   const stopped = campaign.blockers.length > 0;
   const paused = campaign.status === "paused";
   const sent = campaign.progress.sent ?? 0;
   const replied = campaign.progress.replied ?? 0;
   const caption = campaignCaption(sent, replied);
-  const age = agoOf(campaign.updated_at * 1000, new Date(now));
+  const age = whenSaid(campaign.updated_at * 1000, now, zone);
   return (
     <BoardTile
       tile="campaign"
@@ -71,14 +73,14 @@ export function CampaignTile({
       description={[caption, stopped ? CAMPAIGN.stopped : null, paused ? CAMPAIGN.paused : null]
         .filter(Boolean)
         .join(", ")}
-      caption={caption}
+      light="night"
       onOpen={onOpen}
     >
       <PeekFace
         title={campaign.plan.name}
         meta={
           <>
-            <Icon name="sales" size="xs" className="size-3.5" />
+            <Icon name="mail" size="xs" />
             {paused ? (
               <span data-campaign-state="paused">{CAMPAIGN.paused}</span>
             ) : stopped ? (
@@ -96,14 +98,15 @@ export function CampaignTile({
       >
         {funnelOf(campaign.progress).map((row) => (
           <span key={row.word} data-funnel={row.tone} className="flex items-center gap-2">
-            <span className="w-11 flex-none">{row.word}</span>
-            <span className="relative h-1 min-w-0 flex-1 rounded-full bg-paper-3">
+            <span className="w-14 flex-none text-ink-3">{row.word}</span>
+            <span className="flex h-1.5 min-w-0 flex-1 rounded-full bg-paper-3">
               <span
                 data-bar=""
                 data-share={Math.round(row.share * 1000) / 1000}
-                style={{ transform: `scaleX(${Math.round(row.share * 1000) / 1000})` }}
-                className={cn("absolute inset-0 origin-left rounded-full", BAR[row.tone])}
+                style={{ flexGrow: row.share }}
+                className={cn("rounded-full", row.share > 0 && "min-w-1.5", BAR[row.tone])}
               />
+              <span style={{ flexGrow: 1 - row.share }} />
             </span>
             <span className="w-8 flex-none text-right text-ink">{row.count}</span>
           </span>

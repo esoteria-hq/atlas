@@ -134,8 +134,8 @@ function ApprovalMenu({
   );
 }
 
-/** The box's single bottom row in a code session: attach and approval on the left;
- * model/effort (with optional reviewer inside), context ring, and voice/send keys on the right. */
+/** The box's single bottom row in a code session: approval on the left; the same keys every box has
+ * on the right, its model picker with effort and an optional reviewer inside. */
 export function CodeComposerInnerControls({
   codeSession,
   context = null,
@@ -153,21 +153,21 @@ export function CodeComposerInnerControls({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1 px-2.5 pt-1 pb-2 text-ink-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1">
-        {leading}
         <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
       </div>
       <div className="ml-auto flex flex-none items-center gap-1.5">
-        <ModelEffortPicker
-          codeSession={codeSession}
-          showReviewer
-          reviewerNote={isAtlasHarness ? undefined : "Cross-family review over the diff"}
-          onUpdate={onUpdate}
-        />
         <ComposerUsageRing
           context={context}
           program={
             isAtlasHarness ? null : (PLAN_OF_PROGRAM[codeSession.harness ?? ""] ?? "unknown")
           }
+        />
+        {leading}
+        <ModelEffortPicker
+          codeSession={codeSession}
+          showReviewer
+          reviewerNote={isAtlasHarness ? undefined : "Cross-family review over the diff"}
+          onUpdate={onUpdate}
         />
         {trailing}
       </div>

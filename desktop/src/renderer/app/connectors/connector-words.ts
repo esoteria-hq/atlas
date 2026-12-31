@@ -13,7 +13,8 @@ import {
 import { customLost } from "../../api/custom-mcp";
 import { macAppState, type MacAppState } from "../../api/local-connectors";
 import { categoryName, connectorCategory } from "./connector-categories";
-import { clockOf, daysFrom, whenOf } from "../../lib/time";
+import { clockIn, type Zone } from "../../lib/day-clock";
+import { daysFrom, whenOf } from "../../lib/time";
 import { cap } from "../../lib/words";
 import type { Section } from "../shell/nav";
 
@@ -45,8 +46,15 @@ export function matches(c: Connector, shelves: readonly ShelfMeta[], words: stri
   ].some((text) => text.toLowerCase().includes(find));
 }
 
-export const connectedCount = (list: readonly Connector[], customs: readonly unknown[]) =>
-  connectedRows(list).length + customs.length;
+/** What works now: an app that waits on the user is counted there, not here. */
+export const connectedCount = (
+  list: readonly Connector[],
+  customs: readonly McpConnectionView[],
+): number =>
+  connectedRows(list).length +
+  customs.length -
+  lostIds(list, customs).length -
+  setupIds(list, customs).length;
 
 export const lostIds = (list: readonly Connector[], customs: readonly McpConnectionView[]) => [
   ...list.filter(needsYou).map((c) => c.id),
@@ -93,13 +101,21 @@ function connectorSetup(c: Connector): CardSetup | null {
     return { words: `Needs ${blocked.join(", ")}`, action: "Grant access" };
   }
   const asks = c.connect?.kind === "key" ? (c.connect.asks ?? []) : [];
-  if (asks.length && asks.some((ask) => !c.access?.answers?.[ask.id])) {
-    return { words: "Finish setup", action: "Finish setup", focus: "answers" };
+  const left = asks.filter((ask) => !c.access?.answers?.[ask.id]).length;
+  if (left > 0) {
+    return {
+      words: `${left} ${left === 1 ? "question" : "questions"} left`,
+      action: "Finish setup",
+      focus: "answers",
+    };
   }
   return null;
 }
 
 export const needsSetup = (c: Connector): boolean => connectorSetup(c) !== null;
+
+/** What is left to do before a connected app is ready, as its card, its window and Work say it. */
+export const setupWords = (c: Connector): string | null => connectorSetup(c)?.words ?? null;
 
 /**
  * A connected custom MCP whose tools are all switched off still needs setup before Atlas can use
@@ -200,8 +216,8 @@ export function localStatus(c: Connector, offline: boolean): ConnectionStatus {
   return status;
 }
 
-export const localRowStatus = (c: Connector, offline: boolean, now: Date): string =>
-  heldBack(c) ?? statusOf(c, offline, now);
+export const localRowStatus = (c: Connector, offline: boolean, now: Date, zone?: Zone): string =>
+  heldBack(c) ?? statusOf(c, offline, now, zone);
 
 export const WAITS_FOR_THE_CLOUD_COMPUTER = "Waits for the cloud computer";
 
@@ -316,9 +332,10 @@ export const OPENS: Readonly<Record<string, { label: string; section: Section }>
   finance: { label: "See what it found", section: "approvals" },
 };
 
-export function readWhen(at: string, now: Date): string {
-  const t = new Date(at);
-  return `read ${daysFrom(t.getTime(), now.getTime()) === 0 ? clockOf(t) : whenOf(t, now)}`;
+/** On the clock of `zone` when given, else this computer's. */
+export function readWhen(at: string, now: Date, zone?: Zone): string {
+  const t = Date.parse(at);
+  return `read ${daysFrom(t, now.getTime(), zone) === 0 ? clockIn(t, zone) : whenOf(t, now, zone)}`;
 }
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? cap(text) : `${cap(text)}.`);
@@ -364,8 +381,10 @@ export function allowed(c: Connector): string | null {
   return c.access.products.join(" · ") || "No products allowed.";
 }
 
-export function statusOf(c: Connector, offline: boolean, now: Date): string {
+export function statusOf(c: Connector, offline: boolean, now: Date, zone?: Zone): string {
   if (offline && !worksOffline(c)) return "Held until Atlas is back online";
   if (needsYou(c)) return stopped(c);
-  return c.access?.read?.at ? cap(readWhen(c.access.read.at, now)) : "Working";
+  const setup = setupWords(c);
+  if (setup) return setup;
+  return c.access?.read?.at ? cap(readWhen(c.access.read.at, now, zone)) : "Working";
 }

@@ -13,6 +13,7 @@ import { EngineContext } from "../api/engine-context";
 import { attempt } from "../lib/attempt";
 import { startInlineDictate } from "../lib/inline-dictate";
 import { every, nextFrame } from "../lib/timers";
+import { $hearing } from "../store/orb-seat";
 import { beginDictationActivity } from "../store/read-aloud";
 import { Icon } from "./icon";
 import { toast } from "./toast";
@@ -132,6 +133,15 @@ export function useInlineDictate({
     },
     [],
   );
+
+  // The orb in the box hears it too (components/orb/orb-hand.ts).
+  useEffect(() => {
+    if (!listening) return;
+    return () => $hearing.set(null);
+  }, [listening]);
+  useEffect(() => {
+    if (listening) $hearing.set(level);
+  }, [listening, level]);
 
   const scrollFieldToTail = () => {
     nextFrame(() => {
@@ -299,7 +309,7 @@ function DictateControls({
           title="Cancel dictation (Esc)"
           disabled={disabled}
           onClick={controller.cancel}
-          className="inline-flex h-8 flex-none items-center rounded-full px-2 text-faint font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-8 flex-none items-center rounded-[10px] px-2 text-faint font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50"
         >
           Cancel
         </button>
@@ -311,7 +321,7 @@ function DictateControls({
           title="Stop dictation (⌘D)"
           disabled={disabled}
           onClick={controller.toggle}
-          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-hair bg-paper px-2.5 text-faint font-medium text-ink transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-[10px] border border-hair bg-paper px-2.5 text-faint font-medium text-ink transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
         >
           <span aria-hidden="true" className="inline-flex h-3 items-center gap-[2px]">
             {BAR_WEIGHTS.map((weight, index) => (

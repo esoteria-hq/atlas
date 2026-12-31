@@ -3,7 +3,7 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachBox } from "./open-main-window";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -100,14 +100,13 @@ it("Escape from a time leaves a form with words in it open", async () => {
 it("what the user is asking on the Calendar outlives a form they open and leave", async () => {
   const { user, find } = await openFindATime();
   await user.click(find.getByRole("button", { name: "Close" }));
-  const ask = screen.getByRole("textbox", { name: /Ask about your calendar/ });
+  const ask = await reachBox(/Ask about your calendar/);
   await user.type(ask, "When is Priya free");
+  await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "New meeting" }));
   await user.click(await screen.findByRole("button", { name: "Set the time by hand" }));
   await user.click(await screen.findByRole("button", { name: "Cancel" }));
-  expect(screen.getByRole("textbox", { name: /Ask about your calendar/ })).toHaveTextContent(
-    "When is Priya free",
-  );
+  expect(await reachBox(/Ask about your calendar/)).toHaveTextContent("When is Priya free");
 });
 
 it("Close and Cancel still close them, with focus back on the key that opened them", async () => {

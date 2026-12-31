@@ -11,6 +11,7 @@ import { oneReadAtATime, retryDelay } from "../api/read-again";
 import type { CardPart } from "./chat";
 import { setAside, setAsideUntilOf } from "../../shared/card-outcome";
 import { cardDecisions, type Decide } from "./chat-cards";
+import { NONE_YET } from "./card-passkeys";
 import { updater } from "./updater";
 import { keyedTimers, oneTimer } from "../lib/timers";
 
@@ -35,6 +36,9 @@ export interface ApprovalsState {
 export interface Approvals {
   readonly $approvals: ReadableAtom<ApprovalsState>;
   decide: Decide;
+  /** `decide`, for one with no card on screen to say it: resolves with what stops it from going, or
+   * null once Atlas has it. */
+  decided(...decision: Parameters<Decide>): Promise<string | null>;
   /** Applies cards already returned by approval.decide_all without waiting for WS events. */
   apply(cards: readonly ApprovalCard[]): void;
   /** Reads the list again: a result's Dismiss took the approval cards its work prepared. */
@@ -272,12 +276,15 @@ export function createApprovals(
       changePart(id, (part) => ({ ...part, ...change }));
     },
   });
-  const decide: Decide = (cardId, decision, by, edits, expectedRevision, decisionId, ...more) => {
+  const decided: Approvals["decided"] = async (cardId, ...decision) => {
     decidedHere.add(cardId);
     const copy = queries?.getQueryData(copied.queryKey);
     if (copy) toCopy(read ? copyOf() : copy.filter((card) => card.id !== cardId));
-    void send(cardId, decision, by, edits, expectedRevision, decisionId, ...more);
+    if (await send(cardId, ...decision)) return null;
+    const part = $approvals.get().parts.find((one) => one.card.id === cardId);
+    return part?.problem ?? (part?.addPasskey ? NONE_YET : null);
   };
+  const decide: Decide = (...decision) => void decided(...decision);
 
   const apply = (cards: readonly ApprovalCard[]) => {
     for (const card of cards) changed(card);
@@ -291,7 +298,7 @@ export function createApprovals(
     if (engine.state === "open") refresh();
   };
 
-  return { $approvals, decide, apply, refresh, reset };
+  return { $approvals, decide, decided, apply, refresh, reset };
 }
 
 const waits = (card: ApprovalCard) => card.status === "pending" && !setAside(card);

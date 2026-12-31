@@ -8,7 +8,7 @@ import { useScreenStream } from "./screen-stream";
 import { isCloudComputer, pictureOf, placeWords } from "./screen-words";
 
 const PILL =
-  "pointer-events-none rounded-full bg-black/85 px-3 py-1.5 text-meta font-bold text-white";
+  "pointer-events-none rounded-[10px] bg-black/85 px-3 py-1.5 text-meta font-bold text-white";
 
 export function ScreenPreview({
   sessionId,

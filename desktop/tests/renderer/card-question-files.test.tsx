@@ -58,7 +58,7 @@ it.each([false, true])("submits a question file after reload=%s", async (reloade
     answer({ accepted: true });
   };
   const { user } = await openMainWindow({ engine });
-  expect(await screen.findByText("Atlas is stopped on 1 thing.")).toBeVisible();
+  expect(await screen.findByText("1 blocked")).toBeVisible();
   expect(await screen.findByText("Can you provide the pilot pricing file?")).toBeVisible();
   await railTo(user, /^Needs you/);
   const card = await region("Can you provide the pilot pricing file?");

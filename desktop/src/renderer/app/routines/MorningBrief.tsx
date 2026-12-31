@@ -5,14 +5,17 @@ import { clockWords } from "../../../shared/clock-words";
 import { useAccountApi } from "../../api/engine-account";
 import { ROUTINES_KEY } from "../../api/routines";
 import { type SettingsRead, SETTINGS_KEY, useSettings } from "../../api/settings";
-import { ReadFailed, Section } from "../../components/page";
-import { toast } from "../../components/toast";
+import { ReadFailed } from "../../components/page";
+import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Select } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { notSaved } from "../settings";
+import { focusOn } from "./focus-on";
+import { RoutineCard } from "./RoutineCard";
+import { saidRhythm } from "./rhythm";
 
 export const MORNING_BRIEF = "brief:morning";
 
@@ -65,32 +68,83 @@ export function MorningBriefSwitch() {
   );
 }
 
-export function MorningBriefTime() {
+/** The time it comes, to pick; `words` in its place while it can't be picked here. */
+export function MorningBriefTime({ words }: { words?: string }) {
   const { settings } = useBriefSettings();
-  if (!settings?.morningTime) return null;
-  return <MorningTime settings={settings} time={settings.morningTime} />;
+  if (!settings?.morningTime) return words ?? null;
+  return (
+    <>
+      {words && <span className="sr-only">{words}</span>}
+      <MorningTime settings={settings} time={settings.morningTime} />
+    </>
+  );
 }
 
-export function MorningBriefGroup() {
+/** Whether the brief has settings to show while no routine of the list is it. */
+export function useBriefAlone(missing: boolean): boolean {
+  const { settings, failed } = useBriefSettings();
+  return missing && (!!settings || failed);
+}
+
+/** The brief with no routine of its own in the list: its switch and time all the same. */
+export function MorningBriefCard({ now, zone }: { now: Date; zone?: string | null | undefined }) {
   const { settings, failed, retry, retrying } = useBriefSettings();
   const line = useMorningBriefLine();
-  if (!settings && !failed) return null;
-  return (
-    <Section label="Morning brief" anchor="morning-brief">
-      {failed ? (
+  if (failed)
+    return (
+      <li className="w-[248px] flex-none list-none">
         <ReadFailed what={SETTINGS} onRetry={retry} busy={retrying} />
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-row text-ink">What needs you, each morning.</span>
-            {line && <span className="text-meta text-ink-3">{line}</span>}
-          </span>
-          <MorningBriefTime />
-          <MorningBriefSwitch />
-        </div>
-      )}
-    </Section>
+      </li>
+    );
+  const time = settings?.morningTime;
+  return (
+    <RoutineCard
+      id={MORNING_BRIEF}
+      data-ui-anchor="morning-brief"
+      looks={{ icon: "sun", light: "dawn" }}
+      dim={!settings?.morningBrief}
+      rhythm={time ? saidRhythm(`every day at ${timeSaid(time)}`) : null}
+      now={now}
+      zone={zone}
+      corner={<MorningBriefSwitch />}
+      foot={time && <MorningBriefTime />}
+    >
+      <span className="text-row leading-[1.3] font-medium">Morning brief</span>
+      <span className="text-meta text-ink-3">{line ?? "What needs you, each morning."}</span>
+    </RoutineCard>
   );
+}
+
+/** Pulling the brief's run along the strip sets its time; null while that can't be saved. */
+export function useMorningTimeSet(): ((time: string) => Promise<boolean>) | null {
+  const { settings } = useBriefSettings();
+  const { setMorningTime } = useAccountApi();
+  const queries = useQueryClient();
+  const offline = useOffline();
+  const was = settings?.morningTime;
+  if (!setMorningTime || !was || !settings.morningBrief || offline) return null;
+  const put = async (time: string) => {
+    const saved = await attempt(
+      setMorningTime(time).then(async () => {
+        await queries.invalidateQueries({ queryKey: SETTINGS_KEY });
+        await queries.invalidateQueries({ queryKey: ROUTINES_KEY });
+      }),
+    );
+    if (!saved.ok) toast(notSaved(saved.error));
+    return saved.ok;
+  };
+  return async (time) => {
+    const done = await put(time);
+    if (done)
+      toastWithUndo(`The morning brief now comes at ${timeSaid(time)}.`, {
+        label: "Move the morning brief",
+        run: () => {
+          focusOn(MORNING_BRIEF);
+          void put(was).then(() => focusOn(MORNING_BRIEF));
+        },
+      });
+    return done;
+  };
 }
 
 function useMorningBrief() {

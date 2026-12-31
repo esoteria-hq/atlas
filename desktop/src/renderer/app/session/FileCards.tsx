@@ -1,5 +1,6 @@
 // The cards for the files an answer names on MEDIA: lines (Hermes's PreviewAttachment).
-import { createContext, use, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import type { ArtifactView } from "../../../contract/generated";
 import type { CodingJobComputer } from "../../../contract/generated";
 import { useChatExtras } from "../../api/chat-extras";
 import { useCodingJobCards } from "../../api/coding-jobs";
@@ -12,6 +13,7 @@ import {
 } from "../../api/session-files";
 import { useFilesApi } from "../../api/published-files";
 import { Icon, type IconName } from "../../components/icon";
+import { Plate } from "../../components/plate";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { fileItem } from "../../store/side-pane";
@@ -23,6 +25,9 @@ import { PictureViewer, type ViewedPicture } from "../files/PictureViewer";
 import { isWebPage } from "../files/SealedPage";
 import { viewedPicture } from "../files/viewed-pictures";
 import { fileWord, sizeOf } from "../files/file-words";
+import { KIND_MARK, PieceArt } from "../make";
+import { BlankPiece, FilePiece, kindOfPiece, PIECE_PX } from "./FilePiece";
+import { SideRow } from "./SideRow";
 import { codingJobOf, isMacPath, MacFileCard } from "./MacFileCards";
 import { useBoxHandles } from "./box-handle";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
@@ -61,8 +66,9 @@ export function FileCards({ paths }: { paths: string[] }) {
     for (const path of unasked) asked.current.add(path);
     void files.refetch();
   }, [stale, paths, missing, files]);
+  const beside = paths.length > 1;
   return (
-    <div className="grid w-fit max-w-full gap-2">
+    <Together beside={beside}>
       {paths.map((path) => {
         if (onTheMac(path)) {
           return (
@@ -72,35 +78,52 @@ export function FileCards({ paths }: { paths: string[] }) {
               computer={computerOf(path)}
               card={CARD}
               tile={(icon) => <Tile icon={icon} />}
+              beside={beside}
             />
           );
         }
         const file = found(path);
         return file ? (
-          <ShownFile key={path} file={file} />
+          <ShownFile key={path} file={file} beside={beside} />
         ) : (
-          <MissingCard key={path} path={path} waiting={files.isFetching || !files.data || stale} />
+          <MissingCard
+            key={path}
+            path={path}
+            waiting={files.isFetching || !files.data || stale}
+            beside={beside}
+          />
         );
       })}
-    </div>
+    </Together>
   );
 }
 
 export function SessionFileCards({ files }: { files: SessionFile[] }) {
+  const beside = files.length > 1;
   return (
-    <div className="grid w-fit max-w-full gap-2">
+    <Together beside={beside}>
       {files.map((file) => (
-        <ShownFile key={file.id} file={file} />
+        <ShownFile key={file.id} file={file} beside={beside} />
       ))}
-    </div>
+    </Together>
   );
 }
 
-function ShownFile({ file }: { file: SessionFile }) {
-  return file.kind === "image" ? <Picture file={file} /> : <FileCard file={file} />;
+/** One file is a line; several stand side by side, each as its cover. */
+function Together({ beside, children }: { beside: boolean; children: ReactNode }) {
+  return beside ? (
+    <SideRow>{children}</SideRow>
+  ) : (
+    <div className="grid w-fit max-w-full gap-2">{children}</div>
+  );
 }
 
-function Picture({ file }: { file: SessionFile }) {
+function ShownFile({ file, beside }: { file: SessionFile; beside: boolean }) {
+  if (file.kind === "image") return <Picture file={file} beside={beside} />;
+  return beside ? <PieceOfFile file={file} /> : <FileCard file={file} />;
+}
+
+function Picture({ file, beside }: { file: SessionFile; beside: boolean }) {
   const { attach } = useLocalSource(file.id, file.mediaType);
   const files = useFilesApi();
   const sessionFiles = useSessionFiles(useSessionId()).data ?? [];
@@ -130,7 +153,10 @@ function Picture({ file }: { file: SessionFile }) {
     <div
       role="group"
       aria-label={file.name}
-      className="group relative w-fit max-w-[min(100%,420px)] overflow-hidden rounded-[10px] bg-well shadow-(--shadow-card)"
+      className={cn(
+        "group relative w-fit overflow-hidden bg-well shadow-(--shadow-card)",
+        beside ? "max-w-[320px] rounded-[14px]" : "max-w-[min(100%,420px)] rounded-[10px]",
+      )}
     >
       <button
         data-raw="tile"
@@ -142,7 +168,11 @@ function Picture({ file }: { file: SessionFile }) {
         <img
           ref={attach}
           alt={file.name}
-          className="block max-h-[280px] min-h-16 max-w-full min-w-24 object-contain"
+          draggable={!beside}
+          className={cn(
+            "block max-w-full min-w-24",
+            beside ? "h-[156px] object-cover" : "max-h-[280px] min-h-16 object-contain",
+          )}
         />
       </button>
       <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
@@ -203,6 +233,47 @@ function FileCard({ file }: { file: SessionFile }) {
   );
 }
 
+/** The file among others: its cover opens it beside the chat. */
+function PieceOfFile({ file }: { file: SessionFile }) {
+  const { open, toggle } = usePaneToggle(fileItem(file));
+  const drawNow = useCanvasAhead(isCanvas(file) ? file : null);
+  return (
+    <FilePiece
+      name={file.name}
+      cover={
+        <PieceArt
+          source={{ as: "file", kind: kindOfPiece(file), versions: [viewOf(file)] }}
+          icon={KIND_MARK[kindOfPiece(file)]}
+          word={fileWord(file.name)}
+          height={PIECE_PX}
+        />
+      }
+      said={saidOf(file)}
+      more={file.unfinished && <UnfinishedLine unfinished={file.unfinished} />}
+      open={{ word: open ? "Hide" : "Open preview", on: open, run: toggle }}
+      onAhead={drawNow}
+      keys={<FileKeys file={file} small />}
+    />
+  );
+}
+
+/** The file as the engine lists it, from what its chat knows of it. */
+const viewOf = (file: SessionFile): ArtifactView => ({
+  id: file.id,
+  task_id: "",
+  session_id: "",
+  reply_id: null,
+  name: file.name,
+  kind: file.kind === "audio" ? "other" : file.kind,
+  media_type: file.mediaType,
+  size: file.bytes,
+  digest: "",
+  created_at: file.madeAt,
+});
+
+const saidOf = (file: SessionFile) =>
+  [file.plan && "Plan", fileWord(file.name), sizeOf(file.bytes)].filter(Boolean).join(" · ");
+
 /** An unfinished file's words (docs/adr/2026-10-29-files-atlas-makes-stay-in-atlas.md). */
 const UNFINISHED = {
   failed: "Unfinished: its checks failed",
@@ -242,6 +313,24 @@ function FileLine({
   toggle: () => void;
   opens?: string;
 }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <Tile icon={icon} />
+      <span className="mr-3.5 flex min-w-0 flex-1 flex-col">
+        <b className="truncate text-meta font-medium">{file.name}</b>
+        <span className="truncate text-faint text-ink-3">{saidOf(file)}</span>
+        {file.unfinished && <UnfinishedLine unfinished={file.unfinished} />}
+      </span>
+      <Button variant="quiet" size="sm" className="flex-none" onClick={toggle}>
+        {open ? "Hide" : opens}
+      </Button>
+      <FileKeys file={file} />
+    </div>
+  );
+}
+
+/** Its place in the user's Drive, and a copy of it. */
+function FileKeys({ file, small = false }: { file: SessionFile; small?: boolean }) {
   const files = useFilesApi();
   const [saving, setSaving] = useState(false);
   const downloading = downloadWords(file);
@@ -251,48 +340,51 @@ function FileLine({
     setSaving(false);
   };
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <Tile icon={icon} />
-      <span className="mr-3.5 flex min-w-0 flex-1 flex-col">
-        <b className="truncate text-meta font-medium">{file.name}</b>
-        <span className="truncate text-faint text-ink-3">
-          {[file.plan && "Plan", fileWord(file.name), sizeOf(file.bytes)]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-        {file.unfinished && <UnfinishedLine unfinished={file.unfinished} />}
-      </span>
-      <Button variant="quiet" size="sm" className="flex-none" onClick={toggle}>
-        {open ? "Hide" : opens}
-      </Button>
+    <>
       {file.driveFile && <DriveFileKey driveFile={file.driveFile} removed={file.driveRemoved} />}
       {downloading && (
         <Button
           variant="ghost"
-          size="icon-sm"
+          size={small ? "icon-xs" : "icon-sm"}
           className="flex-none"
           aria-label={isCanvas(file) ? `Download ${file.name} as a PDF` : `Download ${file.name}`}
           title={isCanvas(file) ? `Download ${file.name} as a PDF` : `Download ${file.name}`}
           disabled={saving}
           onClick={() => void download()}
         >
-          <Icon name="download" size="s" />
+          <Icon name="download" size={small ? "xs" : "s"} />
         </Button>
       )}
-    </div>
+    </>
   );
 }
 
-function MissingCard({ path, waiting }: { path: string; waiting: boolean }) {
+function MissingCard({
+  path,
+  waiting,
+  beside,
+}: {
+  path: string;
+  waiting: boolean;
+  beside: boolean;
+}) {
   const name = path.split("/").pop() || path;
+  const said = waiting ? "Opening the file" : "This file isn't available";
+  if (beside)
+    return (
+      <FilePiece
+        name={name}
+        cover={<BlankPiece kind={kindOfPiece({ kind: "office", name })} name={name} />}
+        said={said}
+        waiting={waiting}
+      />
+    );
   return (
     <div role="group" aria-label={name} aria-busy={waiting || undefined} className={CARD}>
       <Tile icon="file" />
       <span className="mr-3.5 flex min-w-0 flex-1 flex-col">
         <b className="truncate text-meta font-medium">{name}</b>
-        <span className="truncate text-faint text-ink-3">
-          {waiting ? "Opening the file" : "This file isn't available"}
-        </span>
+        <span className="truncate text-faint text-ink-3">{said}</span>
       </span>
     </div>
   );
@@ -313,16 +405,12 @@ export function WorkFileCard({ file, onOpen }: { file: SessionFile; onOpen: () =
 }
 
 export function Tile({ icon }: { icon: IconName }) {
-  return (
-    <span className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2">
-      <Icon name={icon} size="s" />
-    </span>
-  );
+  return <Plate icon={icon} size="m" />;
 }
 
 function iconOf(file: SessionFile): IconName {
   if (isWebPage(file)) return "globe";
-  if (/\.(xlsx?|csv|tsv|ods)$/i.test(file.name)) return "grid";
+  if (/\.(xlsx?|csv|tsv|ods)$/i.test(file.name)) return "sheet";
   if (file.kind === "image") return "camera";
   if (file.kind === "video") return "play";
   if (file.kind === "other") return "file";

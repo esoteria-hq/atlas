@@ -55,7 +55,7 @@ export function ConnectMailAndCalendar({
       </div>
       <ul
         aria-label="Mail and calendar"
-        className="m-0 flex w-full max-w-[540px] list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
+        className="m-0 flex w-full max-w-[540px] list-none flex-col p-0"
       >
         {offers.map((offer) => (
           <MailRow key={offer.provider} offer={offer} />

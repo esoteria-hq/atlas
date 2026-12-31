@@ -37,7 +37,7 @@ for (const platform of ["darwin", "win32"]) {
       expect(connect).toHaveBeenCalledOnce();
 
       await user.clear(screen.getByRole("searchbox", { name: "Search connectors" }));
-      const tile = within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
+      const tile = within(screen.getByRole("region", { name: /^Connected/ })).getByRole("article", {
         name: "Obsidian",
       });
       const vaultWord = within(tile).getByText("Sales");
@@ -60,7 +60,7 @@ for (const platform of ["darwin", "win32"]) {
         }),
       );
       expect(disconnect).toHaveBeenCalledOnce();
-      await waitFor(() => expect(screen.queryByRole("region", { name: "Connected" })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("region", { name: /^Connected/ })).toBeNull());
     });
   });
 }

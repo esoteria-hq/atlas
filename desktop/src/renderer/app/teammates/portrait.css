@@ -1,0 +1,83 @@
+/* A teammate's portrait (TeammatePortrait.tsx) and the card it leads. */
+.teammate-portrait [data-lace] {
+  transform-origin: 0 0;
+}
+/* Being added: the laces go round, one against the other, until the answer is back. */
+.teammate-portrait[data-joining] [data-lace] {
+  animation: joining 9s linear infinite;
+}
+.teammate-portrait[data-joining] [data-lace="inner"] {
+  animation-direction: reverse;
+}
+@keyframes joining {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .teammate-portrait[data-joining] [data-lace] {
+    animation: none;
+  }
+}
+
+/* Someone on Teammates (plugins/TeammatesTab.tsx): their portrait takes all the card has over their
+   words, so nothing stands empty between the two. The card is as wide as that makes it. */
+.member-card.lane-tall {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  width: calc(var(--tall) - 126px);
+  min-width: 252px;
+  height: var(--tall);
+}
+.member-card.lane-tall > .member-portrait {
+  /* Only words too long for the room left under it make it smaller. */
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 1;
+}
+/* Few enough that all of them are tall: in a big window, as large as the lane, and more said. */
+.lane-tiles.lane-grand > .member-card.lane-tall {
+  --tall: var(--grand);
+  grid-row: 1 / span var(--tiles);
+}
+[data-lane-room~="grand"] .lane-tiles.lane-grand .member-about {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  -webkit-line-clamp: 4;
+}
+/* Beside their words, two or more to a column, or on a lane too short for a tall card. */
+.member-card.member-beside,
+[data-lane-room~="one"] .member-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 20px;
+  width: 388px;
+  min-width: 0;
+  height: auto;
+}
+.member-card.member-beside > .member-portrait,
+[data-lane-room~="one"] .member-card > .member-portrait {
+  flex: none;
+  width: auto;
+  height: 100%;
+  max-width: 176px;
+  max-height: 176px;
+  aspect-ratio: 1;
+}
+.member-card.member-beside > span:not(.member-portrait),
+[data-lane-room~="one"] .member-card > span:not(.member-portrait) {
+  flex: 1 1 0;
+}
+.member-card.member-beside .member-about,
+[data-lane-room~="one"] .member-about {
+  -webkit-line-clamp: 4;
+}
+[data-lane-room~="short"] .member-card {
+  width: 340px;
+}
+[data-lane-room~="short"] .member-about {
+  -webkit-line-clamp: 2;
+}

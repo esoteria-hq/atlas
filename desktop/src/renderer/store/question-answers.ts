@@ -28,24 +28,34 @@ interface PendingAnswer {
   heard: Heard;
   engine: EngineClient;
   answer: QuestionAnswer;
-  phase: "held" | "sending" | "said";
+  /** `failed`: it didn't go, and `problem` says why; it stands until sent again or taken back. */
+  phase: "held" | "sending" | "said" | "failed";
+  problem?: string;
   disconnect: () => void;
 }
 export const $questionAnswers = atom<Readonly<Record<string, PendingAnswer>>>({});
 const engines = new WeakMap<EngineClient, string>();
-const refreshAnswer = new WeakMap<EngineClient, (session: string, task: string) => void>();
+/** What a chat does with an answer to its question. */
+interface Answering {
+  /** It was taken: the chat and its task are read again. */
+  refresh(session: string, task: string): void;
+  /** It is on its way: the chat is at work at once. Returns the way back for one not taken. */
+  goesOn(session: string): () => void;
+}
+const answering = new WeakMap<EngineClient, Answering>();
 
-export function setQuestionAnswerRefresh(
-  engine: EngineClient,
-  refresh: ((session: string, task: string) => void) | null,
-) {
-  if (refresh) refreshAnswer.set(engine, refresh);
-  else refreshAnswer.delete(engine);
+export function setAnswering(engine: EngineClient, chats: Answering | null) {
+  if (chats) answering.set(engine, chats);
+  else answering.delete(engine);
 }
 
 export function refreshQuestionAnswer(engine: EngineClient, session: string, task: string) {
-  refreshAnswer.get(engine)?.(session, task);
+  answering.get(engine)?.refresh(session, task);
 }
+
+/** An answer Atlas waited on is on its way to it. */
+export const answerGoes = (engine: EngineClient, session: string): (() => void) =>
+  answering.get(engine)?.goesOn(session) ?? (() => undefined);
 
 /** A fresh direction supersedes held answers in that session, including a pending preflight. */
 export function cancelQuestionAnswers(engine: EngineClient, session: string) {
@@ -72,17 +82,51 @@ export function forgetQuestionAnswer(target: string) {
   );
 }
 
+/** The answer in `session` still waiting out its Undo, so Escape can take it back. */
+export const heldAnswerIn = (session: string | null): boolean =>
+  Object.values($questionAnswers.get()).some(
+    ({ phase, answer }) =>
+      phase === "held" && (answer.chatSessionId ?? answer.sessionId) === session,
+  );
+
+const isDrawn = (task: string) =>
+  document.querySelector(`[data-question-card="${CSS.escape(task)}"]`) !== null;
+
+/** Keeps what the user answered on its card, with why it didn't go; said aloud when its card isn't
+ * on screen. */
+function failQuestionAnswer(target: string, problem: string) {
+  const pending = $questionAnswers.get()[target];
+  if (!pending) return;
+  undoHeard(target);
+  $questionAnswers.set({
+    ...$questionAnswers.get(),
+    [target]: { ...pending, phase: "failed", problem },
+  });
+  if (!isDrawn(pending.answer.taskId)) toast(problem);
+}
+
+/** Sends an answer that didn't go once more, as it was. */
+export function sendAnswerAgain(target: string) {
+  const pending = $questionAnswers.get()[target];
+  if (pending?.phase !== "failed") return;
+  const { problem: _, ...answer } = pending;
+  $questionAnswers.set({ ...$questionAnswers.get(), [target]: { ...answer, phase: "held" } });
+  void sendQuestionAnswer(target);
+}
+
 export function holdQuestionAnswer(engine: EngineClient, heard: Heard, answer: QuestionAnswer) {
-  if ($questionAnswers.get()[heard.target]) return;
+  const before = $questionAnswers.get()[heard.target];
+  if (before?.phase === "failed") forgetQuestionAnswer(heard.target);
+  else if (before) return;
   if (engine.state !== "open") {
     toast(NOT_TAKEN);
     return;
   }
   const disconnect = engine.onState((state) => {
     if (state === "open") return;
-    const went = $questionAnswers.get()[heard.target]?.phase === "said";
-    forgetQuestionAnswer(heard.target);
-    if (!went) toast(NOT_TAKEN);
+    const phase = $questionAnswers.get()[heard.target]?.phase;
+    if (phase === "said") forgetQuestionAnswer(heard.target);
+    else if (phase !== "failed") failQuestionAnswer(heard.target, NOT_TAKEN);
   });
   $questionAnswers.set({
     ...$questionAnswers.get(),
@@ -98,7 +142,7 @@ export function holdQuestionAnswer(engine: EngineClient, heard: Heard, answer: Q
       disconnect,
     },
   });
-  hear(heard);
+  hear(heard, () => forgetQuestionAnswer(heard.target));
 }
 
 /**
@@ -110,6 +154,8 @@ export async function sendQuestionAnswer(target: string) {
   const sending: PendingAnswer = { ...pending, phase: "sending" };
   $questionAnswers.set({ ...$questionAnswers.get(), [target]: sending });
   const { engine, answer } = sending;
+  const session = answer.chatSessionId ?? answer.sessionId;
+  let giveBack = () => {};
   const stillMine = () => engine.state === "open" && $questionAnswers.get()[target] === sending;
   try {
     const [listed, question] = await Promise.all([
@@ -134,6 +180,7 @@ export async function sendQuestionAnswer(target: string) {
       toast(CHANGED);
       return;
     }
+    if (question.blocking !== false) giveBack = answerGoes(engine, session);
     const { accepted } = await engine
       .once("task.answer", {
         task_id: answer.taskId,
@@ -147,14 +194,13 @@ export async function sendQuestionAnswer(target: string) {
     if (!stillMine()) return;
     if (accepted) {
       $questionAnswers.set({ ...$questionAnswers.get(), [target]: { ...sending, phase: "said" } });
-      refreshQuestionAnswer(engine, answer.chatSessionId ?? answer.sessionId, answer.taskId);
+      refreshQuestionAnswer(engine, session, answer.taskId);
     } else {
-      forgetQuestionAnswer(target);
-      toast(CHANGED);
+      giveBack();
+      failQuestionAnswer(target, CHANGED);
     }
   } catch (error) {
-    if (!stillMine()) return;
-    forgetQuestionAnswer(target);
-    toast(failureWords(error, NOT_TAKEN));
+    giveBack();
+    if (stillMine()) failQuestionAnswer(target, failureWords(error, NOT_TAKEN));
   }
 }

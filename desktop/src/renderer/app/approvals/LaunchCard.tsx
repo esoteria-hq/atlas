@@ -5,7 +5,9 @@ import type {
   EmailVariant,
   SequenceEmail,
 } from "../../../contract/generated";
-import { CardFolded } from "../../components/card-frame";
+import { useRepZone } from "../../api/settings";
+import { scheduleWords } from "../../lib/field-words";
+import { CardDetails } from "../../components/card-frame";
 import { CameBack, Lines, runsOnLines, QUIET } from "./card-parts";
 
 function people(count: number): string {
@@ -68,11 +70,12 @@ export function LaunchShown({
   done: boolean;
   waiting?: boolean;
 }) {
+  const zone = useRepZone();
   const adding = campaign.action === "add_people";
   const line = [
     people(campaign.people),
     campaign.sending_accounts.length > 0 ? `from ${campaign.sending_accounts.join(", ")}` : "",
-    campaign.schedule.join("; "),
+    campaign.schedule.map((line) => scheduleWords(line, zone)).join("; "),
     campaign.daily_limit === null ? "" : `${campaign.daily_limit.toLocaleString("en-US")} a day`,
   ]
     .filter(Boolean)
@@ -96,9 +99,15 @@ export function LaunchShown({
           Instantly.
         </p>
       )}
-      <CardFolded>
+      <CardDetails
+        label={
+          campaign.emails.length === 1
+            ? "Read the email"
+            : `Read the ${campaign.emails.length} emails`
+        }
+      >
         <Emails emails={campaign.emails} />
-      </CardFolded>
+      </CardDetails>
       {done && campaign.outcome && <p className="m-0 mt-1">{campaign.outcome}</p>}
     </div>
   );
@@ -108,20 +117,46 @@ function capitalised(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-/** `done`: it went through, so what came back is the app's answer. */
-export function AppLaunchShown({ launch, done }: { launch: AppLaunch; done: boolean }) {
+/** The title the engine makes for an app's action when Atlas wrote none, which names it already. */
+export const actionTitle = ({ action, app }: { action: string; app: string }): string =>
+  `Run ${action} in ${app}`;
+
+/** `done`: it went through, so what came back is the app's answer. `titled`: the card's title is
+ * the action, so its line folds. */
+export function AppLaunchShown({
+  launch,
+  done,
+  titled = false,
+}: {
+  launch: AppLaunch;
+  done: boolean;
+  titled?: boolean;
+}) {
   const outcome = launch.outcome;
+  const runs = runsOnLines(launch.runs_on);
   return (
     <div className="flex flex-col gap-1.5">
       <Lines
+        alsoFolded={[
+          ["Action", titled && actionWords(launch.action)],
+          [
+            capitalised(launch.called),
+            /^\d+$/.test(launch.campaign ?? "") ? launch.campaign : null,
+          ],
+          ...runs.inside,
+        ]}
         lines={[
-          ["Action", actionWords(launch.action)],
-          [capitalised(launch.called), launch.campaign ?? "not named"],
+          ["Action", !titled && actionWords(launch.action)],
+          // An app that names it only by its number says nothing the title doesn't.
+          [
+            capitalised(launch.called),
+            /^\d+$/.test(launch.campaign ?? "") ? null : (launch.campaign ?? "not named"),
+          ],
           [
             "People",
             launch.people === null ? `everyone in the ${launch.called}` : people(launch.people),
           ],
-          ...runsOnLines(launch.runs_on),
+          ...runs.shown,
         ]}
       />
       {done && outcome && <p className="m-0 mt-1">{outcome.said}</p>}

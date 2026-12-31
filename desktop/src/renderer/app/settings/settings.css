@@ -1,0 +1,78 @@
+/* Settings where its pane is wide: short rows and small cards stand two abreast, and a row opened
+   to a form takes the whole width. In a narrow window each is one below the other. */
+.set-pane {
+  container: set-pane / inline-size;
+  min-width: 0;
+}
+.set-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 56px;
+}
+.set-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 12px;
+}
+@container set-pane (min-width: 640px) {
+  .set-body:has(> [data-row="joins"] + [data-row="joins"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .set-body > :not([data-row="joins"]) {
+    grid-column: 1 / -1;
+  }
+  .set-pair:not(:has(form)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .set-two {
+    display: grid;
+    grid-auto-flow: dense;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+  }
+  /* A hairline after each cell and under it; the card's own edge cuts the last. */
+  .set-two > *,
+  .set-two > :has(> form) > * {
+    border: 0;
+    box-shadow:
+      1px 0 0 var(--color-hair-2),
+      0 1px 0 var(--color-hair-2);
+  }
+  /* A row opened to its form stays where it is, and so does the one beside it: the form goes under
+     them both. */
+  .set-two > :has(> form) {
+    display: contents;
+  }
+  .set-two > * > [aria-expanded="true"] {
+    background: var(--color-paper);
+  }
+  .set-two > * > form,
+  .set-two > :last-child:nth-child(odd),
+  .set-two > :last-child:nth-child(odd):has(> form) > * {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Two cards abreast are as tall as each other. */
+.set-body > [data-row="joins"] > ul,
+.set-pair > section > ul {
+  flex: 1;
+}
+.set-body > [data-row="joins"] > ul > li,
+.set-pair > section > ul > li:only-child {
+  flex: 1;
+}
+
+/* A permission: its name and how it stands on one line, what it is for under both. */
+.set-grant {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-content: start;
+  align-items: center;
+  padding: 12px 12px 14px 16px;
+}
+.set-grant > [data-says] {
+  grid-column: 2 / -1;
+}

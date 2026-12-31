@@ -17,7 +17,7 @@ export class FakeSavedLogins {
   get rows(): SavedLoginRow[] {
     return this.asked.cards;
   }
-  /** Each Allow and Don't allow, by row. */
+  /** Each Allow and Deny, by row. */
   readonly pressed: { row_id: string; press: "allow" | "decline" }[] = [];
 
   constructor(private readonly engine: FakeEngine) {
@@ -61,7 +61,7 @@ export class FakeSavedLogins {
       if (!row) return refuse(NO_LONGER);
       this.pressed.push({ row_id, press: "decline" });
       answer({ row: this.change(row, "declined") });
-      this.engine.repReplied(row.session_id, "Don't allow.");
+      this.engine.repReplied(row.session_id, "Deny.");
     },
   };
 

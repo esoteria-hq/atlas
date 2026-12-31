@@ -9,7 +9,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CodingJobCard, CodingJobState, HistoryPart } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox, openFromRail, openSessionPage } from "./open-session";
 
 const TITLE = "Fix the login loop";
@@ -298,6 +298,7 @@ describe("the coding job card", () => {
       kind: "image",
       size: 227_721,
     });
+    reachAtlas();
     await user.type(messageBox(), "Build the pricing page on my Mac{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {

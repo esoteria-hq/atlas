@@ -20570,8 +20570,8 @@ export interface RpcMethods {
    */
   "saved_login.allow": { params: SavedLoginParams; result: SavedLoginResult };
   /**
-   * The user's Don't allow on a Vault login's ask: nothing is filled or saved, and the chat carries
-   * on told so. Refused (invalid params) for a row no longer asking.
+   * The user's Deny on a Vault login's ask: nothing is filled or saved, and the chat carries on
+   * told so. Refused (invalid params) for a row no longer asking.
    */
   "saved_login.decline": { params: SavedLoginParams; result: SavedLoginResult };
   /**

@@ -74,16 +74,28 @@ describe("one fresh-press guard per page", () => {
       ).sort(),
     ).toEqual([
       "renderer/app/files/PictureViewer.tsx", // Escape, arrows, zoom keys
+      "renderer/app/home/HomeClock.tsx", // Escape, only while the hour is pulled
+      "renderer/app/needs/tray-motion.ts", // arrows on the tray; Escape puts back what is held
       "renderer/app/session/Composer.tsx", // Escape stops Atlas
       "renderer/app/settings/KeyPicker.tsx", // records a new hotkey
       "renderer/app/shell/Updates.tsx", // holds the window's keys; lets Return and Space through
       "renderer/components/fresh-press-guard.ts", // the guard
+      "renderer/components/orb/orb-hand.ts", // Escape, only while the orb is held
+      "renderer/components/orb/use-reach.ts", // a letter typed at rest: never Return or Space
+      // Escape while an answer waits to go; in an empty message box, an answer's letter and the
+      // Return that sends it, which the guard, listening first, lets through only when fresh.
+      "renderer/components/use-question-keys.ts",
       "renderer/lib/keyboard-focus.ts", // marks keyboard use for focus rings
+      "renderer/lib/use-card-hand.ts", // Escape, only while a board's card is held
+      "renderer/lib/use-carry.ts", // Escape, only while a reminder is carried
       "renderer/lib/use-custom-shortcut.ts", // records a new Code shortcut
+      "renderer/lib/use-put-back.ts", // Escape alone, while something is in the hand
     ]);
     expect(named(/stopImmediatePropagation/)).toEqual([
       "renderer/app/screen/mac-keys.ts",
       "renderer/components/fresh-press-guard.ts",
+      "renderer/components/use-question-keys.ts", // those same keys, heard after the guard
+      "renderer/lib/until-let-go.ts", // Escape alone, while the pointer holds something
     ]);
     expect(named(/keypress|onKeyPress/)).toEqual([]);
   });
@@ -102,10 +114,12 @@ describe("one fresh-press guard per page", () => {
       "a multi-line field that acts on a plain Return: spread `actsOnReturn` on it and list it " +
         "here as (marked), or list it unmarked with why a held Return can't act",
     ).toEqual([
+      "renderer/app/approvals/edit-line.tsx", // a title's Return only keeps a line break out of it
       "renderer/app/approvals/in-place.tsx (marked)", // the draft's words open the editor on Return
       "renderer/app/files/ReviewCommentsTray.tsx", // ⌘Return only, refused held everywhere
       "renderer/app/meeting/WriteUpTab.tsx (marked)", // its box sends on Return
       "renderer/app/memory/FileSections.tsx", // ⌘Return only, refused held everywhere
+      "renderer/app/memory/MemoryEditors.tsx (marked)", // a line's words are saved on Return
       "renderer/app/plugins/SkillFolderModal.tsx", // textarea never submits on Return; only the new-file input acts on Enter
       "renderer/app/session/CodeDiffViewer.tsx", // ⌘Return only, refused held everywhere
       // PromptField carries actsOnReturn; picks active @ mention on Enter

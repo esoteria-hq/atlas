@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # the user took to send themselves and handed back, which nothing has confirmed went. saved: an
 # email kept in the mailbox's Drafts instead of sent. expired, cancelled (by the user's new
 # message), withdrawn, superseded (replaced by a newer draft in the same chat): Atlas withdrew it.
-# denied: the user's no to an action Atlas held (an app permission's Don't allow among them).
+# denied: the user's no to an action Atlas held (an app permission's Deny among them).
 # dismissed: the user's no to any other card. failed: nothing went. cant_tell: Atlas can't tell
 # whether it went.
 type CardOutcomeState = Literal[

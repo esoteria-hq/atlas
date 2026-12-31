@@ -1,4 +1,4 @@
-// A chat's newest waiting card the user never aimed at, and a spoken yes or dismiss.
+// A chat's next waiting card the user never aimed at, and a spoken yes or dismiss.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
@@ -17,9 +17,9 @@ afterEach(() => {
 });
 
 // The rule: a spoken yes or dismiss acts only on a card the user asked
-// for. A chat's newest waiting card the user never aimed at is lit only because it is the newest,
+// for. A chat's oldest waiting card the user never aimed at is lit only because it is next,
 // so it needs a click ("send it", then "yes", must not send such a draft).
-describe("a chat's newest card the user never aimed at", () => {
+describe("a chat's next card the user never aimed at", () => {
   async function chatWith(cards: ApprovalCard[]) {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
@@ -31,9 +31,9 @@ describe("a chat's newest card the user never aimed at", () => {
       );
       run.complete("They wait for your Send.");
     });
-    const newest = cards.at(-1);
-    const card = (await screen.findAllByRole("region", { name: newest?.summary ?? "" })).at(-1);
-    if (!card) throw new Error("The chat's newest card is not drawn.");
+    const [oldest] = cards;
+    const card = (await screen.findAllByRole("region", { name: oldest?.summary ?? "" })).at(-1);
+    if (!card) throw new Error("The chat's next card is not drawn.");
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(card)).toBe(true));
     return { ...page, engine, card };
   }
@@ -42,7 +42,7 @@ describe("a chat's newest card the user never aimed at", () => {
     ["an ask", ASKS],
     ["the count passed", null],
   ])("with %s: “send it” needs a click, and “yes” after it sends nothing", async (_, rule) => {
-    const { engine, say, card } = await chatWith([ruled(OLDER, rule), ruled(EMAIL, rule)]);
+    const { engine, say, card } = await chatWith([ruled(EMAIL, rule), ruled(OLDER, rule)]);
     expect(await say("send it")).toMatchObject({ ...NEEDS_A_CLICK, card: EMAIL.id });
     expect($asking.get()).toBeNull();
     expect(await within(card).findByText("This one needs a click.")).toBeVisible();
@@ -51,7 +51,7 @@ describe("a chat's newest card the user never aimed at", () => {
   });
 
   it("invites no “Send” it would refuse, until the user aims at it", async () => {
-    const { user, card } = await chatWith([ruled(OLDER, ASKS), ruled(EMAIL, ASKS)]);
+    const { user, card } = await chatWith([ruled(EMAIL, ASKS), ruled(OLDER, ASKS)]);
     const hint = () => card.closest("[data-card]")?.querySelector("[data-card-say]");
     expect(hint()?.textContent ?? "").not.toMatch(/Send/);
     await user.click(card);
@@ -59,7 +59,7 @@ describe("a chat's newest card the user never aimed at", () => {
   });
 
   it("aimed at after its refusal, it no longer says it needs a click", async () => {
-    const { say, user, card } = await chatWith([ruled(OLDER, ASKS), ruled(EMAIL, ASKS)]);
+    const { say, user, card } = await chatWith([ruled(EMAIL, ASKS), ruled(OLDER, ASKS)]);
     expect(await say("send it")).toMatchObject(NEEDS_A_CLICK);
     expect(await within(card).findByText("This one needs a click.")).toBeVisible();
     await user.click(card);
@@ -67,13 +67,13 @@ describe("a chat's newest card the user never aimed at", () => {
   });
 
   it("“dismiss it” needs a click too", async () => {
-    const { engine, say } = await chatWith([ruled(OLDER, null), ruled(EMAIL, null)]);
+    const { engine, say } = await chatWith([ruled(EMAIL, null), ruled(OLDER, null)]);
     expect(await say("dismiss it")).toMatchObject(NEEDS_A_CLICK);
     expect(decides(engine)).toEqual([]);
   });
 
   it("“not now” still sets it aside", async () => {
-    const { engine, say } = await chatWith([ruled(OLDER, null), ruled(EMAIL, null)]);
+    const { engine, say } = await chatWith([ruled(EMAIL, null), ruled(OLDER, null)]);
     expect((await say("not now")).kind).toBe("acted");
     await waitFor(() => expect(decides(engine)).toHaveLength(1));
     expect(decides(engine)[0]?.params).toMatchObject({
@@ -95,7 +95,7 @@ describe("a chat's newest card the user never aimed at", () => {
     ],
   ];
   it.each(opens)("opened by %s: “send it” asks, and “yes” says it was opened", async (_, open) => {
-    const chat = await chatWith([ruled(OLDER, ASKS), ruled(EMAIL, ASKS)]);
+    const chat = await chatWith([ruled(EMAIL, ASKS), ruled(OLDER, ASKS)]);
     await open(chat);
     expect($target.get()).toBe(EMAIL.id);
     expect(await chat.say("send it")).toEqual({ kind: "asked" });

@@ -385,7 +385,7 @@ function morningBrief(engine: FakeEngine): void {
       title: "Morning brief",
       scheduled_at: hoursAgo(2),
     },
-    { result: "# Two renewals need you before noon\n\n**Call Priya** before 2 pm." },
+    { result: "# Two renewals need you today\n\n**Call Priya** before 2 pm." },
   );
 }
 

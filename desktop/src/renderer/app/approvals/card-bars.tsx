@@ -8,18 +8,21 @@ import { useStore } from "@nanostores/react";
 import { type ReactNode, use } from "react";
 import { useRepZone } from "../../api/settings";
 import { useNow } from "../../lib/use-now";
+import { cn } from "../../lib/utils";
+import { yesKey } from "../../../shared/yes-key";
 import { CardFoot, CardMainKey, CardProblem } from "../../components/card-frame";
 import { CardMore, type MoreItem } from "../../components/card-more";
 import { useStopBringingMore } from "../cards/use-card-attention";
 import { DRAFTS } from "./card-view-parts";
 import { WhatChanged } from "./EmailCard";
 import { Button } from "../../components/ui/button";
+import { SpokenBar } from "../../components/proposal-card";
 import { NOT_NOW, NotNowKey } from "../../components/not-now-key";
 import type { Sayable } from "../../components/say";
 import { useNavigator } from "../../store/nav";
 import { ScreenContext } from "../../store/screen";
 import { atom } from "nanostores";
-import { $arrived, $asking, press } from "../../store/voice";
+import { $arrived, $asking, type Heard, press } from "../../store/voice";
 import { useKeysWait } from "../../store/reach";
 import { useTakesSpokenYes } from "../../store/lit-card";
 import { worthOf } from "../../api/worth";
@@ -28,6 +31,7 @@ import { spokenRuleOf } from "../../../shared/spoken-rule";
 import { useHeldBy, useWaitsOn } from "./card-voice";
 import { useLostApp } from "./lost-app";
 import { failedBeforeOf, yesNowKey } from "./failed-before";
+import { PRESS_ROOM } from "../../components/ui/press-room";
 
 /** No Not now in a chat (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md). */
 export const putsOff = (card: ApprovalCard): boolean =>
@@ -45,17 +49,14 @@ export function notNowOf(
   };
 }
 
-export const yesKey = (card: ApprovalCard): string =>
-  card.kind === "finance.buy" ? (card.yes_key ?? card.yes_word) : card.yes_word;
-
+/** The no beside Not now: Discard for what Atlas drafted, Deny for everything else it asks
+ * (docs/design.md, "Words"). An offer and a card the user's own rule paused have Not now alone. */
 export const noKey = (card: ApprovalCard): string =>
-  card.paused_by_rule
+  card.paused_by_rule || card.no_word === NOT_NOW
     ? NOT_NOW
     : DRAFTS.has(card.kind)
       ? "Discard"
-      : card.no_word && card.no_word !== "Dismiss"
-        ? card.no_word
-        : "Deny";
+      : "Deny";
 
 export function heldBack(card: ApprovalCard): string | null {
   return card.review_problem ?? null;
@@ -75,8 +76,11 @@ export function CardKeys({
   onAlwaysAllow,
   onNever,
   onSaveDraft,
+  counting = null,
 }: {
   card: ApprovalCard;
+  /** Its yes is on its way and can still be undone: only the keys give way, to that. */
+  counting?: Heard | null;
   lit: boolean;
   deciding: boolean;
   ready?: boolean;
@@ -155,7 +159,10 @@ export function CardKeys({
         data-raw="row"
         data-open-teammate=""
         onClick={() => navigator.go("session", { id: teammate.session_id })}
-        className="text-faint font-medium text-ink-3 underline decoration-hair-2 underline-offset-[3px] transition-colors hover:text-ink"
+        className={cn(
+          PRESS_ROOM,
+          "text-faint font-medium text-ink-3 underline decoration-hair-2 underline-offset-[3px] transition-colors hover:text-ink",
+        )}
       >
         Open {teammate.name} →
       </button>
@@ -175,29 +182,37 @@ export function CardKeys({
         card={card.id}
         menu={footMenu}
         say={
-          asking
-            ? [{ words: "yes", run: onYes }]
-            : [
-                ...(reconnect
-                  ? [
-                      {
-                        ...reconnect,
-                        effect: "goes" as const,
-                        doing: `Opening ${waitsOn?.app.name ?? ""} in Connectors`,
-                      },
-                    ]
-                  : card.click_only || !yesHeard || heldInChat
-                    ? []
-                    : [{ words: card.yes_word, run: onYes }]),
-                ...(canChange
-                  ? [{ words: shortens ? "Make it shorter" : "Change it", run: onChangeHint }]
-                  : []),
-                ...notNow.say,
-              ]
+          counting
+            ? []
+            : asking
+              ? [{ words: "yes", run: onYes }]
+              : [
+                  ...(reconnect
+                    ? [
+                        {
+                          ...reconnect,
+                          effect: "goes" as const,
+                          doing: `Opening ${waitsOn?.app.name ?? ""} in Connectors`,
+                        },
+                      ]
+                    : card.click_only || !yesHeard || heldInChat
+                      ? []
+                      : [{ words: card.yes_word, run: onYes }]),
+                  ...(canChange
+                    ? [{ words: shortens ? "Make it shorter" : "Change it", run: onChangeHint }]
+                    : []),
+                  ...notNow.say,
+                ]
         }
       >
-        {/* The yes last, rightmost, as a Mac's default button sits. */}
-        <>
+        {counting && <SpokenBar heard={counting} doing="Sending" inFoot />}
+        {/* The yes last, rightmost, as a Mac's default button sits. While it counts down they keep
+            their room and are neither seen nor reached, so nothing on the card moves. */}
+        <span
+          aria-hidden={counting ? "true" : undefined}
+          inert={!!counting}
+          className={cn("contents", counting && "invisible")}
+        >
           <CardMore items={[...more, ...stopBringing]} />
           {notNow.key}
           <Button
@@ -238,7 +253,7 @@ export function CardKeys({
               {mainLabel}
             </CardMainKey>
           )}
-        </>
+        </span>
       </CardFoot>
     </>
   );
@@ -271,21 +286,23 @@ const alwaysAllowWords = (card: ApprovalCard): string =>
 /** Link asks the user itself: here its purchase can only be cancelled. */
 export function WaitingInLink({ card, deciding }: { card: ApprovalCard; deciding: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3 pt-1">
-      <span className="text-meta text-ink-3">Allow or deny it in Link</span>
+    <CardFoot
+      card={card.id}
+      menu={<span className="text-meta text-ink-3">Allow or deny it in Link</span>}
+    >
       <Button
         size="sm"
-        variant="ghost"
+        variant="decline"
         disabled={deciding}
         onClick={() => press(card.id, "dismiss", "Cancel", undefined, card)}
       >
         Cancel
       </Button>
-    </div>
+    </CardFoot>
   );
 }
 
-/** `onLine`: the settled line says what became of the rule, so only Open in its app stays here. */
+/** `onLine`: the settled line says what became of the rule and opens it in its app. */
 export function CardAfter({
   card,
   problem,
@@ -297,9 +314,7 @@ export function CardAfter({
 }) {
   return (
     <>
-      {onLine ? (
-        <OpenIn card={card} />
-      ) : (
+      {!onLine && (
         <>
           <OpenIn card={card} />
           {ruleAfterSend(card) && <p className="m-0 text-meta text-ink-3">{ruleAfterSend(card)}</p>}

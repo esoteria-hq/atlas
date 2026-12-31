@@ -1,5 +1,6 @@
-// The rail's Work row: opens a floating menu beside the rail with All work and the five areas,
-// so opening Work never shifts the rows or chats under it.
+// The rail's Work row: a press opens Work; the arrow at its end opens the areas in a menu beside
+// the rail, so the rows and chats under it never shift.
+import { Icon } from "../../components/icon";
 import { useStore } from "@nanostores/react";
 import { useId, useState } from "react";
 import {
@@ -9,12 +10,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { isAreaId, useAreaNeeds } from "../work";
 import { type Section, WORK, WORK_PAGE } from "./nav";
-import { RailIcon } from "./RailIcon";
 import { MenuChoice } from "./RailMenus";
 import { RailButton, RailCount, railPlace } from "./RailRow";
 
@@ -26,6 +28,7 @@ export function RailWork({
   here: boolean;
   folded: boolean;
 }) {
+  const navigator = useNavigator();
   const readAhead = useReadPageAhead();
   const needsIn = useAreaNeeds();
   const [open, setOpen] = useState(false);
@@ -34,36 +37,47 @@ export function RailWork({
     isAreaId(section) && needsIn(section).some((need) => need.stops);
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <div className="relative">
         <RailButton
-          ref={keyRef}
           label={WORK_PAGE.label}
           here={here}
           folded={folded}
           stopped={WORK.some(({ section }) => stopped(section))}
-          end={
-            <RailIcon
-              name="chev"
-              size="xs"
-              className="size-3.5 flex-none text-ink-3 [stroke-width:2]"
-            />
-          }
           onAhead={() => readAhead(WORK_PAGE.section)}
+          onClick={() => navigator.go(WORK_PAGE.section)}
           onKeyDown={(event) => {
             if (event.key !== "ArrowRight") return;
             event.preventDefault();
             setOpen(true);
           }}
         >
-          <RailIcon name={WORK_PAGE.icon} />
+          <Icon name={WORK_PAGE.icon} />
         </RailButton>
-      </DropdownMenuTrigger>
+        {/* Folded, the row is its icon alone: its right arrow key opens the areas. */}
+        <span
+          className={cn("absolute top-1/2 right-2 z-2 flex -translate-y-1/2", folded && "sr-only")}
+        >
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={keyRef}
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Work areas"
+              title="Work areas"
+              tabIndex={folded ? -1 : undefined}
+            >
+              <Icon name="chev" size="xs" />
+            </Button>
+          </DropdownMenuTrigger>
+        </span>
+      </div>
       <DropdownMenuContent
         look="rail"
         side="right"
         align="start"
-        aria-label={WORK_PAGE.label}
+        aria-label="Work areas"
+        aria-labelledby={undefined}
         className="w-[220px]"
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -88,7 +102,7 @@ function WorkItems({ choose }: { choose: (go: () => void) => void }) {
         onFocus={() => readAhead(WORK_PAGE.section)}
         onSelect={() => choose(() => navigator.go(WORK_PAGE.section))}
       >
-        <RailIcon name={WORK_PAGE.icon} size="s" />
+        <Icon name={WORK_PAGE.icon} size="s" />
         <span className="min-w-0 flex-1 truncate">All work</span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -107,7 +121,7 @@ function WorkItems({ choose }: { choose: (go: () => void) => void }) {
             onFocus={() => readAhead(area.section)}
             onSelect={() => choose(() => navigator.go(area.section))}
           >
-            <RailIcon name={area.icon} size="s" />
+            <Icon name={area.icon} size="s" />
             <span className="min-w-0 flex-1 truncate">{area.label}</span>
             {count > 0 && <RailCount tone={now ? "ink" : "grey"}>{count}</RailCount>}
           </DropdownMenuItem>

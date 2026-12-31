@@ -187,7 +187,9 @@ describe("a meeting with many guests", () => {
     await railTo(user, "Calendar");
     const day = await screen.findByRole("complementary", { name: "The day" });
     const row = await within(day).findByRole("button", { name: /Partner town hall/ });
-    await waitFor(() => expect(row).toHaveTextContent("2:30 pm1 hrMLPSGPartner town hall"));
+    // Another meeting stands close by, so neither opens over the other until it is pressed.
+    await waitFor(() => expect(row).toHaveTextContent("Partner town hallMLPSG"));
+    await user.click(row);
     expect(row).toHaveAttribute("aria-expanded", "true");
     const line = within(day).getByRole("group", { name: "Guests" });
     expect(line).toHaveTextContent("Marcus Lee, Priya Shah and 10 others");
@@ -256,7 +258,8 @@ describe("an invite's card with many guests", () => {
         calendar: { ...INVITE, attendees: ["priya@acme.com", "guest1@example.org"] },
       },
     });
-    expect(card).toHaveTextContent("Guests priya@acme.com, guest1@example.org");
+    for (const guest of ["priya@acme.com", "guest1@example.org"])
+      expect(within(card).getByText(guest)).toBeVisible();
     expect(within(card).queryByRole("button", { name: "See all" })).not.toBeInTheDocument();
   });
 });

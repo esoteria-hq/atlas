@@ -1,6 +1,8 @@
 // A list the keyboard walks: Tab reaches the list once, on one row, and the arrows move within it.
 import { type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
+import { placeOf } from "../lib/laid-out";
 import { arrowIntoView } from "../lib/scroll-into-view";
+import { isPutAway, openBox } from "../store/atlas-box";
 import { LIT_CARD } from "./lit-card";
 
 /** The attribute that makes an element one of the list's rows. */
@@ -27,9 +29,9 @@ export interface RovingOptions {
 const SAME_LINE_PX = 4;
 
 function lineStep(rows: HTMLElement[], from: HTMLElement, dir: 1 | -1): HTMLElement | undefined {
-  const at = from.getBoundingClientRect();
+  const at = placeOf(from);
   const lines = rows
-    .map((row) => ({ row, box: row.getBoundingClientRect() }))
+    .map((row) => ({ row, box: placeOf(row) }))
     .filter(({ box }) => (dir === 1 ? box.top - at.top : at.top - box.top) > SAME_LINE_PX);
   if (!lines.length) return undefined;
   const nearestTop =
@@ -64,7 +66,7 @@ function rowsIn(list: HTMLElement): HTMLElement[] {
  */
 export function rovingRows(list: HTMLElement): HTMLElement[] {
   const rows = rowsIn(list);
-  const tops = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
+  const tops = new Map(rows.map((row) => [row, placeOf(row).top]));
   return rows.sort((a, b) => (tops.get(a) ?? 0) - (tops.get(b) ?? 0));
 }
 
@@ -125,6 +127,12 @@ function searchAbove(list: HTMLElement): HTMLElement | null {
       .filter((f) => f.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)
       .at(-1) ?? null
   );
+}
+
+/** Into the field over a list; Home's, put away until it is wanted, is opened first. */
+function goInto(field: HTMLElement): void {
+  if (isPutAway(field)) openBox();
+  field.focus();
 }
 
 /** ArrowDown in a search field: the first row of the list under it. */
@@ -300,7 +308,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
         const field = !step && event.key === "ArrowUp" ? searchAbove(list.current) : null;
         if (field) {
           event.preventDefault();
-          field.focus();
+          goInto(field);
           return;
         }
         return move(step ?? target);
@@ -310,7 +318,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
       const field = searchAbove(list.current);
       if (field) {
         event.preventDefault();
-        field.focus();
+        goInto(field);
         return;
       }
     }

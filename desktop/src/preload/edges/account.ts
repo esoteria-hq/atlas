@@ -21,7 +21,7 @@ declare module "../bridge" {
       get(): Promise<AccountView | null>;
       /** Signs one Device out; how many were. Rejects when the gateway refuses. */
       signOut(deviceId: string): Promise<number>;
-      /** The Account's Plan as the gateway answers it; null where none answers. */
+      /** The Account's Plan as the gateway answers it; null and rejecting as `get` is. */
       plan(): Promise<PlanView | null>;
       /** The Plan's page at the user's server, where it is started, restarted, managed, and the
        * Account deleted (`asked` "delete": at its delete form): in the user's browser from the app,

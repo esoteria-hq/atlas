@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { SignInProblem } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, statuses, pickKind, shownKind } from "./open-main-window";
+import { openMainWindow, railTo, statuses, pickKind } from "./open-main-window";
 import { agreeToGoogle } from "./google-notice";
 
 async function openConnectors(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   return page;
 }
 
@@ -20,7 +20,7 @@ const ADMIN_MUST_APPROVE: SignInProblem = {
   admin_link: "https://login.microsoftonline.com/organizations/v2.0/adminconsent?client_id=x",
 };
 
-const connected = () => screen.getByRole("region", { name: "Connected" });
+const connected = () => screen.getByRole("region", { name: /^Connected/ });
 const addMore = () => screen.getByRole("region", { name: "Add an app" });
 const tilesIn = (region: HTMLElement) =>
   within(region)
@@ -35,7 +35,7 @@ describe("Connectors → signing in", () => {
   it("shows each app once: one Connect Google, and no list of accounts above the tiles", async () => {
     await openConnectors(new FakeEngine());
 
-    await shownKind();
+    await screen.findByRole("region", { name: "Add an app" });
     expect(screen.getAllByRole("button", { name: "Connect Google" })).toHaveLength(1);
     expect(screen.queryByRole("region", { name: "Connections" })).toBeNull();
   });
@@ -59,7 +59,7 @@ describe("Connectors → signing in", () => {
     engine.signedOut("priya@acme.com", "Google no longer accepts Atlas's sign-in.");
     await openConnectors(engine);
 
-    const lost = within(connected()).getByRole("article", {
+    const lost = screen.getByRole("article", {
       name: "Google, priya@acme.com, needs you",
     });
     expect(lost.querySelector("b")).toHaveTextContent(/^Google, priya@acme\.com$/);
@@ -261,7 +261,7 @@ describe("Connectors → signing in", () => {
     const { user } = await openConnectors(engine);
 
     await user.click(
-      within(screen.getByRole("region", { name: "Google stopped working" })).getByRole("button", {
+      within(screen.getByRole("article", { name: "Google, needs you" })).getByRole("button", {
         name: "Reconnect Google",
       }),
     );

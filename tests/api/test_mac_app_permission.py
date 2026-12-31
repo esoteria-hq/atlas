@@ -160,7 +160,7 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
         assert card["heading"] == "Let Atlas use Notes on your Mac?"
         assert card["summary"] == "Atlas can see Notes and click and type in it"
         assert (card["no_word"], card["yes_word"], card["always_allow"]) == (
-            "Don't allow",
+            "Deny",
             "Allow",
             True,
         )

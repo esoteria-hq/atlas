@@ -3,15 +3,10 @@
 // it (one of them the rep's own figure, "You said"). Dana Whitfield sells for Northwind; the people
 // are the Rolodex week's.
 import type { ApprovalCard, Worth } from "../src/contract/generated";
+import { onTheirClock as inDays } from "./samples/sample-dates";
 
 const MAC = "Dana's MacBook Pro";
 const minutesAgo = (minutes: number) => Date.now() / 1000 - minutes * 60;
-const inDays = (days: number, hour: number, minutes = 0) => {
-  const at = new Date();
-  at.setDate(at.getDate() + days);
-  at.setHours(hour, minutes, 0, 0);
-  return at.toISOString();
-};
 
 /** What the waiting cards are worth, as the engine works it out from the Rolodex's deals. */
 const WORTH: Record<string, Worth> = {
@@ -176,6 +171,21 @@ export const WAITING: ApprovalCard[] = [
         location: "https://meet.google.com/qrs-tuvw-xyz",
         description: "Q1 numbers for 40 more seats, as Elena asked on Oct 2.",
         response: null,
+        day: [
+          { title: "Pipeline review", start: inDays(2, 9), end: inDays(2, 10), all_day: false },
+          {
+            title: "Lunch with Sam",
+            start: inDays(2, 12, 30),
+            end: inDays(2, 13, 30),
+            all_day: false,
+          },
+          {
+            title: "Fabrikam check-in",
+            start: inDays(2, 15),
+            end: inDays(2, 15, 45),
+            all_day: false,
+          },
+        ],
       },
     },
   }),
@@ -568,7 +578,7 @@ export const WAITING: ApprovalCard[] = [
     account: "Your Mac",
     summary: "Atlas can see Numbers and click and type in it",
     heading: "Let Atlas use Numbers on your Mac?",
-    no_word: "Don't allow",
+    no_word: "Deny",
     always_allow: true,
     body: { kind: "mac_app.use", mac_app: { app: "Numbers" } },
   }),
@@ -578,7 +588,7 @@ export const WAITING: ApprovalCard[] = [
     summary:
       "Atlas will control your cursor and keyboard on this computer for this task. Press Cmd+Shift+Escape or move the mouse to stop immediately.",
     heading: "Let Atlas control your screen for this task?",
-    no_word: "Don't allow",
+    no_word: "Deny",
     always_allow: false,
     body: {
       kind: "screen_control.lease",

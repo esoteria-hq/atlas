@@ -4,7 +4,7 @@
 // only the needs, for the rail's counts and pause marks.
 import type { FinancialSummary, SkillView } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
-import { useAreaFinancial } from "../../api/financial";
+import { useAreaFinancial, useFinancial } from "../../api/financial";
 import { type Need, useNeeds } from "../../api/needs";
 import { type RoutineSuggestion, useRoutineSuggestions } from "../../api/routines";
 import { type TrailEntry, useTrail } from "../../api/trail";
@@ -25,7 +25,7 @@ import {
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The most need rows an area page shows; its board leaves those out. */
-export const MOST_NEEDS = 2;
+export const MOST_NEEDS = 6;
 
 export interface AreaView {
   needs: Need[];
@@ -108,7 +108,10 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
 /** One area from the window's reads and its own money. */
 export function useArea(id: AreaId): AreaView & { counted: boolean } {
   const { reads, counted } = useAreaReads();
-  const summary = useAreaFinancial(id);
+  const own = useAreaFinancial(id);
+  const all = useFinancial();
+  // Finance keeps the books of them all, so it says the whole; any other area only its own.
+  const summary = id === "finance" ? all : own;
   return { ...areaView(id, { ...reads, summary }), counted };
 }
 

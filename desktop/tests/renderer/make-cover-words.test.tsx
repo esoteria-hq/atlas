@@ -1,16 +1,35 @@
-// A cover is clean and readable at rest: a two-tone paper band with kind and version, title and
-// metadata below, and never dumps raw file text.
+// A cover is the thing itself on a tray: its own first words, lines of dots until they are read,
+// its name on the line under it, and never raw file text.
 import { waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CoverGlyph, PieceTile, piecesFrom } from "../../src/renderer/app/make";
-import { draw, file, holding, must, NOW } from "./board-fixtures";
+import { draw, fakeSources, file, holding, must, NOW } from "./board-fixtures";
 
 const pieceOf = (name: string, id = "f1") => must(piecesFrom([file(id, name, "chat-m")], [])[0]);
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("two-tone paper covers", () => {
-  it("shows a version badge on the band when a piece has multiple versions", () => {
+describe("a piece's cover", () => {
+  it("shows a deck as its first slide, its name under it", async () => {
+    const { sources } = fakeSources({}, false, {
+      f1: "<!-- Slide number: 1 -->\n# Ship it in March\nA launch plan\n\n<!-- Slide number: 2 -->\n# Risks",
+    });
+    const { container } = draw(
+      <PieceTile piece={pieceOf("Launch.pptx")} now={NOW} showSize={false} onOpen={() => {}} />,
+      { sources },
+    );
+    const cover = must(container.querySelector("[data-cover]"));
+    expect(cover).toHaveAttribute("data-cover-art", "deck");
+    expect(container.querySelector("[data-tile-caption]")).toHaveTextContent("Launch");
+    // Until its words are read it holds lines of dots, never its name a second time.
+    expect(cover.textContent).toBe("");
+    expect(cover.querySelector("[data-text-lines]")).not.toBeNull();
+    await waitFor(() => expect(cover).toHaveTextContent("Ship it in MarchA launch plan"));
+    expect(cover.querySelector("[data-text-lines]")).toBeNull();
+    expect(cover).not.toHaveTextContent(/Slide number|Risks|#/);
+  });
+
+  it("shows a version badge when a piece has multiple versions", () => {
     const piece = must(
       piecesFrom(
         [
@@ -25,7 +44,24 @@ describe("two-tone paper covers", () => {
     );
     expect(container.querySelector("[data-version-badge]")).toHaveTextContent("v2");
   });
-  it("marks a picture's room as waiting until its bytes come, then fills full-bleed with an integrated paper footer", async () => {
+
+  it("draws a picture whose bytes cannot be read as a cover, named under it", async () => {
+    const { container } = draw(
+      <PieceTile
+        piece={pieceOf("Globex renewal banner.png", "p1")}
+        now={NOW}
+        showSize={false}
+        onOpen={() => {}}
+      />,
+    );
+    const cover = await waitFor(() => must(container.querySelector("[data-cover]")));
+    expect(cover).toHaveAttribute("data-cover-art", "picture");
+    expect(container.querySelector("[data-tile-caption]")).toHaveTextContent(
+      "Globex renewal banner",
+    );
+  });
+
+  it("marks a picture's room as waiting until its bytes come, then fills the tray, named under it", async () => {
     const held = holding("fileBytes");
     const { container } = draw(
       <PieceTile piece={pieceOf("Ad.png", "p1")} now={NOW} showSize={false} onOpen={() => {}} />,
@@ -39,14 +75,14 @@ describe("two-tone paper covers", () => {
     expect(img).toHaveClass("object-cover");
     const caption = must(container.querySelector("[data-tile-caption]"));
     expect(caption).toHaveTextContent("Ad");
-    expect(caption).toHaveTextContent("Picture");
+    expect(caption.querySelector("[data-icon=camera]")).not.toBeNull();
   });
 });
 
 describe("CoverGlyph for shared board tiles", () => {
   const TABLE = [
     ["document", "doc"],
-    ["sheet", "grid"],
+    ["sheet", "sheet"],
     ["deck", "computer"],
     ["picture", "camera"],
     ["canvas", "dashboard"],

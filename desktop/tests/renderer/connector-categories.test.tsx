@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import type { McpPresetView } from "../../src/contract/generated";
 import { connector, FakeConnectors } from "./fake-connectors";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, pickKind } from "./open-main-window";
+import { openMainWindow, railTo, pickKind, shownKinds } from "./open-main-window";
 
 const preset = (
   over: Partial<McpPresetView> & Pick<McpPresetView, "id" | "name" | "category">,
@@ -54,15 +54,11 @@ async function openCatalog(more: McpPresetView[] = []) {
 it("combines CRM, prospecting and hosted sales apps under one Sales category", async () => {
   const { user } = await openCatalog();
   await pickKind(user, "Sales 3");
-  const region = screen.getByRole("region", { name: "Add an app" });
+  const region = screen.getByRole("region", { name: /^Sales/ });
   for (const name of ["HubSpot", "Apollo", "Gong"]) {
     expect(within(region).getByRole("article", { name })).toBeVisible();
   }
-  expect(
-    within(screen.getByRole("tablist", { name: "Sections" })).queryByRole("tab", {
-      name: /^CRM|^Find people|^Outreach/,
-    }),
-  ).toBeNull();
+  expect(shownKinds().filter((kind) => /^CRM|^Find people|^Outreach/.test(kind))).toEqual([]);
   expect(screen.queryByRole("article", { name: "Buffer" })).toBeNull();
   await user.click(within(region).getByRole("button", { name: "Connect Gong" }));
   expect(await screen.findByRole("dialog", { name: "Connect Gong" })).toBeVisible();
@@ -70,8 +66,8 @@ it("combines CRM, prospecting and hosted sales apps under one Sales category", a
 
 it("counts only what can be connected; a search by category finds a hosted app that is switched off", async () => {
   const { user } = await openCatalog();
-  const keys = within(await screen.findByRole("tablist", { name: "Sections" }));
-  expect(keys.queryByRole("tab", { name: /^Finance/ })).toBeNull();
+  await screen.findByRole("region", { name: "Add an app" });
+  expect(screen.queryByRole("region", { name: /^Finance/ })).toBeNull();
   await pickKind(user, "Marketing 1");
   expect(screen.getByRole("article", { name: "Mailgun" })).toBeVisible();
   expect(screen.queryByRole("article", { name: "Buffer" })).toBeNull();
@@ -94,11 +90,13 @@ it("counts only what can be connected; a search by category finds a hosted app t
 it("classifies design and customer-support apps by their purpose rather than old shelves", async () => {
   const { user } = await openCatalog();
   await pickKind(user, "Design and media 1");
-  expect(screen.getByRole("article", { name: "Canva" })).toBeVisible();
-  expect(screen.queryByRole("article", { name: "Zoho Desk" })).toBeNull();
+  const design = within(screen.getByRole("region", { name: /^Design and media/ }));
+  expect(design.getByRole("article", { name: "Canva" })).toBeVisible();
+  expect(design.queryByRole("article", { name: "Zoho Desk" })).toBeNull();
   await pickKind(user, "Customer support 1");
-  expect(screen.getByRole("article", { name: "Zoho Desk" })).toBeVisible();
-  expect(screen.queryByRole("article", { name: "Canva" })).toBeNull();
+  const support = within(screen.getByRole("region", { name: /^Customer support/ }));
+  expect(support.getByRole("article", { name: "Zoho Desk" })).toBeVisible();
+  expect(support.queryByRole("article", { name: "Canva" })).toBeNull();
 });
 
 it("files a hosted app under the business category the engine sends for it", async () => {

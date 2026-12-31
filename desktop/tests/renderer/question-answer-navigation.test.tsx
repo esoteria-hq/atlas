@@ -9,6 +9,10 @@ import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => vi.useRealTimers());
 
+/** The note's: the answered card is gone while it can be taken back. */
+const undoKey = () =>
+  screen.getByRole("button", { name: "Undo: Telling Atlas “Use current pricing.”" });
+
 async function waitingQuestion() {
   const engine = new FakeEngine();
   engine.seed("globex", [["rep", "Review Globex"]], "Globex");
@@ -68,7 +72,7 @@ async function waitingQuestion() {
     "Use current pricing.",
   );
   await page.user.click(within(card).getByRole("button", { name: "Answer" }));
-  expect(within(card).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+  expect(undoKey()).toBeInTheDocument();
   return { ...page, engine, task, question };
 }
 
@@ -100,14 +104,13 @@ it.each(["Home", "Settings"])(
   },
 );
 
-it("returning before the deadline takes the same countdown back; Undo cancels it everywhere", async () => {
+it("the note's Undo cancels it from any page, and the question waits again", async () => {
   const { engine, user } = await waitingQuestion();
   await railTo(user, "Settings");
   await act(() => vi.advanceTimersByTimeAsync(1_000));
+  await user.click(undoKey());
   await railTo(user, /^Needs you/);
-  const card = await screen.findByRole("region", { name: "What is the current price?" });
-  await user.click(within(card).getByRole("button", { name: "Undo" }));
-  await railTo(user, "Home");
+  expect(await screen.findByRole("region", { name: "What is the current price?" })).toBeVisible();
   await undoRunsOut();
   expect(answers(engine)).toEqual([]);
 });
@@ -179,7 +182,10 @@ it("a disconnect during the preflight cannot submit after the new socket opens",
 it("refreshes a same-clock durable task's next wait immediately after its held answer is accepted", async () => {
   const { engine, task, question } = await waitingQuestion();
   engine.handlers["task.answer"] = (_params, { answer }) => {
-    engine.tasks.set(task.id, { ...task, wait_reason: "check-in" });
+    const next: TaskView = { ...task, wait_reason: "check-in" };
+    engine.tasks.set(task.id, next);
+    const work = engine.executions.get(task.id);
+    if (work) engine.executions.set(task.id, { ...work, task: next });
     question.question_id = null;
     question.questions = [];
     answer({ accepted: true });
@@ -195,8 +201,8 @@ it("says so when the engine refuses the held answer", async () => {
   engine.handlers["task.answer"] = (_params, { answer }) => answer({ accepted: false });
   await undoRunsOut();
   expect(
-    await screen.findByText(
+    await screen.findAllByText(
       "That question changed before your answer went. Check it and answer again.",
     ),
-  ).toBeInTheDocument();
+  ).not.toHaveLength(0);
 });

@@ -1,8 +1,13 @@
 // A cost card's body: the credits Atlas would spend, on what and which list, and the balance.
+import { useState } from "react";
+import { usePutBack } from "../../lib/use-put-back";
 import { useDraftFields } from "../../store/card-drafts";
 import type { AppActionSpend, CountEdits, CreditSpend } from "../../../contract/generated";
+import { DotBar } from "../../components/dot-bar";
+import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { actionWords } from "./LaunchCard";
+import { SpendMeter } from "./card-meters";
 import { CameBack, Lines, QUIET, runsOnLines, Warnings } from "./card-parts";
 import { type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
 
@@ -38,6 +43,7 @@ export function CostShown({ spend, done }: { spend: CreditSpend; done: boolean }
         {spend.prospect_list} · {estimate}
         {of}
       </p>
+      {!done && <SpendMeter spends={spend.count * spend.credits_each} left={spend.balance} />}
       <LeftOut count={spend.left_out} />
       {done && outcome && <p className="m-0 mt-1">{outcome.said}</p>}
       {outcome && outcome.balance !== null && (
@@ -70,8 +76,8 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
           [
             "How many",
             spend.most > 1 ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-flex items-center rounded-full bg-paper px-1 py-0.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+              <span className="my-1 inline-flex items-baseline gap-1.5">
+                <span className="inline-flex h-7 items-center rounded-[6px] px-0.5 shadow-[inset_0_0_0_1px_var(--color-hair)]">
                   <Button
                     type="button"
                     size="icon-xs"
@@ -80,7 +86,7 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
                     disabled={!whole || count <= 1}
                     onClick={() => step(-1)}
                   >
-                    −
+                    <Icon name="minus" size="xs" />
                   </Button>
                   <input
                     aria-label="How many"
@@ -89,7 +95,7 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
                     max={spend.most}
                     value={typed}
                     onChange={(event) => setTyped(event.target.value)}
-                    className="w-14 bg-transparent text-center text-meta font-medium text-ink outline-none"
+                    className="h-7 w-12 self-baseline bg-transparent text-center text-meta font-medium text-ink outline-none"
                   />
                   <Button
                     type="button"
@@ -99,7 +105,7 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
                     disabled={!whole || count >= spend.most}
                     onClick={() => step(1)}
                   >
-                    +
+                    <Icon name="plus" size="xs" />
                   </Button>
                 </span>
                 <span className="text-ink-3">
@@ -110,6 +116,21 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
               `${spend.count.toLocaleString("en-US")} ${spend.unit}`
             ),
           ],
+        ]}
+      />
+      {spend.most > 1 && (
+        <HowMany
+          count={whole ? count : spend.count}
+          most={spend.most}
+          affords={
+            spend.balance === null ? null : Math.floor(spend.balance / (spend.credits_each || 1))
+          }
+          unit={spend.unit}
+          onSlide={(next) => setTyped(String(next))}
+        />
+      )}
+      <Lines
+        lines={[
           [
             "Estimate",
             `about ${creditsWord(shownEstimate)}${spend.balance === null ? "" : ` of your ${credits(spend.balance)}`}`,
@@ -127,27 +148,94 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
   );
 }
 
+/** The list from its first to its last, slid along to where the credits should stop; the part they
+ * can't reach is faintest. */
+function HowMany({
+  count,
+  most,
+  affords,
+  unit,
+  onSlide,
+}: {
+  count: number;
+  most: number;
+  affords: number | null;
+  unit: string;
+  onSlide: (count: number) => void;
+}) {
+  // Put back in mid-drag, the browser's own slider goes on under the pointer: it is not heard
+  // until it is taken up again.
+  const [dropped, setDropped] = useState(false);
+  const back = usePutBack({
+    now: count,
+    put: (was) => {
+      setDropped(true);
+      onSlide(was);
+    },
+  });
+  const reach = affords === null ? 1 : Math.min(1, affords / most);
+  return (
+    <DotBar
+      columns={52}
+      rows={3}
+      share={(count - 1) / (most - 1)}
+      // As far as it is slid in ink, the rest faint, and what the credits can't reach fainter
+      // still.
+      inkAt={(along) => (along <= (count - 1) / (most - 1) ? 1 : along <= reach ? 0.24 : 0.09)}
+      className="my-1 max-w-[520px]"
+      title={reach < 1 ? "The faintest dots are past the credits you have left" : undefined}
+      aria-label={`Slide how many ${unit}`}
+      min={1}
+      max={most}
+      value={count}
+      onFocus={back.onFocus}
+      onPointerDown={() => {
+        setDropped(false);
+        back.takeUp();
+      }}
+      onPointerUp={() => setDropped(false)}
+      onChange={(event) => {
+        if (!dropped) onSlide(Number(event.target.value));
+      }}
+      onKeyDown={(event) => {
+        if (back.onEscape(event)) return setDropped(false);
+        if (event.key.startsWith("Arrow")) event.stopPropagation();
+      }}
+    />
+  );
+}
+
 function appEstimate(action: AppActionSpend): string {
   if (action.estimated_credits === null) return "unknown";
   return `${action.up_to ? "up to " : ""}${creditsWord(action.estimated_credits)}`;
 }
 
 /** `done`: the action finished, so what came back is the app's answer. */
-export function AppActionShown({ action, done }: { action: AppActionSpend; done: boolean }) {
+export function AppActionShown({
+  action,
+  done,
+  titled = false,
+}: {
+  action: AppActionSpend;
+  done: boolean;
+  /** The card's title is the action, so its line folds. */
+  titled?: boolean;
+}) {
   const outcome = action.outcome;
   const runs = runsOnLines(action.runs_on);
   return (
     <div className="flex flex-col gap-1.5">
       <Lines
         atFold={[
-          "Action",
-          ...runs.map(([name]) => name),
+          ...(titled ? [] : ["Action"]),
+          ...runs.shown.map(([name]) => name),
           "Estimate",
           ...(balanceInSight(action.balance, action.estimated_credits) ? ["Balance"] : []),
         ]}
+        alsoFolded={runs.inside}
         lines={[
           ["Action", actionWords(action.action)],
-          ...runs,
+          ...runs.shown,
           ["Estimate", appEstimate(action)],
           ["Balance", action.balance === null ? "unknown" : `${credits(action.balance)} credits`],
         ]}

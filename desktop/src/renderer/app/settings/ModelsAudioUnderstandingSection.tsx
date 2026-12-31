@@ -1,5 +1,6 @@
 // Settings › Models › Audio (Audio understanding): cloud and local native audio models for
 // music, tone, emotion, and non-speech sound understanding.
+import { ServiceMark } from "./ServiceMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { AudioModelView, AudioView, LocalAudioServerView } from "../../../contract/generated";
@@ -90,16 +91,15 @@ function AudioProviderRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={model.provider.name} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             {model.provider.name}
             {active && <Chip tone="ok">Active</Chip>}
           </span>
-          <span className="truncate text-faint text-ink-3">
-            {connected ? currentModel : "Select model & API key"}
-          </span>
+          {connected && <span className="truncate text-faint text-ink-3">{currentModel}</span>}
         </span>
         <span className="flex flex-none items-center gap-2.5">
           <StatusDot tone={connected ? "ok" : "muted"}>
@@ -334,9 +334,10 @@ function LocalAudioServerRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <Icon name="computer" className="flex-none text-ink-2" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             Local server
             {active && <Chip tone="ok">Active</Chip>}

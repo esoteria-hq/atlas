@@ -1,10 +1,11 @@
 // The files a question takes with its answer (`message_file.*`), each with Remove, and a picker for
 // up to ten.
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { type DragEvent, useId, useState } from "react";
 import type { TaskQuestionsResult, TaskView } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
+import { Plate } from "../../components/plate";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { messageFile, sendFiles, type MessageFile } from "../../store/chat-files";
@@ -77,35 +78,89 @@ export function useQuestionFiles(
   };
 }
 
+/** The files side by side, and where the question is only for files, a place to drop them. */
 export function QuestionFiles({
   files,
   disabled = false,
+  drops = false,
 }: {
   files: QuestionFilesState;
   disabled?: boolean | undefined;
+  drops?: boolean | undefined;
 }) {
-  if (files.files.length === 0) return null;
+  const picker = useId();
+  const [over, setOver] = useState(false);
+  if (files.files.length === 0 && !drops) return null;
+  const held = disabled || files.busy || !files.ready;
+  const drag = (event: DragEvent) => {
+    if (held) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOver(event.type !== "dragleave" && event.type !== "drop");
+    if (event.type === "drop") void files.add(Array.from(event.dataTransfer.files));
+  };
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="answers-files">
       {files.files.map((file) => (
-        <span
-          key={file.id ?? file.name}
-          className="flex items-center gap-2 rounded-inset bg-paper px-2.5 py-1.5 text-meta text-ink"
-        >
-          <Icon name="file" size="s" className="flex-none text-ink-3" />
-          <span className="min-w-0 flex-1 truncate">{file.name}</span>
+        <span key={file.id ?? file.name} className="answers-file">
+          <Plate icon="file" />
+          <span className="min-w-0 flex-1 truncate text-meta font-medium text-ink">
+            {file.name}
+          </span>
           <Button
-            size="sm"
+            size="icon-xs"
             variant="ghost"
             aria-label={`Remove ${file.name}`}
+            title="Remove"
             disabled={disabled || files.busy || !file.id}
             onClick={() => void files.remove(file)}
           >
-            Remove
+            <Icon name="x" size="xs" />
           </Button>
         </span>
       ))}
+      {drops && (
+        <label
+          htmlFor={picker}
+          data-over={over ? "" : undefined}
+          className="answers-drop"
+          onDragEnter={drag}
+          onDragOver={drag}
+          onDragLeave={drag}
+          onDrop={drag}
+        >
+          <Icon name="clip" size="s" />
+          {files.files.length > 0 ? "Add another" : "Drop a file here, or choose one"}
+          <FilePicker id={picker} files={files} disabled={disabled} />
+        </label>
+      )}
     </div>
+  );
+}
+
+function FilePicker({
+  id,
+  files,
+  disabled,
+}: {
+  id: string;
+  files: QuestionFilesState;
+  disabled: boolean;
+}) {
+  return (
+    <input
+      id={id}
+      type="file"
+      multiple
+      className="sr-only"
+      aria-label="Files for this question"
+      disabled={disabled || files.busy || !files.ready}
+      onChange={(event) => {
+        const picked = Array.from(event.currentTarget.files ?? []);
+        event.currentTarget.value = "";
+        void files.add(picked);
+      }}
+    />
   );
 }
 
@@ -116,24 +171,15 @@ export function AttachKey({
   files: QuestionFilesState;
   disabled?: boolean | undefined;
 }) {
+  const picker = useId();
   return (
     <label
+      htmlFor={picker}
       title="Attach files"
       className="flex size-7 flex-none cursor-pointer items-center justify-center rounded-[10px] text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ink"
     >
       <Icon name="clip" size="s" />
-      <input
-        type="file"
-        multiple
-        className="sr-only"
-        aria-label="Files for this question"
-        disabled={disabled || files.busy || !files.ready}
-        onChange={(event) => {
-          const picked = Array.from(event.currentTarget.files ?? []);
-          event.currentTarget.value = "";
-          void files.add(picked);
-        }}
-      />
+      <FilePicker id={picker} files={files} disabled={disabled} />
     </label>
   );
 }

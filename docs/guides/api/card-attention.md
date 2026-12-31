@@ -258,8 +258,8 @@ them). Both refuse a row no longer asking, and one whose task no longer waits on
 `ended`). Allow claims the row (`filling`), adds the website to the login
 (`store.vault.add_login_site`), and fills the page in front if it is still on that website (else
 `failed`, nothing typed); the chat resumes with "Allow." shown and the fill's receipt, saying the
-user allowed it, as the model's words. Don't allow settles it `declined`, fills and saves nothing,
-and resumes with "Don't allow." and words telling the model not to fill it there and to offer the
+user allowed it, as the model's words. Deny settles it `declined`, fills and saves nothing,
+and resumes with "Deny." and words telling the model not to fill it there and to offer the
 Secure Form or Take over. At start-up (`app.py`'s lifespan) a row an engine restart left
 `filling` settles `failed` with "Atlas restarted before it finished"
 (`saved_login_rows.fail_cut_off`); a second start finds none.

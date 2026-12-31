@@ -4,6 +4,7 @@
 // `DROPS`.
 import { ROLODEX_FILE_MOST_BYTES } from "../../../contract/generated";
 import type { CsvRead, LinkedInFile, LinkedInRead } from "../../api/connectors";
+import { dayOf, type Zone } from "../../lib/day-clock";
 
 export const DROPS = {
   csv: {
@@ -62,12 +63,13 @@ export function linkedInLine(r: LinkedInRead): string {
   return `Atlas is reading ${counted(r.connections, "connection", "connections")} into People: they'll show on its pages once read, and a newer file shows who moved.`;
 }
 
-export function linkedInStatus(f: LinkedInFile): string {
+export function linkedInStatus(f: LinkedInFile, zone?: Zone): string {
   if (!f.at) return "No file yet.";
-  const day = new Date(f.at).toLocaleDateString("en-GB", {
+  const at = dayOf(Date.parse(f.at), zone);
+  const day = at.toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
-    year: "numeric",
+    ...(at.getFullYear() === dayOf(Date.now(), zone).getFullYear() ? {} : { year: "numeric" }),
   });
   return `Last file: ${day} · ${counted(f.connections, "connection", "connections")}${
     f.stale ? ". It is over three months old; a fresh one shows who changed jobs." : "."

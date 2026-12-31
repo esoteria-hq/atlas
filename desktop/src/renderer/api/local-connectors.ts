@@ -102,7 +102,7 @@ export const MAC_APP_WORDS: Record<
     reopens: true,
   },
   mac_apps: {
-    glyph: "grid",
+    glyph: "computer",
     name: "Apps",
     shelf: "chat",
     what: "Any app on this Mac, in the background",

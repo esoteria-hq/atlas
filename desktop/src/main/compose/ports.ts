@@ -43,7 +43,10 @@ export interface ComposeEngine {
   /** What Settings › Language says Atlas runs on (`model_key.get`): a press held on the user's own
    * AI names what that page offers. */
   modelKey(): Promise<Pick<ModelKeyView, "use" | "plan">>;
-  /** On a gap, clear stale drafts and identify the press to recover. */
+  /** The user's own time zone, read as a question with times on it comes; null until it is. */
+  zone?(): string | null;
+  /** Every session event the engine sends; returns the unsubscribe. On a gap, clear stale drafts
+   * and identify the press to recover. */
   onEvent(
     listener: (event: SessionEvent) => void,
     stale?: (sessionId: string) => number | undefined,

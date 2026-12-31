@@ -25,7 +25,6 @@ import {
   DEFAULT_AUDIO_VOICE,
   DEFAULT_VIDEO_DURATION,
   DEFAULT_VIDEO_RATIO,
-  KIND_KEY_CH,
   type MakeKind,
   type Shape,
   SHAPE_WORDS,
@@ -113,6 +112,7 @@ export function MakeBox({
   onUnpick,
   holds = null,
   needsSetup,
+  hint = null,
 }: {
   kinds: readonly MakeKind[];
   kind: MakeKind;
@@ -140,6 +140,8 @@ export function MakeBox({
   onUnpick?: () => void;
   holds?: string | null;
   needsSetup?: ReadonlySet<string>;
+  /** What the thing under the hand would ask for, shown in the empty box. */
+  hint?: string | null;
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -160,7 +162,18 @@ export function MakeBox({
       }
       return;
     }
-    if (event.key !== "ArrowDown" || event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "ArrowUp" && !event.currentTarget.value) {
+      // The box is at the foot, so what stands over it is up.
+      const stop = document.querySelector<HTMLElement>(
+        "main [data-walk] [data-roving][tabindex='0']",
+      );
+      if (!stop) return;
+      event.preventDefault();
+      stop.focus();
+      return;
+    }
+    if (event.key !== "ArrowDown") return;
     if (event.currentTarget.value.includes("\n")) return;
     const row = rowAfter(event.currentTarget);
     if (!row) return;
@@ -271,7 +284,7 @@ export function MakeBox({
                 : sentenceKind(kind)
                   ? // A kind with a sentence shows its start, as an area's box shows a starter's.
                     `${kind.startsWith.trimEnd()} …`
-                  : MAKE_WORDS.placeholder
+                  : (hint ?? MAKE_WORDS.placeholder)
           }
           disabled={disabled}
           dir="auto"
@@ -280,8 +293,10 @@ export function MakeBox({
           onKeyDown={down}
           className="flex-1 self-center py-2 text-base leading-6"
         />
-        {!changing && <AskSend ready={!disabled && words.trim().length > 0} label="Start" />}
-        {changing && words.trim() && <AskSend ready label="Change" />}
+        <AskSend
+          ready={!disabled && words.trim().length > 0}
+          label={changing ? "Change" : "Start"}
+        />
       </AskFrame>
       {picture && (references.files.length > 0 || references.refusal) && (
         <FileChips
@@ -321,10 +336,9 @@ function KindKey({
           disabled={disabled}
           aria-label={`${MAKE_WORDS.kindLabel}: ${kind.word}`}
           data-kind-key=""
-          style={{ minWidth: `calc(${KIND_KEY_CH}ch + 30px)` }}
           className="mb-[5px] self-end"
         >
-          <span className="flex-1 text-left">{kind.word}</span>
+          {kind.word}
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -357,7 +371,7 @@ function KindKey({
                   {setup && (
                     <span
                       aria-hidden="true"
-                      className="rounded-full bg-paper px-1.5 py-0.5 text-[11px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+                      className="rounded-[6px] bg-paper px-1.5 py-0.5 text-[11px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
                     >
                       Set up
                     </span>

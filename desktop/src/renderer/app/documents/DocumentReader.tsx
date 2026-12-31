@@ -3,6 +3,7 @@
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   DocFile,
+  DocSummary,
   DocumentStep,
   OpenDocument,
   ReaderSection,
@@ -13,8 +14,12 @@ import { Icon, type IconName } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
-import { weekdayDateOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { dateIn, dayKeyIn } from "../../lib/time";
+import type { Light } from "../../lib/lights";
+import { alsoOn } from "../../lib/shelf-days";
 import { useTimer } from "../../lib/timers";
+import { useMinute } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { useLinks } from "../shell/links";
 import { cn } from "../../lib/utils";
@@ -23,7 +28,8 @@ import { FileBody } from "../files/FileView";
 import { PictureViewer } from "../files/PictureViewer";
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
 import { useFilesApi } from "../../api/published-files";
-import { docIcon, headingOf, topLine } from "./documents-words";
+import { BesideGroup, BesidePieces, BesideRow, lightOf, type Lookable, WithBeside } from "../make";
+import { docIcon, headingOf, kindName, topLine } from "./documents-words";
 
 const GLYPH: Record<string, IconName> = {
   lead: "target",
@@ -32,8 +38,11 @@ const GLYPH: Record<string, IconName> = {
   money: "trend",
   the_day: "cal",
   overnight: "moon",
-  watching: "eye",
+  watching: "watch",
 };
+
+/** From this many sections, a document has an index beside it. */
+const INDEXED = 3;
 
 function documentCopyBody(open: OpenDocument, fileText?: string): string {
   const { document: doc, sections } = open;
@@ -51,9 +60,18 @@ function documentCopyBody(open: OpenDocument, fileText?: string): string {
   return parts.join("\n\n");
 }
 
+/** "Wed Dec 23", of a day as YYYY-MM-DD. */
+const dayWords = (day: string): string =>
+  dateIn(Date.parse(`${day}T12:00:00Z`), "UTC", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).replace(",", "");
+
 export function DocumentReader({
   open,
   copyText,
+  sameDay,
   onStep,
   onOpenDocument,
   onOpenFile,
@@ -61,6 +79,8 @@ export function DocumentReader({
 }: {
   open: OpenDocument;
   copyText?: string | undefined;
+  /** What else Atlas wrote for that day. */
+  sameDay: readonly DocSummary[];
   onStep: (id: string) => void;
   onOpenDocument: (id: string) => void;
   onOpenFile: (file: DocFile) => void;
@@ -71,7 +91,9 @@ export function DocumentReader({
   const { document: doc, sections, briefId } = open;
   const body = useRef<HTMLDivElement>(null);
   const lit = useSectionInView(body, sections);
-  const day = weekdayDateOf(new Date(`${doc.forDate}T12:00:00`));
+  const day = dayWords(doc.forDate);
+  const now = useMinute().getTime();
+  const light = lightOf({ as: "brief", doc }, docIcon(doc));
   const [copied, setCopied] = useState(false);
   const copyTimer = useTimer();
   const copyDocument = () => {
@@ -88,9 +110,9 @@ export function DocumentReader({
     });
   return (
     <article aria-labelledby={titleId} data-reading="" className="pb-6">
-      <div className="mb-5 flex flex-col gap-2 border-b border-hair-2 pb-5">
+      <header className="mb-7 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 rounded-[10px] border border-hair-2 bg-paper-2 px-1 py-0.5 text-meta text-ink-2">
+          <div className="-ml-1.5 inline-flex items-center gap-1 text-meta text-ink-2">
             <Pager step={open.earlier} word="Earlier" icon="left" onStep={onStep} />
             <span className="px-1">{day}</span>
             <Pager step={open.later} word="Later" icon="right" onStep={onStep} />
@@ -98,7 +120,7 @@ export function DocumentReader({
           <div className="flex flex-wrap items-center gap-1.5">
             {doc.meeting?.id && (
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 onClick={() => onOpenMeeting(doc.meeting?.id ?? "", !!doc.meeting?.notAMeeting)}
               >
@@ -108,7 +130,7 @@ export function DocumentReader({
             )}
             {doc.origin?.routine && (
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 onClick={() => navigator.go("routines", { id: doc.origin?.routine?.id ?? "" })}
               >
@@ -117,77 +139,135 @@ export function DocumentReader({
               </Button>
             )}
             {doc.kind === "post" && briefId && (
-              <Button variant="ghost" size="sm" onClick={() => onOpenDocument(briefId)}>
+              <Button variant="quiet" size="sm" onClick={() => onOpenDocument(briefId)}>
                 <Icon name="doc" size="xs" />
                 The brief before it
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={copyDocument}>
+            <Button variant="quiet" size="sm" onClick={copyDocument}>
               <Icon name={copied ? "check" : "copy"} size="xs" />
               {copied ? "Copied" : "Copy"}
             </Button>
           </div>
         </div>
-        <span className="mt-1 flex items-center gap-1.5 text-faint text-ink-3">
-          <Icon name={docIcon(doc)} size="s" />
-          {topLine(doc)}
-        </span>
-        <h1 id={titleId} tabIndex={-1} className="m-0 font-display text-page outline-none">
-          {headingOf(doc)}
-        </h1>
-        {doc.line && <p className="m-0 text-row leading-[1.55] text-ink-3">{doc.line}</p>}
-      </div>
-      {doc.attachment?.file ? (
-        <DocumentFile
-          id={doc.attachment.file}
-          fromRoutine={!!doc.origin?.routine}
-          session={doc.attachment.session}
-        />
-      ) : sections.length === 0 ? (
-        <p className="m-0 text-faint text-ink-3">Atlas filed this document with no words in it.</p>
-      ) : (
-        <div
-          className={cn(
-            "grid gap-8 max-[900px]:grid-cols-1",
-            sections.length >= 4 ? "grid-cols-[max-content_minmax(0,1fr)]" : "grid-cols-1",
-          )}
-        >
-          <nav
-            aria-label="Sections"
-            className={cn(
-              "sticky top-4 flex flex-col gap-0.5 self-start max-[900px]:hidden",
-              sections.length < 4 && "hidden",
-            )}
-          >
-            <span className="label mb-2">In this document</span>
-            {sections.map((section) => (
-              <button
-                key={section.key}
-                type="button"
-                aria-current={lit === section.key ? "true" : undefined}
-                onClick={() => jump(section.key)}
-                className={cn(
-                  "flex items-center gap-2 py-[5px] pr-2 text-left text-meta transition-colors duration-[160ms]",
-                  lit === section.key
-                    ? "border-l-2 border-ink pl-[9px] font-bold text-ink"
-                    : "border-l border-hair pl-2.5 text-ink-3 hover:text-ink [&_svg]:text-ink-4",
-                )}
-              >
-                <SectionGlyph sectionKey={section.key} />
-                {section.label}
-              </button>
-            ))}
-          </nav>
-          <div ref={body} data-reading-column className="flex max-w-[720px] flex-col gap-[22px]">
-            {sections.map((section) => (
-              <SectionWords key={section.key} section={section} onOpenFile={onOpenFile} />
-            ))}
+        <div className="flex flex-col gap-1.5">
+          <div className="contents">
+            <span className="flex items-center gap-2 text-meta leading-5 text-ink-3">
+              <span data-light={light} className="kind-ink flex text-ink-3">
+                <Icon name={docIcon(doc)} size="s" solid />
+              </span>
+              {topLine(doc)}
+            </span>
+            <h1
+              id={titleId}
+              tabIndex={-1}
+              className="m-0 font-display text-page text-balance outline-none"
+            >
+              {headingOf(doc)}
+            </h1>
+            {doc.line && <p className="m-0 mt-1 text-row leading-[1.55] text-ink-3">{doc.line}</p>}
           </div>
         </div>
-      )}
-      {!!doc.sources?.records.length && <Sources records={doc.sources.records} />}
+      </header>
+      <WithBeside
+        beside={
+          <>
+            {!doc.attachment?.file && sections.length >= INDEXED && (
+              <nav aria-label="Sections" className="flex flex-col gap-0.5 max-[1080px]:hidden">
+                <h2 className="m-0 mb-2 text-meta font-medium text-ink">In this document</h2>
+                {sections.map((section) => (
+                  <button
+                    key={section.key}
+                    type="button"
+                    aria-current={lit === section.key ? "true" : undefined}
+                    onClick={() => jump(section.key)}
+                    className={cn(
+                      "flex items-center gap-2 py-[5px] pr-2 text-left text-meta transition-colors duration-[160ms]",
+                      lit === section.key
+                        ? "border-l-2 border-ink pl-[9px] font-bold text-ink"
+                        : "border-l border-hair pl-2.5 text-ink-3 hover:text-ink [&_svg]:text-ink-4",
+                    )}
+                  >
+                    <SectionGlyph sectionKey={section.key} />
+                    {section.label}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {!!doc.sources?.records.length && <Read records={doc.sources.records} />}
+            <BesidePieces
+              name={alsoOn(Date.parse(`${doc.forDate}T12:00:00Z`), now, "UTC")}
+              pieces={sameDay.map(lookOfDoc)}
+              onOpen={onOpenDocument}
+            />
+          </>
+        }
+      >
+        {doc.attachment?.file ? (
+          <DocumentFile
+            id={doc.attachment.file}
+            title={headingOf(doc)}
+            light={light}
+            fromRoutine={!!doc.origin?.routine}
+            session={doc.attachment.session}
+          />
+        ) : sections.length === 0 ? (
+          <p className="m-0 text-meta text-ink-3">Atlas filed this document with no words in it.</p>
+        ) : (
+          <div data-light={light} className="reading-sheet">
+            <div ref={body} data-reading-column className="flex flex-col gap-8">
+              {sections.map((section) => (
+                <SectionWords key={section.key} section={section} onOpenFile={onOpenFile} />
+              ))}
+            </div>
+          </div>
+        )}
+      </WithBeside>
     </article>
   );
+}
+
+const lookOfDoc = (doc: DocSummary): Lookable => ({
+  id: doc.id,
+  title: headingOf(doc),
+  icon: docIcon(doc),
+  word: kindName(doc),
+  source: { as: "brief", doc },
+  facts: [],
+});
+
+/** What Atlas read to write it, each opening where it is kept. */
+function Read({ records }: { records: readonly SourceRecord[] }) {
+  const { opens, follow } = useSource();
+  return (
+    <BesideGroup name="What Atlas read">
+      <div>
+        {records.map((record, i) => (
+          <BesideRow
+            key={`${i}-${record.title}`}
+            icon="eye"
+            line={record.detail ?? record.unavailable}
+            onOpen={opens(record) ? () => follow(record) : undefined}
+          >
+            {record.title}
+          </BesideRow>
+        ))}
+      </div>
+    </BesideGroup>
+  );
+}
+
+function useSource() {
+  const links = useLinks();
+  return {
+    opens: (record: SourceRecord) =>
+      !!record.open && ("url" in record.open || links.leads(record.open.link)),
+    follow: ({ open: to }: SourceRecord) => {
+      if (!to) return;
+      if ("url" in to) window.atlas.links.open(to.url);
+      else links.follow(to.link);
+    },
+  };
 }
 
 export function Sources({
@@ -197,18 +277,11 @@ export function Sources({
   records: readonly SourceRecord[];
   label?: string;
 }) {
-  const links = useLinks();
+  const { opens, follow } = useSource();
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const opens = (record: SourceRecord) =>
-    !!record.open && ("url" in record.open || links.leads(record.open.link));
-  const follow = ({ open: to }: SourceRecord) => {
-    if (!to) return;
-    if ("url" in to) window.atlas.links.open(to.url);
-    else links.follow(to.link);
-  };
   return (
-    <section aria-label="Recorded sources" className="my-5 flex flex-col gap-1">
+    <section aria-label="Recorded sources" className="my-6 flex flex-col gap-1">
       <h3 className="label m-0">
         <button
           type="button"
@@ -232,7 +305,7 @@ export function Sources({
       <div id={listId} hidden={!open} className="flex flex-col gap-1 pl-5">
         {records.map((record, i) => (
           <p key={`${i}-${record.title}`} className="m-0 flex items-baseline gap-2 text-meta">
-            <Icon name="eye" size="xs" />
+            <Icon name="watch" size="xs" />
             <span>
               {record.title}
               {record.detail ? `, ${record.detail}` : ""}
@@ -274,7 +347,8 @@ function Pager({
   icon: "left" | "right";
   onStep: (id: string) => void;
 }) {
-  const name = step ? `${word}: ${weekdayDateOf(new Date(step.at))}` : word;
+  const zone = useRepZone();
+  const name = step ? `${word}: ${dayWords(dayKeyIn(Date.parse(step.at), zone))}` : word;
   return (
     <Button
       variant="plain"
@@ -297,34 +371,33 @@ export function SectionWords({
   onOpenFile: (file: DocFile) => void;
 }) {
   const glyph = GLYPH[section.key];
-  const label = section.label ? <h3 className="label m-0">{section.label}</h3> : null;
+  const label = section.label ? (
+    <h3 className="m-0 text-body leading-8 font-medium text-ink">{section.label}</h3>
+  ) : null;
   return (
     <section
       data-key={section.key}
       className={cn(
-        "flex scroll-mt-4 flex-col gap-2",
+        "grid scroll-mt-4 gap-x-4",
+        glyph && "grid-cols-[18px_minmax(0,1fr)]",
         section.alarm && "rounded-inset bg-deny-soft px-3.5 py-3",
       )}
     >
-      {glyph ? (
-        <header className="flex items-center gap-2">
-          <Icon name={glyph} size="xs" className="text-ink-3" />
-          {label}
-        </header>
-      ) : (
-        label
-      )}
-      {section.files ? (
-        <SectionFiles files={section.files} onOpenFile={onOpenFile} />
-      ) : section.md ? (
-        <Markdown text={section.md} inner />
-      ) : (
-        (section.lines ?? []).map((line, i) => (
-          <p key={`${i}-${line}`} className={cn("m-0", i === 0 && "font-bold text-ink")}>
-            {line}
-          </p>
-        ))
-      )}
+      {glyph && <Icon name={glyph} className="mt-[7px] text-ink-2" />}
+      <div className="flex min-w-0 flex-col gap-1">
+        {label}
+        {section.files ? (
+          <SectionFiles files={section.files} onOpenFile={onOpenFile} />
+        ) : section.md ? (
+          <Markdown text={section.md} inner />
+        ) : (
+          (section.lines ?? []).map((line, i) => (
+            <p key={`${i}-${line}`} className={cn("m-0", i === 0 && "font-bold text-ink")}>
+              {line}
+            </p>
+          ))
+        )}
+      </div>
     </section>
   );
 }
@@ -350,9 +423,12 @@ function SectionFiles({
               onClick={() =>
                 pictures.includes(file) ? setViewing(pictures.indexOf(file)) : onOpenFile(file)
               }
-              className="flex w-full items-center gap-2.5 rounded-inset border border-hair bg-paper-2 px-3 py-2 text-left hover:bg-paper-3 active:scale-[0.97]"
+              className="leaf group flex w-full items-center gap-3 rounded-paper-2 p-2 pr-3.5 text-left text-body text-ink"
             >
-              <Icon name={pictures.includes(file) ? "camera" : "file"} size="s" />
+              <Icon
+                name={pictures.includes(file) ? "camera" : "file"}
+                className="ml-1.5 text-ink-2"
+              />
               <span className="min-w-0 flex-1 truncate">{file.name}</span>
               <Icon name="right" size="xs" />
             </button>
@@ -407,10 +483,14 @@ function useSectionInView(
 
 function DocumentFile({
   id,
+  title,
+  light,
   fromRoutine,
   session,
 }: {
   id: string;
+  title: string;
+  light: Light;
   fromRoutine: boolean;
   session: string | undefined;
 }) {
@@ -426,7 +506,9 @@ function DocumentFile({
   return (
     <div className="flex flex-col gap-4">
       <FileKeys file={file.data} removable={false} chatLink={!fromRoutine} chat={session} />
-      <FileBody file={file.data} />
+      <div data-light={light} className="piece-read">
+        <FileBody file={file.data} titled={title} />
+      </div>
     </div>
   );
 }

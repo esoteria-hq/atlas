@@ -61,7 +61,7 @@ describe("References under What Atlas knows", () => {
 
     const { user } = await openMemory(engine);
     const section = await screen.findByRole("region", { name: "References" });
-    expect(within(section).getByText("Enterprise Pricing Page")).toBeInTheDocument();
+    expect(await within(section).findByText("Enterprise Pricing Page")).toBeInTheDocument();
     expect(within(section).getByText("Check before quoting annual deals.")).toBeInTheDocument();
     expect(within(section).getByText("pricing")).toBeInTheDocument();
     expect(
@@ -77,21 +77,23 @@ describe("References under What Atlas knows", () => {
     const search = screen.getByRole("textbox", { name: "Find a memory" });
     await user.type(search, "security");
     expect(within(section).queryByText("Enterprise Pricing Page")).toBeNull();
-    expect(within(section).getByText("Security Answers")).toBeInTheDocument();
+    expect(within(section).getByText("Security").tagName).toBe("MARK");
 
     await user.click(
       within(section).getByRole("button", { name: "Preview reference: Security Answers" }),
     );
-    expect(await within(section).findByText("SOC 2 Type II renewed annually.")).toBeInTheDocument();
+    const read = await screen.findByRole("dialog", { name: "Security Answers" });
+    expect(await within(read).findByText("SOC 2 Type II renewed annually.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
 
     await user.click(
       within(section).getByRole("button", { name: "Remove reference: Security Answers" }),
     );
-    await waitFor(() => expect(within(section).queryByText("Security Answers")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "References" })).toBeNull());
     expect(engine.references.items.map((item) => item.id)).toEqual(["ref_link"]);
   });
 
-  it("adds a link and a pasted text reference from the inline form", async () => {
+  it("adds a link and a pasted text reference from a window of its own", async () => {
     const engine = new FakeEngine();
     const { user } = await openMemory(engine);
     const section = await screen.findByRole("region", { name: "References" });

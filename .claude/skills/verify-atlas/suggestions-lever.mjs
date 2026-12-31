@@ -197,7 +197,7 @@ async function settle(page, frames, pending, since) {
 
 /** What the screen suggests: the "Things to say" group, every say or ask hint (a quoted key, or a
  * key just after "say" or "ask"), the new chat's rows and chips, the work pages' starts and
- * Atlas noticed tiles, connector tiles' lines, and the regions the corpus entry names. */
+ * Atlas noticed tiles, the apps an area offers and why, and the regions the corpus entry names. */
 function onScreen(page, capture) {
   return page.evaluate((regions) => {
     const main = document.querySelector("main") ?? document.body;
@@ -234,9 +234,10 @@ function onScreen(page, capture) {
         labelled(label).map((node) => text(node).slice(0, 2000)),
       ]),
     );
-    const connectLines = [...main.querySelectorAll("[data-connect-line]")].map((line) => ({
-      app: line.closest("[aria-label]")?.getAttribute("aria-label") ?? null,
-      line: text(line),
+    // An app an area offers: its name is its label, and what it would bring is its tooltip.
+    const connectLines = [...main.querySelectorAll("[data-connect-tile]")].map((tile) => ({
+      app: tile.getAttribute("aria-label"),
+      line: tile.getAttribute("title"),
     }));
     return {
       title: document.title,

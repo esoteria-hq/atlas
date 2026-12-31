@@ -11,6 +11,11 @@ afterEach(() => {
   acrossChats(null);
 });
 
+const libraryRow = () =>
+  within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+    name: "Library",
+  });
+
 function seedEngine() {
   const engine = new FakeEngine();
   const nowSec = Math.floor(Date.now() / 1000);
@@ -49,10 +54,13 @@ function seedEngine() {
 }
 
 describe("Unified Library page", () => {
-  it("opens from the bottom-left account menu and unites briefs, artifacts, and apps", async () => {
+  it("opens from its rail row, no longer in the account menu, and unites briefs, artifacts, and apps", async () => {
     const { user } = await openMainWindow({ engine: seedEngine() });
     const menu = await openAccountMenu(user);
-    await user.click(within(menu).getByRole("menuitem", { name: "Library" }));
+    expect(within(menu).queryByRole("menuitem", { name: "Library" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(libraryRow());
+    expect(libraryRow()).toHaveAttribute("aria-current", "page");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Library" })).toBeVisible();
     await waitFor(() => expect(document.querySelectorAll("[data-library-item]")).toHaveLength(5));
@@ -73,8 +81,7 @@ describe("Unified Library page", () => {
 
   it("toggles Grid and List views, pins items, and starts a new piece in Make from Create", async () => {
     const { user } = await openMainWindow({ engine: seedEngine() });
-    const menu = await openAccountMenu(user);
-    await user.click(within(menu).getByRole("menuitem", { name: "Library" }));
+    await user.click(libraryRow());
     await waitFor(() => expect(document.querySelectorAll("[data-library-item]")).toHaveLength(5));
 
     await user.click(screen.getByRole("radio", { name: "List" }));
@@ -83,7 +90,7 @@ describe("Unified Library page", () => {
     await user.click(screen.getByRole("button", { name: /^Pin Acme Renewal/ }));
     expect(await screen.findByRole("region", { name: "Pinned" })).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Create" }));
+    await user.click(screen.getByRole("button", { name: "New" }));
     await user.click(await screen.findByRole("menuitem", { name: "Deck" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Make" })).toBeVisible();
     expect(screen.getByRole("button", { name: /: Deck$/ })).toBeVisible();

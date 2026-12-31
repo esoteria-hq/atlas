@@ -365,7 +365,7 @@ it("a meeting updates cleanly in place when a newer version arrives", async () =
   const next = moved(page.engine, { title: "Acme pricing call", location: "Room 4" });
   page.engine.publish(INVITE.session_id, "approval.update", { card: next });
 
-  expect(await page.card.findByText("Room 4")).toBeInTheDocument();
+  expect(await page.card.findByDisplayValue("Room 4")).toBeInTheDocument();
   expect(page.card.queryByText(/^Atlas updated this draft/)).toBeNull();
   await page.user.click(page.card.getByRole("button", { name: "Book" }));
   expect(page.engine.decisions[0]).toMatchObject({ expected_revision: next.content_revision });

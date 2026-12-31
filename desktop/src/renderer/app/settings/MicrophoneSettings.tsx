@@ -52,14 +52,15 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
         <section
           aria-label="Microphone"
           data-ui-anchor="microphone"
-          className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
+          className="group flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
         >
+          <Icon name="mic" className="flex-none text-ink-2" />
           <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
             <h4 className="m-0 text-body font-medium text-ink">Microphone</h4>
             <span className="text-faint text-ink-3">
               {[using, preferences?.meetings === null ? null : "Meetings use their own"]
                 .filter(Boolean)
-                .join(" · ") || "For dictation and meetings"}
+                .join(" · ") || "Dictation and meetings"}
             </span>
           </span>
           {preferences && primary ? (

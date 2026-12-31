@@ -182,8 +182,9 @@ this skill says otherwise:
 - Spending credits in one of the user's apps waits on a cost card showing the estimate first.
 - The user's Atlas plan is paid by card in Settings › Billing; the card number goes to Stripe,
   never to Atlas.
-- Settings › Safety & spend holds optional rolling hourly and daily spend caps and a persistent
-  Emergency stop that halts model calls, tool calls and routines until resumed.
+- Settings › Spending holds optional rolling hourly and daily spend caps. Settings › Rules › Stop
+  everything is the persistent Emergency stop that halts model calls, tool calls and routines
+  until resumed.
 
 ## Privacy and credentials
 

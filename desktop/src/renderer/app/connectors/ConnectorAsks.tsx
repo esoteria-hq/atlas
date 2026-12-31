@@ -67,7 +67,7 @@ export function ConnectorAsks({
           </div>
           {guesses[ask.id] && !answers[ask.id] && (
             <p className="m-0 flex items-center gap-1.5 text-meta text-ink-2">
-              <Icon name="spark" size="xs" /> {guesses[ask.id]?.because}
+              <Icon name="info" size="xs" /> {guesses[ask.id]?.because}
             </p>
           )}
           {ask.help && <p className="m-0 text-faint text-ink-3">{ask.help}</p>}

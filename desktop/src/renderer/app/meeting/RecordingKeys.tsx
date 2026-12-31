@@ -172,15 +172,17 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
           ) : (
             <Icon name="mic" size="xs" />
           )}
-          {active
-            ? recording
-              ? "Stop recording"
-              : state.state === "starting"
-                ? "Starting recording"
-                : "Saving recording"
-            : meetingId === null
-              ? "Record a meeting"
-              : "Record audio"}
+          <span className={cn(inRow && !active && "max-[1240px]:sr-only")}>
+            {active
+              ? recording
+                ? "Stop recording"
+                : state.state === "starting"
+                  ? "Starting recording"
+                  : "Saving recording"
+              : meetingId === null
+                ? "Record a meeting"
+                : "Record audio"}
+          </span>
         </Button>
       </div>
       {problems}

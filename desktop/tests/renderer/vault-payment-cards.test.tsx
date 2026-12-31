@@ -64,7 +64,7 @@ async function openVaultCards(entries = seedPaymentEntries()) {
   if (entries.length > 0) {
     await screen.findByRole("list", { name: "Payment cards" });
   } else {
-    await screen.findByText("None yet");
+    await screen.findByText("No cards yet");
   }
   return page;
 }

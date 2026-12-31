@@ -23,9 +23,10 @@ export function FilesReachSection() {
     <Group title={`Files on your ${computer}`} anchor="files-reach">
       <ul className={ROWS}>
         <Row
+          icon="folder"
           anchor="files-whole-disk"
           title={WHOLE_DISK_LABEL}
-          sub="Let user-initiated chat search, list and read outside Desktop, Documents and Downloads. Background runs stay in your enabled folders, and keys and sign-ins stay off-limits."
+          sub="Past Desktop, Documents and Downloads, when you ask. Background runs stay in your enabled folders, and keys and sign-ins stay off-limits."
         >
           <Switch
             on={read.data.whole_disk}

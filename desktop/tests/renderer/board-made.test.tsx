@@ -1,4 +1,4 @@
-// `Made`: a piece the engine says is this area's is drawn with Make's own tile; one another area
+// `Made`: a piece the engine says is this area's stands as the Library shows it; one another area
 // holds is not; a sheet goes to `Lists`, never both; on Sales a campaign's chat counts as Sales'
 // when the engine names no area.
 import { screen, waitFor } from "@testing-library/react";
@@ -12,7 +12,7 @@ import { campaign, doc, draw, emptyReads, file, NOW } from "./board-fixtures";
 const SALES = { area: "sales" as const };
 
 describe("Made", () => {
-  it("draws a piece the engine says is this area's, as Make's own tile", () => {
+  it("draws a piece the engine says is this area's, as the Library shows it", () => {
     const reads = emptyReads("marketing", {
       files: [
         file("deck", "Launch deck.pptx", "chat-m", { area: "marketing" }),
@@ -38,7 +38,7 @@ describe("Made", () => {
     expect(shelves.made.map((p) => p.id)).toEqual(["deck"]);
   });
 
-  it("puts a sheet on Finance in Made as one List tile, with or without a row, never in Reads", () => {
+  it("puts a sheet on Finance in Made once, with or without a row, never in Reads", () => {
     for (const documents of [
       [],
       [doc("cash-doc", { session: "chat-f", area: "finance", file: "cash" })],
@@ -54,9 +54,7 @@ describe("Made", () => {
       const { container, unmount } = draw(
         <BoardView reads={reads} shelves={shelves} offline={false} arrived={new Set()} />,
       );
-      expect(container.querySelectorAll("[data-shelf=made] [data-board-tile=list]")).toHaveLength(
-        1,
-      );
+      expect(container.querySelectorAll("[data-shelf=made] [data-piece]")).toHaveLength(1);
       expect(container.querySelector("[data-shelf=lists]")).toBeNull();
       expect(container.querySelector("[data-shelf=reads]")).toBeNull();
       unmount();
@@ -73,7 +71,7 @@ describe("Made", () => {
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
       { navigator },
     );
-    await user.click(screen.getByRole("button", { name: /^Launch deck.pptx/ }));
+    await user.click(screen.getByRole("button", { name: "Launch deck" }));
     expect(navigator.$nav.get()).toMatchObject({ section: "make", view: { piece: "deck" } });
   });
   it("draws a written document with no document row in Made, once, as a cover", () => {
@@ -117,7 +115,8 @@ describe("Made", () => {
     expect(shelves.lists).toEqual([]);
     expect(shelves.reads.map((d) => d.id).sort()).toEqual(["loose", "plan-doc"]);
   });
-  it("draws a picture whose bytes cannot be read as Make's cover, never an empty cell", async () => {
+
+  it("draws a picture whose bytes cannot be read by its name, never an empty cell", async () => {
     const reads = emptyReads("sales", {
       campaigns: [campaign("c1")],
       files: [file("pic", "Globex renewal banner.png", "chat-c1", SALES)],
@@ -126,7 +125,9 @@ describe("Made", () => {
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
     );
     await waitFor(() =>
-      expect(container.querySelector("[data-shelf=made] [data-cover]")).not.toBeNull(),
+      expect(
+        container.querySelector("[data-shelf=made] .leaf-art")?.childElementCount,
+      ).toBeTruthy(),
     );
     expect(container.querySelector("[data-shelf=made]")).toHaveTextContent("Globex renewal banner");
   });

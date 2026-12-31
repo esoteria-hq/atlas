@@ -1,0 +1,224 @@
+/* A routine on the lane (RoutineCard.tsx). Every one has its week at the same height, so their names
+   start on one line; what is left over stands under the words. */
+.routine-card {
+  /* A quieter light: its own week lights up too. */
+  --print-ink: 0.3;
+  --print-near: 1;
+
+  contain: layout style;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
+  height: 100%;
+  max-height: 352px;
+  padding: 16px 16px 8px;
+  border-radius: var(--radius-paper-2);
+  text-align: left;
+}
+.routine-card:is(:hover, [data-lit]) {
+  box-shadow: var(--shadow-raise);
+  transform: translateY(-2px);
+}
+/* The whole card is the key its name is; what else can be pressed stands over it. */
+.routine-open::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: var(--radius-paper-2);
+}
+.routine-card :is(button, a, [role="switch"], [role="combobox"]):not(.routine-open) {
+  position: relative;
+  z-index: 1;
+}
+:root[data-keyboard] .routine-open:focus-visible {
+  outline: none;
+}
+:root[data-keyboard] .routine-open:focus-visible::before {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+.routine-rows {
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A tall window has a second row, never taller cards. */
+@container walk (min-height: 580px) {
+  .routine-rows {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, minmax(0, 352px));
+  }
+}
+.routine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  height: 40px;
+}
+.routine-rhythm {
+  flex: none;
+  height: 88px;
+}
+/* When it runs, in ink, today's the darkest. Under the hand the week lights from its first day to its
+   last, ice to amber, one day after another. */
+.rhythm-run {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-ink) 46%, var(--color-paper-2));
+}
+.rhythm-run[data-today] {
+  background: var(--color-ink);
+}
+.rhythm-run::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+      to right,
+      var(--ice),
+      color-mix(in oklab, var(--ice) 64%, #ffffff),
+      color-mix(in oklab, var(--amber) 68%, #ffffff),
+      var(--amber)
+    )
+    calc(var(--day, 3) / 6 * 100%) 0 / 700% 100%;
+  opacity: 0;
+  transition: opacity 0.28s ease-out calc(var(--day, 0) * 38ms);
+}
+.routine-card:is(:hover, [data-lit]) .rhythm-run::after {
+  opacity: 1;
+}
+/* Off, nothing prints on it. */
+.routine-card.leaf[data-dim] {
+  --print-ink: 0;
+}
+.routine-card[data-dim] .rhythm-run {
+  background: var(--color-ink-4);
+}
+.routine-card[data-dim] .rhythm-run::after {
+  display: none;
+}
+/* A line with no room left goes into a second column, out of sight: none is ever cut in half. */
+.routine-words {
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  gap: 2px 24px;
+  min-width: 0;
+  min-height: 42px;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+.routine-words > :not(.contents, .sr-only),
+.routine-words > .contents > :not(.sr-only) {
+  flex: none;
+  width: 100%;
+}
+.routine-foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-height: 41px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-hair-2);
+  font-size: 0.8125rem;
+  color: var(--color-ink-3);
+}
+/* A bare icon at the end lines up with the switch above it, not its own empty key. */
+.routine-foot > .btn-icon:last-child {
+  margin-right: -6px;
+}
+/* Where the first of the user's own will stand. */
+.routine-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 188px;
+  max-height: 352px;
+  padding: 16px;
+  border: 1.5px dashed var(--color-hair);
+  border-radius: var(--radius-paper-2);
+}
+@container walk ((max-height: 440px) or ((min-height: 580px) and (max-height: 790px))) {
+  .routine-rhythm {
+    height: 70px;
+  }
+}
+@container walk ((max-height: 400px) or ((min-height: 580px) and (max-height: 720px))) {
+  .routine-card {
+    gap: 10px;
+    padding-top: 14px;
+  }
+  .routine-rhythm {
+    height: 50px;
+  }
+}
+/* A short window: the name and when it runs come first, and the week stands small beside the icon. */
+@container walk (max-height: 310px) {
+  .routine-card {
+    gap: 8px;
+    padding: 12px 14px 4px;
+  }
+  .routine-head,
+  .routine-head > .plate {
+    height: 32px;
+  }
+  .routine-head > .plate {
+    width: 32px;
+  }
+  .routine-rhythm {
+    position: absolute;
+    top: 16px;
+    left: 60px;
+    right: 66px;
+    height: 24px;
+  }
+  .routine-rhythm [data-day] > i {
+    min-height: 6px;
+  }
+  .routine-initial,
+  .routine-rhythm > [data-rhythm]:not([data-rhythm="week"]),
+  .routine-card:has([data-tag], [data-stuck]) .routine-rhythm {
+    display: none;
+  }
+  .routine-foot {
+    min-height: 34px;
+    padding-top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routine-card:is(:hover, [data-lit]) {
+    transform: none;
+  }
+  .rhythm-run::after {
+    transition: none;
+  }
+}
+/* Where a toast stops: the top of the lane's rule, which it stands over and never on. */
+.walk-page > .routine-floor {
+  flex: none;
+  height: 1px;
+  margin: -63px 0 38px;
+  pointer-events: none;
+}
+/* One line under the title, whatever the window. */
+.routine-about {
+  margin: 0;
+  white-space: nowrap;
+}
+/* The strip under it says which run is next: in a narrow window that alone does. */
+@media (max-width: 1040px) {
+  .routine-about:has(.routine-worth) > .routine-next {
+    display: none;
+  }
+}

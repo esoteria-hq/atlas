@@ -1,45 +1,39 @@
-// The pieces of Activity's list: days, day cards, the integrated fold footer and a record's row.
+// What Activity's rows are made of: a record's days and words, and its line in another page's list.
 import { useId, useRef } from "react";
 import { useRepZone } from "../../api/settings";
 import type { TrailEntry } from "../../api/trail";
 import { figure } from "../../api/worth";
-import { BookMark } from "../../components/book-mark";
+import { Money } from "../../components/book-mark";
 import { Icon, type IconName } from "../../components/icon";
 import { ListItem, listKey } from "../../components/long-list";
-import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { clockIn } from "../../lib/time";
 import { cn } from "../../lib/utils";
-import { useNavigator } from "../../store/nav";
 import { CategoryTag, pillWorth } from "../approvals";
 import { ROW_TIME } from "../../components/fold-row";
+import { bookWord } from "../../lib/words";
+import { RecordMark } from "./RecordMark";
 import { TrailRun, resultId } from "./TrailRun";
-import {
-  behindSaid,
-  byAtlasItself,
-  byWords,
-  dayOf,
-  iconOf,
-  isQuiet,
-  isWritten,
-} from "./trail-words";
+import { byAtlasItself, byIcon, byWords, dayOf, isQuiet, isWritten } from "./trail-words";
 
 export interface Day {
   day: string;
-  acted: TrailEntry[];
-  wrote: TrailEntry[];
+  /** When it was; null for what has no date. */
+  at: number | null;
+  /** What Atlas did and wrote in it, the latest first. */
+  things: TrailEntry[];
+  /** Its housekeeping, folded at the day's end. */
   quiet: TrailEntry[];
 }
 
 export type Weight = "acted" | "wrote" | "quiet";
 
-export const DAY_CARD =
-  "overflow-hidden rounded-sheet bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]";
+export const weightOf = (record: TrailEntry): Weight =>
+  isQuiet(record) ? "quiet" : isWritten(record) ? "wrote" : "acted";
 
-export const CARD_ROWS =
-  "m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-hair-2";
-
-export const FLAT_ROWS = CARD_ROWS;
+/** Rows on the page itself, ruled from their words, their hover standing a little outside them. */
+export const FLAT_ROWS =
+  "-mx-3 my-0 flex list-none flex-col p-0 [&>li+li]:before:mx-3 [&>li+li]:before:block [&>li+li]:before:h-px [&>li+li]:before:bg-hair-2 [&>li+li]:before:content-['']";
 
 export function daysOf(records: readonly TrailEntry[], now: Date, zone: string | undefined): Day[] {
   const days: Day[] = [];
@@ -47,73 +41,53 @@ export function daysOf(records: readonly TrailEntry[], now: Date, zone: string |
     const day = dayOf(record.display?.live ? now.toISOString() : record.at, now, zone);
     let last = days.at(-1);
     if (last?.day !== day) {
-      last = { day, acted: [], wrote: [], quiet: [] };
+      last = {
+        day,
+        at: record.display?.live ? now.getTime() : record.at ? Date.parse(record.at) : null,
+        things: [],
+        quiet: [],
+      };
       days.push(last);
     }
-    if (isQuiet(record)) last.quiet.push(record);
-    else if (isWritten(record)) last.wrote.push(record);
-    else last.acted.push(record);
+    (isQuiet(record) ? last.quiet : last.things).push(record);
   }
   return days;
 }
 
-export function DayHead({ day }: { day: string }) {
-  return <SectionLabel>{day}</SectionLabel>;
+interface RowWords {
+  /** Whose say-so it went on, or the chat a file came from: what is drawn. */
+  readonly sub: string;
+  /** All of it, for a screen reader. */
+  readonly described: string;
+  /** What its name ends in while it is new. */
+  readonly state: string;
+  readonly when: string;
+  readonly working: boolean;
+  readonly mark: IconName | null;
 }
 
-export function BehindLine({
-  records,
-  shown,
-  controls,
-  onToggle,
-}: {
-  records: readonly TrailEntry[];
-  shown: boolean;
-  controls?: string;
-  onToggle: () => void;
-}) {
-  const described = useId();
-  const description = behindSaid(records);
-  return (
-    <li className="list-none">
-      <button
-        data-raw="row"
-        type="button"
-        {...ROVING_ROW}
-        aria-expanded={shown}
-        aria-controls={controls}
-        aria-describedby={description ? described : undefined}
-        title={description || undefined}
-        onClick={onToggle}
-        className="flex w-full items-center justify-between gap-2 bg-paper/55 px-4 py-2.5 text-left text-meta font-medium text-ink-3 transition-colors duration-150 hover:bg-paper hover:text-ink"
-      >
-        <span>{`Behind the scenes · ${records.length}`}</span>
-        <Icon name={shown ? "chevu" : "down"} size="xs" className="flex-none text-ink-3" />
-      </button>
-      {description && (
-        <span id={described} hidden>
-          {description}
-        </span>
-      )}
-    </li>
-  );
-}
-
-export function WroteHead() {
-  const navigator = useNavigator();
-  return (
-    <SectionLabel as="h3">
-      <button
-        data-raw="word"
-        type="button"
-        onClick={() => navigator.go("documents")}
-        className="inline-flex items-center gap-1.5 text-inherit transition-colors hover:text-ink"
-      >
-        Written for you
-        <Icon name="right" size="xs" />
-      </button>
-    </SectionLabel>
-  );
+/** What a record's row says beside its own words. */
+export function useRowWords(record: TrailEntry, weight: Weight, offline: boolean): RowWords {
+  const zone = useRepZone();
+  const live = record.display?.live;
+  const detail = record.display?.detail;
+  const byValue = record.attribution?.by;
+  const held = live === "writing" && offline;
+  const wrote = weight === "wrote";
+  const said = [byWords(byValue), detail].filter(Boolean).join(" · ");
+  // The rest is read out and in its tooltip.
+  const drawn = wrote ? (detail?.match(/from “[^”]+”/)?.[0] ?? "") : said;
+  const sub = held ? "Held until Atlas is back online" : drawn;
+  const unsaid = !held && said !== drawn ? said : "";
+  const when = live ? "now" : record.at ? clockIn(new Date(record.at), zone) : "";
+  return {
+    sub,
+    described: [unsaid || sub, moneyWords(record), when].filter(Boolean).join(", "),
+    state: record.flags?.unseen ? (wrote ? ", unread" : ", new") : "",
+    when,
+    working: live === "writing" && !held,
+    mark: held ? "clock" : wrote ? null : byIcon(byValue),
+  };
 }
 
 export function Row({
@@ -123,7 +97,6 @@ export function Row({
   runOpen,
   selected,
   narrow,
-  showKindBadge = false,
   canOpen,
   onOpen,
   onCloseRun,
@@ -134,31 +107,23 @@ export function Row({
   runOpen: boolean;
   selected: boolean;
   narrow: boolean;
-  showKindBadge?: boolean;
   canOpen: boolean;
   onOpen: () => void;
   onCloseRun: () => void;
 }) {
-  const live = record.display?.live;
-  const detail = record.display?.detail;
-  const byValue = record.attribution?.by;
-  const held = live === "writing" && offline;
-  const working = live === "writing" && !held;
-  const by = byWords(byValue);
-  const said = [by, detail].filter(Boolean).join(" · ");
-  const drawn = weight === "wrote" ? (detail?.match(/from “[^”]+”/)?.[0] ?? "") : said;
-  const sub = held ? "Held until Atlas is back online" : drawn;
+  const {
+    sub,
+    described: describedBy,
+    state,
+    when,
+    working,
+    mark,
+  } = useRowWords(record, weight, offline);
   const described = useId();
-  const unsaid = !held && said !== drawn ? said : "";
-  const state = record.flags?.unseen ? (weight === "wrote" ? ", unread" : ", new") : "";
-  const money = moneyWords(record);
   const run = record.attribution?.inboxRun !== undefined;
   const button = useRef<HTMLButtonElement>(null);
-  const zone = useRepZone();
-  const when = live ? "now" : record.at ? clockIn(new Date(record.at), zone) : "";
-  const describedBy = [unsaid || sub, money, when].filter(Boolean).join(", ");
   const quiet = weight === "quiet";
-  const badge = showKindBadge && !quiet ? (weight === "acted" ? "Action" : "Written") : null;
+  const wrote = weight === "wrote";
   return (
     <ListItem className="flex flex-col" {...listKey(record.id)}>
       <button
@@ -175,64 +140,51 @@ export function Row({
         aria-describedby={describedBy ? described : undefined}
         onClick={onOpen}
         className={cn(
-          "group grid w-full min-w-0 grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-3 text-left transition-colors duration-150 enabled:hover:bg-paper/65",
+          "group flex w-full min-w-0 items-center gap-3 rounded-[10px] px-3 text-left transition-colors duration-150 enabled:hover:bg-paper data-lit:bg-paper",
           "[:root[data-keyboard]_&:focus-visible]:relative [:root[data-keyboard]_&:focus-visible]:z-[1] [:root[data-keyboard]_&:focus-visible]:bg-paper [:root[data-keyboard]_&:focus-visible]:[box-shadow:inset_0_0_0_1.5px_var(--color-ink)]",
-          quiet ? "min-h-10 px-4 py-2" : "min-h-[54px] px-4 py-2.5",
-          narrow && "min-[901px]:grid-cols-[30px_minmax(0,1fr)]",
-          !quiet && "max-[640px]:grid-cols-[30px_minmax(0,1fr)] max-[640px]:items-start",
-          (runOpen || selected) && "bg-paper shadow-[inset_3px_0_0_var(--color-ink)]",
+          quiet ? "min-h-10 py-1" : "min-h-12 py-2",
+          (runOpen || selected) && "bg-paper shadow-[inset_0_0_0_1px_var(--color-hair)]",
         )}
       >
-        <Mark icon={iconOf(record)} quiet={quiet} />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <b
+        <RecordMark record={record} className={quiet ? "text-ink-3" : "text-ink-2"} />
+        <b
+          className={cn(
+            "min-w-0 flex-1",
+            quiet ? "text-meta leading-5" : "text-body leading-5",
+            record.flags?.unseen ? "font-medium text-ink" : "font-normal text-ink-2",
+            wrote ? "truncate" : narrow ? "min-[901px]:truncate" : "",
+          )}
+          title={wrote ? record.text : undefined}
+        >
+          {record.text}
+        </b>
+        {sub && (
+          <span
+            title={sub}
             className={cn(
-              quiet ? "text-meta leading-5" : "text-body leading-5",
-              record.flags?.unseen ? "font-medium text-ink" : "font-normal text-ink-2",
-              narrow && "min-[901px]:truncate",
-              record.kind === "made" &&
-                !live &&
-                "decoration-hair underline-offset-4 group-hover:underline group-focus-visible:underline",
+              "flex max-w-[34%] flex-none items-center gap-1.5 text-faint text-ink-3 max-[640px]:hidden",
+              wrote && "max-w-[40%]",
+              byAtlasItself(record.attribution?.by) && "text-ink-2",
+              working && "working",
+              narrow && "min-[901px]:hidden",
             )}
           >
-            {record.text}
-          </b>
-          {(sub || badge) && (
-            <span
-              className={cn(
-                "flex min-w-0 flex-wrap items-center gap-1.5 text-faint leading-4 text-ink-3",
-                byAtlasItself(byValue) && "text-ink-2",
-                working && "working",
-              )}
-            >
-              {badge && (
-                <span className="rounded-[6px] bg-paper px-1.5 py-0.5 text-faint font-medium text-ink-2">
-                  {badge}
-                </span>
-              )}
-              {sub && (
-                <span className={cn("min-w-0", narrow && "min-[901px]:truncate")}>{sub}</span>
-              )}
-            </span>
-          )}
-        </span>
+            {mark && <Icon name={mark} size="xs" className="flex-none" />}
+            <span className="min-w-0 truncate">{sub}</span>
+          </span>
+        )}
         <span
           className={cn(
-            "flex flex-col items-end gap-0.5 text-right",
-            !quiet &&
-              "max-[640px]:col-start-2 max-[640px]:-mt-1 max-[640px]:flex-row max-[640px]:items-baseline max-[640px]:gap-2",
+            "flex flex-none items-center justify-end gap-3 text-right",
             narrow && "min-[901px]:hidden",
           )}
         >
-          {record.value?.financial ? (
-            <CategoryTag figureOnly financial={record.value.financial} />
-          ) : (
-            <Worth worth={record.value?.worth} />
-          )}
+          <RowWorth record={record} />
           <span
             className={cn(
-              "text-faint whitespace-nowrap text-ink-3",
-              weight === "wrote" && !live && ROW_TIME,
+              "min-w-14 text-faint whitespace-nowrap text-ink-3",
+              wrote && !record.display?.live && ROW_TIME,
+              wrote && "min-w-0",
             )}
           >
             {when}
@@ -259,36 +211,18 @@ export function Row({
 
 function moneyWords(record: TrailEntry): string {
   const tagged = record.value?.financial ? pillWorth({ financial: record.value.financial }) : null;
-  if (tagged?.amount) return `${tagged.word} ${tagged.amount}`;
+  if (tagged?.amount) return `${tagged.amount} ${tagged.word}`;
   const worth = record.value?.worth;
   if (!worth || worth === "answer" || (!worth.other && worth.usd === 0)) return "";
-  return `${worth.book === "grow" ? "Grow" : "Save"} ${figure(worth)}`;
+  return `${figure(worth)} ${bookWord(worth.book)}`;
 }
 
-function Worth({ worth }: { worth: NonNullable<TrailEntry["value"]>["worth"] }) {
-  if (!worth || worth === "answer") return null;
-  if (!worth.other && worth.usd === 0) return null;
-  return (
-    <span className="inline-flex items-center gap-1.5 text-body font-medium whitespace-nowrap text-ink">
-      <BookMark book={worth.book} />
-      {figure(worth)}
-    </span>
-  );
-}
-
-function Mark({ icon, quiet }: { icon: IconName; quiet: boolean }) {
-  return (
-    <span
-      className={cn(
-        "grid place-items-center",
-        quiet
-          ? "size-6 justify-self-center text-ink-3"
-          : "size-[30px] rounded-[10px] bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-      )}
-    >
-      <Icon name={icon} size="s" />
-    </span>
-  );
+/** What it was worth, researched or as the engine tallies it; nothing for an answer or none. */
+export function RowWorth({ record }: { record: TrailEntry }) {
+  if (record.value?.financial) return <CategoryTag figureOnly financial={record.value.financial} />;
+  const worth = record.value?.worth;
+  if (!worth || worth === "answer" || (!worth.other && worth.usd === 0)) return null;
+  return <Money book={worth.book} figure={figure(worth)} />;
 }
 
 export const rowId = (record: TrailEntry) => `record-${record.id.replace(/[^\w-]/g, "-")}`;

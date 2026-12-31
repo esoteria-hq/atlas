@@ -12,11 +12,14 @@ import { reason } from "../../../shared/engine-client";
 import { useVaultApi } from "../../api/engine-vault";
 import { useSelfHosted } from "../../api/self-hosted";
 import { ModalField, ModalFields, ModalText } from "../../components/modal";
+import { Icon, type IconName } from "../../components/icon";
+import { Face } from "../../components/face";
 import { Empty, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useOffline } from "../../store/reach";
+import { ConnectorMark } from "../connectors";
 import { SettingsFrame } from "./SettingsFrame";
-import { Confirm, NOTE, ROWS, Segmented } from "./settings-parts";
+import { CARD, Confirm, NoneYet, ROWS, Segmented } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
 import { PaymentCardModal, PaymentCardRow, paymentCardName } from "./VaultCards";
 import { ImportCsvModal } from "./VaultCsvImport";
@@ -183,15 +186,8 @@ export function VaultTab() {
             )}
             <Button
               size="sm"
-              variant="primary"
+              variant="quiet"
               data-ui-anchor={addAnchor}
-              aria-label={
-                sub === "logins"
-                  ? "Add a login"
-                  : sub === "cards"
-                    ? "Add a payment card"
-                    : "Add an entry"
-              }
               disabled={offline}
               onClick={() =>
                 setEditing({
@@ -199,7 +195,11 @@ export function VaultTab() {
                 })
               }
             >
-              Add
+              {sub === "logins"
+                ? "Add a login"
+                : sub === "cards"
+                  ? "Add a payment card"
+                  : "Add an entry"}
             </Button>
           </>
         ) : undefined
@@ -210,21 +210,27 @@ export function VaultTab() {
           label="Vault sections"
           value={sub}
           options={subOptions}
-          size="sm"
           onChange={(next) => {
             setSub(next);
             setQuery("");
           }}
         />
         {sub !== "secrets" && (
-          <input
-            aria-label="Search vault"
-            type="search"
-            value={query}
-            placeholder="Search…"
-            onChange={(event) => setQuery(event.target.value)}
-            className={`${FIELD_LOOK} h-8 w-[190px] max-w-full px-3 text-meta`}
-          />
+          <label className="relative">
+            <Icon
+              name="search"
+              size="s"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3"
+            />
+            <input
+              aria-label="Search vault"
+              type="search"
+              value={query}
+              placeholder="Find"
+              onChange={(event) => setQuery(event.target.value)}
+              className={`${FIELD_LOOK} h-9 w-[200px] max-w-full pr-3 pl-9 text-meta`}
+            />
+          </label>
         )}
       </div>
       {sub === "secrets" ? (
@@ -243,11 +249,21 @@ export function VaultTab() {
           </Button>
         </Empty>
       ) : sub === "logins" ? (
-        <Saved label="Logins">{filteredLogins.map(row)}</Saved>
+        <Saved label="Logins" icon="lock" none={q ? "No login matches" : "No logins yet"}>
+          {filteredLogins.map(row)}
+        </Saved>
       ) : sub === "cards" ? (
-        <Saved label="Payment cards">{filteredCards.map(row)}</Saved>
+        <Saved label="Payment cards" icon="card" none={q ? "No card matches" : "No cards yet"}>
+          {filteredCards.map(row)}
+        </Saved>
       ) : (
-        <Saved label="Addresses, phones and people">{filteredDetails.map(row)}</Saved>
+        <Saved
+          label="Addresses, phones and people"
+          icon="people"
+          none={q ? "No one matches" : "No addresses, phones or people yet"}
+        >
+          {filteredDetails.map(row)}
+        </Saved>
       )}
       <VaultKeyCard />
       <OnePasswordVaultStrip />
@@ -272,8 +288,19 @@ export function VaultTab() {
   );
 }
 
-function Saved({ label, children }: { label: string; children: ReactNode[] }) {
-  if (children.length === 0) return <p className={NOTE}>None yet</p>;
+function Saved({
+  label,
+  icon,
+  none,
+  children,
+}: {
+  label: string;
+  icon: IconName;
+  /** What is said while there is none. */
+  none: string;
+  children: ReactNode[];
+}) {
+  if (children.length === 0) return <NoneYet icon={icon}>{none}</NoneYet>;
   return (
     <ul aria-label={label} className={ROWS}>
       {children}
@@ -293,6 +320,7 @@ function UnreadableRow({
   const what = unreadableKindLabel(entry.kind);
   return (
     <li aria-label={`Unreadable ${what}`} className={VAULT_ROW}>
+      <Icon name="alert" className="flex-none text-ink-2" />
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <b className="font-medium">A {what} Atlas can't open</b>
         <span className="text-faint text-ink-2">
@@ -326,6 +354,7 @@ function EntryRow({
   );
   return (
     <li aria-label={label} className={VAULT_ROW}>
+      <Face name={name || label} initials={(name || label).slice(0, 1).toUpperCase()} />
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <b className="font-medium">
           {label}
@@ -483,16 +512,16 @@ function OnePasswordVaultStrip() {
   return (
     <section
       aria-label="1Password"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-hair bg-paper p-3.5"
+      className={`${CARD} group flex flex-wrap items-center gap-4 p-4`}
     >
+      <ConnectorMark c={{ id: "onepassword", monogram: "1" }} size="s" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="m-0 text-row font-medium text-ink">1Password</h3>
+          <h3 className="m-0 text-body font-medium text-ink">1Password</h3>
           <span className="text-faint text-ink-3">{stateLabel}</span>
         </div>
-        <p className="m-0 mt-0.5 text-meta text-ink-2">
-          Connect 1Password to fill logins directly into the browser without saving passwords in
-          Atlas.
+        <p className="m-0 text-faint text-ink-3">
+          Fills logins into the browser without saving passwords in Atlas.
         </p>
       </div>
       <Button variant="quiet" size="sm" onClick={() => navigator.go("connectors")}>

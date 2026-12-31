@@ -123,7 +123,7 @@ const LISTS: AskedQuestion = {
   presentation: "question",
 };
 
-it("a question's own words box takes focus once per Something else, never again when the card is drawn anew", async () => {
+it("a question's own words box keeps focus only while the user is in it, never taking it when the card is drawn anew", async () => {
   const engine = new FakeEngine();
   atlasWork(
     engine,
@@ -137,7 +137,7 @@ it("a question's own words box takes focus once per Something else, never again 
   const { user, queries } = await openWithReads({ engine });
   await railTo(user, /^Needs you/);
   const card = within(await shownCard(LISTS.question));
-  await user.click(card.getByRole("button", { name: "Something else…" }));
+  await user.click(card.getByRole("textbox", { name: "Your answer" }));
   expect(card.getByRole("textbox", { name: "Your answer" })).toHaveFocus();
   const row = railRow("People");
   act(() => row.focus());

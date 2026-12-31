@@ -25,7 +25,7 @@ describe("a page's name, said", () => {
     ["Go to People.", "People", "Opening People."],
     ["show me routines", "Routines", "Opening Routines."],
     ["take me to my calendar", /^Calendar/, "Opening Calendar."],
-    ["Connectors", "Connectors", "Opening Connectors."],
+    ["Connectors", "Plugins", "Opening Connectors."],
     ["open the settings page", "Settings", "Opening Settings."],
     ["open documents", "Documents", "Opening Documents."],
   ])("“%s” opens %s at once", async (words, heading: string | RegExp, notice) => {
@@ -33,6 +33,15 @@ describe("a page's name, said", () => {
 
     expect(await say(words)).toMatchObject({ kind: "acted", notice });
     expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+  });
+
+  it("“open connectors” stands on Plugins' Connectors tab", async () => {
+    const { say } = await openMainWindow();
+    await say("open connectors");
+    expect(await screen.findByRole("tab", { name: /^Connectors/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("“go home” comes back to Home from another page", async () => {

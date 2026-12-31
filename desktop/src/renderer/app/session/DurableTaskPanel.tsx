@@ -161,7 +161,7 @@ export function DurableTaskPanel({
                       </span>
                     )}
                     {typeLabel && (
-                      <span className="rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3">
+                      <span className="rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-3">
                         {typeLabel}
                       </span>
                     )}

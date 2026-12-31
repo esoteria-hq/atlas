@@ -6,7 +6,7 @@ import type { PageAnsweredAsk, PageAnswer, PageRef } from "../../src/renderer/ap
 import { $heard, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachBox } from "./open-main-window";
 import { DAN } from "./rolodex-week";
 
 const DAN_PAGE = "people/dan-okafor.md";
@@ -190,7 +190,7 @@ async function openBuyerCall() {
   const page = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(page.user, "Calendar");
   await page.user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  await screen.findByRole("textbox", { name: "Ask about this call" });
+  await screen.findByRole("heading", { level: 1, name: "Buyer call" });
   return { ...page, engine };
 }
 
@@ -322,7 +322,7 @@ describe("on a page whose ask is still answering", () => {
     );
     await screen.findByRole("heading", { level: 1, name: "Dan Okafor" });
     expect(await say("what does Dan want from me?")).toEqual({ kind: "sent", to: "page" });
-    const box = screen.getByRole("textbox", { name: /^Ask about .*, or fix this page$/ });
+    const box = await reachBox(/^Ask about .*, or fix this page$/);
     await user.type(box, "and his budg");
 
     expect(await say("what about his budget?")).toMatchObject({
@@ -349,7 +349,7 @@ describe("on a page whose ask is still answering", () => {
       within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dan Okafor/ }),
     );
     await screen.findByRole("heading", { level: 1, name: "Dan Okafor" });
-    const box = screen.getByRole("textbox", { name: /^Ask about .*, or fix this page$/ });
+    const box = await reachBox(/^Ask about .*, or fix this page$/);
     await user.type(box, "and who signs");
 
     expect(await say("what is his title?")).toEqual({ kind: "sent", to: "page" });

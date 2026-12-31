@@ -84,17 +84,17 @@ async function proposed(engine: FakeEngine, proposing: ApprovalCard = LAUNCH) {
 }
 
 describe("the launch card", () => {
-  it("shows how many people, the accounts, the schedule and the limit on one line, its emails under Details", async () => {
+  it("shows how many people, the accounts, the schedule and the limit on one line, its emails under a key that says how many", async () => {
     const { user } = await proposed(new FakeEngine());
 
     expect(within(card()).getByRole("heading", { name: LAUNCH.summary })).toBeVisible();
     expect(card()).toHaveTextContent(
       "120 people · from priya@acme-mail.com, priya@acme-send.com · " +
-        "Mon,Tue,Wed,Thu,Fri 09:00-17:00 Europe/Berlin · 60 a day",
+        "Weekdays, 9 am to 5 pm Berlin time · 60 a day",
     );
     expect(card()).not.toHaveTextContent("Workspace Acme Outbound");
     expect(within(card()).queryByRole("list", { name: "Emails" })).toBeNull();
-    await user.click(within(card()).getByRole("button", { name: "Details" }));
+    await user.click(within(card()).getByRole("button", { name: "Read the 2 emails" }));
     const emails = within(card()).getByRole("list", { name: "Emails" });
     const [first, second] = within(emails).getAllByRole("listitem");
     expect(first).toHaveTextContent("Carbon reporting at Werk");
@@ -131,7 +131,7 @@ describe("the launch card", () => {
 
     expect(card()).toHaveTextContent("Copied to raj@acme.com");
     expect(card()).toHaveTextContent("Blind copied to log@acme-crm.com");
-    await user.click(within(card()).getByRole("button", { name: "Details" }));
+    await user.click(within(card()).getByRole("button", { name: "Read the 2 emails" }));
     const emails = within(card()).getByRole("list", { name: "Emails" });
     const [first] = within(emails).getAllByRole("listitem");
     expect(first).toHaveTextContent("Version A: Carbon reporting at Werk");
@@ -285,7 +285,7 @@ describe("the launch card for an app", () => {
     expect(appCard()).toHaveTextContent("Sequence 42");
     expect(appCard()).toHaveTextContent("People everyone in the sequence");
     expect(appCard()).not.toHaveTextContent("press Launch");
-    expect(appCard()).toHaveTextContent("id 42");
+    expect(appCard()).toHaveTextContent("ID 42");
     for (const name of ["Launch", "Deny"])
       expect(within(appCard()).getByRole("button", { name })).toBeEnabled();
     expect(within(appCard()).queryByRole("button", { name: "Edit" })).toBeNull();
@@ -297,7 +297,7 @@ describe("the launch card for an app", () => {
     const shown = appCard(ADD_THREE.summary);
     expect(shown).toHaveTextContent("Action Add sequence recipients");
     expect(shown).toHaveTextContent("People 3 people");
-    expect(shown).toHaveTextContent('emails ["anna@werk1.de", "ben@werk1.de"]');
+    expect(shown).toHaveTextContent('Emails ["anna@werk1.de", "ben@werk1.de"]');
   });
 
   it("once launched shows what the app answered, with a compact outcome", async () => {

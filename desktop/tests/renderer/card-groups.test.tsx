@@ -7,7 +7,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { $heard, $inView, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FOLLOW_UPS, TO_MANY, followUp, openNeeds } from "./fake-follow-ups";
-import { openMainWindow, rowOf } from "./open-main-window";
+import { openMainWindow, rowOf, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox } from "./open-session";
 
 afterEach(() => {
@@ -59,6 +59,7 @@ describe("a card group", () => {
   it("in a chat is one card with no tag, which says what went once every card is sent", async () => {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with Priya, Sam and Dana{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
@@ -87,7 +88,7 @@ describe("a card group", () => {
     const { user, engine } = await openNeeds(FOLLOW_UPS);
 
     const group = await screen.findByRole("region", { name: "3 emails to send" });
-    await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+    await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
     const one = within(group).getByRole("region", {
       name: "Email to sam@globex.com: Following up",
     });
@@ -128,7 +129,7 @@ describe("a card group", () => {
   it("holds Send all while a line has the user's unsent edits, which it would send without", async () => {
     const { user, engine } = await openNeeds(FOLLOW_UPS);
     const group = await screen.findByRole("region", { name: "3 emails to send" });
-    await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+    await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
     const sam = within(group).getByRole("region", {
       name: "Email to sam@globex.com: Following up",
     });
@@ -185,15 +186,15 @@ describe("a card group", () => {
     await user.click(screen.getByRole("button", { name: rowOf(TO_MANY.summary) }));
     await screen.findByRole("region", { name: TO_MANY.summary });
 
-    await user.click(screen.getByRole("button", { name: "“Show me the next one”" }));
+    await user.click(screen.getByRole("button", { name: "Show me the next one" }));
 
     expect(await screen.findByRole("region", { name: "3 emails to send" })).toBeInTheDocument();
   });
 
-  it("open, it wears the light and prints no words, so the page's one phrase shows", async () => {
+  it("open, it wears the light and prints no words, and the page's one phrase stands", async () => {
     const { say, engine } = await openNeeds([...FOLLOW_UPS, TO_MANY]);
     const group = await screen.findByRole("region", { name: "3 emails to send" });
-    const hint = () => screen.getByRole("button", { name: "“Show me the next one”" });
+    const hint = () => screen.getByRole("button", { name: "Show me the next one" });
     await waitFor(() => expect(hint().closest(".hidden")).toBeNull());
     const lights = document.querySelectorAll(".dotlight");
     expect(lights).toHaveLength(1);
@@ -206,7 +207,7 @@ describe("a card group", () => {
     expect(engine.requests.some((request) => request.method === "approval.decide_all")).toBe(false);
     await say("Show me the next one");
     expect(await screen.findByRole("region", { name: TO_MANY.summary })).toBeInTheDocument();
-    await waitFor(() => expect(hint().closest(".hidden")).not.toBeNull());
+    expect(hint().closest(".hidden")).toBeNull();
   });
 
   it("lit, no words said decide it: its keys' own words, an approve-all or a yes", async () => {
@@ -231,7 +232,7 @@ describe("a card group with a letter open", () => {
     const sendAll = () => within(group).getByRole("button", { name: "Send all 3" });
     expect(mainKeys()).toEqual([sendAll()]);
 
-    await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+    await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
     const letter = within(group).getByRole("region", {
       name: "Email to sam@globex.com: Following up",
     });
@@ -250,7 +251,7 @@ describe("a card group with a letter open", () => {
     expect(keys.at(-1)).toBe(sendAll());
     expect(keys.at(-2)).toHaveAccessibleName("Dismiss all");
 
-    await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+    await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
     await waitFor(() => expect(mainKeys()).toEqual([sendAll()]));
   });
 });
@@ -259,6 +260,7 @@ describe("a card group in a chat", () => {
   async function chatGroup() {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with Priya, Sam and Dana{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
@@ -313,7 +315,7 @@ describe("a card group with a letter open, and Escape", () => {
       await page.user.click(await screen.findByRole("button", { name: rowOf("3 emails to send") }));
       group = await screen.findByRole("region", { name: "3 emails to send" });
     }
-    const line = within(group).getByRole("button", { name: /sam@globex\.com/ });
+    const line = within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ });
     await page.user.click(line);
     const letter = within(group).getByRole("region", { name: LETTER });
     return { ...page, group, line, letter };
@@ -347,7 +349,7 @@ describe("a card group with a letter open, and Escape", () => {
   it("closes the letter first from the letter's line, then the group", async () => {
     await escapeTwice(() =>
       within(screen.getByRole("region", { name: "3 emails to send" })).getByRole("button", {
-        name: /sam@globex\.com/,
+        name: /^(?!Take ).*sam@globex\.com/,
       }),
     );
   });
@@ -384,6 +386,7 @@ describe("a card group waiting in a chat", () => {
   async function chatWith(groups: ApprovalCard[][]) {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with everyone{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
@@ -415,7 +418,7 @@ describe("a card group waiting in a chat", () => {
   it("gives the light to an open letter, and takes it back when it closes", async () => {
     const { user } = await chatWith([FOLLOW_UPS]);
     const group = await screen.findByRole("region", { name: "3 emails to send" });
-    await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+    await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
     const letter = within(group).getByRole("region", {
       name: "Email to sam@globex.com: Following up",
     });
@@ -423,23 +426,23 @@ describe("a card group waiting in a chat", () => {
     expect(document.querySelector(".dotlight")?.contains(letter)).toBe(true);
     expect(blackKeysWithoutLight()).toEqual([]);
 
-    await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+    await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
     const sendAll = within(group).getByRole("button", { name: "Send all 3" });
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(sendAll)).toBe(true));
     expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
     expect(blackKeysWithoutLight()).toEqual([]);
   });
 
-  it("lights only the latest of two waiting groups", async () => {
+  it("lights only the first of two waiting groups", async () => {
     const OTHERS = [
       followUp("card-lee", "lee@hooli.com", 5),
       followUp("card-kim", "kim@hooli.com", 6),
     ];
     await chatWith([OTHERS, FOLLOW_UPS]);
-    const newer = await screen.findByRole("region", { name: "3 emails to send" });
-    await screen.findByRole("region", { name: "2 emails to send" });
+    await screen.findByRole("region", { name: "3 emails to send" });
+    const first = await screen.findByRole("region", { name: "2 emails to send" });
     await waitFor(() => expect(document.querySelectorAll(".dotlight")).toHaveLength(1));
-    expect(document.querySelector(".dotlight")?.contains(newer)).toBe(true);
+    expect(document.querySelector(".dotlight")?.contains(first)).toBe(true);
   });
 });
 
@@ -448,7 +451,7 @@ it("on Needs you no card's black key is drawn without the light (Rule A.6)", asy
   const group = await screen.findByRole("region", { name: "3 emails to send" });
   await waitFor(() => expect(document.querySelectorAll(".dotlight")).toHaveLength(1));
   expect(blackKeysWithoutLight()).toEqual([]);
-  await user.click(within(group).getByRole("button", { name: /sam@globex\.com/ }));
+  await user.click(within(group).getByRole("button", { name: /^(?!Take ).*sam@globex\.com/ }));
   await waitFor(() => expect(document.querySelectorAll(".dotlight")).toHaveLength(1));
   expect(blackKeysWithoutLight()).toEqual([]);
 });
@@ -500,6 +503,7 @@ describe("a chat's single card and card group waiting together", () => {
   async function openCase(order: "single-then-group" | "group-then-single") {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with everyone{Enter}");
     const run = await engine.nextRun();
     const single = (n: number) => () =>
@@ -537,8 +541,8 @@ describe("a chat's single card and card group waiting together", () => {
   const lit = () => [...document.querySelectorAll(".dotlight")];
   const keyOf = (card: HTMLElement, name: RegExp) => within(card).getByRole("button", { name });
 
-  it("the newest, a group, takes the light; the earlier single card's Send is quiet and says nothing", async () => {
-    const { groupCard, singleCard } = await openCase("single-then-group");
+  it("the oldest, a group, takes the light; the later single card's Send is quiet and says nothing", async () => {
+    const { groupCard, singleCard } = await openCase("group-then-single");
     await waitFor(() => expect(lit()).toHaveLength(1));
     expect(lit()[0]?.contains(groupCard)).toBe(true);
     expect(keyOf(groupCard, /^Send all 3$/)).toHaveAttribute("data-main-key");
@@ -549,8 +553,8 @@ describe("a chat's single card and card group waiting together", () => {
     expect(blackKeysWithoutLight()).toEqual([]);
   });
 
-  it("the newest, a single card, takes the light; the earlier group's Send all is quiet", async () => {
-    const { groupCard, singleCard } = await openCase("group-then-single");
+  it("the oldest, a single card, takes the light; the later group's Send all is quiet", async () => {
+    const { groupCard, singleCard } = await openCase("single-then-group");
     await waitFor(() => expect(lit()).toHaveLength(1));
     expect(lit()[0]?.contains(singleCard)).toBe(true);
     expect(keyOf(groupCard, /^Send all 3$/)).not.toHaveAttribute("data-main-key");
@@ -558,7 +562,7 @@ describe("a chat's single card and card group waiting together", () => {
   });
 
   it("the light, the black key and the say line move together on a click, and back", async () => {
-    const { user, groupCard, singleCard } = await openCase("single-then-group");
+    const { user, groupCard, singleCard } = await openCase("group-then-single");
     await waitFor(() => expect(lit()[0]?.contains(groupCard)).toBe(true));
 
     await user.click(within(singleCard).getByText("Any thoughts on the proposal?"));
@@ -576,16 +580,16 @@ describe("a chat's single card and card group waiting together", () => {
     expect(blackKeysWithoutLight()).toEqual([]);
   });
 
-  it("Tab into the earlier card moves the light there", async () => {
-    const { groupCard, singleCard } = await openCase("single-then-group");
+  it("Tab into the later card moves the light there", async () => {
+    const { groupCard, singleCard } = await openCase("group-then-single");
     await waitFor(() => expect(lit()[0]?.contains(groupCard)).toBe(true));
     act(() => keyOf(singleCard, /^Send$/).focus());
     await waitFor(() => expect(lit()[0]?.contains(singleCard)).toBe(true));
     expect(keyOf(singleCard, /^Send$/)).toHaveAttribute("data-main-key");
   });
 
-  it("Tab into the earlier group moves the light, the black key and the say line there, and back", async () => {
-    const { groupCard, singleCard } = await openCase("group-then-single");
+  it("Tab into the later group moves the light, the black key and the say line there, and back", async () => {
+    const { groupCard, singleCard } = await openCase("single-then-group");
     await waitFor(() => expect(lit()[0]?.contains(singleCard)).toBe(true));
     expect(singleCard.querySelector("[data-card-say]")).not.toBeNull();
 
@@ -609,18 +613,13 @@ describe("a chat's single card and card group waiting together", () => {
 });
 
 describe("hover and the chat's light", () => {
-  it("a pointer brushing the older card moves nothing; a press on its body lights it", async () => {
+  it("a pointer brushing the later card moves nothing; a press on its body lights it", async () => {
     const engine = new FakeEngine();
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Follow up with everyone{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
-      run.proposeCard("call-single", {
-        ...followUp("card-lee", "lee@hooli.com", 9),
-        place: "chat",
-        session_id: run.sessionId,
-        group: null,
-      });
       FOLLOW_UPS.forEach((card, n) =>
         run.proposeCard(`call-group-${n}`, {
           ...structuredClone(card),
@@ -629,6 +628,12 @@ describe("hover and the chat's light", () => {
           group: `${run.sessionId}|email.send|google-1`,
         }),
       );
+      run.proposeCard("call-single", {
+        ...followUp("card-lee", "lee@hooli.com", 9),
+        place: "chat",
+        session_id: run.sessionId,
+        group: null,
+      });
       run.complete("They wait for your Send.");
     });
     const group = await screen.findByRole("region", { name: "3 emails to send" });

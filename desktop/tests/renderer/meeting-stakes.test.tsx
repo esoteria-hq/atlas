@@ -49,7 +49,7 @@ describe("meeting stakes and closed-loop write-ups", () => {
     expect(guests).toHaveTextContent("Globex, VP Sales · Client");
     const amount = within(guests).getByText("$40,000");
     expect(amount).toHaveClass("text-ink");
-    expect(guests).toHaveTextContent("Grow");
+    expect(guests).toHaveTextContent("to earn");
   });
 
   it("offers Send join link on an upcoming meeting with a link and excludes Left out guests", async () => {
@@ -90,7 +90,7 @@ describe("meeting stakes and closed-loop write-ups", () => {
     );
   });
 
-  it("offers on-demand Write brief now on an upcoming meeting with no brief yet", async () => {
+  it("offers Write brief as the one ink key on an upcoming meeting with no brief yet", async () => {
     const generated: string[] = [];
     const later: CalendarMeeting = {
       ...GLOBEX,
@@ -115,8 +115,8 @@ describe("meeting stakes and closed-loop write-ups", () => {
     await user.click(day.getByRole("button", { name: /Open the meeting/ }));
     await heading("Globex follow-up");
     const brief = panel("Brief");
-    const writeNow = within(brief).getByRole("button", { name: "Write brief now" });
-    expect(writeNow).toHaveAttribute("data-variant", "quiet");
+    const writeNow = within(brief).getByRole("button", { name: "Write brief" });
+    expect(writeNow).toHaveAttribute("data-variant", "primary");
     await user.click(writeNow);
     await waitFor(() => expect(generated).toEqual(["globex-next"]));
     expect(await within(brief).findByText(/Atlas is writing it/)).toBeVisible();

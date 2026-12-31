@@ -186,7 +186,7 @@ export function BatchDraftStepper({
     <div className="flex flex-col gap-2" onKeyDown={handleKeyDown}>
       <nav
         aria-label="Draft batch navigation"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-inset bg-paper px-2.5 py-1.5"
+        className="flex flex-wrap items-center justify-between gap-2"
       >
         <div className="flex flex-wrap items-center gap-1">
           {parts.map((part, index) => {

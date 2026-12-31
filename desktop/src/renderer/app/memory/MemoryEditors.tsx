@@ -1,5 +1,6 @@
 // What Memory edits with: a line's words in a box, and a box that adds a line to a section.
 import type { FormEvent } from "react";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
@@ -26,7 +27,7 @@ export function LineEditor({
   const offline = useOffline();
   return (
     <form
-      className="mt-3 flex flex-wrap gap-2"
+      className="flex flex-wrap gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         onSave();
@@ -37,11 +38,22 @@ export function LineEditor({
         value={text}
         required
         maxLength={maxLength}
-        rows={3}
+        {...actsOnReturn}
+        autoFocus
+        rows={2}
         onChange={(event) => onText(event.target.value)}
-        variant="paper"
-        size="lines"
-        className="mt-1.5 mb-1"
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onCancel();
+          } else if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            if (text.trim() && !busy && !offline) onSave();
+          }
+        }}
+        size="grows"
+        className="basis-full"
       />
       <Button keepWidth type="submit" variant="primary" size="sm" disabled={busy || offline}>
         {busy ? "Saving…" : "Save"}

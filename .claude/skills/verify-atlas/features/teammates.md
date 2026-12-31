@@ -7,13 +7,14 @@ Persistent teammates live in the left rail's `Team` section (`Atlas` is the Prim
 - `teammate-rail` Left rail `button "Team"` collapse toggle, `button "Add a teammate"`, `list "Team"` rows (`button "<name>"`, unread dot with `aria-label="<name>, unread"`, live working/coding indicators, `button "More options for <name>"`).
 - `teammate-chat` Opening a teammate row shows `<name> · Team · Atlas`, top-bar `button "Toggle chat panel"`, header `button "About <name>"` (`<h1><name></h1>`), `log "Messages"` (with welcome quick replies when empty), `textbox "Message <name>"`, and `button "Talk to <name>"` (swaps to `Send` when text or files are ready).
 - `teammate-about` Clicking `button "About <name>"` opens `dialog "About <name>"` (`TeammateDetailsView`): profile summary (`Primary · <N> active routines`), `Edit`, `More actions for <name>`, `Standing instructions` (`Add instructions`), `Routines · <N>` (`Ask in chat`, `list "Teammate routines"` with Run now, More options, Pause switch), `Coding sessions` (when coding sessions exist), and `Memory` (`Rule` / `Journal`, `textbox "New memory fact"`, `Add`, starter pills).
-- `teammate-new` Clicking `button "Add a teammate"` in the rail or `button "Custom teammate"` on `Plugins` opens the creation modal (`NewTeammateDialog`) to name and configure a new teammate.
+- `teammate-portrait` on `Plugins`, in the new teammate's window and in their details a teammate is drawn large: their mark in a rosette of fine lines, the same for a name everywhere.
+- `teammate-new` Clicking `button "Add a teammate"` in the rail or `button "New teammate"` on `Plugins` › `Teammates` opens the creation modal (`NewTeammateDialog`) to name and configure a new teammate.
 - `teammate-coding-card` In-chat `TeammateCodeCard` shows live Atlas Code session progress inside a teammate chat and links back to the Code workspace.
 
 ## How to get to it (user POV)
 
 - Left rail `navigation "Atlas"` › `list "Team"` › click a teammate (`Atlas`, or any added teammate).
-- Left rail `button "Add a teammate"`, or `Plugins` › `button "Custom teammate"` / `Add <template> to team`.
+- Left rail `button "Add a teammate"`, or `Plugins` › `Teammates` › `button "New teammate"` / `Add <template> to team`.
 - ⌘K (`Search or ask`) › `Team` scope or `New teammate`.
 
 ## Driving it with atlas-verify

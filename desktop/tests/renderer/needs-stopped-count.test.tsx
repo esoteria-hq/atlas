@@ -1,6 +1,6 @@
 // "Atlas is stopped" counts only work that waits on the user. What is only urgent (finished news, a
 // draft due soon) still stands under Now and still counts as needing the user now.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { type Need, needCounts, needsOf, whenWords } from "../../src/renderer/api/needs";
@@ -67,10 +67,7 @@ const listOf = (
     now: NOW,
   });
 
-const said = (items: readonly Need[]) => {
-  const words = needsSentence(items);
-  return words && [words.head, words.more].filter(Boolean).join(" ");
-};
+const said = (items: readonly Need[]) => needsSentence(items)?.head ?? null;
 
 const status = () => within(screen.getByRole("main")).getAllByRole("status")[0];
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
@@ -137,16 +134,16 @@ describe("the sentence", () => {
   const drafts = [card("a", { urgency: "now" }), card("b")];
   it("counts the stopped, the urgent news and the drafts each as what they are", () => {
     expect(said(listOf([stop(), news(new FakeEngine())], drafts))).toBe(
-      "Atlas is stopped on 1 thing. 1 more is urgent news. 2 more are ready for your yes.",
+      "1 blocked · 1 urgent · 2 to approve",
     );
   });
   it("says a draft due soon is waiting on a yes, never that Atlas is stopped", () => {
-    expect(said(listOf([], drafts))).toBe("Atlas is waiting on your yes for 2 things.");
+    expect(said(listOf([], drafts))).toBe("2 to approve");
   });
   it("leads with urgent news when nothing stops Atlas", () => {
-    expect(said(listOf([news(new FakeEngine())]))).toBe("Atlas has 1 urgent thing to show you.");
+    expect(said(listOf([news(new FakeEngine())]))).toBe("1 urgent");
     expect(said(listOf([news(new FakeEngine()), news(new FakeEngine(), "two")], drafts))).toBe(
-      "Atlas has 2 urgent things to show you. 2 more are ready for your yes.",
+      "2 urgent · 2 to approve",
     );
   });
 });
@@ -182,18 +179,16 @@ describe("on screen", () => {
     news(engine);
     news(engine, "second");
     const { user } = await openMainWindow({ engine });
-    expect(await screen.findByText("Atlas has 2 urgent things to show you.")).toBeVisible();
+    expect(await screen.findByText("2 urgent")).toBeVisible();
     expect(screen.getByRole("button", { name: "Atlas, ready" })).toBeVisible();
     await user.click(
       within(rail()).getByRole("button", { name: "Needs you, 2 need you now, 2 in all" }),
     );
-    expect(
-      await screen.findByRole("heading", { name: /^Now\s*can't wait\s*·?\s*2$/ }),
-    ).toBeVisible();
-    expect(status()).toHaveTextContent(/^Atlas has 2 urgent things to show you\.$/);
+    expect(await screen.findByRole("heading", { name: /^Now/ })).toBeVisible();
+    expect(status()).toHaveTextContent(/^2 urgent$/);
     const row = screen.getByRole("button", { name: "Globex renewed for another year, urgent" });
     expect(row).not.toHaveAccessibleDescription(/stopped/);
-    expect(document.body).not.toHaveTextContent(/stopped on|unblock/i);
+    expect(document.body).not.toHaveTextContent(/stopped on|blocked/i);
   });
 
   it("with both: the line and the rail say how many of them stop Atlas", async () => {
@@ -202,8 +197,8 @@ describe("on screen", () => {
     question(engine);
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Needs you, 2 need you now, 1 stopping Atlas, 2 in all");
-    expect(status()).toHaveTextContent(/^Atlas is stopped on 1 thing\. 1 more is urgent news\.$/);
-    expect(await screen.findByRole("heading", { name: /^Now\s*can't wait/ })).toBeVisible();
+    expect(status()).toHaveTextContent(/^1 blocked · 1 urgent$/);
+    expect(await screen.findByRole("heading", { name: /^Now/ })).toBeVisible();
   });
 
   it("Home shows urgent news as a card, and what stops Atlas before it", async () => {
@@ -212,8 +207,10 @@ describe("on screen", () => {
     question(engine);
     await openMainWindow({ engine });
     const needs = await screen.findByRole("region", { name: "Needs you" });
-    // Three show: the question's card, open, then two of the three pieces of news.
-    expect(within(needs).getAllByText("Globex renewed for another year")).toHaveLength(2);
+    const leaves = await within(needs).findAllByRole("button", {
+      name: /Acme pilot|Globex renewed/,
+    });
+    expect(leaves[0]).toHaveAccessibleName(/When should the Acme pilot start\?/);
   });
 
   it("Home with only an urgent draft invites the user to its card, not to an empty start", async () => {
@@ -234,22 +231,25 @@ describe("on screen", () => {
     await within(rail()).findByRole("button", { name: "Needs you, 1 needs you now, 1 in all" });
     const work = within(rail()).getByRole("button", { name: "Work" });
     expect(work).not.toHaveAccessibleDescription(/stopped/);
-    await user.click(work);
-    const menu = await screen.findByRole("menu", { name: "Work" });
+    await user.click(within(rail()).getByRole("button", { name: "Work areas" }));
+    const menu = await screen.findByRole("menu", { name: "Work areas" });
     const sales = within(menu).getByRole("menuitem", { name: "Sales, 1 needs you" });
     expect(sales).not.toHaveAccessibleDescription(/stopped/);
     expect(sales.querySelector("[data-rail-badge]")).toHaveAttribute("data-rail-badge", "ink");
     await user.click(within(menu).getByRole("menuitem", { name: "All work" }));
-    const needs = await screen.findByRole("region", { name: "Needs you" });
-    for (const row of within(needs).getAllByRole("button"))
-      expect(row).not.toHaveAccessibleDescription(/stopped/);
+    await screen.findByRole("heading", { level: 1, name: "Work" });
+    const page = screen.getByRole("main");
+    await waitFor(() => expect(page).toHaveTextContent(/1 to approve/));
+    for (const key of within(page).getAllByRole("button"))
+      expect(key).not.toHaveAccessibleDescription(/stopped/);
+    expect(page).not.toHaveTextContent(/blocked|stopped/i);
   });
 
   it("a new chat offers help only with what stops Atlas", async () => {
     const engine = new FakeEngine();
     news(engine);
     const { user } = await openMainWindow({ engine });
-    await screen.findByText("Atlas has 1 urgent thing to show you.");
+    await screen.findByText("1 urgent");
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
     await screen.findByRole("heading", { name: "What should we work on?" });
     expect(document.body).not.toHaveTextContent("Atlas is stopped on it");
@@ -259,10 +259,8 @@ describe("on screen", () => {
   it("when urgent news leaves, never says Atlas is working again", () => {
     const later = card("later");
     const { rerender } = render(<NeedsLine items={listOf([news(new FakeEngine())], [later])} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/^Atlas has 1 urgent thing/);
+    expect(screen.getByRole("status")).toHaveTextContent(/^1 urgent · 1 to approve$/);
     rerender(<NeedsLine items={listOf([], [later])} />);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Atlas is waiting on your yes for 1 thing.",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("1 to approve");
   });
 });

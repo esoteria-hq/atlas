@@ -1,0 +1,174 @@
+/* Things on a lane stand one behind the other at its two ends (components/walk.tsx). Walked past, a
+   card slips behind the next and leaves its edge at the page's left; what is still to come waits as
+   a pile of edges at its right, and each is drawn off the pile as the user gets there. All of it is
+   tied to the scrolling itself: nothing runs, and a card is only moved and never drawn again.
+   A thing with no paper of its own (`data-unpiled`) only goes by: its words would show through.
+   A named part of the way in or out is as long as the card is wide, so 100% of one is one card. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .walk-lane:not([data-flat]) [data-walk-item]:not([data-unpiled]) {
+      animation: walk-pile linear both;
+      animation-timeline: view(inline var(--walk-gutter) 0px);
+      animation-range: entry-crossing -300% exit-crossing 300%;
+      view-timeline: --one inline;
+      view-timeline-inset: var(--walk-gutter) 0px;
+    }
+    /* An area's cards are of many heights: a tall one is gone before a short one stands over it. */
+    .walk-lane.work-lane [data-walk-item]:not([data-unpiled], .person-card) {
+      animation-name: walk-pile, walk-shelved;
+      animation-range:
+        entry-crossing -300% exit-crossing 300%,
+        exit-crossing 0% exit-crossing 100%;
+    }
+    /* Beside an open card the rows are of two heights, and a pile would show past it. */
+    .walk-lane:not([data-flat])
+      [data-walk-stop]:has([data-walk-item][data-open])
+      [data-walk-item]:not([data-open], [data-unpiled], :last-child) {
+      animation-name: walk-pile, walk-shelved;
+      animation-range:
+        entry-crossing -300% exit-crossing 300%,
+        exit-crossing 0% exit-crossing 100%;
+    }
+    /* Pieces are of many widths: a wide one is cut to what the next leaves of it, so none of it
+       shows past a narrow one's far side. */
+    .walk-lane:not([data-flat]) .shelf-piece[data-walk-item] {
+      animation-name: walk-pile, walk-cut;
+      animation-range:
+        entry-crossing -300% exit-crossing 300%,
+        exit-crossing 0% exit-crossing 100%;
+    }
+    /* An open card is too wide to stand behind another: it walks off with the lane, and goes out
+       with the last of it. */
+    .walk-lane:not([data-flat]) [data-walk-item][data-open] {
+      animation: walk-off linear both;
+      animation-timeline: view(inline var(--walk-gutter) 0px);
+      animation-range: exit-crossing 66% exit-crossing 94%;
+    }
+    /* A caption stands under its picture, with no card of its own to be hidden by: it comes once its
+       picture is clear of the pile, and goes as another slides over. */
+    .walk-lane:not([data-flat]) [data-walk-item] [data-tile-caption] {
+      animation: walk-caption linear both;
+      animation-timeline: --one;
+      animation-range: entry-crossing 0% exit-crossing 100%;
+    }
+  }
+}
+@keyframes walk-off {
+  to {
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+@keyframes walk-cut {
+  from {
+    clip-path: inset(-12px -44px -60px -24px);
+  }
+  to {
+    clip-path: inset(-12px calc(100% - 44px) -60px -24px);
+  }
+}
+@keyframes walk-shelved {
+  50% {
+    opacity: 1;
+  }
+  80%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes walk-caption {
+  from,
+  to {
+    opacity: 0;
+  }
+  entry-crossing 20% {
+    opacity: 0;
+  }
+  entry-crossing 60% {
+    opacity: 1;
+  }
+  exit-crossing 10% {
+    opacity: 1;
+  }
+  exit-crossing 60% {
+    opacity: 0;
+  }
+}
+@keyframes walk-pile {
+  entry-crossing -300% {
+    translate: -300% 0;
+  }
+  entry-crossing -200% {
+    translate: calc(-200% - 12px) 0;
+  }
+  entry-crossing -100% {
+    translate: calc(-100% - 23px) 0;
+  }
+  entry-crossing 0% {
+    translate: -33px 0;
+  }
+  entry-crossing 18% {
+    translate: 0 0;
+  }
+  exit-crossing 0% {
+    translate: 0 0;
+    scale: 1;
+  }
+  exit-crossing 100% {
+    translate: calc(100% - 14px) 0;
+    scale: 0.965;
+  }
+  exit-crossing 200% {
+    translate: calc(200% - 25px) 0;
+    scale: 0.93;
+    opacity: 1;
+  }
+  exit-crossing 270% {
+    translate: calc(270% - 30px) 0;
+    scale: 0.91;
+    opacity: 0;
+  }
+  exit-crossing 300% {
+    translate: calc(300% - 32px) 0;
+    scale: 0.9;
+    opacity: 0;
+  }
+}
+/* A stretch's name goes with the last of it, before the page's edge would cut it. */
+@supports (animation-timeline: view()) {
+  .walk-lane [data-walk-stop] {
+    view-timeline: --stretch inline;
+    view-timeline-inset: var(--walk-gutter) 0px;
+  }
+  .walk-lane [data-walk-stop] > .walk-name {
+    animation: walk-name linear both;
+    animation-timeline: --stretch;
+    animation-range: exit-crossing calc(100% - 150px) exit-crossing calc(100% - 40px);
+  }
+}
+@keyframes walk-name {
+  to {
+    opacity: 0;
+  }
+}
+/* What stands over another shades it a little, on the side it came from. */
+.walk-lane:is([data-more-left], [data-more-right]):not([data-flat])
+  :is(.leaf[data-walk-item], .need-tile):not(:hover) {
+  box-shadow:
+    -7px 0 14px -9px rgb(18 17 23 / 0.16),
+    var(--shadow-card);
+}
+/* A column of deals is the page's own grey: an edge says where one stands over the next. */
+.walk-lane [data-stage][data-walk-item] {
+  box-shadow: var(--shadow-line);
+}
+.walk-lane:is([data-more-left], [data-more-right]) [data-stage][data-walk-item] {
+  box-shadow:
+    -7px 0 14px -9px rgb(18 17 23 / 0.16),
+    var(--shadow-line);
+}
+/* Only the edge of a card in a pile is there to press: it brings the pile to it. */
+.walk-lane[data-more-left] [data-walk-item],
+.walk-lane[data-more-right] [data-walk-item] {
+  transform-origin: 0 50%;
+}

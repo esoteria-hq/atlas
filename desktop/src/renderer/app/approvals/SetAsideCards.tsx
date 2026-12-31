@@ -1,6 +1,6 @@
-// Needs you's Set aside list: the cards the user put off with Not now,
+// Needs you's Set aside stretch: the cards the user put off with Not now,
 // approval cards and Atlas's own, newest first, each its heading, when it comes back and Bring it
-// back now, so a user who changes their mind has a way to it. A refusal says why on its row,
+// back now, so a user who changes their mind has a way to it. A refusal says why on its tile,
 // which stays. None set aside: nothing drawn.
 import { answerOf } from "../../api";
 import { useStore } from "@nanostores/react";
@@ -18,7 +18,8 @@ import { useEngine } from "../../api/engine-context";
 import { EXECUTIONS, useExecutionCards } from "../../api/executions";
 import { kept } from "../../api/page-copy";
 import { useRepZone } from "../../api/settings";
-import { Icon } from "../../components/icon";
+import { Plate } from "../../components/plate";
+import { WalkGroup } from "../../components/walk";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNow } from "../../lib/use-now";
@@ -94,29 +95,25 @@ export function SetAsideCards({
   showEmpty?: boolean;
 }) {
   const cards = read.data ?? [];
-  if (!cards.length) {
-    if (!showEmpty) return null;
-    return (
+  if (!cards.length)
+    return showEmpty ? (
       <section
         aria-label="Set aside"
-        className="flex flex-col items-center gap-1.5 py-10 text-center"
+        className="flex flex-1 flex-col items-center justify-center gap-1.5 text-center"
       >
-        <p className="m-0 text-body font-medium text-ink">Nothing set aside.</p>
-        <p className="m-0 text-meta text-ink-3">
-          Items you snooze with Not now wait here until morning.
-        </p>
+        <Plate icon="clock" size="xl" className="mb-3" />
+        <p className="m-0 text-body text-ink-2">Nothing set aside.</p>
+        <p className="m-0 text-meta text-ink-3">What you put off comes back in the morning.</p>
       </section>
-    );
-  }
+    ) : null;
   return (
-    <section aria-label="Set aside" className="flex flex-col gap-2">
-      <h2 className="m-0 text-meta font-medium text-ink-2">Set aside</h2>
-      <ul className="m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-hair-2">
+    <WalkGroup name="Set aside" count={cards.length} className="walk-rows need-rows">
+      <ul aria-label="Set aside" className="contents">
         {cards.map((card) => (
-          <AsideRow key={`${card.card}:${card.id}`} card={card} />
+          <AsideTile key={`${card.card}:${card.id}`} card={card} />
         ))}
       </ul>
-    </section>
+    </WalkGroup>
   );
 }
 
@@ -150,7 +147,7 @@ async function bringBackNow(
   ]);
 }
 
-function AsideRow({ card }: { card: Aside }) {
+function AsideTile({ card }: { card: Aside }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const approvals = useApprovals();
@@ -167,26 +164,31 @@ function AsideRow({ card }: { card: Aside }) {
     setBusy(false);
   }
   return (
-    <li aria-label={card.heading} className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <Icon
-          name={card.card === "approval" ? "check" : "doc"}
-          size="s"
-          className="flex-none text-ink-3"
-        />
-        <span className="min-w-0 flex-1 truncate text-ink">{card.heading}</span>
-        <span className="flex-none text-meta text-ink-3">
-          {setAsideWords(card.until, now, zone).replace(/^Set aside\. /, "")}
-        </span>
-        <Button size="sm" variant="quiet" disabled={busy} onClick={() => void bringBack()}>
+    <li aria-label={card.heading} data-walk-item="" className="need-cell">
+      <div className="need-tile need-aside">
+        <Plate icon={card.card === "approval" ? "check" : "doc"} size="m" light={null} />
+        <span className="need-title">{card.heading}</span>
+        {problem ? (
+          <p role="alert" className="m-0 mt-1.5 text-meta font-medium text-ink">
+            {problem}
+          </p>
+        ) : (
+          <span className="need-line">
+            <span className="truncate">
+              {setAsideWords(card.until, now, zone).replace(/^Set aside\. /, "")}
+            </span>
+          </span>
+        )}
+        <Button
+          size="sm"
+          variant="quiet"
+          className="mt-3 self-start"
+          disabled={busy}
+          onClick={() => void bringBack()}
+        >
           Bring it back now
         </Button>
       </div>
-      {problem && (
-        <p role="alert" className="m-0 text-meta font-medium text-ink">
-          {problem}
-        </p>
-      )}
     </li>
   );
 }

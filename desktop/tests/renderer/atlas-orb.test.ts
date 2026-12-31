@@ -13,6 +13,7 @@ function fakeCanvas(side: number) {
   const context = {
     clearRect: () => frames.push([]),
     beginPath: () => undefined,
+    moveTo: () => undefined,
     arc: (x: number, y: number, r: number) =>
       frames.at(-1)?.push(`${x.toFixed(3)},${y.toFixed(3)},${r.toFixed(3)},${fill}`),
     fill: () => undefined,
@@ -121,16 +122,19 @@ describe("one ticker for every orb", () => {
   it("draws two orbs from one animation frame", () => {
     const a = fakeCanvas(30);
     const b = fakeCanvas(72);
-    engine.createAtlasOrb(a.canvas, { size: 30, state: "working" });
+    engine.createAtlasOrb(a.canvas, { size: 30, state: "idle" });
     engine.createAtlasOrb(b.canvas, { size: 72, state: "idle" });
 
     expect(screen.pending()).toBe(1);
     const before = screen.asked.frames;
-    screen.frames(10);
+    screen.frames(framesIn(1000));
 
-    expect(screen.asked.frames - before).toBe(10);
-    expect(a.frames).toHaveLength(10);
-    expect(b.frames).toHaveLength(10);
+    // With nobody's hand on them they are drawn 20 times a second, both from the same frames.
+    const asked = screen.asked.frames - before;
+    expect(asked).toBeGreaterThanOrEqual(18);
+    expect(asked).toBeLessThanOrEqual(21);
+    expect(Math.abs(a.frames.length - asked)).toBeLessThanOrEqual(1);
+    expect(b.frames).toHaveLength(a.frames.length);
   });
 
   it("draws each orb exactly as it would draw alone", async () => {
@@ -159,7 +163,7 @@ describe("one ticker for every orb", () => {
   });
 });
 
-describe("a small orb that only drifts", () => {
+describe("an orb that only drifts", () => {
   const SECOND = framesIn(1000);
   const drawsIn = (drawn: { frames: string[][] }, count: number) => {
     const before = drawn.frames.length;
@@ -188,24 +192,14 @@ describe("a small orb that only drifts", () => {
     }
   });
 
-  it("turns no slower than one drawn on every frame, in steps too small to see", async () => {
+  it("turns no slower than the clock, in steps too small to see", () => {
     const paced = fakeCanvas(30);
-    engine.createAtlasOrb(paced.canvas, { size: 30, state: "idle" });
+    const orb = engine.createAtlasOrb(paced.canvas, { size: 30, state: "idle" });
+    const from = orb.handoff().t;
     screen.frames(10 * SECOND);
     const steps = paced.frames.slice(1).map((frame, i) => moved(paced.frames[i], frame));
     expect(Math.max(...steps)).toBeLessThan(0.3);
-
-    screen = fakeScreen();
-    vi.resetModules();
-    engine = await import("../../src/renderer/components/orb/atlas-orb.js");
-    const every = fakeCanvas(30);
-    // A large orb beside it keeps every orb on every frame.
-    engine.createAtlasOrb(fakeCanvas(72).canvas, { size: 72, state: "idle" });
-    engine.createAtlasOrb(every.canvas, { size: 30, state: "idle" });
-    screen.frames(10 * SECOND);
-    expect(drawsIn(every, SECOND)).toBe(SECOND);
-    every.frames.splice(-SECOND);
-    expect(moved(paced.frames.at(-1), every.frames.at(-1))).toBeLessThan(0.3);
+    expect(Math.abs(orb.handoff().t - from - 10)).toBeLessThan(0.1);
   });
 
   it("keeps every frame for a state's blend, its gather, its settling and its work", () => {

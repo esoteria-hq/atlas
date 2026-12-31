@@ -102,22 +102,20 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-it("leads with At a glance: bold headings, Your move callout, Where it stands, and Next", async () => {
-  await open(priya());
+it("leads with who they are and where it stands, whose move each point is, and Next", async () => {
+  await open(priya({ owes: [] }));
 
-  const overview = await screen.findByRole("tabpanel", { name: "Overview" });
-  expect(within(overview).getByRole("heading", { level: 2, name: "At a glance" })).toBeVisible();
-  expect(overview).toHaveTextContent(OVERVIEW.who);
-  expect(within(overview).getByRole("region", { name: "Your move" })).toHaveTextContent(
-    OVERVIEW.standing[0]?.text ?? "",
-  );
-  expect(within(overview).getByRole("region", { name: "Waiting on them" })).toHaveTextContent(
-    OVERVIEW.standing[1]?.text ?? "",
-  );
-  expect(within(overview).getByRole("region", { name: "Where it stands" })).toHaveTextContent(
-    OVERVIEW.standing[2]?.text ?? "",
-  );
-  expect(overview).toHaveTextContent(`Next: ${OVERVIEW.next}`);
+  const glance = await screen.findByRole("region", { name: "At a glance" });
+  expect(glance).toHaveTextContent(OVERVIEW.who);
+  const stands = within(within(glance).getByRole("list", { name: "Where it stands" }))
+    .getAllByRole("listitem")
+    .map((point) => point.textContent);
+  expect(stands).toEqual([
+    `Your move: ${OVERVIEW.standing[0]?.text}`,
+    `Waiting on them: ${OVERVIEW.standing[1]?.text}`,
+    OVERVIEW.standing[2]?.text,
+  ]);
+  expect(glance).toHaveTextContent(`Next: ${OVERVIEW.next}`);
   expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Draft a check-in" })).toBeNull();
   expect(screen.getByRole("button", { name: "Page history" })).toHaveAttribute(
@@ -127,21 +125,24 @@ it("leads with At a glance: bold headings, Your move callout, Where it stands, a
   expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
 });
 
-it("organizes profile sections cleanly into Overview and Touches tabs with details on Overview", async () => {
+it("says what the user owes once: above, never again as the overview's Next", async () => {
   await open(priya());
 
-  const overview = await screen.findByRole("tabpanel", { name: "Overview" });
-  expect(screen.getByRole("tab", { name: "Overview" })).toBeVisible();
-  expect(screen.getByRole("tab", { name: "Touches" })).toBeVisible();
-  expect(screen.queryByRole("tab", { name: "Details & notes" })).toBeNull();
-  expect(within(overview).getByRole("heading", { level: 2, name: "Deals" })).toBeVisible();
-  expect(
-    within(overview).getByText("The pilot: negotiating, $30,000, closing in November."),
-  ).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Show the full page" })).toBeNull();
+  expect(await screen.findByRole("region", { name: "Now" })).toHaveTextContent("Send pricing");
+  expect(screen.getByRole("region", { name: "At a glance" })).not.toHaveTextContent("Next:");
 });
 
-it("highlights mutual, multi-hop, and intro connections in plain language on Overview", async () => {
+it("is one page with no tabs: its words open, and its touches on the line of days", async () => {
+  await open(priya());
+
+  expect(await screen.findByRole("heading", { level: 2, name: "Deals" })).toBeVisible();
+  expect(screen.getByText("The pilot: negotiating, $30,000, closing in November.")).toBeVisible();
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^Touches/ })).toBeNull();
+  expect(line()).toBeVisible();
+});
+
+it("highlights mutual, multi-hop, and intro connections in plain language", async () => {
   const engine = new FakeEngine();
   engine.rolodexPages.add(
     priya({
@@ -179,7 +180,7 @@ it("highlights mutual, multi-hop, and intro connections in plain language on Ove
   );
   const { user } = await openIn(engine);
 
-  const rail = await screen.findByRole("complementary", { name: "Connections and details" });
+  const rail = await screen.findByRole("region", { name: "What Atlas knows about Priya" });
   expect(within(rail).getByRole("region", { name: "How you're connected" })).toHaveTextContent(
     "You both know Raj Mehta",
   );
@@ -199,25 +200,51 @@ it("highlights mutual, multi-hop, and intro connections in plain language on Ove
 
 it("draws no ask cue and no repetitive top line when nothing urgent waits", async () => {
   await open(priya({ sections: SECTIONS.slice(0, 2), owes: [] }));
-  await screen.findByRole("tabpanel", { name: "Overview" });
+  await screen.findByRole("region", { name: "At a glance" });
   expect(screen.queryByText("Atlas keeps this page from every touch.")).toBeNull();
   expect(screen.queryByRole("button", { name: /^Fix Priya's page/ })).toBeNull();
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("shows the newest three touches open on Touches, and all on Show all touches", async () => {
-  const { user } = await open(priya());
+const line = () => screen.getByRole("region", { name: "Timeline with Priya" });
 
-  await user.click(screen.getByRole("tab", { name: "Touches" }));
-  expect(screen.queryByText(/The Northwind kickoff\./)).toBeNull();
-  expect(screen.getByText(/She shared the pilot's goals\./)).toBeVisible();
+it("puts every touch on the line of days, the newest open, and another opens on a press", async () => {
+  const { user } = await open(priya({ owes: [] }));
 
-  await user.click(screen.getByRole("button", { name: "Show all touches (2 more)" }));
-  expect(screen.getByText(/First reply to your intro\./)).toBeVisible();
+  expect(
+    within(line())
+      .getAllByRole("button")
+      .map((mark) => mark.getAttribute("aria-label")),
+  ).toEqual([
+    "Sep 29: First reply to your intro.",
+    "Oct 3: The Northwind kickoff.",
+    "Yesterday: She shared the pilot's goals.",
+    "Oct 18: Security review with Raj.",
+    "Oct 22: She asked for pricing by Friday.",
+  ]);
+  const newest = within(line()).getByRole("button", { pressed: true });
+  expect(newest).toHaveAccessibleName(/^Oct 22/);
+
+  const kickoff = within(line()).getByRole("button", { name: /kickoff/ });
+  await user.click(kickoff);
+  expect(kickoff).toHaveAttribute("aria-pressed", "true");
+  expect(newest).toHaveAttribute("aria-pressed", "false");
+  expect(within(line()).getByText("The Northwind kickoff.", { selector: "p" })).toBeVisible();
+});
+
+it("the arrows walk the line of days, and Return opens the mark they rest on", async () => {
+  const { user } = await open(priya({ owes: [] }));
+  const marks = within(line()).getAllByRole("button");
+
+  marks[0]?.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(marks[1]);
+  await user.keyboard("{Enter}");
+  expect(marks[1]).toHaveAttribute("aria-pressed", "true");
 });
 
 it("a touch's account, the user's own mailbox, is words, never a link to write to it", async () => {
-  const { user } = await open(
+  await open(
     priya({
       sections: [
         {
@@ -230,12 +257,29 @@ it("a touch's account, the user's own mailbox, is words, never a link to write t
     }),
   );
 
-  await user.click(screen.getByRole("tab", { name: "Touches" }));
-  expect(screen.getByText(/last from Priya Shah · dana@verification\.example/)).toBeVisible();
+  expect(line()).toHaveTextContent(/last from Priya Shah · dana@verification\.example/);
   expect(screen.queryByRole("link", { name: "dana@verification.example" })).toBeNull();
 });
 
-it("shows contact handles inline in the 3-line header and details in the Overview rail", async () => {
+it("a touches section holding a line with no day keeps its own words, so nothing is dropped", async () => {
+  await open(
+    priya({
+      owes: [],
+      sections: [
+        {
+          heading: "Touches",
+          preview: null,
+          markdown: "- 2026-10-22 · email · Pricing.\n- They met in Oslo once.",
+        },
+      ],
+    }),
+  );
+
+  expect(screen.getByRole("heading", { level: 2, name: "Touches" })).toBeVisible();
+  expect(screen.getByText("They met in Oslo once.")).toBeVisible();
+});
+
+it("says that they wait, what is owed and the pages tied to theirs, each once", async () => {
   await open(
     priya({
       entry: entryOf({
@@ -254,47 +298,33 @@ it("shows contact handles inline in the 3-line header and details in the Overvie
 
   expect(screen.getByRole("button", { name: "priya@northwind.com" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
-
-  const rail = screen.getByRole("complementary", { name: "Connections and details" });
-  expect(within(rail).getByRole("region", { name: "Details" })).toHaveTextContent(
-    "WaitingThey wrote last and wait on you.",
-  );
-  expect(within(rail).getByRole("region", { name: "Who owes what" })).toBeVisible();
-  expect(within(rail).getByRole("region", { name: "Tied to" })).toHaveTextContent(
-    "Raj Mehta, Dana Kim",
+  const now = screen.getByRole("region", { name: "Now" });
+  expect(now).toHaveTextContent("Waiting for your reply");
+  expect(now).toHaveTextContent("Send pricing");
+  expect(screen.getByRole("region", { name: "Also on this page" })).toHaveTextContent(
+    "RMRaj MehtaDKDana Kim",
   );
 });
 
-it("Who owes what shows the soonest three on Overview and the rest on Show 1 more", async () => {
-  const { user } = await open(priya());
+it("what is owed stands side by side at now, all of it, the user's own and the soonest first", async () => {
+  await open(priya());
 
-  const owes = await screen.findByRole("region", { name: "Who owes what" });
-  expect(owes).toHaveTextContent("a reference call");
-  expect(owes).not.toHaveTextContent("the order form");
-
-  await user.click(within(owes).getByRole("button", { name: "Show 1 more" }));
-  expect(owes).toHaveTextContent("the order form");
+  const now = await screen.findByRole("region", { name: "Now" });
+  expect(
+    within(now)
+      .getAllByRole("listitem")
+      .map((tile) => tile.querySelector("[data-content]")?.textContent),
+  ).toEqual(["A reference call", "Send pricing", "The order form", "The security review"]);
+  expect(within(now).getByText("They owe you, due Oct 28")).toBeVisible();
 });
 
-it("Who owes what's Show 1 more is a stop of the arrows, and its press keeps the keyboard's place", async () => {
-  const { user } = await open(
-    priya({ links_to: [{ path: "people/raj-mehta.md", name: "Raj Mehta" }] }),
-  );
-  const more = within(screen.getByRole("region", { name: "Who owes what" })).getByRole("button", {
-    name: "Show 1 more",
-  });
-
-  more.focus();
-  await user.keyboard("{Enter}");
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Raj Mehta" }));
-});
-
-it("a page with no overview yet shows open sections and commitments directly on Overview", async () => {
+it("a page with no overview yet shows open sections and commitments directly", async () => {
   await open(priya({ overview: null }));
 
-  const overview = await screen.findByRole("tabpanel", { name: "Overview" });
+  await screen.findByText("Priya runs the Northwind pilot and reports to their CEO.");
+  const overview = screen.getByRole("main");
   expect(screen.queryByRole("region", { name: "At a glance" })).toBeNull();
-  expect(within(overview).getByRole("region", { name: "Who owes what" })).toBeVisible();
+  expect(within(overview).getByRole("region", { name: "Now" })).toHaveTextContent("Send pricing");
   expect(
     within(overview).getByText("Priya runs the Northwind pilot and reports to their CEO."),
   ).toBeVisible();
@@ -303,28 +333,28 @@ it("a page with no overview yet shows open sections and commitments directly on 
   ).toBeVisible();
 });
 
-it("keeps the top header to 3 lines and shows the newest touch in the Overview rail, never No contact yet", async () => {
+it("says no contact line in the head, and never No contact yet", async () => {
   await open(priya());
   const head = screen.getByRole("heading", { level: 1, name: "Priya Shah" }).parentElement;
   expect(document.querySelector("main")?.textContent).not.toContain("No contact yet");
   expect(head?.textContent ?? "").not.toMatch(/Last in touch/);
-  const details = screen.getByRole("region", { name: "Details" });
-  expect(details).toHaveTextContent("Last touchOct 22");
-  expect(details.textContent ?? "").not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  expect(document.querySelector("main")?.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
 });
 
-it("the active tab stays selected when the page is written again", async () => {
+it("the touch opened stays open when the page is written again", async () => {
   const engine = new FakeEngine();
-  engine.rolodexPages.add(priya());
+  engine.rolodexPages.add(priya({ owes: [] }));
   const { user } = await openIn(engine);
-  await user.click(screen.getByRole("tab", { name: "Touches" }));
+  await user.click(within(line()).getByRole("button", { name: /kickoff/ }));
 
-  engine.rolodexPages.add(priya({ version: "v2" }));
+  engine.rolodexPages.add(priya({ owes: [], version: "v2" }));
   act(() => engine.rolodexChanged());
 
   await waitFor(() => expect(engine.rolodexPages.opened).toHaveLength(2));
-  expect(screen.getByRole("tab", { name: "Touches" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByText(/She shared the pilot's goals\./)).toBeVisible();
+  expect(within(line()).getByRole("button", { name: /kickoff/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 it("two sections with one heading render cleanly with unique keys", async () => {
@@ -373,7 +403,6 @@ it("computes relative dates on the user's local calendar day, not UTC midnight",
   await screen.findByRole("heading", { level: 1, name: "Priya Shah" });
 
   await waitFor(() =>
-    expect(screen.getByRole("region", { name: "Details" })).toHaveTextContent("Last touchToday"),
+    expect(screen.getByRole("main")).toHaveTextContent(/Send pricing.*Due today/),
   );
-  expect(screen.getByRole("region", { name: "Who owes what" })).toHaveTextContent("due today");
 });

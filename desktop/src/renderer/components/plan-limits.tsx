@@ -4,6 +4,7 @@ import type { PlanUsageView, PlanWindowView } from "../../contract/generated";
 import { PLAN_NAME, usedWords } from "../api/plan-usage";
 import { nextWhenOf, pastWhenOf } from "../lib/time";
 import { useNow } from "../lib/use-now";
+import { Progress } from "./progress";
 
 const OLD_MS = 5 * 60_000;
 
@@ -16,12 +17,9 @@ export function Meter({ label, percent }: { label: string; percent: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(shown)}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3"
+      className="w-full"
     >
-      <div
-        className="h-full rounded-full bg-ink"
-        style={{ width: shown === 0 ? 0 : `${Math.max(2, shown)}%` }}
-      />
+      <Progress share={shown / 100} />
     </div>
   );
 }

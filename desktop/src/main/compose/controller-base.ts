@@ -259,7 +259,8 @@ export abstract class ComposeBase {
   }
 
   protected showQuestions(): void {
-    if (this.phase.kind === "questions") this.ports.capsule.show(questionsView(this.phase));
+    if (this.phase.kind === "questions")
+      this.ports.capsule.show(questionsView(this.phase, this.ports.engine.zone?.() ?? null));
   }
 
   protected showPointAsk(): void {

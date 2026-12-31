@@ -26,7 +26,7 @@ export function TakeoverFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex h-full min-h-0 max-w-[880px] flex-col px-6 py-[22px]">
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden px-6 py-[22px]">
       <div className="relative z-[1] flex min-h-8 items-center gap-3 pb-2 max-[420px]:flex-wrap max-[420px]:gap-y-2.5">
         <Lockup size={APP_LOCKUP} />
         {steps && (
@@ -41,20 +41,26 @@ export function TakeoverFrame({
           </div>
         )}
       </div>
-      <div
-        className={cn(
-          // Flex children shrink to fit, so a list with overflow-hidden would hide its own rows.
-          "flex min-h-0 flex-1 flex-col gap-6 overflow-auto pt-6 pb-8 [justify-content:safe_center] [&>*]:shrink-0",
-          center && "items-center text-center",
-        )}
-      >
-        {children}
-      </div>
-      {foot && (
-        <div className="flex min-h-[51px] items-center justify-between border-t border-hair-2 pt-3">
-          {foot}
+      <div className="relative z-[1] flex min-h-0 flex-1 flex-col items-center justify-center py-6 [@media(max-height:674px)]:py-0">
+        {/* The words scroll inside the card, so its foot is in sight in the shortest window. */}
+        <div className="flex max-h-full min-h-0 w-full max-w-[640px] flex-col overflow-hidden rounded-sheet bg-paper-2 shadow-(--shadow-raise)">
+          <div
+            className={cn(
+              // Flex children shrink to fit, so a list with overflow-hidden would hide
+              // its own rows.
+              "flex min-h-0 flex-col gap-6 overflow-auto px-10 py-10 max-[560px]:px-5 [@media(max-height:674px)]:gap-4 [@media(max-height:674px)]:py-5 [&>*]:shrink-0",
+              center && "items-center text-center",
+            )}
+          >
+            {children}
+          </div>
+          {foot && (
+            <div className="flex min-h-[51px] flex-none items-center justify-between border-t border-hair-2 px-5 py-3">
+              {foot}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,35 +1,39 @@
-// The rail in the sidebar mockup's look.
+// The rail draws the app's one icon family, at one weight.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
-const strokes = (box: Element) =>
-  [...box.querySelectorAll("svg[data-icon]")].map(
-    (icon) => `${icon.getAttribute("data-icon")} ${icon.getAttribute("stroke-width")}`,
+const icons = (box: Element) =>
+  [...box.querySelectorAll("svg[data-icon]")].map((icon) => icon.getAttribute("data-icon"));
+const offGrid = (box: Element) =>
+  [...box.querySelectorAll("svg[data-icon]")].filter(
+    (icon) => icon.getAttribute("viewBox") !== "0 0 20 20",
   );
-const allRail = (box: Element) => strokes(box).filter((drawn) => !drawn.endsWith(" 1.7"));
 
 describe("the rail's look", () => {
-  it("draws Search, the pages, the Work row and the account row in the rail's glyphs", async () => {
+  it("draws Search, the pages, the Work row and the account row in one family", async () => {
     await openMainWindow({ engine: new FakeEngine() });
     const pages = rail().querySelector("[data-rail-pages]");
     if (!pages) throw new Error("no rail pages");
-    expect(strokes(pages)).toEqual([
-      "home 1.7",
-      "yes 1.7",
-      "work 1.7",
-      "chev 1.7",
-      "people 1.7",
-      "puzzle 1.7",
+    expect(icons(pages)).toEqual([
+      "home",
+      "yes",
+      "cal",
+      "work",
+      "chev",
+      "people",
+      "layers",
+      "repeat",
+      "puzzle",
     ]);
     const search = within(rail()).getByRole("button", { name: "Search or ask" });
     const fold = within(rail()).getByRole("button", { name: "Collapse sidebar" });
     const account = within(rail()).getByRole("button", { name: /account and settings/ });
     const newChat = within(rail()).getByRole("button", { name: "Start a new chat" });
-    for (const row of [search, fold, account, newChat]) expect(allRail(row)).toEqual([]);
-    expect(strokes(newChat)).toEqual(["plus 1.7"]);
+    for (const row of [search, fold, account, newChat]) expect(offGrid(row)).toEqual([]);
+    expect(icons(newChat)).toEqual(["plus"]);
   });
 
   it.each([
@@ -42,38 +46,29 @@ describe("the rail's look", () => {
     expect(search.querySelector("kbd")).toHaveTextContent(new RegExp(`^${key}$`));
   });
 
-  it("draws Home as a house with its door", async () => {
+  it("draws the page the user is on with a body to fill, and marks it as here", async () => {
     await openMainWindow({ engine: new FakeEngine() });
     const home = within(rail()).getByRole("button", { name: "Home" });
-    expect(home.querySelector("svg[data-icon='home'] path")).toHaveAttribute(
-      "d",
-      "M3.5 10.5 12 3.5l8.5 7V20h-5.5v-6h-6v6H3.5z",
-    );
+    expect(home).toHaveAttribute("aria-current", "page");
+    expect(home.querySelector("svg[data-icon='home'] .icon-body")).not.toBeNull();
   });
 
-  it("draws the Work menu and the account menu's items in the rail's glyphs and look", async () => {
+  it("draws the Work menu and the account menu's items in the rail's look", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(within(rail()).getByRole("button", { name: "Work" }));
-    const work = await screen.findByRole("menu", { name: "Work" });
+    await user.click(within(rail()).getByRole("button", { name: "Work areas" }));
+    const work = await screen.findByRole("menu", { name: "Work areas" });
     expect(work).toHaveAttribute("data-look", "rail");
-    expect(strokes(work)).toEqual([
-      "work 1.7",
-      "sales 1.7",
-      "marketing 1.7",
-      "finance 1.7",
-      "ops 1.7",
-      "pen 1.7",
-    ]);
+    expect(icons(work)).toEqual(["work", "sales", "marketing", "finance", "ops", "pen"]);
     await user.keyboard("{Escape}");
     await user.click(within(rail()).getByRole("button", { name: /account and settings/ }));
     const account = await screen.findByRole("menu", { name: "Account and settings" });
     expect(account).toHaveAttribute("data-look", "rail");
-    expect(strokes(account)).toEqual(["gear 1.7", "doc 1.7", "book 1.7", "layers 1.7", "chat 1.7"]);
+    expect(icons(account)).toEqual(["gear", "book", "clock", "chat"]);
     const gearPath = account.querySelector("svg[data-icon='gear'] path")?.getAttribute("d") ?? "";
     expect(gearPath).toMatch(/z$/i);
   });
 
-  it("draws the folded Chats mark and its menu in the rail's glyphs and look", async () => {
+  it("draws the folded Chats mark and its menu in the rail's look", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
     const { user } = await openMainWindow({ engine });
@@ -82,11 +77,11 @@ describe("the rail's look", () => {
     });
     await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
     const mark = within(rail()).getByRole("button", { name: /^Chats/ });
-    expect(strokes(mark)).toEqual(["chat 1.7"]);
+    expect(icons(mark)).toEqual(["chat"]);
     await user.click(mark);
     const chats = await screen.findByRole("menu", { name: "Chats" });
     expect(chats).toHaveAttribute("data-look", "rail");
-    expect(strokes(chats)).toEqual(["plus 1.7", "chat 1.7"]);
+    expect(icons(chats)).toEqual(["plus", "chat"]);
   });
 
   it("lists the open rail's chats as their names alone", async () => {

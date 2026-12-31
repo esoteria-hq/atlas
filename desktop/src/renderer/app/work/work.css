@@ -1,0 +1,185 @@
+/* The Work pages' own layout: the four areas side by side, and how one opens as the hand is on it.
+   Shared parts are in app/main-window.css. */
+
+/* The four tiles share the lane. One under the hand takes some of its neighbours' room; what is
+   written in each stands in a column of one fixed width, so nothing runs over again. */
+.work-tiles {
+  --gap: 12px;
+  /* None widens as the hand comes: what it was aimed at stays where it was. */
+  --open: 1;
+  container-type: inline-size;
+  flex: none;
+  width: max(100cqw - 2 * var(--walk-gutter), 936px);
+}
+/* As tall as the fullest of them, never the room they stand in. */
+.work-row {
+  display: flex;
+  gap: var(--gap);
+}
+.work-tile.leaf {
+  --column: calc((100cqw - 3 * var(--gap)) / (3 + var(--open)) - 32px);
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  transition:
+    flex-grow 0.3s var(--ease-paper),
+    box-shadow 0.22s var(--ease-paper);
+}
+@media (hover: hover) {
+  .work-tile.leaf:hover {
+    flex-grow: var(--open);
+    box-shadow: var(--shadow-raise);
+  }
+}
+/* From the keyboard, and as the words in the box call one. */
+:root[data-keyboard] .work-tile.leaf:focus-within,
+.work-row:not(:has(.work-tile:hover)) > .work-tile.leaf[data-called] {
+  flex-grow: var(--open);
+  box-shadow: var(--shadow-raise);
+}
+.work-tile-words {
+  width: var(--column);
+}
+/* What opening makes room for: the way on, at the end of a row. */
+.work-tile-end {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 0.18s ease-out,
+    transform 0.3s var(--ease-paper);
+}
+.work-tile li > button:is(:hover, :focus-visible) {
+  padding-right: 26px;
+}
+.work-tile :is(button:hover, button:focus-visible) > .work-tile-end,
+.work-tile > button:hover ~ * .work-tile-end[data-door] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-tile.leaf,
+  .work-tile-end {
+    transition: none;
+  }
+}
+
+/* Make, close under the tiles. */
+.work-make {
+  margin-top: 32px;
+  --name: 44px;
+}
+.work-make > ul {
+  margin-top: 16px;
+}
+[data-short] .work-make {
+  margin-top: 12px;
+}
+
+/* An area's lane fills a column at a time: short stretches stand over each other, a whole one has
+   the lane's height to itself. */
+.work-lane {
+  flex-flow: column wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 24px 40px;
+}
+.work-lane [data-walk-stop] {
+  max-height: 100%;
+}
+.work-lane [data-whole] > [data-walk-stop] {
+  height: 100%;
+}
+/* The rows of one thing or another are one width, so what stacks lines up. */
+.work-wide {
+  width: min(508px, calc(100cqw - 2 * var(--walk-gutter) - 40px));
+}
+/* Tiles of one height: two stretches of one row, or one of two, fill the lane. */
+.work-shelf {
+  --rows: 2;
+  --tile: clamp(180px, calc((100cqh - 172px) / 2), 288px);
+  /* A piece in Made stands on its name (app/make/shelf/shelf.css). */
+  --name: 44px;
+  --art: calc(var(--tile) - var(--name));
+  display: grid;
+  grid-template-rows: repeat(var(--rows), var(--tile));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(236px, max-content);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.work-shelf[data-count="1"] {
+  --rows: 1;
+}
+[data-shelf="made"] .work-shelf {
+  grid-auto-columns: max-content;
+  gap: 12px 20px;
+}
+@container walk (min-height: 900px) {
+  .work-shelf {
+    --rows: 3;
+    --tile: min(288px, calc((100cqh - 240px) / 3));
+  }
+  .work-shelf[data-count="2"] {
+    --rows: 2;
+  }
+}
+/* In a tall window the board stops where a tall card does, and what follows stands under it. */
+@container walk (min-height: 900px) {
+  .work-lane [data-shelf="deals"][data-whole] > [data-walk-stop] {
+    height: 604px;
+  }
+}
+/* A figure is a line and its words, not a page. */
+[data-shelf="money"] .work-shelf {
+  --tile: 156px;
+}
+@container walk (max-height: 500px) {
+  .work-shelf {
+    --rows: 1;
+    --tile: min(288px, calc(100cqh - 104px));
+  }
+}
+
+/* What needs the user, decided where it stands: the sheet widens to what is opened in it. */
+.work-needs {
+  padding: 6px 18px;
+}
+.work-needs:has([data-need]) {
+  width: 620px;
+  padding-inline: 6px;
+}
+.work-needs [data-need-row] .truncate:first-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-wrap: pretty;
+}
+/* In a short window the lane starts clear of Atlas, over the page's head. */
+@media (max-height: 640px) {
+  .walk-page.work-page:has(.work-lane) > :first-child {
+    min-height: 98px;
+  }
+}
+
+/* A deal is taken by the hand. */
+[data-deal] {
+  cursor: grab;
+}
+
+/* A deal in the hand. */
+:root[data-deal-held],
+:root[data-deal-held] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+:root[data-deal-held] [data-deal] {
+  pointer-events: none;
+}

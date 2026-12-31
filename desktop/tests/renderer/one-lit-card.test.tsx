@@ -200,68 +200,53 @@ describe("the lit card in view", () => {
     expect(showingWords()).toEqual([EMAIL.summary]);
     expect(scrolls()).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "“Show me the next one”" }));
+    await user.click(screen.getByRole("button", { name: "Show me the next one" }));
 
     await screen.findByRole("region", { name: OLDER.summary });
     expect(showingWords()).toEqual([OLDER.summary]);
     expect(scrolls()).toEqual([[OLDER.summary, SMOOTHLY]]);
   });
 
-  it("when the card “next” lit goes, the light falls to the newest, brought into view too", async () => {
+  it("when the card “next” lit goes, the one after it opens, lit", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { say, scrolls } = await approvalsWithThree();
+    const { say } = await approvalsWithThree();
     await say("next");
 
     await say("not now");
     await undoRunsOut();
 
-    await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
-    expect(scrolls()).toEqual([
-      [OLDER.summary, SMOOTHLY],
-      [OLDER.summary, SMOOTHLY],
-      [EMAIL.summary, SMOOTHLY],
-    ]);
+    await waitFor(() => expect(showingWords()).toEqual([THIRD.summary]));
+    expect(screen.getByRole("region", { name: THIRD.summary })).toBeVisible();
   });
 
-  it("when the open card goes, the light falls to the newest, which opens in its place in view", async () => {
-    const { user, say, scrolls } = await approvalsWithThree();
+  it("when the open card goes, the next in line opens in its place, lit", async () => {
+    const { user, say } = await approvalsWithThree();
     await say("next");
     const older = await screen.findByRole("region", { name: OLDER.summary });
 
-    await user.unhover(older);
-    await user.hover(older);
     await user.click(within(older).getByRole("button", { name: "Discard" }));
 
-    await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
-    expect(scrolls()).toEqual([
-      [OLDER.summary, SMOOTHLY],
-      [EMAIL.summary, SMOOTHLY],
-    ]);
+    await waitFor(() => expect(showingWords()).toEqual([THIRD.summary]));
+    expect(screen.getByRole("region", { name: THIRD.summary })).toBeVisible();
   });
 
   it.each([
-    ["send it", undefined],
     ["not now", undefined],
     ["make it shorter", { verb: "revise", words: "make it shorter" }],
     ["it's worth 30k", { verb: "value", amount: 30_000 }],
   ] as const)(
-    "a verb said after a click let the light fall brings the lit card into view as it acts: “%s”",
+    "a verb said once a card has gone lands on the card that opened in its place: “%s”",
     async (words, reading) => {
-      const { user, say, scrolls, engine } = await approvalsWithThree();
-      await user.click(screen.getByRole("button", { name: rowOf(THIRD.summary) }));
-      const third = await screen.findByRole("region", { name: THIRD.summary });
-      await user.hover(third);
-      await user.click(within(third).getByRole("button", { name: "Discard" }));
-      await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
+      const { user, say, engine } = await approvalsWithThree();
+      await user.click(screen.getByRole("button", { name: rowOf(OLDER.summary) }));
+      const older = await screen.findByRole("region", { name: OLDER.summary });
+      await user.click(within(older).getByRole("button", { name: "Discard" }));
+      await waitFor(() => expect(showingWords()).toEqual([THIRD.summary]));
       if (reading) engine.reader.reads(words, reading);
 
       expect((await say(words)).kind).toBe("acted");
 
-      expect(scrolls()).toEqual([
-        [THIRD.summary, SMOOTHLY],
-        [EMAIL.summary, SMOOTHLY],
-        [EMAIL.summary, SMOOTHLY],
-      ]);
+      expect(showingWords()).toEqual([THIRD.summary]);
     },
   );
 

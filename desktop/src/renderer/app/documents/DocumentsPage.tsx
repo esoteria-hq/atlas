@@ -3,6 +3,7 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import { useDocument, useDocuments, useMarkRead } from "../../api/documents";
 import { useFileText } from "../../api/files";
+import { useRepZone } from "../../api/settings";
 import { AtlasLine, Empty, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
@@ -19,12 +20,16 @@ export function DocumentsPage() {
   return id ? <OneDocument id={id} /> : <AllDocuments />;
 }
 
+/** Its kinds and Find stand where the Library's do. */
+const LIKE_A_LANE = "gap-6 [&>:first-child]:min-h-[84px]";
+
 function AllDocuments() {
-  useScreenMeta({ crumbs: [["Home", ["home"]], ["Documents"]] });
+  useScreenMeta({ crumbs: [["Library", ["library"]], ["Documents"]] });
   const navigator = useNavigator();
   const view = useStore(navigator.$nav).view;
   const tab: DocTab = isDocTab(view?.kind) ? view.kind : "all";
   const documents = useDocuments();
+  const zone = useRepZone();
   const retry = () => void documents.refetch();
   const list = documents.data;
   const [opened] = useState(() => Date.now());
@@ -37,7 +42,7 @@ function AllDocuments() {
     list && list.documents.length > 0
       ? [
           ["doc", list.documents.length, list.documents.length === 1 ? "document" : "documents"],
-          ...(list.counts.unread > 0 ? [["spark", list.counts.unread, "unread"] as Stat] : []),
+          ...(list.counts.unread > 0 ? [["inbox", list.counts.unread, "unread"] as Stat] : []),
         ]
       : [];
   const line =
@@ -56,16 +61,18 @@ function AllDocuments() {
   })();
 
   return (
-    <Page title="Documents" measure="wide" docked={canAsk} stats={stats} line={line}>
+    <Page title="Documents" measure="wide" stats={stats} line={line} className={LIKE_A_LANE}>
       {failedRead ? (
         <ReadFailed what="your documents" busy={documents.isFetching} onRetry={retry} />
       ) : empty ? (
-        <Empty title="Atlas hasn't written anything for you yet." />
+        <Empty icon="doc" title="Atlas hasn't written anything for you yet." />
       ) : list ? (
         <DocumentList
           list={list}
+          zone={zone}
           tab={tab}
           onTab={(kind) => navigator.remember({ kind })}
+          onGrid={() => navigator.go("library", { tab: "briefs" })}
           onOpen={(open) => navigator.go("documents", { id: open })}
         />
       ) : (
@@ -80,10 +87,17 @@ function OneDocument({ id }: { id: string }) {
   const navigator = useNavigator();
   const document = useDocument(id);
   const open = document.data;
-  const fromHome = useStore(navigator.$nav).history.at(-1)?.section === "home";
+  const from = useStore(navigator.$nav).history.at(-1)?.section;
   const title = open ? open.document.title : "Document";
   useScreenMeta({
-    crumbs: fromHome ? [["Home", ["home"]], [title]] : [["Documents", ["documents"]], [title]],
+    crumbs: [
+      from === "home"
+        ? ["Home", ["home"]]
+        : from === "documents"
+          ? ["Documents", ["documents"]]
+          : ["Library", ["library"]],
+      [title],
+    ],
   });
   const fileWords = useFileText(open?.document.attachment?.file ?? null);
   const markRead = useMarkRead().mutate;
@@ -92,8 +106,12 @@ function OneDocument({ id }: { id: string }) {
     if (unread) markRead(id);
   }, [unread, id, markRead]);
 
+  const all = useDocuments().data?.documents ?? [];
+  const sameDay = all.filter(
+    (one) => one.id !== id && one.forDate === open?.document.forDate && !one.attachment?.file,
+  );
   return (
-    <Page title="Documents" measure="wide" ownTitle={!!open} docked={!!open}>
+    <Page title="Documents" measure="wide" ownTitle={!!open}>
       {document.isError ? (
         <ReadFailed
           what="this document"
@@ -111,6 +129,7 @@ function OneDocument({ id }: { id: string }) {
       ) : (
         <DocumentReader
           open={open}
+          sameDay={sameDay}
           copyText={fileWords.data?.text}
           onStep={(step) => navigator.replace("documents", { id: step })}
           onOpenDocument={(other) => navigator.go("documents", { id: other })}

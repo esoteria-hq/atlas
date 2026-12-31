@@ -4,6 +4,7 @@
 // decide it on its own; one press of Send all (or Allow all) or Dismiss all decides every card
 // still waiting through `approval.decide_all`, which checks each as any yes is.
 import { use, useEffect, useRef, useState } from "react";
+import { setAside } from "../../../shared/card-outcome";
 import { groupKeys, groupTitle, MOST_IN_A_PRESS } from "../../api/card-groups";
 import { useEngine } from "../../api/engine-context";
 import { groupWorth, worthOf } from "../../api/worth";
@@ -19,26 +20,32 @@ import {
 } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/icon";
+import { $groupPresses, useGroupPress } from "../../store/group-press";
 import { ApprovalsContext } from "../../store/approvals";
+import { draftSubmission } from "../../store/card-drafts";
+import { GroupGoesContext } from "./decide-context";
 import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "../cards/DismissReasons";
 import type { CardPart } from "../../store/chat";
 import { aim, lightGroup, pressUndoMs, UNDO_SEND_KINDS } from "../../store/voice";
 import { UndoBar } from "../../components/say";
-import { setAside } from "../../../shared/card-outcome";
 import { ApprovalCardView } from "./ApprovalCardView";
 import { BatchDraftStepper, partDetail, partHeading } from "./BatchDraftStepper";
 import { useCardState } from "./CardActionState";
 import { CategoryTag, type CategoryOf, pillWorth, sameChip } from "./CategoryTag";
-import { ICON, sourceOf } from "./card-view-parts";
+import { FaceStack, reachedBy } from "./card-people";
+import { AppLogo, logoIdOf } from "./app-logo";
+import { ICON } from "./card-icons";
+import { sourceOf } from "./card-view-parts";
 import { FoldLayer } from "../../components/open-layer";
-import { hasOwnEdits, useGroupPress } from "../../store/group-press";
 
 type GroupView =
   { mode: "list"; open: string | null } | { mode: "stepper"; initialId: string | null };
 
 function editedLine(parts: readonly CardPart[]): string | null {
-  const edited = parts.find(({ card }) => hasOwnEdits(card));
+  const edited = parts.find(
+    ({ card }) => draftSubmission({ id: card.id, revision: card.content_revision ?? 1 }).snapshot,
+  );
   return edited ? `Finish your edits to “${partHeading(edited)}” first, then press its key.` : null;
 }
 
@@ -75,6 +82,7 @@ export function CardGroupView({
     setViewState(next);
   };
   const { press, going: pressing, held, undo } = useGroupPress(parts[0]?.card.group ?? null);
+  const goes = use(GroupGoesContext);
   const [problem, setProblem] = useState<string | null>(null);
   const letterShown = view.mode === "stepper" || view.open !== null;
   const shines = lit && !letterShown && parts.length > 0;
@@ -89,6 +97,7 @@ export function CardGroupView({
   const title = groupTitle(parts);
   const keys = groupKeys(lead, pressed.length);
   const head = sourceOf(lead);
+  const logo = logoIdOf(lead);
   const abouts = [
     ...new Set(parts.map((part) => (part.card.about ? JSON.stringify(part.card.about) : ""))),
   ].filter(Boolean);
@@ -115,6 +124,8 @@ export function CardGroupView({
           askWhy({ card: "approval", ids: own.map((card) => card.id), heading: title, place });
       },
     });
+    if (goes && $groupPresses.get()[lead.group ?? ""]?.phase === "held")
+      goes({ count: pressed.length, waitMs, undo });
   };
   const openLine = (id: string) => {
     setView({ mode: "list", open: id });
@@ -131,7 +142,7 @@ export function CardGroupView({
   };
   return (
     <CardFrame label={title} book={headMoney.worth?.book ?? null} lit={shines} presses={false}>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <header className="flex flex-col gap-0.5">
           <CardHead
             icon={ICON[lead.kind]}
@@ -139,17 +150,21 @@ export function CardGroupView({
             kind={head.kind}
             from={from}
             // A chat's cards carry no tag; Needs you's carry theirs.
-            tag={lead.place === "chat" ? undefined : <CategoryTag {...headMoney} />}
+            tag={
+              <>
+                {lead.place !== "chat" && <CategoryTag {...headMoney} />}
+                {parts.length > 1 && (
+                  <Button type="button" size="sm" variant="ghost" onClick={toggleMode}>
+                    <Icon name={view.mode === "stepper" ? "list" : "next"} size="xs" />
+                    {view.mode === "stepper" ? "Show list" : "Step through"}
+                  </Button>
+                )}
+              </>
+            }
+            mark={logo ? <AppLogo id={logo} className="size-5" /> : undefined}
+            plain
+            title={<CardHeading>{title}</CardHeading>}
           />
-          <div className="flex items-center justify-between gap-2">
-            <CardHeading>{title}</CardHeading>
-            {parts.length > 1 && (
-              <Button type="button" size="sm" variant="ghost" onClick={toggleMode}>
-                <Icon name={view.mode === "stepper" ? "list" : "layers"} size="xs" />
-                {view.mode === "stepper" ? "Show list" : "Step through"}
-              </Button>
-            )}
-          </div>
           <CardSub>
             {crossWake ? `From ${abouts.length} wake-ups · ` : ""}In{" "}
             {lead.acts_from ?? lead.account}
@@ -165,7 +180,7 @@ export function CardGroupView({
             }
           />
         ) : (
-          <ul aria-label={title} className="m-0 flex list-none flex-col gap-2 p-0">
+          <ul aria-label={title} className="m-0 flex list-none flex-col p-0">
             {parts.map((part, index) => (
               <GroupLine
                 key={part.card.id}
@@ -246,21 +261,20 @@ function GroupLine({
   };
   const chip = open && part.card.place !== "chat" && !sameChip(money, headMoney);
   return (
-    <li
-      data-letter=""
-      className="flex flex-col gap-1.5 border-t border-hair-2 pt-1.5 first:border-t-0 first:pt-0"
-    >
+    <li data-letter="" className="flex flex-col gap-1.5 border-t border-hair-2 first:border-t-0">
       <button
         ref={lineKey}
+        data-raw="row"
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex min-w-0 items-center gap-2 text-left text-body leading-5 text-ink hover:text-ink-2"
+        className="group -mx-2 flex min-h-11 min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left text-body leading-5 text-ink transition-colors hover:bg-paper"
       >
         <span className="min-w-0 flex-1 truncate">
           {title}
           {detail && !title.includes(detail) && <span className="text-ink-3"> · {detail}</span>}
         </span>
+        <FaceStack addresses={reachedBy(part.card)} className="order-first" />
         {state ? (
           <CardStatePill state={state} worth={chip ? pillWorth(money) : null} />
         ) : (

@@ -1,4 +1,4 @@
-// Settings › Safety & spend and the global emergency-stop banner over `/ws`.
+// Settings › Spending, Settings › Rules' Stop everything and the banner while stopped, over `/ws`.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SafetyState } from "../../contract/generated";
 import { AlreadyDone, type EngineClient } from "../../shared/engine-client";

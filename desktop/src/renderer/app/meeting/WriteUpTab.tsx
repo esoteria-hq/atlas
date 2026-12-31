@@ -1,12 +1,13 @@
 // A meeting's Write-up tab: the summary, what was decided, and the next steps.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, use, useState } from "react";
+import { type FormEvent, type ReactNode, use, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useExecutionCards } from "../../api/executions";
 import type { Commitment, MeetingRecord, WriteUpVisual } from "../../api/meeting";
 import { useMeetingsApi } from "../../api/live-meetings";
 import type { MeetingsApi } from "../../api/meetings";
+import { Face } from "../../components/face";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { toast } from "../../components/toast";
@@ -27,9 +28,10 @@ import {
   commitmentState,
   unbackedFold,
 } from "./record-words";
-import { firstNameOf } from "../rolodex";
+import { firstNameOf, initials } from "../rolodex";
 import { FocusForPress } from "../shell/keep-place";
 import { actsOnReturn } from "../../components/fresh-press-guard";
+import { turnOf } from "./quoted";
 import { MeetingVisualCard, type VisualDensity } from "./MeetingVisualCard";
 import { MeetingVisualModal } from "./MeetingVisualModal";
 import { parseSummaryBlocks, type SummaryBlock } from "./meeting-visuals";
@@ -48,6 +50,7 @@ export function WriteUpTab({
   retainedChat = false,
   onChanged,
   onVerdict,
+  onQuote,
 }: {
   record: MeetingRecord;
   meeting: string;
@@ -56,7 +59,11 @@ export function WriteUpTab({
   retainedChat?: boolean;
   onChanged: () => void;
   onVerdict: (verdict: "up" | "down" | null) => void;
+  /** What was said for the part pointed at, while the transcript stands beside this. */
+  onQuote?: ((quote: string | null) => void) | undefined;
 }) {
+  // Beside its transcript a promise's own words are there to see, and light as it is touched.
+  const heard = onQuote && ((quote: string) => turnOf(record.turns, quote) !== null);
   const unbacked = unbackedFold(record);
   const nextSteps = record.yours.length + record.unconfirmed.length + record.theirs.length > 0;
   const visuals = record.visuals ?? [];
@@ -143,30 +150,41 @@ export function WriteUpTab({
       )}
       {record.risks.length > 0 && <h2 className={LABEL}>Risks</h2>}
       {record.risks.map((risk) => (
-        <div key={risk.text} className="flex flex-col gap-0.5">
+        <SaidAs
+          key={risk.text}
+          quote={risk.quote}
+          onQuote={onQuote}
+          className="flex flex-col gap-0.5"
+        >
           <Markdown text={risk.text} />
           <span className="text-meta text-ink-3">
             {risk.basis === "said" && risk.quote
               ? `“${risk.quote}”`
               : "Atlas's reading of the call"}
           </span>
-        </div>
+        </SaidAs>
       ))}
       {nextSteps && <h2 className={LABEL}>Next steps</h2>}
-      <Commitments record={record} meeting={meeting} onChanged={onChanged} />
+      <Commitments
+        record={record}
+        meeting={meeting}
+        onChanged={onChanged}
+        onQuote={onQuote}
+        heard={heard}
+      />
       {record.unconfirmed.map((c) => (
-        <div key={c.task} className={BOX}>
+        <SaidAs key={c.task} quote={c.quote} onQuote={onQuote} className={BOX}>
           <p className="m-0 text-row leading-[1.55]">{c.task}</p>
           {c.quote && <span className="text-ink-3">“{c.quote}”</span>}
           {c.condition && <span className="text-ink-3">{conditionSaid(c.condition)}</span>}
           {c.due && <span className="text-ink-3">{dueSaid(c.due)}</span>}
           <span className="text-ink-3">Atlas couldn't confirm who owes this.</span>
-        </div>
+        </SaidAs>
       ))}
       {record.theirs.map((c) => (
-        <div key={`${c.who}:${c.task}`} className={BOX}>
+        <SaidAs key={`${c.who}:${c.task}`} quote={c.quote} onQuote={onQuote} className={BOX}>
           <p className="m-0 flex items-center gap-2 text-faint text-ink-3">
-            <Icon name="clock" size="xs" className="flex-none text-ink-2" />
+            <Face name={c.who} initials={initials(c.who)} size="s" />
             <span>
               <span className="font-medium text-ink-2">{firstNameOf(c.who)}'s promise</span>
               {c.due && <> · {dueSaid(c.due)}</>}
@@ -179,7 +197,7 @@ export function WriteUpTab({
           )}
           <p className="m-0 text-row leading-[1.45] font-medium">{c.task}</p>
           {c.condition && <span className="text-ink-2">{conditionSaid(c.condition)}</span>}
-        </div>
+        </SaidAs>
       ))}
       <ReadyFromCall
         meetingId={meetingId}
@@ -216,6 +234,37 @@ export function WriteUpTab({
         />
       )}
     </>
+  );
+}
+
+/** A part of the write-up with the words behind it: pointed at, or reached by the keyboard, it
+ * shows them in the transcript. */
+function SaidAs({
+  quote,
+  onQuote,
+  className,
+  children,
+}: {
+  quote: string | null | undefined;
+  onQuote: ((quote: string | null) => void) | undefined;
+  className?: string;
+  children: ReactNode;
+}) {
+  const hears = onQuote && quote;
+  return (
+    <div
+      className={className}
+      {...(hears
+        ? {
+            onPointerEnter: () => onQuote(quote),
+            onPointerLeave: () => onQuote(null),
+            onFocus: () => onQuote(quote),
+            onBlur: () => onQuote(null),
+          }
+        : {})}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -268,10 +317,14 @@ function Commitments({
   record,
   meeting,
   onChanged,
+  onQuote,
+  heard,
 }: {
   record: MeetingRecord;
   meeting: string;
   onChanged: () => void;
+  onQuote: ((quote: string | null) => void) | undefined;
+  heard: ((quote: string) => boolean) | undefined;
 }) {
   const meetingsApi = useMeetingsApi();
   const background = useBackground();
@@ -326,85 +379,86 @@ function Commitments({
       .filter(Boolean)
       .join(" · ");
     return (
-      <ProposalCard
-        key={`${c.index}:${c.task}`}
-        id={id}
-        icon={state === "done" ? "check" : "clock"}
-        kind="Your promise"
-        meta={meta}
-        why={c.quote ? `“${c.quote}”` : undefined}
-        title={c.task}
-        waiting={waiting}
-        aimOnShow={actionable[0]?.index === c.index}
-        doing="Filing it with Atlas"
-        putsAside={false}
-        onVerb={(verb) => {
-          if (verb !== "approve") return;
-          if (state === "ask") void file(c, NOTHING_NEEDED);
-          else tell(c.index);
-        }}
-        say={
-          state === "ask"
-            ? [{ words: "Do it", run: () => press(id, "approve", "Do it") }]
-            : [
-                {
-                  words: "Tell Atlas",
-                  run: () => tell(c.index),
-                  effect: "goes" as const,
-                  doing: "Opening it",
-                },
-              ]
-        }
-        keys={
-          state === "ask" ? (
-            <Button
-              keepWidth
-              size="sm"
-              variant="quiet"
-              disabled={busy !== null}
-              aria-label={`Ask Atlas to do it: ${c.task}`}
-              onClick={() => press(id, "approve", "Ask Atlas to do it")}
-            >
-              {busy === c.index ? "Asking…" : "Ask Atlas to do it"}
-            </Button>
-          ) : (
-            telling !== c.index && (
+      <SaidAs key={`${c.index}:${c.task}`} quote={c.quote} onQuote={onQuote}>
+        <ProposalCard
+          id={id}
+          icon={state === "done" ? "check" : "clock"}
+          kind="Your promise"
+          meta={meta}
+          why={c.quote && !heard?.(c.quote) ? `“${c.quote}”` : undefined}
+          title={c.task}
+          waiting={waiting}
+          aimOnShow={actionable[0]?.index === c.index}
+          doing="Filing it with Atlas"
+          putsAside={false}
+          onVerb={(verb) => {
+            if (verb !== "approve") return;
+            if (state === "ask") void file(c, NOTHING_NEEDED);
+            else tell(c.index);
+          }}
+          say={
+            state === "ask"
+              ? [{ words: "Do it", run: () => press(id, "approve", "Do it") }]
+              : [
+                  {
+                    words: "Tell Atlas",
+                    run: () => tell(c.index),
+                    effect: "goes" as const,
+                    doing: "Opening it",
+                  },
+                ]
+          }
+          keys={
+            state === "ask" ? (
               <Button
+                keepWidth
                 size="sm"
                 variant="quiet"
-                aria-label={`Tell Atlas: ${c.needs}`}
-                onClick={() => tell(c.index)}
+                disabled={busy !== null}
+                aria-label={`Ask Atlas to do it: ${c.task}`}
+                onClick={() => press(id, "approve", "Ask Atlas to do it")}
               >
-                Tell Atlas
+                {busy === c.index ? "Asking…" : "Ask Atlas to do it"}
               </Button>
+            ) : (
+              telling !== c.index && (
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  aria-label={`Tell Atlas: ${c.needs}`}
+                  onClick={() => tell(c.index)}
+                >
+                  Tell Atlas
+                </Button>
+              )
             )
-          )
-        }
-        status={
-          state === "done" ? (
-            <Chip>
-              <Icon name="check" size="xs" />
-              Done
-            </Chip>
-          ) : state === "filed" ? (
-            <Chip tone="work">Atlas is on it</Chip>
-          ) : state === "waiting" ? (
-            <Chip tone="ink">Waiting on you</Chip>
-          ) : undefined
-        }
-      >
-        {c.condition && <p className="m-0 text-meta text-ink-2">{conditionSaid(c.condition)}</p>}
-        {state === "needs" && <p className="m-0 text-meta text-ink-2">Atlas needs: {c.needs}</p>}
-        {state === "needs" && telling === c.index && (
-          <TellAtlas
-            needs={c.needs ?? "What Atlas needs"}
-            busy={busy !== null}
-            boxRef={told.take}
-            onClose={() => setTelling(null)}
-            onSend={(answer) => void file(c, answer)}
-          />
-        )}
-      </ProposalCard>
+          }
+          status={
+            state === "done" ? (
+              <Chip>
+                <Icon name="check" size="xs" />
+                Done
+              </Chip>
+            ) : state === "filed" ? (
+              <Chip tone="work">Atlas is on it</Chip>
+            ) : state === "waiting" ? (
+              <Chip tone="ink">Waiting on you</Chip>
+            ) : undefined
+          }
+        >
+          {c.condition && <p className="m-0 text-meta text-ink-2">{conditionSaid(c.condition)}</p>}
+          {state === "needs" && <p className="m-0 text-meta text-ink-2">Atlas needs: {c.needs}</p>}
+          {state === "needs" && telling === c.index && (
+            <TellAtlas
+              needs={c.needs ?? "What Atlas needs"}
+              busy={busy !== null}
+              boxRef={told.take}
+              onClose={() => setTelling(null)}
+              onSend={(answer) => void file(c, answer)}
+            />
+          )}
+        </ProposalCard>
+      </SaidAs>
     );
   });
 }
@@ -573,7 +627,7 @@ function ReadyFromCallList({
   return (
     <section aria-label="Ready from this call" className="flex flex-col gap-2">
       <h2 className={LABEL}>Ready from this call</h2>
-      <ul className="m-0 flex list-none flex-col divide-y divide-hair-2 rounded-paper bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+      <ul className="m-0 flex list-none flex-col divide-y divide-hair-2 rounded-paper-2 bg-paper-2 p-0 shadow-(--shadow-card)">
         {linked.map(({ card }) => {
           const outcome = card.row_title || card.heading || card.summary;
           const verb = cardVerb(card, outcome);

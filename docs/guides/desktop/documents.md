@@ -2,7 +2,7 @@
 
 The Documents page and how briefs are made and delivered. Moved from `desktop/AGENTS.md`.
 
-- Documents (`app/documents/`): today's tiles, the kinds under tabs (Everything, Morning
+- Documents (`app/documents/`): today's first, the kinds under tabs (Everything, Morning
   briefs, Meetings, Routine reports, From your chats, From Atlas for Atlas's own work's; an empty
   tab hides; `documents-words.ts`), what the engine lists
   (`document.list`: briefs, chat documents, routine reports and own-work documents, each for its
@@ -10,11 +10,10 @@ The Documents page and how briefs are made and delivered. Moved from `desktop/AG
   shows its preview and keys instead: Download, and Open the chat, which opens `DocSummary.session`,
   the chat a Subagent's file was made for, or, for a routine report, Open the routine; a Canvas
   draws in its frame, `FileBody`'s `CanvasFrame` as in the side pane), Earlier and Later in place (`navigator.replace`, so Back leaves the series), and opening
-  stamps it read. Not in the rail (Home stays lit); ⌘K lists it (`ELSEWHERE` in `nav.ts`). Home's
-  Today's output lists every document made today but a chat's, read or unread (the unread in full ink), as
-  Wrote lines among the day's Findings and Results (`app/home/HomeOutput.tsx`), leaving out a brief
+  stamps it read. It has no row in the rail: Library's is lit, and its crumb goes back there. ⌘K lists it (`ELSEWHERE` in `nav.ts`). Home's
+  Updates lists every document made today but a chat's, read or unread (the unread in full ink), among the day's Findings and Results (`app/home/HomeOutput.tsx`), leaving out a brief
   whose run is a Finding on Home (`DocSummary.taskId`). A document's sources open where they lead (Open it).
-  Every document card, tile, row, Home's Wrote line and the reader's head, has one shape
+  Every document's cover, row, leaf on Home and the reader's head has one shape
   (`documents-words.ts`): a top line of its kind and where it came from (`topLine`: `Routine
 report · Pipeline check`, the engine's `made_in` as `DocSummary.from`) with its time, a heading
   (`headingOf`: the engine's title, a morning brief's its headline, or its day when the title

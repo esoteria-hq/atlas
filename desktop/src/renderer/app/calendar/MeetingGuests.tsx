@@ -18,11 +18,11 @@ import {
   whoOf,
 } from "./meeting-people";
 import { Money } from "../../components/book-mark";
-import { fmtAmount, initials } from "../rolodex";
+import { Face } from "../../components/face";
+import { FaceStack, fmtAmount, initials } from "../rolodex";
 import { FIELD_LOOK } from "../../components/ui/field";
 
-const FACE =
-  "grid flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] text-ink-2";
+const FACES = 5;
 
 /** The user as a guest list knows them, with `also` (the account a card acts for) as theirs. */
 export function useMe(also?: string | null): Me {
@@ -66,6 +66,7 @@ export function FewGuests({ guests }: { guests: Guests }) {
             key={`${i}:${w.name}`}
             className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta"
           >
+            <Face name={shown.name} initials={initials(shown.name)} size="s" />
             {link && links.leads(link) ? (
               <button
                 data-raw="word"
@@ -85,7 +86,7 @@ export function FewGuests({ guests }: { guests: Guests }) {
               <DealStakePill amount={deal.amount} currency={deal.currency} />
             )}
             {leftOut && (
-              <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+              <span className="inline-flex flex-none items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
                 Left out
               </span>
             )}
@@ -120,19 +121,10 @@ export function ManyGuests({
 export function GuestLine({ guests, organizer }: { guests: Guests; organizer: string | null }) {
   const [open, setOpen] = useState(false);
   const { named, others, count } = lineOf(guests);
-  const faces = [...guests.known, ...guests.others].slice(0, 5);
+  const faces = [...guests.known, ...guests.others].slice(0, FACES);
   return (
     <div role="group" aria-label="Guests" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <span aria-hidden="true" className="flex">
-        {faces.map((w, i) => (
-          <span
-            key={`${i}:${w.name}`}
-            className={`${FACE} size-[30px] ring-2 ring-paper-2 not-first:-ml-1.5`}
-          >
-            {initials(shownAs(w).name)}
-          </span>
-        ))}
-      </span>
+      <FaceStack names={faces.map((w) => shownAs(w).name)} most={FACES} size="m" />
       <span className="text-ink-2">
         {named.map((name, i) => (
           <Fragment key={`${i}:${name}`}>
@@ -244,9 +236,7 @@ function GuestRow({ w }: { w: Who }) {
   const shown = shownAs(w);
   return (
     <>
-      <span aria-hidden="true" className={`${FACE} size-7`}>
-        {initials(shown.name)}
-      </span>
+      <Face name={shown.name} initials={initials(shown.name)} />
       <span className="flex min-w-0 flex-col">
         <b className="text-meta font-medium text-ink">{shown.name}</b>
         <span className="text-[max(10px,0.75rem)] text-ink-3 [overflow-wrap:anywhere]">

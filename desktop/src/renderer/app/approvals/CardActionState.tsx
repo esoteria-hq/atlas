@@ -31,7 +31,13 @@ export function cardState(card: ApprovalCard, now: number): CardState | null {
   if (outcome.word === null) return null;
   const problem = card.lifecycle.problem ?? null;
   const failedWith = outcome.state === "failed" && problem !== why ? problem : null;
-  return { tone: look.pill, word: outcome.word, why, reason: failedWith };
+  const lost = /^(.+) isn't connected any more\.$/.exec(failedWith ?? "")?.[1];
+  return {
+    tone: look.pill,
+    word: outcome.word,
+    why,
+    reason: lost ? `${lost} is disconnected.` : failedWith,
+  };
 }
 
 /** "Open in Gmail" (or wherever its link goes), once it went there; nothing otherwise. */

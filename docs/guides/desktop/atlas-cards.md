@@ -40,7 +40,7 @@ drawn inside a card group.
 - **The pill says one thing.** `pillSays` (`components/card-state.tsx`) decides it for every card,
   row and receipt: a state alone while Atlas works or once it failed, paused or closed (live
   2026-11-07 "Paused · Answer" read as an instruction); a done card's state and its money ("Sent ·
-  $14,000 Grow", "Sent · Answer"); a waiting card's tag, its figure or else Answer (the user kept
+  $14,000 to earn", "Sent · Answer"); a waiting card's tag, its figure or else Answer (the user kept
   Answer, 2026-11-07).
 
 - **Words a user reads never name the server's insides** (User-facing words, below).
@@ -68,7 +68,9 @@ log line, an admin's `cause=`, a comment, a docstring and a string that is only 
 quotation carries `allow-word: internals`. Tool descriptions (the model's), contracts (the
 developer's) and the server's commands (the admin's) aren't checked.
 
-**The layout.** Every card wears one frame (`components/card-frame.tsx`) and fills its parts in
+**The layout.** Every card wears one frame (`components/card-frame.tsx`), its words hanging from one
+line with its plate in the margin; the lit card stands higher, its plate and main key in ink, and the
+open card on Home shows the edges of the next two under it (`CardPile`). It fills its parts in
 one order (`docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md`), each thing said once
 (`docs/adr/2026-11-06-cards-say-each-thing-once.md`): the top line (`CardHead`: its icon and the app
 or site it acts in alone, "Salesforce", "Ramp", a kind with no app of its own by the one it goes
@@ -130,7 +132,7 @@ no top line, and its own words open from "Something else…"; several questions 
 Next.
 
 **The tag.** The tag (`app/approvals/CategoryTag.tsx`, the user 2026-10-23: no line of its own
-under the content) shows Grow or Save only beside a figure, "● $14,000 Grow",
+under the content) shows its money only with a figure, "● $14,000 to earn",
 marked "· Estimate" for Atlas's estimate or "· You said" for the user's own. It is a label and
 opens nothing (the user, 2026-10-26: how Atlas worked a figure out is internal); the user sets
 their own figure by saying it ("it's worth 30k") and forgets it the same way (the developer,
@@ -156,7 +158,7 @@ red (`--color-warn`) with an alert ("Didn't send", "Didn't book", "Couldn't conf
 closed without going, grey ("Dismissed", "Denied", "Expired"); handed back, grey with the hand of
 the Screen's Hand back ("Handed back": a card the user took to send themselves, which nothing
 confirms went, so it wears neither a tick nor an x). Done and failed say the worth after
-a dot off a chat ("Sent · $14,000 Grow", "Didn't send · Answer", `pillWorth`). Why it failed (or
+a dot off a chat ("Sent · $14,000 to earn", "Didn't send · Answer", `pillWorth`). Why it failed (or
 what Atlas waits out, or what a provider said of a send it took) is one line under the heading in
 the pill's colour (`CardWhy`), a reason too long for a line its first sentence there and the rest
 under Details. When that line is the engine's own sentence for a failed kind (`stopped_on`: "This
@@ -251,7 +253,7 @@ and pressing nothing leaves the Dismiss as it was. The card is kept where it was
 a heading over nothing but the row prints no number, since the row is a passing question, not a
 card. A late answer thanks only the row it was given for.
 A chat's cards never ask: only Needs you and Home put a card in a `ReasonPlace`. Its approval cards are the approval store's. A
-finished brief has no result card (`resultWords`): it is a document, under Home's "Today's output" and
+finished brief has no result card (`resultWords`): it is a document, under Home's Updates and
 in Documents, whose reader opens its meeting; only a stuck brief is a card. The about line is the routine ("From your
 Weekly prospects routine"), the app item ("On ENG-412 · API key for staging · Open", opening it in
 its app), or Atlas's own work by what started it; inside a chat no card draws one. No card says a

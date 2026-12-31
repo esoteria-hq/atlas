@@ -57,21 +57,22 @@ const inContent = (words: string) =>
   );
 
 it("marks Person's content, and leaves Atlas's own words unmarked", async () => {
-  const { user } = await openPriya();
+  await openPriya();
   expect(marked("Priya Shah")).toBe(true);
   expect(inContent("VP Sales")).toBe(true);
   expect(inContent("Northwind")).toBe(true);
-  expect(screen.getByText("Last touch", { exact: true })).toBeInTheDocument();
-  expect(marked("Oct 22")).toBe(true);
-  expect(inContent("Last touch")).toBe(false);
   expect(marked("priya@northwind.com")).toBe(true);
-  expect(marked("About them")).toBe(true);
+  expect(marked("Client")).toBe(true);
   expect(marked("What matters to her")).toBe(true);
-  expect(marked("Oct 23")).toBe(true);
 
-  await user.click(screen.getByRole("tab", { name: "Touches" }));
-  expect(marked("Touches from mail and calendar")).toBe(true);
+  // Her last touch, named and dated under the line of days.
+  const line = screen.getByRole("region", { name: "Timeline with Priya" });
+  expect(
+    within(line).getByRole("button", { name: /^Oct 22: She asked for pricing/ }),
+  ).toBeVisible();
+  expect(inContent("She asked for pricing by Friday.")).toBe(true);
 
-  expect(marked("Touches")).toBe(false);
-  for (const words of ["Overview", "Details", "Page updated"]) expect(inContent(words)).toBe(false);
+  expect(marked("Page history")).toBe(false);
+  for (const words of ["Timeline with", "Today", "Page history"])
+    expect(inContent(words)).toBe(false);
 });

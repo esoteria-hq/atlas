@@ -2,10 +2,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import appIcon from "../../assets/brand/app-icon.png";
-import { cn } from "../../lib/utils";
 import { MAX_BUILD_AGE_DAYS } from "../../../shared/client-version";
 import { readyToInstall } from "../../../shared/update-phase";
 import { Icon } from "../../components/icon";
+import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import {
   MOVE_TO_APPLICATIONS_COPY,
@@ -17,6 +17,7 @@ import {
   WAITING_COPY,
 } from "./use-update";
 import { useSelfHosted } from "../../api/self-hosted";
+import { Progress } from "../../components/progress";
 
 export function UpdateNote() {
   const state = useUpdateState();
@@ -168,7 +169,6 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
   const fetching = !moveRequired && (state.phase === "downloading" || state.phase === "checking");
   const words = noticeWords(state);
   const progress = ready || waiting ? 100 : fetching ? (state.progress ?? 0) : 0;
-  const fill = fetching ? "bg-work" : state.phase === "failed" ? "bg-warn" : "bg-ink";
   return (
     <div
       ref={box}
@@ -177,91 +177,88 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
       aria-modal="true"
       aria-labelledby="update-required"
       aria-describedby="update-required-why"
-      className="fixed inset-0 z-95 grid place-items-center bg-paper p-4 outline-none"
+      className="fixed inset-0 z-95 bg-paper outline-none"
     >
-      <div className="flex w-full max-w-[min(440px,100%)] flex-col items-center text-center">
-        <img src={appIcon} alt="" className="mb-6 size-[92px] rounded-[16px]" />
-        <b id="update-required" className="text-[1.1875rem] font-bold">
-          {words.title}
-        </b>
-        {words.line && <p className="m-0 mt-2 text-meta text-ink-3">{words.line}</p>}
-        {state.available && state.canUpdate && (
-          <div
-            role="progressbar"
-            aria-label="Update"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-            className="mt-6 h-1.5 w-[300px] max-w-full overflow-hidden rounded-full bg-paper-3"
-          >
-            <i
-              data-fill={fill}
-              className={cn(
-                "block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
-                fill,
-              )}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        )}
-        {state.latest && (
-          <p className="m-0 mt-3.5 text-meta text-ink-3 tabular-nums">
-            Atlas {state.latest}
-            {fetching ? ` · ${progress}%` : ""}
-          </p>
-        )}
-        <p id="update-required-why" className="m-0 mt-2 text-faint text-ink-3">
-          {state.tooOldBecause === "age" ? (
-            `This version (${state.current}) is more than ${MAX_BUILD_AGE_DAYS} days old, and Atlas ${state.latest ?? "a newer version"} is out. Nothing is lost.`
-          ) : (
-            <>
-              This version ({state.current}) is older than your Atlas can talk to
-              {(state.minVersion ?? state.latest)
-                ? `; it needs ${state.minVersion ?? state.latest}`
-                : ""}
-              . Nothing is lost.
-            </>
+      <TakeoverFrame center>
+        <div className="flex w-full max-w-[min(440px,100%)] flex-col items-center text-center">
+          <img src={appIcon} alt="" className="mb-6 size-[72px] rounded-[16px]" />
+          <h1 id="update-required" className="m-0 font-display text-page font-normal text-balance">
+            {words.title}
+          </h1>
+          {words.line && <p className="m-0 mt-2 text-meta text-ink-3">{words.line}</p>}
+          {state.available && state.canUpdate && (
+            <div
+              role="progressbar"
+              aria-label="Update"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              className="mt-6 w-[300px] max-w-full"
+            >
+              <Progress share={progress / 100} failed={state.phase === "failed"} />
+            </div>
           )}
-        </p>
-        {!state.canUpdate && !moveRequired && (
-          <output className="mt-3 text-meta">{reinstall(selfHosted)} to update this build.</output>
-        )}
-        {state.error && <output className="mt-3 text-meta">{state.error}</output>}
-        {failure && failure !== state.error && (
-          <output className="mt-3 text-meta">{failure}</output>
-        )}
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {moveRequired ? (
-            <Button variant="primary" disabled={moving} onClick={() => void moveToApplications()}>
-              Move to Applications
-            </Button>
-          ) : waiting ? (
-            <Button variant="primary" disabled={stopping} onClick={() => void stopAndInstall()}>
-              {stopping ? UPDATING : "Stop and update"}
-            </Button>
-          ) : ready || !state.canUpdate ? (
-            <Button variant="primary" disabled={busy || !ready} onClick={() => void install()}>
-              {busy ? UPDATING : "Restart to update"}
-            </Button>
-          ) : fetching ? (
-            <Button disabled>Downloading…</Button>
-          ) : (
-            <Button disabled={busy} onClick={() => void check()}>
-              {state.phase === "failed" ? "Try again" : "Check for updates"}
-            </Button>
+          {state.latest && (
+            <p className="m-0 mt-3.5 text-meta text-ink-3 tabular-nums">
+              Atlas {state.latest}
+              {fetching ? ` · ${progress}%` : ""}
+            </p>
+          )}
+          <p id="update-required-why" className="m-0 mt-2 text-faint text-ink-3">
+            {state.tooOldBecause === "age" ? (
+              `This version (${state.current}) is more than ${MAX_BUILD_AGE_DAYS} days old, and Atlas ${state.latest ?? "a newer version"} is out. Nothing is lost.`
+            ) : (
+              <>
+                This version ({state.current}) is older than your Atlas can talk to
+                {(state.minVersion ?? state.latest)
+                  ? `; it needs ${state.minVersion ?? state.latest}`
+                  : ""}
+                . Nothing is lost.
+              </>
+            )}
+          </p>
+          {!state.canUpdate && !moveRequired && (
+            <output className="mt-3 text-meta">
+              {reinstall(selfHosted)} to update this build.
+            </output>
+          )}
+          {state.error && <output className="mt-3 text-meta">{state.error}</output>}
+          {failure && failure !== state.error && (
+            <output className="mt-3 text-meta">{failure}</output>
+          )}
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {moveRequired ? (
+              <Button variant="primary" disabled={moving} onClick={() => void moveToApplications()}>
+                Move to Applications
+              </Button>
+            ) : waiting ? (
+              <Button variant="primary" disabled={stopping} onClick={() => void stopAndInstall()}>
+                {stopping ? UPDATING : "Stop and update"}
+              </Button>
+            ) : ready || !state.canUpdate ? (
+              <Button variant="primary" disabled={busy || !ready} onClick={() => void install()}>
+                {busy ? UPDATING : "Restart to update"}
+              </Button>
+            ) : fetching ? (
+              <Button disabled>Downloading…</Button>
+            ) : (
+              <Button disabled={busy} onClick={() => void check()}>
+                {state.phase === "failed" ? "Try again" : "Check for updates"}
+              </Button>
+            )}
+          </div>
+          {download && (
+            <a
+              href={download}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 text-faint text-ink-3 underline underline-offset-[3px] hover:text-ink"
+            >
+              Download the latest version
+            </a>
           )}
         </div>
-        {download && (
-          <a
-            href={download}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-4 text-faint text-ink-3 underline underline-offset-[3px] hover:text-ink"
-          >
-            Download the latest version
-          </a>
-        )}
-      </div>
+      </TakeoverFrame>
     </div>
   );
 }

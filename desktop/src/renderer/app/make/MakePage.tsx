@@ -1,20 +1,26 @@
-// Make: the studio header, the ask box with prompt chips, clean two-tone paper covers, and a
-// full-width focus reader when a piece is opened.
+// Make: where a piece starts. Things to ask for stand along the lane as what they would be, then
+// what is being made and the newest pieces, whose own shelf is the Library; the box that asks is at
+// the foot. A piece opens here, in the page's place.
 import { useStore } from "@nanostores/react";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
 import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
+import { useRepZone } from "../../api/settings";
 import { useSkills } from "../../api/skills";
 import { Icon } from "../../components/icon";
 import { Page } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
+import { useRovingList } from "../../components/use-roving-list";
+import { Walk, WalkGroup } from "../../components/walk";
 import { every, nextFrame } from "../../lib/timers";
+import { dayKeyIn } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
+import { cn } from "../../lib/utils";
 import { waitWords } from "../../lib/wait-words";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
@@ -27,11 +33,13 @@ import {
   useSessionsWaitingOnUser,
   useTasks,
 } from "../session";
-import { useScreenMeta } from "../shell/screen-meta";
+import { type Crumb, useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
 import { changeLanded, editAside, giveBack, isOn, leftOf, NOTHING_SAID, useAsides } from "./asides";
 import { begun, FollowChange } from "./change-piece";
-import { Gallery, type GalleryRead } from "./Gallery";
+import { type GalleryRead, Recent } from "./Recent";
+import { RATIOS, shapeOf, Shelf, ShelfRows } from "./shelf";
+import { blankOf, StartCard } from "./StartCard";
 import {
   ANY,
   askOf,
@@ -40,7 +48,6 @@ import {
   DEFAULT_SHAPE,
   DEFAULT_VIDEO_DURATION,
   DEFAULT_VIDEO_RATIO,
-  KIND_MARK,
   kindById,
   kindsFor,
   type MakeKind,
@@ -65,16 +72,21 @@ import {
   type MakePrompt,
 } from "./make-words";
 import { type Piece, pieceHolding, piecesFrom, waitingMakes } from "./pieces";
-import { PieceView } from "./PieceView";
+import { isRead, PieceView } from "./PieceView";
 import { PictureToChange } from "./PictureToChange";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
-import { newestOf, SiteView, useSite } from "./sites";
+import { newestOf, SiteLine, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
 
 const CLICK_ONLY_WORDS = [MAKE_WORDS.remove, MAKE_WORDS.removeForGood, MAKE_WORDS.saveToDrive];
 const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 
 export const MAKING_EVERY_MS = 3_000;
+
+/** The way back out of Make: Work, where it was picked there, else the Library, which keeps what is
+ * made. */
+const cameFrom = (section: string | undefined): Crumb =>
+  section === "work" ? ["Work", ["work"]] : ["Library", ["library"]];
 
 /** What was typed and chosen when the user last left Make, back in the box when they return. */
 interface Draft {
@@ -93,6 +105,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const offline = useStore(useReach().$reach) === "offline";
   const modelOff = useModelOff();
   const now = useNow(60_000);
+  const zone = useRepZone();
   const toolOffered = (useSkills().data ?? []).some(
     (skill) => skill.name === TOOL_SKILL && skill.enabled === true && skill.problem === null,
   );
@@ -111,9 +124,20 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const [files, setFiles] = useState<File[]>(left?.files ?? []);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
-  const [revising, setRevising] = useState(false);
   const references = referencesOf(files, setFiles, refusal, setRefusal);
   const field = useRef<HTMLTextAreaElement>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const {
+    ref: laneRef,
+    onKeyDown: walkLane,
+    onFocus: onLaneFocus,
+  } = useRovingList<HTMLDivElement>({ columns: true });
+  const onLaneKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const was = document.activeElement;
+    walkLane(event);
+    // Down from the lowest row is the box.
+    if (event.key === "ArrowDown" && document.activeElement === was) field.current?.focus();
+  };
 
   const read = useQuery(allPublishedQuery(engine));
   const imageRead = useQuery(imageQuery(engine));
@@ -163,12 +187,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const shownFile = opened?.versions.find((one) => one.id === shownId) ?? null;
   const make = areaLabel("make");
   const openFace = opened?.versions[0];
+  // Named for where Back goes: what the Library opened is still the Library's.
+  const inLibrary = nav.view?.under === "library";
+  const under = inLibrary ? "Library" : make;
   useScreenMeta(
     openFace
-      ? { crumbs: [[make], [openFace.name]], back: () => close() }
+      ? { crumbs: [[under], [openFace.name]], back: () => close() }
       : siteId
-        ? { crumbs: [[make], [siteId]], back: () => closeSite(siteId) }
-        : { crumbs: [[make]] },
+        ? { crumbs: [[under], [siteId]], back: () => closeSite(siteId) }
+        : { crumbs: [cameFrom(nav.history.at(-1)?.section), [make]] },
   );
   const [picked, setPicked] = useState<CanvasSelection | null>(null);
   const subject = opened?.id ?? `site:${siteId}`;
@@ -196,15 +223,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const asks = changingHere?.landedAt ? jobWaitsOnUser(jobs?.tasks ?? []) : null;
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
-
-  const reopened = nav.opened;
-  useEffect(() => {
-    if (opened) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.tagName !== "MAIN" && active.closest("main"))
-      return;
-    field.current?.focus({ preventScroll: true });
-  }, [reopened, opened]);
 
   const { refetch } = read;
   // Each picture says whether the image model's account could pay for it.
@@ -401,16 +419,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     field.current?.focus();
   };
 
-  const toggleRevise = (next?: boolean) => {
-    const target = next ?? !revising;
-    setRevising(target);
-    if (target) nextFrame(() => field.current?.focus());
-  };
-
   const open = (piece: Piece) => {
     scrollAt.current = document.querySelector("main")?.scrollTop ?? 0;
     setSelected(null);
-    setRevising(false);
     navigator.remember({ piece: piece.id });
   };
 
@@ -422,7 +433,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setSelected(null);
     if (!leftOf(aside.writing).length) editAside(queries, subject, () => ({ writing: null }));
     setPicked(null);
-    setRevising(false);
     nextFrame(() => {
       const main = document.querySelector("main");
       const tile = targetId
@@ -489,7 +499,10 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       <Page
         ownTitle
         measure="wide"
-        className="max-w-[1360px] gap-3 px-6 pt-2 pb-6 max-[760px]:px-3"
+        className={cn(
+          "min-h-full",
+          !(shownFile && isRead(opened, shownFile)) && "max-w-[1360px] px-6 max-[760px]:px-3",
+        )}
       >
         {followed}
         <PieceView
@@ -497,19 +510,21 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           selected={shownId}
           onSelect={setSelected}
           changing={!!changingHere}
-          revising={revising}
-          onToggleRevise={toggleRevise}
           pending={comments.length > 0 || !!writing || hasWords}
           onClose={() => close()}
           onDeleted={deleted}
-          reviseBox={changeBox}
+          sameDay={pieces.filter(
+            (one) => one.id !== opened.id && dayKeyIn(one.at, zone) === dayKeyIn(opened.at, zone),
+          )}
+          onOpenPiece={open}
+          changeBox={changeBox}
           canvas={
             shownFile && opened.kind === "canvas" ? (
               <PieceCanvas
                 file={openFile(shownFile)}
                 onPick={(selection) => {
                   setPicked(selection);
-                  toggleRevise(true);
+                  nextFrame(() => field.current?.focus());
                 }}
                 onReply={(text) => change(text, false)}
               />
@@ -565,116 +580,130 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     );
   }
 
+  const box = (
+    <MakeBox
+      kinds={kinds}
+      kind={kind}
+      onKind={setKind}
+      ratio={ratio}
+      onRatio={setRatio}
+      videoRatio={videoRatio}
+      onVideoRatio={setVideoRatio}
+      videoDuration={videoDuration}
+      onVideoDuration={setVideoDuration}
+      audioVoice={audioVoice}
+      onAudioVoice={setAudioVoice}
+      references={references}
+      onSubmit={start}
+      disabled={disabled}
+      fieldRef={field}
+      picked={picked}
+      onUnpick={() => setPicked(null)}
+      {...(needsSetup ? { needsSetup } : {})}
+      {...(siteId
+        ? {
+            words: changeWords,
+            onWords: setChangeWords,
+            changing: !!site,
+            holds: site?.name ?? null,
+          }
+        : {
+            words,
+            onWords: setWords,
+            changing: false,
+            holds: null,
+            makers,
+            maker,
+            onMaker: setMaker,
+            hint,
+          })}
+    />
+  );
+
+  if (siteId)
+    return (
+      <Page measure="walk" title={siteId} about={site && <SiteLine project={site} />}>
+        {followed}
+        <SiteView site={siteId} onClose={() => closeSite(siteId)} />
+        <div data-make-dock="">{box}</div>
+      </Page>
+    );
+
   return (
     <Page
-      measure="wide"
+      measure="walk"
       title={make}
-      about={siteId ? undefined : toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
+      about={
+        <span className="sr-only">
+          {toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
+        </span>
+      }
       right={
-        siteId ? undefined : (
-          <Button variant="quiet" size="sm" onClick={() => navigator.go("library")}>
-            <Icon name="doc" size="xs" />
-            {MAKE_WORDS.library}
-          </Button>
-        )
+        <Button variant="quiet" size="sm" onClick={() => navigator.go("library")}>
+          <Icon name="layers" size="xs" />
+          {MAKE_WORDS.library}
+        </Button>
       }
     >
       {followed}
-      {siteId ? (
-        <>
-          <div className="flex flex-col gap-2.5">
-            <MakeBox
-              kinds={kinds}
-              kind={kind}
-              onKind={setKind}
-              ratio={ratio}
-              onRatio={setRatio}
-              videoRatio={videoRatio}
-              onVideoRatio={setVideoRatio}
-              videoDuration={videoDuration}
-              onVideoDuration={setVideoDuration}
-              audioVoice={audioVoice}
-              onAudioVoice={setAudioVoice}
-              words={changeWords}
-              onWords={setChangeWords}
-              references={references}
-              onSubmit={start}
-              disabled={disabled}
-              changing={!!site}
-              holds={site?.name ?? null}
-              fieldRef={field}
-              picked={picked}
-              onUnpick={() => setPicked(null)}
-              {...(needsSetup ? { needsSetup } : {})}
-            />
-          </div>
-          <SiteView site={siteId} onClose={() => closeSite(siteId)} />
-        </>
-      ) : (
-        <>
-          <div className="flex flex-col gap-2.5">
-            <MakeBox
-              kinds={kinds}
-              kind={kind}
-              onKind={setKind}
-              ratio={ratio}
-              onRatio={setRatio}
-              videoRatio={videoRatio}
-              onVideoRatio={setVideoRatio}
-              videoDuration={videoDuration}
-              onVideoDuration={setVideoDuration}
-              audioVoice={audioVoice}
-              onAudioVoice={setAudioVoice}
-              makers={makers}
-              maker={maker}
-              onMaker={setMaker}
-              words={words}
-              onWords={setWords}
-              references={references}
-              onSubmit={start}
-              disabled={disabled}
-              changing={false}
-              holds={null}
-              fieldRef={field}
-              picked={picked}
-              onUnpick={() => setPicked(null)}
-              {...(needsSetup ? { needsSetup } : {})}
-            />
-            {!disabled && kind.id === "picture" && imageRead.data && (
-              <MakeModelStrip image={imageRead.data} maker={maker} />
+      <Walk label={MAKE_WORDS.galleryLabel} className="min-h-[220px]">
+        <div ref={laneRef} onKeyDown={onLaneKey} onFocus={onLaneFocus} className="contents">
+          <Shelf>
+            {(rows) => (
+              <>
+                {!disabled && (
+                  <WalkGroup name={MAKE_WORDS.startFrom} className="shelf-rows">
+                    <ShelfRows
+                      items={MAKE_PROMPTS}
+                      rows={rows}
+                      ratioOf={(prompt) => RATIOS[shapeOf(blankOf(prompt))]}
+                    >
+                      {(prompt) => (
+                        <StartCard
+                          key={prompt.label}
+                          prompt={prompt}
+                          onStart={() => applyPrompt(prompt)}
+                          onHint={setHint}
+                        />
+                      )}
+                    </ShelfRows>
+                  </WalkGroup>
+                )}
+                <Recent
+                  read={galleryRead}
+                  rows={rows}
+                  onRetry={() => void refetch()}
+                  pieces={pieces}
+                  waiting={waiting}
+                  now={now}
+                  onOpen={open}
+                  onEnded={onEnded}
+                  onTryAgain={tryAgain}
+                  onDismiss={(made) => forgetMade(queries, new Set([made.id]))}
+                />
+              </>
             )}
-            {!disabled && (
-              <div className="flex flex-wrap items-center gap-2" data-make-prompts="">
-                <span className="text-meta text-ink-3">{MAKE_WORDS.startFrom}</span>
-                {MAKE_PROMPTS.map((prompt) => (
-                  <Button
-                    key={prompt.label}
-                    type="button"
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => applyPrompt(prompt)}
-                  >
-                    <Icon name={KIND_MARK[prompt.kind]} size="xs" />
-                    {prompt.label}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-          <Gallery
-            read={galleryRead}
-            onRetry={() => void refetch()}
-            pieces={pieces}
-            waiting={waiting}
-            warning={read.data?.warning ?? false}
-            now={now}
-            onOpen={open}
-            onEnded={onEnded}
-            onTryAgain={tryAgain}
-            onDismiss={(made) => forgetMade(queries, new Set([made.id]))}
-          />
-        </>
-      )}
+          </Shelf>
+        </div>
+      </Walk>
+      <div data-make-dock="" className="flex flex-col gap-2">
+        {read.data?.warning && (
+          <p className="m-0 flex flex-wrap items-center gap-2 px-1 text-meta text-ink">
+            {MAKE_WORDS.spaceNearlyFull}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigator.go("library", { tab: "largest" })}
+            >
+              {MAKE_WORDS.manage}
+            </Button>
+          </p>
+        )}
+        {!disabled && kind.id === "picture" && imageRead.data && (
+          <MakeModelStrip image={imageRead.data} maker={maker} />
+        )}
+        {box}
+      </div>
     </Page>
   );
 }

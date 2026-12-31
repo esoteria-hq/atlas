@@ -1,5 +1,6 @@
 // Settings › Models › Image: image generation providers with selectable or custom models, each on a
 // pasted key, or on one OpenRouter makes once the user signs in to it.
+import { ServiceMark } from "./ServiceMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { ImageCreditView, ImageModelView, ImageView } from "../../../contract/generated";
@@ -16,7 +17,7 @@ import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { connectWords, useConnectOpenRouter } from "../connectors";
 import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
-import { BOX, Group, NotReady, StatusDot } from "./settings-parts";
+import { BOX, LIT, Group, NotReady, StatusDot } from "./settings-parts";
 import { FIELD_GROUP } from "../../components/ui/field";
 
 export function ImagePane() {
@@ -38,10 +39,10 @@ export function ImagePane() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <div className={`${LIT} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active image model</span>
-          <span className="truncate text-body font-medium text-ink">
+          <span className="text-meta text-ink-3">Active image model</span>
+          <span className="truncate text-title font-medium text-ink">
             {active
               ? `${active.provider.name} · ${active.model || active.name}`
               : (without ?? "Not configured")}
@@ -114,9 +115,10 @@ function ImageProviderRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+        className="group flex min-h-[56px] w-full items-center gap-3.5 px-4 py-2.5 text-left transition-colors hover:bg-paper"
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <ServiceMark name={model.provider.name} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2 text-body font-medium text-ink">
             {model.provider.name}
             {active && <Chip tone="ok">Active</Chip>}
@@ -126,7 +128,7 @@ function ImageProviderRow({
               ? currentModel
               : model.provider.sign_in
                 ? `Sign in or paste a key · ${model.price}`
-                : "Select model & API key"}
+                : "Paste a key"}
           </span>
         </span>
         <span className="flex flex-none items-center gap-2.5">

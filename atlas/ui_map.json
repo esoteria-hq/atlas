@@ -162,8 +162,8 @@
           "anchor": "settings",
           "label": "Settings",
           "path": "Sidebar › Settings",
-          "about": "A page per section, grouped by General (Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite), AI & Tools (Models for Language, Speech and Image, plus Coding), Security (Vault, Privacy), System (This Mac on a Mac, Where Atlas runs), then Updates and Tell us.",
-          "self_hosted_about": "A page per section, grouped by General (Account, Auto-review, What Atlas brings, Voice & keys), AI & Tools (Models for Language, Speech and Image, Search, Coding), Security (Vault, Privacy), System (This Mac on a Mac, Where Atlas runs), and Updates.",
+          "about": "Seven sections: You (Account, Billing, Invite, appearance, devices, signing out), Rules (Stop everything, what Atlas brings, Auto-review), Voice, Models (Language, Audio, Image, Video, Decision, plus Search on a self-hosted Atlas), Spending (the limits), Privacy and vault, and Computer (where Atlas runs, this Mac's permissions, coding agents, updates).",
+          "self_hosted_about": "Seven sections: You (account, appearance, devices, signing out), Rules (Stop everything, what Atlas brings, Auto-review), Voice, Models (Language, Audio, Image, Video, Decision, plus Search), Spending (the limits), Privacy and vault, and Computer (where Atlas runs, this Mac's permissions, coding agents, updates).",
           "link": "#atlas/settings",
           "source": "shell/nav.ts"
         },
@@ -416,8 +416,8 @@
         },
         {
           "anchor": "suggested",
-          "label": "Suggested for you",
-          "path": "Sidebar › Routines › Suggested for you",
+          "label": "Suggested",
+          "path": "Sidebar › Routines › Suggested",
           "about": "Routines Atlas suggests from what it found in the user's own work, each with Add routine, Change it first and Not now.",
           "link": "#atlas/routines/suggested",
           "source": "routines/routine-words.ts",
@@ -459,7 +459,7 @@
           "path": "Sidebar › Connectors › Connected",
           "about": "The connected accounts. Manage opens one: its actions, and Disconnect.",
           "link": "#atlas/connectors/connected",
-          "source": "connectors/ConnectorsBody.tsx"
+          "source": "connectors/ConnectedList.tsx"
         },
         {
           "anchor": "search",
@@ -470,18 +470,22 @@
             "Search connectors"
           ],
           "link": "#atlas/connectors/search",
-          "source": "connectors/AddAnApp.tsx"
+          "source": "connectors/ConnectorsBody.tsx"
         },
         {
           "anchor": "add-more",
           "label": "Add an app",
           "path": "Sidebar › Connectors › Add an app",
-          "about": "Apps to connect, under section keys: All, or one kind.",
+          "about": "Apps to connect, side by side by kind; the menu by Find goes to one kind.",
           "controls": [
-            "Sections"
+            "Go to"
           ],
           "link": "#atlas/connectors/add-more",
-          "source": "connectors/AddAnApp.tsx"
+          "anchor_source": "connectors/AddAnApp.tsx",
+          "source": [
+            "connectors/AddAnApp.tsx",
+            "connectors/ConnectorsBody.tsx"
+          ]
         },
         {
           "anchor": "actions",
@@ -513,8 +517,8 @@
         },
         {
           "anchor": "custom",
-          "label": "Add a custom connector",
-          "path": "Sidebar › Connectors › Add a custom connector",
+          "label": "Add a connector",
+          "path": "Sidebar › Connectors › Add a connector",
           "about": "Adds an MCP server by its address.",
           "link": "#atlas/connectors/custom",
           "source": "connectors/CustomMcp.tsx"
@@ -544,15 +548,15 @@
     },
     {
       "id": "settings/account",
-      "title": "Settings › Account",
-      "about": "The first section: who is signed in (the user's name, edited in place, and email), on the website the browser's notifications, signed-in devices, signing out and deleting the account. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
-      "self_hosted_about": "The first section: the user's name, edited in place, and email, and the devices Atlas runs on. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
+      "title": "Settings › You",
+      "about": "The You section, first: who is signed in (the user's name, edited in place, and email), on the website the browser's notifications, signed-in devices, signing out and deleting the account. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
+      "self_hosted_about": "The You section, first: the user's name, edited in place, and email, and the devices Atlas runs on. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
       "link": "#atlas/settings/account",
       "rows": [
         {
           "anchor": "name",
           "label": "Name",
-          "path": "Settings › Account › Name",
+          "path": "Settings › You › Name",
           "about": "The name is plain text beside its label; click it to edit, Enter saves.",
           "controls": [
             "Name"
@@ -563,20 +567,25 @@
         {
           "anchor": "appearance",
           "label": "Appearance",
-          "path": "Settings › Account › Appearance",
-          "about": "Choose System, Light, or Dark theme for Atlas on this computer.",
+          "path": "Settings › You › Appearance",
+          "about": "Choose the System, Light, Dark or Obsidian theme by its picture, for Atlas on this computer. The key at the top right of Home goes between light and dark.",
           "controls": [
             "System",
             "Light",
-            "Dark"
+            "Dark",
+            "Obsidian"
           ],
           "link": "#atlas/settings/account/appearance",
-          "source": "settings/AccountTab.tsx"
+          "source": [
+            "settings/AccountTab.tsx",
+            "settings/ThemePicker.tsx"
+          ],
+          "anchor_source": "settings/ThemePicker.tsx"
         },
         {
           "anchor": "notifications",
           "label": "Notifications",
-          "path": "Settings › Account › Notifications",
+          "path": "Settings › You › Notifications",
           "about": "On the website only: Allow notifications lets this browser show one while Atlas's tab is open and Atlas needs the user.",
           "controls": [
             "Allow notifications"
@@ -587,7 +596,7 @@
         {
           "anchor": "signed-in-on",
           "label": "Devices",
-          "path": "Settings › Account › Devices",
+          "path": "Settings › You › Devices",
           "about": "Where the user is signed in to Atlas: this device marked, each other one with its own Sign out, which asks first.",
           "link": "#atlas/settings/account/signed-in-on",
           "source": "settings/AccountTab.tsx",
@@ -599,7 +608,7 @@
           "hosted_only": true,
           "anchor": "sign-out",
           "label": "Sign out of Atlas",
-          "path": "Settings › Account › Sign out of Atlas",
+          "path": "Settings › You › Sign out of Atlas",
           "about": "Signs out of Atlas on this computer.",
           "controls": [
             "Sign out of Atlas",
@@ -607,13 +616,13 @@
           ],
           "confirm": "Sign out of Atlas?",
           "link": "#atlas/settings/account/sign-out",
-          "source": "settings/AccountTab.tsx"
+          "source": "settings/SignOut.tsx"
         },
         {
           "hosted_only": true,
           "anchor": "delete-account",
           "label": "Delete my account",
-          "path": "Settings › Account › Delete my account",
+          "path": "Settings › You › Delete my account",
           "about": "Opens the plan's page, where deleting the account is confirmed by typing the email.",
           "controls": [
             "Delete my account"
@@ -624,15 +633,188 @@
       ]
     },
     {
+      "id": "settings/billing",
+      "title": "Settings › You › Billing",
+      "about": "The plan, the card it's charged to, invoices and cancelling.",
+      "hosted_only": true,
+      "link": "#atlas/settings/billing",
+      "rows": [
+        {
+          "anchor": "your-plan",
+          "label": "Your plan",
+          "path": "Settings › You › Billing › Your plan",
+          "about": "The plan the user is on.",
+          "link": "#atlas/settings/billing/your-plan",
+          "source": "settings/PlanSection.tsx"
+        },
+        {
+          "anchor": "payment-method",
+          "label": "Payment method",
+          "path": "Settings › You › Billing › Payment method",
+          "about": "The card the plan is charged to.",
+          "controls": [
+            "Update card"
+          ],
+          "link": "#atlas/settings/billing/payment-method",
+          "source": "settings/BillingTab.tsx"
+        },
+        {
+          "anchor": "invoices",
+          "label": "Invoices",
+          "path": "Settings › You › Billing › Invoices",
+          "about": "Past invoices with their receipts.",
+          "link": "#atlas/settings/billing/invoices",
+          "source": "settings/BillingTab.tsx"
+        },
+        {
+          "anchor": "cancel-plan",
+          "label": "Cancel plan",
+          "path": "Settings › You › Billing › Cancel › Cancel plan",
+          "about": "Cancels the plan; Atlas stays on until the paid time ends.",
+          "controls": [
+            "Cancel plan",
+            "Keep my plan"
+          ],
+          "confirm": "Cancel your plan?",
+          "link": "#atlas/settings/billing/cancel-plan",
+          "source": "settings/BillingTab.tsx"
+        }
+      ]
+    },
+    {
+      "id": "settings/invite",
+      "title": "Settings › You › Invite",
+      "about": "The user's own invite link, to pass Atlas on: a QR code to scan in person, the link to copy, how many of its ten places are left, the invite put on the user's phone, and who has joined through it. Each guest gets Atlas free for a week, from when they first open it. With every place taken it says so in place of the code.",
+      "hosted_only": true,
+      "link": "#atlas/settings/invite",
+      "rows": [
+        {
+          "anchor": "invite-link",
+          "label": "Your invite link",
+          "path": "Settings › You › Invite › Your invite link",
+          "about": "The invite link as a QR code to scan with a phone and as a link, with Copy link and the places left.",
+          "controls": [
+            "Copy link"
+          ],
+          "link": "#atlas/settings/invite/invite-link",
+          "source": "settings/InviteTab.tsx"
+        },
+        {
+          "anchor": "on-your-phone",
+          "label": "On your phone",
+          "path": "Settings › You › Invite › On your phone",
+          "about": "Puts the invite on the user's own phone to show away from the computer: Put it on my phone shows a code that opens the invite's phone page (its QR filling the screen, no sign-in, saved with Add to Home Screen); Email it to me emails that page instead, arriving within a minute. Not for guests: they scan the code the phone shows.",
+          "controls": [
+            "Put it on my phone",
+            "Email it to me"
+          ],
+          "link": "#atlas/settings/invite/on-your-phone",
+          "source": "settings/InviteTab.tsx"
+        },
+        {
+          "anchor": "who-joined",
+          "label": "Who joined",
+          "path": "Settings › You › Invite › Who joined",
+          "about": "Each person who joined through the link, when they joined, and whether their free week has started.",
+          "link": "#atlas/settings/invite/who-joined",
+          "source": "settings/InviteTab.tsx"
+        }
+      ]
+    },
+    {
+      "id": "settings/stop",
+      "title": "Settings › Rules › Stop everything",
+      "about": "The emergency stop: halts every chat, tool and routine until the user resumes, even across restarts.",
+      "link": "#atlas/settings/stop",
+      "rows": [
+        {
+          "anchor": "safety-controls",
+          "label": "Stop everything",
+          "path": "Settings › Rules › Stop everything",
+          "about": "Halts every chat, tool and routine until the user resumes, across restarts; a reason can be kept with it.",
+          "controls": [
+            "Stop everything",
+            "Add a reason",
+            "Resume Atlas"
+          ],
+          "link": "#atlas/settings/stop",
+          "source": "settings/StopTab.tsx",
+          "is_the_page": true
+        }
+      ]
+    },
+    {
+      "id": "settings/bringing",
+      "title": "Settings › Rules › What Atlas brings",
+      "about": "The user's one place for what Atlas brings unasked: one bar to pull from less to more (Quiet, Balanced, Eager), and behind Details quiet hours and the daily cap, dollar estimates and problem alerts, standing checks to watch for, what Atlas learned, and the event filter.",
+      "link": "#atlas/settings/bringing",
+      "rows": [
+        {
+          "anchor": "bringing-level",
+          "label": "How much Atlas brings",
+          "path": "Settings › Rules › What Atlas brings",
+          "about": "A bar to pull from less to more, Quiet, Balanced or Eager: how much Atlas brings the user from work it started itself, said in words over it. Balanced is the default; the level also sets the number a day unless the user set their own.",
+          "controls": [
+            "Quiet",
+            "Balanced",
+            "Eager"
+          ],
+          "link": "#atlas/settings/bringing/bringing-level",
+          "source": "settings/BringingDial.tsx"
+        },
+        {
+          "anchor": "bringing-writing-first",
+          "label": "Hours",
+          "path": "Settings › Rules › What Atlas brings › Details › Hours",
+          "about": "The hours Atlas may notify the user first, or Any hour, and the most notifications a day from its own work.",
+          "controls": [
+            "Hours",
+            "Notifications a day",
+            "Any hour",
+            "Default",
+            "Save"
+          ],
+          "link": "#atlas/settings/bringing/bringing-writing-first",
+          "source": "settings/BringingTab.tsx"
+        },
+        {
+          "anchor": "bringing-checks",
+          "label": "Watching",
+          "path": "Settings › Rules › What Atlas brings › Details › Watching",
+          "about": "The user's standing checks, each looked for every hour, with Remove, and an inline bar to add one.",
+          "controls": [
+            "Add",
+            "Remove"
+          ],
+          "link": "#atlas/settings/bringing/bringing-checks",
+          "source": "settings/BringingTab.tsx"
+        },
+        {
+          "anchor": "bringing-lessons",
+          "label": "Learned",
+          "path": "Settings › Rules › What Atlas brings › Details › Learned",
+          "about": "What Atlas noticed from the user's cards plus Preferences (link to Open Memory), each line with Edit and Remove, plus Undo for recent changes.",
+          "controls": [
+            "Open Memory",
+            "Edit",
+            "Remove",
+            "Undo"
+          ],
+          "link": "#atlas/settings/bringing/bringing-lessons",
+          "source": "settings/BringingTab.tsx"
+        }
+      ]
+    },
+    {
       "id": "settings/reach",
-      "title": "Settings › Auto-review",
+      "title": "Settings › Rules › Auto-review",
       "about": "What Atlas can do without asking the user. Auto Review is always on, with no switch: before Atlas does something that changes things, a check lets it go or brings a card. Here are the user's rules, what always asks whatever a rule says, texts and the apps on their Mac.",
       "link": "#atlas/settings/reach",
       "rows": [
         {
           "anchor": "rules",
           "label": "Rules",
-          "path": "Settings › Auto-review › Rules",
+          "path": "Settings › Rules › Auto-review › Rules",
           "about": "The user's own rules, each tagged Allow or Ask first, with Edit and Remove. A new rule is typed in the inline bar above them, Allow or Ask first chosen, then Add. When an Allow and an Ask first rule both match, Atlas asks.",
           "controls": [
             "New rule",
@@ -648,7 +830,7 @@
         {
           "anchor": "always-asks",
           "label": "Always asks you",
-          "path": "Settings › Auto-review › Always asks before",
+          "path": "Settings › Rules › Auto-review › Always asks before",
           "about": "What keeps its card whatever a rule says: payments and purchases, deleting for good, access changes, campaigns, sends to more than 10 people, and attachments and private links. Nothing to set.",
           "link": "#atlas/settings/reach/always-asks",
           "source": "settings/ReachTab.tsx"
@@ -656,7 +838,7 @@
         {
           "anchor": "texts",
           "label": "Texts",
-          "path": "Settings › Auto-review › Texts",
+          "path": "Settings › Rules › Auto-review › Texts",
           "about": "How texts from the user's Mac go: every text asks first unless one of the two rows below lets it go.",
           "link": "#atlas/settings/reach/texts",
           "source": "settings/TextSends.tsx"
@@ -664,7 +846,7 @@
         {
           "anchor": "text-anyone",
           "label": "Text anyone without asking",
-          "path": "Settings › Auto-review › Texts › Text anyone without asking",
+          "path": "Settings › Rules › Auto-review › Texts › Text anyone without asking",
           "about": "A switch, off by default: on, every text goes without a card.",
           "controls": [
             "Text anyone without asking"
@@ -675,7 +857,7 @@
         {
           "anchor": "text-people",
           "label": "People Atlas can text without asking",
-          "path": "Settings › Auto-review › Texts › People Atlas can text without asking",
+          "path": "Settings › Rules › Auto-review › Texts › People Atlas can text without asking",
           "about": "The people added when the user pressed Always allow on a text, each with Remove.",
           "controls": [
             "Remove"
@@ -686,7 +868,7 @@
         {
           "anchor": "mac-apps",
           "label": "Always allowed",
-          "path": "Settings › Auto-review › Apps on your Mac",
+          "path": "Settings › Rules › Auto-review › Apps on your Mac",
           "about": "The apps on the user's Mac they always allow Atlas to use, each with Remove.",
           "controls": [
             "Remove"
@@ -697,77 +879,15 @@
       ]
     },
     {
-      "id": "settings/bringing",
-      "title": "Settings › What Atlas brings",
-      "about": "The user's one place for what Atlas brings unasked: cadence (Quiet, Balanced, Eager), quiet hours and daily cap, dollar estimates and problem alerts, standing checks to watch for, what Atlas learned, and advanced event filter and webhooks.",
-      "link": "#atlas/settings/bringing",
-      "rows": [
-        {
-          "anchor": "bringing-level",
-          "label": "Cadence",
-          "path": "Settings › What Atlas brings › Cadence",
-          "about": "Quiet, Balanced or Eager: how much Atlas brings the user from work it started itself. Balanced is the default; the level also sets the number of notifications a day when the user gave none.",
-          "controls": [
-            "Quiet",
-            "Balanced",
-            "Eager"
-          ],
-          "link": "#atlas/settings/bringing/bringing-level",
-          "source": "settings/BringingTab.tsx"
-        },
-        {
-          "anchor": "bringing-writing-first",
-          "label": "Hours",
-          "path": "Settings › What Atlas brings › Hours",
-          "about": "The hours Atlas may notify the user first, or Any hour, and the most notifications a day from its own work.",
-          "controls": [
-            "Hours",
-            "Notifications a day",
-            "Any hour",
-            "Default",
-            "Save"
-          ],
-          "link": "#atlas/settings/bringing/bringing-writing-first",
-          "source": "settings/BringingTab.tsx"
-        },
-        {
-          "anchor": "bringing-checks",
-          "label": "Watching",
-          "path": "Settings › What Atlas brings › Watching",
-          "about": "The user's standing checks, each looked for every hour, with Remove, and an inline bar to add one.",
-          "controls": [
-            "Add",
-            "Remove"
-          ],
-          "link": "#atlas/settings/bringing/bringing-checks",
-          "source": "settings/BringingTab.tsx"
-        },
-        {
-          "anchor": "bringing-lessons",
-          "label": "Learned",
-          "path": "Settings › What Atlas brings › Learned",
-          "about": "What Atlas noticed from the user's cards plus Preferences (link to Open Memory), each line with Edit and Remove, plus Undo for recent changes.",
-          "controls": [
-            "Open Memory",
-            "Edit",
-            "Remove",
-            "Undo"
-          ],
-          "link": "#atlas/settings/bringing/bringing-lessons",
-          "source": "settings/BringingTab.tsx"
-        }
-      ]
-    },
-    {
       "id": "settings/keys",
-      "title": "Settings › Voice & keys",
+      "title": "Settings › Voice",
       "about": "Shortcuts (click a keycap to record Talk to Atlas or Dictate, with Hold or Tap toggle), Audio (inline microphone selector, Sounds, and Advanced audio), and App behavior (Show capsule in recordings, Open Atlas at login). Not on the website.",
       "link": "#atlas/settings/keys",
       "rows": [
         {
           "anchor": "compose-key",
           "label": "Talk to Atlas",
-          "path": "Settings › Voice & keys › Shortcuts › Talk to Atlas",
+          "path": "Settings › Voice › Shortcuts › Talk to Atlas",
           "about": "The Compose key: ask or tell Atlas anything. Click the keycap to record another shortcut; Hold or Tap sets how it works.",
           "controls": [
             "Hold",
@@ -779,7 +899,7 @@
         {
           "anchor": "dictate-key",
           "label": "Dictate",
-          "path": "Settings › Voice & keys › Shortcuts › Dictate",
+          "path": "Settings › Voice › Shortcuts › Dictate",
           "about": "The Dictate key: types what the user says into any app. Click the keycap to record another shortcut.",
           "link": "#atlas/settings/keys/dictate-key",
           "source": "settings/KeyPicker.tsx"
@@ -787,7 +907,7 @@
         {
           "anchor": "microphone",
           "label": "Microphone",
-          "path": "Settings › Voice & keys › Audio › Microphone",
+          "path": "Settings › Voice › Audio › Microphone",
           "about": "The microphone for dictation and meetings; Advanced audio under it holds a meeting microphone and backup order.",
           "controls": [
             "Advanced audio"
@@ -798,7 +918,7 @@
         {
           "anchor": "microphone-choice",
           "label": "Microphone",
-          "path": "Settings › Voice & keys › Audio › Microphone",
+          "path": "Settings › Voice › Audio › Microphone",
           "about": "Picks the microphone directly from the dropdown; changes apply to the next recording.",
           "controls": [
             "Microphone"
@@ -809,7 +929,7 @@
         {
           "anchor": "sounds",
           "label": "Sounds",
-          "path": "Settings › Voice & keys › Audio › Sounds",
+          "path": "Settings › Voice › Audio › Sounds",
           "about": "A switch: a short tone when Atlas starts and stops listening.",
           "controls": [
             "Sounds"
@@ -820,7 +940,7 @@
         {
           "anchor": "capsule-in-recordings",
           "label": "Show the capsule in recordings",
-          "path": "Settings › Voice & keys › App behavior › Show the capsule in recordings",
+          "path": "Settings › Voice › App behavior › Show the capsule in recordings",
           "about": "A switch, off by default: on, screen recordings, screenshots and screen shares show the capsule and the words it heard.",
           "controls": [
             "Show the capsule in recordings"
@@ -831,102 +951,13 @@
         {
           "anchor": "open-at-login",
           "label": "Open Atlas at login",
-          "path": "Settings › Voice & keys › App behavior › Open Atlas at login",
+          "path": "Settings › Voice › App behavior › Open Atlas at login",
           "about": "A switch: Atlas starts quietly when the user signs in to this computer. Its one place in Settings.",
           "controls": [
             "Open Atlas at login"
           ],
           "link": "#atlas/settings/keys/open-at-login",
           "source": "settings/KeysTab.tsx"
-        }
-      ]
-    },
-    {
-      "id": "settings/billing",
-      "title": "Settings › Billing",
-      "about": "The plan, the card it's charged to, invoices and cancelling.",
-      "hosted_only": true,
-      "link": "#atlas/settings/billing",
-      "rows": [
-        {
-          "anchor": "your-plan",
-          "label": "Your plan",
-          "path": "Settings › Billing › Your plan",
-          "about": "The plan the user is on.",
-          "link": "#atlas/settings/billing/your-plan",
-          "source": "settings/PlanSection.tsx"
-        },
-        {
-          "anchor": "payment-method",
-          "label": "Payment method",
-          "path": "Settings › Billing › Payment method",
-          "about": "The card the plan is charged to.",
-          "controls": [
-            "Update card"
-          ],
-          "link": "#atlas/settings/billing/payment-method",
-          "source": "settings/BillingTab.tsx"
-        },
-        {
-          "anchor": "invoices",
-          "label": "Invoices",
-          "path": "Settings › Billing › Invoices",
-          "about": "Past invoices with their receipts.",
-          "link": "#atlas/settings/billing/invoices",
-          "source": "settings/BillingTab.tsx"
-        },
-        {
-          "anchor": "cancel-plan",
-          "label": "Cancel plan",
-          "path": "Settings › Billing › Cancel › Cancel plan",
-          "about": "Cancels the plan; Atlas stays on until the paid time ends.",
-          "controls": [
-            "Cancel plan",
-            "Keep my plan"
-          ],
-          "confirm": "Cancel your plan?",
-          "link": "#atlas/settings/billing/cancel-plan",
-          "source": "settings/BillingTab.tsx"
-        }
-      ]
-    },
-    {
-      "id": "settings/invite",
-      "title": "Settings › Invite",
-      "about": "The user's own invite link, to pass Atlas on: a QR code to scan in person, the link to copy, how many of its ten places are left, the invite put on the user's phone, and who has joined through it. Each guest gets Atlas free for a week, from when they first open it. With every place taken it says so in place of the code.",
-      "hosted_only": true,
-      "link": "#atlas/settings/invite",
-      "rows": [
-        {
-          "anchor": "invite-link",
-          "label": "Your invite link",
-          "path": "Settings › Invite › Your invite link",
-          "about": "The invite link as a QR code to scan with a phone and as a link, with Copy link and the places left.",
-          "controls": [
-            "Copy link"
-          ],
-          "link": "#atlas/settings/invite/invite-link",
-          "source": "settings/InviteTab.tsx"
-        },
-        {
-          "anchor": "on-your-phone",
-          "label": "On your phone",
-          "path": "Settings › Invite › On your phone",
-          "about": "Puts the invite on the user's own phone to show away from the computer: Put it on my phone shows a code that opens the invite's phone page (its QR filling the screen, no sign-in, saved with Add to Home Screen); Email it to me emails that page instead, arriving within a minute. Not for guests: they scan the code the phone shows.",
-          "controls": [
-            "Put it on my phone",
-            "Email it to me"
-          ],
-          "link": "#atlas/settings/invite/on-your-phone",
-          "source": "settings/InviteTab.tsx"
-        },
-        {
-          "anchor": "who-joined",
-          "label": "Who joined",
-          "path": "Settings › Invite › Who joined",
-          "about": "Each person who joined through the link, when they joined, and whether their free week has started.",
-          "link": "#atlas/settings/invite/who-joined",
-          "source": "settings/InviteTab.tsx"
         }
       ]
     },
@@ -1009,7 +1040,7 @@
     },
     {
       "id": "settings/search",
-      "title": "Settings › Search",
+      "title": "Settings › Models › Search",
       "about": "Where a self-hosted Atlas searches the web and reads pages: DuckDuckGo in Atlas's own browser for free (with plain page requests first), or the user's own key for Tavily, Perplexity, Exa, Brave Search or Firecrawl. Each key is tested with the provider before it is saved in the profile's key file.",
       "self_hosted_only": true,
       "link": "#atlas/settings/search",
@@ -1017,7 +1048,7 @@
         {
           "anchor": "web-search",
           "label": "Web search",
-          "path": "Settings › Search › Web search",
+          "path": "Settings › Models › Search › Web search",
           "about": "Lists the free DuckDuckGo search and the five keyed cloud providers: Set up opens the provider's key sheet to save and test a key, Use switches to it, Test checks the saved key again, and Remove key forgets it.",
           "controls": [
             "Set up",
@@ -1037,39 +1068,19 @@
       ]
     },
     {
-      "id": "settings/coding",
-      "title": "Settings › Coding",
-      "about": "Which coding harness Atlas uses by default (Atlas's built-in OpenCode, open-source Pi, or a custom open-source ACP harness), run location (Local or Cloud), and custom ACP harness setup.",
-      "link": "#atlas/settings/coding",
-      "rows": [
-        {
-          "anchor": "coding-harnesses",
-          "label": "Default harness",
-          "path": "Settings › Coding",
-          "about": "Chooses the default coding harness and manages custom open-source ACP harnesses and presets.",
-          "controls": [
-            "Add harness"
-          ],
-          "link": "#atlas/settings/coding",
-          "source": "settings/CodingTab.tsx",
-          "is_the_page": true
-        }
-      ]
-    },
-    {
       "id": "settings/safety",
-      "title": "Settings › Safety & spend",
-      "about": "Global emergency stop to halt model calls, tool calls, and routines across restarts, plus optional rolling hourly and daily USD spend caps.",
+      "title": "Settings › Spending",
+      "about": "How much Atlas may spend on models in an hour and in a day, each a bar to pull or an amount to type; new model calls pause when spending reaches either one.",
       "link": "#atlas/settings/safety",
       "rows": [
         {
-          "anchor": "safety-controls",
-          "label": "Global kill switch",
-          "path": "Settings › Safety & spend",
-          "about": "Engages or resumes the persistent emergency stop and configures rolling hourly and daily USD spend caps.",
+          "anchor": "spending-limit",
+          "label": "Hourly limit",
+          "path": "Settings › Spending › Hourly limit and Daily limit",
+          "about": "The most Atlas may spend on models in any hour and in any 24 hours, in dollars, or no limit; kept as it is set.",
           "controls": [
-            "Emergency stop",
-            "Save caps"
+            "Hourly limit",
+            "Daily limit"
           ],
           "link": "#atlas/settings/safety",
           "source": "settings/SafetyTab.tsx",
@@ -1079,14 +1090,14 @@
     },
     {
       "id": "settings/vault",
-      "title": "Settings › Vault",
+      "title": "Settings › Privacy and vault › Vault",
       "about": "The user's website logins, addresses, phones and people, and the secrets their cloud computer's scripts use. Atlas looks here before asking and signs in without seeing a password.",
       "link": "#atlas/settings/vault",
       "rows": [
         {
           "anchor": "add-login",
           "label": "Add a login",
-          "path": "Settings › Vault › Logins › Add a login",
+          "path": "Settings › Privacy and vault › Vault › Logins › Add a login",
           "about": "Saves a website login: its sites, username, password, nickname and when to use it.",
           "controls": [
             "Add a login"
@@ -1097,7 +1108,7 @@
         {
           "anchor": "add-entry",
           "label": "Add an entry",
-          "path": "Settings › Vault › Addresses, phones and people › Add",
+          "path": "Settings › Privacy and vault › Vault › Addresses, phones and people › Add",
           "about": "Saves a person or place: label, name, addresses, phones, emails and when to use it.",
           "controls": [
             "Add an entry"
@@ -1108,7 +1119,7 @@
         {
           "anchor": "remove",
           "label": "Remove",
-          "path": "Settings › Vault › a login or entry › Remove",
+          "path": "Settings › Privacy and vault › Vault › a login or entry › Remove",
           "about": "Forgets a login or entry; each is listed under its kind with its own Remove.",
           "controls": [
             "Remove",
@@ -1122,14 +1133,14 @@
     },
     {
       "id": "settings/privacy",
-      "title": "Settings › Privacy",
+      "title": "Settings › Privacy and vault › Privacy",
       "about": "Your data (what Atlas knows and did, export and forget everything), and Glances on a Mac.",
       "link": "#atlas/settings/privacy",
       "rows": [
         {
           "anchor": "what-atlas-knows",
           "label": "What Atlas knows",
-          "path": "Settings › Privacy › Your data › What Atlas knows",
+          "path": "Settings › Privacy and vault › Privacy › Your data › What Atlas knows",
           "about": "Opens what Atlas remembers about the user and where each line came from.",
           "link": "#atlas/memory",
           "source": "settings/PrivacyTab.tsx"
@@ -1137,7 +1148,7 @@
         {
           "anchor": "what-atlas-did",
           "label": "Activity",
-          "path": "Settings › Privacy › Your data › Activity",
+          "path": "Settings › Privacy and vault › Privacy › Your data › Activity",
           "about": "Opens everything Atlas read, wrote and did, newest first.",
           "link": "#atlas/trail",
           "source": "settings/PrivacyTab.tsx"
@@ -1145,7 +1156,7 @@
         {
           "anchor": "glances",
           "label": "Glances",
-          "path": "Settings › Privacy › Glances",
+          "path": "Settings › Privacy and vault › Privacy › Glances",
           "about": "On a Mac or PC: toggle Glances, pause for 1 hour, clear Glances history, and manage blocked apps or domains.",
           "controls": [
             "Glances",
@@ -1158,7 +1169,7 @@
         {
           "anchor": "export",
           "label": "Export everything",
-          "path": "Settings › Privacy › Your data › Export everything",
+          "path": "Settings › Privacy and vault › Privacy › Your data › Export everything",
           "about": "Downloads the user's chats and memory.",
           "controls": [
             "Export everything"
@@ -1169,7 +1180,7 @@
         {
           "anchor": "forget",
           "label": "Forget everything",
-          "path": "Settings › Privacy › Your data › Forget everything",
+          "path": "Settings › Privacy and vault › Privacy › Your data › Forget everything",
           "about": "Deletes what Atlas knows about the user.",
           "controls": [
             "Forget everything",
@@ -1182,127 +1193,15 @@
       ]
     },
     {
-      "id": "settings/permissions",
-      "title": "Settings › This Mac",
-      "about": "On a Mac: everything macOS lets Atlas do there, in Permissions and Apps, each with its ask or Allowed and Change. Opening it asks macOS nothing.",
-      "link": "#atlas/settings/permissions",
-      "rows": [
-        {
-          "anchor": "permission-mic",
-          "label": "Microphone",
-          "path": "Settings › This Mac › Permissions › Microphone",
-          "about": "On a Mac: Hears the user when they dictate, talk to Atlas or record a meeting. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-mic",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-accessibility",
-          "label": "Accessibility",
-          "path": "Settings › This Mac › Permissions › Accessibility",
-          "about": "On a Mac: Lets Atlas write drafts where the cursor is and read the words in the window the user is using (Glances). Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-accessibility",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-input-monitoring",
-          "label": "Input Monitoring",
-          "path": "Settings › This Mac › Permissions › Input Monitoring",
-          "about": "On a Mac: Lets Atlas notice the Dictate key in any app. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-input-monitoring",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-screen-recording",
-          "label": "Screen Recording",
-          "path": "Settings › This Mac › Permissions › Screen Recording",
-          "about": "On a Mac: Lets Atlas see the window the user is in when they talk to it. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-screen-recording",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-meeting-audio",
-          "label": "Meeting audio",
-          "path": "Settings › This Mac › Permissions › Meeting audio",
-          "about": "On a Mac: Lets Atlas record the other people on a call the user records; shown on macOS 14.2 or newer. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-meeting-audio",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-browser-calls",
-          "label": "Calls in your browser",
-          "path": "Settings › This Mac › Permissions › Calls in your browser",
-          "about": "On a Mac: Automation of System Events and each browser, so Atlas notices a Meet, Zoom or Teams call in the browser and offers to record it. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-browser-calls",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-folders",
-          "label": "Files and folders",
-          "path": "Settings › This Mac › Permissions › Files and folders",
-          "about": "On a Mac: Lets Atlas into the folders Files reads (Desktop, Documents and Downloads unless the user changed them); Allow brings up macOS's own prompt for each folder. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-folders",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-full-disk-access",
-          "label": "Full Disk Access",
-          "path": "Settings › This Mac › Permissions › Full Disk Access",
-          "about": "On a Mac: Lets Atlas read texts for iMessage and other apps' data for Commands (it opens Files' folders too). No prompt: switched on in System Settings, then Atlas reopens. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
-          "link": "#atlas/settings/permissions/permission-full-disk-access",
-          "source": "onboarding/grant-rows.ts",
-          "anchor_source": "onboarding/grant-rows.ts"
-        },
-        {
-          "anchor": "permission-contacts",
-          "label": "Contacts",
-          "path": "Settings › This Mac › Apps › Contacts",
-          "about": "On a Mac: The Mac's Contacts; Allow switches Contacts on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.",
-          "link": "#atlas/settings/permissions/permission-contacts",
-          "source": "settings/PermissionsTab.tsx"
-        },
-        {
-          "anchor": "permission-notes",
-          "label": "Notes",
-          "path": "Settings › This Mac › Apps › Notes",
-          "about": "On a Mac: Automation of Notes; Allow switches Notes on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.",
-          "link": "#atlas/settings/permissions/permission-notes",
-          "source": "settings/PermissionsTab.tsx"
-        },
-        {
-          "anchor": "permission-mail",
-          "label": "Mail",
-          "path": "Settings › This Mac › Apps › Mail",
-          "about": "On a Mac: Automation of Mail; Allow switches Mail on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.",
-          "link": "#atlas/settings/permissions/permission-mail",
-          "source": "settings/PermissionsTab.tsx"
-        },
-        {
-          "anchor": "permission-messages",
-          "label": "Messages",
-          "path": "Settings › This Mac › Apps › Messages",
-          "about": "On a Mac: iMessage: Full Disk Access and Automation of Messages; Allow switches iMessage on in Connectors. Allowed with Change once macOS lets Atlas in.",
-          "link": "#atlas/settings/permissions/permission-messages",
-          "source": "settings/PermissionsTab.tsx"
-        }
-      ]
-    },
-    {
       "id": "settings/where",
-      "title": "Settings › Where Atlas runs",
+      "title": "Settings › Computer › Where Atlas runs",
       "about": "In the desktop app: the computer Atlas runs on, this one (This Mac, This PC, This computer) or another the user owns, by its name and address; where the user's chats, what Atlas knows and connections live. Connect to another computer takes a connect code that `atlas connect` prints on that computer, checks it reaches a working Atlas, then opens Atlas again on it. While connected elsewhere, Use this Mac switches back to the Atlas set up here, or sets one up. Switching moves and deletes nothing on either computer.",
       "link": "#atlas/settings/where",
       "rows": [
         {
           "anchor": "runs-on",
           "label": "Atlas runs on",
-          "path": "Settings › Where Atlas runs › Atlas runs on",
+          "path": "Settings › Computer › Where Atlas runs › Atlas runs on",
           "about": "The computer Atlas runs on and its address; another computer is named as its Atlas says, or Another computer while it doesn't answer.",
           "link": "#atlas/settings/where/runs-on",
           "source": "settings/WhereAtlasRunsTab.tsx"
@@ -1310,7 +1209,7 @@
         {
           "anchor": "connect",
           "label": "Connect to another computer",
-          "path": "Settings › Where Atlas runs › Connect to another computer",
+          "path": "Settings › Computer › Where Atlas runs › Connect to another computer",
           "about": "Paste the code `atlas connect` prints on the computer Atlas runs on (a Mac mini, Linux box or server on the user's network or Tailscale) and Connect. A code that is wrong or out of reach says why and changes nothing.",
           "controls": [
             "Paste the connect code",
@@ -1323,15 +1222,147 @@
       ]
     },
     {
+      "id": "settings/permissions",
+      "title": "Settings › Computer › This Mac",
+      "about": "On a Mac: everything macOS lets Atlas do there, in Permissions and Apps, each with its ask or Allowed and Change. Opening it asks macOS nothing.",
+      "link": "#atlas/settings/permissions",
+      "rows": [
+        {
+          "anchor": "permission-mic",
+          "label": "Microphone",
+          "path": "Settings › Computer › This Mac › Permissions › Microphone",
+          "about": "On a Mac: Hears the user when they dictate, talk to Atlas or record a meeting. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-mic",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-accessibility",
+          "label": "Accessibility",
+          "path": "Settings › Computer › This Mac › Permissions › Accessibility",
+          "about": "On a Mac: Lets Atlas write drafts where the cursor is and read the words in the window the user is using (Glances). Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-accessibility",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-input-monitoring",
+          "label": "Input Monitoring",
+          "path": "Settings › Computer › This Mac › Permissions › Input Monitoring",
+          "about": "On a Mac: Lets Atlas notice the Dictate key in any app. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-input-monitoring",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-screen-recording",
+          "label": "Screen Recording",
+          "path": "Settings › Computer › This Mac › Permissions › Screen Recording",
+          "about": "On a Mac: Lets Atlas see the window the user is in when they talk to it. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-screen-recording",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-meeting-audio",
+          "label": "Meeting audio",
+          "path": "Settings › Computer › This Mac › Permissions › Meeting audio",
+          "about": "On a Mac: Lets Atlas record the other people on a call the user records; shown on macOS 14.2 or newer. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-meeting-audio",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-browser-calls",
+          "label": "Calls in your browser",
+          "path": "Settings › Computer › This Mac › Permissions › Calls in your browser",
+          "about": "On a Mac: Automation of System Events and each browser, so Atlas notices a Meet, Zoom or Teams call in the browser and offers to record it. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-browser-calls",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-folders",
+          "label": "Files and folders",
+          "path": "Settings › Computer › This Mac › Permissions › Files and folders",
+          "about": "On a Mac: Lets Atlas into the folders Files reads (Desktop, Documents and Downloads unless the user changed them); Allow brings up macOS's own prompt for each folder. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-folders",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-full-disk-access",
+          "label": "Full Disk Access",
+          "path": "Settings › Computer › This Mac › Permissions › Full Disk Access",
+          "about": "On a Mac: Lets Atlas read texts for iMessage and other apps' data for Commands (it opens Files' folders too). No prompt: switched on in System Settings, then Atlas reopens. Either its ask (Allow, Turn on) or Allowed with Change, which opens System Settings, the only place it turns off.",
+          "link": "#atlas/settings/permissions/permission-full-disk-access",
+          "source": "onboarding/grant-rows.ts",
+          "anchor_source": "onboarding/grant-rows.ts"
+        },
+        {
+          "anchor": "permission-contacts",
+          "label": "Contacts",
+          "path": "Settings › Computer › This Mac › Apps › Contacts",
+          "about": "On a Mac: The Mac's Contacts; Allow switches Contacts on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.",
+          "link": "#atlas/settings/permissions/permission-contacts",
+          "source": "settings/PermissionsTab.tsx"
+        },
+        {
+          "anchor": "permission-notes",
+          "label": "Notes",
+          "path": "Settings › Computer › This Mac › Apps › Notes",
+          "about": "On a Mac: Automation of Notes; Allow switches Notes on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.",
+          "link": "#atlas/settings/permissions/permission-notes",
+          "source": "settings/PermissionsTab.tsx"
+        },
+        {
+          "anchor": "permission-mail",
+          "label": "Mail",
+          "path": "Settings › Computer › This Mac › Apps › Mail",
+          "about": "On a Mac: Automation of Mail; Allow switches Mail on in Connectors, which asks macOS. Allowed with Change once macOS lets Atlas in.",
+          "link": "#atlas/settings/permissions/permission-mail",
+          "source": "settings/PermissionsTab.tsx"
+        },
+        {
+          "anchor": "permission-messages",
+          "label": "Messages",
+          "path": "Settings › Computer › This Mac › Apps › Messages",
+          "about": "On a Mac: iMessage: Full Disk Access and Automation of Messages; Allow switches iMessage on in Connectors. Allowed with Change once macOS lets Atlas in.",
+          "link": "#atlas/settings/permissions/permission-messages",
+          "source": "settings/PermissionsTab.tsx"
+        }
+      ]
+    },
+    {
+      "id": "settings/coding",
+      "title": "Settings › Computer › Coding",
+      "about": "Which coding agent Atlas uses by default (Atlas's built-in one, Pi, or one the user adds), and whether it runs on this computer or in the cloud.",
+      "link": "#atlas/settings/coding",
+      "rows": [
+        {
+          "anchor": "coding-harnesses",
+          "label": "Writes your code",
+          "path": "Settings › Computer › Coding",
+          "about": "Chooses the coding agent that writes the user's code, and adds or edits others; the open source ones are behind More coding agents.",
+          "controls": [
+            "Add a coding agent"
+          ],
+          "link": "#atlas/settings/coding",
+          "source": "settings/CodingTab.tsx",
+          "is_the_page": true
+        }
+      ]
+    },
+    {
       "id": "settings/updates",
-      "title": "Settings › Updates",
+      "title": "Settings › Computer › Updates",
       "about": "Which version this is and whether a newer one is ready. Not on the website.",
       "link": "#atlas/settings/updates",
       "rows": [
         {
           "anchor": "check",
           "label": "Check now",
-          "path": "Settings › Updates › Check now",
+          "path": "Settings › Computer › Updates › Check now",
           "about": "Looks for a newer Atlas; a downloaded one installs with Restart to update.",
           "controls": [
             "Check now",
@@ -1348,7 +1379,22 @@
       "about": "Send a short note to the Atlas team.",
       "link": "#atlas/settings/tellUs",
       "rows": [
-        {"anchor": "note", "label": "Your note", "path": "Settings › Tell us", "about": "Sends a short note to the Atlas team, with optional desktop and engine logs and device diagnostics on desktop.", "controls": ["Include desktop & engine logs and device diagnostics", "Send"], "link": "#atlas/settings/tellUs", "source": ["settings/TellUsTab.tsx", "settings/SendFeedbackDialog.tsx"], "is_the_page": true}
+        {
+          "anchor": "note",
+          "label": "Your note",
+          "path": "Settings › Tell us",
+          "about": "Sends a short note to the Atlas team, with optional desktop and engine logs and device diagnostics on desktop.",
+          "controls": [
+            "Include desktop & engine logs and device diagnostics",
+            "Send"
+          ],
+          "link": "#atlas/settings/tellUs",
+          "source": [
+            "settings/TellUsTab.tsx",
+            "settings/SendFeedbackDialog.tsx"
+          ],
+          "is_the_page": true
+        }
       ]
     },
     {

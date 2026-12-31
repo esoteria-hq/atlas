@@ -1,7 +1,7 @@
 // The saved-login row in a chat: a fill of a saved login is a row
 // under Atlas's reply with the site, "Saved login · {username}" and a pill (Filling…, Filled,
 // Failed), with no keys. A Vault login on a website it isn't saved for asks first, a small card
-// with the lookalike warning under it and Don't allow · Allow; once answered it shows the fill's
+// with the lookalike warning under it and Deny · Allow; once answered it shows the fill's
 // row, or shrinks to its settled line.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -103,10 +103,7 @@ it("a new website asks first, with the lookalike warning under the card", async 
     }),
   );
   expect(card.getByText("Saved for app.acme-widgets.example, acme-widgets.example")).toBeVisible();
-  expect(card.getAllByRole("button").map((key) => key.textContent)).toEqual([
-    "Don't allow",
-    "Allow",
-  ]);
+  expect(card.getAllByRole("button").map((key) => key.textContent)).toEqual(["Deny", "Allow"]);
   expect(screen.getByText(WARNING)).toBeVisible();
 });
 
@@ -123,7 +120,7 @@ it("a new website's Allow is a click only: no words are offered or taken for it"
     ["Allow", "Allow"],
     ["allow it", "Allow"],
     ["yes", "Allow"],
-    ["Don't allow", "Don't allow"],
+    ["Deny", "Deny"],
   ] as const) {
     engine.reader.fits(words, key);
     const heard = await act(() => compose.say(words));
@@ -154,13 +151,13 @@ it("Allow fills it there and the card becomes the fill's row; the chat carries o
   expect((await engine.nextRun()).prompt).toBe("Allow.");
 });
 
-it("Don't allow shrinks the card to its settled line and the chat carries on", async () => {
+it("Deny shrinks the card to its settled line and the chat carries on", async () => {
   const engine = new FakeEngine();
   const { user } = await filling(engine, ASKING);
   const name = "Also use your Acme login on login.acme-widgets.example?";
   const card = within(await screen.findByRole("region", { name }));
 
-  await user.click(card.getByRole("button", { name: "Don't allow" }));
+  await user.click(card.getByRole("button", { name: "Deny" }));
 
   expect(engine.savedLogins.pressed).toEqual([{ row_id: "row-1", press: "decline" }]);
   await waitFor(() =>
@@ -169,7 +166,7 @@ it("Don't allow shrinks the card to its settled line and the chat carries on", a
     ),
   );
   expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
-  expect((await engine.nextRun()).prompt).toBe("Don't allow.");
+  expect((await engine.nextRun()).prompt).toBe("Deny.");
 });
 
 it("the row stays under the reply once the reply is done", async () => {

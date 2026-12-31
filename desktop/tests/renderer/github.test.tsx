@@ -30,10 +30,8 @@ it("flags GitHub with no repositories selected, opens Repositories directly, and
 
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  const connected = screen.getByRole("region", { name: "Connected" });
-  const card = within(connected).getByRole("article", { name: "GitHub, needs setup" });
+  const card = await screen.findByRole("article", { name: "GitHub, needs setup" });
   expect(within(card).getByText("No repos selected")).toBeInTheDocument();
-  expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 needs setup");
 
   await user.click(within(card).getByRole("button", { name: "Add repos for GitHub" }));
   const region = await screen.findByRole("region", { name: "GitHub repositories" });
@@ -43,9 +41,9 @@ it("flags GitHub with no repositories selected, opens Repositories directly, and
 
   await user.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => {
-    const updated = within(connected).getByRole("article", { name: "GitHub" });
+    const updated = screen.getByRole("article", { name: "GitHub" });
     expect(within(updated).getByText("octocat · 1 repo")).toBeInTheDocument();
     expect(within(updated).getByRole("button", { name: "Manage GitHub" })).toBeInTheDocument();
   });
-  expect(screen.getByRole("list", { name: "At a glance" })).not.toHaveTextContent("needs setup");
+  await waitFor(() => expect(screen.queryByRole("article", { name: /needs setup$/ })).toBeNull());
 });

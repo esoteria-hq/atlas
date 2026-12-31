@@ -32,7 +32,7 @@ describe("key trouble on the window's health line", () => {
     keys.health = { ...HEALTHY, trouble: "helper_missing" };
     await openMainWindow({ keys, platform: "linux" });
     const main = () => document.querySelector("main") as HTMLElement;
-    await waitFor(() => expect(main()).toHaveTextContent(/Tap\s*Alt\s*Space/));
+    await waitFor(() => expect(main()).toHaveTextContent(/tap\s*Alt\s*Space/i));
     expect(main().textContent).not.toMatch(/⌥/);
     expect(line()).toBeNull();
     for (const trouble of ["helper_missing", "helper_failed"] as const) {
@@ -57,11 +57,11 @@ describe("key trouble on the window's health line", () => {
     keys.health = { ...HEALTHY, trouble: "helper_missing" };
     await openMainWindow({ keys, platform: "darwin" });
     const main = () => document.querySelector("main") as HTMLElement;
-    await waitFor(() => expect(main()).toHaveTextContent(/Tap\s*⌥/));
-    expect(main().textContent).not.toMatch(/Hold\s*⌥/);
+    await waitFor(() => expect(main()).toHaveTextContent(/tap\s*⌥/i));
+    expect(main().textContent).not.toMatch(/hold\s*⌥/i);
     keys.tell(HEALTHY);
-    await waitFor(() => expect(main()).toHaveTextContent(/Hold\s*⌥/));
-    expect(main().textContent).not.toMatch(/Tap\s*⌥/);
+    await waitFor(() => expect(main()).toHaveTextContent(/hold\s*⌥/i));
+    expect(main().textContent).not.toMatch(/tap\s*⌥/i);
   });
 
   it("in a chat while the keys are in trouble, the composer never offers Hold fn to dictate", async () => {

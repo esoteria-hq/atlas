@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CodingJobCard } from "../../src/contract/generated";
-import { SiteView } from "../../src/renderer/app/make/sites";
+import { SiteLine, SiteView } from "../../src/renderer/app/make/sites";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
 import { FakeEngine } from "./fake-engine";
 import { makeBox, openMake, sentIn } from "./make-world";
@@ -57,84 +57,112 @@ afterEach(() => {
 
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-change]")];
 
+const group = (name: string) => screen.getByRole("region", { name });
+
 describe("the site view", () => {
-  it("lists its changes newest first, each in the concept's words", async () => {
+  it("stands its changes by whose move they are, each in the concept's words", async () => {
     acrossChats(JOBS);
     drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(rows()).toHaveLength(6));
-    expect(rows().map((r) => r.getAttribute("data-change"))).toEqual([
-      "new",
-      "set-aside",
-      "stopped",
-      "failed",
-      "ready",
-      "old",
-    ]);
+    const inGroup = (name: string) =>
+      [...group(name).querySelectorAll("[data-change]")].map((r) => r.getAttribute("data-change"));
+    expect(inGroup("Ready for your yes")).toEqual(["ready"]);
+    expect(inGroup("Under way")).toEqual(["new"]);
+    expect(inGroup("Changes")).toEqual(["set-aside", "stopped", "failed", "old"]);
     const said = (id: string) =>
-      document.querySelector(`[data-change="${id}"] button`)?.getAttribute("aria-description");
+      document.querySelector(`[data-change="${id}"]`)?.getAttribute("aria-description");
     expect(said("new")).toBe("Atlas is on it. · 12 min");
-    expect(said("set-aside")).toBe("Set aside, 4 files changed");
-    expect(said("stopped")).toBe("Stopped");
-    expect(said("failed")).toBe("Atlas couldn't finish this.");
-    expect(said("ready")).toBe("Ready for your yes, 1 file changed");
-    expect(said("old")).toBe("Accepted");
-    expect(screen.getByRole("heading", { name: "Quote builder" })).toBeVisible();
+    expect(said("set-aside")).toBe("Set aside · 4 files changed · 20 minutes ago");
+    expect(said("stopped")).toBe("Stopped · 30 minutes ago");
+    expect(said("failed")).toBe("Atlas couldn't finish this. · 1 hour ago");
+    expect(said("ready")).toBe("Ready for your yes · 1 file changed · 1 hour ago");
+    expect(said("old")).toBe("Accepted · 2 hours ago");
   });
 
-  it("draws a picture that cannot be read as a site with none, never an empty box", async () => {
+  it("stands its newest picture first, in its window", async () => {
+    acrossChats(WITH_PICTURE);
+    const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
+    await waitFor(() => expect(container.querySelector("[data-site-picture]")).not.toBeNull());
+    expect(group("Now").querySelector("[data-shape=window]")).toHaveAttribute("data-leaf", "shot");
+  });
+
+  it("with no picture, or one that cannot be read, sets its own name in its window", async () => {
+    acrossChats([card("a")]);
+    const bare = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
+    await waitFor(() =>
+      expect(bare.container.querySelector("[data-app-cover]")).toHaveTextContent("Quote builder"),
+    );
+    bare.unmount();
     acrossChats(WITH_PICTURE);
     const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
       sources: pictureSources(false).sources,
     });
     await waitFor(() =>
-      expect(
-        container.querySelector("[data-site-view-name-line] [data-site-glyph]"),
-      ).not.toBeNull(),
+      expect(container.querySelector("[data-app-cover]")).toHaveTextContent("Quote builder"),
     );
-    expect(container.querySelector("[data-site-view-picture]")).toBeNull();
-    expect(container.querySelector('[class*="aspect-"]')).toBeNull();
-  });
-  it("draws no summary when a finished job's summary cannot be read", async () => {
-    acrossChats([card("d", { state: "done" })]);
-    const { container, reads } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(reads).toContain("coding_job.work:d"));
-    await new Promise((done) => setTimeout(done, 20));
-    expect(container.querySelector("[data-site-view-summary]")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
   });
 
-  it("draws no summary when the site has a picture", async () => {
-    acrossChats([
-      card("done-before", { started_at: NOW / 1000 - 7200 }),
-      ...WITH_PICTURE.map((job) => ({ ...job, state: "done" as const })),
-    ]);
-    const { container, reads } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
-      summaries: { shot: "A summary.", "done-before": "Another summary." },
+  it("says what its newest finished job said under its window, and nothing where that can't be read", async () => {
+    acrossChats([card("a")]);
+    const read = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
+      summaries: { a: "A quote page that adds up line items and shows the total." },
     });
-    await waitFor(() => expect(container.querySelector("[data-site-view-picture]")).not.toBeNull());
+    await waitFor(() =>
+      expect(read.container.querySelector("[data-site-view-summary]")).toHaveTextContent(
+        "A quote page that adds up line items",
+      ),
+    );
+    read.unmount();
+    const refused = drawSites(<SiteView site="Quote builder" onClose={() => {}} />, {
+      summaries: { a: "Never shown." },
+      work: { refused: ["a"] },
+    });
+    await waitFor(() => expect(rows()).toHaveLength(1));
     await new Promise((done) => setTimeout(done, 20));
-    expect(container.querySelector("[data-site-view-summary]")).toBeNull();
-    expect(reads.filter((read) => read.startsWith("coding_job.work"))).toEqual([]);
+    expect(refused.container.querySelector("[data-site-view-summary]")).toBeNull();
   });
 
-  it("says time worked and wears the dots only on a job under way", async () => {
-    acrossChats(JOBS);
-    drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(rows()).toHaveLength(6));
-    const working = rows().filter((r) => r.querySelector("[data-change-working]"));
-    expect(working.map((r) => r.getAttribute("data-change"))).toEqual(["new"]);
-    expect(rows()[0]).toHaveTextContent(/12 min/);
-    for (const row of rows().slice(1)) expect(row).not.toHaveTextContent(/\bmin\b/);
+  it("says how the work on it stands and when it changed, for the line under its title", async () => {
+    const line = (jobs: CodingJobCard[]) => {
+      const drawn = drawSites(<SiteLine project={{ name: "Quote builder", jobs }} />);
+      const text = drawn.container.textContent;
+      drawn.unmount();
+      return text;
+    };
+    expect(line([card("a", { state: "working", started_at: NOW / 1000 - 600 })])).toBe(
+      "Atlas is on it. Last changed 10 minutes ago",
+    );
+    expect(line([card("a", { state: "failed" })])).toMatch(/^Atlas couldn't finish this\. Last/);
+    expect(line([card("a")])).toBe("Last changed 1 hour ago");
   });
-  it("opens a job's own work under its row", async () => {
+
+  it("wears the dots only on a job under way, and says no time worked under a minute", async () => {
+    acrossChats([
+      ...JOBS,
+      card("fresh", { state: "starting", started_at: Date.now() / 1000 - 20 }),
+    ]);
+    drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
+    await waitFor(() => expect(rows()).toHaveLength(7));
+    const working = rows().filter((r) => r.querySelector("[data-change-working]"));
+    expect(working.map((r) => r.getAttribute("data-change"))).toEqual(["fresh", "new"]);
+    expect(working[0]?.getAttribute("aria-description")).not.toMatch(/\bmin\b/);
+  });
+
+  it("opens a job's own work over the page, and Escape gives the focus back to its card", async () => {
     const user = userEvent.setup();
     acrossChats(JOBS);
-    const { reads } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
-    await waitFor(() => expect(rows()).toHaveLength(6));
-    const button = within(rows()[1] ?? document.body).getByRole("button");
-    await user.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
+    let closed = 0;
+    const { reads } = drawSites(<SiteView site="Quote builder" onClose={() => (closed += 1)} />);
+    const change = await screen.findByRole("button", { name: "Asked set-aside" });
+    await user.click(change);
+    const up = await screen.findByRole("dialog", { name: "Asked set-aside" });
     await waitFor(() => expect(reads).toContain("coding_job.work:set-aside"));
-    expect(rows()[1]?.querySelector("[data-change-work]")).not.toBeNull();
+    expect(up.querySelector("[data-change-work]")).not.toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(change).toHaveFocus();
+    expect(closed).toBe(0);
   });
 
   it("shows an opened job's work without its head line and its commits", async () => {
@@ -159,9 +187,9 @@ describe("the site view", () => {
       },
     });
     await waitFor(() => expect(rows()).toHaveLength(6));
-    await user.click(within(rows()[1] ?? document.body).getByRole("button"));
+    await user.click(screen.getByRole("button", { name: "Asked set-aside" }));
     const block = await waitFor(() => {
-      const found = rows()[1]?.querySelector<HTMLElement>("[data-change-work]");
+      const found = document.querySelector<HTMLElement>("[data-change-work]");
       if (!found?.querySelector('[aria-label="Its work"] li')) throw new Error("no work yet");
       return found;
     });
@@ -214,12 +242,16 @@ describe("Make with a site open", () => {
     run.complete("Here it is.");
     jobs.push(
       card("older", { session_id: "chat-older", started_at: NOW / 1000 - 7200 }),
-      card("newest", { session_id: run.sessionId, started_at: NOW / 1000 - 600 }),
+      card("newest", {
+        session_id: run.sessionId,
+        started_at: NOW / 1000 - 600,
+        state: "working",
+      }),
     );
     await act(() => vi.advanceTimersByTimeAsync(61_000 + MAKING_EVERY_MS));
     await railTo(window.user, "Home");
     await railTo(window.user, "Make");
-    const tile = await screen.findByRole("button", { name: "Quote builder" });
+    const tile = await screen.findByRole("button", { name: /^Quote builder/ });
     await window.user.click(tile);
     const box = await screen.findByRole("textbox", { name: "Say what to change" });
     expect(document.querySelector("[data-box-holds]")).toHaveTextContent("Quote builder");
@@ -228,7 +260,7 @@ describe("Make with a site open", () => {
     expect(sentIn(engine, "chat-older")).toEqual([]);
     await window.user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Quote builder" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Quote builder/ })),
     );
   });
 
@@ -244,6 +276,5 @@ describe("Make with a site open", () => {
     expect(await screen.findByRole("textbox", { name: "Say what to make" })).toBeVisible();
     expect(screen.getByRole("heading", { level: 1, name: "Make" })).toBeVisible();
     await waitFor(() => expect(document.activeElement).toBe(tile()));
-    expect(within(bar).queryByRole("button", { name: "Back" })).toBeNull();
   });
 });

@@ -17,6 +17,7 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = (() => ({
     clearRect: () => painted++,
     beginPath: () => undefined,
+    moveTo: () => undefined,
     arc: () => undefined,
     fill: () => undefined,
     set fillStyle(_value: string) {},
@@ -45,13 +46,19 @@ const paintsOver = (ms: number) => {
   frames(ms);
   return painted - before;
 };
+/** At rest it is drawn about 20 times a second: it moves, and no more than it must. */
+const movesCalmly = (ms: number) => {
+  const paints = paintsOver(ms);
+  expect(paints).toBeGreaterThan((ms / 1000) * 17);
+  expect(paints).toBeLessThanOrEqual((ms / 1000) * 22);
+};
 const blur = () => act(() => void window.dispatchEvent(new Event("blur")));
 const focus = () => act(() => void window.dispatchEvent(new Event("focus")));
 
 describe("the orb while Atlas is behind another app", () => {
   it("settles when the window loses focus, then stops; focus moves it again at once", () => {
     render(<Orb size={72} state="idle" />);
-    expect(paintsOver(500)).toBeGreaterThan(20);
+    movesCalmly(500);
 
     blur();
     expect(paintsOver(250)).toBeGreaterThan(10);
@@ -60,7 +67,7 @@ describe("the orb while Atlas is behind another app", () => {
     expect(vi.getTimerCount()).toBe(0);
 
     focus();
-    expect(paintsOver(100)).toBeGreaterThan(4);
+    expect(paintsOver(100)).toBeGreaterThan(2);
   });
 
   it("keeps moving while it is doing something, and settles when it goes idle", () => {

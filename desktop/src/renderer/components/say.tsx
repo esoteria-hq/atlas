@@ -13,6 +13,7 @@ import {
   undoSaying,
 } from "../store/say";
 import { UNDO_MS } from "../store/voice";
+import { Icon } from "./icon";
 import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 import { after } from "../lib/timers";
@@ -94,7 +95,10 @@ export function UndoBar({
   at,
   wait,
   onUndo,
+  inFoot = false,
 }: {
+  /** Drawn over a card's keys, in their room, its Undo at their right end. */
+  inFoot?: boolean | undefined;
   said: string | null;
   doing: string;
   at: number;
@@ -113,9 +117,14 @@ export function UndoBar({
   return (
     <div
       role="status"
-      className="flex items-center gap-3 rounded-[10px] bg-paper px-3.5 py-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+      className={cn(
+        "flex items-center gap-3 text-meta text-ink",
+        inFoot
+          ? "absolute right-0 bottom-0 h-9 max-w-full"
+          : "rounded-[10px] bg-paper px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
+      )}
     >
-      <span className={cn("min-w-0", said !== null && "flex-1")}>
+      <span className={cn("min-w-0", said !== null && "flex-1", inFoot && "truncate")}>
         {said !== null && (
           <>
             <span className="text-ink-3">Heard </span>“{said.replace(/[.,;:!]+$/, "")}”.{" "}
@@ -126,7 +135,11 @@ export function UndoBar({
           {left !== null ? ` in ${left} s` : ""}
         </b>
       </span>
-      <Button size="sm" variant="plain" onClick={onUndo}>
+      <Button
+        size={inFoot ? "default" : "sm"}
+        variant={inFoot ? "quiet" : "plain"}
+        onClick={onUndo}
+      >
         Undo
       </Button>
     </div>
@@ -190,11 +203,16 @@ export function SayHint({
     >
       {key ? (
         <>
-          <span data-say-lead="">{lead ? `${lead} ${key.how.toLowerCase()}` : key.how}</span>
+          <Icon name="mic" size="s" className="-mr-0.5 text-ink-2" />
+          <span data-say-lead="" className="sr-only">
+            {lead ? `${lead} ${key.how.toLowerCase()}` : key.how}
+          </span>
           {key.caps.map((cap) => (
             <Keycap key={cap}>{cap}</Keycap>
           ))}
-          <span data-say-and="">and say</span>
+          <span data-say-and="" className="sr-only">
+            and say
+          </span>
         </>
       ) : (
         lead && <span data-say-lead="">{lead}</span>

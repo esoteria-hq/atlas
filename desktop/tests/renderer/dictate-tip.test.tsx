@@ -6,7 +6,7 @@ import { HEALTHY, type KeysHealth } from "../../src/shared/key-health";
 import type { Chord } from "../../src/shared/keys";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachBox } from "./open-main-window";
 
 async function composerOn(
   platform: string,
@@ -18,11 +18,8 @@ async function composerOn(
   const { user } = await openMainWindow({ keys, platform, engine });
   await railTo(user, "Sales");
   await screen.findByRole("heading", { level: 1, name: "Sales" });
-  const main = document.querySelector("main") as HTMLElement;
-  const box = main.querySelector<HTMLTextAreaElement>("[data-area-box]");
-  if (!box) throw new Error("no area box");
-  await user.click(box);
-  return main;
+  await user.click(await reachBox("Ask about a deal, a buyer or who to reach"));
+  return document.querySelector("main") as HTMLElement;
 }
 
 const ALT_SHIFT_SPACE: Chord = { code: "Space", keycode: 49, modifiers: ["option", "shift"] };

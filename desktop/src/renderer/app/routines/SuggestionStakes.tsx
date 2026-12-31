@@ -2,34 +2,25 @@
 // money.
 import type { RoutineSuggestion } from "../../api/routines";
 import { CategoryTag } from "../approvals";
-import { andList, initials } from "../rolodex";
+import { andList, FaceStack } from "../rolodex";
 import { suggestionMoney } from "./suggestion-money";
 
-const MOST_FACES = 2;
+const MOST_FACES = 3;
 
 export function SuggestionStakes({ suggestion }: { suggestion: RoutineSuggestion }) {
-  const names = (suggestion.subjects ?? []).map((subject) => subject.name);
+  const subjects = suggestion.subjects ?? [];
+  const names = subjects.map((subject) => subject.name);
+  const people = subjects.filter((subject) => !subject.page?.startsWith("companies/"));
   const money = suggestionMoney(suggestion);
   if (!names.length && !money) return null;
   return (
     <p
       data-suggestion-stakes=""
-      className="m-0 flex min-w-0 items-center gap-2 text-meta text-ink-2"
+      title={names.length > 0 ? andList(names) : undefined}
+      className="m-0 flex min-w-0 items-center gap-2.5 text-meta text-ink-2"
     >
-      {names.length > 0 && (
-        <span className="flex flex-none gap-1" aria-hidden="true">
-          {names.slice(0, MOST_FACES).map((name) => (
-            <span
-              key={name}
-              data-face=""
-              className="grid size-6 flex-none place-items-center rounded-full bg-paper text-label font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-            >
-              {initials(name)}
-            </span>
-          ))}
-        </span>
-      )}
-      {names.length > 0 && <span className="min-w-0 flex-1 truncate">{andList(names)}</span>}
+      <FaceStack names={people.map((subject) => subject.name)} most={MOST_FACES} />
+      {names.length > 0 && <span className="sr-only">{andList(names)}</span>}
       <CategoryTag figureOnly financial={money} />
     </p>
   );

@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, messageBox } from "./open-session";
-import { moreItems, openMainWindow, pickMore, railTo, cardOf } from "./open-main-window";
+import {
+  moreItems,
+  openMainWindow,
+  pickMore,
+  railTo,
+  cardOf,
+  reachAtlas,
+} from "./open-main-window";
 
 const NOW = Date.UTC(2026, 10, 2, 14, 14) / 1000;
 
@@ -46,6 +53,7 @@ const keysOf = (card: HTMLElement) =>
 async function inChat(card: ApprovalCard) {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
+  reachAtlas();
   await page.user.type(messageBox(), "Note the SSO ask in Linear{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {

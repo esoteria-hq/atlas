@@ -10,6 +10,7 @@ import {
 } from "react";
 import { type CardWorth, worthOf } from "../../api/worth";
 import {
+  CardFoldEnd,
   CardFrame,
   CardProblem,
   type CardState,
@@ -19,11 +20,13 @@ import {
 import { SpokenBar } from "../../components/proposal-card";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { NavigatorContext } from "../../store/nav";
 import { canvasPieceOf, openPiece } from "../make";
 import { displayExecution } from "../../store/displayed-executions";
+import { useApprovals } from "../../store/approvals";
 import { useLitCard } from "../../store/lit-card";
-import { aim, press, undoFor } from "../../store/voice";
+import { aim, type Heard, press, undoFor } from "../../store/voice";
 import type { ApprovalCard, ApprovalDecision } from "../../../contract/generated";
 import type { CardEdits, CardPart } from "../../store/chat";
 import { filesNow } from "./card-files";
@@ -45,8 +48,8 @@ import {
   heldBack,
   useSendItMyself,
   WaitingInLink,
-  yesKey,
 } from "./card-bars";
+import { yesKey } from "../../../shared/yes-key";
 import { useCardVoice, useWaitsOn } from "./card-voice";
 import { useFailedBefore } from "./failed-before";
 import { NEEDS_A_CLICK } from "../../../shared/heard-words";
@@ -68,7 +71,9 @@ import {
 } from "../../store/card-drafts";
 import { type Decide, DecideContext } from "./decide-context";
 import { useEditingHold } from "./editing-hold";
-import { ApprovalHead, ICON, lineSource, RequestShown, risksOf, titleOf } from "./card-view-parts";
+import { AppLogo, logoIdOf } from "./app-logo";
+import { ICON } from "./card-icons";
+import { ApprovalHead, lineSource, RequestShown, risksOf, titleOf } from "./card-view-parts";
 import { Warnings } from "./card-parts";
 
 interface ApprovalCardViewProps {
@@ -119,9 +124,19 @@ export function ApprovalCardView({
   const { card, voice, waiting, stuck, inLink, inPlace, recipients, decide } = shown;
   const { editing, spoken, own } = voice;
   const counting = !!spoken && undoFor(spoken) > 0;
+  // Its keys are drawn, so the countdown stands in their room; else it has a line of its own.
+  const hasFoot =
+    card.body.kind !== "auto_review.action" && !inLink && voice.settled && (!editing || !!inPlace);
+  const countsInFoot = counting && hasFoot;
+  const logo = logoIdOf(card);
   const outcome = settles ? settledOutcome(card) : null;
   const state = useCardState(card);
   const reminder = useFailedBefore(card);
+  // The engine takes a typed yes only while one card waits in the chat.
+  const alone =
+    useStore(useApprovals().$approvals).parts.filter(
+      (each) => each.card.session_id === card.session_id && each.card.status === "pending",
+    ).length <= 1;
   const asking = useAsking(card, waiting, waiting && shown.lit);
   const needsClick = useStore($needsClick) === card.id && waiting;
   useShownCard(card, waiting && aimOnShow);
@@ -140,6 +155,7 @@ export function ApprovalCardView({
         outcome && {
           ...outcome,
           icon: ICON[card.kind],
+          mark: logo ? <AppLogo id={logo} className="size-4" /> : undefined,
           source: lineSource(card),
           keys: (
             <SettledKeys
@@ -155,15 +171,16 @@ export function ApprovalCardView({
       <ApprovalHead
         card={card}
         from={from}
-        tag={cardPill({
-          card,
-          state,
-          money: shown.money,
-          announce: !outcome && card.kind !== "finance.buy",
-        })}
+        // Settled in a chat, its line has said how it ended.
+        tag={
+          outcome
+            ? null
+            : cardPill({ card, state, money: shown.money, announce: card.kind !== "finance.buy" })
+        }
         state={outcome && state ? { ...state, reason: null } : state}
         letter={letter}
         reminder={reminder}
+        edits={inPlace?.draft?.edits}
       />
       {canvasLink && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-inset bg-paper px-3 py-1.5 text-meta text-ink-2">
@@ -199,7 +216,7 @@ export function ApprovalCardView({
       {!card.paused_by_rule && card.pause_source === "needs_approval" && (
         <PausedBySetting waiting={waiting} />
       )}
-      {waiting && !spoken && recipients.carriesRule && recipients.rule && (
+      {waiting && (!spoken || countsInFoot) && recipients.carriesRule && recipients.rule && (
         <AddingRecipients rule={recipients.rule} />
       )}
       {waiting &&
@@ -209,7 +226,7 @@ export function ApprovalCardView({
       {waiting && voice.keptOver && !deciding && (
         <KeptYours kept={voice.keptOver} filesOff={voice.takenOff.length > 0} />
       )}
-      <VoiceBars voice={voice} waiting={waiting} />
+      <VoiceBars voice={voice} waiting={waiting} inFoot={countsInFoot} />
       {waiting && inLink && !counting && <WaitingInLink card={card} deciding={deciding} />}
       {(waiting || stuck) && !deciding && (
         <PasskeyBar card={card} enrollment={part.addPasskey} onDecide={shown.onDecide} />
@@ -222,14 +239,15 @@ export function ApprovalCardView({
         editing={voice.edited}
         inLink={inLink}
       />
-      {waiting && !counting && <Warnings warnings={risksOf(card)} />}
-      {waiting && !counting && (
+      {waiting && (!counting || countsInFoot) && <Warnings warnings={risksOf(card)} />}
+      {waiting && (!counting || countsInFoot) && (
         <WaitingKeys
           card={card}
           face={shown.face}
           voice={voice}
           lit={shown.lit}
-          deciding={deciding}
+          deciding={deciding || countsInFoot}
+          counting={countsInFoot ? spoken : null}
           inPlace={inPlace}
           inLink={inLink}
           recipients={recipients}
@@ -239,20 +257,25 @@ export function ApprovalCardView({
         />
       )}
       {waiting &&
-        !counting &&
+        (!counting || countsInFoot) &&
         !deciding &&
         !inLink &&
         !letter &&
         card.place === "chat" &&
         (card.typed_yes_ok ?? !card.click_only) &&
         shown.lit &&
+        alone &&
         card.body.kind !== "auto_review.action" &&
         !card.review_problem &&
         !card.charge?.refused &&
         !asking &&
         voice.settled &&
         (!voice.editing || !!inPlace) && (
-          <p data-typed-yes-hint="" className="m-0 text-faint text-ink-3">
+          <p
+            data-typed-yes-hint=""
+            aria-hidden={counting ? "true" : undefined}
+            className={cn("m-0 text-faint text-ink-3", counting && "invisible")}
+          >
             Or type “yes” in chat
           </p>
         )}
@@ -260,6 +283,7 @@ export function ApprovalCardView({
       <DraftProblems card={card} />
       {stuck && card.review_problem && <CardProblem>{card.review_problem}</CardProblem>}
       <CardAfter card={card} problem={problem ?? own.problem} onLine={!!outcome} />
+      {card.status !== "pending" && !stuck && <CardFoldEnd />}
       {asking && <AskingParts asking={asking} />}
     </CardFrame>
   );
@@ -499,7 +523,9 @@ function WaitingKeys({
   decide,
   onYes,
   onSaveDraft,
+  counting,
 }: {
+  counting: Heard | null;
   card: ApprovalCard;
   face: ReturnType<typeof faceOf>;
   voice: Voice;
@@ -550,6 +576,7 @@ function WaitingKeys({
       onAlwaysAllow={() => decide("always_allow")}
       onNever={() => decide("never")}
       onSaveDraft={onSaveDraft}
+      counting={counting}
     />
   );
 }
@@ -631,14 +658,19 @@ function DraftProblems({ card }: { card: ApprovalCard }) {
 function VoiceBars({
   voice,
   waiting,
+  inFoot,
 }: {
   voice: ReturnType<typeof useCardVoice>;
   waiting: boolean;
+  /** The countdown stands in the card's foot. */
+  inFoot: boolean;
 }) {
   const { revision, spoken, editing } = voice;
   return (
     <>
-      {spoken && waiting && undoFor(spoken) > 0 && <SpokenBar heard={spoken} doing="Sending" />}
+      {spoken && waiting && !inFoot && undoFor(spoken) > 0 && (
+        <SpokenBar heard={spoken} doing="Sending" />
+      )}
       {revision && waiting && !spoken && !editing && (
         <RevisionBar revision={revision} onUndo={voice.undo} />
       )}

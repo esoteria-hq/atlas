@@ -115,8 +115,10 @@ describe("Make video and audio kinds", () => {
     const { user } = await openMake(engine);
     await waitFor(() => expect(tiles()).toHaveLength(2));
 
-    expect(tiles()[0]?.querySelector("[data-cover-band]")).toHaveTextContent("Video");
-    expect(tiles()[1]?.querySelector("[data-cover-band]")).toHaveTextContent("Audio");
+    expect(tiles()[0]?.querySelector("[data-shape=film]")).not.toBeNull();
+    expect(tiles()[0]?.querySelector("[data-tile-caption]")).toHaveTextContent("demo-reel");
+    expect(tiles()[1]?.querySelector("[data-shape=sound]")).not.toBeNull();
+    expect(tiles()[1]?.querySelector("[data-tile-caption]")).toHaveTextContent("morning-brief");
 
     await user.click(tiles()[1] as HTMLElement);
     const opened = document.querySelector<HTMLElement>("[data-piece-open]");

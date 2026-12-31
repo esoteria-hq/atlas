@@ -8,13 +8,13 @@ import { FakeSettings } from "./fake-settings";
 import { openMainWindow, settingsTo } from "./open-main-window";
 
 describe("Settings > Coding", () => {
-  it("shows Pi as default and lists the 7-agent open-source ACP catalog with status and hints", async () => {
+  it("shows Pi as default and lists the 7-agent open-source ACP catalog and which are here already", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
     const section = await settingsTo(user, "Coding");
 
     const defaultGroup = await within(section).findByRole("radiogroup", {
-      name: "Default coding harness",
+      name: "Default coding agent",
     });
     const piRadio = within(defaultGroup).getByRole("radio", { name: "Use Pi as default" });
     expect(piRadio).toHaveAttribute("aria-checked", "true");
@@ -35,9 +35,9 @@ describe("Settings > Coding", () => {
     ]) {
       expect(within(catalog).getByText(name)).toBeInTheDocument();
     }
-    expect(within(catalog).getAllByText("Installed")).toHaveLength(2);
-    expect(within(catalog).getByText("brew install block-goose-cli")).toBeInTheDocument();
-    expect(within(catalog).getByText("npm install -g cline")).toBeInTheDocument();
+    expect(within(catalog).getAllByText("Already on this computer")).toHaveLength(2);
+    // How to install one waits until it is added: no command stands in the list.
+    expect(within(catalog).queryByText(/brew install|npm install/)).toBeNull();
   });
 
   it("adds OpenHands in one click, sets it as default, edits its model, and removes it", async () => {
@@ -48,7 +48,7 @@ describe("Settings > Coding", () => {
     await user.click(await within(section).findByRole("button", { name: "Add OpenHands" }));
 
     const defaultGroup = within(section).getByRole("radiogroup", {
-      name: "Default coding harness",
+      name: "Default coding agent",
     });
     const openHandsRadio = await within(defaultGroup).findByRole("radio", {
       name: "Use OpenHands as default",
@@ -63,9 +63,9 @@ describe("Settings > Coding", () => {
 
     await user.click(within(section).getByRole("button", { name: "Edit OpenHands" }));
     const editDrawer = await screen.findByRole("dialog", { name: "Edit OpenHands" });
-    const modelInput = within(editDrawer).getByLabelText("Harness default model");
+    const modelInput = within(editDrawer).getByLabelText("Agent default model");
     await user.type(modelInput, "claude-sonnet-4-5");
-    await user.click(within(editDrawer).getByRole("button", { name: "Save harness" }));
+    await user.click(within(editDrawer).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Edit OpenHands" })).toBeNull();
     });
@@ -73,7 +73,7 @@ describe("Settings > Coding", () => {
 
     await user.click(within(section).getByRole("button", { name: "Remove OpenHands" }));
     const confirmDialog = await screen.findByRole("dialog", { name: "Remove OpenHands?" });
-    await user.click(within(confirmDialog).getByRole("button", { name: "Remove harness" }));
+    await user.click(within(confirmDialog).getByRole("button", { name: "Remove" }));
 
     await waitFor(() => {
       expect(
@@ -83,27 +83,27 @@ describe("Settings > Coding", () => {
     expect(within(section).getByRole("button", { name: "Add OpenHands" })).toBeInTheDocument();
   });
 
-  it("supports adding Goose via the Add harness drawer with Quick fill", async () => {
+  it("supports adding Goose from a start in its window", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
     const section = await settingsTo(user, "Coding");
 
-    await user.click(await within(section).findByRole("button", { name: "Add harness" }));
-    const drawer = await screen.findByRole("dialog", { name: "Add coding harness" });
+    await user.click(await within(section).findByRole("button", { name: "Add a coding agent" }));
+    const drawer = await screen.findByRole("dialog", { name: "Add a coding agent" });
     await user.click(within(drawer).getByRole("button", { name: "Goose" }));
-    expect(within(drawer).getByLabelText("Harness name")).toHaveValue("Goose");
-    expect(within(drawer).getByLabelText("Harness ID")).toHaveValue("goose");
-    expect(within(drawer).getByLabelText("Harness command")).toHaveValue("goose");
-    expect(within(drawer).getByLabelText("Harness arguments")).toHaveValue("acp");
-    expect(within(drawer).getByLabelText("Harness state folders")).toHaveValue(".config/goose");
+    expect(within(drawer).getByLabelText("Agent name")).toHaveValue("Goose");
+    expect(within(drawer).getByLabelText("Agent ID")).toHaveValue("goose");
+    expect(within(drawer).getByLabelText("Agent command")).toHaveValue("goose");
+    expect(within(drawer).getByLabelText("Agent arguments")).toHaveValue("acp");
+    expect(within(drawer).getByLabelText("Agent state folders")).toHaveValue(".config/goose");
 
-    await user.click(within(drawer).getByRole("button", { name: "Save harness" }));
+    await user.click(within(drawer).getByRole("button", { name: "Save" }));
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Add coding harness" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Add a coding agent" })).toBeNull();
     });
 
     const defaultGroup = within(section).getByRole("radiogroup", {
-      name: "Default coding harness",
+      name: "Default coding agent",
     });
     expect(
       await within(defaultGroup).findByRole("radio", { name: "Use Goose as default" }),
@@ -114,10 +114,10 @@ describe("Settings > Coding", () => {
     expect(gooseHint.closest("button")).toBeNull();
 
     await user.click(within(section).getByRole("button", { name: "Customize Cline" }));
-    const customizeDrawer = await screen.findByRole("dialog", { name: "Add coding harness" });
-    expect(within(customizeDrawer).getByLabelText("Harness name")).toHaveValue("Cline");
-    expect(within(customizeDrawer).getByLabelText("Harness command")).toHaveValue("cline");
-    expect(within(customizeDrawer).getByLabelText("Harness arguments")).toHaveValue("--acp");
+    const customizeDrawer = await screen.findByRole("dialog", { name: "Add a coding agent" });
+    expect(within(customizeDrawer).getByLabelText("Agent name")).toHaveValue("Cline");
+    expect(within(customizeDrawer).getByLabelText("Agent command")).toHaveValue("cline");
+    expect(within(customizeDrawer).getByLabelText("Agent arguments")).toHaveValue("--acp");
     await user.click(within(customizeDrawer).getByRole("button", { name: "Cancel" }));
   });
 
@@ -153,15 +153,15 @@ describe("Settings > Coding", () => {
     ).toBeInTheDocument();
   });
 
-  it("auto-slugifies Harness ID while typing Name until the user edits ID manually", async () => {
+  it("auto-slugifies the ID while typing Name until the user edits ID manually", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
     const section = await settingsTo(user, "Coding");
 
-    await user.click(await within(section).findByRole("button", { name: "Add harness" }));
-    const drawer = await screen.findByRole("dialog", { name: "Add coding harness" });
-    const nameInput = within(drawer).getByLabelText("Harness name");
-    const idInput = within(drawer).getByLabelText("Harness ID");
+    await user.click(await within(section).findByRole("button", { name: "Add a coding agent" }));
+    const drawer = await screen.findByRole("dialog", { name: "Add a coding agent" });
+    const nameInput = within(drawer).getByLabelText("Agent name");
+    const idInput = within(drawer).getByLabelText("Agent ID");
 
     await user.type(nameInput, "My Agent");
     expect(idInput).toHaveValue("my-agent");

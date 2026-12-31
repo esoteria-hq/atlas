@@ -1,0 +1,16 @@
+/* The new theme comes across the window from what was pressed (wipe.ts). */
+:root[data-theme-wipe]::view-transition-old(root) {
+  animation: none;
+}
+:root[data-theme-wipe]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: theme-wipe 0.52s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes theme-wipe {
+  from {
+    clip-path: circle(0 at var(--wipe-x) var(--wipe-y));
+  }
+  to {
+    clip-path: circle(var(--wipe-far) at var(--wipe-x) var(--wipe-y));
+  }
+}

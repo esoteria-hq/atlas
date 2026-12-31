@@ -1,11 +1,11 @@
 // Interactive portfolio snapshot card with proportional allocation bar and asset-class filters.
 import { useState } from "react";
 import type { PortfolioCard } from "../../../contract/generated";
-import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
-import { Icon } from "../../components/icon";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { CardFrame } from "../../components/card-frame";
+import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { said, useCardChatAction } from "./card-chat-action";
+import { FoundFoot, FoundHead, partOf, PickChip } from "./found-card";
 import { formatMinor } from "./InteractiveFinanceCard";
 
 type AssetClass = "cash" | "equity" | "etf" | "crypto" | "treasury" | "other";
@@ -38,19 +38,6 @@ const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
   other: "Other",
 };
 
-const SEGMENT_TONES = [
-  "bg-ink",
-  "bg-ink-2",
-  "bg-ink-3",
-  "bg-ink-4",
-  "bg-ink/60",
-  "bg-ink-2/60",
-] as const;
-
-function segmentTone(index: number): string {
-  return SEGMENT_TONES[index % SEGMENT_TONES.length] ?? "bg-ink";
-}
-
 function formatAllocationPct(value: number): string {
   if (!Number.isFinite(value)) return "0%";
   const rounded = Math.round(value * 10) / 10;
@@ -70,6 +57,8 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
 
   const [prevCard, setPrevCard] = useState(card);
   const [selectedClass, setSelectedClass] = useState<"all" | AssetClass>("all");
+  /** The holding under the hand, in the bar or in the list: both show it. */
+  const [over, setOver] = useState<number | null>(null);
   const { sendPrompt } = useCardChatAction();
 
   if (prevCard !== card) {
@@ -109,33 +98,15 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
 
   return (
     <CardFrame label={card.title} compact>
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <span
-              aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
-            >
-              <Icon name="trend" size="s" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-faint text-ink-3 select-none">Portfolio</span>
-              <CardHeading>{card.title}</CardHeading>
-              <CardSub>{said(card.as_of, sourcesText)}</CardSub>
-            </div>
-          </div>
-          <div className="flex flex-none flex-col items-end gap-1">
-            <span className="text-title font-medium text-ink tabular-nums select-text">
-              {formatMinor(card.total_minor, primaryCurrency)}
-            </span>
-            {card.change_label && (
-              <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint font-medium text-ink-2 tabular-nums select-text">
-                {card.change_label}
-              </span>
-            )}
-          </div>
-        </div>
-
+      <FoundHead
+        icon="trend"
+        kind="Portfolio"
+        title={card.title}
+        sub={said(card.as_of, sourcesText)}
+        figure={formatMinor(card.total_minor, primaryCurrency)}
+        under={card.change_label}
+      />
+      <div data-light="pine" className="flex min-w-0 flex-col gap-3">
         {presentClasses.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <div
@@ -143,44 +114,22 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
               aria-label="Asset classes"
               className="flex flex-wrap gap-1.5 select-none"
             >
-              <button
-                type="button"
-                data-raw="chip"
-                aria-pressed={selectedClass === "all"}
-                onClick={() => setSelectedClass("all")}
-                className={cn(
-                  "rounded-[10px] border px-2.5 py-1 text-faint font-medium transition-colors",
-                  selectedClass === "all"
-                    ? "border-ink bg-ink text-paper"
-                    : "border-hair bg-paper text-ink hover:bg-paper-3",
-                )}
-              >
+              <PickChip picked={selectedClass === "all"} onClick={() => setSelectedClass("all")}>
                 All
-              </button>
-              {presentClasses.map((assetClass) => {
-                const isSelected = selectedClass === assetClass;
-                return (
-                  <button
-                    key={assetClass}
-                    type="button"
-                    data-raw="chip"
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedClass(assetClass)}
-                    className={cn(
-                      "rounded-[10px] border px-2.5 py-1 text-faint font-medium transition-colors",
-                      isSelected
-                        ? "border-ink bg-ink text-paper"
-                        : "border-hair bg-paper text-ink hover:bg-paper-3",
-                    )}
-                  >
-                    {ASSET_CLASS_LABELS[assetClass]}
-                  </button>
-                );
-              })}
+              </PickChip>
+              {presentClasses.map((assetClass) => (
+                <PickChip
+                  key={assetClass}
+                  picked={selectedClass === assetClass}
+                  onClick={() => setSelectedClass(assetClass)}
+                >
+                  {ASSET_CLASS_LABELS[assetClass]}
+                </PickChip>
+              ))}
             </div>
 
             {selectedClass !== "all" && (
-              <div className="flex items-baseline justify-between gap-2 rounded-[10px] border border-hair-2 bg-paper px-3 py-1.5 text-faint tabular-nums">
+              <div className="flex items-baseline justify-between gap-2 pt-1 text-faint">
                 <span className="text-ink-3 select-none">
                   {ASSET_CLASS_LABELS[selectedClass]} subtotal (
                   {formatAllocationPct(filteredAllocationTotal)})
@@ -197,7 +146,7 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
           <div
             role="group"
             aria-label="Portfolio allocation"
-            className="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-paper-3 select-none"
+            className="flex h-4 w-full gap-0.5 select-none"
           >
             {filteredHoldings.map((holding, index) => {
               const widthPct =
@@ -208,11 +157,13 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
                 <div
                   key={`${holding.name}-${holding.source}-${index}`}
                   title={`${holding.name}: ${formatAllocationPct(holding.allocation_pct)}`}
+                  onPointerEnter={() => setOver(index)}
+                  onPointerLeave={() => setOver(null)}
                   className={cn(
-                    "h-full first:rounded-l-full last:rounded-r-full",
-                    segmentTone(index),
+                    "h-full transition-opacity duration-150 first:rounded-l-[4px] last:rounded-r-[4px]",
+                    over !== null && over !== index && "opacity-35",
                   )}
-                  style={{ width: `${widthPct}%` }}
+                  style={{ ...partOf(index), width: `${widthPct}%` }}
                 />
               );
             })}
@@ -220,26 +171,25 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
         )}
 
         {filteredHoldings.length > 0 && (
-          <div
-            role="list"
-            aria-label="Portfolio holdings"
-            className="flex flex-col divide-y divide-hair-2 rounded-[10px] border border-hair-2 bg-paper"
-          >
+          <div role="list" aria-label="Portfolio holdings" className="-mx-2 flex flex-col">
             {filteredHoldings.map((holding, index) => {
               const assetLabel = ASSET_CLASS_LABELS[holding.asset_class ?? "other"];
               return (
                 <div
                   key={`${holding.name}-${holding.source}-${index}`}
                   role="listitem"
-                  className="flex min-w-0 items-center justify-between gap-3 px-3 py-2 select-text"
+                  onPointerEnter={() => setOver(index)}
+                  onPointerLeave={() => setOver(null)}
+                  className={cn(
+                    "flex min-w-0 items-center justify-between gap-3 rounded-[6px] px-2 py-1.5 transition-colors select-text",
+                    over === index && "bg-paper",
+                  )}
                 >
                   <div className="flex min-w-0 items-start gap-2">
                     <span
                       aria-hidden="true"
-                      className={cn(
-                        "mt-1.5 inline-block size-2 flex-none rounded-full",
-                        segmentTone(index),
-                      )}
+                      className="mt-1.5 inline-block size-2 flex-none rounded-[4px]"
+                      style={partOf(index)}
                     />
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -247,9 +197,7 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
                           {holding.name}
                         </span>
                         {holding.symbol && (
-                          <span className="rounded-[4px] border border-hair-2 bg-paper-2 px-1.5 py-px font-mono text-faint text-ink-3">
-                            {holding.symbol}
-                          </span>
+                          <span className="text-faint text-ink-3">{holding.symbol}</span>
                         )}
                       </div>
                       <span className="truncate text-faint text-ink-3">
@@ -266,7 +214,7 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
                         {formatAllocationPct(holding.allocation_pct)}
                       </span>
                       {holding.change_pct != null && (
-                        <span className="rounded-full border border-hair bg-paper-2 px-1.5 py-px font-medium text-ink-2">
+                        <span className="font-medium text-ink-2">
                           {formatChangePct(holding.change_pct)}
                         </span>
                       )}
@@ -278,21 +226,11 @@ export function InteractivePortfolioCard({ card }: { card: PortfolioCard }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5 select-none">
+        <FoundFoot url={card.url}>
           <Button type="button" variant="quiet" size="sm" onClick={analyzePortfolio}>
             Analyze portfolio
           </Button>
-          {card.url && (
-            <a
-              href={card.url}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "quiet", size: "sm" })}
-            >
-              Open
-            </a>
-          )}
-        </div>
+        </FoundFoot>
       </div>
     </CardFrame>
   );

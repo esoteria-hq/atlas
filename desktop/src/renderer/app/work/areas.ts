@@ -88,9 +88,9 @@ export const AREAS: readonly Area[] = [
     // The page prints no example sentence beside the keys: the box and the tiles invite.
     ask: null,
     kinds: [
-      { id: "people", word: "People", mark: "people" },
+      { id: "people", word: "Find buyers", mark: "people" },
       { id: "outreach", word: "Outreach", mark: "mail" },
-      { id: "deals", word: "Deals", mark: "trend" },
+      { id: "deals", word: "Deals", mark: "deals" },
       { id: "calls", word: "Calls", mark: "phone" },
     ],
     starters: SALES_STARTERS,
@@ -106,7 +106,7 @@ export const AREAS: readonly Area[] = [
     // The page prints no example sentence beside the keys: the box and the tiles invite.
     ask: null,
     kinds: [
-      { id: "plans", word: "Plans", mark: "flag" },
+      { id: "plans", word: "Plans", mark: "plan" },
       { id: "content", word: "Content", mark: "doc" },
       { id: "reads", word: "Reads", mark: "eye" },
     ],
@@ -180,6 +180,15 @@ export const starterMark = (area: Pick<Area, "kinds">, starter: Starter): IconNa
 
 type SkillState = Pick<SkillView, "id" | "name" | "enabled" | "problem">;
 
+/** "a finance app": what a start waits on when the profile can connect none of that kind by
+ * name. */
+function anApp(category: Category): string {
+  const name = categoryName(category);
+  // "HR and recruiting" keeps its capitals.
+  const said = /^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+  return `${/^([aeiou]|HR)/.test(said) ? "an" : "a"} ${said} app`;
+}
+
 /** The engine's skill id is `<origin>:<path>` (`bundled:sales-inbox`), never the bare name. */
 export const skillName = (skill: Pick<SkillView, "name">) => skill.name;
 
@@ -187,7 +196,7 @@ export const skillName = (skill: Pick<SkillView, "name">) => skill.name;
  * only those whose skill is in
  * `skills`, enabled and with no problem. One that needs an app of a category no connected app is
  * of cannot run; its `needsName` is the first app of that category the profile can connect, else
- * the category's name. One that needs a single app cannot run until that app is connected; one
+ * the kind of app it is. One that needs a single app cannot run until that app is connected; one
  * whose app the profile does not offer at all is not listed. */
 export function startersFor(
   rows: readonly Starter[],
@@ -215,7 +224,7 @@ export function startersFor(
       listed.push({
         ...starter,
         canRun: on,
-        needsName: on ? null : (canConnect?.name ?? categoryName(category)),
+        needsName: on ? null : (canConnect?.name ?? anApp(category)),
       });
       continue;
     }

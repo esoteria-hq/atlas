@@ -2,14 +2,46 @@
 
 The Calendar, a meeting's page, the main process's meeting recorder and a meeting's task. Moved from `desktop/AGENTS.md`.
 
-- The Calendar (`app/calendar/`): the month with the chosen day beside it (`MonthGrid`,
-  `DayRail`), its styles in `calendar.css` (fixed six-week rows; a bar per meeting, or a diamond
-  when the cell is small). `useMeetings` reads a window of time; the month on screen and this
-  month are read apart, so the line always speaks of today. A meeting's documents and Open the
-  meeting open the Meeting page on the document pressed. Join (`use-join.ts`) opens the call's link
-  in the browser through the bridge (`window.atlas.links.open`, which only lets web and mail links
-  out) and notes it in `store/joined.ts`, so the Calendar and the meeting's page both say In the
-  call until it ends. Its view (month, day, open meeting) is remembered for Back. Find a time
+- The Calendar (`app/calendar/`) is a Day (`DayView.tsx`) or a Week (`WeekGrid.tsx`, `calendar.css`);
+  Day or Week is picked in the head. Day is walked sideways, 160 px an hour, and has three parts
+  (`lane.css`):
+  - The month in one line (`DayStrip.tsx`), each day with its meetings where they fall on it and a
+    frame round the hours in view. A press goes to a day, a pull runs through them, and the arrows
+    move by day and week, Page Up and Page Down by month.
+  - The lane (`DayLane.tsx`). `day-lane.ts` lays the month's days, and the day either side of it,
+    end to end: 8 am to 8 pm, more when a meeting or now is outside that, and a night folded into a
+    gap whose moon key opens its hours. What has gone is dots. A meeting (`MeetingLeaf.tsx`) stands
+    at its hour with a bar as long as it lasts; ones whose leaves would meet step down in rows, and
+    a leaf short of room drops to two lines, then one. Pressed, it opens where it stands: who is on
+    it, its brief, write-up and transcript (one quiet line when nothing was recorded), Join and Open
+    the meeting. A day's next meeting opens by itself unless that would hide another (`wouldCover`);
+    once today's are over it is the last. An all-day event stands by its day's name.
+  - What comes next (`ComingUp.tsx`), two rows of it where the window has room and there is that much
+    ahead. Once the lane is past the user's next meeting, `NextUp` names it at the end of the day's
+    own line, gone while the meeting itself is whole in view.
+
+  `use-day-walk.ts` says where the lane arrives (now a third in), which day it has been walked into
+  and what the keys do: Left and Right go between meetings, Page Up and Page Down a view, Home and End
+  the day's ends, Escape closes the open meeting. A letter is never a key here: typing opens the box. `lib/use-lane-scroll.ts` and
+  `lib/lane-stride.ts` move it, by time and not by frame, and hold the same hour in place when the
+  days under it change width. A free hour under the pointer (`free-hour.ts`, in Day and Week) offers
+  a half hour; pressed, or pulled as long as it should last, it opens New meeting on that time.
+  Every pull goes through `lib/until-let-go.ts`, so Escape puts back what it changed.
+
+  Every time here is on the user's own zone (`useRepZone`), never the computer's: `lib/day-clock.ts`
+  reads and sets a zone's clock, `lib/time.ts` puts it in words, and the functions in
+  `calendar-words.ts` take the zone last. A day is a plain `Date` whose year, month and day alone
+  count. Pass the zone; leaving it out means this computer's clock.
+
+  Its row in the rail is under Needs you, and stays lit on a meeting's page. `useMeetings` reads a
+  window of time; the month on screen and this month are read apart, so the line always speaks of
+  today, and `page-reads.ts` reads the user's month ahead by the same zone. A meeting's documents and
+  Open the meeting open the Meeting page on the document pressed. Join (`use-join.ts`) opens the
+  call's link in the browser through the bridge (`window.atlas.links.open`, which only lets web and
+  mail links out) and notes it in `store/joined.ts`, so the Calendar and the meeting's page both say
+  In the call until it ends. Its view (month, day, open meeting) is remembered for Back. With no
+  calendar, or an Atlas that can't read one yet, the days are dimmed and `inert` under one Connect
+  key. Find a time
   (`FindTime.tsx`) is a window over the page (`Modal`, Rule B): one Escape closes it or the
   by-hand form that takes its place (a field with words typed gives up focus first), and closing
   leaves focus on New meeting (Rule C.5). It offers free blocks only from a read of the user's own calendar: a failed
@@ -38,10 +70,15 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   you. A calendar card whose event gets a call
   link (`CalendarChange.conference`, as the booking card for a guest's pick has) says so.
 
-- A meeting (`app/meeting/`): what was written on the left, and one card on the right with who is
-  on it, the invite and the recording, with Rename. Join and Record audio/Stop are in the head;
-  Show transcript and Download transcript stand together. Times read `4 to 5:30 pm`
-  (`shared/clock-words.ts`, which every page's times come from). Its guests (`calendar/meeting-people.ts`) leave out the
+- A meeting (`app/meeting/`): the time it stands in runs across the top (its day before the call,
+  the recording's voices after, `RecordingShape.tsx`), what was written is under it, and at the
+  right one card has the invite and the recording, with Rename. From a window 1,240 px wide a
+  recording's transcript stands on that card (`TranscriptBeside.tsx`) and has no tab: pointing at a
+  promise or a risk lights the line it was said on there and on the recording (`quoted.ts`), and its
+  words aren't said again on the card. A voice no one has named, with one guest it could be, asks
+  "Priya?" (`voices.tsx`); Atlas can't tell a voice, so it never says so by itself. Join and Record audio/Stop are in the head;
+  In a narrower window Show transcript and Download transcript stand together. A call that is over
+  and has its recording offers no Record audio. Times read `4 to 5:30 pm` (`lib/day-clock.ts`). Its guests (`calendar/meeting-people.ts`) leave out the
   user, by `rep.get`'s `addresses` (`Rep.addresses`) and a card's own account; up to six show one <!-- allow-word: rep -->
   by one (`MeetingPeople.tsx`), past six as one line (`calendar/MeetingGuests.tsx`: faces,
   the names Atlas knows, "and N others", the count, "organised by" from `Meeting.organizer`, See
@@ -53,7 +90,7 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   its label, folded or shown, a recording whose mic heard the user's speakers
   (`Recording.speaker_bleed`) carries one line suggesting headphones next time
   (`record-words.headphonesNextTime`); a recording with none shows nothing there.
-  The Chat tab keeps `meeting-page:<meeting id>` before and after recording. The engine reads
+  What is asked here keeps `meeting-page:<meeting id>` before and after recording. The engine reads
   its retained invite and transcript for each ask; client-provided page lines never supply its
   ground. Once the engine has read the write-up into parts (`Recording.write_up`), the Write-up
   shows them (`WriteUpTab.tsx`: summary, decisions, risks, the user's promises as cards with Ask
@@ -113,6 +150,5 @@ session returned by meeting.history, including live resumed results. MeetingTask
 the owned Screen and renders Take over/Hand back controls; switching pages clears its selection.
 NotificationTarget carries session_id and an optional
 meeting_id through native alert clicks; renderer navigation opens that meeting's page with its
-task's progress brought into view (`tab: "task"`; the page has no tabs, a navigation's part only
-scrolls to it) when present. notification.claim receives viewing_meeting_id for focused meeting pages so their notices
+task's progress brought into view (`tab: "task"`) when present. notification.claim receives viewing_meeting_id for focused meeting pages so their notices
 stay quiet while their task is visible.

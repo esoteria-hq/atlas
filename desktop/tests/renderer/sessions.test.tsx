@@ -5,6 +5,7 @@ import type { MessageRole } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { fakeLayout, scrollPageTo } from "./fake-layout";
 import { engineDoes, openSessionPage, said, sessionCalls, sessionLog } from "./open-session";
+import { reachAtlas } from "./open-main-window";
 
 const group = () => screen.queryByRole("group", { name: "Chats" });
 const listed = () =>
@@ -181,6 +182,7 @@ describe("sessions in the rail", () => {
       }),
     );
     expect(sessionCalls(engine)).toEqual(["session.resume", "session.history"]);
+    reachAtlas();
     await user.type(messageBox(), "Brief me on Initech{Enter}");
     const run = await engine.nextRun();
     expect(said()).toEqual(["youBrief me on Initech", "atlas"]);

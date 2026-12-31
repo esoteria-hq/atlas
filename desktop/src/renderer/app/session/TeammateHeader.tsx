@@ -52,7 +52,7 @@ export function TeammateHeader({
               <span
                 data-teammate-coding-status=""
                 data-working=""
-                className="ml-1.5 inline-flex flex-none items-center gap-1.5 rounded-full bg-work-soft px-2 py-0.5 text-faint font-medium text-work"
+                className="ml-1.5 inline-flex flex-none items-center gap-1.5 rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2"
               >
                 <WorkingDots />
                 <span>{codingCount > 1 ? `Coding · ${codingCount}` : "Coding"}</span>

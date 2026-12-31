@@ -1,21 +1,20 @@
 // The Connect card in a chat (docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md):
-// Atlas's offer to connect the app
-// that would do the user's request, or do it clearly better, under its answer: the app's
-// mark, its name with its shelf and what Atlas reads there, and Connect (no Not now: the user's next
-// message answers it, as every chat card): the app's sign-in started from here, in the browser, so
-// the card is the ask (the user, 2026-11-06); an app that asks something first (an
-// address, a note before its sign-in, an admin) opens its own steps on Connectors, as its tile. An
-// offer, never "Stuck", with no Grow/Save/Answer tag. It is one row in every state
-// (the user, 2026-11-06): no head line, rule or footer. While the
-// sign-in is open in the browser the row reads "Waiting for <app>" with Reopen. Connecting it is the
-// user's reply and Atlas carries on; settled, the same row says which account and workspace answered
-// it (`connected_account`, `connected_workspace`) or that the app isn't connected, without a Connect
-// key. One naming the account or
-// workspace the work needs (`target_account`, `target_workspace`) is for another account of an app
-// already there: Add account opens its Manage on Add another account, and while it waits a sign-in
-// that misses it reads "Connected <that account>" (`missed_account`), asking again. It is one of
-// the reply's asked cards (`AskedCards.tsx`). For an app that connects with only a key
-// (`key_help`), the card asks for the key itself in the card frame (`KeyCard`).
+// Atlas's offer to connect the app that would do the user's request, or do it clearly better,
+// under its answer: the app's mark, its name with its shelf and what Atlas reads there, and
+// Connect (no Not now: the user's next message answers it, as every chat card): the app's sign-in
+// started from here, in the browser, so the card is the ask (the user, 2026-11-06); an app that
+// asks something first (an address, a note before its sign-in, an admin) opens its own steps on
+// Connectors, as its tile. An offer, never "Stuck", with no Grow/Save/Answer tag. It is one row
+// in every state (the user, 2026-11-06): no head line, rule or footer. While the sign-in is open
+// in the browser the row reads "Waiting for <app>" with Reopen. Connecting it is the user's reply
+// and Atlas carries on; settled, the same row says which account and workspace answered it
+// (`connected_account`, `connected_workspace`) or that the app isn't connected, without a Connect
+// key. One naming the account or workspace the work needs (`target_account`, `target_workspace`)
+// is for another account of an app already there: Add account opens its Manage on Add another
+// account, and while it waits a sign-in that misses it reads "Connected <that account>"
+// (`missed_account`), asking again. It is one of the reply's asked cards (`AskedCards.tsx`). For
+// an app that connects with only a key (`key_help`), the card asks for the key itself in the card
+// frame (`KeyCard`).
 import { answerOf } from "../../api";
 import { useId, useState, type FormEvent } from "react";
 import type { CompanionOffer, ConnectCard } from "../../../contract/generated";
@@ -200,18 +199,21 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
     <div className="flex flex-col items-start gap-1.5">
       <section
         aria-label={label}
-        className="flex max-w-full min-w-0 items-center gap-3 rounded-[14px] border border-hair bg-paper-2 px-3.5 py-3 text-body shadow-(--shadow-card)"
+        className={cn(
+          "flex w-full min-w-0 items-center gap-4 rounded-paper-2 bg-paper-2 p-4 text-body",
+          card.state === "waiting" ? "shadow-(--shadow-raise)" : "shadow-(--shadow-card)",
+        )}
       >
         <ConnectorMark
           c={{
             id: preset?.service_id ?? card.connector,
             monogram: card.name.slice(0, 2).toUpperCase(),
           }}
-          small
+          large
         />
-        <div className="mr-3 flex min-w-0 flex-col gap-0.5">
+        <div className="mr-auto flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 className="m-0 min-w-0 truncate text-body font-medium text-ink" title={name}>
+            <h3 className="m-0 min-w-0 truncate text-title font-medium text-ink" title={name}>
               {name}
             </h3>
             {needsSignIn && <CardStatePill state={{ word: "Needs sign-in", tone: "failure" }} />}
@@ -287,7 +289,7 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         </span>
       </section>
       {signingIn && signIn.code && (
-        <div className="w-full max-w-[420px] rounded-[14px] border border-hair bg-paper-2 p-3.5 shadow-(--shadow-card)">
+        <div className="w-full max-w-[420px] rounded-paper-2 bg-paper-2 p-4 shadow-(--shadow-card)">
           <SignInCodeShown code={signIn.code} provider={card.name} />
         </div>
       )}

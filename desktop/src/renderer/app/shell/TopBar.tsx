@@ -3,6 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Bar`.
 import { useStore } from "@nanostores/react";
 import { Fragment, useSyncExternalStore } from "react";
+import { useKeptOnPage, useSaidOnPage, useTryAgain } from "../../components/atlas-out";
 import { Icon } from "../../components/icon";
 import { TalkKey } from "../../components/voice-keys";
 import { Button } from "../../components/ui/button";
@@ -10,7 +11,6 @@ import { toast } from "../../components/toast";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { sectionLabel } from "./nav";
-import { PageOrb } from "./PageOrb";
 import { useSetTopBarEndSlot, useShellMeta } from "./screen-meta";
 import { comingBack } from "./keep-place";
 import { useHealth } from "../../api/health";
@@ -18,7 +18,7 @@ import { blockedConnections, useNeeds } from "../../api/needs";
 import { useHealthLineDismissed } from "../../store/dismissed-lines";
 import { useShownReach } from "../../store/reach";
 import { useEngineUpdateTransitioning } from "../../store/self-hosting";
-import { REACH_WORDS } from "../../../shared/reach";
+import { REACH_WORDS, SHOWING_LAST } from "../../../shared/reach";
 import { type KeyNotice, dictateKeyWord, keyNotices } from "../../../shared/key-health";
 import { useKeysHealth } from "../../lib/use-keys-health";
 import { composeKeyName, computerWord } from "../../lib/platform";
@@ -48,9 +48,9 @@ export function TopBar({
     <header
       data-top-bar=""
       className={cn(
-        "@container/bar flex h-12 flex-none items-center gap-3 px-4",
+        "@container/bar relative z-1 flex h-12 flex-none items-center gap-3 px-4",
         lights && folded && "pl-7",
-        meta?.hideBar && "min-[761px]:hidden",
+        meta?.hideBar && "min-[760px]:hidden",
       )}
     >
       <Button
@@ -114,7 +114,6 @@ export function TopBar({
       <BarLine />
       <TalkKey />
       <div ref={setEndSlot} className="no-drag flex flex-none items-center gap-1 empty:hidden" />
-      <PageOrb />
     </header>
   );
 }
@@ -128,14 +127,27 @@ export function BarLine() {
   const keys = useKeyTrouble();
   const engineUpdating = useEngineUpdateTransitioning();
   const computer = computerWord();
-  const out = REACH_WORDS[useShownReach()].banner;
+  const reach = useShownReach();
+  const out = REACH_WORDS[reach].banner;
+  const saidOnPage = useSaidOnPage();
+  const kept = useKeptOnPage();
+  const { tryAgain } = useTryAgain();
   const words = alert ? `${alert.text}. ${alert.detail}` : null;
   const { dismissed, dismiss } = useHealthLineDismissed(health.isSuccess && words === null);
   if (out) {
     if (engineUpdating) {
       return <TopBarLine name="Updating Atlas" text={`Updating Atlas on this ${computer}…`} />;
     }
-    return <TopBarLine name={out.name} text={out.words} />;
+    if (reach !== "offline") return <TopBarLine name={out.name} text={out.words} />;
+    // The page says it itself where it has nothing to show.
+    if (saidOnPage) return null;
+    return (
+      <TopBarLine
+        name={out.name}
+        text={kept ? `${out.words} ${SHOWING_LAST}` : out.words}
+        act={{ label: "Try again", run: tryAgain }}
+      />
+    );
   }
   if (alert?.kind === "model") {
     if (section === "home") return null;
@@ -240,7 +252,11 @@ export function TopBarLine({
       aria-label={name}
       data-bar-line=""
       title={whole}
-      className="flex h-[30px] min-w-0 max-w-[min(520px,55%)] flex-[0_1_auto] items-center gap-1.5 text-meta"
+      className={cn(
+        "flex h-[30px] min-w-0 max-w-[min(520px,55%)] flex-[0_1_auto] items-center gap-1.5 rounded-[10px] bg-paper-2 pr-1 pl-3 text-meta shadow-(--shadow-card) [&:not(:has(button))]:pr-3",
+        // Its words give way in a narrow window, and their room with them.
+        quiet && "max-[1099px]:pl-1",
+      )}
     >
       <span className={cn("min-w-0 truncate", "text-ink-2", quiet && "max-[1099px]:sr-only")}>
         {text}

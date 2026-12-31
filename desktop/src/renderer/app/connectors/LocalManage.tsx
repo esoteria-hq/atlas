@@ -13,6 +13,7 @@ import {
   switchable,
   VAULT_KEY,
 } from "../../api/local-connectors";
+import { useRepZone } from "../../api/settings";
 import { ModalField } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
@@ -309,6 +310,7 @@ function FeedsManage({
   const queries = useQueryClient();
   const offline = useOffline();
   const clock = useNow(60_000);
+  const zone = useRepZone();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const { busy, problem, run } = useChange(
@@ -349,7 +351,7 @@ function FeedsManage({
                     {feed.url}
                   </p>
                   <p className="m-0 text-faint text-ink-3">
-                    {feed.observed_at ? cap(readWhen(feed.observed_at, now)) : "Not read yet"}
+                    {feed.observed_at ? cap(readWhen(feed.observed_at, now, zone)) : "Not read yet"}
                   </p>
                 </div>
                 <Button

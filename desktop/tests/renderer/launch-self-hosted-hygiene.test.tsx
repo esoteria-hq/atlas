@@ -47,7 +47,7 @@ it("hides Browsing through this Mac, unavailable RSS feeds, internal research ti
   });
 
   await railTo(user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   expect(await screen.findByText("Hacker News")).toBeInTheDocument();
   expect(screen.queryByText("Browsing through this Mac")).toBeNull();
   expect(screen.queryByText("RSS and Atom feeds")).toBeNull();
@@ -56,7 +56,7 @@ it("hides Browsing through this Mac, unavailable RSS feeds, internal research ti
 
   await railTo(user, "Settings");
   const nav = await screen.findByRole("navigation", { name: "Settings" });
-  await user.click(within(nav).getByRole("button", { name: "Vault" }));
-  await screen.findByRole("heading", { level: 2, name: "Vault" });
+  await user.click(within(nav).getByRole("button", { name: "Privacy and vault" }));
+  await screen.findByRole("heading", { level: 3, name: "Vault" });
   expect(screen.queryByText(/cloud computer's scripts/i)).toBeNull();
 });

@@ -32,7 +32,7 @@ import { iconOf } from "../trail";
 
 const NOT_SAVED = "Atlas couldn't save that rule. Nothing changed.";
 
-export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?: boolean }) {
+export function HomeResult({ record }: { record: TrailEntry }) {
   const navigator = useNavigator();
   useSeenOnOpening(record.id);
   const worth = typeof record.value?.worth === "object" ? record.value.worth : undefined;
@@ -44,46 +44,6 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
   const letGo = letGoOf(by);
   const rule = useSavedRule(by?.kind === "rule" ? by.name : null);
   const opens = record.receipt?.opens;
-  const byRule = bare && by?.kind === "rule";
-  const body = (
-    <>
-      <FigureSource of={category} />
-      {record.receipt?.sent && <Sent sent={record.receipt.sent} />}
-      {letGo && (
-        <CardRuleBox
-          label={byRule ? "Went without asking, by your rule." : letGo.label}
-          action={
-            rule ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => navigator.go("settings", { tab: "reach", id: rule })}
-              >
-                Edit rule
-              </Button>
-            ) : undefined
-          }
-        >
-          {byRule ? undefined : ownWordsMarked(letGo.words)}
-        </CardRuleBox>
-      )}
-      {(offersAskFirst(by) || opens) && (
-        <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
-          {opens && (
-            <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
-              Open in {opens.app}
-            </CardMainKey>
-          )}
-        </CardFoot>
-      )}
-    </>
-  );
-  if (bare)
-    return (
-      <div data-open-row="" className="flex flex-col gap-2.5">
-        {body}
-      </div>
-    );
   return (
     <CardFrame label={record.text} book={bookOf(category)}>
       <CardHead
@@ -97,7 +57,35 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
         }
       />
       <CardHeading>{record.text}</CardHeading>
-      {body}
+      <FigureSource of={category} />
+      {record.receipt?.sent && <Sent sent={record.receipt.sent} />}
+      {letGo && (
+        <CardRuleBox
+          label={letGo.label}
+          action={
+            rule ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => navigator.go("settings", { tab: "reach", id: rule })}
+              >
+                Edit rule
+              </Button>
+            ) : undefined
+          }
+        >
+          {ownWordsMarked(letGo.words)}
+        </CardRuleBox>
+      )}
+      {(offersAskFirst(by) || opens) && (
+        <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
+          {opens && (
+            <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
+              Open in {opens.app}
+            </CardMainKey>
+          )}
+        </CardFoot>
+      )}
     </CardFrame>
   );
 }

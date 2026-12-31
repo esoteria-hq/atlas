@@ -145,8 +145,8 @@ function records(): WireRecord[] {
     wireRecord({
       id: "brief-today",
       kind: "made",
-      at: ago(3.5),
-      text: "Two renewals need you before noon",
+      at: ago(2),
+      text: "Two renewals need you today",
       detail: "Morning brief · Acme's board meets at 2 pm.",
       origin: "document:morning",
       link: { to: "document", id: "brief-today", tab: null },

@@ -83,8 +83,8 @@ describe("hover-to-peek collapsed rail", () => {
     hoverEnter(nav);
     await waitFor(() => expect(nav).toHaveAttribute("data-rail-peeking"));
 
-    await user.click(within(nav).getByRole("button", { name: "Work" }));
-    const workMenu = await screen.findByRole("menu", { name: "Work" });
+    await user.click(within(nav).getByRole("button", { name: "Work areas" }));
+    const workMenu = await screen.findByRole("menu", { name: "Work areas" });
 
     // Moving the pointer off the rail onto the floating Work menu keeps the rail open.
     hoverLeave(nav);

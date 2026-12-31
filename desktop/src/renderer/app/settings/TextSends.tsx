@@ -45,7 +45,12 @@ export function TextSendsSection() {
         <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
       ) : (
         <ul className={ROWS}>
-          <Row anchor="text-anyone" title={WITHOUT_ASKING} sub="Every text goes without a card.">
+          <Row
+            icon="chat"
+            anchor="text-anyone"
+            title={WITHOUT_ASKING}
+            sub="Every text goes without a card."
+          >
             <Switch
               on={read.data.without_asking}
               label={WITHOUT_ASKING}
@@ -54,6 +59,7 @@ export function TextSendsSection() {
             />
           </Row>
           <Row
+            icon="people"
             anchor="text-people"
             title={ALLOWED_PEOPLE}
             sub="Added when you press Always allow on a text."

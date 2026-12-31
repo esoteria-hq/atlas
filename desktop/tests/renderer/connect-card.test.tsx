@@ -20,7 +20,7 @@ import { DEVICE_CODE } from "./fake-connections-engine";
 import { FakeEngine } from "./fake-engine";
 import { ANY_STEP } from "./fake-run";
 import { agreeToGoogle } from "./google-notice";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox, openFromRail, openSessionPage } from "./open-session";
 
 const WHY = "I need HubSpot to read Acme's deal history.";
@@ -74,7 +74,7 @@ it("arrives live as a row under Atlas's answer: the app, what it is, and Connect
   expect(card.queryByText(/\d:\d\d/)).toBeNull();
 });
 
-it("a server the user named by its address opens Add a custom connector filled in, from the chat", async () => {
+it("a server the user named by its address opens Add a connector filled in, from the chat", async () => {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Connect our runbooks MCP server{Enter}");
@@ -97,7 +97,7 @@ it("a server the user named by its address opens Add a custom connector filled i
 
   await opened.user.click(card.getByRole("button", { name: "Connect" }));
 
-  const drawer = within(await screen.findByRole("dialog", { name: "Add a custom connector" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "Add a connector" }));
   expect(drawer.getByRole("textbox", { name: "Server URL" })).toHaveValue(url);
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue(
     "mcp.runbooks.example.com",
@@ -157,7 +157,7 @@ it("a lost custom connection's card shows Needs sign-in and opens that connectio
 
   const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom connector" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Sales CRM");
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
 });
 it("a server's card waits for the custom connections before Connect, never adding a second", async () => {
   const engine = new FakeEngine();
@@ -175,8 +175,8 @@ it("a server's card waits for the custom connections before Connect, never addin
 
   const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom connector" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
-  expect(screen.queryByRole("dialog", { name: /Add a custom connector/ })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Add a connector/ })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
 });
 
 it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries on and the card asks no more", async () => {
@@ -195,7 +195,7 @@ it("Connect starts HubSpot's sign-in from the chat; once connected Atlas carries
     ).toBe(true),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
   const waiting = within(await screen.findByRole("region", { name: "Waiting for HubSpot" }));
   expect(waiting.getByText(/Sign in to HubSpot in your browser/)).toBeVisible();
   expect(waiting.getAllByRole("button").map((key) => key.textContent)).toEqual([
@@ -401,6 +401,7 @@ async function askConnector(
         },
       })
     : await openSessionPage(engine);
+  if (options) reachAtlas();
   await opened.user.type(messageBox(), `Connect ${name}{Enter}`);
   const run = await engine.nextRun();
   await engineDoes(() => {
@@ -447,7 +448,7 @@ it("a needs_reconnect card matches its connection tile, shows its subtitle, and 
       ),
     ).toBe(true),
   );
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
   expect(await screen.findByRole("region", { name: "Waiting for Linear" })).toBeVisible();
 });
 
@@ -502,7 +503,7 @@ it("Connect for GitHub Device Flow shows the code inline in chat instead of a to
   expect(screen.getByRole("button", { name: "Copy code" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Open GitHub" }));
   expect(linksOpen).toHaveBeenCalledWith("https://github.com/login/device");
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
 });
 
 it("an OAuth refusal renders SignInProblemNote inline with any IT admin link", async () => {
@@ -605,7 +606,7 @@ it("disables Connect while connector.list is pending, then signs in inline once 
   await user.click(connect);
 
   expect(await screen.findByRole("region", { name: "Waiting for HubSpot" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
 });
 
 it("offers Copy link while waiting, nudges after 10 minutes without cancelling, and Try again starts a fresh link", async () => {
@@ -678,7 +679,7 @@ it("a Hosted MCP preset card shows category and about, and opens Connect <Preset
     server_url: vercel.url,
   });
 
-  expect(region).toHaveClass("bg-paper-2", "border", "border-hair", "rounded-[14px]");
+  expect(region).toHaveClass("bg-paper-2", "rounded-paper-2");
   expect(card.getByRole("heading", { name: "Vercel" })).toBeVisible();
   expect(
     await card.findByText("Engineering · Inspect and manage web projects and deployments."),
@@ -691,7 +692,7 @@ it("a Hosted MCP preset card shows category and about, and opens Connect <Preset
 
   const drawer = within(await screen.findByRole("dialog", { name: "Connect Vercel" }));
   expect(drawer.getByText("Inspect and manage web projects and deployments.")).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
 });
 
 it("a native reconnect card shows Needs sign-in, Sign in again Ink button, Waiting, and settles to Connected", async () => {
@@ -726,7 +727,7 @@ it("a native reconnect card shows Needs sign-in, Sign in again Ink button, Waiti
       ),
     ).toBe(true),
   );
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
   const waiting = within(await screen.findByRole("region", { name: "Waiting for Linear" }));
   expect(waiting.getByText("Waiting").closest("[data-card-state]")).toHaveAttribute(
     "data-card-state",

@@ -146,7 +146,7 @@ export function SubagentModelSection({
   return (
     <Group title="Subagents" anchor="subagent-model">
       <ul className={ROWS}>
-        <Row title={title} sub={subtitle}>
+        <Row icon="people" title={title} sub={subtitle}>
           <div className="flex items-center gap-2">
             {sub && (
               <Button

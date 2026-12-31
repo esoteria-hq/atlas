@@ -13,7 +13,14 @@ const states: Record<SourceState, string> = {
   none: "On demand",
 };
 
-export function SourceMonitoring({ connectionId }: { connectionId: string }) {
+export function SourceMonitoring({
+  connectionId,
+  quiet = false,
+}: {
+  connectionId: string;
+  /** One of a list, where a read that failed would say so once a row. */
+  quiet?: boolean;
+}) {
   const engine = useEngine();
   const read = useQuery({
     queryKey: ["source-health"],
@@ -22,6 +29,7 @@ export function SourceMonitoring({ connectionId }: { connectionId: string }) {
   });
   const sources =
     read.data?.connections.filter((source) => source.connection_id === connectionId) ?? [];
+  if (read.isError && quiet) return null;
   if (read.isError)
     return (
       <ReadFailed
@@ -34,7 +42,7 @@ export function SourceMonitoring({ connectionId }: { connectionId: string }) {
   return (
     <section aria-label="Monitoring" className="flex flex-col gap-2 text-meta">
       <h3 className="m-0 text-body font-medium">Monitoring</h3>
-      <div className="flex flex-col rounded-paper shadow-edge [&>*+*]:border-t [&>*+*]:border-hair-2">
+      <div className="flex flex-col rounded-paper-2 shadow-(--shadow-card) [&>*+*]:border-t [&>*+*]:border-hair-2">
         {sources.map((source) => (
           <div key={source.product} className="px-4 py-3">
             <p className="m-0 font-medium">

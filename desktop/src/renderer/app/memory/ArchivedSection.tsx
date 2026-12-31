@@ -1,6 +1,7 @@
 // All archived memory: still-current facts kept outside the prompt, each with Restore and Forget.
 import { useState } from "react";
 import type { ArchivedLineItem } from "../../api/memory";
+import { useRepZone } from "../../api/settings";
 import { Button } from "../../components/ui/button";
 import { whenOf } from "../../lib/time";
 import { useOffline } from "../../store/reach";
@@ -28,6 +29,7 @@ export function ArchivedSection({
   changes: FileChanges;
 }) {
   const offline = useOffline();
+  const zone = useRepZone();
   const [shown, setShown] = useState(PAGE);
   return (
     <>
@@ -39,12 +41,12 @@ export function ArchivedSection({
       {lines.length ? (
         <ol className={LINES}>
           {lines.slice(0, shown).map((line) => {
-            const cite = citeOf(line.source, line.at, now);
+            const cite = citeOf(line.source, line.at, now, zone);
             return (
               <li className={LINE} key={`${line.file}:${line.text}`}>
                 <span className="col-start-1">{line.shown}</span>
                 <Cite>
-                  {SECTION[line.file]} · archived {whenOf(new Date(line.movedAt), now)}
+                  {SECTION[line.file]} · archived {whenOf(new Date(line.movedAt), now, zone)}
                   {cite ? ` · ${cite}` : ""}
                 </Cite>
                 <div className="col-span-full flex items-start gap-1">

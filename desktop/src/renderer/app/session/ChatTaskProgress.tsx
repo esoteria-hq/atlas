@@ -203,18 +203,19 @@ function PauseCard({ task, refresh }: { task: TaskView; refresh: () => void }) {
   return (
     <CardFrame id={task.id} label={said} compact>
       <CardHead
-        icon="info"
+        icon="pause"
         kind={CARD_KIND.stuck}
         tag={<CardStatePill state={{ word: "Paused", tone: "stopped" }} />}
+        plain
+        title={<CardHeading>{said}</CardHeading>}
       />
-      <div className="flex flex-col gap-0.5">
-        <CardHeading>{said}</CardHeading>
-        <p className="m-0 text-meta text-ink-2">
-          {task.wait_reason === "budget"
-            ? "Keep going lets Atlas spend more on this."
-            : "Write in the chat to tell Atlas how to go on, or carry on as it was."}
+      {task.wait_reason === "budget" ? (
+        <p className="m-0 text-meta text-ink-2">Keep going lets Atlas spend more on this.</p>
+      ) : (
+        <p className="sr-only">
+          Write in the chat to tell Atlas how to go on, or carry on as it was.
         </p>
-      </div>
+      )}
       {problem && <CardProblem>{problem}</CardProblem>}
       <CardFoot>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act("stop")}>

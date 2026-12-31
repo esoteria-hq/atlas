@@ -1,13 +1,16 @@
-// Routines commerce section: active deliveries, price/restock/reorder watches, and monthly
+// Commerce on Routines' lane: active deliveries, price/restock/reorder watches, and monthly
 // savings.
 import type { CommerceWatchKind, WatchView } from "../../../contract/generated";
-import { BookMark } from "../../components/book-mark";
+import { Money } from "../../components/book-mark";
 import { CardProblem } from "../../components/card-frame";
-import { Section } from "../../components/page";
+import type { IconName } from "../../components/icon";
+import { Plate } from "../../components/plate";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import { cn } from "../../lib/utils";
 import { useCommerceTracking } from "../../store/commerce";
+import { bareSaving } from "../../lib/words";
+import { CardGroup } from "./CardGroup";
 import { ShipmentCardView } from "../cards/ShipmentCard";
 
 const WATCH_KIND_LABELS: Record<CommerceWatchKind, string> = {
@@ -17,6 +20,13 @@ const WATCH_KIND_LABELS: Record<CommerceWatchKind, string> = {
   subscription_trial: "Trial watch",
 };
 
+const WATCH_ICON: Record<CommerceWatchKind, IconName> = {
+  price_drop: "tag",
+  restock: "reload",
+  buy_then: "card",
+  subscription_trial: "clock",
+};
+
 function formatRenewDate(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toLocaleDateString("en-US", {
     month: "short",
@@ -24,36 +34,30 @@ function formatRenewDate(epochSeconds: number): string {
   });
 }
 
-function savePillLabel(display: string | undefined): string {
-  const trimmed = (display ?? "").trim();
-  if (!trimmed) return "Save";
-  return /^save\b/i.test(trimmed) ? trimmed : `Save ${trimmed}`;
-}
-
 function WatchStatusPill({ status }: { status: WatchView["status"] }) {
   switch (status) {
     case "paused_over_ceiling":
       return (
-        <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2">
+        <span className="inline-flex flex-none items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2">
           Paused · over ceiling
         </span>
       );
     case "paused":
       return (
-        <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2">
+        <span className="inline-flex flex-none items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2">
           Paused
         </span>
       );
     case "expired":
       return (
-        <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2">
+        <span className="inline-flex flex-none items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint font-medium text-ink-2">
           Expired
         </span>
       );
     case "triggered":
     case "completed":
       return (
-        <span className="inline-flex flex-none items-center rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]">
+        <span className="inline-flex flex-none items-center rounded-[6px] bg-paper-2 px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]">
           {status === "triggered" ? "Triggered" : "Completed"}
         </span>
       );
@@ -93,43 +97,50 @@ function WatchRow({
   return (
     <li
       data-commerce-watch={watch.id}
-      className="flex items-center gap-3.5 border-t border-hair-2 px-sheet py-4 first:border-t-0"
+      data-walk-item={active ? "pine" : ""}
+      className="flex w-[264px] flex-none list-none"
     >
-      <Switch
-        on={active}
-        disabled={busy || immutable}
-        onFlip={() => onToggle(!active)}
-        label={watch.title}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={cn("text-row font-medium text-ink", !active && "text-ink-3")}>
+      <div className="routine-card leaf">
+        <div className="routine-head">
+          <Plate icon={WATCH_ICON[watch.kind]} size="m" light={active ? undefined : null} />
+          <Switch
+            on={active}
+            disabled={busy || immutable}
+            onFlip={() => onToggle(!active)}
+            label={watch.title}
+          />
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-y-auto">
+          <span
+            className={cn("text-row leading-[1.3] font-medium text-ink", !active && "text-ink-3")}
+          >
             {watch.title}
           </span>
-          <span className="inline-flex flex-none items-center rounded-full bg-paper px-2 py-0.5 text-faint text-ink-2">
-            {WATCH_KIND_LABELS[watch.kind]}
-          </span>
-          <WatchStatusPill status={watch.status} />
-          {(watch.savings_minor ?? 0) > 0 && (
-            <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
-              <BookMark book="save" />
-              <span>{savePillLabel(watch.savings_display)}</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex flex-none items-center rounded-[6px] bg-paper px-2 py-0.5 text-faint text-ink-2">
+              {WATCH_KIND_LABELS[watch.kind]}
             </span>
-          )}
+            <WatchStatusPill status={watch.status} />
+            {(watch.savings_minor ?? 0) > 0 && (
+              <Money book="save" figure={bareSaving(watch.savings_display ?? "")} word />
+            )}
+          </div>
+          {details && <span className="text-meta text-ink-3">{details}</span>}
+          {watch.last_note && <span className="text-meta text-ink-2">{watch.last_note}</span>}
         </div>
-        {details && <span className="text-meta text-ink-3">{details}</span>}
-        {watch.last_note && <span className="text-body text-ink-2">{watch.last_note}</span>}
+        <div className="routine-foot">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            aria-label={`Remove ${watch.title}`}
+            onClick={onDelete}
+          >
+            Remove
+          </Button>
+        </div>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        disabled={busy}
-        aria-label={`Remove ${watch.title}`}
-        onClick={onDelete}
-      >
-        Remove
-      </Button>
     </li>
   );
 }
@@ -150,55 +161,47 @@ export function CommerceSection() {
 
   const savingsPill =
     monthlySavingsMinor > 0 ? (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2.5 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
-        <BookMark book="save" />
-        <span>Saved {monthlySavingsDisplay} this month</span>
+      <span className="inline-flex items-center gap-1 text-faint text-ink-2">
+        <Money book="save" figure={monthlySavingsDisplay} done word /> this month
       </span>
     ) : null;
 
   return (
     <>
       {deliveries.length > 0 && (
-        <Section
-          label="Active deliveries"
-          right={
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-meta text-ink-3">{deliveries.length}</span>
-              {savingsPill}
-            </div>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            {deliveries.map((delivery) => (
-              <ShipmentCardView key={delivery.id} delivery={delivery} />
-            ))}
-          </div>
-        </Section>
+        <CardGroup name="Deliveries" count={deliveries.length} keys={savingsPill}>
+          {deliveries.map((delivery) => (
+            <li
+              key={delivery.id}
+              data-walk-item="pine"
+              className="max-h-[352px] w-[460px] flex-none list-none overflow-y-auto"
+            >
+              <ShipmentCardView delivery={delivery} />
+            </li>
+          ))}
+        </CardGroup>
       )}
-
       {watches.length > 0 && (
-        <Section
-          label="Price, restock & reorder watches"
-          right={
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-meta text-ink-3">{watches.length}</span>
-              {deliveries.length === 0 && savingsPill}
-            </div>
-          }
+        <CardGroup
+          name="Watches"
+          count={watches.length}
+          keys={deliveries.length === 0 && savingsPill}
         >
-          {problem && <CardProblem>{problem}</CardProblem>}
-          <ul className="m-0 list-none rounded-sheet bg-paper-2 p-0 shadow-(--shadow-card)">
-            {watches.map((watch) => (
-              <WatchRow
-                key={watch.id}
-                watch={watch}
-                busy={pendingIds.includes(watch.id)}
-                onToggle={(active) => void toggleWatch(watch.id, active)}
-                onDelete={() => void deleteWatch(watch.id)}
-              />
-            ))}
-          </ul>
-        </Section>
+          {problem && (
+            <li className="w-[248px] flex-none list-none">
+              <CardProblem>{problem}</CardProblem>
+            </li>
+          )}
+          {watches.map((watch) => (
+            <WatchRow
+              key={watch.id}
+              watch={watch}
+              busy={pendingIds.includes(watch.id)}
+              onToggle={(active) => void toggleWatch(watch.id, active)}
+              onDelete={() => void deleteWatch(watch.id)}
+            />
+          ))}
+        </CardGroup>
       )}
     </>
   );

@@ -4,7 +4,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, statuses } from "./open-main-window";
+import { openMainWindow, statuses, reachAtlas } from "./open-main-window";
 import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 
 interface FakeSocketHarness {
@@ -174,6 +174,7 @@ describe("direct chat inline dictation", () => {
 
     const harness = installDictateHarness("Send the Q4 deck.");
     try {
+      reachAtlas();
       const box = screen.getByRole("textbox", { name: "Ask Atlas" });
       await user.type(box, "Urgent:");
 
@@ -252,6 +253,7 @@ describe("direct chat inline dictation", () => {
     const harness = installDictateHarness();
 
     try {
+      reachAtlas();
       const box = screen.getByRole("textbox", { name: "Ask Atlas" });
       await user.type(box, "Keep me");
       await user.click(screen.getByRole("button", { name: "Talk" }));
@@ -278,6 +280,7 @@ describe("direct chat inline dictation", () => {
     const harness = installDictateHarness("Warmed up words.");
 
     try {
+      reachAtlas();
       const box = screen.getByRole("textbox", { name: "Ask Atlas" });
       await user.click(screen.getByRole("button", { name: "Talk" }));
       const stopBtn = await screen.findByRole("button", { name: "Stop and type it in" });

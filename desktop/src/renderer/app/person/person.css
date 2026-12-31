@@ -1,0 +1,117 @@
+/* A person's page: the ground, then what Atlas knows on a lane under it; where the window is too
+   short for both, the two on one lane, the days first. */
+.person-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+/* Leaves as tall as their words, one under another and on into the next column. */
+.packed {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
+  align-items: start;
+  grid-auto-columns: max-content;
+  grid-auto-flow: column;
+  column-gap: 12px;
+}
+.known-leaf {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 18px 20px 16px;
+  border-radius: 16px;
+}
+.known-leaf[data-bare]:has(.known-fix) {
+  padding-right: 52px;
+}
+.known-name > h2 {
+  margin: 0;
+  padding-right: 32px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.known-columns {
+  flex: 1;
+  min-height: 0;
+  column-gap: 32px;
+  column-fill: auto;
+  overflow-wrap: anywhere;
+}
+.known-columns p:first-child {
+  margin-top: 0;
+}
+.known-fix {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.known-leaf:is(:hover, :focus-within) .known-fix {
+  opacity: 1;
+}
+@media (hover: none) {
+  .known-fix {
+    opacity: 1;
+  }
+}
+
+/* What waits on the user, standing at now side by side. */
+.now-tiles {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, var(--tile));
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.now-tiles[data-rows="1"] {
+  grid-template-rows: var(--tile);
+}
+.wait-tile {
+  display: flex;
+  width: 208px;
+  min-width: 0;
+  flex-direction: column;
+  padding: 12px 12px 10px 14px;
+  border-radius: 14px;
+  list-style: none;
+}
+.wait-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+  color: var(--color-ink-2);
+}
+.now-saying {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 100%;
+}
+
+/* A lane that fits has no rule under it, and ends inside the page. */
+.person-body .walk-lane[data-fits] {
+  margin-bottom: -26px;
+  padding-bottom: 48px;
+}
+
+/* With little on the page yet, a big window has the person larger at its head. */
+@media (min-height: 1100px) {
+  .person-little > :first-child [data-face][data-large] {
+    zoom: 2;
+  }
+}

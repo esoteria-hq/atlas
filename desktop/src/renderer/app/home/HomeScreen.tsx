@@ -1,46 +1,52 @@
 // Home: the greeting, the day's line and the ask box, then what stops Atlas and Today's output.
 import { useStore } from "@nanostores/react";
 import { financialWords, moneyLine, realizedBasis, useFinancial } from "../../api/financial";
-import { BOOK, BookMark } from "../../components/book-mark";
+import { BookMark } from "../../components/book-mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useRep } from "../../api/rep";
 import { useTimeZone } from "../../api/settings";
-import { needCounts, useNeeds } from "../../api/needs";
+import { isNews, needCounts, useNeeds } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
+import { Icon, type IconName } from "../../components/icon";
 import { ReadFailed, READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
 import { variant } from "../../lib/variant";
 import { greetingDraw, rememberGreeted, useGreetedHere } from "../../store/home-greeted";
 import { useNavigator } from "../../store/nav";
+import { useOffline } from "../../store/reach";
 import { useReadPageAhead } from "../page-reads";
-import { needsSentence } from "../needs/NeedsLine";
-import { useScreenMeta } from "../shell/screen-meta";
-import { AskBox } from "./AskBox";
-import { HomeToday, useToday } from "./HomeToday";
+import { needsSentence, waitingWords } from "../needs/NeedsLine";
+import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
+import { HomeAsk } from "./HomeAsk";
+import { HomeToday, meetingLeaves, useToday } from "./HomeToday";
 import { HomeModelNudge } from "./HomeModelNudge";
 import { HomeModelStatus } from "./HomeModelStatus";
+import { HomeLane } from "./home-row";
 import { HomeNeeds } from "./HomeNeeds";
 import { $homeOutput, HomeOutput } from "./HomeOutput";
 import { homeGreeting, momentIn } from "./greeting";
 import { useFirstDiscovery, discoveryWords } from "../../api/first-discovery";
-import { useTodayRecords } from "../../api/home-results";
+import { useDocuments } from "../../api/documents";
+import { useHandledToday } from "../../api/today-activity";
 import { useMailAccount } from "../../api/mail";
 import { useRoutines } from "../../api/routines";
+import type { CalendarMeeting } from "../../api/meetings";
 import { ConnectMail } from "./ConnectMail";
+import { ThemeKey } from "./ThemeKey";
+import { HomeClock } from "./HomeClock";
 import { asksForMailOf, connectFirstRun } from "./first-run";
 import { DiscoveryProgress } from "./DiscoveryProgress";
-import { SayHint } from "../../components/say";
-import { startSession, useChatStores, useDayPhrase } from "../session";
 import { every } from "../../lib/timers";
-import { useRovingList } from "../../components/use-roving-list";
+import { SHORT_WINDOW } from "../../components/orb/sun-path";
 import { useShorterThan } from "../../lib/use-window-height";
+import { bookWord } from "../../lib/words";
 
 export function HomeScreen() {
   useScreenMeta({ crumbs: [["Home"]] });
-  const rep = useRep();
+  const user = useRep();
   const discoveryQuery = useFirstDiscovery();
   const mail = useMailAccount();
   const asksForMail = asksForMailOf(discoveryQuery.data, mail);
@@ -48,7 +54,7 @@ export function HomeScreen() {
     discoveryQuery.data?.state === "waiting" && !asksForMail ? undefined : discoveryQuery.data;
   const discovering = discoveryWords(discovery);
   const discoveryOutOfDate = useOutOfDate([discoveryQuery]);
-  const greeting = useGreeting(rep.isPending, rep.data?.name ?? null);
+  const greeting = useGreeting(user.isPending, user.data?.name ?? null, useOffline());
   const {
     items,
     bothListsRead: needsRead,
@@ -58,13 +64,9 @@ export function HomeScreen() {
   } = useNeeds();
   const needs = needsSentence(items);
   const output = useStore($homeOutput);
-  const {
-    ref: walkRef,
-    onKeyDown: walkKeys,
-    onFocus: walkFocus,
-  } = useRovingList<HTMLDivElement>({ fromRest: true });
   const today = useToday();
-  const tight = useShorterThan(600);
+  // Under this the whole of it, down to the row, would not fit: the clock goes small.
+  const tight = useShorterThan(SHORT_WINDOW);
   const next = today.next;
   const quiet = items.length === 0 && output !== "some";
   const firstRun = connectFirstRun(asksForMail, items.length, output)
@@ -74,6 +76,7 @@ export function HomeScreen() {
       : null;
   const pressing = needCounts(items).now > 0;
   const modelOff = useModelOff();
+  const offline = useOffline();
   const [openFirst, setOpenFirst] = useState<(() => void) | null>(null);
   const onShut = (open: (() => void) | null) => setOpenFirst(() => open);
   const invitation: HomeInvitation = firstRun
@@ -85,194 +88,188 @@ export function HomeScreen() {
       : modelOff
         ? "none"
         : "door";
-  const day = [
-    // Needs you's head alone: what else waits, and the money in play, are Needs you's to say.
-    needs?.head,
-    next ? `${next.title || "A meeting"} at ${next.time}.` : null,
-  ].filter(Boolean);
+  const counts = { ...needCounts(items), news: needCounts(items.filter(isNews)).all };
 
   return (
     <div
+      data-home=""
       data-home-invitation={invitation}
-      className={cn(
-        READ_COLUMN,
-        "flex flex-col gap-8 pt-3 pb-24 max-[760px]:gap-6 max-[760px]:pt-4",
-        tight && "gap-5 pt-1 max-[760px]:gap-5 max-[760px]:pt-1",
-      )}
+      className="page-in relative flex min-h-full flex-col"
     >
-      <section
-        data-first-run={firstRun ?? undefined}
+      <TopBarEnd>
+        <ThemeKey />
+      </TopBarEnd>
+      {/* The hour and the ask stand a little over the middle of the room the day's things leave. */}
+      <span aria-hidden="true" className="flex-[2]" />
+      <div
         className={cn(
-          "flex flex-col items-center gap-3 text-center",
-          tight && "gap-1.5",
-          firstRun && "mt-[8vh]",
+          READ_COLUMN,
+          "flex flex-none flex-col gap-7 pt-6 pb-7 max-[760px]:gap-5 max-[760px]:pt-4",
+          tight && "gap-4 pt-1 pb-4 max-[760px]:pt-1",
         )}
       >
-        <div className="flex w-full flex-col gap-1.5">
-          <div data-home-head="" className="flex items-center justify-center gap-0.5">
-            <h1 className="m-0 min-h-[33px] min-w-0 font-display text-page" tabIndex={-1}>
-              {greeting}
-            </h1>
-          </div>
-          {needsFailed && !firstRun ? (
-            <div className="flex justify-center">
-              <ReadFailed what="what needs you" onRetry={needsRetry} busy={needsBusy} />
+        <section
+          data-first-run={firstRun ?? undefined}
+          data-home-words=""
+          className={cn("flex flex-col items-center gap-3 text-center", tight && "gap-1.5")}
+        >
+          <div className="flex w-full flex-col gap-1.5">
+            <div data-home-head="" className="flex items-center justify-center gap-0.5">
+              <h1
+                className="m-0 min-h-[33px] min-w-0 font-display"
+                aria-label={greeting ?? undefined}
+                tabIndex={-1}
+              >
+                <Greeting words={greeting} small={tight || !!firstRun} meetings={today.left} />
+              </h1>
             </div>
-          ) : (
-            <p className="m-0 min-h-[22px] text-row leading-[1.55] text-ink-3">
-              {firstRun === "connect"
-                ? "Connect your email and Atlas starts looking."
-                : day.length
-                  ? // What stops Atlas is said in ink, as Needs you says it.
-                    day.map((words, i) => (
-                      <Fragment key={i}>
-                        {i > 0 && " "}
-                        {i === 0 && needs?.stopped ? (
-                          <span className="font-medium text-ink">{words}</span>
-                        ) : (
-                          words
-                        )}
-                      </Fragment>
-                    ))
-                  : (discovering ??
-                    (!greeting || discoveryQuery.isPending
+            {needsFailed && !firstRun ? (
+              <div className="flex justify-center">
+                <ReadFailed what="what needs you" onRetry={needsRetry} busy={needsBusy} />
+              </div>
+            ) : (
+              <p className="m-0 min-h-[22px] text-row leading-[1.55] text-ink-3">
+                {firstRun === "connect" ? (
+                  "Connect your email and Atlas starts looking."
+                ) : needs ? (
+                  // The same two numbers as Needs you, and a way there.
+                  <Waiting {...counts} />
+                ) : (
+                  (discovering ??
+                  (!greeting || discoveryQuery.isPending
+                    ? ""
+                    : !needsRead
                       ? ""
-                      : !needsRead
-                        ? ""
-                        : // With nothing today either, Home's empty state is this one line.
-                          output === "empty"
-                          ? "Atlas hasn't found anything yet today."
-                          : "Nothing needs you right now."))}
-            </p>
-          )}
-          {!day.length && asksForMail && (
-            <div className="mt-3 w-full empty:hidden">
-              <ConnectMail main={firstRun === "connect"} />
-            </div>
-          )}
-          {discoveryOutOfDate &&
-            !day.length &&
-            discovering &&
-            firstRun !== "connect" &&
-            !(needsFailed && !firstRun) && <OutOfDateNote />}
-          {!firstRun && <FinancialLines />}
-          <HomeModelStatus />
-        </div>
-      </section>
-      <AskBox />
-      {invitation === "door" && <HomeSay />}
-      {!firstRun && !modelOff && <HomeStarters nextMeeting={next?.title ?? null} />}
-      {!firstRun && !modelOff && items.length === 0 && !asksForMail && <HomeModelNudge />}
-      <DiscoveryProgress state={discovery} />
-      <div
-        ref={walkRef}
-        onKeyDown={walkKeys}
-        onFocus={walkFocus}
-        hidden={!!firstRun}
-        className="flex flex-col gap-8"
-      >
-        <HomeNeeds onShut={onShut} showMe={invitation === "show-me" ? openFirst : null} />
-        <HomeOutput />
-        <HomeToday today={today} />
-        <HomePulseFooter hasMeetings={today.left.length > 0} />
+                      : // With nothing today either, Home's empty state is this one line.
+                        output === "empty"
+                        ? "Atlas hasn't found anything yet today."
+                        : "Nothing needs you right now."))
+                )}
+              </p>
+            )}
+            {!needs && asksForMail && (
+              <div className="mt-3 w-full empty:hidden">
+                <ConnectMail main={firstRun === "connect"} />
+              </div>
+            )}
+            {discoveryOutOfDate &&
+              !needs &&
+              discovering &&
+              firstRun !== "connect" &&
+              !(needsFailed && !firstRun) && <OutOfDateNote />}
+            {!firstRun && <FinancialLines />}
+            <HomeModelStatus />
+          </div>
+        </section>
+        <HomeAsk
+          nextMeeting={next?.title ?? null}
+          starts={!firstRun && !modelOff}
+          phrase={invitation === "door"}
+          offline={offline}
+        />
+        {!firstRun && !modelOff && items.length === 0 && !asksForMail && <HomeModelNudge />}
+        <DiscoveryProgress state={discovery} />
       </div>
+      <span aria-hidden="true" className="flex-[3]" />
+      {/* One screen of it: the hour and the ask, and the day's things under them. */}
+      <HomeLane hidden={!!firstRun}>
+        <HomeNeeds onShut={onShut} showMe={invitation === "show-me" ? openFirst : null} />
+        <HomeToday today={today} />
+        <HomeOutput told={meetingLeaves(today).map((m) => m.id)} />
+        <HomeRest />
+      </HomeLane>
     </div>
   );
 }
 
-function HomeStarters({ nextMeeting }: { nextMeeting: string | null }) {
-  const { chat } = useChatStores();
+/** What waits on the user, as Needs you counts it: what stops Atlas, then what is ready for a
+ * yes. */
+function Waiting(counts: { stops: number; all: number; news: number }) {
   const navigator = useNavigator();
-  const prompts = [
-    nextMeeting ? `Prep for ${nextMeeting}` : "Brief me on today",
-    "Check my unread emails",
-    "Summarize my open work",
+  return (
+    <button
+      type="button"
+      data-raw="word"
+      onClick={() => navigator.go("approvals")}
+      className="rounded-[6px] font-medium text-ink underline-offset-4 hover:underline"
+    >
+      {waitingWords(counts)}
+    </button>
+  );
+}
+
+/** Where the rest of the day is kept: a key each, at the row's end. */
+function HomeRest() {
+  const navigator = useNavigator();
+  const readAhead = useReadPageAhead();
+  const hasDocuments = (useDocuments().data?.documents.length ?? 0) > 0;
+  const routines = useRoutines().data?.routines ?? [];
+  const activeRoutines = routines.filter((routine) => routine.on).length;
+  const handledToday = useHandledToday();
+  const rest: readonly { icon: IconName; words: string; go: () => void; ahead?: () => void }[] = [
+    ...(handledToday > 0
+      ? [
+          {
+            icon: "yes" as const,
+            words: `${handledToday} handled today`,
+            go: () => navigator.go("approvals", { tab: "done" }),
+          },
+        ]
+      : []),
+    { icon: "clock", words: "Activity", go: () => navigator.go("trail") },
+    {
+      icon: "repeat",
+      words:
+        activeRoutines > 0
+          ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} on`
+          : "Routines",
+      go: () => navigator.go("routines"),
+      ahead: () => readAhead("routines"),
+    },
+    ...(hasDocuments
+      ? [{ icon: "doc" as const, words: "Documents", go: () => navigator.go("documents") }]
+      : []),
   ];
   return (
-    <div
-      aria-label="Quick prompts"
-      className="-mt-4 flex flex-wrap items-center justify-center gap-1.5 max-[760px]:-mt-2.5"
-    >
-      {prompts.map((prompt) => (
+    <div role="group" aria-label="More" className="home-rest">
+      {rest.map(({ icon, words, go, ahead }) => (
         <button
-          key={prompt}
+          key={icon}
           type="button"
           data-raw="chip"
-          onClick={() => startSession(chat, navigator, prompt)}
-          className="rounded-full border border-hair bg-paper-2 px-3 py-1 text-faint font-medium text-ink-2 transition-colors hover:bg-paper hover:text-ink"
+          aria-label={words}
+          title={words}
+          onPointerEnter={ahead}
+          onFocus={ahead}
+          onClick={go}
+          className="leaf group flex items-center gap-2 rounded-[10px] px-3 text-meta whitespace-nowrap text-ink-2 hover:text-ink"
         >
-          {prompt}
+          <Icon name={icon} size="s" />
+          <span>{words}</span>
         </button>
       ))}
     </div>
   );
 }
 
-function HomePulseFooter({ hasMeetings }: { hasMeetings: boolean }) {
-  const navigator = useNavigator();
-  const readAhead = useReadPageAhead();
-  const routines = useRoutines().data?.routines ?? [];
-  const activeRoutines = routines.filter((routine) => routine.on).length;
-  const handledToday = (useTodayRecords().data ?? []).filter(
-    (record) => record.kind === "did",
-  ).length;
-  const routineLabel =
-    activeRoutines > 0
-      ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} on`
-      : "Routines";
-  return (
-    <footer
-      data-home-pulse-footer=""
-      className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3"
-    >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <button
-          type="button"
-          onPointerEnter={() => readAhead("routines")}
-          onFocus={() => readAhead("routines")}
-          onClick={() => navigator.go("routines")}
-          className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
-        >
-          {routineLabel}
-        </button>
-        {!hasMeetings && (
-          <>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onPointerEnter={() => readAhead("calendar")}
-              onFocus={() => readAhead("calendar")}
-              onClick={() => navigator.go("calendar")}
-              className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
-            >
-              Calendar
-            </button>
-          </>
-        )}
-        {handledToday > 0 && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>{handledToday} handled today</span>
-          </>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={() => navigator.go("trail")}
-        className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
-      >
-        Activity →
-      </button>
-    </footer>
-  );
+/** The greeting, its clock the one big figure on the page: "Friday 6:01 am · Ready, Dana" said as
+ * one line, drawn as three. A greeting with no time in it is a plain title. */
+function Greeting({
+  words,
+  small,
+  meetings,
+}: {
+  words: string | null;
+  small: boolean;
+  meetings: readonly CalendarMeeting[];
+}) {
+  const said = words ? /^(\S+) (\S+)( [ap]m)? · (.+)$/.exec(words) : null;
+  if (!said) return <span className="text-page">{words}</span>;
+  const [, day = "", clock = "", half = "", rest = ""] = said;
+  return <HomeClock words={{ day, clock, half, rest }} small={small} meetings={meetings} />;
 }
 
 export type HomeInvitation = "card" | "show-me" | "door" | "none";
-
-function HomeSay() {
-  const today = useDayPhrase();
-  return <SayHint say={[today]} className="-mt-3.5 justify-center" />;
-}
 
 function FinancialLines() {
   const summary = useFinancial();
@@ -288,7 +285,7 @@ function FinancialLines() {
     <p
       role="group"
       aria-label={moneyLine(summary) ?? undefined}
-      className="m-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-meta text-ink-3"
+      className="m-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-meta font-medium text-ink"
     >
       {books.map((book) => (
         <button
@@ -299,10 +296,12 @@ function FinancialLines() {
         >
           <BookMark book={book} />{" "}
           <b className="font-bold text-ink">{financialWords(basis.figures, book)}</b>{" "}
-          {BOOK[book].word}
+          {bookWord(book, true)}
         </button>
       ))}
-      <span aria-hidden="true">this month</span>
+      <span aria-hidden="true" className="-ml-4">
+        this month
+      </span>
     </p>
   );
 }
@@ -314,7 +313,8 @@ const momentOf = (at: Date, zone: string | undefined) => {
 
 const CLOCK_MS = 60_000;
 
-function useGreeting(pending: boolean, name: string | null): string | null {
+/** `offline`: what is asked won't come, so the clock goes by this computer's own. */
+function useGreeting(pending: boolean, name: string | null, offline: boolean): string | null {
   const fixed = variant("greeting") === "b";
   const firstVisit = useFirstVisit();
   const timeZone = useTimeZone();
@@ -329,9 +329,8 @@ function useGreeting(pending: boolean, name: string | null): string | null {
     [zone],
   );
   const draw = fixed ? 0 : greetingDraw(momentOf(now, zone));
-  return pending || timeZone.isPending || firstVisit === null
-    ? null
-    : homeGreeting(now, name, draw, firstVisit, zone);
+  if (!offline && (pending || timeZone.isPending || firstVisit === null)) return null;
+  return homeGreeting(now, name, draw, firstVisit ?? false, zone);
 }
 
 function useFirstVisit(): boolean | null {

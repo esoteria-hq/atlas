@@ -43,7 +43,7 @@ it("says the people its evidence names and what is at stake, and nothing for one
   const row = await screen.findByRole("article", { name: "Renewals closing soon" });
   const stakes = row.querySelector("[data-suggestion-stakes]");
   expect(stakes).toHaveTextContent("Dana Whitfield and Omar Reyes");
-  expect(stakes?.querySelector("[data-row-money]")).toHaveTextContent("$48,000 Save");
+  expect(stakes?.querySelector("[data-row-money]")).toHaveTextContent("$48,000 to save");
   expect([...(stakes?.querySelectorAll("[data-face]") ?? [])].map((f) => f.textContent)).toEqual([
     "DW",
     "OR",
@@ -51,6 +51,18 @@ it("says the people its evidence names and what is at stake, and nothing for one
 
   const plain = screen.getByRole("article", { name: "Friday pipeline recap" });
   expect(plain.querySelector("[data-suggestion-stakes]")).toBeNull();
+});
+
+it("Not now leaves the keyboard on the suggestion beside it, and Undo on the one brought back", async () => {
+  const { user } = await openRoutines(
+    new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE, RENEWALS]),
+  );
+  const gone = await screen.findByRole("article", { name: "Friday pipeline recap" });
+  await user.click(within(gone).getByRole("button", { name: "Not now: Friday pipeline recap" }));
+  await waitFor(() => expect(screen.queryByText("Friday pipeline recap")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(suggestionOf("Renewals closing soon")));
+  await user.click(screen.getByRole("button", { name: /^Undo: Dismissed/ }));
+  await waitFor(() => expect(document.activeElement).toBe(suggestionOf("Friday pipeline recap")));
 });
 
 const QUARTER: RoutineSuggestion = {
@@ -101,7 +113,9 @@ it("Atlas's suggestions are rows saying what it found, who, its area and when it
     within(quarter).getByText("Would run every Monday at 9 am · first Mon 9 am"),
   ).toBeVisible();
   for (const key of ["Add routine", "Change it first", "Not now"])
-    expect(within(quarter).getByRole("button", { name: key })).toBeEnabled();
+    expect(
+      within(quarter).getByRole("button", { name: `${key}: Quarter-end chase` }),
+    ).toBeEnabled();
   expect(document.querySelectorAll(".dotlight")).toHaveLength(0);
   expect(screen.queryByRole("button", { name: "Close card" })).toBeNull();
 });
@@ -112,7 +126,7 @@ it("Add routine adds a suggestion at once, and Not now sets one aside with Undo"
   await user.click(
     within(await screen.findByRole("article", { name: "Friday pipeline recap" })).getByRole(
       "button",
-      { name: "Add routine" },
+      { name: /^Add routine: / },
     ),
   );
   await waitFor(() => expect(statuses()).toContain("Added Friday pipeline recap."));
@@ -121,7 +135,7 @@ it("Add routine adds a suggestion at once, and Not now sets one aside with Undo"
   expect(screen.queryByRole("article", { name: "Friday pipeline recap" })).toBeNull();
 
   await user.click(
-    within(suggestionOf("Quarter-end chase")).getByRole("button", { name: "Not now" }),
+    within(suggestionOf("Quarter-end chase")).getByRole("button", { name: /^Not now: / }),
   );
   await waitFor(() =>
     expect(statuses()).toContain(
@@ -160,13 +174,13 @@ it("a suggestion changed first or a template picked never takes the place of the
 
   await user.click(
     within(await screen.findByRole("article", { name: "Quarter-end chase" })).getByRole("button", {
-      name: "Change it first",
+      name: /^Change it first: /,
     }),
   );
   await screen.findByRole("dialog", { name: "New routine" });
   await cancel();
-  await user.click(screen.getByRole("button", { name: "Start from a template" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Week ahead/ }));
+  const ideas = await screen.findByRole("region", { name: "Ideas" });
+  await user.click(within(ideas).getByRole("button", { name: /^Week ahead/ }));
   await screen.findByRole("dialog", { name: "New routine" });
   await cancel();
   await openNewRoutine(user);
@@ -180,7 +194,7 @@ it("Change it first opens New routine on the suggestion's instruction, when it r
   const { user } = await openRoutines(routines);
   await user.click(
     within(await screen.findByRole("article", { name: "Week ahead" })).getByRole("button", {
-      name: "Change it first",
+      name: /^Change it first: /,
     }),
   );
   const sheet = await screen.findByRole("dialog", { name: "New routine" });
@@ -201,7 +215,7 @@ it("a suggestion changed first is added with the new words and schedule, keeps i
   const { user } = await openRoutines(routines);
   await user.click(
     within(await screen.findByRole("article", { name: "Week ahead" })).getByRole("button", {
-      name: "Change it first",
+      name: /^Change it first: /,
     }),
   );
   const sheet = await screen.findByRole("dialog", { name: "New routine" });
@@ -237,8 +251,8 @@ it("one that switches on Atlas's own brief says when from its settings, and has 
   expect(
     within(row).getByText("Would run 15 minutes before meetings with someone outside your company"),
   ).toBeVisible();
-  expect(within(row).getByRole("button", { name: "Add routine" })).toBeEnabled();
-  expect(within(row).queryByRole("button", { name: "Change it first" })).toBeNull();
+  expect(within(row).getByRole("button", { name: /^Add routine: / })).toBeEnabled();
+  expect(within(row).queryByRole("button", { name: /^Change it first: / })).toBeNull();
 });
 
 it("“Add it” said to the suggestion the user is in adds it after its Undo, in the row", async () => {
@@ -254,7 +268,7 @@ it("“Add it” said to the suggestion the user is in adds it after its Undo, i
   expect(await say("Add it")).toMatchObject({ kind: "acted" });
   const row = suggestionOf("Quarter-end chase");
   expect(within(row).getByText(/Adding the routine/)).toBeVisible();
-  expect(within(row).queryByRole("button", { name: "Add routine" })).toBeNull();
+  expect(within(row).queryByRole("button", { name: /^Add routine: / })).toBeNull();
   expect(routines.calls).toEqual([]);
   await undoRunsOut();
   expect(routines.calls).toEqual(["add s-quarter"]);

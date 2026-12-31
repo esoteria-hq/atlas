@@ -7,6 +7,7 @@ import { chatStarters, OR_TRY } from "../../src/renderer/app/session/new-chat-in
 import { atlasSuggests } from "./atlas-suggests";
 import type { AskChip, SuggestionReports } from "../../src/renderer/api/page-ask";
 import { EMAIL } from "./approvals-world";
+import { phrasesSaid } from "../../src/renderer/store/say";
 import { FakeEngine } from "./fake-engine";
 import { FakeDocuments } from "./fake-documents";
 import { openMainWindow, railTo, searchTo } from "./open-main-window";
@@ -95,7 +96,7 @@ describe("an empty new chat with the day's starters", () => {
       .getAllByRole("button")
       .map((row) => row.textContent);
 
-  it("shows Atlas's starters, and a press puts their words in the box, unsent", async () => {
+  it("shows Atlas's starters: one with something left to say fills the box, and one that says it all is sent", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
     const { user, invite } = await openNewChat(engine);
@@ -109,13 +110,15 @@ describe("an empty new chat with the day's starters", () => {
     expect(rows(invite, "Or try")).toEqual(["Draft an investor update"]);
     expect(within(invite).queryByText("Who has gone quiet this month?")).toBeNull();
 
-    await user.click(within(invite).getByRole("button", { name: /^Prep me for the 14:00/ }));
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
-    await waitFor(() => expect(box).toHaveValue(PREP.words));
-    await user.clear(box);
+    const sent = () => engine.requests.filter((request) => request.method === "prompt.submit");
     await user.click(within(invite).getByRole("button", { name: "Draft an investor update" }));
     await waitFor(() => expect(box).toHaveValue("Draft an investor update about "));
-    expect(engine.requests.filter((request) => request.method === "prompt.submit")).toEqual([]);
+    expect(sent()).toEqual([]);
+    // Nobody touched what the first one put: the next takes its place.
+    await user.click(within(invite).getByRole("button", { name: /^Prep me for the 14:00/ }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(JSON.stringify(sent()[0]?.params)).toContain(PREP.words);
   });
 
   it("shows the starters when they arrive, with no reload, and no fixed sales line while Atlas writes them", async () => {
@@ -192,23 +195,13 @@ describe("with the model off", () => {
   });
 });
 
-describe("Home's door line and an empty Needs you say the first starter", () => {
-  it("Home says it, and clicked it asks Atlas in a new chat", async () => {
-    const engine = new FakeEngine();
-    engine.starters = WRITTEN;
-    const { user } = await openMainWindow({ engine });
-
-    const door = await screen.findByRole("button", { name: `“${PREP.words}”` });
-    await user.click(door);
-
-    expect((await engine.nextRun()).prompt).toBe(PREP.words);
-  });
-
+describe("Home hears the first starter and an empty Needs you says it", () => {
   it("said over Home, it asks Atlas once, in a new chat", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
     const { say } = await openMainWindow({ engine });
-    await screen.findByRole("button", { name: `“${PREP.words}”` });
+    await waitFor(() => expect(phrasesSaid(PREP.words)).toHaveLength(1));
+    expect(screen.queryByText(new RegExp(PREP.words))).toBeNull();
 
     expect((await say(PREP.words)).kind).toBe("acted");
     expect((await engine.nextRun()).prompt).toBe(PREP.words);
@@ -217,13 +210,14 @@ describe("Home's door line and an empty Needs you say the first starter", () => 
 
   it("an empty Needs you says it", async () => {
     const engine = new FakeEngine();
+    engine.connect("rowan@example.com");
     engine.starters = WRITTEN;
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
     expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: `“${PREP.words}”` })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "“What did you do today?”" })).toBeNull();
+    expect(await screen.findByRole("button", { name: PREP.words })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "What did you do today?" })).toBeNull();
   });
 });
 
@@ -257,7 +251,7 @@ describe("a list's bottom Say row offers the page's top suggestion", () => {
     });
     await searchTo(user, "Documents");
     const say = await screen.findByRole("group", { name: "Things to say" });
-    const chip = await within(say).findByRole("button", { name: "“Check Priya got the answers”" });
+    const chip = await within(say).findByRole("button", { name: "Check Priya got the answers" });
     expect(suggests.asked[0]?.subject).toBeUndefined();
 
     await user.click(chip);
@@ -272,7 +266,7 @@ describe("a list's bottom Say row offers the page's top suggestion", () => {
     await searchTo(user, "Documents");
 
     const say = await screen.findByRole("group", { name: "Things to say" });
-    expect(within(say).getByRole("button", { name: "“What files do I have?”" })).toBeVisible();
+    expect(within(say).getByRole("button", { name: "What files do I have?" })).toBeVisible();
   });
 });
 
@@ -301,8 +295,9 @@ describe("the starters report what they showed and which was picked", () => {
     });
     await openFromRail("Blank teammate chat");
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
-    await user.click(await within(invite).findByRole("button", { name: /^Prep me for the 14:00/ }));
+    await within(invite).findByRole("button", { name: /^Prep me for the 14:00/ });
     await user.click(within(invite).getByRole("button", { name: "Draft an investor update" }));
+    await user.click(within(invite).getByRole("button", { name: /^Prep me for the 14:00/ }));
 
     const shown = reports.shown.filter((one) => one.labels.includes(REPLY.words));
     expect(shown).toEqual([
@@ -311,12 +306,12 @@ describe("the starters report what they showed and which was picked", () => {
     expect(reports.picked).toEqual([
       {
         place: STARTERS,
-        chip: { icon: "target", label: PREP.words, ask: PREP.words },
+        chip: { icon: UPDATE.icon, label: UPDATE.label, ask: UPDATE.starts },
         how: "click",
       },
       {
         place: STARTERS,
-        chip: { icon: UPDATE.icon, label: UPDATE.label, ask: UPDATE.starts },
+        chip: { icon: "target", label: PREP.words, ask: PREP.words },
         how: "click",
       },
     ]);
@@ -355,11 +350,12 @@ describe("the starters report what they showed and which was picked", () => {
 
   it("an empty Needs you reports the first starter shown", async () => {
     const engine = new FakeEngine();
+    engine.connect("rowan@example.com");
     engine.starters = WRITTEN;
 
     const shown = await visitNeedsYou(engine);
 
-    expect(screen.getByRole("button", { name: `“${PREP.words}”` })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: PREP.words })).toBeInTheDocument();
     expect(shown).toEqual([{ place: STARTERS, labels: [PREP.words] }]);
   });
 
@@ -385,7 +381,7 @@ describe("the starters report what they showed and which was picked", () => {
     expect(shown).toEqual([]);
   });
 
-  it("Home's door line, said, reports the first starter picked by voice", async () => {
+  it("said over Home, which prints none, the first starter is reported picked by voice and never shown", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
     const reports = reported();
@@ -393,11 +389,11 @@ describe("the starters report what they showed and which was picked", () => {
       engine,
       sources: { reportSuggestions: reports.reportSuggestions },
     });
-    await screen.findByRole("button", { name: `“${PREP.words}”` });
+    await waitFor(() => expect(phrasesSaid(PREP.words)).toHaveLength(1));
 
     expect((await say(PREP.words)).kind).toBe("acted");
+    expect(reports.shown).toEqual([]);
     expect((await engine.nextRun()).prompt).toBe(PREP.words);
-    expect(reports.shown[0]).toEqual({ place: STARTERS, labels: [PREP.words] });
     expect(reports.picked).toEqual([
       {
         place: STARTERS,
@@ -424,7 +420,7 @@ describe("the starters report what they showed and which was picked", () => {
       },
     });
     await searchTo(user, "Documents");
-    await user.click(await screen.findByRole("button", { name: `“${CHECK.label}”` }));
+    await user.click(await screen.findByRole("button", { name: CHECK.label }));
 
     const place = { kind: "documents list", id: "Documents" };
     expect(reports.shown).toContainEqual({ place, labels: [CHECK.label] });

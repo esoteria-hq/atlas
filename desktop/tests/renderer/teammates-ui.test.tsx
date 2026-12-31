@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe("left sidebar navigation and Team section", () => {
-  it("shows People instead of Rolodex, omits Calendar/Routines from the rail, and swaps only Chats/Code", async () => {
+  it("shows People instead of Rolodex, holds Calendar, Library and Routines, and swaps only Chats/Code", async () => {
     const engine = new FakeEngine();
     engine.seed("direct-1", [["rep", "Compare pricing"]], "Compare pricing");
     const { user } = await openMainWindow({ engine });
@@ -24,8 +24,9 @@ describe("left sidebar navigation and Team section", () => {
     expect(within(nav).getByRole("button", { name: "Needs you" })).toBeVisible();
     expect(within(nav).getByRole("button", { name: "Work" })).toBeVisible();
     expect(within(nav).getByRole("button", { name: "People" })).toBeVisible();
-    expect(within(nav).queryByRole("button", { name: "Calendar" })).toBeNull();
-    expect(within(nav).queryByRole("button", { name: "Routines" })).toBeNull();
+    expect(within(nav).queryByRole("button", { name: "Rolodex" })).toBeNull();
+    for (const name of ["Calendar", "Library", "Routines"])
+      expect(within(nav).getByRole("button", { name })).toBeVisible();
 
     const team = await within(nav).findByRole("list", { name: "Team" });
     expect(within(team).getByRole("button", { name: "Atlas" })).toBeVisible();
@@ -104,23 +105,20 @@ describe("left sidebar navigation and Team section", () => {
   });
 });
 
-describe("Home native drill-ins for Routines and Calendar", () => {
-  it("opens existing Routines and Calendar pages from the Home footer when no meetings are left today", async () => {
+describe("Home's last keys and the rail's Calendar", () => {
+  it("opens Routines from the end of Home's row, which leaves the Calendar to the rail", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
 
-    const footer = await screen.findByText("Activity →").then((el) => el.closest("footer"));
-    expect(footer).not.toBeNull();
-    await user.click(within(footer as HTMLElement).getByRole("button", { name: /Routines/ }));
+    const more = await screen.findByRole("group", { name: "More" });
+    expect(within(more).getByRole("button", { name: "Activity" })).toBeVisible();
+    await user.click(within(more).getByRole("button", { name: /Routines/ }));
     expect(await screen.findByRole("heading", { name: "Routines" })).toBeVisible();
 
     await user.click(within(rail()).getByRole("button", { name: "Home" }));
-    const footerAgain = await screen.findByText("Activity →").then((el) => el.closest("footer"));
-    await user.click(
-      within(footerAgain as HTMLElement).getByRole("button", {
-        name: "Calendar",
-      }),
-    );
+    const again = await screen.findByRole("group", { name: "More" });
+    expect(within(again).queryByRole("button", { name: /Calendar/ })).toBeNull();
+    await user.click(within(rail()).getByRole("button", { name: "Calendar" }));
     expect(await screen.findByRole("heading", { name: /\d{4}/ })).toBeVisible();
   });
 });

@@ -4,18 +4,21 @@ import { vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
 import { flushChatDeltas } from "../../src/renderer/store/chat-run-events";
 import type { FakeEngine } from "./fake-engine";
-import { DEV_SERVER, openMainWindow } from "./open-main-window";
+import { DEV_SERVER, openMainWindow, reachAtlas } from "./open-main-window";
 
 /**
  * Opens the main window on a desktop whose main process knows `server`, talking to `engine`, and
- * lets it connect. It opens on Home: the rep's first message goes in Home's ask box, which starts a
- * session and opens the Session page, as it does for the rep.
+ * lets it connect. It opens on Home and reaches for Atlas: the user's first message goes in Home's
+ * ask box, which starts a session and opens the Session page, as it does for the user.
  */
 export async function openSessionPage(
   engine: FakeEngine,
   server: ServerConnection | null = DEV_SERVER,
 ) {
   const { user, compose } = await openMainWindow({ engine, server });
+  // Reached for unless it is open already: a test cut off by its time limit goes on typing, and a
+  // letter typed anywhere opens the next window's box. A second press would open the orb's menu.
+  messageBox();
   return { user, messageBox, compose };
 }
 
@@ -32,10 +35,15 @@ export async function openTeammateSession(
   return { user, messageBox, compose };
 }
 
-/** The Session page's box, or Home's ask box before a session opens. */
-export const messageBox = () =>
-  screen.queryByRole("textbox", { name: "Message Atlas" }) ??
-  screen.getByRole("textbox", { name: "Ask Atlas" });
+/** The Session page's box, or Home's ask box before a session opens, reached for as the user
+ * does. */
+export const messageBox = () => {
+  const box = screen.queryByRole("textbox", { name: "Message Atlas" });
+  if (box) return box;
+  const home = { name: "Ask Atlas" };
+  if (!screen.queryByRole("textbox", home)) reachAtlas();
+  return screen.getByRole("textbox", home);
+};
 
 /** A click, not user-event, and no real timer: some tests run on a fake clock. */
 export async function openFromRail(title: string) {

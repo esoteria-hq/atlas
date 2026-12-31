@@ -67,3 +67,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # read-only Google Search Console connector; hosted MCP guides refresh Superhuman Mail and add
 # Browserless, Omneky, Shop by Razorpay, and Writer).
 GUIDE_VERSIONS = "d16430df425efb26f600f076ae601b5987fe398b0419f9b8730e049102079544"
+
+
+def test_the_skills_the_desktop_marks_by_name_are_shipped() -> None:
+    """The names desktop/tests/renderer/skill-marks.test.ts gives a mark, a title or a kind."""
+    shipped = {skill.name for skill in catalog.catalog() if skill.origin == "bundled"}
+
+    assert {"prospecting", "stakeholder-map", "morning-brief", "crm-work"} <= shipped

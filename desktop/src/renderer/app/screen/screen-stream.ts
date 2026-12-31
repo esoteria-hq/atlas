@@ -1,7 +1,7 @@
 // Drawing where Atlas browses into an element through the engine's /screen socket: a cloud
 // computer's desktop with noVNC, or Atlas's Chrome's page with the page view.
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
-import { type EngineClient, reason } from "../../api";
+import { type EngineClient, EngineError, reason } from "../../api";
 import type { Screen } from "../../store/screen";
 import type { openScreenView, ScreenView } from "./screen-view";
 import type { Picture } from "./screen-words";
@@ -34,8 +34,15 @@ async function openStream(
   draw({ socket, openScreenView });
 }
 
-/** Draws `picture` (nothing while null). Returns why it couldn't draw, until it does, and the view
- * drawing now. */
+/** The engine's own words for a picture it wouldn't give; anything else that went wrong on the way
+ * (a socket, the drawing library) is said as what it means, never in its own words. */
+function whyNot(error: unknown, picture: Picture): string {
+  if (error instanceof EngineError) return reason(error);
+  return picture === "page" ? "Can't reach Atlas's browser." : "Can't reach the cloud computer.";
+}
+
+/** Draws `picture` (nothing while null). Returns why it couldn't draw, until it does, the way to
+ * try again now rather than in a moment, and the view drawing now. */
 export function useScreenStream(
   engine: EngineClient,
   screen: Screen,
@@ -47,12 +54,13 @@ export function useScreenStream(
     onView,
     maxScale,
   }: { shared: boolean; onView?: (view: ScreenView) => void; maxScale?: number },
-): { problem: string | null; view: RefObject<ScreenView | null> } {
+): { problem: string | null; tryAgain: () => void; view: RefObject<ScreenView | null> } {
   const view = useRef<ScreenView | null>(null);
   const notifyView = useEffectEvent((drawn: ScreenView) => {
     onView?.(drawn);
   });
   const [problem, setProblem] = useState<string | null>(null);
+  const [turn, setTurn] = useState(0);
   const { sessionId, taskId } = of;
 
   useEffect(() => {
@@ -90,7 +98,7 @@ export function useScreenStream(
       };
       const done = await attempt(openStream(engine, { sessionId, taskId }, picture, show));
       if (done.ok || stopped) return;
-      setProblem(reason(done.error));
+      setProblem(whyNot(done.error, picture));
       again();
     };
     void draw();
@@ -101,6 +109,6 @@ export function useScreenStream(
       view.current = null;
       if (screen.$drawing.get() === mine) screen.$drawing.set(null);
     };
-  }, [engine, screen, target, picture, sessionId, taskId, shared, maxScale]);
-  return { problem, view };
+  }, [engine, screen, target, picture, sessionId, taskId, shared, maxScale, turn]);
+  return { problem, tryAgain: () => setTurn((was) => was + 1), view };
 }

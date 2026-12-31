@@ -6,8 +6,9 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { freeMark, type TeammateMarkId } from "./teammate-marks";
-import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
-import { FIELD_GROUP, FIELD_LABEL, FIELD_LOOK } from "../../components/ui/field";
+import { MarkPicker } from "./TeammateAvatar";
+import { TeammatePortrait, underTheHand } from "./TeammatePortrait";
+import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
 
 export function NewTeammateDialog({
   open,
@@ -67,7 +68,12 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
           <Button type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={form} variant="primary" disabled={create.isPending}>
+          <Button
+            type="submit"
+            form={form}
+            variant="primary"
+            disabled={create.isPending || !name.trim()}
+          >
             {create.isPending ? "Adding…" : "Add teammate"}
           </Button>
         </>
@@ -78,23 +84,25 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
         onSubmit={(event) => void submit(event)}
         className="flex flex-none flex-col gap-4"
       >
-        <div className="flex items-center gap-3">
-          <TeammateAvatar color={mark} size="lg" className="flex-none" />
-          <label className={`${FIELD_GROUP} flex-1`}>
-            <span>Name</span>
-            <input
-              type="text"
-              value={name}
-              maxLength={80}
-              placeholder="Research, Outreach, Ops…"
-              onChange={(event) => {
-                setName(event.target.value);
-                if (error) setError(null);
-              }}
-              className={`${FIELD_LOOK} h-9 w-full px-3 text-body`}
-            />
-          </label>
+        {/* The name draws the rosette as it is typed, so whoever it is takes shape on the page. */}
+        <div {...underTheHand} className="flex justify-center rounded-paper-2 bg-paper py-5">
+          <TeammatePortrait name={name} color={mark} className="size-32" />
         </div>
+        <MarkPicker value={mark} onChange={setPicked} />
+        <label className={FIELD_GROUP}>
+          <span>Name</span>
+          <input
+            type="text"
+            value={name}
+            maxLength={80}
+            placeholder="Research, Outreach, Ops…"
+            onChange={(event) => {
+              setName(event.target.value);
+              if (error) setError(null);
+            }}
+            className={`${FIELD_LOOK} h-9 w-full px-3 text-body`}
+          />
+        </label>
 
         <label className={FIELD_GROUP}>
           <span>
@@ -105,16 +113,11 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
             rows={3}
             value={description}
             maxLength={8000}
-            placeholder="What this teammate owns, which accounts to watch, or how they should report back."
+            placeholder="What they own, what to watch, how to report back."
             onChange={(event) => setDescription(event.target.value)}
             className={`${FIELD_LOOK} w-full resize-none px-3 py-[7px] text-body`}
           />
         </label>
-
-        <div className="flex flex-col gap-1.5">
-          <span className={FIELD_LABEL}>Mark</span>
-          <MarkPicker value={mark} onChange={setPicked} />
-        </div>
 
         {error && (
           <p role="alert" className="m-0 text-faint text-ink">

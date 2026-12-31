@@ -54,7 +54,7 @@ export function MenuShell({
         aria-label={label}
         align={align}
         collisionPadding={16}
-        className="max-h-[min(var(--radix-dropdown-menu-content-available-height,460px),460px)] min-w-[264px] max-w-[332px] overflow-y-auto"
+        className="max-h-[min(var(--radix-dropdown-menu-content-available-height,460px),460px)] min-w-[264px] max-w-[332px] overflow-y-auto [&>*]:flex-none"
       >
         {children(() => toggle(false))}
       </DropdownMenuContent>
@@ -173,7 +173,7 @@ export function BranchMenu({
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="picker" aria-label="Branch" className="max-w-[180px]">
-          <Icon name="layers" size="xs" />
+          <Icon name="term" size="xs" />
           <span title={fullLabel} className="max-w-[140px] truncate">
             {displayBranch}
           </span>

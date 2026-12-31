@@ -1,4 +1,5 @@
 // One voice key as a row of Voice and keys: its name, its key, Hold or Tap, and Change.
+import { Icon } from "../../components/icon";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type Chord,
@@ -20,7 +21,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { ShortcutCapture } from "./capture-shortcut";
-import { BigKey } from "./settings-parts";
+import { BigKey, LIT } from "./settings-parts";
 
 const NAMES: Record<KeyName, string> = { dictate: "Dictate", compose: "Talk to Atlas" };
 const ANCHORS: Record<KeyName, string> = { dictate: "dictate-key", compose: "compose-key" };
@@ -82,9 +83,14 @@ export function KeyPicker({
   };
 
   return (
-    <section aria-labelledby={id} data-ui-anchor={ANCHORS[which]} className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-        <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
+    <section
+      aria-labelledby={id}
+      data-ui-anchor={ANCHORS[which]}
+      className={cn(LIT, "group flex flex-col")}
+    >
+      <div className="flex items-start gap-3.5 px-4 pt-4">
+        <Icon name={which === "compose" ? "mic" : "pen"} className="flex-none text-ink-2" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h4 id={id} className="m-0 text-body font-medium text-ink">
             {NAMES[which]}
           </h4>
@@ -105,6 +111,8 @@ export function KeyPicker({
             }
           />
         )}
+      </div>
+      <div className="flex px-4 pt-4 pb-5">
         <button
           data-raw="chip"
           type="button"
@@ -114,14 +122,10 @@ export function KeyPicker({
             setCapturing(!capturing);
             setProblem(null);
           }}
-          className={cn(
-            "inline-flex min-w-[78px] items-center justify-center gap-1.5 rounded-paper border px-3 py-1 font-mono text-faint font-medium transition-colors",
-            capturing
-              ? "border-ink bg-paper-3 text-ink"
-              : "border-hair border-b-2 bg-paper text-ink hover:bg-paper-3",
-          )}
+          title={capturing ? undefined : "Change this key"}
+          className="inline-flex min-h-[46px] items-center gap-1.5 rounded-paper text-meta font-medium text-ink transition-transform duration-[120ms] ease-paper active:translate-y-px motion-reduce:active:translate-y-0"
         >
-          {capturing ? "Press keys…" : keyName}
+          {capturing ? "Press keys…" : <Caps name={keyName} />}
         </button>
       </div>
       {capturing && (
@@ -181,6 +185,22 @@ export function KeyPicker({
   );
 }
 
+/** A key's name as the caps the user will press: "Alt+Space" is two, and so is "⌥Space". */
+function Caps({ name }: { name: string }) {
+  const caps = name.match(/[\u2303\u2325\u21e7\u2318]|[^+\u2303\u2325\u21e7\u2318]+/g) ?? [name];
+  if (caps.length === 1) return <BigKey>{name}</BigKey>;
+  return (
+    <>
+      <span className="sr-only">{name}</span>
+      <span aria-hidden="true" className="flex gap-1.5">
+        {caps.map((cap, at) => (
+          <BigKey key={`${at}-${cap}`}>{cap}</BigKey>
+        ))}
+      </span>
+    </>
+  );
+}
+
 /** fn on a keyboard that isn't Apple's often never reaches macOS. */
 function FnHint() {
   return (
@@ -205,7 +225,7 @@ function ModeChoice({
       role="radiogroup"
       aria-label={`How ${NAMES[which]} is pressed`}
       aria-describedby={`${which}-mode-help`}
-      className="flex gap-0.5 rounded-full bg-paper-3 p-0.5 text-faint"
+      className="flex gap-0.5 rounded-[6px] bg-paper-3 p-0.5 text-faint"
     >
       <span id={`${which}-mode-help`} className="sr-only">
         {modeWords(which, mode)}
@@ -218,8 +238,8 @@ function ModeChoice({
           aria-checked={mode === value}
           onClick={() => mode !== value && onMode(value)}
           className={cn(
-            "rounded-full px-2.5 py-1",
-            mode === value ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-2",
+            "rounded-[6px] px-2.5 py-1",
+            mode === value ? "bg-ink text-paper-2" : "text-ink-2",
           )}
         >
           {label}

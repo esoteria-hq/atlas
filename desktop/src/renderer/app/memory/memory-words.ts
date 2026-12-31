@@ -10,7 +10,8 @@ import type {
   MemoryFiles,
 } from "../../api/memory";
 import type { IconName } from "../../components/icon";
-import { clockOf, weekdayDateOf, whenOf } from "../../lib/time";
+import { clockIn, dayOf, dayStart, noonOf, type Zone } from "../../lib/day-clock";
+import { weekdayDateOf, whenOf } from "../../lib/time";
 import { cap } from "../../lib/words";
 
 export type MemorySection =
@@ -25,18 +26,18 @@ export const SECTIONS: readonly {
   from: string;
   icon: IconName;
 }[] = [
-  { key: "you", name: "About you", from: "From you", icon: "people" },
+  { key: "you", name: "About you", from: "From you", icon: "person" },
   {
     key: "context",
     name: "Context",
     from: "What you're working on",
-    icon: "book",
+    icon: "work",
   },
   {
     key: "business",
     name: "Facts",
     from: "From your work and life",
-    icon: "layers",
+    icon: "book",
   },
   { key: "sell", name: "How you sell", from: "You wrote it", icon: "target" },
   {
@@ -55,13 +56,13 @@ export const SECTIONS: readonly {
     key: "learned",
     name: "Recently learned",
     from: "Mail, meetings, your asks",
-    icon: "spark",
+    icon: "plus",
   },
   {
     key: "archived",
     name: "Archived memory",
     from: "Still searchable",
-    icon: "book",
+    icon: "layers",
   },
 ];
 
@@ -73,19 +74,20 @@ export const SELLING_LABEL: Readonly<Record<string, string>> = SELLING_LABELS;
 
 export const SELLING_MAX = 600;
 
-/** A date in a cite: "today", "yesterday", "Sep 18". */
-export const dayWords = (at: string, now: Date) =>
-  whenOf(new Date(at), now).replace(/^(today|yesterday) .*$/, "$1");
+/** A date in a cite: "today", "yesterday", "Sep 18"; on the clock of `zone` when given, as all of
+ * these are, else this computer's. */
+export const dayWords = (at: string | number, now: Date, zone?: Zone) =>
+  whenOf(new Date(at), now, zone).replace(/^(today|yesterday) .*$/, "$1");
 
 /** A calendar date (YYYY-MM-DD, or an ISO time read only for its date) in a cite: "today",
  * "Sep 18". */
-export const dateWords = (date: string, now: Date) =>
-  dayWords(`${date.slice(0, 10)}T12:00:00`, now);
+export const dateWords = (date: string, now: Date, zone?: Zone) =>
+  dayWords(noonOf(date, zone), now, zone);
 
 /** A day as a header says it: "today", "yesterday", else "Mon Sep 21". */
-export function dayName(at: string, now: Date): string {
-  const day = dayWords(at, now);
-  return /^(today|yesterday)$/.test(day) ? day : weekdayDateOf(new Date(at));
+export function dayName(at: string, now: Date, zone?: Zone): string {
+  const day = dayWords(at, now, zone);
+  return /^(today|yesterday)$/.test(day) ? day : weekdayDateOf(dayOf(Date.parse(at), zone));
 }
 
 /** An engine from before it named a Glance's computer said Mac. */
@@ -113,9 +115,10 @@ export function citeOf(
   source: LineSource | null | undefined,
   at: string | null | undefined,
   now: Date,
+  zone?: Zone,
 ): string | null {
   if (!source) return null;
-  const day = at ? dayWords(at, now) : "";
+  const day = at ? dayWords(at, now, zone) : "";
   return `${sourceWords(source)}${day ? `, ${day}` : ""}`;
 }
 
@@ -124,25 +127,27 @@ export function citeOf(
 export function rewriteWords(
   business: { rewrittenAt: string | null; nextAt: string | null },
   now: Date,
+  zone?: Zone,
 ): string {
   const rewritten = business.rewrittenAt;
   if (!rewritten) return "";
   const next =
     business.nextAt && Date.parse(business.nextAt) > now.getTime()
-      ? ` · next ${hourOf(business.nextAt, now)}`
+      ? ` · next ${hourOf(business.nextAt, now, zone)}`
       : "";
-  return `Rewritten ${hourOf(rewritten, now)}${next}`;
+  return `Rewritten ${hourOf(rewritten, now, zone)}${next}`;
 }
 
 /** A time on a header: "9:30 am" today, else with its day ("11:30 pm yesterday"). */
-function hourOf(at: string, now: Date): string {
-  const day = dayName(at, now);
-  return day === "today" ? clockOf(new Date(at)) : `${clockOf(new Date(at))} ${day}`;
+function hourOf(at: string, now: Date, zone: Zone): string {
+  const day = dayName(at, now, zone);
+  const clock = clockIn(Date.parse(at), zone);
+  return day === "today" ? clock : `${clock} ${day}`;
 }
 
 /** Why a line left Facts, and when. */
-export function droppedWhy(dropped: DroppedLineItem, now: Date): string {
-  const on = dayWords(dropped.at, now);
+export function droppedWhy(dropped: DroppedLineItem, now: Date, zone?: Zone): string {
+  const on = dayWords(dropped.at, now, zone);
   switch (dropped.why) {
     case "corrected":
       return `you corrected it, ${on}${dropped.toShown ? `; it reads “${dropped.toShown}” now` : ""}`;
@@ -162,10 +167,10 @@ export const learnedFrom = (line: LearnedLineItem) =>
   line.source ? sourceWords(line.source) : (line.reader ?? "a conversation with you");
 
 /** A learned line's cite: "your ask “Territory”, 9:58 am · Today". */
-export function learnedCite(line: LearnedLineItem, now: Date): string {
+export function learnedCite(line: LearnedLineItem, now: Date, zone?: Zone): string {
   const from = learnedFrom(line);
   if (!line.at) return from;
-  return `${from}, ${clockOf(new Date(line.at))} · ${cap(dayName(line.at, now))}`;
+  return `${from}, ${clockIn(Date.parse(line.at), zone)} · ${cap(dayName(line.at, now, zone))}`;
 }
 
 const HEARD_IN: Record<HeardLineItem["heardIn"], (computer: DeviceWord) => string> = {
@@ -178,16 +183,21 @@ const HEARD_IN: Record<HeardLineItem["heardIn"], (computer: DeviceWord) => strin
 
 /** Where a heard line was heard, from whom and when: "heard from Dana in an email, today"; a file
  * on this `computer` (`deviceWord`) names it. */
-export function heardCite(line: HeardLineItem, now: Date, computer: DeviceWord): string {
+export function heardCite(
+  line: HeardLineItem,
+  now: Date,
+  computer: DeviceWord,
+  zone?: Zone,
+): string {
   const from = line.heardFrom ? `heard from ${line.heardFrom}` : "heard";
-  return `${from} ${HEARD_IN[line.heardIn](computer)}, ${dayWords(line.at, now)}`;
+  return `${from} ${HEARD_IN[line.heardIn](computer)}, ${dayWords(line.at, now, zone)}`;
 }
 
 /** Monday 00:00 of this week: where "new this week" starts. */
-export function weekStart(now: Date): number {
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+export function weekStart(now: Date, zone?: Zone): number {
+  const day = dayOf(now.getTime(), zone);
   day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
-  return day.getTime();
+  return dayStart(day, zone);
 }
 
 /** Something new this week and the section it is in. */
@@ -195,7 +205,7 @@ export type NewLine = LearnedLineItem & { section: MemorySection };
 
 /** What Atlas learned this week, newest first, across every section: Recently learned's lines, and
  * Your voice's when it was learned this week (from the user's sent mail). */
-export function thisWeek(files: MemoryFiles | undefined, now: Date): NewLine[] {
+export function thisWeek(files: MemoryFiles | undefined, now: Date, zone?: Zone): NewLine[] {
   const learned = (files?.learned?.lines ?? []).map((line) => ({
     ...line,
     section: "learned" as const,
@@ -214,7 +224,7 @@ export function thisWeek(files: MemoryFiles | undefined, now: Date): NewLine[] {
       }))
     : [];
   return [...learned, ...voiced]
-    .filter((line) => Date.parse(line.at) >= weekStart(now))
+    .filter((line) => Date.parse(line.at) >= weekStart(now, zone))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 

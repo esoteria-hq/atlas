@@ -10,24 +10,36 @@ import { TimeField } from "../../components/ui/time-field";
 import { dayKeyOf } from "../../lib/time";
 import { minutesOf, timeAt } from "../../lib/time-typed";
 import { attempt } from "../../lib/attempt";
+import { useMeetings } from "../../api/meetings";
+import { useNow } from "../../lib/use-now";
+import { dayWindow, onDay } from "./calendar-words";
+import { DayRibbon } from "./DayRibbon";
+import type { Span } from "./day-ribbon";
+import { useRepZone } from "../../api/settings";
+import {
+  dayOf,
+  instantFrom,
+  instantOf,
+  knownZone,
+  minutesOn,
+  wallText,
+  type Zone,
+} from "../../lib/day-clock";
 import { useNavigator } from "../../store/nav";
 import type { CalendarAccount } from "../../../contract/generated";
 
-function localTime(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 function dayAfter(key: string): string {
   const [y = 1970, m = 1, d = 1] = key.split("-").map(Number);
   return dayKeyOf(new Date(y, m - 1, d + 1));
 }
-export function firstStart(day: Date, now: Date): Date {
-  const first = new Date(day);
-  first.setHours(9, 0, 0, 0);
-  if (first > now || day.toDateString() !== now.toDateString()) return first;
-  const next = new Date(now);
-  next.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
-  return next;
+/** The first time a new meeting on `day` could start: 9 am, or the next half hour once that has
+ * gone. */
+export function firstStart(day: Date, now: Date, zone?: Zone): Date {
+  const first = instantOf(day, 9 * 60, zone);
+  const today = dayOf(now.getTime(), zone);
+  if (first > now.getTime() || day.toDateString() !== today.toDateString()) return new Date(first);
+  const at = minutesOn(now.getTime(), zone);
+  return new Date(instantOf(today, at - (at % 60) + (at % 60 < 30 ? 30 : 60), zone));
 }
 interface When {
   day: string;
@@ -38,17 +50,23 @@ interface When {
 }
 interface NewMeetingProps {
   day: Date;
+  /** The time picked on the day itself. */
+  at?: Span | null | undefined;
   account: CalendarAccount | undefined;
   onClose: () => void;
 }
-function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
+function useNewMeeting({ day, at, account, onClose }: NewMeetingProps) {
   const meetingsApi = useMeetingsApi();
   const navigator = useNavigator();
   const queries = useQueryClient();
-  const [first] = useState(() => firstStart(day, new Date()));
+  const zone = useRepZone();
+  const [first] = useState(() =>
+    wallText(at?.start ?? firstStart(day, new Date(), zone).getTime(), zone),
+  );
   const [when, setWhen] = useState<When>(() => {
-    const from = localTime(first).slice(11);
-    return { day: dayKeyOf(first), from, to: timeAt(minutesOf(from) + 30), last: null };
+    const from = first.slice(11);
+    const to = at ? wallText(at.end, zone).slice(11) : timeAt(minutesOf(from) + 30);
+    return { day: first.slice(0, 10), from, to, last: null };
   });
   // An end at or before the start is the next day's: a call can run past midnight.
   const overnight = when.last === null && minutesOf(when.to) < minutesOf(when.from);
@@ -64,14 +82,14 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
     event.preventDefault();
     if (!meetingsApi.createMeeting || submitting.current) return;
     const fields = new FormData(event.currentTarget);
-    const from = new Date(start),
-      to = new Date(end);
+    const from = new Date(instantFrom(start, zone));
+    const to = new Date(instantFrom(end, zone));
     if (to <= from) {
       setProblem("Choose an end after the start.");
       return;
     }
     // A nonexistent DST wall time must not silently shift the invitation.
-    if (localTime(from) !== start || localTime(to) !== end) {
+    if (wallText(from.getTime(), zone) !== start || wallText(to.getTime(), zone) !== end) {
       setProblem("That time doesn't exist on your clock. Choose another time.");
       return;
     }
@@ -126,30 +144,72 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
     if (made.value) navigator.go("meeting", { id: made.value });
     done();
   };
-  return { when, setWhen, overnight, problem, busy, clashes, submit };
+  return { when, setWhen, overnight, start, end, problem, busy, clashes, submit };
 }
 /** The zone's name, not its IANA id alone: an alias ("Asia/Calcutta") reads as another place. */
-function zoneName(): string {
+function zoneName(zone: Zone): string {
   return (
-    new Intl.DateTimeFormat("en-US", { timeZoneName: "long" })
+    new Intl.DateTimeFormat("en-US", { timeZoneName: "long", timeZone: knownZone(zone) })
       .formatToParts(new Date())
       .find((part) => part.type === "timeZoneName")?.value ??
+    zone ??
     Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
+}
+
+/** Room to pull a meeting before and after the working day. */
+const DAY_HOURS = { from: 7, to: 20 };
+const clockOn = (t: number, zone: Zone) => wallText(t, zone).slice(11);
+
+/** The meeting where it would fall on its day, among what is there already: pulled along it, its
+ * times follow. */
+function SlotOnDay({
+  start,
+  end,
+  onSlot,
+}: {
+  start: string;
+  end: string;
+  onSlot: (slot: { start: number; end: number }) => void;
+}) {
+  const now = useNow(60_000);
+  const zone = useRepZone();
+  const from = instantFrom(start, zone);
+  const to = instantFrom(end, zone);
+  const day = dayOf(from, zone);
+  const [dayFrom, dayTo] = dayWindow(day, zone);
+  const meetings = useMeetings(dayFrom, dayTo).data?.meetings ?? [];
+  if (Number.isNaN(from) || Number.isNaN(to)) return null;
+  return (
+    <DayRibbon
+      low
+      hours={DAY_HOURS}
+      onSlot={onSlot}
+      day={day}
+      now={now}
+      zone={zone}
+      meetings={onDay(meetings, day.getFullYear(), day.getMonth(), day.getDate(), zone)}
+      slot={{ start: from, end: Math.min(Math.max(to, from), dayTo) }}
+    />
   );
 }
 
 export function NewMeetingForm(props: NewMeetingProps) {
   const { account, onClose } = props;
-  const { when, setWhen, overnight, problem, busy, clashes, submit } = useNewMeeting(props);
+  const { when, setWhen, overnight, start, end, problem, busy, clashes, submit } =
+    useNewMeeting(props);
   const form = useId();
+  const title = useRef<HTMLInputElement>(null);
+  const zone = useRepZone();
   const input = `${FIELD_LOOK} w-full px-3 py-[7px] text-body`;
   return (
     <Modal
       title="New meeting"
+      initialFocusRef={title}
       sub={
         <span className="text-meta text-ink-3">
           {account
-            ? `On ${account.address}'s calendar, in ${zoneName()}.`
+            ? `On ${account.address}'s calendar, in ${zoneName(zone)}.`
             : "Connect a calendar to create a meeting."}
         </span>
       }
@@ -172,11 +232,11 @@ export function NewMeetingForm(props: NewMeetingProps) {
         id={form}
         aria-label="New meeting"
         onSubmit={(event) => void submit(event)}
-        className="flex flex-none flex-col gap-4"
+        className="flex flex-none flex-col gap-3.5"
       >
         <label className={FIELD_GROUP}>
           Title
-          <input name="title" required maxLength={300} className={input} />
+          <input ref={title} name="title" required maxLength={300} className={input} />
         </label>
         <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
           <div className={FIELD_GROUP}>
@@ -220,6 +280,18 @@ export function NewMeetingForm(props: NewMeetingProps) {
             />
           </div>
         </div>
+        <SlotOnDay
+          start={start}
+          end={end}
+          onSlot={(slot) =>
+            setWhen({
+              ...when,
+              from: clockOn(slot.start, zone),
+              to: clockOn(slot.end, zone),
+              last: null,
+            })
+          }
+        />
         {when.last === null ? (
           <Button
             type="button"

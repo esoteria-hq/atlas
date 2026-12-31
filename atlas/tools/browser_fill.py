@@ -12,7 +12,7 @@ The chat shows the fill as a saved-login row (`saved_login_fills`).
 On a page whose origin isn't one the login is saved for, nothing is typed. In a login card's
 sign-in work the model is told to ask with the Secure Form; in a chat the row asks the user
 "Also use your … login on …?" and the run ends; their Allow adds the site to the login and fills
-it, their Don't allow fills and saves nothing, and either carries the work on
+it, their Deny fills and saves nothing, and either carries the work on
 (`api/saved_logins.py`; docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md)."""
 
 import json

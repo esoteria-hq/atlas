@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("Click-to-Send 5s Undo", () => {
-  it("holds a Needs you batch Send behind a 5s countdown with Undo before calling decide_all", async () => {
+  it("holds a Needs you batch Send behind the 5 s note with Undo before deciding any of them", async () => {
     const engine = new FakeEngine();
     engine.cards.set(INVITE.id, { ...structuredClone(INVITE), proposed_at: NOW });
     engine.cards.set(EMAIL.id, { ...structuredClone(EMAIL), group: "mail" });
@@ -43,16 +43,18 @@ describe("Click-to-Send 5s Undo", () => {
     await railTo(user, /^Needs you/);
     setPressUndoMs(UNDO_MS);
 
-    await user.click(await screen.findByRole("button", { name: /^Send 2 drafts to / }));
-    expect(screen.getByText(/Sending 2 in \d+ s/)).toBeInTheDocument();
-    expect(engine.requests.some((r) => r.method === "approval.decide_all")).toBe(false);
+    await user.click(await screen.findByRole("button", { name: "Send 2 emails" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send 2" }));
+    expect(screen.getByText("Sending 2 emails.")).toBeInTheDocument();
+    expect(engine.decisions).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.queryByText(/Sending 2 in/)).toBeNull();
-    expect(engine.requests.some((r) => r.method === "approval.decide_all")).toBe(false);
+    await user.click(screen.getByRole("button", { name: /^Undo/ }));
+    expect(screen.queryByText("Sending 2 emails.")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Send 2 emails" })).toBeEnabled();
+    expect(engine.decisions).toEqual([]);
   });
 
-  it("shows a live countdown with Undo when sending a card group", async () => {
+  it("a card group sent whole goes to the note at once, and its Undo opens it again unsent", async () => {
     const engine = new FakeEngine();
     engine.cards.set("g1", { ...structuredClone(EMAIL), id: "g1", group: "morning-mail" });
     engine.cards.set("g2", { ...structuredClone(SECOND_EMAIL), id: "g2", group: "morning-mail" });
@@ -63,10 +65,11 @@ describe("Click-to-Send 5s Undo", () => {
 
     const group = await screen.findByRole("region", { name: /2 emails to send/i });
     await user.click(within(group).getByRole("button", { name: "Send all 2" }));
-    expect(within(group).getByText(/Sending 2 in \d+ s/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /2 emails to send/i })).toBeNull();
     expect(engine.requests.some((r) => r.method === "approval.decide_all")).toBe(false);
 
-    await user.click(within(group).getByRole("button", { name: "Undo" }));
-    expect(within(group).queryByText(/Sending 2 in/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Undo: Sending 2" }));
+    expect(await screen.findByRole("region", { name: /2 emails to send/i })).toBeVisible();
+    expect(engine.requests.some((r) => r.method === "approval.decide_all")).toBe(false);
   });
 });

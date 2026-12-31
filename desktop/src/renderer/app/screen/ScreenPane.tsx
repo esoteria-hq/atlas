@@ -80,6 +80,8 @@ function ShowWindowKey({ screen }: { screen: Screen }) {
 
 interface Drawing {
   trouble: string | null;
+  /** The picture itself can't be drawn: said over it, with a way to try now. */
+  lost: { says: string; tryAgain: () => void } | null;
   note: string | null;
   press: ((event: MouseEvent) => void) | undefined;
   canUseBar: boolean;
@@ -146,7 +148,7 @@ function useScreenDrawing(
     view.onMedia((shown) => setMedia(shown.hasMedia ? shown : null));
     view.onGoRefused((url) => setRefusal({ url }));
   };
-  const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
+  const { problem, tryAgain, view } = useScreenStream(engine, screen, state, target, picture, {
     shared: true,
     onView,
   });
@@ -196,6 +198,7 @@ function useScreenDrawing(
   const closedNote = closed && !opening ? words.closed : null;
   return {
     trouble,
+    lost: problem !== null && trouble === problem ? { says: problem, tryAgain } : null,
     note: trouble ? null : (clipNote ?? busyNote ?? closedNote),
     press,
     canUseBar,
@@ -237,6 +240,21 @@ function OpeningCover({ opening }: { opening: string | null }) {
     >
       {opening}
     </p>
+  ) : null;
+}
+
+/** Over a picture that can't be drawn, in the place of a black screen. */
+function LostCover({ lost }: { lost: Drawing["lost"] }) {
+  return lost ? (
+    <div
+      role="status"
+      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-paper-2 p-4 text-center text-body text-ink-2"
+    >
+      {lost.says}
+      <Button type="button" variant="quiet" size="sm" onClick={lost.tryAgain}>
+        Try again
+      </Button>
+    </div>
   ) : null;
 }
 
@@ -330,6 +348,7 @@ function PageBody({
   const [draggingFile, setDraggingFile] = useState(false);
   const {
     trouble,
+    lost,
     note,
     press,
     canUseBar,
@@ -369,7 +388,10 @@ function PageBody({
   };
   const currentUrl = page?.url ?? state.pageUrl;
   const foot =
-    trouble ?? note ?? watchLine(state, words) ?? (closed || opening ? null : words.footWatching);
+    (lost ? null : trouble) ??
+    note ??
+    watchLine(state, words) ??
+    (closed || opening ? null : words.footWatching);
   const show = showOffered(state, words);
   const openMenu = (event: MouseEvent<HTMLDivElement>) => {
     if (!held) return;
@@ -417,6 +439,7 @@ function PageBody({
           className={cn("absolute inset-0", held && "ring-1 ring-inset ring-ink")}
         />
         <OpeningCover opening={opening} />
+        <LostCover lost={lost} />
         {draggingFile && held && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/35 text-meta font-medium text-white">
             Drop file to upload
@@ -519,7 +542,7 @@ function DesktopBody({
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
   const picture = pictureOf(state);
-  const { trouble, note, press } = useScreenDrawing(engine, screen, target, picture, asked);
+  const { trouble, lost, note, press } = useScreenDrawing(engine, screen, target, picture, asked);
   const words = placeWords(state.browser);
   if (!picture)
     return (
@@ -532,7 +555,7 @@ function DesktopBody({
         </p>
       </div>
     );
-  const foot = trouble ?? note ?? watchLine(state, words);
+  const foot = lost ? null : (trouble ?? note ?? watchLine(state, words));
   const route = routeWords(state);
   const show = showOffered(state, words);
   return (
@@ -540,7 +563,8 @@ function DesktopBody({
       <div
         className={cn(
           'bg-ink p-2 [:root[data-theme="dark"]_&]:bg-paper',
-          expanded ? "relative min-h-0 flex-1" : "flex-none",
+          "relative",
+          expanded ? "min-h-0 flex-1" : "flex-none",
         )}
       >
         <div
@@ -554,6 +578,7 @@ function DesktopBody({
             state.holder === "user" && "outline-2 outline-offset-2 outline-ink",
           )}
         />
+        <LostCover lost={lost} />
       </div>
       {(foot || route || show) && (
         <div
@@ -598,6 +623,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   );
   const {
     trouble,
+    lost,
     note,
     press,
     canUseBar,
@@ -707,10 +733,11 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
             onMouseDown={press}
           />
           <OpeningCover opening={opening} />
+          <LostCover lost={lost} />
           {dialog && <PageDialogModal dialog={dialog} held={held} onAnswer={answerDialog} />}
         </div>
       )}
-      {status && (
+      {status && !lost && (
         <p className="screen-status" role="status">
           {status}
         </p>

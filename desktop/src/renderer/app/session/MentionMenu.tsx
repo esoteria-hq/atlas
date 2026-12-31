@@ -109,7 +109,7 @@ export function MentionMenu({
               {item.group === "app" && item.status && (
                 <span
                   className={cn(
-                    "flex-none rounded-full border px-2 py-0.5 text-faint font-medium",
+                    "flex-none rounded-[6px] border px-2 py-0.5 text-faint font-medium",
                     item.status === "connected"
                       ? active
                         ? "border-hair bg-paper-2 text-ink-2"

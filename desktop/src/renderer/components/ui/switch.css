@@ -1,0 +1,101 @@
+/* The switch (switch.tsx): a tick in a slot, the tick of the clock's own rule. Which side it stands on
+   and whether the slot is ink say on or off. The slot fills with the sky, ice to amber, only under the
+   hand. ASCII only: Tailwind v4 drops rules after a non-ASCII one. */
+.slot {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 7px;
+  background: var(--color-paper-3);
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+}
+/* The hand finds it without having to aim. */
+.slot > s {
+  position: absolute;
+  inset: -6px -5px;
+}
+/* The sky, behind the tick. */
+.slot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(100deg, var(--ice-to-amber));
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+.slot > i {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--color-ink-4);
+  transition:
+    transform 0.26s cubic-bezier(0.32, 0.72, 0, 1),
+    background-color 0.2s ease-out;
+}
+.slot[aria-checked="true"] {
+  background: var(--color-ink);
+  box-shadow: none;
+}
+.slot[aria-checked="true"] > i {
+  background: linear-gradient(var(--ice-to-amber));
+  transform: translateX(20px);
+}
+:root[data-theme="dark"] .slot[aria-checked="true"] > i {
+  background: linear-gradient(var(--ice), var(--amber));
+}
+/* Under the hand: what is on shows its sky, and the tick leans the way it would go. */
+@media (hover: hover) {
+  .slot:not(:disabled):hover > i {
+    background: var(--color-ink);
+    transform: translateX(3px);
+  }
+  .slot[aria-checked="true"]:not(:disabled):hover {
+    background: transparent;
+  }
+  .slot[aria-checked="true"]:not(:disabled):hover::before {
+    opacity: 1;
+  }
+  .slot[aria-checked="true"]:not(:disabled):hover > i {
+    background: #121117;
+    transform: translateX(17px);
+  }
+}
+/* Pressed, it is half way across. */
+:root:not([data-sweeping]) .slot:not(:disabled):active > i,
+:root:not([data-sweeping]) .slot[aria-checked="true"]:not(:disabled):active > i {
+  transform: translateX(10px);
+  transition-duration: 0.12s;
+}
+.slot:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .slot::before,
+  .slot > i {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .slot {
+    border: 1px solid CanvasText;
+  }
+  .slot > i {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .slot[aria-checked="true"] {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

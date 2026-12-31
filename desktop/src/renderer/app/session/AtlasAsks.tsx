@@ -2,19 +2,19 @@
 import { answerOf, failureWords } from "../../api";
 import { attempt } from "../../lib/attempt";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { useStore } from "@nanostores/react";
 import { atom, type WritableAtom } from "nanostores";
 import type { EngineClient } from "../../api";
-import { useState } from "react";
 import type { ChatQuestionAnswer, TaskView } from "../../../contract/generated";
-import { refreshQuestionAnswer } from "../../store/question-answers";
+import { $questionAnswers, answerGoes, refreshQuestionAnswer } from "../../store/question-answers";
 import { ANSWERED_QUESTIONS } from "../../api/chat-pages";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { useRepZone } from "../../api/settings";
 import { toastSetAside } from "../cards/set-aside-toast";
-import { type Answer, AnsweredQuestionCard, QuestionCard } from "../cards/QuestionCard";
+import { AnsweredQuestionCard, QuestionCard } from "../cards/QuestionCard";
+import type { Answer, JustAnswered, QuestionCardProps } from "../cards/use-asking";
 import { useTasks, waitsOnAnswer } from "./use-tasks";
 
 const COULD_NOT = "Atlas couldn't take your answer. Try again in a moment.";
@@ -42,6 +42,46 @@ function useDismissed() {
   }
   return dismissed;
 }
+
+/** An answer on its way or taken, shown settled until the chat's own answered list has it. */
+interface GivenAnswer extends JustAnswered {
+  sessionId: string | null;
+  task_id: string;
+  /** The task's own state when it took it: a later question of the same task is not answered. */
+  updated_at: number;
+}
+
+const gave = (given: GivenAnswer, task: TaskView) =>
+  given.task_id === task.id &&
+  (task.optional_question_id
+    ? task.optional_question_id === given.question_id
+    : task.updated_at === given.updated_at);
+
+const givenBy = new WeakMap<EngineClient, WritableAtom<readonly GivenAnswer[]>>();
+
+function useGivenAtom() {
+  const engine = useEngine();
+  let given = givenBy.get(engine);
+  if (!given) {
+    given = atom<readonly GivenAnswer[]>([]);
+    givenBy.set(engine, given);
+  }
+  return given;
+}
+
+/** The answers given here that the engine took; `sending`: those on their way instead. One still
+ * held, or refused, leaves its question standing. */
+function useGiven(sending = false): readonly GivenAnswer[] {
+  const sent = useStore($questionAnswers);
+  return useStore(useGivenAtom()).filter((each) => {
+    const phase = each.target ? sent[each.target]?.phase : "said";
+    return phase === (sending ? "sending" : "said");
+  });
+}
+
+const give = ($given: WritableAtom<readonly GivenAnswer[]>, answer: GivenAnswer) => {
+  $given.set([...$given.get().filter((one) => one.question_id !== answer.question_id), answer]);
+};
 
 const answeredKey = (sessionId: string | null) => [ANSWERED_QUESTIONS, sessionId] as const;
 
@@ -100,10 +140,21 @@ export function AtlasAsks({
   const $dismissed = useDismissed();
   const dismissed = useStore($dismissed);
   const answered = useAnswered(sessionId);
+  const $given = useGivenAtom();
+  const given = useGiven();
+  const sending = useGiven(true);
+  // A moment behind: the card is drawn as it goes first, which hands on the keyboard and its shape.
+  const gone = useDeferredValue(sending.map((each) => each.question_id).join(" ")).split(" ");
   const allVisible = (read.data?.tasks ?? [])
     .filter((task) => (waitsOnAnswer(task) && !running) || !!task.optional_question_id)
     .filter((task) => !dismissed.some((each) => each.key === askOf(task)))
-    .filter((task) => !answeredNow(task, answered));
+    .filter((task) => !answeredNow(task, answered) && !given.some((each) => gave(each, task)))
+    // On its way it has settled to its line; refused, it is a question again.
+    .filter(
+      (task) =>
+        !!task.optional_question_id ||
+        !sending.some((each) => gone.includes(each.question_id) && gave(each, task)),
+    );
   const waiting = allVisible.filter((task) =>
     optional ? !!task.optional_question_id : waitsOnAnswer(task) && !running,
   );
@@ -112,9 +163,21 @@ export function AtlasAsks({
       sum + (waitsOnAnswer(task) && !running ? 1 : 0) + (task.optional_question_id ? 1 : 0),
     0,
   );
-  if (waiting.length === 0) return null;
+  // The task may go on before the engine says it took the answer: its line stands meanwhile.
+  const onTheirWay = optional
+    ? []
+    : sending.filter(
+        (each) =>
+          each.sessionId === sessionId &&
+          !allVisible.some((task) => task.id === each.task_id) &&
+          !answered.some((one) => one.question_id === each.question_id),
+      );
+  if (waiting.length === 0 && onTheirWay.length === 0) return null;
   return (
     <>
+      {onTheirWay.map((each) => (
+        <AnsweredQuestionCard key={each.question_id} id={each.task_id} answered={each} />
+      ))}
       {waiting.map((task) => (
         <TaskAsks
           key={askOf(task)}
@@ -124,6 +187,9 @@ export function AtlasAsks({
           refresh={() => void read.refetch()}
           takesWords={totalWaiting === 1}
           onDismissed={() => dismiss($dismissed, { key: askOf(task), sessionId, task, under })}
+          onAnswered={(said) =>
+            give($given, { ...said, sessionId, task_id: task.id, updated_at: task.updated_at })
+          }
         />
       ))}
     </>
@@ -148,7 +214,13 @@ export function SettledAsks({
   home: string | null;
   replies: readonly ShownReply[];
 }) {
-  const answered = useAnswered(sessionId).filter(
+  const listed = useAnswered(sessionId);
+  const given = useGiven().filter(
+    (each) =>
+      each.sessionId === sessionId &&
+      !listed.some((one) => one.question_id === each.question_id && one.task_id === each.task_id),
+  );
+  const answered = [...listed, ...given].filter(
     (each) =>
       (replies.find((reply) => reply.callIds.includes(each.question_id))?.id ?? home) === replyId,
   );
@@ -187,6 +259,7 @@ function TaskAsks({
   refresh,
   takesWords,
   onDismissed,
+  onAnswered,
 }: {
   sessionId: string | null;
   task: TaskView;
@@ -194,6 +267,7 @@ function TaskAsks({
   refresh: () => void;
   takesWords: boolean;
   onDismissed: () => void;
+  onAnswered: QuestionCardProps["onAnswered"];
 }) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -202,6 +276,8 @@ function TaskAsks({
   const [busy, setBusy] = useState(false);
   const answer: Answer = async ({ text, by, questionId, fileIds, answers }) => {
     setProblem(null);
+    const session = sessionId ?? task.session_id;
+    const giveBack = task.optional_question_id ? null : answerGoes(engine, session);
     const sent = await attempt(
       engine
         .once("task.answer", {
@@ -215,8 +291,11 @@ function TaskAsks({
         .then(answerOf),
     );
     const taken = sent.ok && sent.value.accepted;
-    if (taken) refreshQuestionAnswer(engine, sessionId ?? task.session_id, task.id);
-    else setProblem(sent.ok ? COULD_NOT : failureWords(sent.error, COULD_NOT));
+    if (taken) refreshQuestionAnswer(engine, session, task.id);
+    else {
+      giveBack?.();
+      setProblem(sent.ok ? COULD_NOT : failureWords(sent.error, COULD_NOT));
+    }
     refresh();
     return taken;
   };
@@ -256,6 +335,7 @@ function TaskAsks({
       task={task}
       chatSessionId={sessionId}
       answer={answer}
+      onAnswered={onAnswered}
       canSend={canSend}
       takesWords={takesWords}
       meta={

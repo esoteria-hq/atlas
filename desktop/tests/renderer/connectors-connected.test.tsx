@@ -48,11 +48,16 @@ async function openConnectors(
 ) {
   const page = await openMainWindow({ engine, sources: { ...fake.sources, ...more } });
   await railTo(page.user, /^Connectors/);
-  await screen.findByRole("heading", { level: 1, name: "Connectors" });
+  await screen.findByRole("heading", { level: 1, name: "Plugins" });
   return { ...page, fake };
 }
 
-const connected = () => screen.getByRole("region", { name: "Connected" });
+/** Every app that is connected: those that wait on the user, then those that work. */
+const connected = (): HTMLElement => {
+  const apps = document.querySelector<HTMLElement>('[data-ui-anchor="connected"]');
+  if (!apps) throw new Error("No connected apps are drawn");
+  return apps;
+};
 const tile = (name: string) => within(connected()).getByRole("article", { name });
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
@@ -63,9 +68,9 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Connectors: connected apps", () => {
-  it("lists what needs you first in red, then each app as whom it's connected, as cards whose descriptions say when", async () => {
+  it("lists what needs you first in amber, then each app as whom it's connected, as cards whose descriptions say when", async () => {
     const { user } = await openConnectors();
-    await screen.findByRole("region", { name: "Connected" });
+    await screen.findByRole("region", { name: "Needs you" });
     (document.activeElement as HTMLElement | null)?.blur();
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(tile("HubSpot, needs you"));
@@ -75,19 +80,18 @@ describe("Connectors: connected apps", () => {
         .getAllByRole("article")
         .map((a) => a.getAttribute("aria-label")),
     ).toEqual(["HubSpot, needs you", "Google", "Gong"]);
-    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("3 connected");
+    expect(screen.getByRole("heading", { name: /^Connected ?· 2$/ })).toBeInTheDocument();
     expect(
-      within(screen.getByRole("region", { name: "HubSpot stopped working" })).getByRole("button", {
+      within(screen.getByRole("article", { name: "HubSpot, needs you" })).getByRole("button", {
         name: "Reconnect HubSpot",
       }),
     ).toBeInTheDocument();
     const lost = within(tile("HubSpot, needs you")).getByText("Needs reconnecting");
-    expect(lost.parentElement).toHaveClass("text-warn");
-    expect(lost.parentElement?.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    expect(lost.closest("[data-your-move]")).toHaveAttribute("data-light", "amber");
     const who = within(tile("Google")).getByText("dana@whitfieldfreight.com");
     expect(who).toHaveClass("truncate");
     expect(who).toHaveAttribute("title", "dana@whitfieldfreight.com");
-    expect(who.parentElement).not.toHaveClass("text-warn");
+    expect(who.closest("[data-your-move]")).toBeNull();
     expect(who.parentElement?.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(within(tile("Gong")).getByText("Connected")).toBeInTheDocument();
     expect(tile("Google")).toHaveAccessibleDescription(
@@ -114,14 +118,14 @@ describe("Connectors: connected apps", () => {
 
   it("a lost connection's Reconnect is the page's one black key; a healthy page has none", async () => {
     await openConnectors();
-    const lost = await screen.findByRole("region", { name: "HubSpot stopped working" });
+    const lost = await screen.findByRole("article", { name: "HubSpot, needs you" });
     const keys = document.querySelectorAll('main [data-variant="primary"]');
     expect(keys).toHaveLength(1);
     expect(within(lost).getByRole("button", { name: "Reconnect HubSpot" })).toBe(keys[0]);
     expect(keys[0]?.querySelector('[data-icon="plug"]')).not.toBeNull();
     expect(
       within(tile("HubSpot, needs you")).getByRole("button", { name: "Manage HubSpot" }),
-    ).toHaveAttribute("data-variant", "quiet");
+    ).toHaveAttribute("data-variant", "ghost");
     cleanup();
     await openConnectors(new FakeConnectors([GOOGLE, GONG, SLACK]));
     await screen.findByRole("article", { name: "Google" });
@@ -136,7 +140,7 @@ describe("Connectors: connected apps", () => {
       }),
     ).toBeInTheDocument();
     await user.click(
-      within(await screen.findByRole("region", { name: "HubSpot stopped working" })).getByRole(
+      within(await screen.findByRole("article", { name: "HubSpot, needs you" })).getByRole(
         "button",
         { name: "Reconnect HubSpot" },
       ),
@@ -151,8 +155,10 @@ describe("Connectors: connected apps", () => {
       ).not.toHaveTextContent("Connectors need a look"),
     );
     expect(within(tile("HubSpot")).getByText("Connected")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "HubSpot stopped working" })).toBeNull();
-    expect(within(connected()).getByRole("heading", { name: "Connected 3" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "HubSpot, needs you" })).toBeNull();
+    expect(
+      within(connected()).getByRole("heading", { name: /^Connected ?· 3$/ }),
+    ).toBeInTheDocument();
   });
 
   it("the health line's Reconnect opens that app's drawer, and the line goes once it lands", async () => {
@@ -409,7 +415,7 @@ describe("Connectors: connected apps", () => {
     await openConnectors(new FakeConnectors([SLACK]));
     await screen.findByRole("region", { name: "Add an app" });
     expect(screen.queryByText(/Nothing is connected yet/)).toBeNull();
-    expect(screen.queryByRole("region", { name: "Connected" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Connected/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Other ways in" })).toBeInTheDocument();
   });
 
@@ -496,28 +502,28 @@ it("a failed read of an app's monitoring waits for Try again rather than a timer
 describe("the banners for a lost connection", () => {
   it("shows a banner saying what Atlas can't read until it is reconnected", async () => {
     await openConnectors();
-    const banner = await screen.findByRole("region", { name: "HubSpot stopped working" });
-    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("3 connected");
+    const banner = await screen.findByRole("article", { name: "HubSpot, needs you" });
+    expect(screen.getByRole("heading", { name: /^Connected ?· 2$/ })).toBeInTheDocument();
     expect(banner).toHaveTextContent(
-      "HubSpot stopped working. Atlas can't read contacts, companies, deals until you reconnect it.",
+      "Stopped working. Atlas can't read contacts, companies, deals until you reconnect it.",
     );
     expect(banner.querySelector("b")).toHaveTextContent("HubSpot");
-    expect(banner).toHaveAttribute("title", "HubSpot stopped accepting Atlas's sign-in on Oct 7.");
+    expect(banner).toHaveAccessibleDescription(/^Stopped accepting Atlas's sign-in on Oct 7;/);
   });
 
   it("with two, gives each its banner, the first's key the black one", async () => {
     await openConnectors(
       new FakeConnectors([GOOGLE, GONG, HUBSPOT, { ...SLACK, status: "need", reads: "channels" }]),
     );
-    await screen.findByRole("region", { name: "HubSpot stopped working" });
-    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("4 connected");
+    await screen.findByRole("article", { name: "HubSpot, needs you" });
+    expect(screen.getByRole("heading", { name: /^Connected ?· 2$/ })).toBeInTheDocument();
     expect(
-      within(screen.getByRole("region", { name: "HubSpot stopped working" })).getByRole("button", {
+      within(screen.getByRole("article", { name: "HubSpot, needs you" })).getByRole("button", {
         name: "Reconnect HubSpot",
       }),
     ).toHaveAttribute("data-variant", "primary");
     expect(
-      within(screen.getByRole("region", { name: "Slack stopped working" })).getByRole("button", {
+      within(screen.getByRole("article", { name: "Slack, needs you" })).getByRole("button", {
         name: "Reconnect Slack",
       }),
     ).toHaveAttribute("data-variant", "quiet");
@@ -531,7 +537,7 @@ describe("the banners for a lost connection", () => {
       issue: { note: "needs reconnecting" },
     };
     await openConnectors(new FakeConnectors([GOOGLE, lost]));
-    const card = await within(await screen.findByRole("region", { name: "Connected" })).findByRole(
+    const card = await within(await screen.findByRole("region", { name: "Needs you" })).findByRole(
       "article",
       { name: "Slack, needs you" },
     );
@@ -548,10 +554,8 @@ describe("the banners for a lost connection", () => {
     });
     const { user, computer } = await openConnectors(new FakeConnectors([lostGoogle, GONG]));
 
-    const banner = await screen.findByRole("region", { name: "Google stopped working" });
-    expect(banner).toHaveTextContent(
-      "Google revoked Atlas's sign-in. Reconnect to restore access.",
-    );
+    const banner = await screen.findByRole("article", { name: "Google, needs you" });
+    expect(banner).toHaveTextContent("Revoked Atlas's sign-in. Reconnect to restore access.");
     await user.click(within(banner).getByRole("button", { name: "Open Google Security Checkup" }));
     expect(computer.linksOpened).toEqual([checkup]);
 
@@ -576,7 +580,6 @@ describe("the banners for a lost connection", () => {
 
     const card = tile("Google, needs setup");
     expect(within(card).getByText("Needs Calendar, Drive")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 needs setup");
     await user.click(within(card).getByRole("button", { name: "Grant access for Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
     expect(within(drawer).getByRole("status")).toHaveTextContent(
@@ -682,6 +685,7 @@ describe("the banners for a lost connection", () => {
         name: "Finish setup for Instantly",
       }),
     ).toBeInTheDocument();
+    expect(within(tile("Instantly, needs setup")).getByText("1 question left")).toBeInTheDocument();
     expect(within(tile("Vercel, needs setup")).getByText("No tools enabled")).toBeInTheDocument();
     expect(
       within(tile("Vercel, needs setup")).getByRole("button", {
@@ -689,9 +693,6 @@ describe("the banners for a lost connection", () => {
       }),
     ).toBeInTheDocument();
 
-    const glance = screen.getByRole("list", { name: "At a glance" });
-    expect(glance).toHaveTextContent("5 connected");
-    expect(glance).toHaveTextContent("1 needs you");
-    expect(glance).toHaveTextContent("3 needs setup");
+    expect(screen.getByRole("heading", { name: /^Connected ?· 1$/ })).toBeInTheDocument();
   });
 });

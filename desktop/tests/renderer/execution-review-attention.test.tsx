@@ -9,14 +9,15 @@ it("Not now sets a result aside and leaves the approval card its work prepared w
   const engine = new FakeEngine();
   reviewingCard(engine);
   const { user } = await openMainWindow({ engine });
-  const result = within(await shownCard("Pricing follow-up"));
+  // One card at a time stands over Home's row.
   expect(await shownCard(PRICING_DRAFT.summary)).toBeVisible();
+  const result = within(await shownCard("Pricing follow-up"));
   await user.click(result.getByRole("button", { name: "More" }));
   await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "Pricing follow-up" })).not.toBeInTheDocument(),
   );
-  expect(screen.getByText(/^Atlas is waiting on your yes for 1 thing\./)).toBeInTheDocument();
+  expect(screen.getByText(/^1 to approve$/)).toBeInTheDocument();
   expect(engine.decisions).toMatchObject([]);
   const stored = engine.executions.get("pricing-review");
   if (!stored) throw new Error("Expected the postponed work");
@@ -28,7 +29,7 @@ it("Not now sets a result aside and leaves the approval card its work prepared w
   await railTo(user, "Home");
   stored.disposition = { kind: "set_aside", until: Date.now() / 1000 - 1 };
   expect(await screen.findByRole("button", { name: "Pricing follow-up" })).toBeVisible();
-  expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
+  expect(document.querySelectorAll("[data-need-row]")).toHaveLength(1);
   await shownCard("Pricing follow-up");
   expect(screen.queryAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(0);
   expect(engine.decisions).toMatchObject([]);

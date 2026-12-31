@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
 import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say";
 import { FakeEngine } from "./fake-engine";
+import { FakeMeetings } from "./fake-meetings";
 import { CALENDAR_SUGGESTS } from "./atlas-suggests";
 import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
 import { NOW } from "./people-fixtures";
@@ -20,7 +21,8 @@ async function openRolodexOn(engine: FakeEngine) {
 async function openCalendarOn(engine: FakeEngine, sources = {}) {
   const page = await openMainWindow({
     engine,
-    sources: { suggestAsks: CALENDAR_SUGGESTS, ...sources },
+    // With a calendar to ask about: the page has a box only then.
+    sources: { ...new FakeMeetings([]).sources, suggestAsks: CALENDAR_SUGGESTS, ...sources },
   });
   await railTo(page.user, "Calendar");
   return page;
@@ -87,7 +89,7 @@ describe("loose words for one phrase showing", () => {
       return { text: "Sep 28, the launch plan.", looked: [] };
     };
     const { say } = await openCalendarOn(engine, { askAboutPage });
-    await screen.findByRole("button", { name: "“When did I last meet…?”" });
+    await screen.findByRole("button", { name: "When did I last meet…?" });
     engine.reader.fits("when did I last meet someone", "When did I last meet someone I name?");
 
     expect(await say("when did I last meet someone")).toMatchObject({

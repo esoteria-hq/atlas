@@ -8,7 +8,14 @@ import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
-import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
+import {
+  openMainWindow,
+  railTo,
+  searchTo,
+  statuses,
+  reachBox,
+  reachAtlas,
+} from "./open-main-window";
 import {
   NOW,
   MEETING_PREP,
@@ -35,38 +42,42 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Routines", () => {
-  it("says in one line how many of the user's routines run and which runs next", async () => {
+  it("says in one line which of the user's routines runs next", async () => {
     await openRoutines();
     await screen.findByRole("region", { name: "Your routines" });
-    expect(
-      screen.getByText("4 routines on, 1 of them yours · next is Monday market read, Mon 7 am"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Your next is Monday market read, Mon 7 am")).toBeInTheDocument();
   });
 
-  it("with none of the user's own, the line says what Atlas's own and its suggestions offer", async () => {
-    await openRoutines(new FakeRoutines([...BUILT_INS], [PIPELINE]));
+  it("with none of the user's own, their place says how to start, beside what there is to start from", async () => {
+    await openRoutines(new FakeRoutines([...BUILT_INS], [PIPELINE], TEMPLATES));
+    await screen.findByRole("region", { name: "Your routines" });
     expect(
-      await screen.findByText(
-        "Nothing of yours yet. Atlas's own three are on, and it found 1 routine worth adding.",
+      within(yours()).getByText("Say what, and when, or start from one beside this."),
+    ).toBeVisible();
+    expect(
+      [...document.querySelectorAll("[data-walk-stop]")].map((one) =>
+        one.getAttribute("data-walk-stop"),
       ),
-    ).toBeInTheDocument();
-    expect(within(yours()).getByText(/^A routine is something Atlas does for you/)).toBeVisible();
+    ).toEqual(["Your routines", "Suggested", "Ideas", "Atlas's own", "Connected apps"]);
   });
 
-  it("lists the user's routines as rows: when each runs and next, its area, and its last run", async () => {
+  it("shows the user's routines as cards: when each runs and next, its area, and its last run", async () => {
     await openRoutines(
       new FakeRoutines([{ ...MARKET, display: { area: "sales" } }, COLD, ...BUILT_INS]),
     );
     const market = await screen.findByRole("button", { name: "Monday market read" });
     const row = rowOf("Monday market read");
-    expect(within(row).getByText("Every Monday at 7 am · next Mon 7 am")).toBeVisible();
-    expect(within(row).getByText("Last run Mon 7:02 am · Wrote the market page")).toBeVisible();
+    expect(within(row).getByText("Every Monday at 7 am")).toBeVisible();
+    expect(within(row).getByText("Next Mon 7 am")).toBeVisible();
+    expect(within(row).getByText("Wrote the market page")).toBeVisible();
+    expect(within(row).getByText("Last run Mon 7:02 am")).toBeVisible();
     expect(within(row).getByText("Sales")).toBeVisible();
     expect(market).toHaveAccessibleDescription(
       /Reads the six market sources and writes the market page\..*next Mon 7 am.*Last run Mon 7:02 am/,
     );
     const cold = rowOf("Deals gone cold");
-    expect(within(cold).getByText("Every Friday at 4 pm · off")).toBeVisible();
+    expect(within(cold).getByText("Every Friday at 4 pm")).toBeVisible();
+    expect(within(cold).getByText("Off")).toBeVisible();
     expect(within(cold).getByText("Off: reads nothing until you switch it on")).toBeVisible();
     expect(within(cold).getByRole("button", { name: "Deals gone cold" })).toHaveClass("text-ink-3");
     expect(within(cold).queryByRole("button", { name: "Run Deals gone cold now" })).toBeNull();
@@ -105,7 +116,6 @@ describe("Routines", () => {
       new FakeConnectors([hubspot]).sources,
     );
     const row = rowOf("Pipeline review");
-    expect(within(row).getByText("Stuck")).toBeVisible();
     expect(within(row).getByText("Every Monday at 9 am")).toBeVisible();
     expect(row).not.toHaveTextContent(/Last run Mon|next Mon/);
     expect(within(row).getByText("Stuck: HubSpot refused Atlas's sign-in.")).toBeVisible();
@@ -218,10 +228,9 @@ describe("Routines", () => {
     ]);
     const brief = within(own).getByText("Morning brief").closest("li");
     if (!brief) throw new Error("no Morning brief row");
-    expect(within(brief).getByText("Every morning")).toBeVisible();
-    expect(
-      within(brief).getByText("Last run today 7:02 am · 3 waiting for your yes"),
-    ).toBeVisible();
+    expect(within(brief).getByLabelText("Morning brief time")).toBeVisible();
+    expect(within(brief).getByText("3 waiting for your yes")).toBeVisible();
+    expect(within(brief).getByText("Last run today 7:02 am")).toBeVisible();
     const follow = within(own).getByText("Quiet-thread follow-up").closest("li");
     if (!follow) throw new Error("no follow-up row");
     expect(within(follow).getByText("Off")).toBeVisible();
@@ -231,7 +240,7 @@ describe("Routines", () => {
     await user.click(
       within(own).getByRole("button", { name: "Connect a calendar for the pre-meeting brief" }),
     );
-    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
   });
 
   it("Latest opens a brief's runs, and Open the brief opens the brief it wrote", async () => {
@@ -250,7 +259,7 @@ describe("Routines", () => {
       },
     ];
     const routines = new FakeRoutines(
-      BUILT_INS.map((r) => (r.id === "brief" ? { ...r, runs } : r)),
+      BUILT_INS.map((r) => (r.id === "brief:morning" ? { ...r, runs } : r)),
     );
     const documents = new FakeDocuments(
       [{ id: "doc-now", kind: "morning", title: "Your Friday brief" }],
@@ -301,16 +310,28 @@ describe("Routines", () => {
         ],
       });
     const { user } = await openRoutines(undefined, {}, engine);
-    const reads = await screen.findByRole("region", { name: "What routines can read" });
+    const reads = await screen.findByRole("region", { name: "Connected apps" });
     expect(await within(reads).findByText("Gmail")).toBeVisible();
     expect(within(reads).getByText("Calendar")).toBeVisible();
     await user.click(within(reads).getByRole("button", { name: "Connect more" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
+  });
+
+  it("Connected apps names every app Plugins shows as connected, watched or not", async () => {
+    const list = [
+      connector({ id: "slack", name: "Slack", shelf: "chat", status: "on" }),
+      connector({ id: "notion", name: "Notion", shelf: "files", status: "off" }),
+    ];
+    await openRoutines(undefined, new FakeConnectors(list).sources);
+    const reads = await screen.findByRole("region", { name: "Connected apps" });
+    expect(await within(reads).findByText("Slack")).toBeVisible();
+    expect(within(reads).queryByText("Notion")).toBeNull();
+    expect(within(reads).queryByText("No apps connected yet.")).toBeNull();
   });
 
   it("with no app connected, What routines can read says so", async () => {
     await openRoutines();
-    const reads = await screen.findByRole("region", { name: "What routines can read" });
+    const reads = await screen.findByRole("region", { name: "Connected apps" });
     expect(within(reads).getByText("No apps connected yet.")).toBeVisible();
   });
 
@@ -318,9 +339,10 @@ describe("Routines", () => {
     const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
     const { user } = await openRoutines(routines);
     await screen.findByRole("button", { name: "Monday market read" });
+    reachAtlas();
     expect(sayBox()).toHaveAttribute(
       "placeholder",
-      "Tell Atlas what to do, and when: “Every Friday at 4, send me the week's pipeline”",
+      "Say what, and when: “Every Friday at 4, send me the pipeline”",
     );
     await user.type(sayBox(), "Every Friday at 4, list the deals that went quiet");
     await user.click(sayRoutine());
@@ -346,6 +368,7 @@ describe("Routines", () => {
   it("sent empty with Enter, the box opens New routine on Describe it, with a uniform plain + and no send button at rest", async () => {
     const { user } = await openRoutines(new FakeRoutines([...BUILT_INS]));
     await screen.findByRole("region", { name: "Atlas's own" });
+    reachAtlas();
     const form = sayBox().closest("form") as HTMLFormElement;
     const plus = within(form).getByRole("button", { name: "Start from a template" });
     expect(plus).toHaveClass("btn-faint", "btn-icon");
@@ -374,7 +397,9 @@ describe("Routines", () => {
       scheduleSaid: "Every weekday at 8 am",
     });
     const { user } = await openRoutines(routines);
-    expect(sayBox().closest("[data-ui-anchor]")).toHaveAttribute("data-ui-anchor", "templates");
+    // Where a link to the templates leads, box or no box.
+    expect(document.querySelector('main [data-ui-anchor="templates"]')).not.toBeNull();
+    reachAtlas();
     await user.click(screen.getByRole("button", { name: "Start from a template" }));
     const menu = await screen.findByRole("menu", { name: "Start from a template" });
     expect(within(menu).getAllByRole("menuitem")).toHaveLength(TEMPLATES.length);
@@ -391,27 +416,13 @@ describe("Routines", () => {
     expect(routines.readings).toEqual([MEETING_PREP]);
   });
 
-  it("the four Start from chips are the first templates, each opening New routine on it", async () => {
-    const routines = new FakeRoutines([MARKET, ...BUILT_INS], [], TEMPLATES);
-    const { user } = await openRoutines(routines);
-    await screen.findByRole("button", { name: "Monday market read" });
-    for (const template of TEMPLATES.slice(0, 4))
-      expect(screen.getByRole("button", { name: template.name })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: TEMPLATES[4]?.name ?? "" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Week ahead" }));
-    const sheet = await screen.findByRole("dialog", { name: "New routine" });
-    expect(
-      within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
-    ).toHaveValue(TEMPLATES.find((t) => t.name === "Week ahead")?.sentence);
-  });
-
   it("ideas are the templates that fit the user's apps, not yet theirs or suggested, each with what it uses", async () => {
     const replies = routine({ id: "own-replies", name: "Replies I owe" });
     const prep: RoutineSuggestion = { ...PIPELINE, id: "meeting-prep", name: "Meeting prep" };
     const { user } = await openRoutines(
       new FakeRoutines([replies, ...BUILT_INS], [prep], TEMPLATES),
     );
-    const ideas = await screen.findByRole("region", { name: "Ideas that fit your apps" });
+    const ideas = await screen.findByRole("region", { name: "Ideas" });
     expect(
       within(ideas)
         .getAllByRole("listitem")
@@ -427,7 +438,11 @@ describe("Routines", () => {
     expect(await screen.findByRole("dialog", { name: "New routine" })).toBeInTheDocument();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
     await user.click(within(ideas).getByRole("button", { name: "All 10" }));
-    expect(await screen.findByRole("menu", { name: "Start from a template" })).toBeVisible();
+    const all = await screen.findByRole("dialog", { name: "New routine" });
+    expect(within(all).getByRole("tab", { name: "Templates" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("leaves Meeting prep out of the ideas while the pre-meeting brief does its work, and keeps it behind +", async () => {
@@ -438,8 +453,9 @@ describe("Routines", () => {
     const { user } = await openRoutines(
       new FakeRoutines([MARKET, pre, ...BUILT_INS], [], templates),
     );
-    const ideas = await screen.findByRole("region", { name: "Ideas that fit your apps" });
+    const ideas = await screen.findByRole("region", { name: "Ideas" });
     expect(within(ideas).queryByRole("button", { name: /^Meeting prep/ })).toBeNull();
+    reachAtlas();
     await user.click(screen.getByRole("button", { name: "Start from a template" }));
     const menu = await screen.findByRole("menu", { name: "Start from a template" });
     expect(within(menu).getByRole("menuitem", { name: /^Meeting prep/ })).toBeVisible();
@@ -688,18 +704,18 @@ describe("Routines", () => {
       expect(within(sheet).getByRole("button", { name: key })).toBeDisabled();
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
 
-    await user.click(screen.getByRole("button", { name: "Meeting prep" }));
+    await user.click(screen.getByRole("button", { name: /^Meeting prep/ }));
     const drawer = await screen.findByRole("dialog", { name: "New routine" });
     expect(within(drawer).getByRole("button", { name: "Create routine" })).toBeDisabled();
   });
 
-  it("an Atlas with nothing behind the page shows the say box, and no Atlas's own", async () => {
+  it("an Atlas with nothing behind the page shows the say box, and of Atlas's own the brief alone", async () => {
     const { user } = await openMainWindow();
     await railTo(user, "Routines");
-    expect(
-      await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
-    ).toBeVisible();
-    expect(screen.queryByRole("region", { name: "Atlas's own" })).toBeNull();
+    expect(await reachBox("Tell Atlas what to do, and when")).toBeVisible();
+    const own = await screen.findByRole("region", { name: "Atlas's own" });
+    expect(within(own).getAllByRole("listitem")).toHaveLength(1);
+    expect(await within(own).findByRole("switch", { name: "Morning brief" })).toBeVisible();
   });
 
   it("with the routines' read pending no section is drawn, then all draw together", async () => {
@@ -714,13 +730,14 @@ describe("Routines", () => {
         return read();
       },
     });
+    reachAtlas();
     expect(sayBox()).toBeInTheDocument();
-    for (const label of ["Suggested for you", "Your routines", "Atlas's own"])
+    for (const label of ["Suggested", "Your routines", "Atlas's own"])
       expect(screen.queryByText(label)).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).not.toBeNull();
     await act(async () => answer());
     await screen.findByRole("region", { name: "Your routines" });
-    expect(screen.getByRole("region", { name: "Suggested for you" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Suggested" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Atlas's own" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).toBeNull();
@@ -732,7 +749,7 @@ describe("Routines", () => {
     await openRoutines(routines);
     const region = await screen.findByRole("region", { name: "Your routines" });
     expect(region).toHaveTextContent(/couldn't read your routines/i);
-    expect(screen.getByRole("region", { name: "Suggested for you" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Suggested" })).toBeInTheDocument();
   });
 
   it("a Trail record of a routine's run opens Routines", async () => {

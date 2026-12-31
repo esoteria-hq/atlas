@@ -70,7 +70,7 @@ describe("Connectors redesign", () => {
     });
     await railTo(page2.user, /^Connectors/);
 
-    const card = within(await screen.findByRole("region", { name: "Connected" })).getByRole(
+    const card = within(await screen.findByRole("region", { name: /^Connected/ })).getByRole(
       "article",
       { name: "Notion" },
     );

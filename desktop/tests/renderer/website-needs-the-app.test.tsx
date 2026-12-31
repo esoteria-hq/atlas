@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
 const NOTES = "~/Documents/Acme call notes.md";
@@ -81,6 +81,7 @@ describe("a Linux coding job's picture at the website", () => {
       platform: "web",
       bridge: { account: PUBLISHED.bridge },
     });
+    reachAtlas();
     await page.user.type(messageBox(), "Fix the login page on my computer{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
@@ -146,21 +147,17 @@ describe("what the website leaves to the app", () => {
     await railTo(user, "Settings");
 
     const tabs = within(screen.getByRole("navigation", { name: "Settings" }));
-    expect(tabs.queryByRole("button", { name: "Voice & keys" })).toBeNull();
-    expect(tabs.queryByRole("button", { name: "Updates" })).toBeNull();
     expect(tabs.getAllByRole("button").map((tab) => tab.textContent)).toEqual([
-      "Account",
-      "Auto-review",
-      "What Atlas brings",
-      "Billing",
-      "Invite",
+      "You",
+      "Rules",
       "Models",
-      "Coding",
-      "Safety & spend",
-      "Vault",
-      "Privacy",
-      "Tell us",
+      "Spending",
+      "Privacy and vault",
+      "Computer",
     ]);
+    await user.click(tabs.getByRole("button", { name: "Computer" }));
+    expect(await screen.findByRole("region", { name: "Coding" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
   });
 
   it("Connectors says the Mac's apps connect in the Atlas app", async () => {

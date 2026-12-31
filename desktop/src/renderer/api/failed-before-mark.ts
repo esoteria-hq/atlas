@@ -1,6 +1,7 @@
 // A returned card's mark (`failed_before`) and its reminder's words, read with no hook or store.
 import { type ApprovalCard, KIND_FACTS, type McpConnectionView } from "../../contract/generated";
 import { outcomeOf } from "../../shared/card-outcome";
+import { yesKey } from "../../shared/yes-key";
 import type { Connector } from "./connectors";
 
 interface FailedBeforeMark {
@@ -41,7 +42,7 @@ export function failedBeforeWords(
   const back = waitsOn ? null : backOf(mark, connectors, readAt, customs);
   if (!back) return first;
   return held
-    ? `${back} is back. ${yesNowKey(card.yes_word)} runs it.`
+    ? `${back} is back. ${yesNowKey(yesKey(card))} runs it.`
     : `${first} ${back} is back.`;
 }
 

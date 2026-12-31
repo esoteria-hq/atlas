@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import {
   type AtlasOrb,
   type AtlasOrbState,
+  BEAD,
   createAtlasOrb,
 } from "../../../components/orb/atlas-orb.js";
 import type { VoiceFrame } from "../wave";
@@ -47,7 +48,7 @@ export function CapsuleOrb({
     const drawn = createAtlasOrb(node, {
       size: ORB_PX,
       state: ENGINE_STATE[first.current],
-      ground: "void",
+      ...BEAD,
     });
     orb.current = drawn;
     return () => {

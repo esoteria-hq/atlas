@@ -1,4 +1,4 @@
-// Safety & spend behind the renderer's typed engine boundary (`safety.*`).
+// The spending limit and Stop everything behind the renderer's typed engine boundary (`safety.*`).
 import type { RpcMethods, SafetyState } from "../../src/contract/generated";
 
 type Method =

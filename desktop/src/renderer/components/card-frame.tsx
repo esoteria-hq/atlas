@@ -1,17 +1,17 @@
-// The one frame every card wears (approval, result, question, stuck, routine proposal, suggestion,
-// promise), its parts in one order: the top line with its source and kind
-// and about line, its pill and its time at the end (the pill its Grow/Save/Answer tag while it waits,
-// else its state: working, done, failed or paused, closed, with one line of why under its heading,
-// `CardStatePill`, `CardWhy`); its
-// heading; a one-line sub;
-// Details folding the exact request; its content; a rule box; its keys, the main key last and
-// wearing its book's dot (`CardMainKey`); and a warning as a caption under the sheet. The lit one
-// wears the dot light
+// The one frame every card wears (approval, result, question, stuck, routine proposal,
+// suggestion, promise), its parts in one order: the top line with its source and kind and about
+// line, its pill and its time at the end (the pill its money or Answer tag while it waits, else
+// its state: working, done, failed or paused, closed, with one line of why under its heading,
+// `CardStatePill`, `CardWhy`); its heading; a one-line sub; Details folding the exact request;
+// its content; a rule box; its keys, the main key last
+// (`CardMainKey`); and a warning as a caption under the sheet. Everything it says hangs from one
+// line, its plate in the margin; the lit one stands higher, its plate and its main key in ink,
+// and the open card of a pile shows the edges of those under it (`CardPile`)
 // (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md). The about line says where an
-// Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and short
-// reference with Open to it: "Linear · ENG-92 · Open"); inside a chat the user's message is the
-// context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line
-// whose toggle opens the whole card again, read-only.
+// Atlas card came from in a few words ("Weekly prospects routine", or the app item's app and
+// short reference with Open to it: "Linear · ENG-92 · Open"); inside a chat the user's message is
+// the context, so it isn't drawn. Settled in a chat, a card shrinks to its settled line whose
+// toggle opens the whole card again, read-only.
 import { useKeysWait, useShownReach } from "../store/reach";
 import { NOT_SENT, REACH_WORDS } from "../../shared/reach";
 import { after } from "../lib/timers";
@@ -36,15 +36,17 @@ import { $arrived, $held, aim } from "../store/voice";
 import { useStore } from "@nanostores/react";
 import type { Book } from "./book-mark";
 import { Icon, type IconName } from "./icon";
+import { lightOfIcon } from "./icon-light";
 import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 import { type Sayable, SayingBars, useSaid } from "./say";
 import { ROVING_ROW } from "./use-roving-list";
 import { WithoutLight, WORK_LIT } from "./lit-card";
 import { prefersReducedMotion } from "../lib/reduced-motion";
+import { useSomethingLit as useLitElsewhere } from "../store/lit-card";
 import { teachKeyOnce } from "../store/taught";
 import { CardFold, CardFoldScope, DetailsLayer, keepCardInView } from "./card-details";
-export { type CardFoldState, CardFold, CardFolded, CardDetails } from "./card-details";
+export { type CardFoldState, CardFold, CardFoldEnd, CardFolded, CardDetails } from "./card-details";
 import { type SettledTone, CardStatePill } from "./card-state";
 export {
   type CardStateTone,
@@ -55,45 +57,35 @@ export {
   CardStatePill,
   CardWhy,
 } from "./card-state";
-import { type AboutOf, aboutLine } from "./card-about";
+import { CardLeads, HeadCloses } from "./card-head";
+export { CARD_KIND, CardHead, CardHeading, CardMark, CardSub, type KindWord } from "./card-head";
 export { type CardFrom, type AboutOf, CardAboutOpen, aboutWords } from "./card-about";
 
 const FRAME =
-  "card-frame flex flex-col gap-2 rounded-[14px] bg-paper-2 text-body shadow-(--shadow-card)";
+  "card-frame relative isolate flex flex-col gap-2.5 rounded-paper-2 bg-paper-2 text-body [&>[data-card-top]:not([data-plain])+*]:-mt-2 [&>[data-card-mark]+h3]:min-h-10 [&>[data-card-mark]+h3]:content-center";
 
-/** What a card is, as its top line names it; an approval card names its own kind or app. Work that
- * waits on the user's fix is never "Stuck" (the user, 2026-10-22): it reads Paused, or Reconnect or
- * Connect when the fix is an app. */
-export const CARD_KIND = {
-  stuck: "Paused",
-  limit: "Plan limit",
-  reconnect: "Reconnect",
-  question: "Question",
-  result: "Found",
-  connect: "Connect",
-  routine: "Routine",
-  codingJob: "Coding job",
-} as const;
-
-const OWN_KINDS: ReadonlySet<string> = new Set([
-  ...Object.values(CARD_KIND),
-  "Sign-in",
-  "Retry",
-  "Check-in",
-]);
+/** What a card says hangs from one line, its plate standing in the margin left of it (`CardHead`).
+ * A card too narrow for the margin loses the plate, not the words' width. */
+const HANGS = "has-[[data-card-plate]]:pl-[72px] @max-[440px]/card:has-[[data-card-plate]]:pl-4";
 
 const CardBook = createContext<Book | null>(null);
 const CardShines = createContext<boolean | null>(null);
+const CardTops = createContext(false);
 
 /** Cards drawn inside a list the arrows walk: each card's sheet is one of the list's stops. */
 export const RovingCards = createContext(false);
+
+/** How many cards wait under this one: the open card of a pile shows the edges of the next two. */
+export const CardPile = createContext(0);
+
+/** Cards drawn in a chat, one under another: only the one holding the light has the black key. */
+export const CardsTakeTurns = createContext(false);
 
 const CardSayId = createContext<string | null>(null);
 
 /** How a card open in place of its row closes back to it, as Escape does: drawn as the Close key on
  * that card's own top line, never on a card inside it. */
 export const CardCloses = createContext<(() => void) | null>(null);
-const HeadCloses = createContext<(() => void) | null>(null);
 
 export function pressMainKey(event: KeyboardEvent<HTMLElement>, lit: boolean): void {
   if (event.repeat) return;
@@ -120,7 +112,7 @@ const onBody = (event: { target: EventTarget }) =>
 const MAIN_KEY = { grow: "yes", save: "save" } as const;
 
 /**
- * The card's main key, rightmost in its keys, wearing its book's dot. `quiet` draws it quiet in the
+ * The card's main key, rightmost in its keys. `quiet` draws it quiet in the
  * same place and width while another key inside the card is the one black key. */
 export function CardMainKey({
   quiet = false,
@@ -129,14 +121,19 @@ export function CardMainKey({
   const book = use(CardBook);
   const unlit = use(CardShines) === false;
   const unreachable = useKeysWait();
+  // The top of a pile is the page's one thing to do, so its key is the ink one before the light
+  // reaches it. ⌘Return still waits for the light.
+  // Another card holds the light: black means "do this next", so only that one's key is.
+  const litElsewhere = useLitElsewhere();
+  const later = use(CardsTakeTurns) && litElsewhere && !use(CardLeads);
+  const paper = quiet || ((unlit || later) && !use(CardTops));
   return (
     <Button
-      size="sm"
       keepWidth
       {...props}
       disabled={props.disabled || unreachable}
       data-main-key={quiet || unlit ? undefined : ""}
-      variant={quiet || unlit ? "quiet" : book ? MAIN_KEY[book] : "primary"}
+      variant={paper ? "quiet" : book ? MAIN_KEY[book] : "primary"}
     />
   );
 }
@@ -164,6 +161,8 @@ export function shouldCollapseOnClick(
  * Negotiation". */
 export interface SettledLine {
   icon: IconName;
+  /** The app's own logo, in the icon's place. */
+  mark?: ReactNode;
   /** The app or site it acted in, else its kind ("Email", "Question"). */
   source: string;
   outcome: string;
@@ -196,7 +195,7 @@ export function CardFrame({
   /** Said after its name: the engine's longer words for it, when they differ from the title. */
   description?: string | undefined;
   lit?: boolean | undefined;
-  /** The book of the figure it shows, which tints the dot light and its main key's dot. */
+  /** The book of the figure it shows, which tints the dot light. */
   book?: Book | null | undefined;
   aimable?: boolean | undefined;
   compact?: boolean | undefined;
@@ -223,6 +222,7 @@ export function CardFrame({
   const held = useStore($held) === id && arrived;
   const stop = roving || inList;
   const closes = use(CardCloses);
+  const under = use(CardPile);
   const editingAtPress = useRef(false);
   if (settled)
     return (
@@ -231,6 +231,8 @@ export function CardFrame({
       </SettledCard>
     );
   const warned = caption.length > 0;
+  const piled = under > 0 && !nested && !warned;
+  const leads = shines || (under > 0 && !nested);
   const described = [about ? aboutId : "", warned ? captionId : "", shines ? sayId : ""]
     .filter((id) => id !== "")
     .join(" ");
@@ -238,7 +240,8 @@ export function CardFrame({
   return (
     <div
       className={cn(
-        "scroll-my-6 rounded-[14px]",
+        "@container/card relative w-full min-w-0 scroll-my-6 rounded-paper-2",
+        piled && "isolate mb-4",
         glows && "dotlight",
         glows && held && "dotlight-held",
         glows && book && `dotlight-${book}`,
@@ -276,7 +279,17 @@ export function CardFrame({
         className={cn(
           nested
             ? "card-frame flex flex-col gap-2 rounded-[10px] bg-paper p-3 text-body"
-            : cn(FRAME, compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3"),
+            : cn(
+                FRAME,
+                "transition-shadow duration-[220ms] ease-paper motion-reduce:transition-none",
+                piled
+                  ? "shadow-(--shadow-sheet)"
+                  : leads
+                    ? "shadow-(--shadow-raise)"
+                    : "shadow-(--shadow-card)",
+                compact ? "rounded-paper p-3.5" : "px-4 pt-4 pb-3.5",
+                HANGS,
+              ),
           closes && !nested && "cursor-pointer",
           id && !stop && "outline-none",
         )}
@@ -286,13 +299,20 @@ export function CardFrame({
             <CardSayId value={shines ? sayId : null}>
               <CardCloses value={null}>
                 <HeadCloses value={closes}>
-                  <CardFoldScope>{children}</CardFoldScope>
+                  <CardTops value={under > 0 && !nested}>
+                    <CardLeads value={leads}>
+                      <CardPile value={0}>
+                        <CardFoldScope>{children}</CardFoldScope>
+                      </CardPile>
+                    </CardLeads>
+                  </CardTops>
                 </HeadCloses>
               </CardCloses>
             </CardSayId>
           </CardShines>
         </CardBook>
       </section>
+      {piled && <Pile under={under} />}
       {about && (
         <span id={aboutId} hidden>
           {description}
@@ -309,6 +329,20 @@ export function CardFrame({
         </div>
       )}
     </div>
+  );
+}
+
+/** The edges of the cards waiting under this one, two at most. */
+function Pile({ under }: { under: number }) {
+  return (
+    <span aria-hidden="true" data-card-pile={under}>
+      {/* The top card's own shadow, under the edges, so it never swallows them on a dark page. */}
+      <i className="absolute inset-0 -z-3 rounded-paper-2 shadow-(--shadow-raise)" />
+      <i className="absolute inset-x-3.5 -bottom-2 -z-1 h-12 rounded-paper-2 bg-paper-2 shadow-(--shadow-sheet)" />
+      {under > 1 && (
+        <i className="absolute inset-x-7 -bottom-4 -z-2 h-12 rounded-paper-2 bg-paper-2 shadow-(--shadow-sheet)" />
+      )}
+    </span>
   );
 }
 
@@ -337,7 +371,7 @@ function SettledCard({
     setOpen(!open);
   };
   return (
-    <div className="scroll-my-6" data-card={id}>
+    <div className="@container/card w-full min-w-0 scroll-my-6" data-card={id}>
       {about && (
         <span id={aboutId} hidden>
           {description}
@@ -356,7 +390,12 @@ function SettledCard({
           onClick={toggleOnLine}
           className="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2 text-meta select-none"
         >
-          <Icon name={line.icon} size="s" className="flex-none text-ink-2" />
+          <span
+            data-light={lightOfIcon(line.icon) ?? "lake"}
+            className="grid flex-none place-items-center kind-ink text-ink-3"
+          >
+            {line.mark ?? <Icon name={line.icon} size="s" />}
+          </span>
           <span className="flex-none font-medium text-ink-2">{line.source}</span>
           <span aria-hidden="true" className="text-ink-3">
             ·
@@ -376,7 +415,7 @@ function SettledCard({
             aria-controls={bodyId}
             aria-label={open ? "Hide the card" : "Show the card"}
             onClick={() => setOpen(!open)}
-            className="flex-none rounded-full p-0.5 text-ink-3 hover:text-ink"
+            className="flex-none rounded-[6px] p-0.5 text-ink-3 hover:text-ink"
           >
             <Icon
               name="down"
@@ -392,8 +431,9 @@ function SettledCard({
           <div
             id={bodyId}
             className={cn(
-              "flex flex-col gap-2 border-t border-hair-2",
-              compact ? "p-3" : "px-4 pt-3 pb-3",
+              "relative flex flex-col gap-2.5 border-t border-hair-2",
+              compact ? "p-3.5" : "p-4",
+              HANGS,
             )}
           >
             {children}
@@ -401,87 +441,6 @@ function SettledCard({
         )}
       </section>
     </div>
-  );
-}
-
-/** A card's kind word, never empty, so every top line names what its card is. */
-export type KindWord<T extends string = string> = T extends "" ? never : T;
-
-/** The card's top line, built here for every card: its icon, its
- * source and what it is (its kind word, always), where it came from (outside a chat: its routine,
- * its app item, else its origin's words, `ORIGIN_WORDS`), and at the end its pill (`tag`: its money
- * while it waits, `app/approvals/CategoryTag.tsx`, else its state, `CardStatePill`; `pillSays`
- * decides both). No card shows a time (the user, 2026-11-06). `meta`
- * says more of the kind where no about line does ("Atlas proposes"). */
-export function CardHead<K extends string>({
-  icon,
-  source,
-  kind,
-  from,
-  meta,
-  tag,
-}: {
-  icon: IconName;
-  /** The app or site it acts in ("Salesforce"), before its kind: "Salesforce · Auto Review". */
-  source?: string | undefined;
-  kind: KindWord<K>;
-  /** Where the card came from, outside a chat; none inside one. */
-  from?: AboutOf | null | undefined;
-  meta?: ReactNode | undefined;
-  tag?: ReactNode | undefined;
-}) {
-  const came = aboutLine(from?.about, from?.origin?.kind);
-  const closes = use(HeadCloses);
-  const said = came ?? (meta && <span className="min-w-0 truncate">{meta}</span>);
-  // Atlas's own kind word shows only when nothing says where the work came from
-  // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
-  const named = source
-    ? [source, kind].filter(Boolean).join(" · ")
-    : came && OWN_KINDS.has(kind)
-      ? ""
-      : kind;
-  return (
-    <div
-      data-card-top=""
-      className="flex min-w-0 items-center gap-2 text-faint leading-4 text-ink-3 select-none"
-    >
-      <Icon name={icon} size="xs" className="flex-none text-ink-2" />
-      {named && <span className="flex-none font-medium text-ink-2">{named}</span>}
-      {named && said && <span aria-hidden="true">·</span>}
-      {said}
-      {(tag || closes) && (
-        <span className="-my-1 ml-auto flex flex-none items-center gap-2">
-          {tag}
-          {closes && (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label="Close card"
-              title="Close (Esc)"
-              onClick={closes}
-            >
-              <Icon name="down" size="s" className="rotate-180" />
-            </Button>
-          )}
-        </span>
-      )}
-    </div>
-  );
-}
-
-export function CardHeading({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="m-0 text-row font-medium text-ink select-text [overflow-wrap:anywhere]">
-      {children}
-    </h3>
-  );
-}
-
-export function CardSub({ children }: { children: ReactNode }) {
-  return (
-    <p className="m-0 text-meta leading-[18px] text-ink-3 select-text [overflow-wrap:anywhere]">
-      {children}
-    </p>
   );
 }
 
@@ -524,7 +483,7 @@ export function CardRuleBox({
 export function CardYourMove({ children }: { children: ReactNode }) {
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-2 text-body text-ink">
-      <span className="shrink-0 rounded-full bg-paper-3 px-2 py-px text-faint font-medium text-ink-2 select-none">
+      <span className="shrink-0 rounded-[6px] bg-paper-3 px-2 py-px text-faint font-medium text-ink-2 select-none">
         Your move
       </span>
       <span className="min-w-0 whitespace-pre-wrap select-text [overflow-wrap:anywhere]">
@@ -621,7 +580,7 @@ export function CardFoot({
         hidden={!(fold?.open && details)}
         className="flex flex-col"
       />
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hair-2 pt-2.5 select-none">
+      <div className="mt-1 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 select-none">
         {printing && <CardSayWords say={printed} />}
         {waiting.length > 0 ? (
           <SayingBars waiting={waiting} className="min-w-0" />
@@ -658,7 +617,7 @@ export function CardFoot({
         ) : (
           <span />
         )}
-        <div className="ml-auto flex max-w-full flex-none flex-wrap items-center justify-end gap-1.5">
+        <div className="relative ml-auto flex max-w-full flex-none flex-wrap items-center justify-end gap-1.5">
           {children}
         </div>
       </div>

@@ -40,19 +40,32 @@ it.each(["Home", "Approvals", "Unfocused Home"])(
       scheduled_at: 1700000000,
     });
     const { user } = await openMainWindow({ engine });
-    if (surface === "Approvals") await railTo(user, /^Needs you/);
+    const claims = async (viewing: string[]) => {
+      const before = engine.requests.length;
+      await act(() => vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS));
+      await eventually(() => {
+        const claim = engine.requests
+          .slice(before)
+          .filter((request) => request.method === "notification.claim")
+          .at(-1);
+        expect(claim).toBeDefined();
+        const ids = (claim?.params as { viewing_execution_ids?: string[] } | undefined)
+          ?.viewing_execution_ids;
+        expect(ids?.slice().sort()).toEqual(viewing);
+      });
+    };
+    if (surface === "Approvals") {
+      await railTo(user, /^Needs you/);
+      const other = await screen.findByRole("button", { name: rowOf(PRICING_DRAFT.summary) });
+      expect(other).toBeVisible();
+    } else {
+      // Home's leaf is a line until it is pressed.
+      const leaf = await screen.findByRole("button", { name: rowOf("Which price list?") });
+      await claims([]);
+      await user.click(leaf);
+    }
     expect(await screen.findByRole("region", { name: "Which price list?" })).toBeVisible();
-    expect(await screen.findByRole("button", { name: rowOf(PRICING_DRAFT.summary) })).toBeVisible();
-    await act(() => vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS));
-    await eventually(() => {
-      const claim = [...engine.requests]
-        .reverse()
-        .find((request) => request.method === "notification.claim");
-      expect(claim).toBeDefined();
-      const ids = (claim?.params as { viewing_execution_ids?: string[] } | undefined)
-        ?.viewing_execution_ids;
-      expect(ids?.slice().sort()).toEqual(surface === "Unfocused Home" ? [] : ["other-pricing"]);
-    });
+    await claims(surface === "Unfocused Home" ? [] : ["other-pricing"]);
   },
 );
 

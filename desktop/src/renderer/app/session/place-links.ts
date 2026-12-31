@@ -1,7 +1,7 @@
 // Where an answer's `#atlas/<page>[/<row>]` link leads inside the app (the engine's app map).
 import { PLACE_LINK } from "../../components/markdown";
 import { EVERY_PAGE, type Section } from "../shell/nav";
-import { type SettingsTab, TABS } from "../settings";
+import { partOfRow, type SettingsTab, TABS } from "../settings";
 
 export type Place = { section: Section; tab?: SettingsTab; anchor?: string };
 
@@ -23,5 +23,5 @@ export function placeOfAnswerLink(href: string): Place | null {
   if (rest.length > (page === "settings" ? 2 : 1)) return null;
   if (tab !== undefined && !(page === "settings" && isSettingsTab(tab))) return null;
   if (anchor !== undefined && !isAnchor(anchor)) return null;
-  return { section: page, ...(tab && { tab }), ...(anchor && { anchor }) };
+  return { section: page, ...(tab && { tab: partOfRow(tab, anchor) }), ...(anchor && { anchor }) };
 }

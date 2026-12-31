@@ -48,6 +48,7 @@ import { CARD, Tile } from "../session/FileCards";
 import { MacFileCard } from "../session/MacFileCards";
 import { usePaneToggle } from "../side-pane/pane-toggle";
 import { useCardRequest } from "./use-card-request";
+import { PRESS_ROOM } from "../../components/ui/press-room";
 
 export const PILL: Record<CodingJobState, CardState> = {
   waiting: { word: "Waiting", tone: "working" },
@@ -250,6 +251,7 @@ function CodingJobRow({ card }: { card: CodingJobCard }) {
             aria-label="Open the pull request"
             title={`Pull request · ${PULL_REQUEST[pr.state].word}`}
             className={cn(
+              PRESS_ROOM,
               "flex w-fit items-center gap-1 text-faint font-medium underline decoration-hair underline-offset-[3px]",
               PULL_REQUEST[pr.state].ink,
             )}
@@ -449,7 +451,7 @@ function FileChip({ artifact }: { artifact: CodingJobArtifact }) {
     .join(" · ");
   if (!artifact.file_id)
     return (
-      <span className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-2.5 py-1 text-faint text-ink-2">
+      <span className="flex w-fit max-w-full items-center gap-1.5 rounded-[6px] bg-paper px-2.5 py-1 text-faint text-ink-2">
         <Icon name="file" size="xs" />
         <span className="truncate">{said}</span>
         <span className="text-ink-3">· on the cloud computer</span>
@@ -468,7 +470,7 @@ function KeptFileChip({ artifact, said }: { artifact: CodingJobArtifact; said: s
       type="button"
       aria-pressed={open}
       onClick={toggle}
-      className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-2.5 py-1 text-faint text-ink-2 hover:border-hair hover:text-ink"
+      className="flex w-fit max-w-full items-center gap-1.5 rounded-[6px] bg-paper px-2.5 py-1 text-faint text-ink-2 hover:border-hair hover:text-ink"
     >
       <Icon name="file" size="xs" />
       <span className="truncate">{said}</span>

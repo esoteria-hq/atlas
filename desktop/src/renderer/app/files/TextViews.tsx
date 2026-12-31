@@ -52,7 +52,7 @@ export function FileWordsView({
 
 export function DocumentPage({ text }: { text: string }) {
   return (
-    <div className="rounded-paper bg-paper-2 px-7 py-6 shadow-lift">
+    <div className="document-page rounded-paper bg-paper-2 px-7 py-6 shadow-lift">
       <Markdown text={text} variant="document" />
     </div>
   );

@@ -20,6 +20,8 @@ const HELD: Turn = { state: "held" };
 const WAITING_ON_CHECK: Turn = { state: "waiting", on: "check" };
 
 const FRESH_MS = 90_000;
+/** How long an answer is taken to have set Atlas going in a chat with no turn told yet. */
+const UNTOLD_MS = 20_000;
 
 /** Atlas is at work on the turn (the moving orb, the Status line, a reply's keys held back). */
 export const atWork = (turn: Turn): boolean =>
@@ -126,6 +128,18 @@ export function createTurns(hear: HearTurns) {
         if (now.asked !== "send") return;
         set(sessionId, { ...now, asked: null });
         if (!now.said || !atWork(now.said)) stale.cancel(sessionId);
+      };
+    },
+    /** The user's answer to what Atlas waited on is on its way: at work until the engine says, in a
+     * chat it has told no turn of too, which only a while can end. Returns the way back for an
+     * answer that wasn't taken. */
+    goesOn(sessionId: string): () => void {
+      const { said } = turn(sessionId);
+      set(sessionId, { said, asked: "send" });
+      keepFresh(sessionId, said ? (freshFor.get(sessionId) ?? FRESH_MS) : UNTOLD_MS);
+      return () => {
+        const now = turn(sessionId);
+        if (now.asked === "send") set(sessionId, { ...now, asked: null });
       };
     },
     /** The user pressed Stop: stopping until the engine says. Returns the way back for a Stop that

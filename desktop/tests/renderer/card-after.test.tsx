@@ -139,7 +139,7 @@ describe("after a yes", () => {
 });
 
 describe("a tool action's card", () => {
-  it("asks its question, says no summary under it, and folds the action's lines under Details", async () => {
+  it("asks its question, says no summary under it, and shows the action's lines with nothing pressed", async () => {
     const engine = new FakeEngine();
     engine.waiting({
       ...structuredClone(LINEAR),
@@ -156,10 +156,8 @@ describe("a tool action's card", () => {
     ).toBeVisible();
     expect(shown.queryByText(LINEAR.summary)).toBeNull();
     expect(shown.getByText("Linear")).toBeVisible();
-    const team = shown.getByText("SALES-OPS");
-    expect(team).not.toBeVisible();
-    await user.click(shown.getByText("Details"));
-    expect(team).toBeVisible();
+    // What a yes covers is in sight (docs/design.md).
+    expect(shown.getByText("SALES-OPS")).toBeVisible();
   });
 });
 

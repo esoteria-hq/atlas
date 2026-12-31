@@ -1,8 +1,11 @@
 // Everything Atlas knows: every memory file a section at a time, the sections down the side.
 import { useState } from "react";
 import type { MemoryFiles } from "../../api/memory";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
+import { lightOfIcon } from "../../components/icon-light";
 import { usePassingStatus } from "../../components/toast";
+import { AtlasOut, useUnanswered } from "../../components/atlas-out";
 import { AtlasLine, Page, type Stat } from "../../components/page";
 import { whenOf } from "../../lib/time";
 import { cn } from "../../lib/utils";
@@ -26,6 +29,7 @@ export function FileDetails({ section }: { section: MemorySection }) {
   const question = useMemoryQuestion(asking);
   const [lit, setLit] = useState<ReadonlySet<string>>(() => new Set());
   const [landed, setLanded] = usePassingStatus();
+  const out = useUnanswered([read]);
   const files = read.data;
   const name = SECTIONS.find((s) => s.key === section)?.name ?? "Memory";
   const go = (key: MemorySection) => navigator.go("memory", { tab: key });
@@ -34,7 +38,7 @@ export function FileDetails({ section }: { section: MemorySection }) {
   const total = kept.reduce<number>((sum, [, n]) => sum + (n ?? 0), 0);
   const stats: Stat[] = [
     ...(known ? [["layers", total, total === 1 ? "line" : "lines"] as const] : []),
-    ...(files?.learned ? [["spark", week.length, "new this week"] as const] : []),
+    ...(files?.learned ? [["plus", week.length, "new this week"] as const] : []),
   ];
   const see = () => {
     const learned = week.filter((line) => line.section === "learned");
@@ -43,10 +47,15 @@ export function FileDetails({ section }: { section: MemorySection }) {
     if (first) setLanded(`Recently learned: ${lineSaid(first.shown)}`);
     go(first ? "learned" : "voice");
   };
+  if (out)
+    return (
+      <Page title="Everything Atlas knows">
+        <AtlasOut />
+      </Page>
+    );
   return (
     <Page
       title="Everything Atlas knows"
-      docked
       stats={stats}
       line={
         <WeekLine
@@ -61,7 +70,7 @@ export function FileDetails({ section }: { section: MemorySection }) {
       <p className="sr-only" role="status" aria-live="polite">
         {changes.said || landed}
       </p>
-      <div className="grid grid-cols-[196px_minmax(0,1fr)] items-start gap-5 max-[760px]:grid-cols-1">
+      <div className="flex flex-col gap-5">
         <SectionNav current={section} counts={counts} pending={read.isPending} onGo={go} />
         <article aria-label={name} className={CARD}>
           <Unread
@@ -206,6 +215,7 @@ function WeekLine({
   now: Date;
   onSee: (() => void) | null;
 }) {
+  const zone = useRepZone();
   if (pending) return <AtlasLine text="Reading what Atlas knows." />;
   if (!files?.learned) {
     return (
@@ -216,7 +226,7 @@ function WeekLine({
   if (!newest) return null;
   return (
     <AtlasLine
-      text={`Atlas learned ${week.length} ${week.length === 1 ? "thing" : "things"} this week, most recently ${newestFrom(newest)}, ${whenOf(new Date(newest.at), now).replace(/^today /, "")}.`}
+      text={`Atlas learned ${week.length} ${week.length === 1 ? "thing" : "things"} this week, most recently ${newestFrom(newest)}, ${whenOf(new Date(newest.at), now, zone).replace(/^today /, "")}.`}
       acts={onSee ? [{ label: "See them", run: onSee }] : []}
     />
   );
@@ -236,7 +246,7 @@ function SectionNav({
   return (
     <nav
       aria-label="What Atlas knows, by section"
-      className="sticky top-3 flex flex-col gap-0.5 max-[760px]:static max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:gap-1"
+      className="grid grid-cols-8 gap-1.5 max-[1000px]:grid-cols-4"
     >
       {SECTIONS.map((s) => {
         const on = s.key === current;
@@ -248,17 +258,25 @@ function SectionNav({
             aria-current={on ? "page" : undefined}
             onClick={() => onGo(s.key)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-inset px-2.5 py-2 text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
-              on
-                ? "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-                : "[@media(hover:hover)]:hover:bg-paper-2/70 [@media(hover:hover)]:hover:text-ink-2",
+              "grid min-w-0 grid-cols-[1fr_auto] content-start items-center gap-y-2.5 rounded-[14px] p-3 text-left transition-[background-color,box-shadow] duration-150",
+              on ? "bg-paper-2 shadow-(--shadow-card)" : "[@media(hover:hover)]:hover:bg-paper",
             )}
           >
-            <Icon name={s.icon} size="s" />
-            <b className={cn("min-w-0 flex-1 truncate text-meta font-medium", on && "text-ink")}>
+            <span
+              data-light={on ? lightOfIcon(s.icon) : undefined}
+              className="kind-ink flex text-ink-3"
+            >
+              <Icon name={s.icon} size="m" solid={on} />
+            </span>
+            <b
+              className={cn(
+                "col-span-2 row-start-2 text-meta leading-[1.25] font-medium",
+                on ? "text-ink" : "text-ink-2",
+              )}
+            >
               {s.name}
             </b>
-            <em className="text-faint not-italic">
+            <em className="col-start-2 row-start-1 text-faint text-ink-3 not-italic">
               {counts[s.key] ??
                 (pending ? <i className="inline-block h-2.5 w-4 rounded-[6px] bg-paper-3" /> : "")}
             </em>

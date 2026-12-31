@@ -9,6 +9,7 @@ import {
   type MemoryLineItem,
 } from "../../api/memory";
 import { useMemoryApi } from "../../api/engine-memory";
+import { useRepZone } from "../../api/settings";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -40,7 +41,7 @@ const FILES = {
       "Atlas doesn't know anything about you yet. Tell it something below; it reads these lines at the start of every session.",
     label: "Remember something",
     key: "Remember",
-    placeholder: "Tell Atlas something to remember, like “never email before 8 am”",
+    placeholder: "Tell Atlas something to remember, like “based in Oslo, working across Europe”",
     max: undefined,
     done: "Remembered. Atlas reads it at the start of every session.",
   },
@@ -62,7 +63,7 @@ const FILES = {
       "Nothing yet. When you tell Atlas how you like things done (“keep replies short”), it keeps it here and follows it every time.",
     label: "Tell Atlas how you like things done",
     key: "Keep it",
-    placeholder: "Tell Atlas how you like things done, like “always offer two times for a call”",
+    placeholder: "Tell Atlas how you like things done, like “never email before 8 am”",
     max: 400,
     done: "Kept. Atlas reads it at the start of every session.",
   },
@@ -158,7 +159,8 @@ function KeptLine({
   changes: FileChanges;
 }) {
   const offline = useOffline();
-  const cite = citeOf(line.source, line.at, now);
+  const zone = useRepZone();
+  const cite = citeOf(line.source, line.at, now, zone);
   return (
     <li className={LINE}>
       <span className="col-start-1">{line.shown}</span>
@@ -323,7 +325,7 @@ function HeardRow({
       {line.said && (
         <span className="col-start-1 line-clamp-2 text-meta text-ink-2">“{line.said}”</span>
       )}
-      <Cite>{heardCite(line, now, deviceWord())}</Cite>
+      <Cite>{heardCite(line, now, deviceWord(), useRepZone())}</Cite>
       <span className="col-start-2 row-span-3 row-start-1 flex items-start gap-1.5">
         <Button
           variant="quiet"
@@ -377,7 +379,7 @@ function LearnedRow({
     >
       <span className="col-start-1">{line.shown}</span>
       {line.said && <span className="col-start-1 text-meta text-ink-2">“{line.said}”</span>}
-      <Cite>{learnedCite(line, now)}</Cite>
+      <Cite>{learnedCite(line, now, useRepZone())}</Cite>
       <div
         className={cn(
           "col-start-2 row-start-1 flex items-start gap-1",

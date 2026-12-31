@@ -13,7 +13,7 @@ import { VAULT_KEY } from "../../api/vault-reads";
 
 export { VAULT_KEY };
 
-export const VAULT_ROW = "flex flex-wrap items-start gap-x-3.5 gap-y-2 px-5 py-3";
+export const VAULT_ROW = "group flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3.5";
 
 export const lines = (text: string) =>
   text
@@ -50,6 +50,7 @@ export function useVaultWrite(onClose: () => void) {
 
 export function VaultModal({
   title,
+  mark,
   ready,
   write,
   done,
@@ -57,6 +58,7 @@ export function VaultModal({
   children,
 }: {
   title: string;
+  mark?: ReactNode;
   ready: boolean;
   write: () => Promise<unknown>;
   done: string;
@@ -68,6 +70,7 @@ export function VaultModal({
   return (
     <Modal
       title={title}
+      mark={mark}
       onClose={onClose}
       foot={
         <>

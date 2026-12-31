@@ -2,7 +2,7 @@
 
 The Memory page. Moved from `desktop/AGENTS.md`.
 
-- Memory (`app/memory/`), under Records in the rail: the short overview by default
+- Memory (`app/memory/`), in the rail's account menu: the short overview by default
   (`MemoryOverview.tsx`: You and how you work (About you, Context, Preferences and Your voice),
   What Atlas remembers and Your briefs (each Brief note, and
   a switch that briefs only meetings with someone outside the user's company, which has Forget
@@ -55,7 +55,7 @@ The Memory page. Moved from `desktop/AGENTS.md`.
   refuse blank/whitespace submissions, including Enter; their action stays disabled until text
   is present and the engine can take it. A refused change rejects with a `MemoryRefusal` (`api/memory.ts`) that each
   change words as old Atlas did (the engine's refusal is its error's message). A question typed in
-  a box that keeps lines is asked about Memory instead (the foot box shares its asks through
+  a box that keeps lines is asked about Memory instead (the page's box shares its asks through
   `PageAsk`'s `asking`), or, where Atlas doesn't answer the page's asks, starts a chat with it
   (`useMemoryQuestion`). Words typed in Memory's
   boxes are kept in the unsent store while the user goes elsewhere. ⌘K lists What Atlas remembers

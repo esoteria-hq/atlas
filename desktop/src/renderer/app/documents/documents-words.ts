@@ -1,7 +1,7 @@
 // The Documents page's words and order: the kinds, the tabs, what each list keeps and the day line.
 import type { DocKind, DocSummary } from "../../api/documents";
 import type { IconName } from "../../components/icon";
-import { dayLabelOf } from "../../lib/time";
+import { type DayNamed, dayNamed } from "../../lib/shelf-days";
 
 export const KIND: Record<DocKind, { name: string; type: string; word: string; icon: IconName }> = {
   morning: { name: "Morning brief", type: "Morning brief", word: "brief", icon: "sun" },
@@ -36,7 +36,7 @@ export type DocTab = "all" | "morning" | "meeting" | "routine" | "document" | "a
 type KindTab = Exclude<DocTab, "all">;
 
 export const DOC_TABS: readonly { key: DocTab; label: string }[] = [
-  { key: "all", label: "Everything" },
+  { key: "all", label: "All" },
   { key: "morning", label: "Morning briefs" },
   { key: "meeting", label: "Meetings" },
   { key: "routine", label: "Routine reports" },
@@ -71,14 +71,19 @@ export function groupOf(docs: readonly DocSummary[], tab: KindTab) {
   return { label, docs: docs.filter((doc) => tabOf(doc) === tab) };
 }
 
-export function dayGroups(docs: readonly DocSummary[], today: string) {
+interface DayOfDocs extends DayNamed {
+  readonly day: string;
+  readonly docs: DocSummary[];
+}
+
+export function dayGroups(docs: readonly DocSummary[], today: string): DayOfDocs[] {
   const byDay = new Map<string, DocSummary[]>();
   for (const doc of docs) byDay.set(doc.forDate, [...(byDay.get(doc.forDate) ?? []), doc]);
   return [...byDay.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([day, list]) => ({
       day,
-      label: dayLabelOf(day, today),
+      ...dayNamed(day, today),
       docs: list.sort((a, b) => shownAt(b).localeCompare(shownAt(a))),
     }));
 }

@@ -54,7 +54,7 @@ it("a one-off that ran says Finished, offers no Resume, and switching it on says
   const { user } = await openRoutines(engine);
   const name = await screen.findByRole("button", { name: "Renewal nudge" });
   const card = name.closest("li") as HTMLElement;
-  expect(card).toHaveTextContent("Once · Finished");
+  expect(card).toHaveTextContent(/Once.*Finished/);
   expect(name).toHaveAccessibleDescription(/Finished: it ran its one time/);
   expect(card).not.toHaveTextContent(/off/);
 
@@ -81,7 +81,7 @@ it("an ended goal says Ended and switching it on says why", async () => {
   const { user } = await openRoutines(engine);
   const name = await screen.findByRole("button", { name: "Invoice reminder" });
   const card = name.closest("li") as HTMLElement;
-  expect(card).toHaveTextContent(/ · Ended/);
+  expect(card).toHaveTextContent(/Every Monday at 9 am.*Ended/);
   await user.click(within(card).getByRole("switch", { name: "Invoice reminder" }));
   await said("This routine has ended. Give it a new end date or goal before switching it on.");
 });
@@ -133,7 +133,7 @@ it("Add refused by Atlas says Atlas's reason", async () => {
     refuse({ code: -32602, message: "You already have a routine like this one." });
   const { user } = await openRoutines(engine);
   const offer = await screen.findByRole("article", { name: "Deals gone cold" });
-  await user.click(within(offer).getByRole("button", { name: "Add routine" }));
+  await user.click(within(offer).getByRole("button", { name: "Add routine: Deals gone cold" }));
   await said("You already have a routine like this one.");
 });
 

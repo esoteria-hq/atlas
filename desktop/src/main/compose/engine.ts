@@ -2,6 +2,7 @@
 import { spokenDecideFields } from "../../shared/spoken-rule";
 import { randomUUID } from "node:crypto";
 import { type ApprovalCard, type TaskView, WAIT_MEANINGS } from "../../contract/generated";
+import { timeOptionsOf } from "../../shared/time-options";
 import { stillWaiting } from "./drafted-card";
 import { answerOf, EngineClient, EngineError, NotSentError } from "../../shared/engine-client";
 import { type Connection, socketUrl } from "../connection";
@@ -32,6 +33,15 @@ export function letGo(client: EngineClient): void {
 
 export function composeEngine(client: EngineClient, deviceId?: () => string | null): ComposeEngine {
   const decisions = new Map<string, string>();
+  let zone: string | null = null;
+  /** Times are drawn on the user's own clock, which may not be this computer's. */
+  const readZone = () =>
+    client.request("rep.get", {}).then(
+      (user) => {
+        zone = user.timezone?.name ?? null;
+      },
+      () => undefined,
+    );
   const decide: ComposeEngine["decide"] = async (
     card,
     decision,
@@ -111,12 +121,16 @@ export function composeEngine(client: EngineClient, deviceId?: () => string | nu
       client.once("session.interrupt", { session_id: sessionId }).catch(() => undefined);
     },
     modelKey: () => client.request("model_key.get", {}),
+    zone: () => zone,
     onEvent: (listener, stale) => {
       let active = true;
       const timers = new Map<string, ReturnType<typeof setTimeout>>();
       const restoring = new Set<string>();
       const heard: typeof listener = (event) => {
-        if (active) listener(event);
+        if (!active) return;
+        if (event.type === "questions.asked" && event.payload.questions.some(timeOptionsOf))
+          void readZone();
+        listener(event);
       };
       const recover = async (sessionId: string): Promise<void> => {
         if (!active || restoring.has(sessionId)) return;

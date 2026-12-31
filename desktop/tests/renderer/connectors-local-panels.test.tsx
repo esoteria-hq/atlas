@@ -45,7 +45,7 @@ describe("a public research source's Manage panel", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Connectors/);
 
-    const card = within(await screen.findByRole("region", { name: "Connected" })).getByRole(
+    const card = within(await screen.findByRole("region", { name: /^Connected/ })).getByRole(
       "article",
       { name: /^Hacker News/ },
     );
@@ -120,7 +120,7 @@ describe("Obsidian's Manage panel", () => {
     const { user } = await openMainWindow({ platform: "darwin", bridge: { obsidian } });
     await railTo(user, /^Connectors/);
 
-    const card = within(await screen.findByRole("region", { name: "Connected" })).getByRole(
+    const card = within(await screen.findByRole("region", { name: /^Connected/ })).getByRole(
       "article",
       { name: /^Obsidian/ },
     );

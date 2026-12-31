@@ -119,9 +119,7 @@ it("Home's realized line takes a new figure when opened again, without refetchin
   const engine = new FakeEngine();
   engine.money.financial = realized(5_400_000);
   const { user } = await openMainWindow({ engine });
-  expect(
-    await screen.findByRole("group", { name: /^Realized this month · Grow \$54,000/ }),
-  ).toBeVisible();
+  expect(await screen.findByRole("group", { name: /^\$54,000 earned/ })).toBeVisible();
   await railTo(user, /^Needs you/);
 
   engine.money.financial = realized(4_400_000);
@@ -132,7 +130,5 @@ it("Home's realized line takes a new figure when opened again, without refetchin
   expect(engine.requests.filter((r) => r.method === "financial.summary").length).toBe(asked);
 
   await railTo(user, "Home");
-  expect(
-    await screen.findByRole("group", { name: /^Realized this month · Grow \$44,000/ }),
-  ).toBeVisible();
+  expect(await screen.findByRole("group", { name: /^\$44,000 earned/ })).toBeVisible();
 });

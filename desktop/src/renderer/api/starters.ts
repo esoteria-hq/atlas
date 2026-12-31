@@ -83,12 +83,16 @@ export function useStarters(enabled = true): {
   return { starters: read.data ?? (read.isError ? NO_STARTERS : NOT_READ), outOfDate };
 }
 
-/** What Home's door line and an empty Needs you say: the first starter from the user's day, else
- * "What did you do today?"; `picked` reports it picked by click or by voice. */
-export function useDayAsk(): { words: string; picked: (how: SuggestionPickedBy) => void } {
+/** What an empty Needs you says, and Home hears without printing it (`printed` false): the first
+ * starter from the user's day, else "What did you do today?"; `picked` reports it picked by click
+ * or by voice. */
+export function useDayAsk(printed = true): {
+  words: string;
+  picked: (how: SuggestionPickedBy) => void;
+} {
   const first = useStarters().starters.from_day[0];
   const chip = first ? fromDayChip(first) : null;
-  const pick = usePlaceReports(STARTERS_PLACE, chip ? [chip] : []);
+  const pick = usePlaceReports(STARTERS_PLACE, chip && printed ? [chip] : []);
   return {
     words: chip?.label ?? "What did you do today?",
     picked: (how) => {

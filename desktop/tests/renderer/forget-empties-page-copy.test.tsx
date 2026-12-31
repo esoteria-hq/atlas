@@ -85,7 +85,7 @@ describe("a Forget and the page copy", () => {
 
     await railTo(user, "Settings");
     const tabs = screen.getByRole("navigation", { name: "Settings" });
-    await user.click(within(tabs).getByRole("button", { name: "Privacy" }));
+    await user.click(within(tabs).getByRole("button", { name: "Privacy and vault" }));
     await user.click(await screen.findByRole("button", { name: "Forget everything" }));
     const drawer = screen.getByRole("dialog", { name: "Forget everything?" });
     await user.click(within(drawer).getByRole("button", { name: "Forget everything" }));

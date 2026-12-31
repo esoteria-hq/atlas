@@ -96,7 +96,7 @@ export function NoticeWords({ notice, recipient }: { notice: DataNotice; recipie
     ["doc", "Drafts", notice.drafts],
     ["pen", "Changes", notice.changes],
     ["computer", "Keeps it", `On ${computer}`],
-    ["spark", "Sent to", recipientWords(recipient)],
+    ["out", "Sent to", recipientWords(recipient)],
   ];
   return (
     <div className="flex flex-col gap-3">
@@ -193,7 +193,7 @@ export function AgreeKeys({
             const url = each.opt_out_url;
             return (
               <div key={each.name} className="flex flex-col gap-1.5">
-                <label className="flex cursor-pointer items-start gap-2 leading-relaxed">
+                <label className="flex items-start gap-2 leading-relaxed">
                   <input
                     type="checkbox"
                     className="mt-0.5 flex-none"

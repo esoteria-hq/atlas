@@ -46,8 +46,8 @@ action that Atlas or the user performed.
   and repeat revocations.
 - **Approval and safety guards**: Command approval cards highlight hidden and bidirectional
   Unicode characters, Auto Review classifies cloud file writes and sensitive paths, and
-  [Settings › Safety & spend](#atlas/settings/safety) adds rolling hourly and daily spend caps
-  plus a persistent Emergency stop.
+  [Settings › Spending](#atlas/settings/safety) adds rolling hourly and daily spend caps, and
+  [Settings › Rules › Stop everything](#atlas/settings/stop) a persistent Emergency stop.
 - **Private link titles**: Private links from Notion, GitHub and Slack resolve to their real
   titles instead of raw URLs.
 - **Desktop updates and connector discovery**: Updates wait cleanly with Stop and update, macOS

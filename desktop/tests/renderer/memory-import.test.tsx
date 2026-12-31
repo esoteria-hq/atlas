@@ -61,7 +61,7 @@ describe("MemoryImportModal", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Claude" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Claude" }));
     fireEvent.change(screen.getByLabelText("Memory export text"), {
       target: { value: "- Always keep replies concise." },
     });
@@ -77,7 +77,7 @@ describe("MemoryImportModal", () => {
     expect((readyCheckbox as HTMLInputElement).checked).toBe(true);
     expect((scrubbedCheckbox as HTMLInputElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Import selected (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import · 1" }));
 
     await waitFor(() => {
       expect(once).toHaveBeenCalledWith("memory.import_commit", {

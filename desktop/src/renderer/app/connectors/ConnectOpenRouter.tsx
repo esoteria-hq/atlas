@@ -12,7 +12,7 @@ import { Modal } from "../../components/modal";
 import { Button } from "../../components/ui/button";
 import { WorkingDots } from "../../components/working-dots";
 import { attempt } from "../../lib/attempt";
-import { type Fact, Kv } from "./connector-parts";
+import { ConnectorMark, type Fact, Kv } from "./connector-parts";
 
 /** The window, and what opens it. It stays through its host's own changes, so render it at the
  * host's root. */
@@ -109,11 +109,12 @@ function ConnectOpenRouter({ onClose }: { onClose: () => void }) {
     ["camera", "Makes", `Your pictures, with ${model.name}, ${model.price}.`],
     ["finance", "You pay", signIn.pays],
     ["shield", "Asks you", signIn.asks],
-    ["spark", "Gets", "The description of each picture, and any you give it to change."],
+    ["doc", "Gets", "The description of each picture, and any you give it to change."],
   ];
   return (
     <Modal
       title={`Connect ${name}`}
+      mark={<ConnectorMark c={{ id: model.provider.id, monogram: name }} />}
       onClose={onClose}
       foot={
         <>

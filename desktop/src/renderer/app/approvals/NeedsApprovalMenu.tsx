@@ -62,12 +62,13 @@ export function NeedsApprovalMenu({
     else onAllowRecipients(chosen === "allow");
   };
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-2">
+    <span className="-ml-2.5 flex min-w-0 flex-wrap items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={deciding || switching}
           className={buttonVariants({ variant: "ghost", size: "sm" })}
         >
+          <Icon name="shield" size="s" />
           {words[mode]}
           <Icon name="down" size="s" />
         </DropdownMenuTrigger>

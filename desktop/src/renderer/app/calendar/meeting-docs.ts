@@ -2,6 +2,8 @@
 import type { CalendarMeeting } from "../../api/meetings";
 import { endOf, isAllDay, isOver, startOf } from "./calendar-words";
 
+import type { Zone } from "../../lib/day-clock";
+
 export const LANDING_MS = 20 * 60_000;
 
 export type DocKey = "brief" | "writeUp" | "transcript";
@@ -59,12 +61,12 @@ const docRow = (key: DocKey, state: DocRow["state"], why: DocWhy): DocRow => ({
   label: LABEL[why],
 });
 
-function briefRow(m: CalendarMeeting, now: number): DocRow | null {
+function briefRow(m: CalendarMeeting, now: number, zone?: Zone): DocRow | null {
   if (m.brief.state === "ready") return docRow("brief", "ready", "ready");
   if (m.brief.state === "drafting") return docRow("brief", "drafting", "drafting");
-  if (!outside(m) || isOver(m, now) || m.brief.skip) return null;
+  if (!outside(m) || isOver(m, now, zone) || m.brief.skip) return null;
   if (m.brief.state === "failed") return docRow("brief", "later", "briefFailed");
-  if (now >= startOf(m)) return docRow("brief", "later", "notWritten");
+  if (now >= startOf(m, zone)) return docRow("brief", "later", "notWritten");
   return docRow("brief", "later", "beforeCall");
 }
 
@@ -77,28 +79,33 @@ const UNWRITTEN: Record<
   no_words: "noWords",
 };
 
-function afterRow(m: CalendarMeeting, now: number, key: "writeUp" | "transcript"): DocRow {
+function afterRow(
+  m: CalendarMeeting,
+  now: number,
+  key: "writeUp" | "transcript",
+  zone?: Zone,
+): DocRow {
   const doc = key === "writeUp" ? m.recording?.writeUp : m.recording?.transcript;
   if (doc?.state === "ready") return docRow(key, "ready", "ready");
   if (doc?.state === "drafting") return docRow(key, "drafting", "drafting");
   if (doc?.state === "failed") return docRow(key, "later", "failed");
-  if (!isOver(m, now)) return docRow(key, "later", "afterCall");
+  if (!isOver(m, now, zone)) return docRow(key, "later", "afterCall");
   const unwritten = m.recording?.unwritten;
   if (unwritten) {
     const why =
       unwritten === "failed" && key === "transcript" ? "notAvailable" : UNWRITTEN[unwritten];
     return docRow(key, "later", why);
   }
-  return docRow(key, "later", now - endOf(m) < LANDING_MS ? "landing" : "notRecorded");
+  return docRow(key, "later", now - endOf(m, zone) < LANDING_MS ? "landing" : "notRecorded");
 }
 
-export function docsOf(m: CalendarMeeting, now: number): DocRow[] {
-  if (m.flags?.transcriptOnly) return isAllDay(m) ? [] : [afterRow(m, now, "transcript")];
+export function docsOf(m: CalendarMeeting, now: number, zone?: Zone): DocRow[] {
+  if (m.flags?.transcriptOnly) return isAllDay(m) ? [] : [afterRow(m, now, "transcript", zone)];
   if (isAllDay(m)) return [];
-  const brief = briefRow(m, now);
-  const write = afterRow(m, now, "writeUp");
-  const trans = afterRow(m, now, "transcript");
-  const after = isOver(m, now) || write.state === "ready";
+  const brief = briefRow(m, now, zone);
+  const write = afterRow(m, now, "writeUp", zone);
+  const trans = afterRow(m, now, "transcript", zone);
+  const after = isOver(m, now, zone) || write.state === "ready";
   const briefs = brief ? [brief] : [];
   return after ? [write, trans, ...briefs] : [...briefs, write, trans];
 }

@@ -15,12 +15,15 @@ export function TeammateAvatar({
   color,
   size = "sm",
   working = false,
+  bead = false,
   className,
 }: {
   /** The mark's stored id (`avatar_color`). */
   color?: string | null | undefined;
   size?: keyof typeof SIZE_CLASS | undefined;
   working?: boolean | undefined;
+  /** Atlas themself: the orb's own bead of dark glass, small and still. */
+  bead?: boolean | undefined;
   className?: string | undefined;
 }) {
   const id = markOf(color);
@@ -31,7 +34,8 @@ export function TeammateAvatar({
       data-teammate-mark={id}
       data-avatar-size={size}
       className={cn(
-        "inline-grid flex-none place-items-center rounded-full bg-paper-3 text-ink",
+        "inline-grid flex-none place-items-center rounded-full",
+        bead ? "bead" : "bg-paper-3 text-ink",
         SIZE_CLASS[size],
         className,
       )}
@@ -62,7 +66,11 @@ export function MarkPicker({
   onChange: (next: TeammateMarkId) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mark">
+    <div
+      className="flex flex-wrap items-center justify-between gap-1"
+      role="group"
+      aria-label="Mark"
+    >
       {TEAMMATE_MARKS.map((mark) => (
         <button
           key={mark.id}

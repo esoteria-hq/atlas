@@ -111,7 +111,7 @@ export function SelectionQuoteBar({
         aria-keyshortcuts={pc ? "Control+L" : "Meta+L"}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => commitQuote(quote)}
-        className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-meta font-medium whitespace-nowrap text-paper-2 shadow-(--shadow-pop)"
+        className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-ink px-3 py-1.5 text-meta font-medium whitespace-nowrap text-paper-2 shadow-(--shadow-pop)"
       >
         <span>Add to chat</span>
         <span aria-hidden="true" className="inline-flex">

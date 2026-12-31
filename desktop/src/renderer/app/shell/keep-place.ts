@@ -8,6 +8,7 @@ import { showFocus } from "../../lib/keyboard-focus";
 import { after, type Cancel, nextFrame } from "../../lib/timers";
 import { bringIntoView, scrollerOf } from "../../lib/scroll-into-view";
 import { keepWhole, startAt } from "../../lib/starting-scroll";
+import { $boxesWaiting, openBox } from "../../store/atlas-box";
 
 interface Place {
   key: string | null;
@@ -289,7 +290,13 @@ export function usePageAct(main: RefObject<HTMLElement | null>): void {
         ? act
         : (act?.querySelector<HTMLElement>("input, textarea") ??
           act?.querySelector<HTMLElement>("button, a, [tabindex]"));
-      if (!target) return;
+      if (!target) {
+        // A page with nothing on it to go to has its box, put away until it is reached for.
+        if ($boxesWaiting.get() === 0) return;
+        event.preventDefault();
+        openBox();
+        return;
+      }
       event.preventDefault();
       target.focus();
     };

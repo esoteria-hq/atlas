@@ -12,7 +12,7 @@ import {
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, openWaiting } from "./open-main-window";
 
 it("says what was realized this month, a negative correction too, over what is in play", async () => {
   await openMainWindow({
@@ -24,9 +24,7 @@ it("says what was realized this month, a negative correction too, over what is i
       }),
     },
   });
-  expect(
-    await screen.findByRole("group", { name: "Realized this month · Save −$20" }),
-  ).toBeVisible();
+  expect(await screen.findByRole("group", { name: "−$20 saved this month" })).toBeVisible();
   expect(screen.queryByText(/^In play/)).toBeNull();
 });
 
@@ -61,7 +59,7 @@ it("shows one precise natural-period figure and never adds a raw rate to draft t
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const card = await screen.findByRole("region", { name: PRICING_DRAFT.summary });
-  expect(card).toHaveTextContent("$20.25/month Save");
+  expect(card).toHaveTextContent("$20.25/month to save");
   expect(card).not.toHaveTextContent("About");
   expect(card).not.toHaveTextContent("In play");
   expect(card.textContent?.match(/\$20\.25/g)).toHaveLength(1);
@@ -69,9 +67,7 @@ it("shows one precise natural-period figure and never adds a raw rate to draft t
   expect(within(card).queryByRole("button", { name: /^(Grow|Save)$/ })).toBeNull();
   expect(within(card).getByText("The next covered invoice is unknown.")).not.toBeVisible();
   await railTo(user, "Home");
-  expect(
-    await screen.findByText(/^Atlas is (stopped on|waiting on your yes for) 1 thing/),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/^1 (blocked|to approve)$/)).toBeInTheDocument();
   expect(screen.queryByText(/\$20.*in play/)).not.toBeInTheDocument();
 });
 
@@ -86,9 +82,10 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
     category: "save",
   });
   await openMainWindow({ engine });
+  await openWaiting();
   const card = await screen.findByRole("region", { name: "Premeeting notes" });
   expect(card).not.toHaveTextContent("Answer");
-  expect(card).not.toHaveTextContent("Save");
+  expect(card).not.toHaveTextContent("to save");
   expect(card).not.toHaveTextContent("$");
 });
 
@@ -101,7 +98,7 @@ it("hides unrealized in-play money on Home and appears once a financial event re
   };
   await openMainWindow({ engine });
   await screen.findByRole("heading", { level: 1 });
-  expect(screen.queryByRole("group", { name: /Grow \$500/ })).toBeNull();
+  expect(screen.queryByRole("group", { name: /\$500 earned/ })).toBeNull();
   expect(screen.queryByText(/\$500/)).toBeNull();
   await act(async () => {
     engine.money.financial = {
@@ -116,9 +113,7 @@ it("hides unrealized in-play money on Home and appears once a financial event re
         params: { type: "financial.changed", payload: { revision: 2 } },
       });
   });
-  expect(
-    await screen.findByRole("group", { name: "Realized this month · Grow $500" }),
-  ).toBeVisible();
+  expect(await screen.findByRole("group", { name: "$500 earned this month" })).toBeVisible();
 });
 
 it("keeps an assessed Answer card an Answer even when legacy worth or an estimate is present", async () => {
@@ -221,7 +216,7 @@ it("How? reads what it assumes as sentences, never with '.;' between them", asyn
   ).toBeInTheDocument();
 });
 
-it("marks researched estimated cards with Est. and realized cards with Realized", () => {
+it("marks researched estimated cards with Est. and says realized ones are earned", () => {
   const base = {
     status: "assessed",
     revision: 1,
@@ -261,15 +256,15 @@ it("marks researched estimated cards with Est. and realized cards with Realized"
   const observed = render(
     <WorkCategoryTag work={work({ ...base, basis: "observed", history: [] })} />,
   );
-  expect(observed.container).toHaveTextContent("$3,000 Grow");
+  expect(observed.container).toHaveTextContent("$3,000 to earn");
   expect(observed.container).not.toHaveTextContent("Est.");
-  expect(observed.container).not.toHaveTextContent("Realized");
+  expect(observed.container).not.toHaveTextContent("earned");
   observed.unmount();
 
   const estimated = render(
     <WorkCategoryTag work={work({ ...base, basis: "estimated", history: [] })} />,
   );
-  expect(estimated.container).toHaveTextContent("$3,000 Grow · Est.");
+  expect(estimated.container).toHaveTextContent("$3,000 to earn · Est.");
   estimated.unmount();
 
   const realized = render(
@@ -293,7 +288,7 @@ it("marks researched estimated cards with Est. and realized cards with Realized"
       })}
     />,
   );
-  expect(realized.container).toHaveTextContent("$3,000 Grow · Realized");
+  expect(realized.container).toHaveTextContent("$3,000 earned");
   expect(realized.container).not.toHaveTextContent("Est.");
   realized.unmount();
 
@@ -329,7 +324,7 @@ it("marks researched estimated cards with Est. and realized cards with Realized"
       })}
     />,
   );
-  expect(reversed.container).toHaveTextContent("$3,000 Grow");
-  expect(reversed.container).not.toHaveTextContent("Realized");
+  expect(reversed.container).toHaveTextContent("$3,000 to earn");
+  expect(reversed.container).not.toHaveTextContent("earned");
   reversed.unmount();
 });

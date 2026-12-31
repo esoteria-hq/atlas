@@ -4,7 +4,8 @@ import type { ExecutionCard, TaskView } from "../../../contract/generated";
 import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { attempt } from "../../lib/attempt";
-import { type Answer, QuestionCard } from "./QuestionCard";
+import { QuestionCard } from "./QuestionCard";
+import type { Answer } from "./use-asking";
 
 export function TaskQuestionCard({
   task,
@@ -59,7 +60,7 @@ export function TaskQuestionCard({
       holdPress
       from={from}
       work={from}
-      problem={problem ?? attentionProblem}
+      problem={problem ?? attentionProblem ?? null}
       notNow={notNow}
     />
   );

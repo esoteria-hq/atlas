@@ -5,8 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { selfHosting } from "../../api/self-hosting";
 import { runsHere } from "../../../shared/self-hosting";
-import { Icon } from "../../components/icon";
-import { Orb } from "../../components/orb/Orb";
+import { Icon, type IconName } from "../../components/icon";
+import { GlassOrb, Orb } from "../../components/orb/Orb";
+import { Plate } from "../../components/plate";
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
@@ -223,18 +224,18 @@ export function SignedOut() {
   return (
     <TakeoverFrame center>
       {never ? (
-        <Orb size={128} />
+        <GlassOrb size={128} />
       ) : (
-        <span className="grid size-12 place-items-center rounded-[14px] bg-paper-3 text-ink-2">
-          <Icon
-            name={
-              step === "checking" || step === "waiting" || step === "signing-in-here"
-                ? "clock"
-                : "lock"
-            }
-            size="l"
-          />
-        </span>
+        // The dark tile: this is what waits on the user.
+        <Plate
+          icon={
+            step === "checking" || step === "waiting" || step === "signing-in-here"
+              ? "clock"
+              : "lock"
+          }
+          size="xl"
+          tone="ink"
+        />
       )}
       <h1 className="m-0 font-display text-page font-normal">
         {cloudSignIn && canSwitchToCloud
@@ -263,28 +264,20 @@ export function SignedOut() {
           </Button>
         </div>
       ) : activeShown === "welcome-get-started" ? (
-        <div className="flex w-full max-w-[340px] flex-col gap-2.5">
-          <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
-            Get started
-          </Button>
-          <p className="m-0 text-faint text-ink-3">
-            Free. Uses your Claude or ChatGPT plan, or an AI key.
-          </p>
-          <div className="mt-5 flex flex-col gap-1.5">
+        <>
+          <div className="flex w-full max-w-[340px] flex-col gap-2.5">
+            <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
+              Get started
+            </Button>
             <p className="m-0 text-faint text-ink-3">
-              Want Atlas 24/7 in the cloud?{" "}
-              <Button variant="link" onClick={() => setCloudSignIn(true)}>
-                Sign in to Atlas Cloud
-              </Button>
-            </p>
-            <p className="m-0 text-faint text-ink-3">
-              Atlas already runs on another computer?{" "}
-              <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
-                Connect to it
-              </Button>
+              Free. Uses your Claude or ChatGPT plan, or an AI key.
             </p>
           </div>
-        </div>
+          <OtherPlaces
+            onCloud={() => setCloudSignIn(true)}
+            onElsewhere={() => navigator.go("connectElsewhere")}
+          />
+        </>
       ) : activeShown === "welcome-sign-in" ? (
         <>
           <div className="flex w-full max-w-[340px] flex-col gap-2.5">
@@ -341,22 +334,10 @@ export function SignedOut() {
               Check again
             </Button>
           </div>
-          <div className="flex flex-col gap-1.5">
-            {canRunHere && (
-              <p className="m-0 text-faint text-ink-3">
-                Want Atlas 24/7 in the cloud?{" "}
-                <Button variant="link" onClick={() => setCloudSignIn(true)}>
-                  Sign in to Atlas Cloud
-                </Button>
-              </p>
-            )}
-            <p className="m-0 text-faint text-ink-3">
-              Atlas already runs on another computer?{" "}
-              <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
-                Connect to it
-              </Button>
-            </p>
-          </div>
+          <OtherPlaces
+            onCloud={canRunHere ? () => setCloudSignIn(true) : undefined}
+            onElsewhere={() => navigator.go("connectElsewhere")}
+          />
         </div>
       ) : activeShown === "signed-out-elsewhere" ? (
         <div className="flex w-full max-w-[460px] flex-col items-center gap-3">
@@ -417,5 +398,38 @@ export function SignedOut() {
         </p>
       )}
     </TakeoverFrame>
+  );
+}
+
+/** The other places Atlas can run, each a leaf to press: the cloud, or a computer it is on. */
+function OtherPlaces({
+  onCloud,
+  onElsewhere,
+}: {
+  onCloud: (() => void) | undefined;
+  onElsewhere: () => void;
+}) {
+  const places: readonly (readonly [IconName, string, (() => void) | undefined])[] = [
+    ["globe", "Sign in to Atlas Cloud", onCloud],
+    ["computer", "Connect to another computer", onElsewhere],
+  ];
+  return (
+    <div className="mt-2 flex w-full max-w-[560px] flex-wrap justify-center gap-3">
+      {places.map(
+        ([icon, words, go]) =>
+          go && (
+            <button
+              key={words}
+              type="button"
+              data-raw="card"
+              onClick={go}
+              className="leaf group flex min-w-[240px] flex-1 items-center gap-3 rounded-paper-2 p-2.5 text-left text-meta font-medium text-ink"
+            >
+              <Plate icon={icon} size="m" />
+              {words}
+            </button>
+          ),
+      )}
+    </div>
   );
 }

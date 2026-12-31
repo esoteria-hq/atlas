@@ -10,18 +10,17 @@ export type PaletteScope =
 interface PaletteScopeDef {
   id: PaletteScope;
   label: string;
-  dot?: true;
 }
 
 export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
   { id: "all", label: "All" },
-  { id: "needs", label: "Needs you", dot: true },
+  { id: "needs", label: "Needs you" },
   { id: "team", label: "Team" },
   { id: "code", label: "Code" },
   { id: "sessions", label: "Chats" },
   { id: "meetings", label: "Meetings" },
   { id: "people", label: "People" },
-  { id: "made", label: "Made" },
+  { id: "made", label: "Library" },
   { id: "routines", label: "Routines" },
 ];
 
@@ -38,7 +37,7 @@ export type PaletteGroup =
   | "Code"
   | "Go to"
   | "Atlas does"
-  | "Made"
+  | "Library"
   | "Sessions"
   | "People"
   | "Deals"
@@ -58,7 +57,8 @@ export interface PaletteRow {
   key: string;
   group: PaletteGroup;
   label: string;
-  icon: IconName;
+  /** Its icon, or the logo of the app it is in, in that icon's ink. */
+  icon: IconName | { logo: string; icon: IconName };
   to: { section: Section; opts?: NavOpts };
   sub?: string;
   also?: string;
@@ -90,7 +90,7 @@ export function rowMatchesScope(row: PaletteRow, scope: PaletteScope): boolean {
     case "people":
       return row.group === "People" || row.group === "Deals" || row.group === "Topics";
     case "made":
-      return row.group === "Made";
+      return row.group === "Library";
     case "routines":
       return row.group === "Routines";
   }
@@ -100,6 +100,17 @@ export function rowMatchesFilter(row: PaletteRow, filter: PaletteFilter | null):
   if (!filter) return true;
   if (filter === "waiting") return row.group === "Needs you";
   return row.meta?.today === true;
+}
+
+/** Each group's rows together, the groups in the order their first rows came: one heading each. */
+export function byGroup(rows: readonly PaletteRow[]): PaletteRow[] {
+  const groups = new Map<PaletteGroup, PaletteRow[]>();
+  for (const row of rows) {
+    const together = groups.get(row.group);
+    if (together) together.push(row);
+    else groups.set(row.group, [row]);
+  }
+  return [...groups.values()].flat();
 }
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

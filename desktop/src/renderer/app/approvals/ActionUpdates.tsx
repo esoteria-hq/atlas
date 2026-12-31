@@ -6,14 +6,16 @@ import { worthOf } from "../../api/worth";
 import { CardStatePill, CardWhy, pillSays } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { SectionLabel } from "../../components/page";
-import { clockOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { clockIn } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { onApprovals, useApprovals, stuckCard } from "../../store/approvals";
 import { FoldRow } from "../home";
 import { OpenIn, useCardState } from "./CardActionState";
 import { pillWorth } from "./CategoryTag";
-import { ICON, sourceOf } from "./card-view-parts";
+import { ICON } from "./card-icons";
+import { sourceOf } from "./card-view-parts";
 
 const RECENT_MS = 10 * 60_000;
 export const RECEIPTS_SHOWN = 3;
@@ -70,13 +72,14 @@ const decidedAt = (card: ApprovalCard): number =>
 
 function ReceiptRow({ card }: { card: ApprovalCard }) {
   const state = useCardState(card);
+  const zone = useRepZone();
   if (!state) return null;
   const heading = card.heading || card.summary;
   const { source, kind } = sourceOf(card);
   const moving = card.status === "sending" || card.status === "unknown";
   const money = { financial: card.financial, worth: worthOf(card), category: card.category };
   const worth = pillWorth(money);
-  const time = clockOf(decidedAt(card) * 1000);
+  const time = clockIn(decidedAt(card) * 1000, zone);
   return (
     <li aria-label={heading} data-receipt="" className="flex min-w-0 flex-col">
       <div className="flex min-h-11 min-w-0 items-center gap-3 px-3 text-row">

@@ -12,6 +12,7 @@ import { useWorthApi } from "./engine-worth";
 import { followed, unfollowed } from "./followed-pages";
 import type { WorthApi } from "./worth";
 import { byCurrency, figureList, preciseMoney } from "../../shared/money";
+import { bookWord } from "../lib/words";
 
 export function useFinancial() {
   const api = useWorthApi();
@@ -84,36 +85,33 @@ export function financialTally(figures: readonly FinancialFigure[], answers: num
 /** Which money an area says: what was realized this month once anything was, else what is still
  * in play, else none. */
 export interface MoneyBasis {
-  label: "Realized this month" | "In play";
   realized: boolean;
   figures: readonly FinancialFigure[];
 }
 
 export function moneyBasis(summary: FinancialSummary): MoneyBasis | null {
-  if (someOf(summary.realized))
-    return { label: "Realized this month", realized: true, figures: summary.realized };
-  if (someOf(summary.in_play))
-    return { label: "In play", realized: false, figures: summary.in_play };
+  if (someOf(summary.realized)) return { realized: true, figures: summary.realized };
+  if (someOf(summary.in_play)) return { realized: false, figures: summary.in_play };
   return null;
 }
 
 /** Realized money this month only: Home's line beneath the greeting and What Atlas did's doors
  * never display unrealized in-play amounts as generated value. */
 export function realizedBasis(summary: FinancialSummary): MoneyBasis | null {
-  if (someOf(summary.realized))
-    return { label: "Realized this month", realized: true, figures: summary.realized };
+  if (someOf(summary.realized)) return { realized: true, figures: summary.realized };
   return null;
 }
 
-/** Home's one line of money: "Realized this month · Grow $5,000", else null when nothing has been
+/** Home's one line of money: "$5,000 earned · $300 saved this month", else null when nothing has
+ * been
  * realized yet; a book with nothing is left out. */
 export function moneyLine(summary: FinancialSummary): string | null {
   const basis = realizedBasis(summary);
   if (!basis) return null;
   const books = (["grow", "save"] as const)
     .filter((book) => basis.figures.some((f) => f.book === book && f.amount_cents !== 0))
-    .map((book) => `${book === "grow" ? "Grow" : "Save"} ${financialWords(basis.figures, book)}`);
-  return [basis.label, ...books].join(" · ");
+    .map((book) => `${financialWords(basis.figures, book)} ${bookWord(book, true)}`);
+  return `${books.join(" · ")} this month`;
 }
 
 /** The benefits that make up a door's figure, each as a card's researched figure would read:

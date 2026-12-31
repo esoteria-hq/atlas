@@ -1,115 +1,43 @@
-// The site view: one project, opened in Make's place as a piece is, with its changes newest first.
+// The site view: one app, opened in Make's place as a piece is. Its window stands first on the
+// lane, as large as the lane is tall, then its changes: what waits on the user, what is under way,
+// what is done. A change opens over the page.
 import { type ReactNode, useState } from "react";
 import type { CodingJobCard } from "../../../../contract/generated";
 import { UNDER_WAY, useAllCodingJobs } from "../../../api/coding-jobs";
-import { shownOf } from "../../../api/engine-reads";
-import { WorkingDots } from "../../../components/working-dots";
-import { SectionLabel } from "../../../components/page";
+import { useRepZone } from "../../../api/settings";
+import { Icon, type IconName } from "../../../components/icon";
+import { Modal } from "../../../components/modal";
 import { ROVING_ROW, useRovingList } from "../../../components/use-roving-list";
+import { Walk, WalkGroup } from "../../../components/walk";
+import { WorkingDots } from "../../../components/working-dots";
+import type { Light } from "../../../lib/lights";
+import { agoIn } from "../../../lib/shelf-days";
 import { useEscapeKey } from "../../../lib/use-escape-key";
 import { useNow } from "../../../lib/use-now";
 import { cn } from "../../../lib/utils";
 import { CodingJobView } from "../../cards/CodingJobView";
-import { useLocalSource } from "../../files/MediaPreview";
-import { CloseKey } from "../CloseKey";
+import { lasted } from "../../session";
+import { SiteWindow } from "../shelf";
 import {
   filesWords,
   finishedOf,
   footOf,
-  pictureOf,
+  newestOf,
   type Project,
   projectsOf,
   stateWords,
 } from "./sites";
 import { SITE_WORDS } from "./site-words";
-import { SiteGlyph, useSummary } from "./SiteTile";
+import { useSummary } from "./use-summary";
+import "./site-view.css";
 
-export interface SiteViewProps {
-  site: string;
-  onClose: () => void;
-}
+/** How long a job has gone on, once that is a minute. */
+const workedFor = (ms: number) => (ms < 60_000 ? null : lasted(ms / 1000));
 
 export function useSite(site: string | null): Project | null {
   const jobs = useAllCodingJobs();
   if (!site || !jobs) return null;
   return projectsOf(jobs).find((project) => project.name === site) ?? null;
-}
-
-export function SiteView({ site, onClose }: SiteViewProps): ReactNode {
-  const project = useSite(site);
-  const now = useNow(30_000);
-  const [opened, setOpened] = useState<string | null>(null);
-  const { ref, onKeyDown, onFocus } = useRovingList<HTMLUListElement>({});
-  useEscapeKey(onClose);
-  if (!project) return null;
-  const picture = pictureOf(project);
-  const name = (
-    <h2 data-site-view-name="" className="m-0 min-w-0 text-page font-medium text-ink">
-      {project.name}
-    </h2>
-  );
-  const changes = (besidePicture: boolean) => (
-    <section
-      className={cn("flex flex-col gap-3", besidePicture && "@min-[640px]:col-span-2")}
-      aria-label={SITE_WORDS.changes}
-    >
-      <SectionLabel as="h3">{SITE_WORDS.changes}</SectionLabel>
-      <ul
-        ref={ref}
-        onKeyDown={onKeyDown}
-        onFocus={onFocus}
-        className="m-0 flex max-w-[760px] list-none flex-col p-0"
-      >
-        {project.jobs.map((job) => (
-          <ChangeRow
-            key={job.id}
-            job={job}
-            now={now}
-            open={opened === job.id}
-            onToggle={() => setOpened(opened === job.id ? null : job.id)}
-          />
-        ))}
-      </ul>
-    </section>
-  );
-  const withoutPicture = (
-    <div className="flex flex-col gap-4">
-      <div data-site-view-head="" className="flex min-w-0 flex-col gap-1 pe-9">
-        <div data-site-view-name-line="" className="flex min-w-0 items-center gap-3">
-          <SiteGlyph />
-          {name}
-        </div>
-        <SiteState project={project} />
-      </div>
-      <SiteSummary project={project} />
-      {changes(false)}
-    </div>
-  );
-  return (
-    <section
-      data-site-view={project.name}
-      aria-label={project.name}
-      className="@container relative"
-    >
-      <CloseKey onClose={onClose} className="absolute top-0 right-0" />
-      {picture?.file_id ? (
-        <WithPicture
-          fileId={picture.file_id}
-          name={picture.name}
-          head={
-            <div data-site-view-head="" className="flex min-w-0 flex-col gap-1 pe-9">
-              {name}
-              <SiteState project={project} />
-            </div>
-          }
-          changes={changes(true)}
-          unread={withoutPicture}
-        />
-      ) : (
-        withoutPicture
-      )}
-    </section>
-  );
 }
 
 const STATE_SAID = {
@@ -118,128 +46,173 @@ const STATE_SAID = {
   couldNot: SITE_WORDS.couldNot,
 } as const;
 
-function SiteState({ project }: { project: Project }) {
+/** Under its name: how the work on it stands, and when it last changed. */
+export function SiteLine({ project }: { project: Project }) {
+  const now = useNow(30_000);
+  const zone = useRepZone();
   const foot = footOf(project);
-  if (!foot) return null;
+  const newest = newestOf(project);
   return (
-    <p
-      data-site-view-state={foot}
-      className={cn(
-        "m-0 min-w-0 truncate text-meta",
-        foot === "ready" ? "font-medium text-ink" : "text-ink-3",
+    <span data-site-view-line="">
+      {foot && (
+        <>
+          <span
+            data-site-view-state={foot}
+            className={cn(foot === "ready" && "font-medium text-ink")}
+          >
+            {STATE_SAID[foot]}
+          </span>{" "}
+        </>
       )}
-    >
-      {STATE_SAID[foot]}
-    </p>
+      {newest && `Last changed ${agoIn(newest.started_at * 1000, now, zone)}`}
+    </span>
   );
 }
 
-function SiteSummary({ project }: { project: Project }) {
-  const summary = useSummary(finishedOf(project)?.id ?? null, true);
-  if (!summary) return null;
+type Stage = "yours" | "going" | "past";
+
+const STAGES: readonly { stage: Stage; name: string }[] = [
+  { stage: "yours", name: SITE_WORDS.ready },
+  { stage: "going", name: SITE_WORDS.underWay },
+  { stage: "past", name: SITE_WORDS.changes },
+];
+
+function stageOf(job: CodingJobCard): Stage {
+  if (UNDER_WAY.has(job.state)) return "going";
+  return stateWords(job) === SITE_WORDS.ready ? "yours" : "past";
+}
+
+export function SiteView({ site, onClose }: { site: string; onClose: () => void }): ReactNode {
+  const project = useSite(site);
+  const now = useNow(30_000);
+  const zone = useRepZone();
+  const [opened, setOpened] = useState<string | null>(null);
+  const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ columns: true });
+  const summary = useSummary(project ? (finishedOf(project)?.id ?? null) : null, true);
+  useEscapeKey(onClose);
+  if (!project) return null;
+  const job = project.jobs.find((one) => one.id === opened);
+  const stages = STAGES.map((one) => ({
+    ...one,
+    jobs: project.jobs.filter((each) => stageOf(each) === one.stage),
+  })).filter((one) => one.jobs.length > 0);
   return (
-    <p data-site-view-summary="" className="m-0 line-clamp-3 max-w-[760px] text-body text-ink-2">
-      {summary}
-    </p>
+    <>
+      <Walk label={project.name}>
+        <div
+          ref={ref}
+          onKeyDown={onKeyDown}
+          onFocus={onFocus}
+          data-site-view={project.name}
+          className="contents"
+        >
+          <WalkGroup name={SITE_WORDS.now}>
+            <figure className="site-now">
+              <SiteWindow project={project} />
+              {summary && (
+                <figcaption data-site-view-summary="" className="line-clamp-2 text-meta text-ink-2">
+                  {summary}
+                </figcaption>
+              )}
+            </figure>
+          </WalkGroup>
+          {stages.map(({ stage, name, jobs }) => (
+            <WalkGroup key={stage} name={name} className="walk-rows">
+              {jobs.map((each) => (
+                <Change
+                  key={each.id}
+                  job={each}
+                  stage={stage}
+                  now={now}
+                  zone={zone}
+                  onOpen={() => setOpened(each.id)}
+                />
+              ))}
+            </WalkGroup>
+          ))}
+        </div>
+      </Walk>
+      {job && (
+        <Modal
+          title={job.title}
+          size="lg"
+          sub={<span className="text-meta text-ink-3">{saidOf(job, now, zone).join(" · ")}</span>}
+          onClose={() => setOpened(null)}
+        >
+          <div data-change-work="" className="-mx-5 -mb-5">
+            <CodingJobView jobId={job.id} plain />
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
-const FACE =
-  "flex aspect-[16/10] h-[min(240px,24vh)] max-w-full items-center justify-center overflow-hidden rounded-paper bg-paper-3 shadow-(--shadow-line)";
-
-function WithPicture({
-  fileId,
-  name,
-  head,
-  changes,
-  unread,
-}: {
-  fileId: string;
-  name: string;
-  head: ReactNode;
-  changes: ReactNode;
-  unread: ReactNode;
-}) {
-  const { read, attach } = useLocalSource(fileId, shownOf(name)?.mediaType ?? "image/png");
-  if (read.isError) return unread;
-  return (
-    <div className="grid items-start gap-4 @min-[640px]:grid-cols-[auto_minmax(0,1fr)] @min-[640px]:gap-x-6">
-      <span data-site-view-picture="" className={FACE}>
-        <img ref={attach} alt="" data-site-picture="" className="size-full object-contain" />
-      </span>
-      {head}
-      {changes}
-    </div>
-  );
+/** How a change stands, what it touched and when, in as many words as there are facts. */
+function saidOf(job: CodingJobCard, now: number, zone: string | undefined): string[] {
+  const worked = UNDER_WAY.has(job.state) ? workedFor(now - job.started_at * 1000) : null;
+  return [
+    stateWords(job),
+    worked,
+    filesWords(job),
+    worked === null ? agoIn(job.started_at * 1000, now, zone) : null,
+  ].filter((one) => one !== null);
 }
 
-const NEEDS_HIM: ReadonlySet<string> = new Set([SITE_WORDS.ready, SITE_WORDS.couldNot]);
+const INK: Readonly<Record<Stage, { light: Light; icon: IconName }>> = {
+  yours: { light: "amber", icon: "flag" },
+  going: { light: "dusk", icon: "branch" },
+  past: { light: "lake", icon: "check" },
+};
 
-function ChangeRow({
+function Change({
   job,
+  stage,
   now,
-  open,
-  onToggle,
+  zone,
+  onOpen,
 }: {
   job: CodingJobCard;
+  stage: Stage;
   now: number;
-  open: boolean;
-  onToggle: () => void;
+  zone: string | undefined;
+  onOpen: () => void;
 }) {
-  const working = UNDER_WAY.has(job.state);
-  const state = stateWords(job);
-  const files = filesWords(job);
-  const worked = working ? SITE_WORDS.worked(now - job.started_at * 1000) : null;
-  const stateSaid = state && worked ? `${state} · ${worked}` : state;
-  const said = [stateSaid, files].filter(Boolean).join(", ");
+  const failed = job.state === "failed" || job.state === "stopped";
+  const { light, icon } =
+    failed && stage === "past" ? { ...INK.past, icon: "x" as const } : INK[stage];
+  const [state, ...rest] = saidOf(job, now, zone);
   return (
-    <li data-change={job.id} className="flex flex-col border-b border-hair-2 last:border-b-0">
-      <button
-        data-raw="row"
-        type="button"
-        {...ROVING_ROW}
-        aria-expanded={open}
-        aria-label={job.title}
-        aria-description={said}
-        onClick={onToggle}
-        className={cn(
-          "flex w-full items-center gap-3 rounded-[10px] px-2 py-3 text-left transition-colors",
-          "[@media(hover:hover)]:hover:bg-paper/70",
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate text-row text-ink">{job.title}</span>
-        {files && <span className="flex-none text-meta text-ink-3">{files}</span>}
-        {working ? (
-          <span
-            data-change-working=""
-            className="flex flex-none items-center gap-2 text-meta text-ink-3"
-          >
+    <button
+      type="button"
+      data-raw="tile"
+      {...ROVING_ROW}
+      data-change={job.id}
+      data-walk-item={light}
+      aria-haspopup="dialog"
+      aria-label={job.title}
+      aria-description={[state, ...rest].filter(Boolean).join(" · ")}
+      onClick={onOpen}
+      data-light={light}
+      className="leaf site-change relative flex w-[236px] min-w-0 flex-col rounded-paper-2 p-4 text-left"
+    >
+      <span data-light={light} className="kind-ink relative flex flex-1 text-ink-2">
+        <Icon name={icon} solid />
+      </span>
+      <b className="relative line-clamp-3 text-body leading-5 font-medium [overflow-wrap:anywhere] text-ink">
+        {job.title}
+      </b>
+      <span className="relative mt-1.5 flex min-w-0 items-center gap-1.5 text-meta text-ink-3">
+        {stage === "going" && (
+          <span data-change-working="" className="flex-none">
             <WorkingDots />
-            <span>{stateSaid}</span>
           </span>
-        ) : (
-          state && (
-            <span
-              data-change-state=""
-              className={cn(
-                "flex-none text-meta",
-                NEEDS_HIM.has(state) ? "text-ink" : "text-ink-3",
-                state === SITE_WORDS.ready && "font-medium",
-              )}
-            >
-              {state}
-            </span>
-          )
         )}
-      </button>
-      {open && (
-        <div
-          data-change-work=""
-          className="mb-3 overflow-hidden rounded-paper bg-paper-2 shadow-(--shadow-line)"
-        >
-          <CodingJobView jobId={job.id} plain />
-        </div>
-      )}
-    </li>
+        <span className={cn("truncate", job.state === "failed" && "text-ink")}>
+          {/* The group already says what waits and what is under way. */}
+          {(stage === "past" ? [state, ...rest] : rest).filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </button>
   );
 }

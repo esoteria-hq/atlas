@@ -17,12 +17,18 @@ import { asksForPicture, kindById, ratioFrame } from "./kinds";
 import { useLastWords } from "./last-words";
 import type { MadeHere } from "./made-here";
 import { MAKE_WORDS, makingLine, PIECE_KIND_WORD, SO_FAR_EVERY_MS, soFar } from "./make-words";
-import { TileCell } from "./PieceTile";
+import { ShelfSpot } from "./shelf";
 
 const frameOf = (made: MadeHere): readonly [number, number] =>
   made.kind === "picture" || made.ratio !== "auto"
     ? ratioFrame(made.ratio)
     : kindById(made.kind).frame;
+
+/** How wide it stands: the shape asked for, and never too narrow for what it may have to say. */
+export function makingRatio(made: MadeHere): number {
+  const [w, h] = frameOf(made);
+  return Math.min(16 / 9, Math.max(1.25, w / h));
+}
 
 export function MakingTile({
   made,
@@ -73,7 +79,7 @@ export function MakingTile({
       : draft || asksForPicture(made.words)
         ? PIECE_KIND_WORD.picture
         : null;
-  const [w, h] = frameOf(made);
+  const ratio = makingRatio(made);
   const session = made.session;
   const openChat = session && (
     <Button
@@ -88,22 +94,22 @@ export function MakingTile({
 
   if (asks) {
     return (
-      <li className="flex min-w-0 flex-col gap-1" data-make-waits={made.id}>
-        <TileCell className="shadow-(--shadow-line)">
+      <ShelfSpot ratio={ratio} data={{ "data-make-waits": made.id }}>
+        <span className={SPOT}>
           <span className="flex size-full flex-col justify-between bg-paper-2 p-4">
             <span className="text-body text-ink">{waitWords(asks.wait_reason)}</span>
             <span className="flex flex-wrap gap-1.5">{openChat}</span>
           </span>
-        </TileCell>
-        {outOfDate ? <OutOfDateNote /> : <span className="h-5" />}
-      </li>
+        </span>
+        <span className={UNDER}>{outOfDate && <OutOfDateNote />}</span>
+      </ShelfSpot>
     );
   }
   if (settled) {
     const why = made.failed || (words ?? MAKE_WORDS.couldNotMake);
     return (
-      <li className="flex min-w-0 flex-col gap-1" data-make-ended={made.id}>
-        <TileCell className="shadow-(--shadow-line)">
+      <ShelfSpot ratio={ratio} data={{ "data-make-ended": made.id }}>
+        <span className={SPOT}>
           <span className="flex size-full flex-col justify-between bg-paper-2 p-4">
             <span className="flex items-start gap-1">
               <span title={why} className="line-clamp-3 min-w-0 flex-1 text-body text-ink">
@@ -133,14 +139,16 @@ export function MakingTile({
               </Button>
             </span>
           </span>
-        </TileCell>
-        <Asked words={made.words} />
-      </li>
+        </span>
+        <span className={UNDER}>
+          <Asked words={made.words} />
+        </span>
+      </ShelfSpot>
     );
   }
   return (
-    <li className="flex min-w-0 flex-col gap-1" data-making={made.id}>
-      <TileCell className={cn("raise", lit && "dotlight dotlight-working")}>
+    <ShelfSpot ratio={ratio} data={{ "data-making": made.id }}>
+      <span className={cn(SPOT, "raise", lit && "dotlight dotlight-working")}>
         {draft ? (
           <span className="relative flex size-full items-center justify-center bg-paper-3">
             <img
@@ -149,46 +157,46 @@ export function MakingTile({
               src={`data:image/jpeg;base64,${draft.jpeg}`}
               className="size-full object-contain"
             />
-            <span className="absolute bottom-2 left-2 rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink-2 shadow-(--shadow-line)">
+            <span className="absolute bottom-2 left-2 rounded-[6px] bg-paper-2 px-2 py-0.5 text-label font-medium text-ink-2 shadow-(--shadow-line)">
               {MAKE_WORDS.draftOf(draft.number)}
             </span>
           </span>
         ) : (
-          <span className="flex size-full items-center justify-center bg-paper-2 p-4">
-            <span
-              aria-hidden="true"
-              data-making-frame=""
-              style={{ aspectRatio: `${w} / ${h}` }}
-              className={cn(
-                "flex max-h-full max-w-full flex-col justify-center gap-2 rounded-[6px] bg-paper-3 p-3",
-                w >= h ? "w-full" : "h-full",
-              )}
-            >
-              <i className="block h-3 w-[72%] animate-skeleton rounded-[6px] bg-well motion-reduce:animate-none" />
-              <i className="block h-3 w-[42%] animate-skeleton rounded-[6px] bg-well motion-reduce:animate-none" />
-            </span>
+          <span
+            aria-hidden="true"
+            data-making-frame=""
+            className="flex size-full flex-col gap-2 bg-paper-2 p-5"
+          >
+            <i className="block h-3 w-[72%] animate-skeleton rounded-[6px] bg-paper-3 motion-reduce:animate-none" />
+            <i className="block h-3 w-[42%] animate-skeleton rounded-[6px] bg-paper-3 motion-reduce:animate-none" />
           </span>
         )}
-      </TileCell>
-      <Asked words={made.words} />
-      {outOfDate ? (
-        <OutOfDateNote />
-      ) : (
-        <div className="min-w-0 overflow-hidden">
-          <StatusLine
-            line={null}
-            note={`${known ? makingLine(known) : (doing ?? makingLine(null))} · ${soFar(made.startedAt, now)}`}
-          />
-        </div>
-      )}
-    </li>
+      </span>
+      <span className={UNDER}>
+        <Asked words={made.words} />
+        {outOfDate ? (
+          <OutOfDateNote />
+        ) : (
+          <span className="block min-w-0 overflow-hidden">
+            <StatusLine
+              line={null}
+              note={`${known ? makingLine(known) : (doing ?? makingLine(null))} · ${soFar(made.startedAt, now)}`}
+            />
+          </span>
+        )}
+      </span>
+    </ShelfSpot>
   );
 }
+
+/** Where it will stand, and the room for words under it. */
+const SPOT = "relative block h-(--art) w-full overflow-hidden rounded-[6px] shadow-(--shadow-card)";
+const UNDER = "mt-2.5 flex h-[34px] min-w-0 flex-col";
 
 /** What the user asked for, so a tile with nothing in it yet still says what it will be. */
 function Asked({ words }: { words: string }) {
   return (
-    <span title={words} className="truncate text-meta text-ink">
+    <span title={words} className="truncate text-meta leading-4 font-medium text-ink">
       {words}
     </span>
   );

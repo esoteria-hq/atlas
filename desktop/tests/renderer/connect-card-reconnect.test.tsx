@@ -90,7 +90,7 @@ it("a lost Hosted MCP preset connection uses the preset mark and opens Reconnect
 
   await user.click(card.getByRole("button", { name: "Sign in again" }));
   expect(await screen.findByRole("dialog", { name: "Reconnect Vercel" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Plugins" })).toBeNull();
 });
 
 it("a connection_id reconnect card falls back to Connectors only if the saved MCP connection is absent", async () => {
@@ -107,5 +107,6 @@ it("a connection_id reconnect card falls back to Connectors only if the saved MC
 
   await user.click(card.getByRole("button", { name: "Sign in again" }));
 
-  expect(await screen.findByRole("heading", { name: "Connectors" })).toBeVisible();
+  expect(await screen.findByRole("heading", { level: 1, name: "Plugins" })).toBeVisible();
+  expect(screen.getByRole("tab", { name: /^Connectors/ })).toHaveAttribute("aria-selected", "true");
 });

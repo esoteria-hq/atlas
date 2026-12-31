@@ -1,6 +1,7 @@
-// On a window under 840 px tall, Home's Needs you is rows only, each one line.
-import { act, screen, waitFor, within } from "@testing-library/react";
+// Home's Needs you is its first thing alone, a leaf in the row that opens its card over it.
+import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useShortWindow } from "../../src/renderer/lib/use-window-height";
 import { phrasesSaid } from "../../src/renderer/store/say";
 import { $arrived } from "../../src/renderer/store/voice";
 import { atlasWork } from "./fake-atlas-work";
@@ -55,10 +56,22 @@ function stuckCards(engine: FakeEngine, count = 3) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("useShortWindow", () => {});
+describe("useShortWindow", () => {
+  it("is true under 1,000 px tall and follows a resize", () => {
+    const window = windowOf(800);
+    const { result } = renderHook(() => useShortWindow());
+    expect(result.current).toBe(true);
+    act(() => window.resize(1040));
+    expect(result.current).toBe(false);
+    act(() => window.resize(999));
+    expect(result.current).toBe(true);
+    act(() => window.resize(1000));
+    expect(result.current).toBe(false);
+  });
+});
 
-describe("Home's Needs you on a short window", () => {
-  it("is one-line rows, opening in place by a click; nothing open at first", async () => {
+describe("Home's Needs you", () => {
+  it("has the first in front, a leaf opening its card by a click; nothing open at first", async () => {
     windowOf(800);
     const engine = new FakeEngine();
     stuckCards(engine);
@@ -66,28 +79,28 @@ describe("Home's Needs you on a short window", () => {
     const held = await screen.findByRole("region", { name: "Needs you" });
     const rows = await within(held).findAllByRole("button", { name: /^Email to sam/ });
     expect(rows).toHaveLength(3);
+    expect(within(held).getByRole("button", { name: /^All 3/ })).toBeVisible();
     expect(held.querySelector("[data-card]")).toBeNull();
     expect(rows[0]).toHaveAccessibleDescription(/^Atlas is stopped on this/);
     expect(rows[0]?.querySelector('[data-icon="pause"]')).toBeNull();
     expect(rows[0]?.querySelector('[data-icon="mail"]')).not.toBeNull();
     expect(held.querySelector('[data-section-label] [data-icon="pause"]')).toBeNull();
-    expect(rows[0]?.querySelectorAll(".text-meta.leading-\\[18px\\]")).toHaveLength(0);
     expect(held).toHaveTextContent(/and say\s*“Show me”/);
     expect(document.querySelectorAll(".dotlight")).toHaveLength(0);
     expect(
       screen.queryAllByText("“What did you do today?”").filter((e) => !e.closest("[hidden]")),
     ).toHaveLength(0);
 
-    await user.click(rows[1] as HTMLElement);
-    const open = await within(held).findByRole("region", { name: /^Email to sam1@globex.com/ });
+    await user.click(rows[0] as HTMLElement);
+    const open = await within(held).findByRole("region", { name: /^Email to sam0@globex.com/ });
     expect(open.closest("[data-card]")).not.toBeNull();
     const order = [...held.querySelectorAll("[data-need-row], [data-need]")].map(
       (e) => e.getAttribute("data-need-row") ?? `open:${e.getAttribute("data-need")}`,
     );
-    expect(order).toEqual(["card:card-0", "open:card:card-1", "card:card-2"]);
+    expect(order).toEqual(["open:card:card-0", "card:card-1", "card:card-2"]);
     expect(held).not.toHaveTextContent("Show me");
     await waitFor(() => expect(open.closest(".dotlight")).not.toBeNull());
-    expect($arrived.get()).toBe("card-1");
+    expect($arrived.get()).toBe("card-0");
   });
 
   it("saying “Show me” opens the first row", async () => {
@@ -105,15 +118,18 @@ describe("Home's Needs you on a short window", () => {
     ).toBeInTheDocument();
   });
 
-  it("on a tall window, the first is its card and “Show me” is not registered", async () => {
-    windowOf(900);
+  it("on a tall window too, the first is a leaf and “Show me” opens it", async () => {
+    windowOf(1040);
     const engine = new FakeEngine();
     stuckCards(engine);
-    await openMainWindow({ engine });
+    const { say } = await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: "Needs you" });
-    expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
+    expect(await within(held).findAllByRole("button", { name: /^Email to sam/ })).toHaveLength(3);
+    expect(within(held).queryByRole("region", { name: /^Email to sam/ })).toBeNull();
+    expect(phrasesSaid("Show me")).toHaveLength(1);
+    await say("Show me");
+    expect(await within(held).findByRole("region", { name: /^Email to sam0/ })).toBeVisible();
     expect(phrasesSaid("Show me")).toHaveLength(0);
-    expect(held).not.toHaveTextContent("Show me");
   });
 });
 
@@ -125,7 +141,7 @@ describe("a resize after arrival", () => {
     await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: "Needs you" });
     await within(held).findAllByRole("button", { name: /^Email to sam/ });
-    act(() => window.resize(900));
+    act(() => window.resize(1040));
     expect(within(held).queryAllByRole("region", { name: /^Email to sam/ })).toHaveLength(0);
     expect(held).toHaveTextContent("Show me");
     expect(phrasesSaid("Show me")).toHaveLength(1);
@@ -134,36 +150,37 @@ describe("a resize after arrival", () => {
     expect(within(held).queryAllByRole("region", { name: /^Email to sam/ })).toHaveLength(0);
     expect(held).toHaveTextContent("Show me");
   });
-  it("draws three in all beside a card that arrived open, at any height", async () => {
-    const window = windowOf(900);
-    const engine = new FakeEngine();
-    stuckCards(engine, 4);
-    await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Needs you" });
-    expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
-    expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(2);
-    act(() => window.resize(720));
-    expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(2);
-  });
 
-  it("keeps a card that arrived open the same node, open and lit, both ways", async () => {
-    const window = windowOf(900);
+  it("draws the same rows of a list that arrived short, at any height", async () => {
+    const window = windowOf(720);
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: "Needs you" });
+    await within(held).findAllByRole("button", { name: /^Email to sam/ });
+    act(() => window.resize(1040));
+    expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(3);
+  });
+
+  it("keeps an open card the same node, open and lit, both ways", async () => {
+    const window = windowOf(1040);
+    const engine = new FakeEngine();
+    stuckCards(engine);
+    const { user } = await openMainWindow({ engine });
+    const held = await screen.findByRole("region", { name: "Needs you" });
+    await user.click(await within(held).findByRole("button", { name: /^Email to sam0/ }));
     const [card] = await within(held).findAllByRole("region", { name: /^Email to sam/ });
     const lit = $arrived.get();
     act(() => window.resize(720));
     const [still] = within(held).getAllByRole("region", { name: /^Email to sam/ });
     expect(still).toBe(card);
     expect($arrived.get()).toBe(lit);
-    act(() => window.resize(900));
+    act(() => window.resize(1040));
     expect(within(held).getAllByRole("region", { name: /^Email to sam/ })[0]).toBe(card);
   });
 
   it("keeps the words typed in an open card's field", async () => {
-    const window = windowOf(900);
+    const window = windowOf(1040);
     const engine = new FakeEngine();
     atlasWork(
       engine,
@@ -180,6 +197,7 @@ describe("a resize after arrival", () => {
     });
     const { user } = await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: "Needs you" });
+    await user.click(await within(held).findByRole("button", { name: RegExp(EMAIL.summary) }));
     const [card] = await within(held).findAllByRole("region", { name: EMAIL.summary });
     const field = card ? within(card).queryAllByRole("textbox").at(-1) : undefined;
     expect(field).toBeDefined();
@@ -189,12 +207,40 @@ describe("a resize after arrival", () => {
     const typed = document.activeElement as HTMLTextAreaElement;
     expect(typed.value).toContain("kept");
     act(() => window.resize(720));
-    act(() => window.resize(900));
+    act(() => window.resize(1040));
     expect(typed.isConnected).toBe(true);
     expect(typed.value).toContain("kept");
   });
 });
 
-describe("Home's one invitation", () => {});
+describe("Home's one invitation", () => {
+  const invitation = () =>
+    document.querySelector("[data-home-invitation]")?.getAttribute("data-home-invitation");
+  const keycapPairs = () =>
+    [...document.querySelectorAll('main :is(p, [data-raw="word"])')].filter(
+      (line) => line.querySelectorAll("kbd").length > 0 && !line.closest("[hidden]"),
+    ).length;
+
+  it("something stops Atlas and its card is open: the card's words", async () => {
+    windowOf(1040);
+    const engine = new FakeEngine();
+    stuckCards(engine);
+    const { user } = await openMainWindow({ engine });
+    const held = await screen.findByRole("region", { name: "Needs you" });
+    await user.click(await within(held).findByRole("button", { name: /^Email to sam0/ }));
+    await within(held).findAllByRole("region", { name: /^Email to sam/ });
+    expect(invitation()).toBe("card");
+  });
+
+  it("nothing stops Atlas: the day may be asked for by voice, and Home says how to talk", async () => {
+    windowOf(720);
+    const engine = new FakeEngine();
+    await openMainWindow({ engine });
+    expect(await screen.findByRole("button", { name: /^Just type, or hold/ })).toBeVisible();
+    await waitFor(() => expect(invitation()).toBe("door"));
+    await waitFor(() => expect(phrasesSaid("What did you do today?")).toHaveLength(1));
+    expect(keycapPairs()).toBe(1);
+  });
+});
 
 describe("the light after opening a Stopping row", () => {});

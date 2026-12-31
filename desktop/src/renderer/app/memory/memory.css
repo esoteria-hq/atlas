@@ -1,0 +1,176 @@
+/* What Atlas knows (MemoryOverview.tsx): its parts as leaves on a lane, the page's box. */
+.memory-leaf {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px 16px 12px;
+  border-radius: 16px;
+}
+.leaf.memory-leaf[data-coming] {
+  box-shadow: var(--shadow-raise);
+}
+.memory-columns {
+  width: 276px;
+  flex: 1;
+  min-height: 0;
+  column-gap: 32px;
+  column-fill: auto;
+}
+/* Leaves as tall as their lines, one under another and on into the next column. */
+.packed {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
+  align-items: start;
+  grid-auto-columns: max-content;
+  grid-auto-flow: column;
+  column-gap: 12px;
+}
+/* A key that waits for the hand. */
+.memory-quiet {
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+:is(.memory-leaf, .memory-ref):is(:hover, :focus-within) .memory-quiet {
+  opacity: 1;
+}
+
+.memory-line {
+  position: relative;
+  padding-block: 9px 7px;
+  break-inside: avoid;
+}
+.memory-line:not(:last-child) {
+  border-bottom: 1px solid var(--color-hair-2);
+}
+.memory-coming {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.memory-coming::after {
+  content: "";
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--color-ink);
+}
+.memory-found {
+  border-radius: 3px;
+  background: var(--color-paper-3);
+  box-shadow: 0 0 0 2px var(--color-paper-3);
+  color: inherit;
+}
+
+/* Where a line came from; its own keys take that place while the hand or the keyboard is on it. */
+.memory-foot-row {
+  position: relative;
+  display: flex;
+  min-height: 18px;
+  font-size: 0.75rem;
+  line-height: 18px;
+  color: var(--color-ink-3);
+}
+.memory-acts {
+  display: none;
+  flex: none;
+  gap: 12px;
+  padding-left: 12px;
+}
+.memory-line:is(:hover, :focus-within) .memory-acts,
+.memory-acts:has([role="group"]) {
+  display: flex;
+}
+@media (hover: none) {
+  .memory-acts {
+    display: flex;
+  }
+}
+.memory-foot-row:has([role="group"]) > span,
+.memory-acts:has([role="group"]) > button {
+  display: none;
+}
+.memory-acts:has([role="group"]) {
+  padding: 6px 0 2px;
+}
+
+/* With nothing known yet, the parts there could be, all in view. */
+.memory-starts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 128px);
+}
+@container walk (max-height: 330px) {
+  .memory-starts {
+    grid-template-rows: 128px;
+  }
+}
+.memory-start {
+  display: flex;
+  width: 240px;
+  height: 128px;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+/* A reference. */
+.memory-ref {
+  position: relative;
+  display: flex;
+  width: 268px;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+.memory-refs > * {
+  max-height: 208px;
+}
+.memory-drop {
+  display: flex;
+  width: 200px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed var(--color-hair);
+  background: var(--color-paper-2);
+  border-radius: 16px;
+  color: var(--color-ink-2);
+  transition:
+    border-color 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+.memory-drop:is(:hover, [data-over]):not(:disabled) {
+  border-color: var(--color-ink-4);
+  background: var(--color-paper);
+}
+
+@media (hover: none) {
+  .memory-quiet {
+    opacity: 1;
+  }
+}
+
+/* In a short window a group's name comes up over the picture's foot: it keeps its own ground. */
+@media (max-height: 640px) {
+  .memory-walk [data-walk-stop] h2 {
+    margin-inline: -6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--color-paper-2);
+  }
+}

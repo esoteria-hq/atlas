@@ -80,7 +80,7 @@ it("opens a Canvas piece in Make when deep-linked by a version's file.id as well
   await screen.findByRole("heading", { level: 1, name: "Pipeline" });
   expect(document.querySelector('[data-piece-open="of:canvas-q4"]')).not.toBeNull();
 
-  await user.click(screen.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: "Back" }));
   await waitFor(() =>
     expect(document.activeElement).toBe(document.querySelector('[data-piece="of:canvas-q4"]')),
   );

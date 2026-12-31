@@ -7,44 +7,47 @@ import type { MeetingView } from "../../api/meeting";
 import { useMeeting } from "../../api/meeting";
 import { useMeetings } from "../../api/meetings";
 import { usePeople } from "../../api/people";
-
-import { TryAgain } from "./TryAgain";
+import { useRepZone } from "../../api/settings";
 import { useChatApi } from "../../api/chat-engine";
-import { useMeetingsApi, useRecordingActionsApi } from "../../api/live-meetings";
-import { AtlasLine, Page, ReadFailed, type Stat, Tabs } from "../../components/page";
+import { useMeetingsApi } from "../../api/live-meetings";
+import { AtlasLine, Page, ReadFailed, Tabs } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { Icon } from "../../components/icon";
+import { cn } from "../../lib/utils";
 import { attempt } from "../../lib/attempt";
+import { prefersReducedMotion } from "../../lib/reduced-motion";
+import { useWindowFrom } from "../../lib/use-window-width";
 import { useNow } from "../../lib/use-now";
+import { $boxOpen, openBox } from "../../store/atlas-box";
 import { useNavigator } from "../../store/nav";
+import { focusFree, notePress } from "../shell/keep-place";
 import { useShownReach } from "../../store/reach";
 import { PageAsk } from "../page-ask/PageAsk";
 import { usePageAsk } from "../page-ask/use-page-ask";
 import { meetingAsk } from "../page-ask/page-asks";
 import { useScreenMeta } from "../shell/screen-meta";
-import { BriefDocument, BriefTab, OnTheInvite } from "./BriefTab";
+import { OnTheInvite } from "./BriefTab";
+import { MeetingHead } from "./MeetingHead";
 import { MeetingIdentity } from "./MeetingIdentity";
 import { pageLine } from "./meeting-page-line";
 import { MeetingPeople } from "./MeetingPeople";
 import { MeetingTaskProgress } from "./MeetingTaskProgress";
+import { OpenWith } from "./OpenWith";
 import { RecordingKeys } from "./RecordingKeys";
-import { DownloadTranscript, TranscriptTab } from "./TranscriptTab";
-import { WriteUpTab } from "./WriteUpTab";
-import {
-  headphonesNextTime,
-  recordUsable,
-  stillLanding,
-  transcriptSaid,
-  writeUpSaid,
-} from "./record-words";
+import { RecordingShape } from "./RecordingShape";
+import { DownloadTranscript } from "./TranscriptTab";
+import { TranscriptBeside } from "./TranscriptBeside";
+import { turnOf } from "./quoted";
+import { headphonesNextTime, recordUsable, stillLanding } from "./record-words";
 import { nextFrame } from "../../lib/timers";
 import {
   dayName,
+  dayOf,
+  DayRibbon,
   dayWindow,
   type DocKey,
-  type DocRow,
   docsOf,
   endOf,
   isAllDay,
@@ -53,6 +56,7 @@ import {
   type MeetingLine,
   meetingName,
   nextToday,
+  shownAs,
   startOf,
   timeOfDay,
   timeSpan,
@@ -60,18 +64,29 @@ import {
   useMe,
   webLink,
   type Who,
+  type Zone,
   whoOf,
 } from "../calendar";
+import { Document, SHORT } from "./MeetingDocument";
 
 type MeetingTab = DocKey | "chat" | "task";
-const SHORT: Record<DocKey, string> = {
-  brief: "Brief",
-  writeUp: "Write-up",
-  transcript: "Transcript",
-};
 const isTab = (key: string | null | undefined): key is MeetingTab =>
   key === "brief" || key === "writeUp" || key === "transcript" || key === "chat" || key === "task";
 const CLOCK_MS = 30_000;
+/** The window's width from which the transcript stands beside what came of the call. */
+const BESIDE_FROM = 1_240;
+
+/** Brings a line to the middle of the column that scrolls it, and nothing else. */
+function scrollWithin(column: HTMLElement | null, line: HTMLElement | null) {
+  if (!column || !line) return;
+  const box = column.getBoundingClientRect();
+  const at = line.getBoundingClientRect();
+  if (at.top >= box.top && at.bottom <= box.bottom) return;
+  column.scrollBy({
+    top: at.top - box.top - (box.height - at.height) / 2,
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+  });
+}
 
 const nameOf = ({ meeting, record }: MeetingView) => record?.title?.trim() || meetingName(meeting);
 
@@ -136,15 +151,17 @@ const showPart = (key: MeetingTab) =>
     behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
   });
 
-function useMeetingMoves(
-  view: MeetingView,
-  opened: MeetingTab | null,
-  field: RefObject<HTMLTextAreaElement | null>,
-) {
+/** The transcript line a press on the recording's shape asked for. */
+const showTurn = (turn: number) =>
+  document.getElementById(`turn-${turn}`)?.scrollIntoView({ block: "center" });
+
+function useMeetingMoves(view: MeetingView, opened: MeetingTab | null) {
   const navigator = useNavigator();
   const meetingsApi = useMeetingsApi();
   const [tab, setTab] = useState<MeetingTab | null>(opened);
   const [note, setNote] = useState(false);
+  /** The thumb that asked what was off, which has the cursor back once it is said. */
+  const asked = useRef<Element | null>(null);
   const record = view.record;
   useEffect(() => {
     if (opened) nextFrame(() => showPart(opened));
@@ -155,17 +172,36 @@ function useMeetingMoves(
     pick: (key: MeetingTab) => {
       setTab(key);
       navigator.remember({ doc: key });
-      nextFrame(() => showPart(key));
+      const press = notePress();
+      nextFrame(() => {
+        showPart(key);
+        const part = document.getElementById(`meeting-${key}`);
+        // The box it was asked in is put away: the answer has the focus that was in it.
+        if (key === "chat" && part && focusFree(part.closest("main"), press))
+          part.focus({ preventScroll: true });
+      });
     },
     onVerdict: (verdict: "up" | "down" | null) => {
       setNote(verdict === "down");
-      if (verdict === "down") nextFrame(() => field.current?.focus());
+      if (verdict !== "down") return;
+      asked.current = document.activeElement;
+      openBox();
+      // Put away with nothing sent, its next words are a question again, not what was off.
+      const off = $boxOpen.listen((open) => {
+        if (open) return;
+        off();
+        setNote(false);
+      });
     },
     takeNote: (words: string): Promise<boolean> | null => {
       if (!note || !record) return null;
       setNote(false);
+      const press = notePress();
       return meetingsApi.rateWriteUp(record.id, "down", words).then(
         () => {
+          const back = asked.current;
+          if (back instanceof HTMLElement && focusFree(back.closest("main"), press)) back.focus();
+          $boxOpen.set(false);
           toast("Thanks. Atlas keeps that with the write-up.");
           return true;
         },
@@ -199,30 +235,51 @@ function Meeting({
   const [sendingLink, setSendingLink] = useState(false);
   const people = usePeople(m.attendees).data?.people ?? [];
   const me = useMe();
-  const [todayFrom, todayTo] = dayWindow(new Date(now));
+  const zone = useRepZone();
+  const [todayFrom, todayTo] = dayWindow(dayOf(now, zone), zone);
   const today = useMeetings(todayFrom, todayTo).data?.meetings ?? [];
   const askField = useRef<HTMLTextAreaElement>(null);
   const askerRef = useRef<((words: string) => void) | null>(null);
   const canAsk = useChatApi().askAboutPage !== null;
-  const moves = useMeetingMoves(view, opened, askField);
+  const moves = useMeetingMoves(view, opened);
   const { inCall, join } = useJoin(now);
   const [chat, setChat] = useState<HTMLElement | null>(null);
   const [transcriptOpen, setTranscriptOpen] = useState(moves.tab === "transcript");
   const who = whoOf(m.attendees, people, me);
-  const phase = momentOf(m, now);
-  const allDocs = docsOf(m, now);
-  const activeRow = (moves.tab && allDocs.find((d) => d.key === moves.tab)) ?? allDocs[0] ?? null;
+  const phase = momentOf(m, now, zone);
+  const allDocs = docsOf(m, now, zone);
+  // Before the call only the brief can be here: the rest is a row of doors to nothing.
+  const near = allDocs.filter((d) => d.key === "brief" || d.state !== "later");
+  const listed = phase === "before" && near.length > 0 ? near : allDocs;
+  // The transcript has a column of its own where there is room to read two things at once.
+  const roomy = useWindowFrom(BESIDE_FROM);
+  const heard = recordUsable(record) ? record : null;
+  const beside = roomy && allDocs.some((d) => d.key !== "transcript") ? heard : null;
+  const lines = useRef<HTMLDivElement>(null);
+  const [lit, setLit] = useState<number | null>(null);
+  const showLine = (turn: number | null) => {
+    setLit(turn);
+    if (turn !== null) scrollWithin(lines.current, document.getElementById(`turn-${turn}`));
+  };
+  const docs = beside ? listed.filter((d) => d.key !== "transcript") : listed;
+  const activeRow = (moves.tab && docs.find((d) => d.key === moves.tab)) ?? docs[0] ?? null;
   const writeUpShown = allDocs.some((d) => d.key === "writeUp");
-  const line = headless(pageLine(m, now, inCall.has(m.id), { record, writeUpShown }), {
+  const line = headless(pageLine(m, now, inCall.has(m.id), { record, writeUpShown }, zone), {
     title: nameOf(view),
     briefOnPage: allDocs.some((d) => d.key === "brief" && d.state === "ready"),
   });
   const keysAbove = phase === "during" && !m.flags?.transcriptOnly;
   const recordKey =
-    keysAbove || ((m.flags?.transcriptOnly || m.flags?.retainedChat) && !isAllDay(m));
+    keysAbove ||
+    ((m.flags?.transcriptOnly || m.flags?.retainedChat) &&
+      !isAllDay(m) &&
+      // A call that is over and has its recording is done being recorded.
+      !(record && phase === "after"));
   const joined = inCall.has(m.id);
   const canJoin =
-    webLink(m.joinUrl) && !isOver(m, now) && (joined || joinable(m, now, nextToday(today, now)));
+    webLink(m.joinUrl) &&
+    !isOver(m, now, zone) &&
+    (joined || joinable(m, now, nextToday(today, now, zone), zone));
   const linkRecipients = [
     ...new Set(
       who
@@ -234,7 +291,7 @@ function Meeting({
   const canSendLink =
     Boolean(meetingsApi.sendLink) &&
     webLink(m.joinUrl) &&
-    !isOver(m, now) &&
+    !isOver(m, now, zone) &&
     !isAllDay(m) &&
     !m.flags?.offCalendar &&
     linkRecipients.length > 0;
@@ -283,75 +340,116 @@ function Meeting({
           ))}
       </div>
     ) : undefined;
-  const { at, when } = timesOf(view);
+  const { at, when } = timesOf(view, zone);
+  const hasAside =
+    (!isAllDay(m) && !!(view.location || view.agenda)) ||
+    (!!record && (!m.flags?.transcriptOnly || !!m.flags.offCalendar));
 
+  const about = (
+    <aside
+      aria-label="About this meeting"
+      className={cn(
+        "flex min-w-0 flex-none flex-col gap-5 px-5 py-4 empty:hidden",
+        beside ? "border-b border-hair-2" : "rounded-paper-2 bg-paper-2 shadow-(--shadow-card)",
+      )}
+    >
+      {!isAllDay(m) && <OnTheInvite view={view} />}
+      <KeptRecordingIdentity view={view} onChanged={onChanged} />
+    </aside>
+  );
   return (
     <Page
-      title={<span data-content="">{nameOf(view)}</span>}
+      head={
+        <MeetingHead
+          date={dayOf(at, zone)}
+          day={dayName(at, now, zone)}
+          when={when}
+          visuals={record?.visuals?.length ?? 0}
+          faces={who.filter((w) => !w.you).map((w) => shownAs(w).name)}
+          people={<MeetingAttendees meeting={m} who={who} me={me.name} />}
+          right={headRight}
+        >
+          <span data-content="">{nameOf(view)}</span>
+        </MeetingHead>
+      }
       measure="wide"
-      docked
-      stats={stats(dayName(at, now), when, record?.visuals?.length ?? 0)}
-      right={headRight}
-      line={line ? <Line line={line} onPick={moves.pick} /> : undefined}
+      // What the write-up already lists as the user's isn't said again over it.
+      line={
+        line && !(activeRow?.key === "writeUp" && line.act?.doc === "writeUp") ? (
+          <Line line={line} onPick={moves.pick} />
+        ) : undefined
+      }
     >
       <div className="flex flex-col gap-[18px] pb-6">
         {stale && <ReadFailed refresh what="this meeting" busy={retrying} onRetry={onChanged} />}
         {phase === "during" && (
-          <p className="m-0 flex h-8 w-fit items-center gap-2 rounded-full bg-paper px-3 text-meta font-medium text-ink">
+          <p className="m-0 flex h-8 w-fit items-center gap-2 rounded-[10px] bg-paper px-3 text-meta font-medium text-ink">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
-            On now, until {timeOfDay(endOf(m))}
+            On now, until {timeOfDay(endOf(m, zone), zone)}
           </p>
         )}
-        <div className="grid items-start gap-x-10 gap-y-6 min-[981px]:grid-cols-[minmax(0,1fr)_300px]">
-          <aside
-            aria-label="About this meeting"
-            className="flex min-w-0 flex-col gap-5 rounded-paper-2 bg-paper-2 p-4 shadow-(--shadow-line) empty:hidden min-[981px]:col-start-2 min-[981px]:row-start-1"
-          >
-            <MeetingAttendees meeting={m} who={who} me={me.name} />
-            {!isAllDay(m) && <OnTheInvite view={view} />}
-            <KeptRecordingIdentity view={view} onChanged={onChanged} />
-          </aside>
-          <div className="flex min-w-0 flex-col gap-[18px] min-[981px]:col-start-1 min-[981px]:row-start-1">
-            {allDocs.length > 0 && activeRow && (
+        {/* The time it stands in, across the page: its day before the call, the call itself after. */}
+        {phase === "before" && <OnItsDay meeting={m} now={now} />}
+        {activeRow && heard && (
+          <RecordingShape
+            record={heard}
+            lit={lit}
+            onLit={beside ? setLit : undefined}
+            onTurn={(turn) => {
+              if (beside) return showLine(turn);
+              setTranscriptOpen(true);
+              moves.pick("transcript");
+              nextFrame(() => nextFrame(() => showTurn(turn)));
+            }}
+          />
+        )}
+        <div className="flex items-start gap-x-10 gap-y-6 max-[980px]:flex-col max-[980px]:items-stretch">
+          <div className="flex min-w-0 flex-1 flex-col gap-[18px]">
+            {activeRow && (
               <div className="flex flex-col gap-4">
-                <Tabs
-                  tabs={allDocs.map((d) => ({ key: d.key, label: SHORT[d.key] }))}
-                  current={activeRow.key}
-                  onPick={moves.pick}
-                  label="Meeting sections"
-                  panel={(key) => `meeting-${key}`}
-                />
+                {docs.length > 1 && (
+                  <Tabs
+                    tabs={docs.map((d) => ({ key: d.key, label: SHORT[d.key] }))}
+                    current={activeRow.key}
+                    onPick={moves.pick}
+                    label="Meeting sections"
+                    panel={(key) => `meeting-${key}`}
+                  />
+                )}
                 <div
                   id={`meeting-${activeRow.key}`}
                   role="tabpanel"
-                  className="flex max-w-[720px] scroll-mt-4 flex-col gap-3"
+                  className={cn(
+                    "flex scroll-mt-4 flex-col gap-3",
+                    (activeRow.key !== "brief" || activeRow.state === "ready") && "max-w-[720px]",
+                  )}
                 >
                   <h2 className="sr-only">{SHORT[activeRow.key]}</h2>
-                  {activeRow.key === "transcript" &&
-                    (record?.capture?.speakerBleed || recordUsable(record)) && (
-                      <div className="flex flex-row-reverse items-center justify-between gap-3">
-                        {record?.capture?.speakerBleed ? (
-                          <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
-                        ) : (
-                          <span />
-                        )}
-                        {recordUsable(record) && (
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              aria-expanded={transcriptOpen}
-                              onClick={() => setTranscriptOpen(!transcriptOpen)}
-                            >
-                              {transcriptOpen ? "Hide transcript" : "Show transcript"}
-                            </Button>
-                            {transcriptOpen && <DownloadTranscript recordId={record.id} />}
-                          </div>
-                        )}
+                  {activeRow.key === "transcript" && heard && (
+                    <div className="flex flex-row-reverse items-center justify-between gap-3">
+                      {heard.capture?.speakerBleed ? (
+                        <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
+                      ) : (
+                        <span />
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          aria-expanded={transcriptOpen}
+                          onClick={() => setTranscriptOpen(!transcriptOpen)}
+                        >
+                          {transcriptOpen ? "Hide transcript" : "Show transcript"}
+                        </Button>
+                        {transcriptOpen && <DownloadTranscript recordId={heard.id} />}
                       </div>
-                    )}
-                  {activeRow.key === "transcript" && recordUsable(record) && !transcriptOpen ? (
+                    </div>
+                  )}
+                  {activeRow.key === "transcript" && !heard && record?.capture?.speakerBleed && (
+                    <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
+                  )}
+                  {activeRow.key === "transcript" && heard && !transcriptOpen ? (
                     <TranscriptHint
-                      moment={record.review?.moments?.[0]}
+                      moment={heard.review?.moments?.[0]}
                       ask={canAsk ? (words) => askerRef.current?.(words) : null}
                     />
                   ) : (
@@ -359,20 +457,58 @@ function Meeting({
                       view={view}
                       row={activeRow}
                       who={who}
+                      lead={!canJoin}
                       onChanged={onChanged}
                       onVerdict={moves.onVerdict}
+                      onQuote={
+                        beside ? (quote) => showLine(turnOf(beside.turns, quote)) : undefined
+                      }
                     />
                   )}
                 </div>
               </div>
             )}
+            {phase === "before" && <OpenWith who={who} now={now} />}
             <section
               ref={setChat}
               id="meeting-chat"
+              tabIndex={-1}
               aria-label="What you asked about this meeting"
-              className="flex max-w-[720px] flex-col gap-2.5 empty:hidden"
+              className="flex max-w-[720px] scroll-mt-4 flex-col gap-2.5 outline-none empty:hidden"
             />
           </div>
+          {(hasAside || beside) && (
+            <div
+              className={cn(
+                "flex flex-none flex-col gap-4 min-[981px]:sticky min-[981px]:top-4",
+                beside ? "max-h-[calc(100vh-156px)] w-[392px]" : "min-[981px]:w-[300px]",
+              )}
+            >
+              {!beside && about}
+              {beside && (
+                <TranscriptBeside
+                  record={beside}
+                  who={who}
+                  lines={lines}
+                  lit={lit}
+                  onLit={setLit}
+                  onChanged={onChanged}
+                  about={about}
+                  tip={
+                    <>
+                      {beside.capture?.speakerBleed && (
+                        <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
+                      )}
+                      <TranscriptHint
+                        moment={beside.review?.moments?.[0]}
+                        ask={canAsk ? (words) => askerRef.current?.(words) : null}
+                      />
+                    </>
+                  }
+                />
+              )}
+            </div>
+          )}
         </div>
       </div>
       {(m.flags?.transcriptOnly || m.flags?.retainedChat) && (
@@ -389,6 +525,33 @@ function Meeting({
         askerRef={askerRef}
       />
     </Page>
+  );
+}
+
+/** Where it falls among the day's other meetings. */
+function OnItsDay({ meeting: m, now }: { meeting: MeetingView["meeting"]; now: number }) {
+  const navigator = useNavigator();
+  const zone = useRepZone();
+  const day = dayOf(startOf(m, zone), zone);
+  const [from, to] = dayWindow(day, zone);
+  const meetings = useMeetings(from, to).data?.meetings ?? [];
+  const people = usePeople(meetings.flatMap((other) => other.attendees)).data?.people ?? [];
+  const mine = useMe();
+  if (isAllDay(m)) return null;
+  return (
+    <DayRibbon
+      day={day}
+      now={now}
+      zone={zone}
+      meetings={meetings.some((other) => other.id === m.id) ? meetings : [...meetings, m]}
+      openId={m.id}
+      facesOf={(other) =>
+        whoOf(other.attendees, people, mine)
+          .filter((w) => !w.you)
+          .map((w) => shownAs(w).name)
+      }
+      onPick={(other) => other.id !== m.id && navigator.go("meeting", { id: other.id })}
+    />
   );
 }
 
@@ -412,6 +575,7 @@ function MeetingAttendees({
 
 function KeptRecordingIdentity({ view, onChanged }: { view: MeetingView; onChanged: () => void }) {
   const { record, meeting: m } = view;
+  const zone = useRepZone();
   return (
     <>
       {record && (!m.flags?.transcriptOnly || m.flags?.offCalendar) && (
@@ -423,7 +587,7 @@ function KeptRecordingIdentity({ view, onChanged }: { view: MeetingView; onChang
           scheduled={
             m.flags?.offCalendar || record.calendar?.gone
               ? null
-              : { start: startOf(m), end: endOf(m) }
+              : { start: startOf(m, zone), end: endOf(m, zone) }
           }
           onChanged={onChanged}
         />
@@ -474,7 +638,8 @@ function MeetingAsk({
   askerRef: RefObject<((words: string) => void) | null>;
 }) {
   const { meeting: m, record } = view;
-  const { at, when } = timesOf(view);
+  const zone = useRepZone();
+  const { at, when } = timesOf(view, zone);
   const key =
     m.flags?.transcriptOnly || m.flags?.retainedChat
       ? `meeting-page:${m.id}`
@@ -484,8 +649,8 @@ function MeetingAsk({
   const spec = meetingAsk({
     id: m.id,
     title: nameOf(view),
-    when: `${dayName(at, now)}, ${when.toLowerCase()}`,
-    over: overOf(view, now),
+    when: `${dayName(at, now, zone)}, ${when.toLowerCase()}`,
+    over: overOf(view, now, zone),
     who: who.filter((w) => !w.you).map((w) => w.name),
     record,
     note: moves.note,
@@ -554,114 +719,24 @@ function TranscriptHint({
   );
 }
 
-function Document({
-  view,
-  row,
-  who,
-  onChanged,
-  onVerdict,
-}: {
-  view: MeetingView;
-  row: DocRow;
-  who: readonly Who[];
-  onChanged: () => void;
-  onVerdict: (verdict: "up" | "down" | null) => void;
-}) {
-  const record = view.record;
-  const usable = recordUsable(record) && (row.key !== "writeUp" || !!record.summary.trim());
-  return (
-    <section aria-label={SHORT[row.key]} className="flex flex-col gap-2.5 text-row leading-[1.55]">
-      {row.key === "brief" ? (
-        <BriefTab view={view} row={row} who={who} onChanged={onChanged} />
-      ) : row.key === "writeUp" && usable && record ? (
-        <WriteUpTab
-          record={record}
-          meeting={view.meeting.title || "a meeting"}
-          meetingId={view.meeting.id}
-          writeUpId={view.meeting.recording?.writeUp?.documentId ?? null}
-          retainedChat={Boolean(
-            view.meeting.flags?.transcriptOnly || view.meeting.flags?.retainedChat,
-          )}
-          onChanged={onChanged}
-          onVerdict={onVerdict}
-        />
-      ) : row.key === "writeUp" && view.meeting.recording?.writeUp?.documentId ? (
-        <BriefDocument id={view.meeting.recording.writeUp.documentId} meetingId={view.meeting.id} />
-      ) : !usable || !record ? (
-        <p
-          className={
-            row.state === "drafting" || record?.writeUp?.writing ? "working m-0" : "m-0 text-ink-3"
-          }
-        >
-          {row.key === "writeUp" ? writeUpSaid(row, record) : transcriptSaid(row, record)}
-        </p>
-      ) : (
-        <TranscriptTab record={record} onChanged={onChanged} />
-      )}
-      {(row.key === "transcript" || row.key === "writeUp") &&
-        record?.transcript?.state === "failed" && (
-          <RetryTranscript recordId={record.id} onChanged={onChanged} />
-        )}
-      {row.key === "writeUp" && row.why === "failed" && record && !record.writeUp?.failed && (
-        <RetryWriteUp recordId={record.id} onChanged={onChanged} />
-      )}
-    </section>
-  );
-}
+const overOf = ({ meeting: m, record }: MeetingView, now: number, zone: Zone) =>
+  record ? now >= record.endedAt : isOver(m, now, zone);
 
-function RetryTranscript({ recordId, onChanged }: { recordId: string; onChanged: () => void }) {
-  const { retryRecording } = useRecordingActionsApi();
-  return (
-    <TryAgain
-      retry={retryRecording ? () => retryRecording(recordId) : null}
-      failed="Atlas couldn't retry this transcript yet."
-      onChanged={onChanged}
-    >
-      Try transcription again
-    </TryAgain>
-  );
-}
-
-function RetryWriteUp({ recordId, onChanged }: { recordId: string; onChanged: () => void }) {
-  const { retryWriteUp } = useRecordingActionsApi();
-  return (
-    <TryAgain
-      retry={retryWriteUp ? () => retryWriteUp(recordId) : null}
-      failed="Atlas couldn't start the write-up again yet."
-      onChanged={onChanged}
-      className="self-start"
-    />
-  );
-}
-
-const overOf = ({ meeting: m, record }: MeetingView, now: number) =>
-  record ? now >= record.endedAt : isOver(m, now);
-
-function timesOf({ meeting: m, record }: MeetingView) {
-  const at = record?.startedAt ?? startOf(m);
+function timesOf({ meeting: m, record }: MeetingView, zone: Zone) {
+  const at = record?.startedAt ?? startOf(m, zone);
   const when = record
-    ? timeSpan(record.startedAt, record.endedAt)
+    ? timeSpan(record.startedAt, record.endedAt, zone)
     : isAllDay(m)
       ? "All day"
-      : timeSpan(startOf(m), endOf(m));
+      : timeSpan(startOf(m, zone), endOf(m, zone), zone);
   return { at, when };
 }
 
-function stats(day: string, when: string, visualCount = 0): Stat[] {
-  const said = (
-    <>
-      <span>{day}</span>
-      <span aria-hidden="true" className="ml-1.5 mr-0.5 font-normal text-ink-4">
-        ·
-      </span>
-    </>
-  );
-  const items: Stat[] = [["cal", said, when, true]];
-  if (visualCount > 0) items.push(["camera", `Visuals · ${visualCount}`]);
-  return items;
-}
-
-function momentOf(m: MeetingView["meeting"], now: number): "before" | "during" | "after" {
-  if (isAllDay(m) || isOver(m, now)) return "after";
-  return startOf(m) > now ? "before" : "during";
+function momentOf(
+  m: MeetingView["meeting"],
+  now: number,
+  zone: Zone,
+): "before" | "during" | "after" {
+  if (isAllDay(m) || isOver(m, now, zone)) return "after";
+  return startOf(m, zone) > now ? "before" : "during";
 }

@@ -3,12 +3,13 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, expect, it } from "vitest";
 import { connectionView } from "./fake-connections";
 import type { FakeEngine } from "./fake-engine";
-import { engineWith, open } from "./work-fixtures";
+import { reachAtlas } from "./open-main-window";
+import { engineWith, open, areaBox } from "./work-fixtures";
 
 const REPEATS = 20;
 
 const main = () => screen.getByRole("main");
-const box = () => main().querySelector<HTMLTextAreaElement>("[data-area-box]");
+const box = areaBox;
 const said = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
@@ -43,8 +44,7 @@ it("sends nothing when Return is held on a start that fills the box", async () =
   const engine = engineWith();
   engine.providers = [...engine.providers, "hubspot" as never];
   engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
-  const { user } = await open(engine, "Sales");
-  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
+  await open(engine, "Sales");
   const key = await within(main()).findByRole("button", { name: "Quiet big deals chased" });
   await holdReturn(key);
   await waitFor(() => expect(box()?.value).toMatch(/^In HubSpot, find every deal/));
@@ -67,8 +67,7 @@ it("sends nothing when Return is held on an unfinished start", async () => {
 
 it("begins exactly one run when Return is held on a whole start that reads", async () => {
   const engine = engineWith();
-  const { user } = await open(engine, "Sales");
-  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
+  await open(engine, "Sales");
   const key = await within(main()).findByRole("button", { name: "Will you hit the quarter" });
   await holdReturn(key);
   await waitFor(() => expect(said(engine)).toHaveLength(1));
@@ -82,10 +81,10 @@ it("begins exactly one run when Return is held on a whole start that reads", asy
 it("sends nothing and does not open the menu again when Return is held on a pick from the box's own menu, with words typed", async () => {
   const engine = engineWith();
   const { user } = await open(engine, "Sales");
-  await waitFor(() => expect(box()).not.toBeNull());
-  await user.click(box() as HTMLElement);
-  await user.keyboard("acme corp");
-  const startKey = within(main()).getByRole("button", { name: /^What to start: / });
+  reachAtlas();
+  await waitFor(() => expect(box()).toBeEnabled());
+  await user.type(box() as HTMLElement, "acme corp");
+  const startKey = screen.getByRole("button", { name: /^What to start: / });
   await user.click(startKey);
   const pick = within(await screen.findByRole("menu")).getByRole("menuitemradio", {
     name: "People to sell to",

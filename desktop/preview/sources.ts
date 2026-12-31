@@ -23,13 +23,7 @@ import type { EngineClient } from "../src/shared/engine-client";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
 import { EMPTY } from "./samples/empty";
 import { SAMPLES } from "./samples/sample";
-
-const at = (days: number, hour: number, minutes = 0) => {
-  const day = new Date();
-  day.setDate(day.getDate() + days);
-  day.setHours(hour, minutes, 0, 0);
-  return day.toISOString();
-};
+import { onTheirClock as at } from "./samples/sample-dates";
 
 /** What calendar.free_busy would read: the rep's team calendar busy tomorrow afternoon, and each
  * guest's busy times this week and next; Marcus's calendar (at Globex) Atlas can't see. */

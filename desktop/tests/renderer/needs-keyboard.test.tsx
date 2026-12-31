@@ -134,18 +134,15 @@ describe("Needs you by keyboard", () => {
     expect(lit()[0]?.contains(email)).toBe(true);
 
     fireEvent.keyDown(email, { key: "Escape" });
-    const closing = email.closest("[data-need]") as HTMLElement;
-    expect(closing).toHaveClass("animate-close");
     await waitFor(() => expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull());
-    const again = await screen.findByRole("region", { name: INVITE.summary });
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: rowOf(EMAIL.summary) }),
       ),
     );
-    await waitFor(() => expect(lit()).toHaveLength(1));
-    expect(lit()[0]?.contains(again)).toBe(true);
-    expect($unlit.get().size).toBe(0);
+    // It closes to its tile, and none opens somewhere else in its place.
+    expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toBeInTheDocument();
+    expect(lit()).toHaveLength(0);
   });
 
   it("Needs you drawn again just after a card closed to its row takes the keyboard at its open card", async () => {
@@ -164,55 +161,81 @@ describe("Needs you by keyboard", () => {
     expect(document.activeElement).toBe(screen.getByRole("region", { name: INVITE.summary }));
   });
 
-  it("a card closing keeps focus the user moved while it closed, never pulling it to its row", async () => {
+  it("Home left behind hears no arrow: from rest they are the page's the user went to", async () => {
+    const stopped: ApprovalCard = {
+      ...EMAIL,
+      status: "failed",
+      lifecycle: { status: "failed", problem: "The address bounced.", stuck: true },
+    };
+    const engine = new FakeEngine();
+    engine.cards.set(stopped.id, structuredClone(stopped));
+    const { user } = await openMainWindow({ engine });
+    expect(await screen.findByRole("button", { name: rowOf(EMAIL.summary) })).toBeVisible();
+    await railTo(user, /^Needs you/);
+    const card = await screen.findByRole("region", { name: EMAIL.summary });
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    await user.keyboard("{ArrowDown}");
+
+    expect(card).toHaveFocus();
+  });
+
+  it("a card closed keeps focus the user moved as it closed, never pulling it to its tile", async () => {
     const { invite } = await openNeedsYou();
     act(() => invite.focus());
     expect(invite).toHaveFocus();
     vi.useFakeTimers();
 
     fireEvent.keyDown(invite, { key: "Escape" });
-    expect(invite.closest("[data-need]")).toHaveClass("animate-close");
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     const elsewhere = screen.getByRole("button", { name: /^Needs you/ });
     act(() => elsewhere.focus());
 
-    await wait(CLOSE_MS);
-    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     await wait(FOCUS_WAIT_MS);
     expect(elsewhere).toHaveFocus();
   });
 
-  it("a row the user moves down to while a card closes keeps focus once it has closed", async () => {
-    const { invite } = await openNeedsYou();
-    act(() => invite.focus());
-    vi.useFakeTimers();
+  it.each([
+    ["down", "ArrowDown", FOLLOW_UP, THANKS],
+    ["up", "ArrowUp", FOLLOW_UP, EMAIL],
+  ] as const)(
+    "a tile the user moves %s to as a card closes keeps focus",
+    async (_way, key, opened, beside) => {
+      const { user } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP, THANKS]);
+      await user.click(screen.getByRole("button", { name: rowOf(opened.summary) }));
+      const card = await screen.findByRole("region", { name: opened.summary });
+      await waitFor(() => expect(card).toHaveFocus());
+      vi.useFakeTimers();
 
-    fireEvent.keyDown(invite, { key: "Escape" });
-    fireEvent.keyDown(invite, { key: "ArrowDown" });
-    const row = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
-    expect(row).toHaveFocus();
+      fireEvent.keyDown(card, { key: "Escape" });
+      await wait(20);
+      expect(screen.getByRole("button", { name: rowOf(opened.summary) })).toHaveFocus();
+      fireEvent.keyDown(document.activeElement ?? document.body, { key });
+      const tile = screen.getByRole("button", { name: rowOf(beside.summary) });
+      expect(tile).toHaveFocus();
 
-    await wait(CLOSE_MS);
-    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
-    await wait(FOCUS_WAIT_MS);
-    expect(row).toHaveFocus();
-  });
+      await wait(FOCUS_WAIT_MS);
+      expect(tile).toHaveFocus();
+    },
+  );
 
-  it("a row the user moves up to while a card closes keeps focus once it has closed", async () => {
+  it("left and right go through the queue from rest and from the open card, and stop at its ends", async () => {
     const { user } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP]);
-    await user.click(screen.getByRole("button", { name: rowOf(FOLLOW_UP.summary) }));
-    const followUp = await screen.findByRole("region", { name: FOLLOW_UP.summary });
-    await waitFor(() => expect(followUp).toHaveFocus());
-    vi.useFakeTimers();
+    const region = (card: ApprovalCard) => screen.queryByRole("region", { name: card.summary });
 
-    fireEvent.keyDown(followUp, { key: "Escape" });
-    fireEvent.keyDown(followUp, { key: "ArrowUp" });
-    const row = screen.getByRole("button", { name: rowOf(EMAIL.summary) });
-    expect(row).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(region(EMAIL)).toBeVisible();
+    expect(region(INVITE)).toBeNull();
 
-    await wait(CLOSE_MS);
-    expect(screen.queryByRole("region", { name: FOLLOW_UP.summary })).toBeNull();
-    await wait(FOCUS_WAIT_MS);
-    expect(row).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(region(EMAIL)).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(region(FOLLOW_UP)).toHaveFocus());
+    await user.keyboard("{ArrowRight}");
+    expect(region(FOLLOW_UP)).toHaveFocus();
+    await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    await waitFor(() => expect(region(INVITE)).toBeVisible());
   });
 
   it("rows above and below a card stay the same rows as it opens and closes", async () => {
@@ -231,74 +254,19 @@ describe("Needs you by keyboard", () => {
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: FOLLOW_UP.summary })).toBeNull(),
     );
-    await screen.findByRole("region", { name: INVITE.summary });
+    expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     expect(rowFor(EMAIL)).toBe(email);
     expect(rowFor(THANKS)).toBe(thanks);
   });
 
-  describe("a card that closes leaves its row where the card's top was", () => {
-    const CARD_TOP = 557;
-    const ROW_AT_REST = 695;
-    const SETTLED_BY = -24;
+  it("arrows pressed faster than a card can take the keyboard still end on the open one", async () => {
+    const { user, invite } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP, THANKS]);
+    act(() => invite.focus());
 
-    async function closeFollowUp() {
-      const { user } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP]);
-      await user.click(screen.getByRole("button", { name: rowOf(FOLLOW_UP.summary) }));
-      const followUp = await screen.findByRole("region", { name: FOLLOW_UP.summary });
-      await waitFor(() => expect(followUp).toHaveFocus());
-      await act(() => new Promise<void>((done) => setTimeout(done, GLIDE_MAX_MS + 100)));
-      const key = (followUp.closest("[data-need]") as HTMLElement).dataset.need;
-      const main = screen.getByRole("main");
-      let scroll = 0;
-      Object.defineProperty(main, "scrollTop", {
-        configurable: true,
-        get: () => scroll,
-        set: (top: number) => {
-          scroll = top;
-        },
-      });
-      const layout = { above: 0 };
-      const box = (top: number) => ({ top, bottom: top + 40, height: 40 }) as DOMRect;
-      const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
-        this: Element,
-      ) {
-        if (this.getAttribute("data-need") === key) return box(CARD_TOP - scroll);
-        if (this.getAttribute("data-need-row") === key)
-          return box(ROW_AT_REST + layout.above - scroll);
-        return box(0);
-      });
-      onTestFinished(() => spy.mockRestore());
-      vi.useFakeTimers();
-      fireEvent.keyDown(followUp, { key: "Escape" });
-      await wait(CLOSE_MS);
-      const row = screen.getByRole("button", { name: rowOf(FOLLOW_UP.summary) });
-      expect(row).toHaveFocus();
-      return {
-        layout,
-        rowTop: () => row.getBoundingClientRect().top,
-        scrollBy: (by: number) => {
-          scroll += by;
-        },
-      };
-    }
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
 
-    it("once the card resting above it has settled", async () => {
-      const page = await closeFollowUp();
-      expect(page.rowTop()).toBe(CARD_TOP);
-
-      page.layout.above = SETTLED_BY;
-      await wait(50);
-      expect(page.rowTop()).toBe(CARD_TOP);
-    });
-
-    it("and leaves the page where the user scrolled it after that", async () => {
-      const page = await closeFollowUp();
-      page.scrollBy(200);
-
-      page.layout.above = SETTLED_BY;
-      await wait(50);
-      expect(page.rowTop()).toBe(CARD_TOP - 200 + SETTLED_BY);
-    });
+    const last = await screen.findByRole("region", { name: THANKS.summary });
+    await waitFor(() => expect(last).toHaveFocus());
   });
 
   it("Escape on a row beside the open card closes it to its own row", async () => {
@@ -309,27 +277,9 @@ describe("Needs you by keyboard", () => {
     vi.useFakeTimers();
 
     fireEvent.keyDown(beside, { key: "Escape" });
-    await wait(CLOSE_MS);
     expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     await wait(FOCUS_WAIT_MS);
     expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toHaveFocus();
-  });
-
-  it("moving up to the card that opens next while a card closes puts focus on that card", async () => {
-    const { user } = await openNeedsYou();
-    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
-    const email = await screen.findByRole("region", { name: EMAIL.summary });
-    await waitFor(() => expect(email).toHaveFocus());
-    vi.useFakeTimers();
-
-    fireEvent.keyDown(email, { key: "Escape" });
-    fireEvent.keyDown(email, { key: "ArrowUp" });
-    expect(screen.getByRole("button", { name: rowOf(INVITE.summary) })).toHaveFocus();
-
-    await wait(CLOSE_MS);
-    expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
-    await wait(FOCUS_WAIT_MS);
-    expect(screen.getByRole("region", { name: INVITE.summary })).toHaveFocus();
   });
 
   it("a card closed just before the user leaves never pulls focus to its row when they come back", async () => {
@@ -371,8 +321,124 @@ describe("Needs you by keyboard", () => {
     field.value = "ab";
     email.appendChild(field);
     fireEvent.keyDown(field, { key: "Escape" });
-    expect(email.closest("[data-need]")).not.toHaveClass("animate-close");
+    expect(screen.getByRole("region", { name: EMAIL.summary })).toBe(email);
     field.remove();
+  });
+});
+
+describe("an area's list closes a card where it stood", () => {
+  const CARD_TOP = 557;
+  const ROW_AT_REST = 695;
+  const SETTLED_BY = -24;
+  const stuck = (card: ApprovalCard): ApprovalCard => ({
+    ...card,
+    area: "sales",
+    status: "failed",
+    lifecycle: { status: "failed", problem: "The address bounced.", stuck: true },
+  });
+
+  async function closeFollowUp() {
+    const engine = new FakeEngine();
+    for (const card of [EMAIL, FOLLOW_UP, THANKS])
+      engine.cards.set(card.id, stuck(structuredClone(card)));
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, "Sales");
+    const row = () =>
+      screen.getByRole("button", { name: new RegExp(`^${FOLLOW_UP.summary}, needs you`) });
+    await waitFor(() => expect(row()).toBeVisible());
+    await user.click(row());
+    const followUp = await screen.findByRole("region", { name: FOLLOW_UP.summary });
+    await waitFor(() => expect(followUp).toHaveFocus());
+    await act(() => new Promise<void>((done) => setTimeout(done, GLIDE_MAX_MS + 100)));
+    const open = followUp.closest("[data-need]") as HTMLElement;
+    const key = open.dataset.need;
+    const main = screen.getByRole("main");
+    let scroll = 0;
+    Object.defineProperty(main, "scrollTop", {
+      configurable: true,
+      get: () => scroll,
+      set: (top: number) => {
+        scroll = top;
+      },
+    });
+    const layout = { above: 0 };
+    const box = (top: number) => ({ top, bottom: top + 40, height: 40 }) as DOMRect;
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.getAttribute("data-need") === key) return box(CARD_TOP - scroll);
+      if (this.getAttribute("data-need-row") === key)
+        return box(ROW_AT_REST + layout.above - scroll);
+      return box(0);
+    });
+    onTestFinished(() => spy.mockRestore());
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    fireEvent.keyDown(followUp, { key: "Escape" });
+    expect(open).toHaveClass("animate-close");
+    await wait(CLOSE_MS);
+    expect(row()).toHaveFocus();
+    return {
+      layout,
+      rowTop: () => row().getBoundingClientRect().top,
+      scrollBy: (by: number) => {
+        scroll += by;
+      },
+    };
+  }
+
+  it("once the card resting above it has settled", async () => {
+    const page = await closeFollowUp();
+    expect(page.rowTop()).toBe(CARD_TOP);
+
+    page.layout.above = SETTLED_BY;
+    await wait(50);
+    expect(page.rowTop()).toBe(CARD_TOP);
+  });
+
+  it("and leaves the page where the user scrolled it after that", async () => {
+    const page = await closeFollowUp();
+    page.scrollBy(200);
+
+    page.layout.above = SETTLED_BY;
+    await wait(50);
+    expect(page.rowTop()).toBe(CARD_TOP - 200 + SETTLED_BY);
+  });
+});
+
+describe("Home's card stands over its row", () => {
+  it("closed, it gives its leaf the keyboard and never moves the page to where the card was", async () => {
+    const engine = new FakeEngine();
+    engine.cards.set(EMAIL.id, {
+      ...structuredClone(EMAIL),
+      status: "failed",
+      lifecycle: { status: "failed", problem: "The address bounced.", stuck: true },
+    });
+    const { user } = await openMainWindow({ engine });
+    const leaf = () => screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    await waitFor(() => expect(leaf()).toBeVisible());
+    await user.click(leaf());
+    const card = await screen.findByRole("region", { name: EMAIL.summary });
+    await waitFor(() => expect(card).toHaveFocus());
+    await act(() => new Promise<void>((done) => setTimeout(done, GLIDE_MAX_MS + 100)));
+    const main = screen.getByRole("main");
+    const moved = vi.fn();
+    Object.defineProperty(main, "scrollTop", { configurable: true, get: () => 0, set: moved });
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const top = this.hasAttribute("data-need") ? 120 : 700;
+      return { top, bottom: top + 40, height: 40 } as DOMRect;
+    });
+    onTestFinished(() => spy.mockRestore());
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+
+    fireEvent.keyDown(card, { key: "Escape" });
+    await wait(FOCUS_WAIT_MS);
+
+    expect(leaf()).toHaveFocus();
+    expect(moved).not.toHaveBeenCalled();
   });
 });
 

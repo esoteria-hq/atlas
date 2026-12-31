@@ -3,6 +3,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { CalendarMeeting, MeetingsRead } from "../../api/meetings";
 import type { LineAct } from "../../components/page";
 import { isAllDay, meetingName, monthName, startOf, whenWord } from "./calendar-words";
+import type { Zone } from "../../lib/day-clock";
 import type { DocKey } from "./meeting-docs";
 import { meetingLine } from "./meeting-line";
 
@@ -21,8 +22,9 @@ export function calendarLine(page: {
   open: (m: CalendarMeeting, doc: DocKey) => void;
   toToday: () => void;
   toConnectors: () => void;
+  zone: Zone;
 }): { text: string; acts: LineAct[]; ask?: string } {
-  const { month, thisMonth, next, now } = page;
+  const { month, thisMonth, next, now, zone } = page;
   if (!page.isThisMonth) return otherMonth(page);
   if (thisMonth.isPending) return { text: "Reading your calendar.", acts: [] };
   if (thisMonth.isError) {
@@ -39,9 +41,9 @@ export function calendarLine(page: {
       acts: [{ label: "Connect one", run: page.toConnectors }],
     };
   }
-  const ahead = next ?? laterThan(read.meetings, now);
+  const ahead = next ?? laterThan(read.meetings, now, zone);
   if (!ahead) return { text: "Nothing else on today.", acts: [] };
-  const line = meetingLine(ahead, now, page.joined.has(ahead.id));
+  const line = meetingLine(ahead, now, page.joined.has(ahead.id), zone);
   const act = line.act;
   if (act?.doc === "brief") return { text: line.text, acts: [], ask: act.label };
   return {
@@ -53,16 +55,17 @@ export function calendarLine(page: {
 export function laterThan(
   meetings: readonly CalendarMeeting[],
   now: number,
+  zone: Zone,
 ): CalendarMeeting | null {
   return (
     meetings
-      .filter((m) => !m.flags?.transcriptOnly && !isAllDay(m) && startOf(m) > now)
-      .sort((a, b) => startOf(a) - startOf(b))[0] ?? null
+      .filter((m) => !m.flags?.transcriptOnly && !isAllDay(m) && startOf(m, zone) > now)
+      .sort((a, b) => startOf(a, zone) - startOf(b, zone))[0] ?? null
   );
 }
 
 function otherMonth(page: Parameters<typeof calendarLine>[0]): { text: string; acts: LineAct[] } {
-  const { month, y, mo, today, now } = page;
+  const { month, y, mo, today, now, zone } = page;
   const back: LineAct[] = [{ label: "Back to today", run: page.toToday }];
   if (month.isPending) return { text: "Reading your calendar.", acts: back };
   if (month.isError) {
@@ -82,9 +85,9 @@ function otherMonth(page: Parameters<typeof calendarLine>[0]): { text: string; a
   const one = list.length === 1 ? list[0] : undefined;
   const later = y > today.getFullYear() || (y === today.getFullYear() && mo > today.getMonth());
   const text = one
-    ? `${meetingName(one)}, ${whenWord(one, now)}.`
+    ? `${meetingName(one)}, ${whenWord(one, now, false, zone)}.`
     : list.length
       ? `${list.length} meetings in ${monthName(y, mo)}.`
-      : `Nothing on your calendar in ${monthName(y, mo)}${later ? " yet" : ""}.`;
+      : `Nothing in ${monthName(y, mo)}${later ? " yet" : ""}.`;
   return { text, acts: back };
 }

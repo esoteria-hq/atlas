@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
 
-# asking: a Vault login on a website it isn't saved for waits on Don't allow · Allow. filling:
+# asking: a Vault login on a website it isn't saved for waits on Deny · Allow. filling:
 # under way. filled: every field was filled. failed: the fill didn't go through (`reason`).
-# declined: Don't allow. ended: the work it was asked for ended before the user answered.
+# declined: Deny. ended: the work it was asked for ended before the user answered.
 type SavedLoginState = Literal["asking", "filling", "filled", "failed", "declined", "ended"]
 # Where the login came from: the user's Vault, or a password manager in the cloud computer's
 # browser, which keeps the login to itself.

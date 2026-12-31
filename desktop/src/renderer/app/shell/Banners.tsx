@@ -5,7 +5,7 @@ import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
-import { useAccountView, usePlan } from "../../api/plan";
+import { PLAN_KEY, useAccountView, usePlan } from "../../api/plan";
 import { useSafety, useSafetyActions } from "../../api/safety";
 import { selfHosting } from "../../api/self-hosting";
 import { MAC_APP_GIVES, macAppToOffer } from "../../components/needs-the-app";
@@ -245,6 +245,9 @@ export function useReachChanges() {
     [engine, queries],
   );
   useEffect(() => {
+    // The Plan kept from before the server's word on it changed isn't what it is now.
+    if (isPlanVerdict(reach) || (reach === "open" && navigator.$nav.get().section === "plan"))
+      void queries.invalidateQueries({ queryKey: PLAN_KEY });
     if (reach === "signed-out" || reach === "not-set-up") {
       wasOut.current = reach === "signed-out";
       void forgetTyped();

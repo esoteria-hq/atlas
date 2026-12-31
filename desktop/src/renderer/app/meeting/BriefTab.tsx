@@ -1,6 +1,5 @@
 // A meeting's invite details and Brief tab: what the invite says, then the brief Atlas wrote.
 import { Fragment, useEffect, useId, useState } from "react";
-import { clockAt } from "../../../shared/clock-words";
 import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
 import { useModelOff } from "../../api/health";
 import type { MeetingView } from "../../api/meeting";
@@ -16,7 +15,17 @@ import { useNavigator } from "../../store/nav";
 import { useShownReach } from "../../store/reach";
 import { trailIdOfFile } from "../shell/links";
 import { andList, firstNameOf } from "../rolodex";
-import { countOf, type DocRow, guestsOf, lineOf, ONE_BY_ONE, startOf, type Who } from "../calendar";
+import {
+  countOf,
+  type DocRow,
+  guestsOf,
+  lineOf,
+  ONE_BY_ONE,
+  startOf,
+  timeOfDay,
+  type Who,
+} from "../calendar";
+import { useRepZone } from "../../api/settings";
 import { SectionWords, Sources } from "../documents";
 import { Facts } from "../person";
 
@@ -75,13 +84,17 @@ export function BriefTab({
   view,
   row,
   who,
+  lead,
   onChanged,
 }: {
   view: MeetingView;
   row: DocRow;
   who: readonly Who[];
+  /** Writing it is the thing to do next here, not joining the call. */
+  lead: boolean;
   onChanged: () => void;
 }) {
+  const zone = useRepZone();
   const names = threadsWith(who);
   const id = view.meeting.brief.documentId;
   if (row.state === "ready" && id) {
@@ -100,32 +113,35 @@ export function BriefTab({
       : row.state === "drafting"
         ? `Atlas is writing it, from your threads with ${names}.`
         : row.why === "notWritten"
-          ? `Atlas didn't write a brief for it before ${clockAt(startOf(view.meeting))}.`
+          ? `Atlas didn't write a brief for it before ${timeOfDay(startOf(view.meeting, zone), zone)}.`
           : `Atlas writes it before the call, from your threads with ${names}.`;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-paper-2 px-4 py-4 shadow-(--shadow-line)">
-      <span
-        aria-hidden="true"
-        className="grid size-9 flex-none place-items-center rounded-paper bg-paper-3 text-ink-2"
-      >
-        <Icon name="doc" size="m" />
-      </span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] bg-paper-2 px-4 py-3.5 shadow-(--shadow-card)">
+      <Icon name="doc" size="m" className="flex-none text-ink-2" />
       <p
         className={cn(
           "m-0 min-w-[220px] flex-1 text-body",
-          row.state === "drafting" ? "text-work" : "text-ink-2",
+          row.state === "drafting" ? "text-work" : "text-ink",
         )}
       >
         {said}
       </p>
       {(row.why === "beforeCall" || row.why === "notWritten") && (
-        <WriteBriefNow meetingId={view.meeting.id} onChanged={onChanged} />
+        <WriteBriefNow meetingId={view.meeting.id} lead={lead} onChanged={onChanged} />
       )}
     </div>
   );
 }
 
-function WriteBriefNow({ meetingId, onChanged }: { meetingId: string; onChanged: () => void }) {
+function WriteBriefNow({
+  meetingId,
+  lead,
+  onChanged,
+}: {
+  meetingId: string;
+  lead: boolean;
+  onChanged: () => void;
+}) {
   const { retryBrief } = useRecordingActionsApi();
   const offline = useShownReach() === "offline";
   const modelOff = useModelOff();
@@ -134,8 +150,7 @@ function WriteBriefNow({ meetingId, onChanged }: { meetingId: string; onChanged:
   return (
     <Button
       keepWidth
-      variant="quiet"
-      size="sm"
+      variant={lead ? "primary" : "quiet"}
       disabled={busy}
       aria-busy={busy || undefined}
       onClick={() => {
@@ -145,7 +160,7 @@ function WriteBriefNow({ meetingId, onChanged }: { meetingId: string; onChanged:
           .finally(() => setBusy(false));
       }}
     >
-      {busy ? "Starting brief…" : "Write brief now"}
+      {busy ? "Starting brief…" : "Write brief"}
     </Button>
   );
 }

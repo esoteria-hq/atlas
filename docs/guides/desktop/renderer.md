@@ -146,11 +146,10 @@ A list of more than `LONG_LIST` (60) rows draws only what is in view and a few s
 (`components/long-list.tsx`, Legend List sharing the page's scrollbar): the page hands its rows over as
 parts, each drawing its share of its sheet (`SheetSlice`). Home and End reach its ends, `inView`
 scrolls to a part a notice or link names, and a pinned heading is pushed up at its group's end. At 60
-or fewer a list draws every row. Needs you over 60 draws its groups as one long list
-(`app/needs/NeedsLong.tsx`, a notice's card scrolled to and drawn); What Atlas did over 60 records,
-`app/trail/TrailLong.tsx`, Show earlier ending the list; Documents over 60 rows below its tabs,
-`app/documents/DocumentsLong.tsx`. A part named in `keep` stays drawn however far the list
-scrolls (Needs you's open card, so what the user began in it stays). To a screen reader a long list
+or fewer a list draws every row. Documents over 60 rows draws this way below its tabs
+(`app/documents/DocumentsLong.tsx`). A part named in `keep` stays drawn however far the list
+scrolls. Needs you's tray lists every tile however many there are, and draws what is slow on one
+(faces, money, its keys) only once it is near view (`app/needs/near-view.ts`). To a screen reader a long list
 is one list (`role="list"`) of the parts `isRow` names, each drawn through `ListItem` saying where
 it stands among them all (`aria-posinset`, `aria-setsize`); a row component draws `ListItem`, not
 `li`. A list that grows long under the user (`KeepsPlace`, rows keyed with `listKey`) opens at the

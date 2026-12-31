@@ -90,7 +90,6 @@ const list = () => screen.getByRole("region", { name: /^Activity: / });
 const rows = () =>
   within(list())
     .getAllByRole("button")
-    .filter((b) => b.textContent !== "Written for you")
     .map((b) => b.textContent);
 
 async function openTrail(trail: FakeTrail, more: TestSourcePatch = {}) {
@@ -116,8 +115,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("What Atlas did", () => {
-  it("leads each day with what Atlas did in your name, then what it wrote, its housekeeping folded", async () => {
-    const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
+  it("stands the days side by side, today first, each with the latest on top and its housekeeping folded", async () => {
+    await openTrail(new FakeTrail(RECORDS, NOW));
 
     expect(
       await screen.findByText(
@@ -130,23 +129,17 @@ describe("What Atlas did", () => {
         .map((h) => h.textContent),
     ).toEqual(["Today", "Yesterday"]);
     expect(rows()).toEqual([
-      "Sent Elena the Q1 seat numbersActionOn your yes · ContosoGrow: $12,0007:30 am",
-      "Two renewals need you before noonWritten6:30 am",
-      "Behind the scenes · 1",
-      "Sent your team the week's numbersActionBy your Friday recap routine12:30 pm",
-      "Week 41 reviewWritten11:30 am",
-      "Behind the scenes · 1",
+      "Sent Elena the Q1 seat numbers7:30 am·On your yes · Contoso$12,000 to earn",
+      "Two renewals need you before noon6:30 am",
+      "Behind the scenes · 1Read what's new into People",
+      "Sent your team the week's numbers12:30 pm·By your Friday recap routine",
+      "Week 41 review11:30 am",
+      "Behind the scenes · 1Learned 1 thing about how you work",
     ]);
     expect(within(list()).queryByText("In play")).toBeNull();
     expect(
       within(list()).getByRole("button", { name: /^Two renewals need you before noon/ }),
     ).toHaveAccessibleDescription(/^Morning brief · Acme's board meets at 2 pm\., \d{1,2}:\d{2}/);
-    expect(within(list()).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
-      /^Written for you$/,
-    );
-    const [door] = within(list()).getAllByRole("button", { name: "Written for you" });
-    if (door) await user.click(door);
-    expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
   });
 
   it("a researched row with no figure ends in its time alone: no Answer on a row, and no line under its title", async () => {
@@ -188,11 +181,11 @@ describe("What Atlas did", () => {
     expect(title).toBeInTheDocument();
     expect(within(list()).queryByText("Answer")).toBeNull();
     expect(rows()).toEqual([
-      "Emailed Priya Shah: Acme pilot: security reviewActionOn your yes · Acme8:30 am",
+      "Emailed Priya Shah: Acme pilot: security review8:30 am·On your yes · Acme",
     ]);
   });
 
-  it("a row done in your name opens its receipt beside the list: as sent, its say-so, How?", async () => {
+  it("a row done in your name opens its receipt beside it: as sent, its say-so, How?", async () => {
     const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
     const row = await screen.findByRole("button", { name: /^Sent Elena the Q1 seat numbers/ });
     await user.click(row);
@@ -214,6 +207,23 @@ describe("What Atlas did", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("article")).toBeNull();
     expect(row).toHaveFocus();
+  });
+
+  it("the arrows carry an open receipt on to the next row that has one", async () => {
+    const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
+    const first = await screen.findByRole("button", { name: /^Sent Elena the Q1 seat numbers/ });
+    await user.click(first);
+    first.focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    const next = screen.getByRole("button", { name: /^Sent your team the week's numbers/ });
+    expect(next).toHaveFocus();
+    expect(
+      await screen.findByRole("article", { name: "Sent your team the week's numbers" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("article", { name: "Sent Elena the Q1 seat numbers" })).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(next).toHaveFocus();
   });
 
   it("groups and times each row on the user's own clock, not this computer's", async () => {
@@ -251,16 +261,16 @@ describe("What Atlas did", () => {
 
   it("the month's doors filter the list, and pressing one again shows everything", async () => {
     const { user } = await openTrail(new FakeTrail(RECORDS, NOW), TALLY);
-    const grow = await screen.findByRole("button", { name: /^Grow/ });
+    const grow = await screen.findByRole("button", { name: / earned$/ });
     expect(grow).toHaveTextContent("$31,200");
 
     await user.click(grow);
     expect(grow).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("region", { name: "What makes up Grow" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "What was earned" })).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: /^\d+ answers?$/ }));
     expect(rows()).toEqual([
-      "Sent your team the week's numbersBy your Friday recap routine12:30 pm",
+      "Sent your team the week's numbers12:30 pm·By your Friday recap routine",
     ]);
 
     await user.click(screen.getByRole("button", { name: /^\d+ answers?$/ }));
@@ -431,5 +441,17 @@ describe("What Atlas did", () => {
 
     await user.click(screen.getByRole("tab", { name: /^Dismissed/ }));
     expect(await screen.findByText("Nothing dismissed.")).toBeVisible();
+  });
+
+  it("filters the month's actions by whose say-so each went on, counted as the month counts them", async () => {
+    const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
+    const filters = await screen.findByRole("tablist", { name: "Activity sections" });
+    expect(within(filters).getByRole("tab", { name: "On your yes 1" })).toBeVisible();
+    await user.click(within(filters).getByRole("tab", { name: "By a routine 1" }));
+    expect(
+      within(list()).getByRole("button", { name: /^Sent your team the week's numbers/ }),
+    ).toBeVisible();
+    expect(within(list()).queryByRole("button", { name: /^Sent Elena/ })).toBeNull();
+    expect(within(list()).queryByRole("button", { name: /^Two renewals/ })).toBeNull();
   });
 });

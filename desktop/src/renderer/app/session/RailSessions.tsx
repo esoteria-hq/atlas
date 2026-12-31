@@ -16,6 +16,7 @@ import { toast } from "../../components/toast";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { usePublishCodeTab } from "../../store/code-tab";
 import { usePinnedChats } from "../../store/pinned-chats";
 import { togglePinnedChatSynced } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
@@ -26,11 +27,24 @@ import { NAME_LANDED, sessionName, useNameLanded } from "./session-name";
 import type { RailSeen } from "./use-rail-seen";
 import { nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
-import { RailIcon } from "../shell/RailIcon";
 
 const RAIL_SESSIONS = 15;
 
-const CHAT_TITLE = "min-w-0 flex-1 truncate";
+/** A name longer than its row fades out over its last letters, into whatever the row is on. */
+const CHAT_TITLE =
+  "relative min-w-0 flex-1 overflow-hidden whitespace-nowrap after:absolute after:inset-y-0 after:right-0 after:w-7 after:bg-linear-to-r after:from-transparent after:to-[var(--row,transparent)]";
+
+/** Something new in a chat: a dot at the row's end, where its menu comes, so no name moves or
+ * thickens for it. */
+function UnreadDot({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-unread-dot=""
+      className={cn("size-1.5 flex-none rounded-full bg-ink", className)}
+    />
+  );
+}
 
 export function RailSessions({
   folded,
@@ -41,6 +55,7 @@ export function RailSessions({
   mode?: "chat" | "code";
   railSeen: RailSeen;
 }) {
+  usePublishCodeTab(folded ? null : mode === "code");
   const stores = useChatStores();
   const {
     ref: rowsRef,
@@ -72,7 +87,8 @@ export function RailSessions({
     return (
       <FoldedChats
         rows={showAll ? ordered : railRows(ordered, here)}
-        here={here}
+        // A teammate's chat is the Team mark's to light.
+        here={list.sessions.some((each) => each.id === here && each.teammate_id) ? null : here}
         freshOf={freshOf}
         waitsOf={waitsOf}
         onNew={startNew}
@@ -100,7 +116,7 @@ export function RailSessions({
           title="New chat"
           onClick={startNew}
         >
-          <RailIcon name="plus" size="s" />
+          <Icon name="plus" size="s" />
         </Button>
       </div>
       {outOfDate && <OutOfDateNote className="px-2.5 pb-1.5" />}
@@ -195,12 +211,8 @@ export function FoldedChats({
             )}
           >
             <span className="relative inline-flex" data-unread={unread > 0 ? "" : undefined}>
-              <RailIcon
-                name="chat"
-                {...(unread > 0
-                  ? { className: "text-ink [stroke-width:2.25] [&_*]:[stroke-width:2.25]" }
-                  : {})}
-              />
+              <Icon name="chat" />
+              {unread > 0 && <UnreadDot className="absolute -top-0.5 -right-1 ring-2 ring-paper" />}
             </span>
           </button>
         </DropdownMenuTrigger>
@@ -224,7 +236,7 @@ export function FoldedChats({
               onNew();
             }}
           >
-            <RailIcon name="plus" size="s" />
+            <Icon name="plus" size="s" />
             New chat
           </DropdownMenuItem>
           {rows.map((session) => {
@@ -240,14 +252,11 @@ export function FoldedChats({
                   chose.current = notePress();
                   onOpen(session.id);
                 }}
-                className={cn(
-                  "min-w-0",
-                  fresh && "font-medium text-ink",
-                  !session.title && "text-ink-3",
-                )}
+                className={cn("min-w-0", !session.title && "text-ink-3")}
               >
-                {session.code ? <Icon name="eng" size="xs" /> : <RailIcon name="chat" size="s" />}
-                <span className={CHAT_TITLE}>{title}</span>
+                {session.code ? <Icon name="eng" size="xs" /> : <Icon name="chat" size="s" />}
+                <span className="min-w-0 flex-1 truncate">{title}</span>
+                {fresh && <UnreadDot />}
               </DropdownMenuItem>
             );
           })}
@@ -347,17 +356,17 @@ function SessionRow({
             }
           }}
           className={cn(
-            "flex h-[30px] w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
+            "flex h-[30px] w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-meta text-ink-2 [--row:var(--color-paper)] hover:bg-paper-3 hover:text-ink hover:[--row:var(--color-paper-3)]",
             // The window refocuses the picked chat as it comes forward; an outline would frame it.
-            "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
+            "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:[--row:var(--color-paper-3)] focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
             current &&
-              "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-2",
+              "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-2 [--row:var(--color-paper-2)] hover:[--row:var(--color-paper-2)]",
           )}
         >
           <span
             className={cn(
               CHAT_TITLE,
-              fresh && "font-bold text-ink",
+              fresh && "text-ink",
               !session.title && "text-ink-3",
               landed && NAME_LANDED,
             )}
@@ -370,6 +379,7 @@ function SessionRow({
             )}
             {name}
           </span>
+          {fresh && <UnreadDot className="transition-opacity group-hover/row:opacity-0" />}
         </button>
       )}
       {fresh && (

@@ -1,0 +1,411 @@
+/* Pieces standing along a lane as what they are (app/make/shelf/). Every one is as tall as its row
+   and as wide as its own proportions; a leaf's words take their size from the leaf. */
+.shelf {
+  --shelf-gap: 22px;
+  --name: 44px;
+  /* What a lane keeps for its rule, its groups' names and its own padding. */
+  --art: clamp(
+    96px,
+    calc((100cqh - 116px - (var(--rows) - 1) * var(--shelf-gap)) / var(--rows) - var(--name)),
+    272px
+  );
+  display: contents;
+}
+@media (max-height: 620px) {
+  .shelf {
+    --name: 30px;
+  }
+  .shelf-piece [data-piece-name] {
+    -webkit-line-clamp: 1;
+    /* Cut at a letter, so a narrow page still says most of its name. */
+    word-break: break-all;
+  }
+}
+.shelf-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shelf-gap);
+}
+.shelf-row {
+  display: flex;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf-piece {
+  position: relative;
+  flex: none;
+  width: calc(var(--art) * var(--ratio));
+}
+.shelf-art {
+  position: relative;
+  display: block;
+  height: var(--art);
+  transition: transform 0.22s var(--ease-paper);
+}
+/* A second leaf shows past the first where there is one to turn to. */
+.shelf-art[data-more]::before {
+  content: "";
+  position: absolute;
+  inset: 4px -4px -4px 4px;
+  border-radius: 6px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+}
+@media (hover: hover) {
+  .shelf-piece:hover .shelf-art {
+    transform: translateY(-2px);
+  }
+  .shelf-piece:hover .leaf-art {
+    box-shadow: var(--shadow-raise);
+  }
+}
+.shelf-piece > button:active .shelf-art {
+  transform: scale(0.985);
+  transition-duration: 0.1s;
+}
+.shelf-piece[data-lifted] .shelf-art {
+  visibility: hidden;
+}
+
+/* Which leaf is up: a mark for each, under the piece while the hand is on it. */
+.leaf-marks {
+  position: absolute;
+  right: 0;
+  bottom: -9px;
+  left: 0;
+  display: flex;
+  gap: 2px;
+  height: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.leaf-marks > i {
+  flex: 1;
+  border-radius: 1px;
+  background: var(--color-hair);
+}
+.leaf-marks > i[data-up] {
+  background: var(--color-ink);
+}
+.shelf-piece[data-held] .leaf-marks {
+  opacity: 1;
+}
+
+/* A piece is plain paper with what it says on it. */
+.leaf-art {
+  --sheet: var(--color-paper-2);
+  --deep: color-mix(in srgb, var(--ice) 9%, #121117);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.22s var(--ease-paper);
+}
+/* At night its paper is the kind's own dark. */
+:root[data-theme="dark"] .leaf-art {
+  --deep: color-mix(in srgb, var(--ice) 13%, #121117);
+}
+/* A printed page takes the paper's ink; at night it is only dimmed, since its words are black. */
+.leaf-art > [data-print] {
+  mix-blend-mode: multiply;
+}
+:root[data-theme="dark"] .leaf-art > [data-print] {
+  mix-blend-mode: normal;
+  filter: brightness(0.86);
+}
+.leaf-art > * {
+  position: relative;
+}
+/* A thing to ask for: the paper it would be on, with nothing on it but the ask. */
+.leaf-art[data-blank] {
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+.leaf-art[data-blank] > .piece-words::after {
+  display: none;
+}
+.piece-bar {
+  display: flex;
+  flex: none;
+  gap: 1.6cqi;
+  align-items: center;
+  height: clamp(14px, 7.4cqi, 34px);
+  padding-inline: 3cqi;
+  background: var(--color-paper-3);
+}
+.piece-bar > i {
+  flex: none;
+  width: clamp(3px, 1.9cqi, 8px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-ink-4);
+}
+.piece-bar > span {
+  min-width: 0;
+  margin-left: 1.6cqi;
+  overflow: hidden;
+  font-size: clamp(8.5px, 3.3cqi, 14px);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-3);
+}
+/* An app's own name at night, on its kind's dark. */
+.app-cover {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2cqi;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 7cqi;
+  overflow: hidden;
+}
+.app-cover > b {
+  font-size: clamp(15px, 9.4cqi, 72px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  color: #ffffff;
+}
+.app-cover > span {
+  overflow: hidden;
+  font-size: clamp(9.5px, 3.9cqi, 18px);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.9);
+}
+.leaf-art:has(> .app-cover) {
+  --print-ink: 0.28;
+  --sheet: var(--deep);
+}
+.leaf-art:has(> .app-cover) > .piece-bar {
+  background: color-mix(in srgb, #ffffff 14%, var(--deep));
+}
+.leaf-art:has(> .app-cover) > .piece-bar > i {
+  background: rgb(255 255 255 / 0.45);
+}
+.leaf-art:has(> .app-cover) > .piece-bar > span {
+  color: rgb(255 255 255 / 0.82);
+}
+.piece-bare {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--color-ink-3);
+}
+.leaf-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+}
+[data-shape="film"][data-leaf="bare"] {
+  --sheet: var(--deep);
+}
+[data-shape="film"][data-leaf="bare"] > .piece-bare {
+  color: #ffffff;
+}
+
+/* Words. A page's are small and many, a brief's large and few, a slide's scale with the slide. */
+.piece-words {
+  --title: clamp(12.5px, 8cqi, 32px);
+  --head: clamp(9.5px, 5.6cqi, 20px);
+  --text: clamp(8.5px, 5cqi, 17px);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.42em;
+  min-height: 0;
+  padding: clamp(12px, 8.5cqi, 56px);
+  padding-bottom: 0;
+  overflow: hidden;
+  font-size: var(--text);
+  line-height: 1.45;
+  color: var(--color-ink-2);
+  overflow-wrap: break-word;
+}
+/* Words that run on go out under the leaf's own paper. */
+.piece-words::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 22%;
+  background: linear-gradient(to top, var(--sheet), transparent);
+  pointer-events: none;
+}
+.piece-words > [data-line] {
+  flex: none;
+}
+/* Beside an open piece one is a hand's breadth: its words are its look, not for reading. */
+@container (max-width: 110px) {
+  .piece-words {
+    --title: 8.5px !important;
+    --head: 7px !important;
+    --text: 6.5px !important;
+    padding: 8px 8px 0;
+  }
+}
+.piece-words > [data-line="title"] {
+  margin-bottom: 0.2em;
+  font-size: var(--title);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  color: var(--color-ink);
+}
+.piece-words > [data-line="head"] {
+  margin-top: 0.4em;
+  font-size: var(--head);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.piece-words > [data-line="item"] {
+  position: relative;
+  padding-left: 1em;
+}
+.piece-words > [data-line="item"]::before {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  left: 0.15em;
+  width: 0.28em;
+  height: 0.28em;
+  border-radius: 50%;
+  background: var(--color-ink-4);
+}
+.piece-words > [data-line="code"] {
+  min-height: 1.45em;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  white-space: pre;
+}
+.piece-words:has(> [data-line="code"]) {
+  gap: 0;
+}
+[data-shape="card"] > .piece-words {
+  --title: clamp(11px, 8.6cqi, 34px);
+  --text: clamp(10px, 5.6cqi, 17px);
+}
+[data-shape="card"] > .piece-words[data-only] {
+  --title: clamp(11px, 10.4cqi, 42px);
+}
+[data-shape="slide"] > .piece-words {
+  --title: 6cqi;
+  --head: 4cqi;
+  --text: 3.7cqi;
+  gap: 0.7em;
+  padding: 7cqi 7cqi 0;
+}
+[data-shape="slide"][data-first]:has(> .piece-words > [data-line]) {
+  --sheet: var(--deep);
+}
+[data-shape="slide"][data-first] > .piece-words:has(> [data-line]) {
+  --title: 7.6cqi;
+  justify-content: flex-end;
+  padding-bottom: 6.5cqi;
+  color: rgb(255 255 255 / 0.78);
+}
+[data-shape="slide"][data-first] > .piece-words:has(> [data-line])::after {
+  display: none;
+}
+[data-shape="slide"][data-first] > .piece-words > [data-line="title"] {
+  margin: 0;
+  color: #ffffff;
+}
+
+/* Cells: twelve rows, or as many whole ones as a small leaf has room for. */
+.leaf-cells {
+  display: grid;
+  flex: 1;
+  grid-template-rows: repeat(auto-fill, minmax(max(14px, 8.33%), 1fr));
+  grid-auto-rows: 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: clamp(9px, 3.5cqi, 15px);
+  line-height: 1;
+  color: var(--color-ink-2);
+}
+.look-leaf .leaf-cells {
+  grid-template-rows: none;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.leaf-cells > span {
+  overflow: hidden;
+  --rule: var(--color-hair-2);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 2.4cqi;
+  border-top: 1px solid var(--rule);
+}
+.leaf-cells > [data-head] {
+  border-top: 0;
+  font-weight: 500;
+  color: var(--color-ink);
+  background: var(--color-paper-3);
+}
+.leaf-cells > [data-figure] {
+  justify-content: flex-end;
+}
+/* Too narrow for four with their figures whole: three. */
+@container (max-width: 200px) {
+  .leaf-cells[data-columns="4"] {
+    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) !important;
+  }
+  .leaf-cells[data-columns="4"] > [data-column="3"] {
+    display: none;
+  }
+}
+.leaf-cells > span > span {
+  line-height: 1.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-art,
+  .leaf-art {
+    transition: none;
+  }
+  .shelf-piece:hover .shelf-art,
+  .shelf-piece > button:active .shelf-art {
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .leaf-art {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* Alone in a chat: it rises with its own card. */
+@media (hover: hover) {
+  .group:hover > .piece-art {
+    transform: translateY(-2px);
+  }
+  .group:hover > .piece-art .leaf-art {
+    box-shadow: var(--shadow-raise);
+  }
+}
+.piece-art .leaf-marks {
+  opacity: 0;
+}
+.group:hover > .piece-art .leaf-marks {
+  opacity: 1;
+}

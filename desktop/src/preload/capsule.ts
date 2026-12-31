@@ -181,6 +181,8 @@ export type CapsuleView =
       lead: string;
       questions: CapsuleQuestion[];
       line: string | null;
+      /** The user's own time zone, which the times on a question are drawn in. */
+      zone?: string;
       closesAt?: number;
     } & SheetRoom);
 

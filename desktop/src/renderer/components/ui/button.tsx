@@ -11,9 +11,9 @@ const buttonVariants = cva("btn [&_svg]:pointer-events-none [&_svg]:shrink-0", {
       primary: "btn-primary",
       /** White with a hairline edge: Continue with Google or Microsoft, as their own guides draw it. */
       provider: "btn-provider",
-      /** A yes that wins money: ink with a cobalt dot. */
+      /** A yes that wins money: ink, as any main key. */
       yes: "btn-yes",
-      /** A yes that saves money: ink with an oxblood dot. */
+      /** A yes that saves money: ink, as any main key. */
       save: "btn-yes btn-save",
       /** A paper key beside a primary one. */
       quiet: "btn-quiet",

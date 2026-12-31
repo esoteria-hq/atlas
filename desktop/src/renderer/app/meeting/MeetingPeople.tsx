@@ -1,5 +1,4 @@
-// Who is on a meeting, one under the other beside its papers, linking to People where Atlas knows
-// them.
+// Who is on a meeting, in its head, linking to People where Atlas knows them.
 import { useState } from "react";
 import { useLinks } from "../shell/links";
 import { firstNameOf, initials } from "../rolodex";
@@ -12,10 +11,12 @@ import {
   shownAs,
   type Who,
 } from "../calendar";
-import { SectionLabel } from "../../components/page";
+import { Face } from "../../components/face";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 
 export const PEOPLE_SHOWN = 3;
+
+const guestCount = (who: readonly Who[]) => who.filter((w) => !w.you).length;
 
 export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | null }) {
   const links = useLinks();
@@ -31,6 +32,10 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
   const guests = guestsOf(who);
   const many = who.length > ONE_BY_ONE;
   const ordered = many ? [...guests.known, ...guests.others] : faces;
+  /** The head shows a few guests large, so their names go without a second face. */
+  const one = guestCount(who) === 1;
+
+  const seen = guestCount(who) > 0 && ordered.length <= PEOPLE_SHOWN;
   const folded = !all && ordered.length > PEOPLE_SHOWN;
   const shown = folded ? ordered.slice(0, PEOPLE_SHOWN) : ordered;
   return (
@@ -40,10 +45,10 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
       aria-label="Guests"
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className="flex flex-col gap-2.5"
+      className="flex flex-col"
     >
-      <SectionLabel>{ordered.length === 1 ? "With" : `With · ${ordered.length}`}</SectionLabel>
-      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      <h2 className="sr-only">{ordered.length === 1 ? "With" : `With · ${ordered.length}`}</h2>
+      <ul className="m-0 mt-1 flex list-none flex-wrap items-center gap-x-6 gap-y-2 p-0">
         {shown.map((w, i) => {
           const shownName = shownAs(w);
           const name = w.you && me ? me : shownName.name;
@@ -59,16 +64,13 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
           const about = w.you || bare ? "" : [shownName.about, role].filter(Boolean).join(" · ");
           const deal = !w.you ? w.person?.profile?.openDeal : undefined;
           const leftOut = !w.you && !!w.person?.profile?.flags?.doNotContact;
-          const face = (
-            <span
-              aria-hidden="true"
-              className="grid size-8 flex-none place-items-center rounded-full bg-paper-3 text-label font-medium text-ink-2"
-            >
-              {initials(name)}
-            </span>
-          );
+          const face = seen ? null : <Face name={name} initials={initials(name)} />;
           const words = (
-            <span className="flex min-w-0 flex-col">
+            <span
+              className={
+                one ? "flex min-w-0 flex-wrap items-baseline gap-x-2" : "flex min-w-0 flex-col"
+              }
+            >
               <span data-content="" className="text-body leading-5 font-medium text-ink">
                 {title}
               </span>
@@ -83,7 +85,7 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
             <li
               key={`${i}:${w.name}`}
               data-person-row=""
-              className="flex min-w-0 max-w-full flex-col items-start gap-1"
+              className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-0.5"
             >
               {link && links.leads(link) ? (
                 <button
@@ -92,24 +94,24 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
                   type="button"
                   aria-label={about ? `${title}, ${about}` : title}
                   onClick={() => links.follow(link)}
-                  className="inline-flex max-w-full items-center gap-2 rounded-[6px] py-0.5 text-left transition-colors hover:underline hover:decoration-hair hover:underline-offset-[3px]"
+                  className="inline-flex max-w-full items-center gap-3 rounded-[6px] py-0.5 text-left transition-colors hover:underline hover:decoration-hair hover:underline-offset-[3px]"
                 >
                   {face}
                   {words}
                 </button>
               ) : (
-                <div className="inline-flex max-w-full items-center gap-2 py-0.5">
+                <div className="inline-flex max-w-full items-center gap-3 py-0.5">
                   {face}
                   {words}
                 </div>
               )}
               {deal?.amount != null && (
-                <span className="ml-10 inline-flex">
+                <span className="inline-flex">
                   <DealStakePill amount={deal.amount} currency={deal.currency} />
                 </span>
               )}
               {leftOut && (
-                <span className="ml-10 inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+                <span className="inline-flex flex-none items-center rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
                   Left out
                 </span>
               )}

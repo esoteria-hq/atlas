@@ -1,362 +1,220 @@
-/* The Calendar: the chosen day and what comes next, with a compact month beside them; one under
-   the other when narrow. */
+/* The Calendar's Week. Its Day is lane.css. */
 
-.cal-grid {
+/* The week: seven days side by side, what has gone of it in print. */
+.week {
+  /* Its hours share what the window has, once each has its least. */
+  container-type: size;
+  flex: 1;
+  align-content: start;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
   display: grid;
-  gap: 40px;
-  align-items: start;
-}
-@media (width > 980px) {
-  .cal-grid {
-    grid-template-columns: minmax(0, 1fr) 316px;
-  }
-  .cal-grid .month {
-    position: sticky;
-    top: 12px;
-  }
-}
-@media (width <= 980px) {
-  .cal-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cal-grid .month {
-    width: 100%;
-    max-width: 420px;
-  }
-}
-.cal-grid .day-column {
-  order: -1;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  min-width: 0;
-}
-
-/* The month: a day's number with a dot for each meeting. */
-.cal-grid .month {
-  overflow: hidden;
-  padding: 6px;
-  border-radius: var(--radius-paper-2);
+  grid-template-columns: 48px repeat(7, minmax(0, 1fr));
+  column-gap: 6px;
+  padding: 6px 14px 14px 10px;
+  border-radius: 14px;
   background: var(--color-paper-2);
-  box-shadow: 0 0 0 1px var(--color-hair-2);
+  box-shadow: var(--shadow-card);
 }
-.cal-grid .weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding: 8px 0 6px;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: var(--color-ink-3);
-  text-align: center;
+/* The days stay in sight where the hours run past a low window. */
+.week > :is(.week-day, .week-corner) {
+  position: sticky;
+  z-index: 4;
+  top: -6px;
+  background: var(--color-paper-2);
 }
-.cal-grid .month-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: 44px;
-}
-.cal-grid .day {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.cal-grid .day-key {
-  position: absolute;
-  inset: 2px;
-  border-radius: var(--radius-paper);
-}
-:root[data-keyboard] .cal-grid .day-key:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: -2px;
-}
-.cal-grid .day.chosen .day-key {
-  background: var(--color-paper-3);
-}
-@media (hover: hover) {
-  .cal-grid .day-key:hover {
-    background: var(--color-paper-3);
-  }
-}
-.cal-grid .day-number {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  margin-bottom: 6px;
-  border-radius: 50%;
-  pointer-events: none;
+.week-day {
+  padding: 8px 0;
+  border-radius: 6px;
   font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--color-ink-2);
+  text-align: center;
+  color: var(--color-ink-3);
 }
-.cal-grid .day.has-meetings .day-number {
+.week-day > b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 12px;
+  font-weight: 500;
   color: var(--color-ink);
 }
-.cal-grid .day.past-day .day-number {
-  font-weight: 400;
+.week-day.past > b {
   color: var(--color-ink-3);
 }
-.cal-grid .day.today .day-number {
+.week-day.today > b {
   background: var(--color-ink);
   color: var(--color-paper-2);
 }
-.cal-grid .day-dots {
-  position: absolute;
-  bottom: 7px;
-  display: flex;
-  gap: 3px;
-  pointer-events: none;
-}
-.cal-grid .day-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--color-ink);
-}
-.cal-grid .day-dot.over {
-  background: var(--color-ink-4);
-}
-
-/* The chosen day. */
-.cal-grid .chosen-day {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.cal-grid .chosen-day:focus-visible {
-  outline: none;
-}
-.cal-grid .chosen-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.cal-grid .chosen-number {
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-.cal-grid .chosen-month {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  color: var(--color-ink-3);
-}
-.cal-grid .chosen-month > :first-child {
-  font-weight: 500;
-  color: var(--color-ink);
-}
-.cal-grid .chosen-away {
-  margin-left: auto;
-  font-size: 0.8125rem;
-  color: var(--color-ink-3);
-}
-.cal-grid .meetings {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-paper-2);
-  background: var(--color-paper-2);
-  box-shadow: 0 0 0 1px var(--color-hair-2);
-}
-.cal-grid .meetings > * + * {
-  border-top: 1px solid var(--color-hair-2);
-}
-.cal-grid .meeting-head {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  min-height: 66px;
-  padding: 12px 18px;
-  text-align: left;
-}
-/* Every row's words start on one line: the time, then the name; who it's with sits at the end. */
-.cal-grid .meeting-head > .faces {
-  order: 2;
-}
-.cal-grid .meeting-head > .meeting-stake {
-  order: 1;
-}
-.cal-grid .meeting-head > .meeting-chev {
-  order: 3;
-}
 @media (hover: hover) {
-  .cal-grid .meeting:not(.is-open) .meeting-head:hover {
-    background: var(--color-paper);
-  }
-  .cal-grid .meeting-head:hover .meeting-chev {
+  .week-day:hover {
     color: var(--color-ink);
   }
 }
-:root[data-keyboard] .cal-grid .meeting-head:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: -4px;
-  border-radius: var(--radius-paper-2);
-  box-shadow: inset 0 0 0 3px var(--color-paper-2);
-}
-.cal-grid .meeting-time {
-  display: flex;
-  flex: none;
-  width: 76px;
-  flex-direction: column;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-  color: var(--color-ink);
-}
-.cal-grid .meeting-length {
+.week-hour {
+  position: relative;
   font-size: 0.75rem;
-  font-weight: 400;
+  white-space: nowrap;
   color: var(--color-ink-3);
 }
-.cal-grid .faces {
-  display: flex;
-}
-.cal-grid .faces:empty {
-  display: none;
-}
-.cal-grid .faces i {
+.week-hours {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  font-size: 0.6875rem;
-  font-style: normal;
-  font-weight: 500;
-  color: var(--color-ink-2);
-  background: var(--color-paper);
-  box-shadow:
-    0 0 0 2px var(--color-paper-2),
-    inset 0 0 0 1px var(--color-hair-2);
 }
-.cal-grid .faces i + i {
-  margin-left: -3px;
+.week-hours,
+.week-column {
+  --hour: max(var(--hour-least), calc((100cqh - 42px - var(--all-day) * 26px) / var(--hours)));
+  height: calc(var(--hour) * var(--hours));
 }
-.cal-grid .meeting-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.4;
+.week-hours > .week-hour {
+  position: absolute;
+  right: 6px;
 }
-.cal-grid .meeting-name,
-.cal-grid .meeting-who {
+.week-hours > .week-hour:not(:first-child) {
+  transform: translateY(-50%);
+}
+.week-column {
+  position: relative;
+  border-radius: 10px;
+  background-color: var(--color-paper);
+  background-image: linear-gradient(to top, var(--color-hair-2) 1px, transparent 1px);
+  background-size: 100% var(--hour);
+}
+.week-gone {
+  position: absolute;
+  inset: 0 0 auto;
+  border-radius: 10px 10px 0 0;
+  color: var(--color-ink);
+  background-image: radial-gradient(circle, currentColor 0.8px, transparent 1.1px);
+  background-size: 5px 5px;
+  opacity: 0.2;
+}
+.week-now {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+.week-meeting {
+  position: absolute;
+  z-index: 1;
+  container: meeting / size;
+  min-height: 20px;
   overflow: hidden;
+  border-radius: 6px;
+  background: var(--color-paper-2);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+:root[data-theme="dark"] .week-meeting {
+  --color-paper-2: var(--surface-elevated);
+}
+.week-words {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  height: 100%;
+  padding: 0 4px;
+}
+.week-name {
+  min-width: 0;
+  overflow: hidden;
+  padding-top: 3px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.cal-grid .meeting-name {
-  font-size: 0.9375rem;
+  font-size: 0.75rem;
   font-weight: 500;
+  line-height: 1.25;
+  color: var(--color-ink);
 }
-.cal-grid .meeting-who {
-  font-size: 0.8125rem;
-  color: var(--color-ink-3);
+.week-faces {
+  display: none;
 }
-.cal-grid .meeting.over .meeting-name,
-.cal-grid .meeting.over .meeting-time {
-  color: var(--color-ink-3);
-}
-.cal-grid .meeting-chev {
-  color: var(--color-ink-3);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cal-grid .meeting-chev {
-    transition: transform 0.2s var(--ease-paper);
+/* Room for who it is with beside its name, then over it. */
+@container meeting (min-height: 38px) {
+  .week-words {
+    padding: 4px 5px;
   }
-}
-.cal-grid .meeting.is-open .meeting-chev {
-  transform: rotate(180deg);
-}
-.cal-grid .meeting-docs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 18px 18px 108px;
-}
-@media (max-width: 760px) {
-  .cal-grid .meeting-docs {
-    padding-left: 18px;
+  .week-faces {
+    display: flex;
   }
-  .cal-grid .meeting-stake {
+  .week-faces > :nth-child(n + 2) {
     display: none;
   }
-  .cal-grid .meeting-name {
+  .week-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    padding-top: 2px;
     white-space: normal;
   }
 }
-.cal-grid .doc-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: calc(100% + 20px);
-  margin: 0 -10px;
-  padding: 7px 10px;
-  border-radius: var(--radius-paper);
-  text-align: left;
-  font-size: 0.8125rem;
-}
-@media (hover: hover) {
-  .cal-grid .doc-row:not([disabled]):hover {
-    background: var(--color-paper-3);
+@container meeting (min-height: 62px) {
+  .week-words {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .week-faces > :nth-child(n + 2) {
+    display: grid;
   }
 }
-.cal-grid .doc-row[disabled] {
+.week-meeting.over .week-name {
   color: var(--color-ink-3);
-  cursor: default;
 }
-.cal-grid .doc-row .doc-name {
-  flex: 1;
-}
-.cal-grid .doc-state {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.week-all-day {
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--color-ink);
   font-size: 0.75rem;
-  color: var(--color-ink-3);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-paper-2);
 }
-.cal-grid .doc-row.is-ready .doc-state {
+@media (hover: hover) {
+  .week-meeting:hover {
+    z-index: 3;
+    box-shadow: var(--shadow-raise);
+  }
+}
+:root[data-keyboard] .week-meeting:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+/* The free time offered, and pulled out. */
+.week-slot {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 2px;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 17px;
+  white-space: nowrap;
   color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-paper-2) 86%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-ink-4);
+  pointer-events: none;
 }
-.cal-grid .meeting-keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+@media (forced-colors: active) {
+  .week-column,
+  .week-meeting {
+    border: 1px solid ButtonText;
+  }
 }
 
-/* What comes next: the day's own rows, each saying its day over its time. */
-.cal-grid .coming {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  min-height: 60px;
-  padding: 10px 18px;
-  text-align: left;
-}
-.cal-grid .coming .meeting-time {
-  font-size: 0.8125rem;
-}
-@media (hover: hover) {
-  .cal-grid .coming:hover {
-    background: var(--color-paper);
-  }
-  .cal-grid .coming:hover .meeting-chev {
-    color: var(--color-ink);
-  }
-}
-:root[data-keyboard] .cal-grid .coming:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: -4px;
-  border-radius: var(--radius-paper-2);
+/* Beside the month's name, at its middle. */
+.month-steps {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+  vertical-align: 0.18em;
+  letter-spacing: 0;
 }

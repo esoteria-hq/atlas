@@ -19,7 +19,7 @@ Glances is the switch that lets Atlas read the text of the front window on macOS
 
 ## How to get to it (user POV)
 
-- Account menu (`$V click button "account and settings" --in navigation:Atlas`, `$V click menuitem Settings --exact`) › `$V click button Privacy --exact --in navigation:Settings` › `Glances` section (macOS and Windows only; hidden on Linux).
+- Account menu (`$V click button "account and settings" --in navigation:Atlas`, `$V click menuitem Settings --exact`) › `$V click button "Privacy and vault" --exact --in navigation:Settings` › `Glances` section (macOS and Windows only; hidden on Linux).
 
 ## Driving it with atlas-verify
 

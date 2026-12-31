@@ -88,7 +88,7 @@ it("a connector with only a regional data-center choice renders an inline picker
       engine.requests.find((request) => request.method === "connection.start")?.params,
     ).toMatchObject({ provider: "zoho_crm", settings: { region: "eu" } }),
   );
-  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Plugins" })).toBeNull();
   expect(await screen.findByRole("region", { name: "Waiting for Zoho CRM" })).toBeVisible();
 });
 

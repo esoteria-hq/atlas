@@ -1,4 +1,4 @@
-// A line that says Atlas can't be reached never sits beside a key that looks ready.
+// A page says Atlas can't be reached once; the line at the top has the one key.
 import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("a read that failed waits to try again while the top bar says Atlas is out of reach", async () => {
+it("a read that failed is Atlas out of reach, said once for the page, while it is", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   engine.handlers["trail.list"] = (_params, { refuse }) =>
@@ -27,5 +27,7 @@ it("a read that failed waits to try again while the top bar says Atlas is out of
   await wait(2_000);
 
   expect(banner("Reconnecting")).toHaveTextContent("Reconnecting to Atlas…");
-  expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+  expect(screen.queryByText(/^Atlas couldn't read/)).toBeNull();
+  expect(screen.getAllByText("This shows once Atlas can be reached again.")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });

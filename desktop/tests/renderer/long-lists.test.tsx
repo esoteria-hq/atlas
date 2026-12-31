@@ -1,6 +1,6 @@
 // Long lists draw only what is in view (`components/long-list.tsx`).
 import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
@@ -57,62 +57,65 @@ describe("Needs you with 200 cards", () => {
     return page;
   }
 
-  it("draws a screenful and spare, and the rest as the page scrolls to them", async () => {
+  it("lists every card, and draws what is slow on one only near where the user looks", async () => {
+    const near = new Map<Element, IntersectionObserverCallback>();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(
+          private readonly callback: IntersectionObserverCallback,
+          private readonly options?: IntersectionObserverInit,
+        ) {}
+        observe(element: Element) {
+          if (this.options?.root) near.set(element, this.callback);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    onTestFinished(() => void vi.unstubAllGlobals());
     await openNeeds();
+    await screen.findByRole("region", { name: summary(0) });
+    const line = await screen.findByRole("button", { name: lineOf(150) });
+    const cell = line.closest("li");
+    if (!cell) throw new Error("A tile stands in a list item");
+    const keys = () => within(cell).queryByRole("button", { name: "Not now", hidden: true });
+    expect(keys()).toBeNull();
 
-    expect(await screen.findByRole("region", { name: summary(0) })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: lineOf(1) })).toBeInTheDocument();
-    expect(drawnRows()).toBeGreaterThan(5);
-    expect(drawnRows()).toBeLessThan(SCREENFUL_AND_SPARE);
-    expect(screen.queryByRole("button", { name: lineOf(150) })).not.toBeInTheDocument();
-
-    await scrollPageTo(151 * 60);
-
-    expect(await screen.findByRole("button", { name: lineOf(150) })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: lineOf(1) })).not.toBeInTheDocument();
-    expect(drawnRows()).toBeLessThan(SCREENFUL_AND_SPARE);
+    act(() => {
+      const seen = { target: cell, isIntersecting: true };
+      near.get(cell)?.([seen as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    });
+    expect(keys()).toBeInTheDocument();
   });
 
-  it("keeps the open card as the user left it, however far the list scrolls", async () => {
+  it("keeps the open card as the user left it, however far the lane goes", async () => {
     const { user } = await openNeeds();
     const card = () => screen.getByRole("region", { name: summary(0) });
     await screen.findByRole("region", { name: summary(0) });
     await user.click(within(card()).getByRole("textbox", { name: "Body" }));
     await user.type(within(card()).getByRole("textbox", { name: "Body" }), " Kept edit.");
+    const lane = document.querySelector("[data-walk-lane]");
+    act(() => {
+      if (lane) lane.scrollLeft = 20_000;
+      lane?.dispatchEvent(new Event("scroll"));
+    });
     expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveValue(
       "Hi,\n\nFollowing up. Kept edit.",
     );
-
-    await scrollPageTo(151 * 60);
-    await screen.findByRole("button", { name: lineOf(150) });
-    await scrollPageTo(0);
-
-    expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveTextContent(
-      "Following up. Kept edit.",
-    );
   });
 
-  it("reads as one list of every card, each saying where it stands in the whole", async () => {
+  it("reads as one list of every card in its group", async () => {
     await openNeeds();
-    const itemOf = (element: HTMLElement) => element.closest<HTMLElement>('[role="listitem"]');
-    const open = itemOf(await screen.findByRole("region", { name: summary(0) }));
-    const second = itemOf(await screen.findByRole("button", { name: lineOf(1) }));
-    expect(open).toHaveAttribute("aria-posinset", "1");
-    expect(open).toHaveAttribute("aria-setsize", "200");
-    expect(second).toHaveAttribute("aria-posinset", "2");
-    const list = open?.closest('[role="list"]');
-    expect(list).toBeInstanceOf(HTMLElement);
-    expect(second?.closest('[role="list"]')).toBe(list);
-
-    await scrollPageTo(151 * 60);
-
-    const deep = itemOf(await screen.findByRole("button", { name: lineOf(150) }));
-    expect(deep).toHaveAttribute("aria-posinset", "151");
-    expect(deep).toHaveAttribute("aria-setsize", "200");
-    expect(deep?.closest('[role="list"]')).toBe(list);
+    const open = (await screen.findByRole("region", { name: summary(0) })).closest("li");
+    const deep = (await screen.findByRole("button", { name: lineOf(150) })).closest("li");
+    const list = open?.closest("ul");
+    expect(deep?.closest("ul")).toBe(list);
+    const items = within(list as HTMLElement).getAllByRole("listitem");
+    expect(items.filter((item) => item.dataset.needCell)).toHaveLength(200);
   });
 
-  it("goes to the last and first lines by End and Home, and a focused line stays drawn", async () => {
+  it("goes to the last and first by End and Home", async () => {
     const { user } = await openNeeds();
     const line = (n: number) => screen.getByRole("button", { name: lineOf(n) });
     await screen.findByRole("button", { name: lineOf(1) });
@@ -121,9 +124,6 @@ describe("Needs you with 200 cards", () => {
     await user.keyboard("{End}");
     await eventually(() => expect(line(199)).toHaveFocus());
 
-    await scrollPageTo(0);
-    expect(line(199)).toHaveFocus();
-
     await user.keyboard("{Home}");
     await eventually(() => {
       const open = screen.getByRole("region", { name: summary(0) });
@@ -131,11 +131,10 @@ describe("Needs you with 200 cards", () => {
     });
   });
 
-  it("opens a card a notice names far down the list, drawn and focused there", async () => {
+  it("opens a card a notice names far down the list, focused there", async () => {
     let notice: ((target: NotificationTarget) => void) | undefined;
     await openNeeds((open) => (notice = open));
     await screen.findByRole("region", { name: summary(0) });
-    expect(screen.queryByRole("button", { name: lineOf(170) })).not.toBeInTheDocument();
 
     act(() =>
       notice?.({ session_id: "event-170", execution_id: "event-170", card_id: "card-170" }),
@@ -150,9 +149,9 @@ describe("Needs you with 200 cards", () => {
 describe("Activity with 150 records", () => {
   const sent = (n: number) => new RegExp(`^Sent update ${n}(?!\\d)`);
   const list = () => screen.getByRole("region", { name: /^Activity: / });
+  const row = (n: number) => within(list()).getByRole("button", { name: sent(n) });
 
   async function openTrail() {
-    fakeLayout();
     const engine = new FakeEngine();
     const at = Date.now() / 1000;
     engine.trail.records = Array.from({ length: 150 }, (_, n) =>
@@ -169,123 +168,33 @@ describe("Activity with 150 records", () => {
     await searchTo(page.user, "Activity");
     await screen.findByRole("heading", { level: 1, name: "Activity" });
     await within(list()).findByRole("button", { name: sent(49) });
-    await page.user.click(screen.getByRole("button", { name: "Show earlier" }));
-    await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
-    act(() => list().querySelector<HTMLElement>("[data-roving]")?.focus());
-    await page.user.keyboard("{End}");
-    await page.user.click(await screen.findByRole("button", { name: "Show earlier" }));
-    await eventually(() =>
-      expect(screen.queryByRole("button", { name: /^(Show earlier|Reading)/ })).toBeNull(),
-    );
-    await scrollPageTo(0);
     return page;
   }
 
-  it("draws a screenful and spare, and the rest as the page scrolls to them", async () => {
-    await openTrail();
-
-    expect(await within(list()).findByRole("button", { name: sent(0) })).toBeInTheDocument();
-    expect(drawnRows()).toBeGreaterThan(5);
-    expect(drawnRows()).toBeLessThan(SCREENFUL_AND_SPARE);
-    expect(within(list()).queryByRole("button", { name: sent(140) })).not.toBeInTheDocument();
-
-    await scrollPageTo(140 * 60);
-
-    const deep = await within(list()).findByRole("button", { name: sent(140) });
-    expect(within(list()).queryByRole("button", { name: sent(0) })).not.toBeInTheDocument();
-    expect(drawnRows()).toBeLessThan(SCREENFUL_AND_SPARE);
-    const item = deep.closest('[role="listitem"]');
-    expect(item).toHaveAttribute("aria-posinset", "141");
-    expect(item).toHaveAttribute("aria-setsize", "150");
-  });
-
-  it("walks by arrow, and End and Home reach the last and first rows though they weren't drawn", async () => {
+  it("reads further back at the lane's end, with every row before it where it was", async () => {
     const { user } = await openTrail();
-    const first = await within(list()).findByRole("button", { name: sent(0) });
-    act(() => first.focus());
+    const first = row(0);
+    await user.click(screen.getByRole("button", { name: "Show earlier" }));
+    await within(list()).findByRole("button", { name: sent(99) });
+    await user.click(screen.getByRole("button", { name: "Show earlier" }));
+    await within(list()).findByRole("button", { name: sent(149) });
+    expect(screen.queryByRole("button", { name: /^(Show earlier|Reading)/ })).toBeNull();
+    expect(row(0)).toBe(first);
+    const drawn = within(list()).getAllByRole("button", { name: /^Sent update/ });
+    expect(drawn.map((one) => one.getAttribute("aria-label"))).toEqual(
+      Array.from({ length: 150 }, (_, n) => expect.stringMatching(sent(n))),
+    );
+  });
 
+  it("walks by arrow, and End and Home reach the last and first rows", async () => {
+    const { user } = await openTrail();
+    act(() => row(0).focus());
     await user.keyboard("{ArrowDown}");
-    expect(within(list()).getByRole("button", { name: sent(1) })).toHaveFocus();
-
+    expect(row(1)).toHaveFocus();
     await user.keyboard("{End}");
-    await eventually(() =>
-      expect(within(list()).getByRole("button", { name: sent(149) })).toHaveFocus(),
-    );
-    expect(within(list()).queryByRole("button", { name: sent(0) })).not.toBeInTheDocument();
-
+    expect(row(49)).toHaveFocus();
     await user.keyboard("{Home}");
-    await eventually(() =>
-      expect(within(list()).getByRole("button", { name: sent(0) })).toHaveFocus(),
-    );
-  });
-});
-
-describe("Activity growing long under the reader", () => {
-  const sent = (n: number) => new RegExp(`^Sent update ${n}(?!\\d)`);
-  const SHEET = '[role="region"][aria-label^="Activity:"] ol > li > div > ul';
-
-  it("keeps the record the user reads in place as Show earlier makes the list long", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 9, 15, 23));
-    fakeLayout({ fitted: true, stack: SHEET });
-    const engine = new FakeEngine();
-    const at = Date.now() / 1000;
-    engine.trail.records = Array.from({ length: 100 }, (_, n) =>
-      wireRecord({
-        id: `sent:${n}`,
-        kind: "did",
-        at: at - n * 60,
-        text: `Sent update ${n}`,
-        out: true,
-        by: { kind: "yes", name: null },
-      }),
-    );
-    const { user } = await openMainWindow({ engine });
-    await searchTo(user, "Activity");
-    await screen.findByRole("button", { name: sent(49) });
-    await scrollPageTo(30 * 60 + 20);
-    expect(screen.getByRole("button", { name: sent(30) }).getBoundingClientRect().top).toBe(-20);
-
-    await user.click(screen.getByRole("button", { name: "Show earlier" }));
-    await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
-
-    await eventually(() =>
-      expect(screen.getByRole("button", { name: sent(30) }).getBoundingClientRect().top).toBe(-20),
-    );
-  });
-
-  it("keeps the record the user reads in place as Show earlier slots records in above it", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 9, 15, 23));
-    fakeLayout({ fitted: true, screen: 900 });
-    const engine = new FakeEngine();
-    const at = Date.now() / 1000;
-    const kindOf = (n: number) => (n < 10 || (n >= 100 && n < 130) ? "did" : "made");
-    engine.trail.records = Array.from({ length: 150 }, (_, n) =>
-      wireRecord({
-        id: `record:${n}`,
-        kind: kindOf(n),
-        at: at - n * 60,
-        text: kindOf(n) === "made" ? `Account plan ${n}.md` : `Sent update ${n}`,
-        out: kindOf(n) === "did",
-        by: { kind: "yes", name: null },
-      }),
-    );
-    const { user } = await openMainWindow({ engine });
-    await searchTo(user, "Activity");
-    await screen.findByRole("button", { name: /^Account plan 49\.md/ });
-    await user.click(screen.getByRole("button", { name: "Show earlier" }));
-    await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
-    await scrollPageTo(86 * 60 + 20);
-    const reading = () => screen.getByRole("button", { name: /^Account plan 85\.md/ });
-    expect(reading().getBoundingClientRect().top).toBe(-20);
-
-    await user.click(await screen.findByRole("button", { name: "Show earlier" }));
-    await eventually(() =>
-      expect(screen.queryByRole("button", { name: /^(Show earlier|Reading)/ })).toBeNull(),
-    );
-
-    await eventually(() => expect(reading().getBoundingClientRect().top).toBe(-20));
+    expect(row(0)).toHaveFocus();
   });
 });
 

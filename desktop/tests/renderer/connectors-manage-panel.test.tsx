@@ -57,7 +57,7 @@ async function openCustom(connection: McpConnectionView = CRM) {
   const { engine, calls } = customEngine(connection);
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Connectors/);
-  const connected = await screen.findByRole("region", { name: "Connected" });
+  const connected = await screen.findByRole("region", { name: /^(Connected|Needs you)$/ });
   const card = within(connected).getByRole("article", { name: /^Company CRM/ });
   await page.user.click(within(card).getByRole("button", { name: "Manage Company CRM" }));
   return {
@@ -222,7 +222,7 @@ function aMac(
 async function openMac(computer: FakeComputer, name: string, platform = "darwin") {
   const page = await openMainWindow({ computer, platform, engine: new FakeEngine() });
   await railTo(page.user, /^Connectors/);
-  const connected = await screen.findByRole("region", { name: "Connected" });
+  const connected = await screen.findByRole("region", { name: /^(Connected|Needs you)$/ });
   const card = within(connected).getByRole("article", { name: new RegExp(`^${name}`) });
   await page.user.click(within(card).getByRole("button", { name: `Manage ${name}` }));
   return { ...page, panel: () => screen.getByRole("dialog", { name }) };
@@ -311,14 +311,14 @@ describe("engine-backed OAuth sign-out reasons and blocked scopes in Manage", ()
 
     const { user, computer } = await openMainWindow({ engine });
     await railTo(user, /^Connectors/);
-    const banner = await screen.findByRole("region", { name: "Google stopped working" });
+    const banner = await screen.findByRole("article", { name: "Google, needs you" });
     expect(banner).toHaveTextContent(
-      "Google requires multi-factor verification again. Reconnect and complete verification.",
+      "Requires multi-factor verification again. Reconnect and complete verification.",
     );
     await user.click(within(banner).getByRole("button", { name: "Open Google Security Checkup" }));
     expect(computer.linksOpened).toEqual([checkup]);
 
-    const connected = screen.getByRole("region", { name: "Connected" });
+    const connected = screen.getByRole("region", { name: /^(Connected|Needs you)$/ });
     const card = within(connected).getByRole("article", { name: /^Google/ });
     await user.click(within(card).getByRole("button", { name: "Manage Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
@@ -340,10 +340,10 @@ describe("engine-backed OAuth sign-out reasons and blocked scopes in Manage", ()
     await railTo(user, /^Connectors/);
     const expected =
       "Google needs a fresh sign-in because Atlas's app connection changed. Reconnect to restore access.";
-    const banner = await screen.findByRole("region", { name: "Google stopped working" });
-    expect(banner).toHaveTextContent(expected);
+    const banner = await screen.findByRole("article", { name: "Google, needs you" });
+    expect(banner).toHaveTextContent(expected.replace("Google needs", "Needs"));
 
-    const connected = screen.getByRole("region", { name: "Connected" });
+    const connected = screen.getByRole("region", { name: /^(Connected|Needs you)$/ });
     const card = within(connected).getByRole("article", { name: /^Google/ });
     await user.click(within(card).getByRole("button", { name: "Manage Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });

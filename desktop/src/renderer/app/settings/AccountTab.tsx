@@ -1,24 +1,17 @@
 // Settings' Account: who is signed in, their devices, Sign out, and Delete my account.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsAccount.tsx.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type { BrowserAlertsBridge } from "../../../preload/bridge";
 import { type LocalProfileSummary, MAX_PROFILE_NAME } from "../../../shared/local-profiles";
 import { useAccountApi } from "../../api/engine-account";
 import { LOCAL_PROFILES_KEY, useLocalProfiles } from "../../api/local-profiles";
-import { type ConnectedMailAccount, type MailProvider, useMailAccount } from "../../api/mail";
-import { connectorId } from "../../api/connectors";
-import { useConnectorsApi } from "../../api/engine-connectors";
+import { type ConnectedMailAccount, useMailAccount } from "../../api/mail";
 import { useAccountView, usePlan } from "../../api/plan";
 import { REP_KEY, useRep } from "../../api/rep";
-import {
-  atlasPlaceQuery,
-  useEngineComputer,
-  useEngineHere,
-  useSelfHosted,
-  useSignsInHere,
-} from "../../api/self-hosted";
+import { atlasPlaceQuery, useEngineHere, useSelfHosted } from "../../api/self-hosted";
 import { DEVICES_KEY, type Device, useDevices, useSettings } from "../../api/settings";
+import { Face } from "../../components/face";
 import { Icon, type IconName } from "../../components/icon";
 import { GetTheMacApp, MAC_APP_GIVES, macAppToOffer } from "../../components/needs-the-app";
 import { Skeleton } from "../../components/page";
@@ -31,67 +24,41 @@ import { useMinute } from "../../lib/use-now";
 import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { useLastKnown } from "../../store/me";
 import { useOffline } from "../../store/reach";
 import { forgetTyped } from "../../store/sign-out";
-import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
 import { accountInitials } from "../rolodex";
 import { SettingsFrame } from "./SettingsFrame";
+import { ThemePicker } from "./ThemePicker";
 import {
   BOX,
   Confirm,
   FIELD,
   Group,
+  LIT,
   NOT_ANSWERED,
   notSaved,
   NOTE,
   OffNote,
   Row,
   ROWS,
-  Segmented,
+  TWO,
   StatusDot,
   VALUE,
 } from "./settings-parts";
+import { MAIL_PROVIDER_NAME, SignOut } from "./SignOut";
 
 const MAX_NAME = 60;
 
-const MAIL_PROVIDER_NAME: Readonly<Record<MailProvider, string>> = {
-  google: "Google",
-  microsoft: "Microsoft",
-};
-
-const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "obsidian", label: "Obsidian" },
-];
-
-function Appearance() {
-  const { choice, setTheme } = useTheme();
-  return (
-    <Group title="Appearance">
-      <ul className={ROWS}>
-        <Row anchor="appearance" title="Theme">
-          <Segmented
-            label="Theme"
-            value={choice}
-            options={THEME_OPTIONS}
-            size="sm"
-            onChange={setTheme}
-          />
-        </Row>
-      </ul>
-    </Group>
-  );
-}
-
 export function AccountTab() {
-  const name = useRep().data?.name?.trim() ?? "";
+  const user = useRep().data;
+  const known = useLastKnown(null);
+  const name = (user ? user.name?.trim() : known?.name) ?? "";
   const mailAccount = useMailAccount().data ?? null;
   const mailbox = mailAccount?.account;
   const signedUpAs = useAccountView().data?.email;
-  const email = mailbox ?? signedUpAs ?? null;
+  const email = mailbox ?? signedUpAs ?? (user ? null : (known?.email ?? null));
   const changes = useSettings().data != null;
   const offline = useOffline();
   const selfHosted = useSelfHosted();
@@ -117,7 +84,7 @@ export function AccountTab() {
   const browserAlerts = window.atlas.browserAlerts;
   return (
     <SettingsFrame tab="account">
-      <section aria-label="You" className={cn(BOX, "overflow-hidden")}>
+      <section aria-label="You" className={cn(LIT, "[&>*+*]:border-t [&>*+*]:border-hair-2")}>
         <ProfileHeader
           key={name}
           name={name}
@@ -125,18 +92,20 @@ export function AccountTab() {
           subtitle={localSubtitle}
           initialsEmail={email}
           fixed={!changes}
+          end={changes && <SignOut mailAccount={mailAccount} />}
         />
         {localDesktop && mailAccount && <ConnectedMailRow mail={mailAccount} />}
       </section>
       {browserAlerts && <BrowserAlerts alerts={browserAlerts} />}
-      <Appearance />
+      <Group title="Appearance">
+        <ThemePicker />
+      </Group>
       {localDesktop && localProfiles?.supported && (
         <LocalProfilesSection profiles={localProfiles.profiles} />
       )}
       <Devices />
       {onTheWeb() && <MacAppLine />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {changes && <SignOut mailAccount={mailAccount} />}
         {changes && localDesktop && mailAccount && (
           <span className="text-faint text-ink-3">
             To sign out of {MAIL_PROVIDER_NAME[mailAccount.provider]}, use{" "}
@@ -157,7 +126,8 @@ function ConnectedMailRow({ mail }: { mail: ConnectedMailAccount }) {
   const navigator = useNavigator();
   const provider = MAIL_PROVIDER_NAME[mail.provider];
   return (
-    <div className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+    <div className="flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+      <Icon name="mail" className="flex-none text-ink-2" />
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <b className="text-body font-medium text-ink">Connected email</b>
         <span className="truncate text-faint text-ink-3">
@@ -245,22 +215,12 @@ function LocalProfilesSection({ profiles }: { profiles: readonly LocalProfileSum
             key={profile.id}
             className="flex min-h-[54px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3"
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid size-8 flex-none place-items-center rounded-full text-faint font-bold",
-                profile.active ? "bg-ink text-paper-2" : "bg-paper-3 text-ink-2",
-              )}
-            >
-              {profileInitial(profile.name)}
-            </span>
+            <Face name={profile.name} initials={profileInitial(profile.name)} />
             <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
               <b className="text-body font-medium text-ink">{profile.name}</b>
-              <span className="text-faint text-ink-3">
-                {profile.isDefault
-                  ? `Default profile on this ${deviceWord()}`
-                  : `Separate local workspace on this ${deviceWord()}`}
-              </span>
+              {!profile.isDefault && (
+                <span className="text-faint text-ink-3">A workspace of its own</span>
+              )}
             </span>
             {profile.active ? (
               <StatusDot tone="ok">Active</StatusDot>
@@ -328,12 +288,15 @@ function ProfileHeader({
   subtitle,
   initialsEmail,
   fixed,
+  end,
 }: {
   name: string;
   email: string | null;
   subtitle?: string | null;
   initialsEmail?: string | null;
   fixed: boolean;
+  /** Sign out, beside who is signed in. */
+  end?: ReactNode;
 }) {
   const account = useAccountApi();
   const queries = useQueryClient();
@@ -369,13 +332,12 @@ function ProfileHeader({
   };
   const line = subtitle ?? email;
   return (
-    <div data-ui-anchor="name" className="flex flex-wrap items-center gap-3.5 px-4 py-3.5">
-      <span
-        aria-hidden="true"
-        className="grid size-11 flex-none place-items-center rounded-full bg-paper-3 text-body font-bold text-ink-2"
-      >
-        {accountInitials(name, initialsEmail ?? email)}
-      </span>
+    <div data-ui-anchor="name" className="flex flex-wrap items-center gap-4 px-5 py-5">
+      <Face
+        size="l"
+        name={name || (initialsEmail ?? email ?? "")}
+        initials={accountInitials(name, initialsEmail ?? email)}
+      />
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <input
@@ -390,7 +352,7 @@ function ProfileHeader({
             onChange={(event) => setValue(event.target.value)}
             onKeyDown={onKey}
             onBlur={() => void save()}
-            className="peer -ml-2 h-8 min-w-0 flex-1 rounded-paper bg-transparent px-2 text-row font-bold text-ink outline-none placeholder:font-normal placeholder:text-ink-3 [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
+            className="peer -ml-2 h-10 min-w-0 flex-1 rounded-paper bg-transparent px-2 font-display text-page-narrow max-[960px]:text-title text-ink outline-none placeholder:font-normal placeholder:text-ink-3 [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
           />
           {long && (
             <span id="name-note" className="flex-none text-faint text-ink-3">
@@ -400,6 +362,7 @@ function ProfileHeader({
         </span>
         {line && <span className="truncate text-meta text-ink-3">{line}</span>}
       </span>
+      {end}
     </div>
   );
 }
@@ -410,8 +373,9 @@ function BrowserAlerts({ alerts }: { alerts: BrowserAlertsBridge }) {
     <Group title="Notifications" anchor="notifications">
       <ul className={ROWS}>
         <Row
+          icon="bell"
           title="When Atlas needs you"
-          sub="A notification from this browser while Atlas's tab is open."
+          sub="From this browser, while Atlas's tab is open."
         >
           {state === "prompt" ? (
             <Button size="sm" onClick={() => void alerts.ask().then(setState)}>
@@ -480,14 +444,14 @@ function Devices() {
           No device has checked in yet. Each one shows here the first time it does.
         </p>
       ) : (
-        <div className={BOX}>
+        <div className={cn(BOX, devices.length > 1 && TWO)}>
           {devices.map((d) => (
             <article
               key={d.id}
               aria-label={d.name}
-              className="flex min-h-[54px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3"
+              className="group flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
             >
-              <Icon name={DEVICE_ICONS[d.kind ?? "desktop"]} size="m" className="text-ink-2" />
+              <Icon name={DEVICE_ICONS[d.kind ?? "desktop"]} className="flex-none text-ink-2" />
               <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
                 <b className="text-body font-medium text-ink">{d.name}</b>
                 <span className="text-faint text-ink-3">
@@ -505,7 +469,7 @@ function Devices() {
                     </>
                   )}
                 </span>
-                <SourceMonitoring connectionId={d.id} />
+                <SourceMonitoring connectionId={d.id} quiet />
               </span>
               {d.here ? (
                 <StatusDot tone="ok">Active</StatusDot>
@@ -568,177 +532,6 @@ function SignOutDevice({ device }: { device: Device }) {
         </Confirm>
       )}
     </>
-  );
-}
-
-/** A Sign out from the user's own Atlas, in three lines: every window on its key stops at once;
- * what this computer deletes; the way back: Sign in on this computer for the Atlas its installer
- * set up (`signsInHere`), atlas setup for another one here, else a connect code from the computer
- * it runs on (`elsewhere`, its name). */
-function selfHostedSignOutWords({
-  elsewhere,
-  signsInHere,
-}: {
-  elsewhere: string | null;
-  signsInHere: boolean;
-}): readonly [string, string, string] {
-  const here = `this ${deviceWord()}`;
-  const cut = "Every window signed in with this key stops working at once: this one,";
-  return [
-    elsewhere === null
-      ? `${cut} and any on other computers connected to this Atlas.`
-      : `${cut} ${elsewhere}'s own, and any on other computers connected to the Atlas on ${elsewhere}.`,
-    `On ${here}, Atlas also deletes what it kept for you here: drafts, Glances not yet sent, saved copies of pages, and its log. A meeting still recording stops and is saved to your Atlas first, with any recording waiting to be sent; one that can't be sent is deleted. Your chats, what Atlas knows and your connections stay in your Atlas.`,
-    elsewhere !== null
-      ? `To come back, run atlas connect on ${elsewhere} and paste its code here.`
-      : signsInHere
-        ? `To come back, press Sign in on ${here}.`
-        : `To come back, run atlas setup on ${here}.`,
-  ];
-}
-
-async function disconnectConnectedMail(
-  connectorsApi: ReturnType<typeof useConnectorsApi>,
-  mailAccount: ConnectedMailAccount,
-): Promise<void> {
-  const { connectors } = await connectorsApi.connectors();
-  const target = mailAccount.account.toLowerCase();
-  const matching = connectors.filter(
-    (c) =>
-      (c.status === "on" || c.status === "need") &&
-      connectorId(c) === mailAccount.provider &&
-      (!c.identity?.account || c.identity.account.toLowerCase() === target),
-  );
-  for (const connection of matching) {
-    await connectorsApi.disconnect(connection.id, "keep");
-  }
-}
-
-function SignOut({ mailAccount }: { mailAccount: ConnectedMailAccount | null }) {
-  const accountApi = useAccountApi();
-  const connectorsApi = useConnectorsApi();
-  const navigator = useNavigator();
-  const offline = useOffline();
-  const account = useAccountView();
-  const selfHosted = useSelfHosted();
-  const here = useEngineHere();
-  const computer = useEngineComputer();
-  const place = useQuery({ ...atlasPlaceQuery(), enabled: selfHosted && here === false }).data;
-  const elsewhere = place?.on === "another-computer" ? place : null;
-  const signsInHere = useSignsInHere(selfHosted && here === true);
-  const everyComputer = account.isSuccess && account.data === null;
-  const localDesktop = selfHosted && !onTheWeb();
-  const [asking, setAsking] = useState(false);
-  const [disconnectMail, setDisconnectMail] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const disconnectId = useId();
-  const mailProviderName = mailAccount ? MAIL_PROVIDER_NAME[mailAccount.provider] : null;
-  const closeAsk = () => {
-    setAsking(false);
-    setDisconnectMail(false);
-  };
-  const signOut = async () => {
-    setLeaving(true);
-    if (localDesktop && mailAccount && disconnectMail) {
-      const disconnected = await attempt(disconnectConnectedMail(connectorsApi, mailAccount));
-      if (!disconnected.ok) {
-        toast(
-          `Atlas could not disconnect ${MAIL_PROVIDER_NAME[mailAccount.provider]}. Nothing changed.`,
-        );
-        setLeaving(false);
-        return;
-      }
-    }
-    const left = await attempt(accountApi.signOut());
-    if (!left.ok) {
-      toast("Atlas could not sign you out. Nothing changed.");
-      setLeaving(false);
-      return;
-    }
-    navigator.go("signedOut");
-  };
-  return (
-    <>
-      <span data-ui-anchor="sign-out" className="flex">
-        <SignOutKey
-          disabled={offline}
-          onClick={() => {
-            setDisconnectMail(false);
-            setAsking(true);
-          }}
-        />
-      </span>
-      {asking && (
-        <Confirm
-          title="Sign out of Atlas?"
-          keep="Stay signed in"
-          go="Sign out"
-          going="Signing out"
-          busy={leaving}
-          offline={offline}
-          onKeep={closeAsk}
-          onGo={() => void signOut()}
-        >
-          {localDesktop ? (
-            <>
-              {selfHostedSignOutWords({
-                elsewhere: here === false ? (elsewhere?.computer ?? "the other computer") : null,
-                signsInHere: signsInHere === true,
-              }).map((line) => (
-                <p key={line} className="m-0 text-body">
-                  {line}
-                </p>
-              ))}
-              {mailAccount && mailProviderName && (
-                <div className="flex items-start gap-2.5 rounded-paper bg-paper-3 px-3.5 py-2.5 text-body text-ink">
-                  <input
-                    id={disconnectId}
-                    type="checkbox"
-                    checked={disconnectMail}
-                    disabled={leaving || offline}
-                    onChange={(event) => setDisconnectMail(event.target.checked)}
-                    className="mt-1 size-4 flex-none accent-ink"
-                  />
-                  <div className="flex flex-col gap-0.5">
-                    <label htmlFor={disconnectId} className="cursor-pointer font-medium text-ink">
-                      Also disconnect {mailProviderName} ({mailAccount.account})
-                    </label>
-                    <span className="text-faint text-ink-3">
-                      Leave unchecked to keep {mailProviderName} connected when you come back. Check
-                      to revoke {mailProviderName} access now.
-                    </span>
-                  </div>
-                </div>
-              )}
-            </>
-          ) : (
-            <p className="m-0 text-body">
-              {onTheWeb()
-                ? selfHosted
-                  ? "This browser will be signed out. You can sign in again with a connect code or your profile token. Your other devices stay signed in, and your data stays."
-                  : "This browser will be signed out. You can sign in again with your work account. Your other devices stay signed in, and your data stays."
-                : everyComputer
-                  ? `This signs out every computer that uses this Atlas, this one too. To sign back in, run atlas setup on ${computer}. Your chats, what Atlas knows and your connections stay.`
-                  : "Atlas stops working on this computer until esoteria signs it back in. Your other computers stay signed in, and your data stays."}
-            </p>
-          )}
-          {offline && <OffNote waits="Signing out waits" />}
-        </Confirm>
-      )}
-    </>
-  );
-}
-
-function SignOutKey({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex h-9 items-center px-1 text-body font-medium text-ink-2 hover:text-ink hover:underline focus-visible:rounded-inset focus-visible:outline-2 focus-visible:outline-current disabled:opacity-50 disabled:hover:no-underline"
-    >
-      Sign out of Atlas
-    </button>
   );
 }
 

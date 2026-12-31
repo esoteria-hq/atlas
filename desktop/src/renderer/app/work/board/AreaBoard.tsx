@@ -1,7 +1,7 @@
-// An area's board: the area's own shelves of tiles, each tile a small live picture of the user's
-// own work, between `Atlas noticed` and `Start something`. The page wraps the board in its one
-// roving grid (`useRovingList({ columns: true })`), so every tile is one `button` that carries no
-// keys, and arrows walk across shelves. A shelf with nothing is not drawn; an area with
+// An area's board: the area's own stretches of the lane, each tile a small live picture of the
+// user's own work, after `Start something` and before `Atlas noticed`. The page wraps the board in
+// its one roving grid (`useRovingList({ columns: true })`), so every tile is one `button` that
+// carries no keys, and arrows walk across shelves. A shelf with nothing is not drawn; an area with
 // nothing on its board draws nothing at all.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
 import { useRepZone } from "../../../api/settings";
+import { dayEndIn, dayStartIn } from "../../../lib/time";
 import { useNow } from "../../../lib/use-now";
 import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
@@ -48,16 +49,12 @@ export interface AreaBoardProps {
   /** Pre-read board data and shelves when the caller (`WorkPage`) already read them. */
   reads?: BoardReads;
   shelves?: BoardShelves;
+  /** A big window's lane, with room for more under one another. */
+  roomy?: boolean;
 }
 
 /** How many of each Rolodex list a board reads: a shelf shows a row of them and counts the rest. */
-const BOARD_ROWS = 24;
-
-function restOfDay(now: number): [number, number] {
-  const day = new Date(now);
-  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-  return [start, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime()];
-}
+export const BOARD_ROWS = 24;
 
 /** What the board reads, from the queries the window already has (each kept by the page copy).
  * Only the board on screen (`drawn`) asks the money apps; any other reader, the page judging day
@@ -78,7 +75,7 @@ export function useBoardReads(
   const campaigns = useCampaigns().data ?? [];
   const files = useQuery(allPublishedQuery(engine)).data?.files ?? [];
   const documentsRead = useDocuments().data;
-  const [from, to] = restOfDay(now);
+  const [from, to] = [dayStartIn(now, zone), dayEndIn(now, zone)];
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
   // Atlas's open items are Operations' alone, read only while it is open.
   const openRead = useOpenItems(area.id === "operations").data;
@@ -160,8 +157,8 @@ function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<strin
   );
 }
 
-export function AreaBoard({ area, view, reads, shelves }: AreaBoardProps) {
-  if (reads && shelves) return <BoardDrawn reads={reads} shelves={shelves} />;
+export function AreaBoard({ area, view, reads, shelves, roomy = false }: AreaBoardProps) {
+  if (reads && shelves) return <BoardDrawn reads={reads} shelves={shelves} roomy={roomy} />;
   return <AreaBoardOwn area={area} view={view} />;
 }
 
@@ -170,18 +167,28 @@ function AreaBoardOwn({ area, view }: { area: Area; view: AreaView }) {
   return <BoardDrawn reads={reads} shelves={boardShelves(reads)} />;
 }
 
-function BoardDrawn({ reads, shelves }: { reads: BoardReads; shelves: BoardShelves }) {
+function BoardDrawn({
+  reads,
+  shelves,
+  roomy = false,
+}: {
+  reads: BoardReads;
+  shelves: BoardShelves;
+  roomy?: boolean;
+}) {
   const arrived = useArrived(shelves, reads);
   const offline = useReachNow() === "offline";
   if (onBoardCount(shelves) === 0) return null;
-  return <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} />;
+  return (
+    <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} roomy={roomy} />
+  );
 }
 
 export function BoardView(props: BoardProps) {
   const id = props.reads.area.id;
   return (
     <BoardAreaContext value={id}>
-      <div data-board={id} className="flex flex-col gap-8">
+      <div data-board={id} className="contents">
         {id === "sales" ? (
           <SalesBoard {...props} />
         ) : id === "marketing" ? (

@@ -79,19 +79,19 @@ describe("one lost connection is one blocker", () => {
   it("Needs you says 1 thing, Now · 1, and the post is one held row under the blocker", async () => {
     const page = await openMainWindow({ engine: lostSlack() });
     await railTo(page.user, /^Needs you/);
-    const line = await screen.findByText(/^Atlas is stopped on/);
-    expect(line.closest("p")).toHaveTextContent(
-      /^Atlas is stopped on 1 thing\. 2 more are ready for your yes\./,
-    );
-    const now = await screen.findByRole("region", { name: "Now" });
-    expect(now.querySelector("[data-section-label]")).toHaveTextContent(
-      /Now.*Atlas is stopped.*1$/,
-    );
+    const line = await screen.findByText(/^1 blocked/);
+    expect(line.closest("p")).toHaveTextContent(/^1 blocked · 2 to approve/);
+    const now = await screen.findByRole("region", { name: /^Now/ });
+    expect(within(now).getByRole("heading", { name: /^Now\s*· 1$/ })).toBeVisible();
+    expect(within(now).getByText("Atlas is stopped")).toHaveClass("sr-only");
     const held = await within(now).findByRole("button", {
       name: "Post in #deals, didn't send, held until Slack is reconnected",
     });
     expect(held).toHaveTextContent(/^Post in #deals.*Didn't send$/);
-    expect(held.closest("li")).toHaveClass("pl-9");
+    // It stands straight after what holds it, and says which that is.
+    const [holder] = now.querySelectorAll("li");
+    expect(held.closest("li")?.previousElementSibling).toBe(holder);
+    expect(held).toHaveAttribute("data-held-by", holder?.dataset.needCell);
     expect(held.querySelector("[data-icon='pause'], .icon-pause")).toBeNull();
     const drawn = screen
       .queryAllByText(/Needs you to unblock|Its yes didn't go/)
@@ -114,10 +114,12 @@ describe("one lost connection is one blocker", () => {
     const stopping = await screen.findByRole("region", { name: "Needs you" });
     expect(within(stopping).queryByText("Post in #deals")).toBeNull();
     expect(within(stopping).getByRole("button", { name: /^All 3/ })).toBeVisible();
-    const label = within(stopping).getByText("Needs you");
+    const label = within(stopping).getByText("Needs you", {
+      selector: "[data-section-label] *, [data-section-label]",
+    });
     expect(label.closest(".text-ink")).toHaveClass("font-medium");
     expect(stopping.querySelector("[data-section-label] svg")).toBeNull();
-    expect(await screen.findByText("Atlas is stopped on 1 thing.")).toBeVisible();
+    expect(await screen.findByText(/^1 blocked · \d to approve$/)).toBeVisible();
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
     await railTo(page.user, "Calendar");
     const line = await screen.findByRole("status", { name: "Atlas's health" });
@@ -127,7 +129,7 @@ describe("one lost connection is one blocker", () => {
     expect(key).toHaveTextContent(/^Reconnect Slack$/);
     expect(key.querySelector("span")).toHaveClass("hidden", "max-[1099px]:inline");
     await railTo(page.user, /^Connectors/);
-    await screen.findByRole("heading", { level: 1, name: /^Connectors/ });
+    await screen.findByRole("heading", { level: 1, name: "Plugins" });
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
   });
 
@@ -151,8 +153,8 @@ describe("one lost connection is one blocker", () => {
   it("with the blocker set aside, the post stands in Now of its own and Connectors badges", async () => {
     const page = await openMainWindow({ engine: lostSlack({ blocker: false }) });
     await railTo(page.user, /^Needs you/);
-    const now = await screen.findByRole("region", { name: "Now" });
-    expect(now.querySelector("[data-section-label]")).toHaveTextContent(/1$/);
+    const now = await screen.findByRole("region", { name: /^Now/ });
+    expect(within(now).getByRole("heading", { name: /^Now\s*· 1$/ })).toBeVisible();
     expect(
       within(now).queryByRole("button", { name: /held until Slack is reconnected/ }),
     ).toBeNull();
@@ -181,17 +183,15 @@ describe("one lost connection is one blocker", () => {
     const page = await openMainWindow({ engine });
     await railTo(page.user, /^Needs you/);
     await waitFor(() => expect(late.length).toBeGreaterThan(0));
-    expect(screen.queryByText(/^Atlas is stopped on/)).toBeNull();
-    expect(screen.queryByRole("region", { name: "Now" })).toBeNull();
+    expect(screen.queryByText(/^1 blocked/)).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Now/ })).toBeNull();
     expect(document.querySelector("main .dotlight")).toBeNull();
     await act(async () => {
       for (const answer of late.splice(0)) answer();
     });
-    const line = await screen.findByText(/^Atlas is stopped on/);
-    expect(line.closest("p")).toHaveTextContent(
-      /^Atlas is stopped on 1 thing\. 2 more are ready for your yes\./,
-    );
-    const now = await screen.findByRole("region", { name: "Now" });
+    const line = await screen.findByText(/^1 blocked/);
+    expect(line.closest("p")).toHaveTextContent(/^1 blocked · 2 to approve/);
+    const now = await screen.findByRole("region", { name: /^Now/ });
     expect(
       await within(now).findByRole("button", {
         name: "Post in #deals, didn't send, held until Slack is reconnected",
@@ -199,26 +199,18 @@ describe("one lost connection is one blocker", () => {
     ).toBeVisible();
   });
 
-  it("by keyboard Needs you prints one invitation: the lit card's, else the page's", async () => {
+  it("Needs you's own invitation stands whatever the open card is doing", async () => {
     const page = await openMainWindow({ engine: lostSlack() });
     await railTo(page.user, /^Needs you/);
-    const now = await screen.findByRole("region", { name: "Now" });
-    const cue = () => screen.getByText("“Show me the next one”").closest("div");
-    const drawn = () =>
-      [...document.querySelectorAll("[data-card-say]")].length +
-      (cue()?.closest(".hidden") ? 0 : 1);
+    const now = await screen.findByRole("region", { name: /^Now/ });
+    const cue = () => screen.getByRole("button", { name: "Show me the next one" });
     await waitFor(() => expect(document.querySelector("[data-card-say]")).not.toBeNull());
-    expect(drawn()).toBe(1);
-    const inCard = now.querySelector<HTMLElement>("[data-need] section");
-    inCard?.focus();
+    // The card's own words are only read out.
+    expect(document.querySelector("[data-card-say]")).toHaveClass("sr-only");
+    expect(cue()).toBeInTheDocument();
+    now.querySelector<HTMLElement>("[data-need] section")?.focus();
     await page.user.keyboard("{Escape}");
     await waitFor(() => expect(document.querySelector("[data-card-say]")).toBeNull());
-    expect(drawn()).toBe(1);
-    const row = now.querySelector<HTMLElement>("[data-need-row^='work:']");
-    expect(row).not.toBeNull();
-    row?.focus();
-    await page.user.keyboard("{Enter}");
-    await waitFor(() => expect(document.querySelector("[data-card-say]")).not.toBeNull());
-    expect(drawn()).toBe(1);
+    expect(cue()).toBeInTheDocument();
   });
 });

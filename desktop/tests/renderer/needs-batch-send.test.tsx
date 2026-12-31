@@ -1,9 +1,9 @@
-// Needs you's batch send: one press is one card group, named by who it reaches, and what goes is
-// what the user saw, whole or not at all.
-import { screen, waitFor, within } from "@testing-library/react";
+// A group's Send all from its card on Needs you: the card goes to its note at once, and what is
+// sent when the note runs out is what the user saw, whole or not at all.
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import { setPressUndoMs, UNDO_MS } from "../../src/renderer/store/voice";
+import { press, setPressUndoMs, UNDO_MS, undoHeard } from "../../src/renderer/store/voice";
 import { EMAIL, INVITE, NOW } from "./approvals-world";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, undoRunsOut } from "./open-main-window";
@@ -31,8 +31,8 @@ const draft = (name: string, group: string, minutesOld: number): ApprovalCard =>
   },
 });
 
-/** An invite that opens at the top, so the drafts under it are rows. */
-const ON_TOP: ApprovalCard = { ...structuredClone(INVITE), proposed_at: NOW };
+/** An older invite, so the group opens first. */
+const UNDER: ApprovalCard = { ...structuredClone(INVITE), proposed_at: NOW - 3_000 };
 
 async function needsYou(cards: readonly ApprovalCard[]) {
   const engine = new FakeEngine();
@@ -49,79 +49,21 @@ const asked = (engine: FakeEngine) =>
       (params as { cards: { approval_id: string }[] }).cards.map((card) => card.approval_id).sort(),
     );
 const statusOf = (engine: FakeEngine, id: string) => engine.cards.get(id)?.status;
-const sendKey = () => screen.findByRole("button", { name: /^Send \d+ drafts/ });
 
 afterEach(() => setPressUndoMs(0));
-
-describe("a batch send with drafts from two pieces of work", () => {
-  it.each([
-    ["the lone draft newest", 1],
-    ["the lone draft oldest", 9],
-  ])("sends one group, whichever comes first: %s", async (_, age) => {
-    const { user, engine } = await needsYou([
-      ON_TOP,
-      draft("jordan", "sales", 3),
-      draft("kai", "sales", 4),
-      draft("inez", "operations", age),
-    ]);
-    const key = await sendKey();
-    expect(key.textContent).toMatch(/^Send 2 drafts to (Jordan and Kai|Kai and Jordan)$/);
-
-    await user.click(key);
-    await waitFor(() => expect(asked(engine)).toEqual([["jordan", "kai"]]));
-    await waitFor(() => expect(statusOf(engine, "kai")).toBe("sending"));
-    expect(statusOf(engine, "jordan")).toBe("sending");
-    expect(statusOf(engine, "inez")).toBe("pending");
-  });
-
-  it("tells apart two people of one name, and reads a written name and a Slack DM as people", async () => {
-    const [jordan, other] = [draft("jordan", "sales", 3), draft("kai", "sales", 4)];
-    if (other.body.kind === "email.send") other.body.email.to = ["jordan@globex.com"];
-    const { engine } = await needsYou([ON_TOP, jordan, other]);
-    expect((await sendKey()).textContent).toBe(
-      "Send 2 drafts to jordan@acme.com and jordan@globex.com",
-    );
-    const written = { ...draft("kai", "sales", 4), content_revision: 2 };
-    if (written.body.kind === "email.send")
-      written.body.email.to = ['"Kai Lund" <Kai.L@acme.com>', "JORDAN@acme.com"];
-    engine.cards.set("kai", written);
-    await engineDoes(() =>
-      engine.publish(written.session_id, "approval.update", { card: written }),
-    );
-    expect(
-      await screen.findByRole("button", { name: "Send 2 drafts to Jordan and Kai Lund" }),
-    ).toBeVisible();
-  });
-
-  it("offers no batch when each draft is its own decision", async () => {
-    await needsYou([draft("jordan", "sales", 3), draft("inez", "operations", 1)]);
-    await screen.findByRole("region", { name: "Email to inez" });
-    expect(screen.queryByRole("button", { name: /^Send \d+ drafts/ })).toBeNull();
-  });
-
-  it("counts everyone it reaches, copies included", async () => {
-    const [jordan, kai] = [draft("jordan", "sales", 3), draft("kai", "sales", 4)];
-    if (kai.body.kind === "email.send") kai.body.email.cc = ["lee@acme.com", "noor@acme.com"];
-    await needsYou([ON_TOP, jordan, kai]);
-    expect((await sendKey()).textContent).toBe("Send 2 drafts to Jordan, Kai and 2 more");
-  });
-});
 
 describe("while its Undo runs", () => {
   beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
   afterEach(() => void vi.useRealTimers());
 
   async function pressed() {
-    const page = await needsYou([ON_TOP, draft("jordan", "sales", 3), draft("kai", "sales", 4)]);
+    const page = await needsYou([UNDER, draft("jordan", "sales", 1), draft("kai", "sales", 2)]);
     setPressUndoMs(UNDO_MS);
-    await page.user.click(await sendKey());
+    const group = await screen.findByRole("region", { name: "2 emails to send" });
+    await page.user.click(within(group).getByRole("button", { name: "Send all 2" }));
+    expect(screen.queryByRole("region", { name: "2 emails to send" })).toBeNull();
     return page;
   }
-
-  const openGroup = async (user: Awaited<ReturnType<typeof pressed>>["user"]) => {
-    await user.click(screen.getByRole("button", { name: /^2 emails to send/ }));
-    return screen.findByRole("region", { name: "2 emails to send" });
-  };
 
   it("goes whole when nothing changed", async () => {
     const { engine } = await pressed();
@@ -131,7 +73,7 @@ describe("while its Undo runs", () => {
 
   it("sends nothing, and says so, once a draft's words changed", async () => {
     const { engine } = await pressed();
-    const kai = { ...draft("kai", "sales", 4), content_revision: 2 };
+    const kai = { ...draft("kai", "sales", 2), content_revision: 2 };
     engine.cards.set("kai", kai);
     await engineDoes(() => engine.publish(kai.session_id, "approval.update", { card: kai }));
     await undoRunsOut();
@@ -140,10 +82,10 @@ describe("while its Undo runs", () => {
   });
 
   it("sends nothing, and says so, once a draft was set aside", async () => {
-    const { user, engine } = await pressed();
-    const group = await openGroup(user);
-    await user.click(within(group).getByRole("button", { name: /Email to kai/ }));
-    await user.click(within(group).getByRole("button", { name: "Not now" }));
+    const { engine } = await pressed();
+    const kai: ApprovalCard = { ...draft("kai", "sales", 2), status: "dismissed" };
+    engine.cards.set("kai", kai);
+    await engineDoes(() => engine.publish(kai.session_id, "approval.update", { card: kai }));
     await undoRunsOut();
     expect(await screen.findByText(/changed while this waited, so nothing was sent/)).toBeVisible();
     expect(asked(engine)).toEqual([]);
@@ -155,21 +97,6 @@ describe("while its Undo runs", () => {
     await undoRunsOut();
     await waitFor(() => expect(asked(engine)).toEqual([["jordan", "kai"]]));
     expect(screen.queryByText(/nothing was sent/i)).toBeNull();
-  });
-
-  it("is one press wherever it is offered: the card shows the toolbar's countdown and undoes it", async () => {
-    const { user, engine } = await pressed();
-    const group = await openGroup(user);
-    expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
-    expect(within(group).queryByRole("button", { name: "Send all 2" })).toBeNull();
-    await user.click(within(group).getByRole("button", { name: "Undo" }));
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-    await undoRunsOut();
-    expect(asked(engine)).toEqual([]);
-
-    await user.click(within(group).getByRole("button", { name: "Send all 2" }));
-    await undoRunsOut();
-    await waitFor(() => expect(asked(engine)).toEqual([["jordan", "kai"]]));
   });
 
   it.each([
@@ -189,12 +116,11 @@ describe("while its Undo runs", () => {
   });
 
   it("sends nothing once the user sends one of them on its own, though they undo that", async () => {
-    const { user, engine } = await pressed();
-    const group = await openGroup(user);
-    await user.click(within(group).getByRole("button", { name: /Email to kai/ }));
-    await user.click(within(group).getByRole("button", { name: "Send" }));
+    const { engine } = await pressed();
+    const kai = engine.cards.get("kai");
+    act(() => press("kai", "approve", "Send", undefined, kai));
     expect(await screen.findByText(/sending one of them on its own/)).toBeVisible();
-    await user.click(within(group).getByRole("button", { name: "Undo" }));
+    act(() => undoHeard("kai"));
     await undoRunsOut();
     expect(asked(engine)).toEqual([]);
     expect(statusOf(engine, "kai")).toBe("pending");

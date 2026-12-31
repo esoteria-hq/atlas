@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "../renderer/fake-engine";
 import { entryOf, pageOf } from "../renderer/fake-rolodex-pages";
-import { openMainWindow } from "../renderer/open-main-window";
+import { openMainWindow, reachAtlas } from "../renderer/open-main-window";
 import { messageBox, wait } from "../renderer/open-session";
 import { commitsSoFar, type RenderCount, startCounting, stopCounting } from "./render-counter";
 
@@ -105,12 +105,15 @@ it("moving between pages", async () => {
 
 it("typing to Atlas", async () => {
   await quietWindow();
+  reachAtlas();
+  await quiet();
 
   await count("typing to Atlas", () => type("When does Acme renew?"));
 });
 
 it("a reply streaming in", async () => {
   const engine = await quietWindow();
+  reachAtlas();
   await type("When does Acme renew?", { send: true });
   const run = await engine.nextRun();
   await quiet();

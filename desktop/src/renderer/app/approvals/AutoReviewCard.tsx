@@ -11,6 +11,7 @@ import { press } from "../../store/voice";
 import { NOT_NOW } from "../../components/not-now-key";
 import { notNowOf } from "./card-bars";
 import { Lines } from "./card-parts";
+import { fieldWords, valueWords } from "../../lib/field-words";
 import { CommandBlock, InlineUnicodeText } from "./command-text";
 
 const COMMAND_APPS = new Set(["Cloud computer", "Mac", "PC", "Windows", "Linux", "Computer"]);
@@ -235,6 +236,10 @@ export function AutoReviewKeys({
   );
 }
 
+/** "Close date" inside a sentence; "CRM" keeps its capitals. */
+const inSentence = (words: string) =>
+  /^[A-Z]{2}/.test(words) ? words : words.charAt(0).toLowerCase() + words.slice(1);
+
 /** The engine's line in the user's words: {"stage": "Closed lost"} reads "stage to Closed lost". */
 export function plainLine(label: string, value: string): [string, string] {
   const words: Record<string, string> = { Record: "Where", Changes: "Change" };
@@ -250,7 +255,7 @@ function plainValue(value: string): string {
         return Object.entries(parsed)
           .map(
             ([key, to]) =>
-              `${key.replaceAll("_", " ")} to ${typeof to === "string" ? to : JSON.stringify(to)}`,
+              `${inSentence(fieldWords(key))} to ${typeof to === "string" ? valueWords(to) : JSON.stringify(to)}`,
           )
           .join("; ");
     } catch {
@@ -258,5 +263,5 @@ function plainValue(value: string): string {
     }
   }
   const named = /^[\w./-]+\.md#(.+)$/.exec(trimmed);
-  return named?.[1] ?? value;
+  return named?.[1] ?? valueWords(value);
 }

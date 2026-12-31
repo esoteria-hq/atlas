@@ -53,7 +53,6 @@ describe("Home's Today in the user's time zone", () => {
 
     const row = await screen.findByRole("button", { name: "10 pm Acme pilot review" });
     expect(row).toHaveTextContent("10 pm");
-    expect(screen.getByText("Acme pilot review at 10 pm.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Globex early sync/ })).toBeNull();
   });
 

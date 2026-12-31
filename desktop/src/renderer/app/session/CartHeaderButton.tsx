@@ -23,7 +23,7 @@ export function CartHeaderButton({
       onClick={onClick}
       className="flex-none"
     >
-      <Icon name="ops" size="s" />
+      <Icon name="tag" size="s" />
       <span>Cart · {totalCount}</span>
     </Button>
   );

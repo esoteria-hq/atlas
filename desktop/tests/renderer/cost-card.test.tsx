@@ -227,8 +227,8 @@ describe("the cost card for an app action", () => {
     await proposed(new FakeEngine(), APP_SPEND);
 
     expect(appCard()).toHaveTextContent("Action Email finder");
-    expect(appCard()).toHaveTextContent("domain acme.com");
-    expect(appCard()).toHaveTextContent("full_name Priya Shah");
+    expect(appCard()).toHaveTextContent("Company site acme.com");
+    expect(appCard()).toHaveTextContent("Name Priya Shah");
     expect(appCard()).toHaveTextContent("Estimate up to 1 credit");
     expect(appCard()).toHaveTextContent("Balance 2,380 credits");
     for (const name of ["Spend credits", "Deny"])

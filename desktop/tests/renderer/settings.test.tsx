@@ -5,11 +5,11 @@ import { FakeKeys } from "./fake-keys";
 import { defaultKeys } from "../../src/shared/keys";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { DONE_BEFORE, EngineError, UNSURE } from "../../src/shared/engine-client";
-import { shownTabs, TABS } from "../../src/renderer/app/settings/settings-parts";
+import { shownSections, shownTabs, TABS } from "../../src/renderer/app/settings/settings-parts";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses, HOLDS } from "./open-main-window";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 
@@ -28,7 +28,7 @@ async function openSettings(
 
 const tabs = () => screen.getByRole("navigation", { name: "Settings" });
 const toTab = async (user: Awaited<ReturnType<typeof openSettings>>["user"], tab: string) =>
-  user.click(within(tabs()).getByRole("button", { name: tab }));
+  user.click(within(tabs()).getByRole("button", { name: HOLDS[tab] ?? tab }));
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
 beforeEach(() => {
@@ -38,81 +38,67 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const listed = () =>
-  [...tabs().children]
-    .filter((el) => el.tagName === "BUTTON" || el.className.includes("h-px"))
-    .map((key) => (key.tagName === "BUTTON" ? key.textContent : "—"));
+  within(tabs())
+    .getAllByRole("button")
+    .map((key) => key.textContent);
 const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Safety & spend, Vault, Privacy, This Mac and Where Atlas runs, then Updates and Tell us behind a line", async () => {
+  it("lists seven sections, each with its icon, and opens on You", async () => {
     await openSettings();
     expect(listed()).toEqual([
-      "Account",
-      "Auto-review",
-      "What Atlas brings",
-      "Voice & keys",
-      "Billing",
-      "Invite",
+      "You",
+      "Rules",
+      "Voice",
       "Models",
-      "Coding",
-      "Safety & spend",
-      "Vault",
-      "Privacy",
-      "This Mac",
-      "Where Atlas runs",
-      "—",
-      "Updates",
-      "Tell us",
+      "Spending",
+      "Privacy and vault",
+      "Computer",
     ]);
     for (const key of within(tabs()).getAllByRole("button"))
       expect(key.querySelector("svg")).not.toBeNull();
-    expect(within(tabs()).getByRole("button", { name: "Account" })).toHaveAttribute(
+    expect(within(tabs()).getByRole("button", { name: "You" })).toHaveAttribute(
       "aria-current",
       "page",
     );
   });
 
   it("leaves This Mac out on Windows", async () => {
-    await openSettings(new FakeSettings(), { platform: "win32" });
-    expect(listed()).not.toContain("This Mac");
-    expect(listed()).toContain("Voice & keys");
+    const { user } = await openSettings(new FakeSettings(), { platform: "win32" });
+    await toTab(user, "Where Atlas runs");
+    expect(drawn()).toEqual(["Where Atlas runs", "Coding", "Updates"]);
   });
 
-  it("leaves Voice & keys, This Mac, Where Atlas runs and Updates out at the website, keeping Models and Tell us", async () => {
-    await openSettings(new FakeSettings(), { platform: "web" });
+  it("leaves Voice, This Mac, Where Atlas runs and Updates out at the website, keeping Models", async () => {
+    const { user } = await openSettings(new FakeSettings(), { platform: "web" });
     expect(listed()).toEqual([
-      "Account",
-      "Auto-review",
-      "What Atlas brings",
-      "Billing",
-      "Invite",
+      "You",
+      "Rules",
       "Models",
-      "Coding",
-      "Safety & spend",
-      "Vault",
-      "Privacy",
-      "—",
-      "Tell us",
+      "Spending",
+      "Privacy and vault",
+      "Computer",
     ]);
+    await toTab(user, "Coding");
+    expect(drawn()).toEqual(["Coding"]);
   });
 
-  it("shows one section at a time under its own title, level with Settings, with no intro sentence", async () => {
+  it("every part a link can name is drawn in its section, under the section's name", async () => {
     const { user } = await openSettings();
-    for (const [, label] of shownTabs(false)) {
-      await toTab(user, label);
-      const section = await screen.findByRole("region", { name: label });
-      const heading = within(section).getByRole("heading", { level: 2 });
-      expect(heading).toHaveTextContent(label);
-      expect(heading).not.toHaveClass("sr-only");
-      expect(section.firstElementChild?.contains(heading)).toBe(true);
-      expect(heading.nextElementSibling?.tagName).not.toBe("P");
-      expect(drawn()).toEqual([label]);
+    for (const { label, parts } of shownSections(false)) {
+      await user.click(within(tabs()).getByRole("button", { name: label }));
+      const title = await screen.findByRole("heading", { level: 2, name: label });
+      expect(title.nextElementSibling?.tagName).not.toBe("P");
+      const names = TABS.filter(([tab]) => parts.includes(tab)).map(([, name]) => name);
+      expect(drawn()).toEqual(names);
       expect(within(tabs()).getByRole("button", { name: label })).toHaveAttribute(
         "aria-current",
         "page",
       );
     }
+    const held = shownSections(false).flatMap(({ parts }) => parts);
+    expect(shownTabs(false).map(([tab]) => tab)).toEqual([...held, "tellUs"]);
     expect(screen.queryByText("Who you are, and the devices you're signed in on.")).toBeNull();
   });
 
@@ -433,7 +419,7 @@ describe("Settings", () => {
     const menu = await screen.findByRole("menu", { name: "Account and settings" });
     await user.click(within(menu).getByRole("menuitem", { name: /^Account/ }));
     expect(await screen.findByRole("textbox", { name: "Name" })).toBeInTheDocument();
-    expect(within(tabs()).getByRole("button", { name: "Account" })).toHaveAttribute(
+    expect(within(tabs()).getByRole("button", { name: "You" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -455,7 +441,7 @@ describe("Settings", () => {
     await user.type(screen.getByRole("combobox", { name: "Search" }), "privacy");
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
-    expect(within(tabs()).getByRole("button", { name: "Privacy" })).toHaveAttribute(
+    expect(within(tabs()).getByRole("button", { name: "Privacy and vault" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -515,7 +501,8 @@ describe("Settings", () => {
   it("has no Alerts tab and no row only saying Atlas notifies you", async () => {
     const { user } = await openSettings();
     expect(within(tabs()).queryByRole("button", { name: "Alerts" })).toBeNull();
-    for (const [, label] of shownTabs(false)) {
+    for (const [tab, label] of shownTabs(false)) {
+      if (tab === "tellUs") continue;
       await toTab(user, label);
       await screen.findByRole("region", { name: label });
       expect(screen.queryByText("When Atlas needs you")).toBeNull();
@@ -691,10 +678,10 @@ describe("download readiness", () => {
     expect(within(block).queryByRole("button", { name: "Restart to update" })).toBeNull();
   });
 
-  it("draws the update's bar in plum only while it moves", async () => {
+  it("draws the update's line as far along as it is, in the warning ink only when it failed", async () => {
     const updates = new FakeUpdates();
     await openMainWindow({ bridge: updates.bridge });
-    const fillIn = async (
+    const lineIn = async (
       phase: "downloading" | "ready" | "idle" | "failed",
       progress: number | null,
     ) => {
@@ -717,13 +704,16 @@ describe("download readiness", () => {
           phase === "ready" ? "100" : String(progress ?? 0),
         ),
       );
-      const fill = bar.querySelector<HTMLElement>("[data-fill]");
-      return { fill: fill?.dataset.fill, width: fill?.style.width };
+      const line = bar.querySelector<HTMLElement>(".line");
+      return {
+        along: line?.style.getPropertyValue("--along"),
+        warns: line?.style.getPropertyValue("--line-ink") === "var(--color-warn)",
+      };
     };
-    expect(await fillIn("downloading", 64)).toEqual({ fill: "bg-work", width: "64%" });
-    expect(await fillIn("ready", null)).toEqual({ fill: "bg-ink", width: "100%" });
-    expect(await fillIn("idle", null)).toEqual({ fill: "bg-ink", width: "0%" });
-    expect(await fillIn("failed", null)).toEqual({ fill: "bg-warn", width: "0%" });
+    expect(await lineIn("downloading", 64)).toEqual({ along: "0.64", warns: false });
+    expect(await lineIn("ready", null)).toEqual({ along: "1", warns: false });
+    expect(await lineIn("idle", null)).toEqual({ along: "0", warns: false });
+    expect(await lineIn("failed", null)).toEqual({ along: "0", warns: true });
   });
 
   it("Updates tab offers Move to Applications when moveRequired and Stop and update while waiting", async () => {

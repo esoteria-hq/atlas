@@ -76,7 +76,7 @@ the call stores a saved-login row asking (`store.saved_login_rows`, its fields' 
 targets, never a value), returns `saved_login_ask` with words saying nothing was typed, and ends
 the run waiting on the user's answer (`registry._ends_run`, `register(waits_on="answer")`);
 `api/saved_logins.py` takes Allow (the site added to the login, `store.vault.add_login_site`, then
-filled) or Don't allow (the model told to offer the Secure Form or Take over). Otherwise it
+filled) or Deny (the model told to offer the Secure Form or Take over). Otherwise it
 stores a `filling` row, shown at once through `saved_login_fills.show_rows_with` (the engine
 installs the chat publisher), and calls `CloudComputer.private.fill` with `PrivateValue`s, a username part as kind `username`
 and a password part as `password`, so the service types a password only into a password field

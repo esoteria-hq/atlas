@@ -18,6 +18,7 @@ export interface Destination {
 export const DAY: readonly Destination[] = [
   { section: "home", label: "Home", icon: "home" },
   { section: "approvals", label: "Needs you", icon: "yes" },
+  { section: "calendar", label: "Calendar", icon: "cal" },
 ];
 
 /** The Work page: every business area on one page, opened by the rail's Work row. */
@@ -38,12 +39,13 @@ export const WORK: readonly Destination[] = [
 
 export const RECORDS: readonly Destination[] = [
   { section: "rolodex", label: "People", icon: "people" },
-  { section: "plugins", label: "Plugins", icon: "puzzle" },
+  { section: "library", label: "Library", icon: "layers" },
 ];
 
-const HOME_DRILLINS: readonly Destination[] = [
-  { section: "calendar", label: "Calendar", icon: "cal" },
+/** What Atlas does on its own, and what it can do. */
+export const ATLAS: readonly Destination[] = [
   { section: "routines", label: "Routines", icon: "repeat" },
+  { section: "plugins", label: "Plugins", icon: "puzzle" },
 ];
 
 const GO_RECORDS: readonly Destination[] = [
@@ -52,17 +54,18 @@ const GO_RECORDS: readonly Destination[] = [
   { section: "routines", label: "Routines", icon: "repeat" },
 ];
 
-/** The rail's pages, in order: the day, the Work page and its areas, the records. What
- * Atlas knows is on by default and opens when asked, by voice, ⌘K or Settings, not from the
- * rail. */
-export const PAGES: readonly Destination[] = [...DAY, WORK_PAGE, ...WORK, ...RECORDS];
+/** The rail's pages, in three groups: the user's day, their business (the Work page, its areas and
+ * the records), and Atlas itself. What Atlas knows opens when asked, by voice, ⌘K or the account
+ * menu, not from the rail. */
+export const PAGES: readonly Destination[] = [...DAY, WORK_PAGE, ...WORK, ...RECORDS, ...ATLAS];
 
 /**
  * The Go keys, fixed over every area, drawn or not, so a key never moves: index 0 to 9 is ⌘1 to ⌘9,
  * then ⌘0.
  */
 export const GO_KEYS: readonly { section: Section; key: string; drawn: boolean }[] = [
-  ...DAY.map((page) => ({ section: page.section, drawn: true })),
+  { section: "home" as const, drawn: true },
+  { section: "approvals" as const, drawn: true },
   ...AREAS.map((area) => ({ section: area.id, drawn: area.rail })),
   ...GO_RECORDS.map((page) => ({ section: page.section, drawn: true })),
 ]
@@ -70,7 +73,7 @@ export const GO_KEYS: readonly { section: Section; key: string; drawn: boolean }
   .map((place, i) => ({ ...place, key: String((i + 1) % 10) }));
 
 export const GO_MENU: readonly GoItem[] = GO_KEYS.flatMap((place) => {
-  const page = [...PAGES, ...HOME_DRILLINS].find((each) => each.section === place.section);
+  const page = PAGES.find((each) => each.section === place.section);
   const { section } = place;
   return place.drawn && page && isGoPage(section)
     ? [{ page: section, label: page.label, key: place.key }]
@@ -78,14 +81,12 @@ export const GO_MENU: readonly GoItem[] = GO_KEYS.flatMap((place) => {
 });
 
 export const ACCOUNT_MENU: readonly Destination[] = [
-  { section: "trail", label: "Activity", icon: "layers" },
+  { section: "trail", label: "Activity", icon: "clock" },
   { section: "connectors", label: "Connectors", icon: "plug" },
   { section: "settings", label: "Settings", icon: "gear" },
 ];
 
 export const ELSEWHERE: readonly Destination[] = [
-  ...HOME_DRILLINS,
-  { section: "library", label: "Library", icon: "doc" },
   { section: "documents", label: "Documents", icon: "doc" },
   { section: "memory", label: "What Atlas knows", icon: "book" },
 ];
@@ -119,11 +120,10 @@ export const KEEPS_ITS_PLACE: readonly Section[] = [
 ];
 
 export const RAIL_PARENT: Partial<Record<Section, Section>> = {
-  documents: "home",
-  calendar: "home",
-  routines: "home",
+  documents: "library",
+  connectors: "plugins",
   memory: "settings",
-  meeting: "home",
+  meeting: "calendar",
   person: "rolodex",
   company: "rolodex",
   deal: "rolodex",

@@ -47,20 +47,32 @@ const OTHER_PANE = "a pane that is not the page's (the rail, ⌘K's list)";
 const RESIZE = "after a resize settles, an opened card brought back into view";
 
 const NAMED: readonly (readonly [string, string, string])[] = [
+  // What Check again found, said under the keys in a card that may scroll.
+  [
+    "app/access/PlanScreen.tsx",
+    'ref={(said) => said?.scrollIntoView?.({ block: "nearest" })}',
+    WITHIN,
+  ],
   ["app/approvals/ApprovalsPage.tsx", 'found?.scrollIntoView?.({ block: "nearest" });', ARRIVAL],
   ["app/approvals/card-asking.tsx", "return bringOpenedIntoView(() =>", WITHIN],
-  ["app/calendar/CalendarPage.tsx", 'rail.current?.scrollIntoView({ block: "start" });', WITHIN],
+  [
+    "app/calendar/WeekGrid.tsx",
+    "week.scrollTop += down - week.clientHeight / 2;",
+    "the week's own hours as it is first drawn, a frame on: they open on now",
+  ],
+  ["app/cards/InteractivePlaceCard.tsx", "lane.current.scrollTo({", WITHIN],
+  ["components/stack-hand.ts", "if (cut > 1) list.scrollTop += cut;", WITHIN],
   [
     "app/cards/ProductCard.tsx",
     'child.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });',
     WITHIN,
   ],
-  ["app/connectors/ConnectedList.tsx", "bringIntoView(card, { smooth: true });", WITHIN],
   [
-    "app/files/PdfPages.tsx",
-    'slot?.scrollIntoView?.({ behavior: "smooth", block: "start" });',
+    "lib/use-lane-stop.ts",
+    'lane.scrollTo?.({ left, behavior: now || prefersReducedMotion() ? "instant" : "smooth" });',
     WITHIN,
   ],
+  ["app/files/PdfPages.tsx", "slot?.scrollIntoView?.({", WITHIN],
   [
     "app/files/SheetGrid.tsx",
     'cell?.scrollIntoView?.({ block: "nearest", inline: "nearest" });',
@@ -74,23 +86,43 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ],
   ["app/home/HomeOutput.tsx", "bringOpenedIntoView(() =>", WITHIN],
   [
+    "app/library/LibraryPage.tsx",
+    'const toStart = () => shelf.current?.querySelector("[data-walk-lane]")?.scrollTo?.({ left: 0 });',
+    WITHIN,
+  ],
+  ["app/library/LibraryPage.tsx", "at.scrollTop = was.y;", COME_BACK],
+  [
+    "app/make/shelf/use-look.ts",
+    'if (!piece.closest("[data-walk-lane]")) piece.scrollIntoView?.({ block: "nearest" });',
+    WITHIN,
+  ],
+  [
     "app/make/MakePage.tsx",
     "if (main && main.scrollTop !== scrollAt.current) main.scrollTop = scrollAt.current;",
     WITHIN,
   ],
+  ["app/meeting/MeetingPage.tsx", "column.scrollBy({", WITHIN],
   [
     "app/meeting/MeetingPage.tsx",
     "document.getElementById(`meeting-${key}`)?.scrollIntoView({",
     ARRIVAL,
   ],
-  ["app/needs/NeedsList.tsx", "bringOpenedIntoView(find);", WITHIN],
-  ["app/needs/NeedsList.tsx", "if (Math.abs(off) >= 1) pane.scrollTop += off;", WITHIN],
-  ["app/page-ask/PageAsk.tsx", 'newest.scrollIntoView({ block: "end" });', ARRIVAL],
   [
-    "app/rolodex/RolodexPage.tsx",
-    'target.scrollIntoView?.({ behavior: "smooth", block: "start" });',
+    "app/meeting/MeetingPage.tsx",
+    'document.getElementById(`turn-${turn}`)?.scrollIntoView({ block: "center" });',
     WITHIN,
   ],
+  ["app/needs/NeedsList.tsx", "if (!tray) bringOpenedIntoView(find);", WITHIN],
+  ["app/needs/NeedsList.tsx", "if (Math.abs(off) >= 1) pane.scrollTop += off;", WITHIN],
+  ["app/needs/tray-held.ts", "if (from && to) to.scrollTop = from.scrollTop;", OTHER_PANE],
+  ["app/needs/tray-motion.ts", "if (words && read) words.scrollTop = read;", OTHER_PANE],
+  [
+    "app/page-ask/PageAsk.tsx",
+    'if (newest instanceof HTMLElement) newest.scrollIntoView({ block: "nearest" });',
+    ARRIVAL,
+  ],
+  ["app/memory/MemoryLeaf.tsx", 'node?.closest(".memory-leaf")?.scrollIntoView?.({', WITHIN],
+  ["app/routines/RoutinesPage.tsx", "cardOf(run.of)?.scrollIntoView({", WITHIN],
   [
     "app/session/FullBox.tsx",
     "if (card) bringIntoView(card, { smooth: true, foot: cardFoot(card) });",
@@ -120,10 +152,16 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     WITHIN,
   ],
   ["app/session/SessionPage.tsx", "target?.scrollIntoView({", WITHIN],
+  ["app/session/SideRow.tsx", "node.scrollBy({", WITHIN],
   ["app/settings/AutoReview.tsx", 'words.scrollIntoView?.({ block: "center" });', ARRIVAL],
   [
     "app/settings/SettingsPage.tsx",
-    'else body.current?.closest("main")?.scrollTo?.({ top: 0 });',
+    'body.current?.closest("main")?.scrollTo?.({ top: 0 });',
+    ARRIVAL,
+  ],
+  [
+    "app/settings/SettingsPage.tsx",
+    'const land = () => at.scrollIntoView?.({ block: "start" });',
     ARRIVAL,
   ],
   ["app/settings/SettingsPage.tsx", 'focused.scrollIntoView?.({ block: "center" });', ARRIVAL],
@@ -152,22 +190,20 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ],
   ["app/shell/open-in-view.ts", "bringIntoView(card, { foot: cardFoot(card) });", RESIZE],
   ["app/shell/reveal-row.ts", "row.scrollIntoView({", ARRIVAL],
-  ["app/trail/TrailPage.tsx", "if (panel) bringIntoView(panel, { smooth: true });", WITHIN],
   [
-    "app/trail/TrailPage.tsx",
-    "if (receiptRef.current) bringIntoView(receiptRef.current, { smooth: true });",
-    ARRIVAL,
-  ],
-  [
-    "app/trail/TrailPage.tsx",
-    'if (row) document.getElementById(row)?.scrollIntoView({ block: "center" });',
+    "app/trail/TrailBeside.tsx",
+    'node.scrollIntoView?.({ block: "nearest", inline: "start" });',
     ARRIVAL,
   ],
   ["app/views/ViewCard.tsx", "if (scroller) scroller.scrollTop += now - top.current;", WITHIN],
-  ["app/work/Noticed.tsx", "bringOpenedIntoView(() =>", WITHIN],
   [
-    "app/work/WorkPage.tsx",
-    "if (frame && page && !wholeInView(frame)) bringIntoView(page, { smooth: true });",
+    "app/work/lane-keys.ts",
+    "else if (own.top < inner.top) list.scrollBy({ top: own.top - inner.top - SAME_PX });",
+    WITHIN,
+  ],
+  [
+    "app/work/lane-keys.ts",
+    "if (own.bottom > inner.bottom) list.scrollBy({ top: own.bottom - inner.bottom + SAME_PX });",
     WITHIN,
   ],
   ["components/card-details.tsx", "bringOpenedIntoView(() =>", WITHIN],
@@ -188,9 +224,22 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["lib/starting-scroll.ts", "if (given?.isConnected) bringIntoView(given);", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
+  [
+    "lib/use-pulled-row.ts",
+    'row.scrollBy?.({ left: by, behavior: prefersReducedMotion() ? "auto" : "smooth" });',
+    WITHIN,
+  ],
+  [
+    "lib/use-arrives-whole.ts",
+    "if (past <= node.offsetHeight + NEAR_PX) log.scrollTop = log.scrollHeight;",
+    WITHIN,
+  ],
   ["lib/use-message-jump.ts", "target.scrollIntoView({", WITHIN],
   ["lib/use-scroll-away.ts", "else pane.scrollTop = pane.scrollHeight;", WITHIN],
   ["lib/use-scroll-away.ts", "pane.scrollTo({", WITHIN],
+  ["components/walk-grid.ts", "event.target.scrollIntoView?.({", WITHIN],
+  // The themes, come to by their name in ⌘K.
+  ["app/shell/palette-sources.ts", 'revealRow("appearance");', WITHIN],
 ];
 
 it("every call that sets a scroll is named, with when it runs", () => {
@@ -213,7 +262,7 @@ it("the calls a page makes as it arrives are the ones that stand, unchanged", ()
     "app/settings/SettingsPage.tsx",
     "app/shell/lit-in-view.ts",
     "app/shell/reveal-row.ts",
-    "app/trail/TrailPage.tsx",
+    "app/trail/TrailBeside.tsx",
     "components/long-list.tsx",
   ]);
 });

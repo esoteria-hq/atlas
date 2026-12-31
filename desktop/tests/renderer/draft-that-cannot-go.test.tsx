@@ -6,7 +6,7 @@ import type { ApprovalCard } from "../../src/contract/generated";
 import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
-import { openMainWindow, railTo, cardOf } from "./open-main-window";
+import { openMainWindow, railTo, cardOf, reachAtlas } from "./open-main-window";
 import { engineDoes, messageBox, wait } from "./open-session";
 
 const ACCOUNT = "dana@northwind.io";
@@ -127,6 +127,7 @@ describe("a draft whose connection is lost", () => {
     const engine = slackRun({ lost: true });
     engine.cards.delete(POST.id);
     const page = await openMainWindow({ engine });
+    reachAtlas();
     await page.user.type(messageBox(), "Tell #deals about Acme{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
