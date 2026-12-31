@@ -32,10 +32,6 @@ BASE = "https://api.hubapi.com"
 NOW = datetime(2026, 2, 20, 10, 0, tzinfo=UTC)
 
 
-def request(method: str, url: str, **kwargs: Any) -> httpx.Request:
-    return httpx.Request(method, url, **kwargs)
-
-
 def flat_contact(
     contact_id: str,
     email: str,
@@ -93,47 +89,49 @@ def flat_deal(
 def test_owns_routes_api_data_calls_and_excludes_oauth_and_other_hosts() -> None:
     hubspot = HubSpot(USER)
 
-    assert hubspot.owns(request("GET", f"{BASE}/crm/v3/objects/contacts"))
-    assert hubspot.owns(request("POST", f"{BASE}/crm/objects/2026-09/0-3/search"))
-    assert hubspot.owns(request("GET", f"{BASE}/account-info/v3/details"))
-    assert not hubspot.owns(request("POST", f"{BASE}/oauth/v3/token"))
-    assert not hubspot.owns(request("GET", f"{BASE}/oauth/v1/access-tokens/tok-1"))
-    assert not hubspot.owns(request("DELETE", f"{BASE}/oauth/v1/refresh-tokens/ref-1"))
-    assert not hubspot.owns(request("GET", "https://app.hubspot.com/oauth/authorize"))
-    assert not hubspot.owns(request("GET", "https://slack.com/api/conversations.list"))
+    assert hubspot.owns(httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts"))
+    assert hubspot.owns(httpx.Request("POST", f"{BASE}/crm/objects/2026-09/0-3/search"))
+    assert hubspot.owns(httpx.Request("GET", f"{BASE}/account-info/v3/details"))
+    assert not hubspot.owns(httpx.Request("POST", f"{BASE}/oauth/v3/token"))
+    assert not hubspot.owns(httpx.Request("GET", f"{BASE}/oauth/v1/access-tokens/tok-1"))
+    assert not hubspot.owns(httpx.Request("DELETE", f"{BASE}/oauth/v1/refresh-tokens/ref-1"))
+    assert not hubspot.owns(httpx.Request("GET", "https://app.hubspot.com/oauth/authorize"))
+    assert not hubspot.owns(httpx.Request("GET", "https://slack.com/api/conversations.list"))
 
 
 def test_bookkeeping_endpoints_are_answered_here_for_v3_and_dated_paths() -> None:
     hubspot = HubSpot(USER, time_zone="America/New_York")
 
     for path in ("/account-info/v3/details", "/account-info/2026-09/details"):
-        details = hubspot.answer_here(request("GET", f"{BASE}{path}"))
+        details = hubspot.answer_here(httpx.Request("GET", f"{BASE}{path}"))
         assert details is not None and details.status_code == 200
         assert details.json()["timeZone"] == "America/New_York"
         assert isinstance(details.json()["portalId"], int)
 
     for path in ("/crm/v3/owners", "/crm/owners/2026-09"):
-        owners = hubspot.answer_here(request("GET", f"{BASE}{path}", params={"email": USER}))
+        owners = hubspot.answer_here(httpx.Request("GET", f"{BASE}{path}", params={"email": USER}))
         assert owners is not None and owners.status_code == 200
         [owner] = owners.json()["results"]
         assert owner["id"] == BENCH_OWNER_ID
         assert owner["email"] == USER
 
     unmatched = hubspot.answer_here(
-        request("GET", f"{BASE}/crm/v3/owners", params={"email": "other@example.com"})
+        httpx.Request("GET", f"{BASE}/crm/v3/owners", params={"email": "other@example.com"})
     )
     assert unmatched is not None and unmatched.json() == {"results": []}
 
-    found_owner = hubspot.answer_here(request("GET", f"{BASE}/crm/v3/owners/{BENCH_OWNER_ID}"))
+    found_owner = hubspot.answer_here(
+        httpx.Request("GET", f"{BASE}/crm/v3/owners/{BENCH_OWNER_ID}")
+    )
     assert found_owner is not None and found_owner.status_code == 200
     assert found_owner.json()["email"] == USER
 
-    missing_owner = hubspot.answer_here(request("GET", f"{BASE}/crm/v3/owners/999999"))
+    missing_owner = hubspot.answer_here(httpx.Request("GET", f"{BASE}/crm/v3/owners/999999"))
     assert missing_owner is not None and missing_owner.status_code == 404
     assert missing_owner.json()["category"] == "OBJECT_NOT_FOUND"
 
     for path in ("/crm/v3/pipelines/deals", "/crm/pipelines/2026-09/0-3"):
-        pipelines = hubspot.answer_here(request("GET", f"{BASE}{path}"))
+        pipelines = hubspot.answer_here(httpx.Request("GET", f"{BASE}{path}"))
         assert pipelines is not None and pipelines.status_code == 200
         [pipeline] = pipelines.json()["results"]
         assert pipeline["id"] == "default"
@@ -143,42 +141,48 @@ def test_bookkeeping_endpoints_are_answered_here_for_v3_and_dated_paths() -> Non
         )
 
     stages = hubspot.answer_here(
-        request("GET", f"{BASE}/crm/pipelines/2026-09/deals/default/stages")
+        httpx.Request("GET", f"{BASE}/crm/pipelines/2026-09/deals/default/stages")
     )
     assert stages is not None and stages.status_code == 200
     assert any(s["id"] == "closedwon" for s in stages.json()["results"])
 
-    missing_pipe = hubspot.answer_here(request("GET", f"{BASE}/crm/v3/pipelines/deals/unknown"))
+    missing_pipe = hubspot.answer_here(
+        httpx.Request("GET", f"{BASE}/crm/v3/pipelines/deals/unknown")
+    )
     assert missing_pipe is not None and missing_pipe.status_code == 404
 
-    tickets_pipeline = hubspot.answer_here(request("GET", f"{BASE}/crm/pipelines/2026-09/0-5"))
+    tickets_pipeline = hubspot.answer_here(
+        httpx.Request("GET", f"{BASE}/crm/pipelines/2026-09/0-5")
+    )
     assert tickets_pipeline is not None and tickets_pipeline.status_code == 200
     assert tickets_pipeline.json()["results"][0]["id"] == "0"
 
     empty_notes = hubspot.answer_here(
-        request("POST", f"{BASE}/crm/v3/objects/notes/search", json={})
+        httpx.Request("POST", f"{BASE}/crm/v3/objects/notes/search", json={})
     )
     assert empty_notes is not None and empty_notes.json() == {"total": 0, "results": []}
-    empty_list = hubspot.answer_here(request("GET", f"{BASE}/crm/objects/2026-09/calls"))
+    empty_list = hubspot.answer_here(httpx.Request("GET", f"{BASE}/crm/objects/2026-09/calls"))
     assert empty_list is not None and empty_list.json() == {"results": []}
     empty_batch = hubspot.answer_here(
-        request("POST", f"{BASE}/crm/v3/objects/emails/batch/read", json={"inputs": []})
+        httpx.Request("POST", f"{BASE}/crm/v3/objects/emails/batch/read", json={"inputs": []})
     )
     assert empty_batch is not None and empty_batch.json() == {"status": "COMPLETE", "results": []}
-    assert hubspot.answer_here(request("POST", f"{BASE}/crm/v3/objects/notes", json={})) is None
-    assert hubspot.answer_here(request("GET", f"{BASE}/crm/v3/objects/contacts")) is None
+    assert (
+        hubspot.answer_here(httpx.Request("POST", f"{BASE}/crm/v3/objects/notes", json={})) is None
+    )
+    assert hubspot.answer_here(httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts")) is None
 
 
 def test_asked_normalizes_dated_paths_object_type_ids_and_deal_associations() -> None:
     hubspot = HubSpot(USER)
 
     deal_list = hubspot.asked(
-        request("GET", f"{BASE}/crm/objects/2026-09/0-3", params={"limit": "50"})
+        httpx.Request("GET", f"{BASE}/crm/objects/2026-09/0-3", params={"limit": "50"})
     )
     assert deal_list == Asked("GET", f"{BASE}/crm/v3/objects/deals", {"limit": "50"})
 
     contact_patch = hubspot.asked(
-        request(
+        httpx.Request(
             "PATCH",
             f"{BASE}/crm/objects/2026-09-beta/0-1/c1",
             json={"properties": {"phone": "+1-555-0100"}},
@@ -192,21 +196,21 @@ def test_asked_normalizes_dated_paths_object_type_ids_and_deal_associations() ->
     )
 
     deal_assoc = hubspot.asked(
-        request("PUT", f"{BASE}/crm/objects/2026-09/0-3/d1/associations/default/0-1/c1")
+        httpx.Request("PUT", f"{BASE}/crm/objects/2026-09/0-3/d1/associations/default/0-1/c1")
     )
     assert deal_assoc == Asked(
         "PUT", f"{BASE}/crm/v3/objects/deals/d1/associations/contacts/c1", {}
     )
 
     flipped_assoc = hubspot.asked(
-        request("PUT", f"{BASE}/crm/v4/objects/contact/c1/associations/default/deal/d1")
+        httpx.Request("PUT", f"{BASE}/crm/v4/objects/contact/c1/associations/default/deal/d1")
     )
     assert flipped_assoc == Asked(
         "PUT", f"{BASE}/crm/v3/objects/deals/d1/associations/contacts/c1", {}
     )
 
     company_assoc = hubspot.asked(
-        request("PUT", f"{BASE}/crm/objects/2026-09/0-2/co1/associations/0-3/d1", json=[])
+        httpx.Request("PUT", f"{BASE}/crm/objects/2026-09/0-2/co1/associations/0-3/d1", json=[])
     )
     assert company_assoc == Asked(
         "PUT", f"{BASE}/crm/v3/objects/deals/d1/associations/companies/co1", {}, []
@@ -232,7 +236,7 @@ def test_response_wraps_flat_records_cleans_paging_and_maps_status_and_errors() 
     }
 
     listed = hubspot.response(
-        request("GET", f"{BASE}/crm/v3/objects/contacts"),
+        httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts"),
         json.dumps({"results": [contact], "paging": {"next": {"after": None}}}),
     )
     assert listed.status_code == 200
@@ -247,14 +251,16 @@ def test_response_wraps_flat_records_cleans_paging_and_maps_status_and_errors() 
     assert item["properties"]["tier"] == "enterprise"
 
     company_resp = hubspot.response(
-        request("POST", f"{BASE}/crm/v3/objects/companies", json={"properties": {"name": "Acme"}}),
+        httpx.Request(
+            "POST", f"{BASE}/crm/v3/objects/companies", json={"properties": {"name": "Acme"}}
+        ),
         json.dumps(company),
     )
     assert company_resp.status_code == 201
     assert company_resp.json()["properties"]["numberofemployees"] == "250"
 
     note_resp = hubspot.response(
-        request(
+        httpx.Request(
             "POST", f"{BASE}/crm/v3/objects/notes", json={"properties": {"hs_note_body": "Hi"}}
         ),
         json.dumps({"id": "n1", "properties": {"engagement_type": "NOTE"}}),
@@ -263,23 +269,23 @@ def test_response_wraps_flat_records_cleans_paging_and_maps_status_and_errors() 
     assert note_resp.json()["properties"]["engagement_type"] == "NOTE"
 
     paged = hubspot.response(
-        request("GET", f"{BASE}/crm/v3/objects/contacts"),
+        httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts"),
         json.dumps({"results": [contact], "paging": {"next": {"after": "10"}}}),
     )
     assert paged.json()["paging"] == {"next": {"after": "10"}}
 
-    archived = hubspot.response(request("DELETE", f"{BASE}/crm/v3/objects/deals/d1"), "{}")
+    archived = hubspot.response(httpx.Request("DELETE", f"{BASE}/crm/v3/objects/deals/d1"), "{}")
     assert archived.status_code == 204
     assert archived.content == b""
 
     batch_archived = hubspot.response(
-        request("POST", f"{BASE}/crm/objects/2026-09/0-3/batch/archive", json={"inputs": []}),
+        httpx.Request("POST", f"{BASE}/crm/objects/2026-09/0-3/batch/archive", json={"inputs": []}),
         "{}",
     )
     assert batch_archived.status_code == 204
 
     missing = hubspot.response(
-        request("GET", f"{BASE}/crm/v3/objects/contacts/nope"),
+        httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts/nope"),
         json.dumps({"error": {"code": 404, "message": "Contact nope not found"}}),
     )
     assert missing.status_code == 404
@@ -290,21 +296,21 @@ def test_response_wraps_flat_records_cleans_paging_and_maps_status_and_errors() 
     }
 
     bad = hubspot.response(
-        request("POST", f"{BASE}/crm/v3/objects/deals", json={}),
+        httpx.Request("POST", f"{BASE}/crm/v3/objects/deals", json={}),
         json.dumps({"error": {"code": 422, "message": "Invalid field value: amount"}}),
     )
     assert bad.status_code == 422
     assert bad.json()["category"] == "VALIDATION_ERROR"
 
     unauth = hubspot.response(
-        request("GET", f"{BASE}/crm/v3/objects/contacts"),
+        httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts"),
         json.dumps({"error": {"code": 401, "message": "No hubspot account"}}),
     )
     assert unauth.status_code == 401
     assert unauth.json()["category"] == "INVALID_AUTHENTICATION"
 
     text_err = hubspot.response(
-        request("GET", f"{BASE}/crm/v3/objects/contacts/x"),
+        httpx.Request("GET", f"{BASE}/crm/v3/objects/contacts/x"),
         json.dumps({"error": "Record not found"}),
     )
     assert text_err.status_code == 404
@@ -326,7 +332,7 @@ def test_contact_search_forwards_native_filters_and_emulates_query_and_timestamp
             return json.dumps({"results": [priya, dan]})
         raise AssertionError(f"unexpected call: {call}")
 
-    native = request(
+    native = httpx.Request(
         "POST",
         f"{BASE}/crm/objects/2026-09/0-1/search",
         json={
@@ -344,7 +350,7 @@ def test_contact_search_forwards_native_filters_and_emulates_query_and_timestamp
     assert [r["id"] for r in native_resp.json()["results"]] == ["c1"]
     assert seen[-1].url == f"{BASE}/crm/v3/objects/contacts/search"
 
-    word_search = request(
+    word_search = httpx.Request(
         "POST",
         f"{BASE}/crm/v3/objects/contacts/search",
         json={"query": "globex dan", "limit": 10},
@@ -355,7 +361,7 @@ def test_contact_search_forwards_native_filters_and_emulates_query_and_timestamp
     assert [r["id"] for r in word_resp.json()["results"]] == ["c2"]
 
     cutoff_ms = str(int(datetime(2026, 2, 15, 0, 0, tzinfo=UTC).timestamp() * 1000))
-    ts_search = request(
+    ts_search = httpx.Request(
         "POST",
         f"{BASE}/crm/v3/objects/contacts/search",
         json={
@@ -389,7 +395,7 @@ def test_deal_search_pages_list_filters_sorts_and_paginates() -> None:
             body["paging"] = {"next": {"after": str(after + 2)}}
         return json.dumps(body)
 
-    sent = request(
+    sent = httpx.Request(
         "POST",
         f"{BASE}/crm/objects/2026-09/0-3/search",
         json={
@@ -439,25 +445,25 @@ def test_get_one_handles_legacy_deals_companies_and_id_property() -> None:
         raise AssertionError(f"unexpected call: {call}")
 
     got_deal = asyncio.run(
-        hubspot.answer(request("GET", f"{BASE}/crm/objects/2026-09/0-3/d1"), fetch)
+        hubspot.answer(httpx.Request("GET", f"{BASE}/crm/objects/2026-09/0-3/d1"), fetch)
     )
     assert got_deal.status_code == 200
     assert got_deal.json()["properties"]["dealname"] == "Acme Pilot"
 
     got_company = asyncio.run(
-        hubspot.answer(request("GET", f"{BASE}/crm/v3/objects/companies/co1"), fetch)
+        hubspot.answer(httpx.Request("GET", f"{BASE}/crm/v3/objects/companies/co1"), fetch)
     )
     assert got_company.status_code == 200
     assert got_company.json()["properties"]["name"] == "Acme"
 
     missing_company = asyncio.run(
-        hubspot.answer(request("GET", f"{BASE}/crm/v3/objects/companies/co9"), fetch)
+        hubspot.answer(httpx.Request("GET", f"{BASE}/crm/v3/objects/companies/co9"), fetch)
     )
     assert missing_company.status_code == 404
 
     by_email = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "GET",
                 f"{BASE}/crm/v3/objects/contacts/priya@acme.com",
                 params={"idProperty": "email"},
@@ -507,7 +513,7 @@ def test_batch_read_create_and_update_translate_to_world_calls() -> None:
 
     read_resp = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/v3/objects/contacts/batch/read",
                 json={"inputs": [{"id": "c1"}, {"id": "missing"}], "properties": ["email"]},
@@ -520,7 +526,7 @@ def test_batch_read_create_and_update_translate_to_world_calls() -> None:
 
     create_resp = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/objects/2026-09/contacts/batch/create",
                 json={"inputs": [{"properties": {"email": "new@acme.com", "firstname": "Ada"}}]},
@@ -533,7 +539,7 @@ def test_batch_read_create_and_update_translate_to_world_calls() -> None:
 
     update_resp = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/v3/objects/contacts/batch/update",
                 json={"inputs": [{"id": "c1", "properties": {"firstname": "Priya-Updated"}}]},
@@ -551,7 +557,7 @@ def test_batch_upsert_updates_existing_and_creates_new_contacts() -> None:
 
     upsert_resp = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/objects/2026-09/contacts/batch/upsert",
                 json={
@@ -595,7 +601,7 @@ def test_associations_read_reverse_lookup_and_batch_associate() -> None:
 
     forward = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/v4/associations/deals/contacts/batch/read",
                 json={"inputs": [{"id": "101"}, {"id": "404"}]},
@@ -619,7 +625,7 @@ def test_associations_read_reverse_lookup_and_batch_associate() -> None:
 
     reverse = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/associations/2026-09/0-1/0-3/batch/read",
                 json={"inputs": [{"id": "5512"}]},
@@ -633,14 +639,14 @@ def test_associations_read_reverse_lookup_and_batch_associate() -> None:
 
     single_get = asyncio.run(
         hubspot.answer(
-            request("GET", f"{BASE}/crm/objects/2026-09/0-3/101/associations/0-2"), fetch
+            httpx.Request("GET", f"{BASE}/crm/objects/2026-09/0-3/101/associations/0-2"), fetch
         )
     )
     assert single_get.json() == {"results": [{"toObjectId": 88120, "associationTypes": []}]}
 
     untracked = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/v4/associations/contacts/companies/batch/read",
                 json={"inputs": [{"id": "5512"}]},
@@ -653,7 +659,7 @@ def test_associations_read_reverse_lookup_and_batch_associate() -> None:
 
     batch_put = asyncio.run(
         hubspot.answer(
-            request(
+            httpx.Request(
                 "POST",
                 f"{BASE}/crm/associations/2026-09/0-1/0-3/batch/associate/default",
                 json={"inputs": [{"from": {"id": "999"}, "to": {"id": "101"}}]},

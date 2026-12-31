@@ -16,57 +16,53 @@ type Json = dict[str, Any]
 BASE = "https://northwind.my.salesforce.com/services/data/v67.0"
 
 
-def request(method: str, url: str, **kwargs: Any) -> httpx.Request:
-    return httpx.Request(method, url, **kwargs)
-
-
 def test_metadata_endpoints_list_resources_sobjects_and_describe_fields() -> None:
     sf = Salesforce()
 
-    root = sf.answer_here(request("GET", f"{BASE}/"))
+    root = sf.answer_here(httpx.Request("GET", f"{BASE}/"))
     assert root is not None and root.status_code == 200
     root_body = root.json()
     assert root_body["sobjects"] == "/services/data/v67.0/sobjects"
     assert root_body["query"] == "/services/data/v67.0/query"
     assert root_body["search"] == "/services/data/v67.0/search"
 
-    root_no_slash = sf.answer_here(request("GET", BASE))
+    root_no_slash = sf.answer_here(httpx.Request("GET", BASE))
     assert root_no_slash is not None and root_no_slash.status_code == 200
 
-    listed = sf.answer_here(request("GET", f"{BASE}/sobjects"))
+    listed = sf.answer_here(httpx.Request("GET", f"{BASE}/sobjects"))
     assert listed is not None and listed.status_code == 200
     names = {item["name"] for item in listed.json()["sobjects"]}
     assert {"Account", "Contact", "Lead", "Opportunity", "Task", "Note", "Campaign"} <= names
 
-    lead = sf.answer_here(request("GET", f"{BASE}/sobjects/Lead/describe"))
+    lead = sf.answer_here(httpx.Request("GET", f"{BASE}/sobjects/Lead/describe"))
     assert lead is not None and lead.status_code == 200
     lead_fields = {f["name"]: f for f in lead.json()["fields"]}
     assert {"HasOpenedEmail", "DaysSinceActivity", "LeadScore", "AnnualRevenue"} <= set(lead_fields)
     assert lead_fields["HasOpenedEmail"]["type"] == "boolean"
     assert lead_fields["LeadScore"]["type"] == "int"
 
-    account = sf.answer_here(request("GET", f"{BASE}/sobjects/Account/describe"))
+    account = sf.answer_here(httpx.Request("GET", f"{BASE}/sobjects/Account/describe"))
     assert account is not None and account.status_code == 200
     account_fields = {f["name"] for f in account.json()["fields"]}
     assert {"Tier", "AnnualRevenue", "HealthStatus", "ContractRenewalDate"} <= account_fields
 
-    opp = sf.answer_here(request("GET", f"{BASE}/sobjects/Opportunity/describe"))
+    opp = sf.answer_here(httpx.Request("GET", f"{BASE}/sobjects/Opportunity/describe"))
     assert opp is not None and opp.status_code == 200
     opp_fields = {f["name"]: f for f in opp.json()["fields"]}
     assert "Risk_Level__c" in opp_fields and opp_fields["Risk_Level__c"]["custom"] is True
 
-    note = sf.answer_here(request("GET", f"{BASE}/sobjects/Note/describe"))
+    note = sf.answer_here(httpx.Request("GET", f"{BASE}/sobjects/Note/describe"))
     assert note is not None and note.status_code == 200
     assert {"Id", "ParentId", "Title", "Body"} <= {f["name"] for f in note.json()["fields"]}
 
-    unknown = sf.answer_here(request("GET", f"{BASE}/sobjects/NonExistent__c/describe"))
+    unknown = sf.answer_here(httpx.Request("GET", f"{BASE}/sobjects/NonExistent__c/describe"))
     assert unknown is not None and unknown.status_code == 404
     assert unknown.json()[0]["errorCode"] == "NOT_FOUND"
 
 
 def test_dict_shaped_errors_return_matching_http_status_and_salesforce_error_array() -> None:
     sf = Salesforce()
-    req = request("GET", f"{BASE}/sobjects/Contact/003MISSING00000001")
+    req = httpx.Request("GET", f"{BASE}/sobjects/Contact/003MISSING00000001")
 
     missing = sf.response(
         req,
@@ -78,7 +74,7 @@ def test_dict_shaped_errors_return_matching_http_status_and_salesforce_error_arr
     ]
 
     bad_sosl = sf.response(
-        request("GET", f"{BASE}/search", params={"q": "SELECT Id FROM Contact"}),
+        httpx.Request("GET", f"{BASE}/search", params={"q": "SELECT Id FROM Contact"}),
         json.dumps(
             {
                 "error": {
@@ -111,21 +107,21 @@ def test_dict_shaped_errors_return_matching_http_status_and_salesforce_error_arr
 def test_patch_with_null_clears_string_fields_on_contact_and_lead() -> None:
     sf = Salesforce()
 
-    contact_patch = request(
+    contact_patch = httpx.Request(
         "PATCH",
         f"{BASE}/sobjects/Contact/003BENCH0000000001",
         json={"Email": None, "Title": "VP"},
     )
     assert sf.asked(contact_patch).body == {"Email": "", "Title": "VP"}
 
-    lead_patch = request(
+    lead_patch = httpx.Request(
         "PATCH",
         f"{BASE}/sobjects/Lead/00QBENCH0000000001",
         json={"Email": None, "Phone": None, "AnnualRevenue": None},
     )
     assert sf.asked(lead_patch).body == {"Email": "", "Phone": "", "AnnualRevenue": None}
 
-    account_patch = request(
+    account_patch = httpx.Request(
         "PATCH",
         f"{BASE}/sobjects/Account/001BENCH0000000001",
         json={"Phone": None},
@@ -136,7 +132,7 @@ def test_patch_with_null_clears_string_fields_on_contact_and_lead() -> None:
 def test_is_deleted_predicates_rewrite_outside_string_literals() -> None:
     sf = Salesforce()
 
-    deleted_req = request(
+    deleted_req = httpx.Request(
         "GET",
         f"{BASE}/query",
         params={"q": "SELECT Id, Name FROM Account WHERE IsDeleted = false ORDER BY Name"},
@@ -145,14 +141,14 @@ def test_is_deleted_predicates_rewrite_outside_string_literals() -> None:
     assert "IsDeleted" not in rewritten_deleted
     assert "Id IS NOT NULL" in rewritten_deleted
 
-    literal_req = request(
+    literal_req = httpx.Request(
         "GET",
         f"{BASE}/query",
         params={"q": "SELECT Id FROM Account WHERE Description = 'IsDeleted = false'"},
     )
     assert "Description = 'IsDeleted = false'" in sf.asked(literal_req).params["q"]
 
-    task_req = request(
+    task_req = httpx.Request(
         "GET",
         f"{BASE}/query",
         params={"q": "SELECT Id, Subject FROM Task WHERE IsDeleted = false AND IsClosed = true"},
@@ -165,7 +161,7 @@ def test_is_deleted_predicates_rewrite_outside_string_literals() -> None:
 def test_opportunity_closed_won_predicates_and_response_sync() -> None:
     sf = Salesforce()
 
-    opp_req = request(
+    opp_req = httpx.Request(
         "GET",
         f"{BASE}/query",
         params={
@@ -233,7 +229,7 @@ def test_opportunity_closed_won_predicates_and_response_sync() -> None:
             }
         )
 
-    no_stage_req = request(
+    no_stage_req = httpx.Request(
         "GET",
         f"{BASE}/query",
         params={"q": "SELECT Id, Name, IsClosed, IsWon FROM Opportunity"},
@@ -247,7 +243,7 @@ def test_opportunity_closed_won_predicates_and_response_sync() -> None:
 
 def test_sosl_maps_search_records_to_salesforce_search_records_key() -> None:
     sf = Salesforce()
-    req = request("GET", f"{BASE}/search", params={"q": "FIND {Acme} IN ALL FIELDS"})
+    req = httpx.Request("GET", f"{BASE}/search", params={"q": "FIND {Acme} IN ALL FIELDS"})
     raw = json.dumps(
         {
             "success": True,
@@ -274,7 +270,7 @@ def test_unknown_soql_fields_return_400_invalid_field_while_atlas_queries_pass()
     sf = Salesforce()
 
     bad_lead = sf.answer_here(
-        request(
+        httpx.Request(
             "GET",
             f"{BASE}/query",
             params={"q": "SELECT Id, IsEmailOpened__c, Lead_Score__c FROM Lead"},
@@ -285,7 +281,7 @@ def test_unknown_soql_fields_return_400_invalid_field_while_atlas_queries_pass()
     assert "IsEmailOpened__c" in bad_lead.json()[0]["message"]
 
     bad_rel = sf.answer_here(
-        request(
+        httpx.Request(
             "GET",
             f"{BASE}/query",
             params={"q": "SELECT Id, Account.NonExistent__c FROM Opportunity"},
@@ -295,7 +291,7 @@ def test_unknown_soql_fields_return_400_invalid_field_while_atlas_queries_pass()
     assert bad_rel.json()[0]["errorCode"] == "INVALID_FIELD"
 
     good_lead = sf.answer_here(
-        request(
+        httpx.Request(
             "GET",
             f"{BASE}/query",
             params={"q": "SELECT Id, HasOpenedEmail, DaysSinceActivity, LeadScore FROM Lead"},
@@ -307,11 +303,11 @@ def test_unknown_soql_fields_return_400_invalid_field_while_atlas_queries_pass()
         if obj.name in {"ContentNote", "EmailMessage"}:
             continue
         soql = f"SELECT {salesforce_records.fields(obj)} FROM {obj.name}"
-        assert sf.answer_here(request("GET", f"{BASE}/query", params={"q": soql})) is None
+        assert sf.answer_here(httpx.Request("GET", f"{BASE}/query", params={"q": soql})) is None
     for obj in salesforce_records.OBJECTS:
         if obj.name in salesforce_changes.FIELDS:
             soql = salesforce_changes.soql(obj, "006BENCH0000000001")
-            assert sf.answer_here(request("GET", f"{BASE}/query", params={"q": soql})) is None
+            assert sf.answer_here(httpx.Request("GET", f"{BASE}/query", params={"q": soql})) is None
 
 
 def test_dotted_relationship_fields_nest_without_overwriting_record_name() -> None:
@@ -346,7 +342,7 @@ def test_dotted_relationship_fields_nest_without_overwriting_record_name() -> No
             return json.dumps({"records": [{"Id": "005A", "Name": "Alex Owner"}]})
         return json.dumps({"records": []})
 
-    req = request(
+    req = httpx.Request(
         "GET",
         f"{BASE}/query",
         params={

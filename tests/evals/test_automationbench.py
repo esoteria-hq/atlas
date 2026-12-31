@@ -42,15 +42,11 @@ JORDANS_EMAIL: Json = {
 }
 
 
-def request(method: str, url: str, **kwargs: Any) -> httpx.Request:
-    return httpx.Request(method, url, **kwargs)
-
-
 def test_a_thread_read_gets_gmails_headers_and_base64url_text() -> None:
     url = "https://gmail.googleapis.com/gmail/v1/users/me/threads/thr_3001?format=full"
     text = json.dumps({"id": "thr_3001", "messages": [JORDANS_EMAIL]})
 
-    thread = Gmail(USER).response(request("GET", url), text).json()
+    thread = Gmail(USER).response(httpx.Request("GET", url), text).json()
 
     [message] = thread["messages"]
     headers = {h["name"]: h["value"] for h in message["payload"]["headers"]}
@@ -73,7 +69,7 @@ def test_a_metadata_read_keeps_only_the_headers_it_names() -> None:
         "?format=metadata&metadataHeaders=From&metadataHeaders=Subject"
     )
 
-    message = Gmail(USER).response(request("GET", url), json.dumps(JORDANS_EMAIL)).json()
+    message = Gmail(USER).response(httpx.Request("GET", url), json.dumps(JORDANS_EMAIL)).json()
 
     assert [h["name"] for h in message["payload"]["headers"]] == ["From", "Subject"]
     assert "parts" not in message["payload"]
@@ -84,9 +80,9 @@ def test_gmails_refusal_keeps_its_status_and_the_mailbox_bookkeeping_is_answered
     missing = json.dumps({"error": {"code": 404, "message": "Message msg_9 not found"}})
     url = "https://gmail.googleapis.com/gmail/v1/users/me/messages/msg_9"
 
-    assert gmail.response(request("GET", url), missing).status_code == 404
+    assert gmail.response(httpx.Request("GET", url), missing).status_code == 404
     profile = gmail.answer_here(
-        request("GET", "https://gmail.googleapis.com/gmail/v1/users/me/profile")
+        httpx.Request("GET", "https://gmail.googleapis.com/gmail/v1/users/me/profile")
     )
     assert profile is not None and profile.json()["emailAddress"] == USER
 
@@ -94,7 +90,7 @@ def test_gmails_refusal_keeps_its_status_and_the_mailbox_bookkeeping_is_answered
 def test_salesforce_calls_move_to_the_simulated_version_and_refusals_become_error_lists() -> None:
     salesforce = Salesforce()
     url = "https://northwind.my.salesforce.com/services/data/v67.0/queryAll"
-    sent = request("GET", url, params={"q": "SELECT Id, SystemModstamp FROM Contact"})
+    sent = httpx.Request("GET", url, params={"q": "SELECT Id, SystemModstamp FROM Contact"})
 
     asked = salesforce.asked(sent)
 
@@ -143,7 +139,9 @@ def test_a_composite_graph_runs_step_by_step_with_earlier_ids_filled_in() -> Non
     }
     url = "https://northwind.my.salesforce.com/services/data/v67.0/composite/graph"
 
-    answered = asyncio.run(Salesforce().answer(request("POST", url, json=graph), fetch)).json()
+    answered = asyncio.run(
+        Salesforce().answer(httpx.Request("POST", url, json=graph), fetch)
+    ).json()
 
     base = "https://northwind.my.salesforce.com/services/data/v61.0/sobjects"
     assert [(a.method, a.url, a.body) for a in asked] == [
@@ -159,31 +157,31 @@ def test_a_composite_graph_runs_step_by_step_with_earlier_ids_filled_in() -> Non
 def test_a_real_orgs_organization_and_stages_are_answered_here() -> None:
     query = "https://northwind.my.salesforce.com/services/data/v67.0/query"
     stages = Salesforce().answer_here(
-        request("GET", query, params={"q": "SELECT ApiName FROM OpportunityStage"})
+        httpx.Request("GET", query, params={"q": "SELECT ApiName FROM OpportunityStage"})
     )
     assert stages is not None
     assert "Closed Won" in [r["ApiName"] for r in stages.json()["records"]]
-    contacts = request("GET", query, params={"q": "SELECT Id FROM Contact"})
+    contacts = httpx.Request("GET", query, params={"q": "SELECT Id FROM Contact"})
     assert Salesforce().answer_here(contacts) is None
 
 
 def test_slack_reads_go_as_get_and_refusals_and_search_matches_take_slacks_shape() -> None:
     slack = Slack("UBENCH0USER")
-    history = request(
+    history = httpx.Request(
         "POST", "https://slack.com/api/conversations.history", data={"channel": "CGENERAL"}
     )
-    post = request("POST", "https://slack.com/api/chat.postMessage", data={"channel": "C1"})
-    own = request("POST", "https://slack.com/api/users.info", data={"user": "UBENCH0USER"})
+    post = httpx.Request("POST", "https://slack.com/api/chat.postMessage", data={"channel": "C1"})
+    own = httpx.Request("POST", "https://slack.com/api/users.info", data={"user": "UBENCH0USER"})
 
     assert slack.asked(history) == Asked(
         "GET", "https://slack.com/api/conversations.history", {"channel": "CGENERAL"}
     )
     assert slack.asked(post).method == "POST"
     assert not slack.owns(own)
-    assert not slack.owns(request("POST", "https://slack.com/api/auth.test"))
+    assert not slack.owns(httpx.Request("POST", "https://slack.com/api/auth.test"))
     refused = slack.response(post, json.dumps({"ok": False, "error": "Channel 'C1' not found"}))
     assert refused.json() == {"ok": False, "error": "channel_not_found"}
-    search = request("POST", "https://slack.com/api/search.messages", data={"query": "deal"})
+    search = httpx.Request("POST", "https://slack.com/api/search.messages", data={"query": "deal"})
     found = {"ok": True, "messages": {"matches": [{"channel": "CGENERAL", "text": "deal"}]}}
     [match] = slack.response(search, json.dumps(found)).json()["messages"]["matches"]
     assert match["channel"] == {"id": "CGENERAL", "name": "CGENERAL"}
@@ -202,14 +200,14 @@ def test_calendar_answers_are_unwrapped_into_googles_items_with_a_primary_calend
     }
 
     calendars = calendar.response(
-        request("GET", f"{base}/users/me/calendarList"), json.dumps(listed)
+        httpx.Request("GET", f"{base}/users/me/calendarList"), json.dumps(listed)
     ).json()
     events = calendar.response(
-        request("GET", f"{base}/calendars/cal_primary/events"),
+        httpx.Request("GET", f"{base}/calendars/cal_primary/events"),
         json.dumps({"success": True, "events": [event]}),
     ).json()
     made = calendar.response(
-        request("POST", f"{base}/calendars/primary/events"),
+        httpx.Request("POST", f"{base}/calendars/primary/events"),
         json.dumps({"success": True, "event": event}),
     ).json()
 
@@ -227,7 +225,7 @@ def test_free_busy_is_read_from_the_calendars_events() -> None:
         "timeMax": "2026-02-22T00:00:00Z",
         "items": [{"id": "primary"}],
     }
-    sent = request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
+    sent = httpx.Request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
     event = {
         "start": {"dateTime": "2026-02-21T15:00:00Z"},
         "end": {"dateTime": "2026-02-21T16:00:00Z"},
@@ -578,15 +576,15 @@ def test_transport_preserves_query_and_marks_slack_ok_false_and_http_errors_fail
 
     sf_url = "https://northwind.my.salesforce.com/services/data/v67.0/query"
     reqs = [
-        request(
+        httpx.Request(
             "POST",
             "https://slack.com/api/chat.postMessage",
             json={"channel": "C_BAD", "text": "hi"},
         ),
-        request(
+        httpx.Request(
             "GET", sf_url, params={"q": "SELECT Id FROM Contact WHERE Name = '" + "a" * 1200 + "'"}
         ),
-        request("GET", sf_url, params={"q": "SELECT Name FROM Organization"}),
+        httpx.Request("GET", sf_url, params={"q": "SELECT Name FROM Organization"}),
     ]
     for req in reqs:
         asyncio.run(transport.handle_async_request(req))
@@ -611,7 +609,7 @@ def test_free_busy_fetches_every_requested_calendar_and_only_errors_when_world_r
         "timeMax": "2026-02-22T00:00:00Z",
         "items": [{"id": "primary"}, {"id": "alice@example.com"}, {"id": "missing@example.com"}],
     }
-    sent = request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
+    sent = httpx.Request("POST", "https://www.googleapis.com/calendar/v3/freeBusy", json=body)
     asked: list[Asked] = []
     by_cal: dict[str, Json] = {
         "primary": {

@@ -17,10 +17,6 @@ type Json = dict[str, Any]
 _BASE = "https://sheets.googleapis.com/v4/spreadsheets"
 
 
-def _req(method: str, url: str, **kwargs: Any) -> httpx.Request:
-    return httpx.Request(method, url, **kwargs)
-
-
 def test_get_by_data_filter_metadata_only_reads_spreadsheet_and_preserves_errors() -> None:
     gf = GoogleFiles()
     asked: list[Asked] = []
@@ -65,7 +61,7 @@ def test_get_by_data_filter_metadata_only_reads_spreadsheet_and_preserves_errors
             )
         return json.dumps(meta)
 
-    req = _req(
+    req = httpx.Request(
         "POST",
         f"{_BASE}/ss_diversity_5115:getByDataFilter",
         params={"fields": "properties(title),sheets(properties(sheetId,title))"},
@@ -90,7 +86,7 @@ def test_get_by_data_filter_metadata_only_reads_spreadsheet_and_preserves_errors
 
     missing = asyncio.run(
         gf.answer(
-            _req("POST", f"{_BASE}/ss_missing:getByDataFilter", json={"dataFilters": []}),
+            httpx.Request("POST", f"{_BASE}/ss_missing:getByDataFilter", json={"dataFilters": []}),
             fetch,
         )
     )
@@ -98,7 +94,9 @@ def test_get_by_data_filter_metadata_only_reads_spreadsheet_and_preserves_errors
 
     unconnected = asyncio.run(
         gf.answer(
-            _req("POST", f"{_BASE}/ss_unconnected:getByDataFilter", json={"dataFilters": []}),
+            httpx.Request(
+                "POST", f"{_BASE}/ss_unconnected:getByDataFilter", json={"dataFilters": []}
+            ),
             fetch,
         )
     )
@@ -152,7 +150,7 @@ def test_get_by_data_filter_with_grid_data_populates_cell_rows_for_filtered_shee
             )
         return json.dumps(meta)
 
-    req = _req(
+    req = httpx.Request(
         "POST",
         f"{_BASE}/ss_deals:getByDataFilter",
         params={"fields": "properties,sheets.properties,sheets.data.rowData.values"},
@@ -224,7 +222,7 @@ def test_get_by_data_filter_supports_grid_range_and_empty_filters_with_grid_data
             )
         return json.dumps(meta)
 
-    grid_req = _req(
+    grid_req = httpx.Request(
         "POST",
         f"{_BASE}/ss_1:getByDataFilter",
         json={
@@ -248,7 +246,7 @@ def test_get_by_data_filter_supports_grid_range_and_empty_filters_with_grid_data
     assert grid_resp.json()["sheets"][0]["data"][0]["startRow"] == 1
     assert asked[-1].params == {"ranges": ["'Tab B'!A2:C4"]}
 
-    all_req = _req(
+    all_req = httpx.Request(
         "POST",
         f"{_BASE}/ss_1:getByDataFilter",
         json={"includeGridData": True, "dataFilters": []},
@@ -300,7 +298,9 @@ def test_values_batch_update_fans_out_to_put_and_aggregates_totals() -> None:
         ],
     }
     resp = asyncio.run(
-        gf.answer(_req("POST", f"{_BASE}/ss_inv_tracker/values:batchUpdate", json=payload), fetch)
+        gf.answer(
+            httpx.Request("POST", f"{_BASE}/ss_inv_tracker/values:batchUpdate", json=payload), fetch
+        )
     )
 
     assert resp.status_code == 200
@@ -362,7 +362,9 @@ def test_values_batch_update_handles_columns_omitted_response_data_empty_and_err
         ],
     }
     col_resp = asyncio.run(
-        gf.answer(_req("POST", f"{_BASE}/ss_1/values:batchUpdate", json=col_payload), fetch)
+        gf.answer(
+            httpx.Request("POST", f"{_BASE}/ss_1/values:batchUpdate", json=col_payload), fetch
+        )
     )
     assert col_resp.status_code == 200
     assert "updatedData" not in col_resp.json()["responses"][0]
@@ -370,7 +372,9 @@ def test_values_batch_update_handles_columns_omitted_response_data_empty_and_err
     assert asked[-1].body["values"] == [["h1", "h2"], ["v1", "v2"]]
 
     empty_resp = asyncio.run(
-        gf.answer(_req("POST", f"{_BASE}/ss_1/values:batchUpdate", json={"data": []}), fetch)
+        gf.answer(
+            httpx.Request("POST", f"{_BASE}/ss_1/values:batchUpdate", json={"data": []}), fetch
+        )
     )
     assert empty_resp.status_code == 200
     assert empty_resp.json() == {
@@ -384,7 +388,7 @@ def test_values_batch_update_handles_columns_omitted_response_data_empty_and_err
 
     bad_resp = asyncio.run(
         gf.answer(
-            _req(
+            httpx.Request(
                 "POST",
                 f"{_BASE}/ss_1/values:batchUpdate",
                 json={"data": [{"range": "'BadTab'!A1", "values": [["x"]]}]},
@@ -400,11 +404,11 @@ def test_quoted_tab_and_a1_ranges_are_normalized_across_all_value_endpoints() ->
     gf = GoogleFiles()
 
     # Path-based endpoints: bare quoted tab names fail in AutomationBench without `!A:ZZ`.
-    get_asked = gf.asked(_req("GET", f"{_BASE}/ss_1/values/%27Industry%20Restrictions%27"))
+    get_asked = gf.asked(httpx.Request("GET", f"{_BASE}/ss_1/values/%27Industry%20Restrictions%27"))
     assert unquote(get_asked.url.split("/values/", 1)[1]) == "'Industry Restrictions'!A:ZZ"
 
     put_asked = gf.asked(
-        _req(
+        httpx.Request(
             "PUT",
             f"{_BASE}/ss_1/values/%27Q2%20Balances%27",
             params={"valueInputOption": "RAW"},
@@ -415,7 +419,7 @@ def test_quoted_tab_and_a1_ranges_are_normalized_across_all_value_endpoints() ->
     assert put_asked.body["range"] == "'Q2 Balances'!A:ZZ"
 
     append_asked = gf.asked(
-        _req(
+        httpx.Request(
             "POST",
             f"{_BASE}/ss_1/values/%27Q2%20Balances%27:append",
             params={"valueInputOption": "RAW"},
@@ -425,18 +429,22 @@ def test_quoted_tab_and_a1_ranges_are_normalized_across_all_value_endpoints() ->
     assert append_asked.url.endswith(":append")
     assert unquote(append_asked.url.split("/values/", 1)[1]) == "'Q2 Balances'!A:ZZ:append"
 
-    clear_asked = gf.asked(_req("POST", f"{_BASE}/ss_1/values/%27Q2%20Balances%27:clear", json={}))
+    clear_asked = gf.asked(
+        httpx.Request("POST", f"{_BASE}/ss_1/values/%27Q2%20Balances%27:clear", json={})
+    )
     assert clear_asked.url.endswith(":clear")
     assert unquote(clear_asked.url.split("/values/", 1)[1]) == "'Q2 Balances'!A:ZZ:clear"
 
     # Escaped single quotes inside quoted sheet names are unescaped for AutomationBench.
-    apos_path = gf.asked(_req("GET", f"{_BASE}/ss_1/values/%27Bob%27%27s%20Sheet%27%21A1:C5"))
+    apos_path = gf.asked(
+        httpx.Request("GET", f"{_BASE}/ss_1/values/%27Bob%27%27s%20Sheet%27%21A1:C5")
+    )
     assert unquote(apos_path.url.split("/values/", 1)[1]) == "Bob's Sheet!A1:C5"
 
     # batchGet preserves bare A1 ranges, normalizes quoted tabs (including A1-like tab names),
     # and unescapes doubled apostrophes.
     batch_asked = gf.asked(
-        _req(
+        httpx.Request(
             "GET",
             f"{_BASE}/ss_1/values:batchGet",
             params=[
@@ -459,13 +467,17 @@ def test_quoted_tab_and_a1_ranges_are_normalized_across_all_value_endpoints() ->
     }
 
     # Row-id shorthand, lookup, and bare A1 path ranges stay untouched.
-    bare_a1 = gf.asked(_req("GET", f"{_BASE}/ss_1/values/A1:B3"))
+    bare_a1 = gf.asked(httpx.Request("GET", f"{_BASE}/ss_1/values/A1:B3"))
     assert bare_a1.url == f"{_BASE}/ss_1/values/A1:B3"
-    rows_put = gf.asked(_req("PUT", f"{_BASE}/ss_1/values/ws_1/rows/row_1", json={"cells": {}}))
+    rows_put = gf.asked(
+        httpx.Request("PUT", f"{_BASE}/ss_1/values/ws_1/rows/row_1", json={"cells": {}})
+    )
     assert rows_put.url == f"{_BASE}/ss_1/values/ws_1/rows/row_1"
-    shorthand_put = gf.asked(_req("PUT", f"{_BASE}/ss_1/values/ws_1/row_1", json={"cells": {}}))
+    shorthand_put = gf.asked(
+        httpx.Request("PUT", f"{_BASE}/ss_1/values/ws_1/row_1", json={"cells": {}})
+    )
     assert shorthand_put.url == f"{_BASE}/ss_1/values/ws_1/row_1"
     lookup_get = gf.asked(
-        _req("GET", f"{_BASE}/ss_1/values/ws_1:lookup", params={"lookupKey": "a"})
+        httpx.Request("GET", f"{_BASE}/ss_1/values/ws_1:lookup", params={"lookupKey": "a"})
     )
     assert lookup_get.url == f"{_BASE}/ss_1/values/ws_1:lookup"

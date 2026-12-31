@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import sqlite3
 
 from atlas.forgotten_topics import topic_of
 from atlas.memory import credentials
@@ -14,10 +13,6 @@ from atlas.store.references import NewReference
 from atlas.text_security import redact
 
 _VAULT_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
-
-
-def _db() -> sqlite3.Connection:
-    return connect()
 
 
 def test_detects_and_scrubs_plain_and_unicode_obfuscated_cards() -> None:
@@ -77,7 +72,7 @@ def test_memory_credentials_and_text_security_block_obfuscated_pci_and_keys() ->
 
 
 def test_forget_queue_and_references_never_store_raw_pci() -> None:
-    db = _db()
+    db = connect()
     try:
         topic = topic_of("Backup Visa 4111\u200b-1111-1111-1111 CVV 731")
         marker = rolodex_forgotten.keep_marker(db, [topic], now=1000.0)
