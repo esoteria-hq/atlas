@@ -1,7 +1,7 @@
 // Dictate through the take controller, including menu starts and hotkey stops.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { harness } from "./take-harness";
-import { DictateGesture } from "../../src/main/hotkeys";
+import { KeyGesture } from "../../src/main/hotkeys";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -11,7 +11,7 @@ describe("a Dictate take", () => {
 
   it("a menu start targets the front app and the next fn tap finishes that same take", async () => {
     const take = harness();
-    const gesture = new DictateGesture((action) => take.controller.handle(action));
+    const gesture = new KeyGesture("dictate", (action) => take.controller.handle(action));
     take.helper.apps = ["Mail"];
     take.voice.final = async () => "From the menu.";
     gesture.startFromMenu();

@@ -114,9 +114,3 @@ export class KeyGesture {
     }
   }
 }
-
-export class DictateGesture extends KeyGesture {
-  constructor(onAction: (action: GestureAction) => void) {
-    super("dictate", onAction);
-  }
-}

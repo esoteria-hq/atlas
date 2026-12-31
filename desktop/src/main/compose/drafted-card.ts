@@ -472,11 +472,7 @@ export class DraftedCard {
       this.ports.settled(ALREADY_DECIDED);
       return;
     }
-    if (!reworded) {
-      this.update(words);
-      return;
-    }
-    this.update({ ...words, waiting: true });
+    this.update(words);
   }
 
   private askToConfirm(confirm: { question: string; waitMs: number }): void {

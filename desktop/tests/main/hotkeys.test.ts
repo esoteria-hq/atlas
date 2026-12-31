@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DictateGesture, type GestureAction, KeyGesture } from "../../src/main/hotkeys";
+import { type GestureAction, KeyGesture } from "../../src/main/hotkeys";
 
 function pressRecorder() {
   const actions: GestureAction[] = [];
-  const gesture = new DictateGesture((action) => actions.push(action));
+  const gesture = new KeyGesture("dictate", (action) => actions.push(action));
   return { gesture, actions };
 }
 

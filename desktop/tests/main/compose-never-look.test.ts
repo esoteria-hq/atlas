@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE_BLOCKLIST } from "../../src/contract/generated";
 import {
   composeBlocked,
-  neverLookOf,
+  neverLookMatch,
   onlyTheName,
   UNCHECKED_BROWSERS,
 } from "../../src/main/compose/never-look";
@@ -22,11 +22,11 @@ describe("the never-look lists", () => {
       "child.accounts.google.com.",
       "vault.bitwarden.com.",
     ])
-      expect(neverLookOf({ app: "Safari", page: { url: `https://${host}/signin` } })).toBe(
+      expect(neverLookMatch({ app: "Safari", page: { url: `https://${host}/signin` } })?.why).toBe(
         "blocked_app",
       );
     expect(
-      neverLookOf({ app: "Safari", page: { url: "https://notaccounts.google.com./signin" } }),
+      neverLookMatch({ app: "Safari", page: { url: "https://notaccounts.google.com./signin" } }),
     ).toBeNull();
   });
   it("uses one generated list, with Glances alone excluding banks", () => {
@@ -39,21 +39,26 @@ describe("the never-look lists", () => {
   });
 
   it("names why a capture is never looked at, from the app, its bundle id or its address", () => {
-    expect(neverLookOf({ app: "Firefox" })).toBe("unchecked_browser");
-    expect(neverLookOf({ app: "Firefox Developer Edition" })).toBe("unchecked_browser");
-    expect(neverLookOf({ app: "Orion", bundleId: "com.kagi.kagimacOS" })).toBe("unchecked_browser");
-    expect(neverLookOf({ app: "Orion RC", bundleId: "com.kagi.kagimacOS.RC" })).toBe(
+    expect(neverLookMatch({ app: "Firefox" })?.why).toBe("unchecked_browser");
+    expect(neverLookMatch({ app: "Firefox Developer Edition" })?.why).toBe("unchecked_browser");
+    expect(neverLookMatch({ app: "Orion", bundleId: "com.kagi.kagimacOS" })?.why).toBe(
       "unchecked_browser",
     );
-    expect(neverLookOf({ app: "Orion" })).toBeNull();
-    expect(neverLookOf({ app: "Zen", bundleId: "app.zen-browser.zen" })).toBe("unchecked_browser");
-    expect(neverLookOf({ app: "Zen" })).toBeNull();
-    expect(neverLookOf({ app: "1Password 8" })).toBe("blocked_app");
+    expect(neverLookMatch({ app: "Orion RC", bundleId: "com.kagi.kagimacOS.RC" })?.why).toBe(
+      "unchecked_browser",
+    );
+    expect(neverLookMatch({ app: "Orion" })).toBeNull();
+    expect(neverLookMatch({ app: "Zen", bundleId: "app.zen-browser.zen" })?.why).toBe(
+      "unchecked_browser",
+    );
+    expect(neverLookMatch({ app: "Zen" })).toBeNull();
+    expect(neverLookMatch({ app: "1Password 8" })?.why).toBe("blocked_app");
     expect(
-      neverLookOf({ app: "Google Chrome", page: { url: "https://accounts.google.com/signin" } }),
+      neverLookMatch({ app: "Google Chrome", page: { url: "https://accounts.google.com/signin" } })
+        ?.why,
     ).toBe("blocked_app");
     expect(
-      neverLookOf({ app: "Google Chrome", page: { url: "https://mail.google.com/" } }),
+      neverLookMatch({ app: "Google Chrome", page: { url: "https://mail.google.com/" } }),
     ).toBeNull();
   });
 

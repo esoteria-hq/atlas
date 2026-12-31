@@ -13,7 +13,6 @@ import type {
 import { readingMs, RECONNECTING } from "../../src/main/compose/capsule-words";
 import { ComposeController, HEARD_MS, STILL_MS } from "../../src/main/compose/controller";
 import { composeEngine } from "../../src/main/compose/engine";
-import { toTypeOf } from "../../src/main/compose/engine-fields";
 import { EngineClient } from "../../src/shared/engine-client";
 import { NO_NEEDS } from "../../src/shared/needs-summary";
 import { HOLD_MS } from "../../src/shared/status-line";
@@ -653,6 +652,5 @@ describe("Bug 5: stale reconnect restore() preserves approval waits and safe to_
     expect(complete.payload.status).toBe("complete");
     expect(complete.payload.to_type).toBe(false);
     expect(complete.payload.acted).toBe(false);
-    expect(toTypeOf(complete.payload)).toBe(false);
   });
 });
