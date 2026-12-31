@@ -17,19 +17,11 @@ from atlas.integrations.url_parts import segment
 
 async def install(reach: Reach, broker: RouteBroker) -> None:
     """Set up each product independently; an unavailable drive never blocks Outlook or Teams."""
-    await each(reach, broker, [_mail, _calendar, _drive, _chats, _channels, _transcripts])
-
-
-async def install_mail(reach: Reach, broker: RouteBroker) -> None:
-    await _mail(reach, broker)
-
-
-async def install_calendar(reach: Reach, broker: RouteBroker) -> None:
-    await _calendar(reach, broker)
-
-
-async def install_drive(reach: Reach, broker: RouteBroker) -> None:
-    await _drive(reach, broker)
+    await each(
+        reach,
+        broker,
+        [install_mail, install_calendar, install_drive, _chats, _channels, _transcripts],
+    )
 
 
 async def install_teams(reach: Reach, broker: RouteBroker) -> None:
@@ -93,17 +85,17 @@ async def _unsubscribe(reach: Reach, broker: RouteBroker, *, subscription: str) 
     await reach.call(lambda token: graph_subscriptions.delete(reach.http, token, subscription))
 
 
-async def _mail(reach: Reach, broker: RouteBroker) -> None:
+async def install_mail(reach: Reach, broker: RouteBroker) -> None:
     if reach.allows("mail"):
         await _missing(reach, broker, product="mail", resource="me/messages")
 
 
-async def _calendar(reach: Reach, broker: RouteBroker) -> None:
+async def install_calendar(reach: Reach, broker: RouteBroker) -> None:
     if reach.allows("calendar"):
         await _missing(reach, broker, product="calendar", resource="me/events")
 
 
-async def _drive(reach: Reach, broker: RouteBroker) -> None:
+async def install_drive(reach: Reach, broker: RouteBroker) -> None:
     if reach.allows("files"):
         drive = await _get(reach, "/me/drive", {"$select": "id"})
         if drive.get("id"):

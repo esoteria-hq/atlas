@@ -573,7 +573,7 @@ class _Gateway:
         """A request whose path names its profile and brings its own proof instead of a Device's
         key (a sign-in's return, an admin link, a coding job's model call, a share), answered;
         None for any other."""
-        if _is_sign_in_return(scope):
+        if _is_get(scope, sign_in_return.PATH):
             return await self._sign_in_return(scope, receive, send, address)
         if _is_admin_link(scope):
             link = sign_in_return.admin_link_of(scope["path"])
@@ -753,10 +753,6 @@ async def _form(receive: Receive) -> bytes | None:
 
 def _is_posted(scope: Scope, path: str) -> bool:
     return scope["type"] == "http" and scope["method"] == "POST" and scope["path"] == path
-
-
-def _is_sign_in_return(scope: Scope) -> bool:
-    return _is_get(scope, sign_in_return.PATH)
 
 
 def _is_get(scope: Scope, path: str) -> bool:
