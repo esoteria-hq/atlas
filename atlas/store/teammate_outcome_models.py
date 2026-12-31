@@ -309,7 +309,7 @@ def task_to_dict(task: OutcomeTask) -> dict[str, Any]:
     }
 
 
-def task_from_dict(raw: dict[str, Any]) -> OutcomeTask:
+def _task_from_dict(raw: dict[str, Any]) -> OutcomeTask:
     status_raw = str(raw.get("status") or "todo")
     status: OutcomeTaskStatus = status_raw if status_raw in ("todo", "working", "done") else "todo"
     est_raw = raw.get("estimated_usd")
@@ -321,7 +321,7 @@ def task_from_dict(raw: dict[str, Any]) -> OutcomeTask:
     )
 
 
-def previous_to_dict(previous: OutcomePrevious) -> dict[str, Any]:
+def _previous_to_dict(previous: OutcomePrevious) -> dict[str, Any]:
     return {
         "title": previous.title,
         "goal": previous.goal,
@@ -332,7 +332,7 @@ def previous_to_dict(previous: OutcomePrevious) -> dict[str, Any]:
     }
 
 
-def previous_from_dict(raw: Any) -> OutcomePrevious | None:
+def _previous_from_dict(raw: Any) -> OutcomePrevious | None:
     if not isinstance(raw, dict):
         return None
     entry = cast(dict[str, Any], raw)
@@ -360,12 +360,12 @@ def proposal_to_json(proposal: PendingProposal) -> str:
         "budget_usd": proposal.budget_usd,
         "tasks": [task_to_dict(task) for task in proposal.tasks],
         "note": proposal.note,
-        "previous": previous_to_dict(proposal.previous) if proposal.previous else None,
+        "previous": _previous_to_dict(proposal.previous) if proposal.previous else None,
     }
     return json.dumps(payload, ensure_ascii=False)
 
 
-def proposal_from_json(raw: str | None) -> PendingProposal | None:
+def _proposal_from_json(raw: str | None) -> PendingProposal | None:
     if not raw:
         return None
     try:
@@ -378,7 +378,7 @@ def proposal_from_json(raw: str | None) -> PendingProposal | None:
     tasks_raw = parsed.get("tasks")
     parsed_tasks = (
         tuple(
-            task_from_dict(cast(dict[str, Any], item))
+            _task_from_dict(cast(dict[str, Any], item))
             for item in cast(list[Any], tasks_raw)
             if isinstance(item, dict)
         )
@@ -398,7 +398,7 @@ def proposal_from_json(raw: str | None) -> PendingProposal | None:
         budget_usd=float(budget_raw) if isinstance(budget_raw, int | float) else None,
         tasks=parsed_tasks,
         note=str(parsed.get("note") or ""),
-        previous=previous_from_dict(parsed.get("previous")),
+        previous=_previous_from_dict(parsed.get("previous")),
     )
 
 
@@ -409,7 +409,7 @@ def outcome_from_row(row: tuple[Any, ...]) -> Outcome:
         tasks_list = []
     parsed_tasks = (
         tuple(
-            task_from_dict(cast(dict[str, Any], item))
+            _task_from_dict(cast(dict[str, Any], item))
             for item in cast(list[Any], tasks_list)
             if isinstance(item, dict)
         )
@@ -434,7 +434,7 @@ def outcome_from_row(row: tuple[Any, ...]) -> Outcome:
         budget_period=cast(OutcomeBudgetPeriod, str(row[14])),
         budget_usd=float(row[15]) if row[15] is not None else None,
         tasks=parsed_tasks,
-        pending_approval=proposal_from_json(str(row[17]) if row[17] is not None else None),
+        pending_approval=_proposal_from_json(str(row[17]) if row[17] is not None else None),
         report_routine_id=str(row[18]) if row[18] is not None else None,
         started_at=float(row[19]) if row[19] is not None else None,
         completed_at=float(row[20]) if row[20] is not None else None,
@@ -506,5 +506,5 @@ def card_snapshot(outcome: Outcome, proposal: PendingProposal | None) -> dict[st
         "budget_usd": proposal.budget_usd,
         "tasks": [task_to_dict(task) for task in proposal.tasks],
         "note": proposal.note,
-        "previous": previous_to_dict(proposal.previous) if proposal.previous else None,
+        "previous": _previous_to_dict(proposal.previous) if proposal.previous else None,
     }

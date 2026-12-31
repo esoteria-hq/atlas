@@ -40,6 +40,7 @@ from atlas.api.contracts.teammate_outcomes import (
 from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
+from atlas.api.teammate_outcome_tool import invoke as invoke
 from atlas.harness import frozen_prompt
 from atlas.store import tasks, teammate_outcomes, teammates
 from atlas.store.db import transaction

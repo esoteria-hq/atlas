@@ -379,5 +379,17 @@ export class FakeTeammates {
       const list = this.codeSessions.get(teammate_id) ?? [];
       answer({ sessions: limit ? list.slice(0, limit) : list });
     },
+    "teammate.outcome_get": (_params, { answer }) =>
+      answer({ outcome: null, recent: [], cards: [] }),
+    "teammate.outcome_list": (_params, { answer }) => answer({ outcomes: [] }),
+    "teammate.outcome_start": (_params, { answer }) => answer({ started: true, task_id: null }),
+    "teammate.outcome_answer_metric": ({ outcome_id }, { refuse }) =>
+      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
+    "teammate.outcome_decide_plan": ({ outcome_id }, { refuse }) =>
+      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
+    "teammate.outcome_update_budget": ({ outcome_id }, { refuse }) =>
+      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
+    "teammate.outcome_stop": ({ outcome_id }, { refuse }) =>
+      refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No Outcome '${outcome_id}'.` }),
   };
 }

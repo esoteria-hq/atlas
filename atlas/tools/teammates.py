@@ -1,4 +1,5 @@
-"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, `SendToTeammate`, and `AtlasCode`."""
+"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, `SendToTeammate`, `AtlasCode`,
+and `TeammateOutcome`."""
 
 from __future__ import annotations
 
@@ -19,7 +20,14 @@ CREATE_TEAMMATE = "CreateTeammate"
 UPDATE_TEAMMATE_PROFILE = "UpdateTeammateProfile"
 SEND_TO_TEAMMATE = "SendToTeammate"
 ATLAS_CODE = "AtlasCode"
-TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE, ATLAS_CODE)
+TEAMMATE_OUTCOME = "TeammateOutcome"
+TEAMMATE_TOOLS = (
+    CREATE_TEAMMATE,
+    UPDATE_TEAMMATE_PROFILE,
+    SEND_TO_TEAMMATE,
+    ATLAS_CODE,
+    TEAMMATE_OUTCOME,
+)
 
 # A mark is a figure of ink dots, never a colour; the ids are the ones teammates were first stored
 # with (desktop/src/renderer/app/teammates/teammate-marks.ts).
@@ -239,6 +247,69 @@ class AtlasCodeParams(BaseModel):
     )
 
 
+class OutcomeReadingInput(BaseModel):
+    """One dated metric reading."""
+
+    observed_at: str | float | None = Field(
+        default=None, description="ISO date/datetime or epoch seconds (defaults to now)."
+    )
+    value: float = Field(description="Numeric metric reading.")
+    note: str = Field(default="", max_length=300, description="Optional reading note.")
+
+
+class OutcomeTaskInput(BaseModel):
+    """One ROI-ordered work area for an Outcome."""
+
+    title: str = Field(min_length=1, max_length=160, description="Short work area title.")
+    expected_effect: str = Field(default="", max_length=240, description="Expected metric lift.")
+    estimated_usd: float | None = Field(default=None, ge=0, description="Estimated USD cost.")
+    status: Literal["todo", "working", "done"] = Field(default="todo", description="Task state.")
+
+
+class TeammateOutcomeParams(BaseModel):
+    action: Literal[
+        "track_metric",
+        "propose_plan",
+        "record_readings",
+        "edit_reading",
+        "set_tasks",
+        "get",
+        "propose_complete",
+        "stop",
+        "set_info",
+    ] = Field(description="Outcome lifecycle action.")
+    title: str | None = Field(default=None, max_length=120, description="Short Outcome title.")
+    goal: str | None = Field(default=None, max_length=1000, description="Measurable goal text.")
+    metric_name: str | None = Field(default=None, max_length=120, description="Tracked KPI name.")
+    unit: str | None = Field(default=None, max_length=40, description="Metric unit (%, ms, USD).")
+    cadence: Literal["hourly", "daily", "weekly"] | None = Field(
+        default=None, description="Measurement cadence."
+    )
+    direction: Literal["up", "down"] | None = Field(
+        default=None, description="Goal direction: up or down."
+    )
+    baseline: float | None = Field(default=None, description="Starting baseline value.")
+    target: float | None = Field(default=None, description="Target value to hit.")
+    budget_period: Literal["none", "lifetime", "monthly"] | None = Field(
+        default=None, description="Optional USD cap period."
+    )
+    budget_usd: float | None = Field(default=None, ge=0, description="Optional USD spend cap.")
+    readings: list[OutcomeReadingInput] | None = Field(
+        default=None, max_length=200, description="Readings to append or backfill."
+    )
+    reading_id: str | None = Field(default=None, max_length=128, description="Reading id to edit.")
+    observed_at: str | float | None = Field(
+        default=None, description="Reading timestamp (ISO or epoch) for edit_reading."
+    )
+    value: float | None = Field(default=None, description="Updated value for edit_reading.")
+    delete: bool = Field(default=False, description="Soft-delete reading in edit_reading.")
+    tasks: list[OutcomeTaskInput] | None = Field(
+        default=None, max_length=50, description="ROI-ordered work areas."
+    )
+    info: str | None = Field(default=None, max_length=100, description="Tooltip note (<=100 ch).")
+    note: str | None = Field(default=None, max_length=500, description="Card or reading note.")
+
+
 async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     if context.decision.routine_control is None:
         return tool_error("Teammate tools are unavailable on this surface.")
@@ -259,6 +330,10 @@ async def send_to_teammate(args: JsonObject, context: ToolContext) -> str:
 
 async def atlas_code(args: JsonObject, context: ToolContext) -> str:
     return await _invoke(ATLAS_CODE, args, context)
+
+
+async def teammate_outcome(args: JsonObject, context: ToolContext) -> str:
+    return await _invoke(TEAMMATE_OUTCOME, args, context)
 
 
 register(
@@ -324,5 +399,20 @@ register(
     atlas_code,
     namespace="atlas",
     step=("work", "with Atlas Code"),
+    effects=Effects(acts=True),
+)
+
+register(
+    TEAMMATE_OUTCOME,
+    schema_from_model(
+        "Manage this Teammate's measurable Outcome: propose a metric, record/backfill readings, "
+        "propose an ROI plan and optional USD budget cap, update tasks, or propose completion or "
+        "stop. Not for one-off tasks or general schedules (use Task or UpdateRoutine). "
+        "Returns JSON with outcome state, metric, readings, spend, tasks, and any emitted card.",
+        TeammateOutcomeParams,
+    ),
+    teammate_outcome,
+    namespace="atlas",
+    step=("update", "a Teammate Outcome"),
     effects=Effects(acts=True),
 )

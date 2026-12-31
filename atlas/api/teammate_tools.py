@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from atlas.api import routines as rpc_routines
-from atlas.api import teammate_code_sessions, teammate_kickstart
+from atlas.api import teammate_code_sessions, teammate_kickstart, teammate_outcomes
 from atlas.api.contracts.events import MessagePostedPayload
 from atlas.api.contracts.routines import ScheduleTrigger
 from atlas.api.contracts.teammates import MessageHandoffView, TeammateChangedPayload
@@ -29,6 +29,7 @@ from atlas.tools.teammates import (
     ATLAS_CODE,
     CREATE_TEAMMATE,
     SEND_TO_TEAMMATE,
+    TEAMMATE_OUTCOME,
     UPDATE_TEAMMATE_PROFILE,
     CreateTeammateParams,
     SendToTeammateParams,
@@ -60,6 +61,8 @@ async def invoke(
         return await teammate_code_sessions.invoke(
             agent, args, context, live_sessions=live_sessions
         )
+    if tool == TEAMMATE_OUTCOME:
+        return teammate_outcomes.invoke(args, context, live_sessions=live_sessions)
     return tool_error(f"Unknown teammate tool {tool!r}.")
 
 

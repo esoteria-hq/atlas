@@ -7,8 +7,9 @@ from collections.abc import Sequence
 
 from atlas.marketplace_templates import ATLAS_TERMS_NOTE
 from atlas.source_evidence import context_of
-from atlas.store import routines, sessions, teammate_memories, teammates
+from atlas.store import routines, sessions, teammate_memories, teammate_outcomes, teammates
 from atlas.store.sessions import Message
+from atlas.store.teammate_outcomes import Outcome, OutcomeSpend
 from atlas.tools.registry import list_teammate_skills
 
 _OPEN = "<teammate_identity>"
@@ -45,7 +46,10 @@ _TEAMMATE_TOOLS_GUIDANCE = (
     "criteria; not line-by-line edits), pass create_worktree=true for an isolated git branch "
     "or auto_create_pr=true to isolate, push, and open a draft PR, and send follow-ups to the "
     "same session with action='reply'. Launch returns immediately and wakes you automatically "
-    "when finished, so never poll get in a loop."
+    "when finished, so never poll get in a loop.\n"
+    "- Use TeammateOutcome to track and drive a measurable Outcome (metric, baseline/backfilled "
+    "readings, target, ROI tasks, optional USD budget cap, and versioned approval cards). Load "
+    "the `teammate-outcomes` skill with Skill before scoping or running an Outcome."
 )
 _PRIMARY_TEAMMATE_TOOLS_GUIDANCE = (
     "- As the Primary teammate, you can also pass target_name or teammate_id (and hidden) to "
@@ -114,6 +118,67 @@ def _roster_section(database: sqlite3.Connection, current_id: str) -> str:
     return "## Team roster\n" + "\n".join(_roster_line(each, current_id) for each in roster)
 
 
+def _format_value(value: float | None, unit: str) -> str:
+    if value is None:
+        return "unset"
+    formatted = f"{value:g}"
+    if not unit:
+        return formatted
+    if unit in ("%", "ms", "s"):
+        return f"{formatted}{unit}"
+    return f"{formatted} {unit}"
+
+
+def _format_spend(spend: OutcomeSpend) -> str:
+    if spend.limit_usd is not None and spend.period != "none":
+        return (
+            f"${spend.period_spent_usd:.2f} / ${spend.limit_usd:.2f} USD ({spend.period}; "
+            f"total ${spend.total_spent_usd:.2f})"
+        )
+    return f"${spend.total_spent_usd:.2f} USD (no cap)"
+
+
+def _active_outcome_section(database: sqlite3.Connection, teammate_id: str) -> str:
+    active: Outcome | None = teammate_outcomes.get_active(database, teammate_id)
+    if active is None:
+        return ""
+    latest = teammate_outcomes.latest_reading_value(database, active.id)
+    spend_now = max(active.updated_at, active.started_at or active.created_at)
+    spend = teammate_outcomes.spend_for_outcome(database, active, now=spend_now)
+    lines = [
+        "## Active Outcome",
+        (
+            f"- Title: {active.title} "
+            f"(id: {active.id}, status: {active.status}, rev: {active.revision})"
+        ),
+        f"- Metric: {active.metric_name} ({active.cadence}, direction: {active.direction})",
+        (
+            f"- Progress: baseline {_format_value(active.baseline, active.unit)} | "
+            f"latest {_format_value(latest, active.unit)} | "
+            f"target {_format_value(active.target, active.unit)}"
+        ),
+        f"- Spend & budget: {_format_spend(spend)}",
+    ]
+    if active.goal:
+        lines.append(f"- Goal: {_one_line(active.goal, limit=240)}")
+    if active.info:
+        lines.append(f"- Info: {active.info}")
+    if active.tasks:
+        task_lines = [
+            f"  - [{task.status}] {task.title}"
+            + (f" ({task.expected_effect})" if task.expected_effect else "")
+            + (f" [~${task.estimated_usd:.2f}]" if task.estimated_usd is not None else "")
+            for task in active.tasks
+        ]
+        lines.append("- ROI tasks:\n" + "\n".join(task_lines))
+    if active.pending_approval is not None:
+        pending = active.pending_approval
+        lines.append(
+            f"- Pending approval: {pending.kind} (rev {pending.revision}, waiting on user)"
+        )
+    return "\n".join(lines)
+
+
 def _header_line(member: teammates.Teammate) -> str:
     role_bits = [member.name]
     if member.label:
@@ -145,6 +210,7 @@ def teammate_block(database: sqlite3.Connection, session_id: str) -> str:
             f"## Standing instructions\n{member.description}" if member.description else "",
             ATLAS_TERMS_NOTE if member.template_slug else "",
             teammate_memories.prompt_block(database, member.id),
+            _active_outcome_section(database, member.id),
             _own_skills_section(member.id),
             _routines_section(database, member.id),
             _roster_section(database, member.id),

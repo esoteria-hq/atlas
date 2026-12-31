@@ -39,6 +39,7 @@ DIRECT_CHAT_EXCLUDED = frozenset(
         "UpdateTeammateProfile",
         "SendToTeammate",
         "AtlasCode",
+        "TeammateOutcome",
     }
 )
 
