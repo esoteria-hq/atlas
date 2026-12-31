@@ -73,7 +73,7 @@ def normalize_property_id(raw: str) -> str:
     """Validate and normalize a GA4 property ID (`123456789` or `properties/123456789`)."""
     candidate = raw.strip()
     match = _PROPERTY_ID.fullmatch(candidate)
-    if not match or _CONTROL_CHARS.search(candidate):
+    if not match:
         raise ProviderError(
             "needs_reconnect",
             "Enter a valid numeric GA4 Property ID"

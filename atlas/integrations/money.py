@@ -65,7 +65,7 @@ def in_major_units(answer: object, fields: Collection[str], currency: str) -> An
     if not isinstance(answer, dict):
         return answer
     return {
-        key: _major(value, currency)
+        key: from_major(str(value), currency)
         if key in fields and _is_number(value)
         else in_major_units(value, fields, currency)
         for key, value in cast(Json, answer).items()
@@ -89,10 +89,6 @@ def beside_currency(answer: object, fields: Collection[str]) -> Any:
         else beside_currency(value, fields)
         for key, value in given.items()
     }
-
-
-def _major(value: int | float, currency: str) -> Json:
-    return from_major(str(value), currency)
 
 
 def from_major(value: str, currency: str) -> Json:

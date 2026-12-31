@@ -311,8 +311,8 @@ async def record_pairing_error(reason: str, *, now: float) -> OnePasswordConnect
             has_pairing_token=current.has_pairing_token,
             updated_at=now,
         )
-        if raw is not None or current.connected:
-            token = _optional_text(raw.get("pairing_token")) if raw is not None else None
+        if raw is not None:
+            token = _optional_text(raw.get("pairing_token"))
             _write_raw(path, updated, pairing_token=token)
         return updated
 

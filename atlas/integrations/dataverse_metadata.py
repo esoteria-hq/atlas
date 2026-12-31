@@ -197,7 +197,7 @@ def filter_literal(column: Json, value: object) -> str:
             return str(UUID(value))
         return (
             value
-            if column.get("AttributeType") in {"DateTime", "Uniqueidentifier"}
+            if column.get("AttributeType") == "DateTime"
             else "'" + value.replace("'", "''") + "'"
         )
     return str(value)

@@ -788,13 +788,10 @@ class CloudComputer:
         return await send_request(
             self._http,
             self.wake_recovery,
-            self._awake,
+            self.wake_recovery.awake,
             path,
             body,
             session_id=session_id,
             waits_for=waits_for,
             before_dispatch=before_dispatch,
         )
-
-    async def _awake(self, session_id: str | None) -> None:
-        await self.wake_recovery.awake(session_id)

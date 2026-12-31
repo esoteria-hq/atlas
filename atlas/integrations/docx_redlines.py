@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from defusedxml.ElementTree import fromstring as _parse_xml
+from defusedxml.ElementTree import fromstring as _xml_root
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -134,10 +134,6 @@ class _EditContext:
 
 def _w(tag: str) -> str:
     return f"{{{W_NS}}}{tag}"
-
-
-def _xml_root(data: bytes) -> ET.Element:
-    return _parse_xml(data)
 
 
 def _open_docx(docx_bytes: bytes) -> dict[str, bytes]:

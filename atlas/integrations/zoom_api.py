@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from typing import Any, cast
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import httpx
 
@@ -28,7 +28,6 @@ __all__ = [
 ]
 
 _BASE = "https://api.zoom.us/v2"
-_ALLOWED_HOST = "api.zoom.us"
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 _NUMERIC_ID = re.compile(r"^\d{1,20}$")
@@ -94,12 +93,6 @@ async def send(
     token = _validated_token(access_token)
     http_method, path, params, body = builder(arguments)
     url = _BASE + path
-    parts = urlsplit(url)
-    if parts.scheme != "https" or parts.hostname != _ALLOWED_HOST or parts.port is not None:
-        raise ProviderError(
-            "not_allowed",
-            f"{parts.hostname} is not Zoom's API host; Atlas sent nothing.",
-        )
 
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     content: bytes | None = None
