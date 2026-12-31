@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable, Sequence
 from typing import cast
 
-from atlas.harness import codex_program, codex_subscription, plan_updates, subscription_choice
+from atlas.harness import (
+    codex_program,
+    codex_subscription,
+    model_markup,
+    plan_updates,
+    subscription_choice,
+    subscription_turn_common,
+)
 from atlas.harness.claude_history import PromptPart
 from atlas.harness.events import RunFailure
 from atlas.store.model_keys import SignInFolder
@@ -108,6 +116,18 @@ def dynamic_tool(tool: JsonObject) -> JsonObject:
 
 def tool_answer(text: str, *, success: bool) -> JsonObject:
     return {"contentItems": [{"type": "inputText", "text": text}], "success": success}
+
+
+def join_text(existing: str, added: object) -> str:
+    """Join Codex `agentMessage` text onto `existing`, stripping model-internal citation markers."""
+    cleaned = model_markup.text_without_dsml(str(added or ""))
+    return subscription_turn_common.join_turn_text(existing, cleaned)
+
+
+def tool_arguments(raw_arguments: object) -> str:
+    """Serialize Codex tool-call arguments to JSON with model-internal citation markers stripped."""
+    serialized = json.dumps(raw_arguments or {}, ensure_ascii=False)
+    return model_markup.json_cleaned(serialized)
 
 
 def error_kind(error: JsonObject) -> str | None:

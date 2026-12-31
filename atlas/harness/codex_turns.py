@@ -2,7 +2,6 @@
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import asyncio
-import json
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
@@ -605,7 +604,7 @@ class _Turn:
                 await self._decline(method, asked)
             case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
                 self._answered()
-                self._words = sub_common.join_turn_text(self._words, str(item.get("text") or ""))
+                self._words = codex_wire.join_text(self._words, item.get("text"))
             case {"method": "item/started", "params": {"item": {**item}}}:
                 for event in self._item_started(cast(JsonObject, item)):
                     yield event
@@ -661,7 +660,7 @@ class _Turn:
                 )
                 continue
             call_id = str(req_params.get("callId") or f"codex_{uuid.uuid4().hex}")
-            arguments = json.dumps(req_params.get("arguments") or {}, ensure_ascii=False)
+            arguments = codex_wire.tool_arguments(req_params.get("arguments"))
             valid.append((req_id, ToolCall(call_id, name, arguments)))
         if not valid:
             return
