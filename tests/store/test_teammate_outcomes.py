@@ -385,6 +385,10 @@ def test_stop_immediate_vs_confirmation_and_dismiss_frees_slot(
 
     ended = teammate_outcomes.direct_end(database, o3.id, mode="stop", now=T0 + 10)
     assert ended.status == "stopped"
+    with pytest.raises(ValueError, match="already closed"):
+        teammate_outcomes.direct_end(database, o3.id, mode="complete", now=T0 + 11)
+    reloaded = teammate_outcomes.get_outcome(database, o3.id)
+    assert reloaded is not None and reloaded.status == "stopped"
     cards = teammate_outcomes.list_cards(database, member.id)
     assert any(c.id == stop_req.card.id and c.state == "superseded" for c in cards)
 

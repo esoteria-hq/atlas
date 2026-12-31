@@ -733,8 +733,10 @@ def update_budget(
 def direct_end(
     database: sqlite3.Connection, outcome_id: str, *, mode: EndMode, now: float
 ) -> Outcome:
-    """Directly mark an Outcome completed or stopped and supersede any pending cards."""
-    _require_outcome(database, outcome_id)
+    """Directly mark an active Outcome completed or stopped and supersede any pending cards."""
+    current = _require_outcome(database, outcome_id)
+    if current.status in TERMINAL_STATUSES:
+        raise ValueError("This Outcome is already closed.")
     next_status: OutcomeStatus = "completed" if mode == "complete" else "stopped"
     with transaction(database):
         database.execute(

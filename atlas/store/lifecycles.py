@@ -15,6 +15,8 @@ from atlas.store.chat_lifecycles import (
     DEMONSTRATIONS,
     ONEPASSWORD_LOGIN_REQUESTS,
     SECRET_REQUESTS,
+    TEAMMATE_OUTCOME_CARDS,
+    TEAMMATE_OUTCOMES,
     WORK_AREAS,
 )
 from atlas.store.lifecycle import Lifecycle
@@ -699,4 +701,6 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     CARD_WORK_AREAS,
     WAKE_UPS,
     FAILED_YESES,
+    TEAMMATE_OUTCOMES,
+    TEAMMATE_OUTCOME_CARDS,
 )
