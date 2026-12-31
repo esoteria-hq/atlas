@@ -6,10 +6,10 @@ against their base revision so untouched legacy code stays green while every cha
 1. No new or worsened optional-field bags (models with >=5 optional fields and >=50% optional,
    or a `Literal[...]` discriminant field alongside >=3 optional fields).
 2. No new stringly-typed discriminator fields (`kind`, `status`, `state`, `type`, `mode`,
-   `decision`, `action`, `role`, `provider`, `source` typed as bare `str` or `str | None`).
+   `decision`, `action`, `role` typed as bare `str` or `str | None`).
 3. No new or worsened Ruff structural findings (`C901`, `PLR0911`, `PLR0912`, `PLR0913`,
-   `PLR0915`, `FBT001`, `FBT002`, `FBT003`, `S110`, `S112`, `ERA001`, `RET504`, `PERF401`,
-   `TRY300`) in changed files.
+   `FBT001`, `FBT002`, `FBT003`, `S110`, `S112`, `ERA001`, `RET504`, `PERF401`, `TRY300`)
+   in changed files.
 """
 
 from __future__ import annotations
