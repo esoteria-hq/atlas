@@ -147,12 +147,15 @@ def _candidates_change() -> list[str] | None:
 
 def other_jobs_for(jobs: dict[str, bool]) -> int:
     """How many Linux jobs besides the engine test shards ci.yml sends to our machine:
-    python-static (always), the eight desktop jobs, real-app, and the four formal shards."""
+    python-static (always), the eight desktop jobs, real-app, the four formal shards, dst, and
+    mutation."""
     return (
         1
         + (8 if jobs.get("desktop") else 0)
         + (1 if jobs.get("real-app") else 0)
         + (4 if jobs.get("formal") else 0)
+        + (1 if jobs.get("dst") else 0)
+        + (1 if jobs.get("mutation") else 0)
     )
 
 
@@ -178,10 +181,12 @@ def main() -> None:
     candidate = _candidates_change()
     jobs: dict[str, bool] = jobs_for(changed) if changed is not None else dict.fromkeys(JOBS, True)
     # On merge_group, python-static still runs `scripts/formal.py covers`, which fails if any
-    # covered code changed without updating its model; skip re-running TLC/Lean when neither the
-    # models nor unknown infrastructure files changed.
+    # covered code changed without updating its model; skip re-running TLC/Lean and diff-scoped
+    # mutation testing when neither their files nor unknown infrastructure files changed.
     if changed is None and candidate is not None:
-        jobs["formal"] = jobs_for(candidate)["formal"]
+        candidate_jobs = jobs_for(candidate)
+        jobs["formal"] = candidate_jobs["formal"]
+        jobs["mutation"] = candidate_jobs["mutation"]
     shards = shards_for(changed, Path.cwd()) if jobs["python-tests"] else []
     write_outputs({**jobs, **suites_for(candidate)}, shards)
 

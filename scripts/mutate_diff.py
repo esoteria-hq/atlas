@@ -22,32 +22,12 @@ from pathlib import Path
 from typing import Literal, cast
 
 import check_changes
+import ci_jobs
 import selected_tests
 
 ROOT = Path(__file__).resolve().parent.parent
 
-CRITICAL_PREFIXES = (
-    "atlas/tools/action_decision/",
-    "atlas/approvals/",
-    "atlas/store/lifecycle",
-    "atlas/store/money_lifecycles.py",
-    "atlas/store/campaign_lifecycles.py",
-    "atlas/store/chat_lifecycles.py",
-    "atlas/store/proactive_lifecycles.py",
-    "atlas/store/approvals.py",
-    "atlas/store/vault.py",
-    "atlas/store/action_permissions.py",
-    "atlas/store/allowances.py",
-    "atlas/vault_",
-    "atlas/key_file.py",
-    "atlas/bearer.py",
-    "atlas/local_secrets.py",
-    "atlas/authority.py",
-    "atlas/text_security.py",
-    "atlas/skills/security.py",
-    "atlas/credential_values.py",
-    "atlas/credential_privacy.py",
-)
+CRITICAL_PREFIXES = ci_jobs.MUTATION_CRITICAL_PREFIXES
 
 type Outcome = Literal["killed", "survived", "timeout", "error"]
 

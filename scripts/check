@@ -35,7 +35,7 @@ for arg in "$@"; do
     --record-durations) record="$arg" ;;
     --base=*) base="$arg" ;;
     tests/*) files+=("$arg") ;;
-    python-static | python-tests | cloud-computer | formal | changed | \
+    python-static | python-tests | cloud-computer | formal | dst | mutation | changed | \
       desktop | desktop-static | desktop-builds | desktop-tests) parts+=("$arg") ;;
     *) echo "check: unknown part or option: $arg" >&2; exit 2 ;;
   esac
@@ -189,6 +189,17 @@ desktop_tests() {
 formal() {
   echo "== formal models: TLC and Lean pass each, and each catches its breaks"
   python3 scripts/formal.py check ${shard:+"$shard"}
+}
+
+dst() {
+  echo "== deterministic simulation: seeded engine lifecycle timelines"
+  uv run python scripts/run_dst.py --seeds 20 --steps 70
+}
+
+mutation() {
+  echo "== mutation: diff-scoped fault injection on critical modules"
+  uv run python scripts/mutate_diff.py ${base:+"$base"} \
+    --max-mutants 25 --workers "$(local_cap 4)" --timeout 45 --fail-on-survivor
 }
 
 changed() {

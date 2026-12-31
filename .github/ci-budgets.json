@@ -100,6 +100,24 @@
         "setup": 15
       },
       "why": "formal models split across four shards (heavy TLA+ models isolated and Lean alone in shard 4)"
+    },
+    "dst": {
+      "setup": 25,
+      "running": 30,
+      "total": 60,
+      "target": {
+        "setup": 15
+      },
+      "why": "uv sync plus 20 deterministic engine simulation seeds (~8 s locally) with room for a half-speed runner"
+    },
+    "mutation": {
+      "setup": 25,
+      "running": 180,
+      "total": 210,
+      "target": {
+        "setup": 15
+      },
+      "why": "uv sync plus diff-scoped AST mutation testing (up to 25 mutants across 4 workers) on changed lines in critical security, approval, vault, and lifecycle modules"
     }
   },
   "checks": {

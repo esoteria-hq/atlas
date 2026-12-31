@@ -11,7 +11,7 @@ from ci_jobs import JOBS, jobs_for
 from selected_tests import SHARDS
 
 EVERY_JOB = dict.fromkeys(JOBS, True)
-EVERY_TEST_JOB = EVERY_JOB | {"formal": False}
+EVERY_TEST_JOB = EVERY_JOB | {"formal": False, "dst": False, "mutation": False}
 
 
 def test_a_change_to_docs_and_the_developers_skills_runs_no_test_job() -> None:
@@ -32,6 +32,8 @@ def test_a_change_to_docs_and_the_developers_skills_runs_no_test_job() -> None:
         "desktop": False,
         "real-app": False,
         "formal": False,
+        "dst": False,
+        "mutation": False,
     }
 
 
@@ -41,6 +43,8 @@ def test_the_notices_the_skill_import_tests_read_run_the_engines_tests() -> None
         "desktop": False,
         "real-app": True,
         "formal": False,
+        "dst": False,
+        "mutation": False,
     }
 
 
@@ -65,6 +69,8 @@ def test_a_change_to_the_engines_side_alone_skips_the_desktops_tests() -> None:
         "desktop": False,
         "real-app": True,
         "formal": False,
+        "dst": True,
+        "mutation": False,
     }
 
 
@@ -87,6 +93,8 @@ def test_a_desktop_change_the_engines_tests_dont_read_skips_them() -> None:
         "desktop": True,
         "real-app": True,
         "formal": False,
+        "dst": False,
+        "mutation": False,
     }
 
 
@@ -148,7 +156,7 @@ def test_an_example_file_the_desktops_tests_read_runs_them(example: str) -> None
     ],
 )
 def test_a_coding_agent_file_the_desktop_reads_runs_its_tests(path: str) -> None:
-    assert jobs_for([path]) == EVERY_TEST_JOB
+    assert jobs_for([path]) == EVERY_TEST_JOB | {"dst": path.startswith("atlas/")}
 
 
 @pytest.mark.parametrize(
@@ -161,6 +169,8 @@ def test_the_users_own_coding_agents_lockfiles_are_the_engines_side_alone(lockfi
         "desktop": False,
         "real-app": True,
         "formal": False,
+        "dst": False,
+        "mutation": False,
     }
 
 
@@ -170,6 +180,8 @@ def test_the_verify_atlas_skill_is_code_its_tests_cover() -> None:
         "desktop": False,
         "real-app": True,
         "formal": False,
+        "dst": False,
+        "mutation": False,
     }
 
 
@@ -198,7 +210,41 @@ def test_a_formal_models_change_runs_its_check_and_the_engines_tests(path: str) 
         "desktop": False,
         "real-app": True,
         "formal": True,
+        "dst": False,
+        "mutation": False,
     }
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "atlas/authority.py",
+        "atlas/store/vault.py",
+        "atlas/tools/action_decision/scope.py",
+    ],
+)
+def test_a_critical_security_or_lifecycle_change_runs_mutation_and_dst(path: str) -> None:
+    assert jobs_for([path]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+        "dst": True,
+        "mutation": True,
+    }
+
+
+def test_the_simulation_harness_runs_dst_without_mutation() -> None:
+    assert jobs_for(["tests/simulation/engine_sim.py"]) == {
+        "python-tests": True,
+        "desktop": False,
+        "real-app": True,
+        "formal": False,
+        "dst": True,
+        "mutation": False,
+    }
+    assert jobs_for(["scripts/run_dst.py"])["dst"]
+    assert jobs_for(["scripts/mutate_diff.py"])["mutation"]
 
 
 def test_the_tool_that_checks_the_models_runs_their_check() -> None:
@@ -254,6 +300,8 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "desktop": "false",
         "real-app": "false",
         "formal": "false",
+        "dst": "false",
+        "mutation": "false",
         "cloud-computer": "false",
         "mac-commands": "false",
         "windows-desktop": "false",
@@ -269,6 +317,18 @@ def test_other_jobs_counts_only_enabled_linux_jobs() -> None:
     assert other_jobs_for({"desktop": False, "real-app": True, "formal": False}) == 2
     assert other_jobs_for({"desktop": True, "real-app": True, "formal": False}) == 10
     assert other_jobs_for({"desktop": True, "real-app": True, "formal": True}) == 14
+    assert (
+        other_jobs_for(
+            {
+                "desktop": True,
+                "real-app": True,
+                "formal": True,
+                "dst": True,
+                "mutation": True,
+            }
+        )
+        == 16
+    )
 
 
 def test_a_pull_requests_engine_tests_run_only_the_files_its_change_reaches(
@@ -448,8 +508,10 @@ def test_a_merge_candidate_runs_every_job_and_the_suites_its_change_touches(
     main()
 
     found = outputs(tmp_path / "out")
-    assert all(found[job] == "true" for job in JOBS if job != "formal")
+    assert all(found[job] == "true" for job in JOBS if job not in ("formal", "mutation"))
     assert found["formal"] == "false"
+    assert found["mutation"] == "false"
+    assert found["dst"] == "true"
     assert shards(tmp_path / "out") == EVERY_SHARD
     assert (found["cloud-computer"], found["mac-commands"], found["windows-desktop"]) == (
         "true",

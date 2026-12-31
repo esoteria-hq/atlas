@@ -53,6 +53,8 @@ jobs:
       desktop: ${{ steps.pick.outputs.desktop }}
       real-app: ${{ steps.pick.outputs.real-app }}
       formal: ${{ steps.pick.outputs.formal }}
+      dst: ${{ steps.pick.outputs.dst }}
+      mutation: ${{ steps.pick.outputs.mutation }}
       # Whether a merge candidate's change reaches each suite (scripts/ci_changes.py, SUITES).
       cloud-computer: ${{ steps.pick.outputs.cloud-computer }}
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
@@ -515,6 +517,54 @@ jobs:
           CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
       - *timing-after
 
+  dst:
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.dst == 'true' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    outputs:
+      timing: ${{ steps.timing_after.outputs.record }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
+      - run: uv sync --locked
+      - *timing-before
+      - run: scripts/check dst
+        id: timing_test
+        env:
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - *timing-after
+
+  mutation:
+    needs: changes
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.mutation == 'true' }}
+    runs-on: ${{ needs.changes.outputs.machine || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    outputs:
+      timing: ${{ steps.timing_after.outputs.record }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
+      - run: uv sync --locked
+      - name: fetch merge-queue base when stacked
+        if: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha != '' }}
+        env:
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: git fetch --quiet --depth=1 origin "$MERGE_BASE"
+      - *timing-before
+      - run: scripts/check mutation --base="${MERGE_BASE:-HEAD^1}"
+        id: timing_test
+        env:
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
+          CI_JOB_TIMING: ${{ runner.environment == 'self-hosted' }}
+      - *timing-after
+
   # A merge candidate runs these two suites only when its change reaches their files: they run on
   # GitHub's machines, the conformance alone for about 15 minutes.
   cloud-computer:
@@ -564,7 +614,7 @@ jobs:
   # merge candidate requires each suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers, windows-desktop, mac-desktop]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, dst, mutation, cloud-computer, mac-commands, native-helpers, windows-desktop, mac-desktop]
     # Report the finished checks without waiting behind another run's tests.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -612,6 +662,8 @@ jobs:
           CI_TIMINGS_DESKTOP: ${{ toJSON(needs.desktop.outputs) }}
           CI_TIMINGS_REAL_APP: ${{ toJSON(needs.real-app.outputs) }}
           CI_TIMINGS_FORMAL: ${{ toJSON(needs.formal.outputs) }}
+          CI_TIMINGS_DST: ${{ toJSON(needs.dst.outputs) }}
+          CI_TIMINGS_MUTATION: ${{ toJSON(needs.mutation.outputs) }}
           CI_TIMINGS_CLOUD_COMPUTER: ${{ toJSON(needs.cloud-computer.outputs) }}
           CI_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 scripts/ci_budgets.py jobs
