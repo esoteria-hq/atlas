@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import os
 import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -50,11 +49,6 @@ _INTERNAL_GLOB_MAX_FILES = 5_000
 _MAX_SCRIPT_SECONDS = 240
 _STREAM_LIMIT_BYTES = 4 * 1024 * 1024
 _SCRIPT_SPILL_LIMITS = SpillLimits(max_chars=16_000, head_chars=8_000, tail_chars=6_000)
-
-
-def scrubbed_runner_env() -> dict[str, str]:
-    """Return a minimal environment for the JS runner with secret keys stripped."""
-    return scrub_sandbox_env(os.environ)
 
 
 @dataclass(frozen=True)
@@ -635,7 +629,7 @@ async def run_script(
     proc, family = await process_families.start_async(
         [runtime, "-e", _RUNNER_JS],
         cwd=root,
-        env=scrubbed_runner_env(),
+        env=scrub_sandbox_env(),
         options=process_families.SpawnOptions(
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
@@ -731,5 +725,4 @@ __all__ = [
     "ScriptWebHandlers",
     "WorkspaceBoundaryError",
     "run_script",
-    "scrubbed_runner_env",
 ]
