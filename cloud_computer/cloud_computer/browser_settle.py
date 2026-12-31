@@ -4,6 +4,8 @@ The probe and the settling rule are adapted from browser-use 1.0.5's `ax.py` (MI
 `THIRD_PARTY_NOTICES.md`).
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import json
@@ -11,10 +13,13 @@ import time
 from collections.abc import Callable, Generator
 from contextvars import ContextVar
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
 
-from cloud_computer.browser_startup import ReadySession
 from cloud_computer.contracts import PageChange
 from cloud_computer.credentials import ONE_WAIT_SHARE_OF_TIME_LEFT
+
+if TYPE_CHECKING:
+    from cloud_computer.browser_startup import ReadySession
 
 QUIET = 0.08
 IN_PAGE = 0.8
@@ -23,6 +28,10 @@ NEW_PAGE = 3.0
 FRESH_REQUEST = 1.5
 _LOOK_SECONDS = 2.0
 _WORLD = "atlas-page-probe"
+_STAY_OPEN_OR_UNANSWERED = {"WebSocket", "EventSource", "Media", "Ping", "CSPViolationReport"}
+_CHANGE_ONLY_LOOKS = {"Image", "Font", "TextTrack"}
+_NOT_FOR_THIS_PAGE_NOW = {"Prefetch", "Manifest"}
+_SETTLING_IGNORES = _STAY_OPEN_OR_UNANSWERED | _CHANGE_ONLY_LOOKS | _NOT_FOR_THIS_PAGE_NOW
 
 PROBE = r"""(() => {
   let state = window.__atlasProbe;
@@ -99,6 +108,154 @@ class Traffic:
     fresh: int
     quiet_for: float
     opening: bool
+
+
+class _Requests:
+    def __init__(self) -> None:
+        self._open: dict[tuple[str, str], tuple[float, bool]] = {}
+        self._last = 0.0
+
+    def started(self, session_id: str, request: str, *, document: bool) -> None:
+        now = time.monotonic()
+        if len(self._open) >= 500:
+            self._open = {key: row for key, row in self._open.items() if now - row[0] < 30}
+        if len(self._open) < 500:
+            self._open[(session_id, request)] = (now, document)
+        self._last = now
+
+    def ended(self, session_id: str, request: str) -> None:
+        if self._open.pop((session_id, request), None) is not None:
+            self._last = time.monotonic()
+
+    def detach_session(self, session_id: str) -> bool:
+        dropped = [key for key in self._open if key[0] == session_id]
+        for key in dropped:
+            del self._open[key]
+        if dropped:
+            self._last = time.monotonic()
+        return bool(dropped)
+
+    def traffic(self) -> Traffic:
+        now = time.monotonic()
+        return Traffic(
+            fresh=sum(now - started < FRESH_REQUEST for started, _ in self._open.values()),
+            quiet_for=now - self._last,
+            opening=any(document for _, document in self._open.values()),
+        )
+
+
+def _no_epoch() -> int:
+    return 0
+
+
+def _always_allowed() -> bool:
+    return True
+
+
+class TabTraffic:
+    """Per-tab in-flight requests observed directly on the driver's Chrome connection."""
+
+    def __init__(self) -> None:
+        self._by_target: dict[str, _Requests] = {}
+        self._session_targets: dict[str, str] = {}
+        self._epoch: Callable[[], int] = _no_epoch
+        self._allowed: Callable[[], bool] = _always_allowed
+        self._seen_epoch: int | None = None
+
+    def bind(self, epoch: Callable[[], int], allowed: Callable[[], bool]) -> None:
+        self._epoch = epoch
+        self._allowed = allowed
+        self.clear()
+
+    def clear(self) -> None:
+        self._seen_epoch = None
+        self._by_target.clear()
+        self._session_targets.clear()
+
+    def observe(
+        self,
+        method: str,
+        params: dict[str, Any],
+        session_id: str | None,
+        fallback: Callable[[str], str | None],
+    ) -> None:
+        if method == "Target.attachedToTarget":
+            self._attached(params)
+        elif method == "Target.detachedFromTarget":
+            self._detached(params, fallback)
+        elif session_id is not None and method in {
+            "Network.requestWillBeSent",
+            "Network.loadingFinished",
+            "Network.loadingFailed",
+        }:
+            if not self._allowed():
+                return
+            epoch = self._epoch()
+            if self._seen_epoch != epoch:
+                self._by_target.clear()
+                self._seen_epoch = epoch
+            self._network(method, params, session_id, fallback)
+
+    def _attached(self, params: dict[str, Any]) -> None:
+        attached = params.get("sessionId")
+        info = params.get("targetInfo")
+        if isinstance(attached, str) and isinstance(info, dict):
+            target_id = cast(dict[str, Any], info).get("targetId")
+            if isinstance(target_id, str):
+                self._session_targets[attached] = target_id
+
+    def _detached(self, params: dict[str, Any], fallback: Callable[[str], str | None]) -> None:
+        detached = params.get("sessionId")
+        if not isinstance(detached, str):
+            return
+        raw_target = params.get("targetId")
+        target_id = self._session_targets.pop(detached, None) or (
+            raw_target if isinstance(raw_target, str) else fallback(detached)
+        )
+        if target_id is None:
+            for requests in self._by_target.values():
+                if requests.detach_session(detached):
+                    break
+            return
+        if (requests := self._by_target.get(target_id)) is not None:
+            requests.detach_session(detached)
+        if target_id not in self._session_targets.values():
+            self._by_target.pop(target_id, None)
+
+    def _network(
+        self,
+        method: str,
+        params: dict[str, Any],
+        session_id: str,
+        fallback: Callable[[str], str | None],
+    ) -> None:
+        target_id = self._session_targets.get(session_id) or fallback(session_id)
+        request_id = params.get("requestId")
+        if target_id is None or not isinstance(request_id, str):
+            return
+        self._session_targets[session_id] = target_id
+        if method == "Network.requestWillBeSent":
+            raw_kind = params.get("type", "Other")
+            kind = raw_kind if isinstance(raw_kind, str) else "Other"
+            if kind not in _SETTLING_IGNORES:
+                document = kind == "Document" and params.get("frameId") == target_id
+                self._by_target.setdefault(target_id, _Requests()).started(
+                    session_id, request_id, document=document
+                )
+        elif (requests := self._by_target.get(target_id)) is not None:
+            requests.ended(session_id, request_id)
+
+    def traffic(self, target_id: str | None) -> Traffic | None:
+        if target_id is None or not self._allowed():
+            return None
+        epoch = self._epoch()
+        if self._seen_epoch not in {None, epoch}:
+            self._by_target.clear()
+            self._seen_epoch = epoch
+        requests = self._by_target.get(target_id)
+        if requests is None:
+            return Traffic(fresh=0, quiet_for=time.monotonic(), opening=False)
+        return requests.traffic()
 
 
 @dataclass(frozen=True)

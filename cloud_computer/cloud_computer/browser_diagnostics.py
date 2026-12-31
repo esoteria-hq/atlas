@@ -1,23 +1,15 @@
-"""A separately owned, bounded, value-free console/network failure observer for one live tab, and
-that tab's requests in flight, which an action's settling waits out (`browser_settle`)."""
+"""A separately owned, bounded, value-free console/network failure observer for one live tab."""
 
 import asyncio
 import contextlib
-import time
 import uuid
 from collections.abc import Callable
 
 from cdp_use import CDPClient
-from cdp_use.cdp.network.events import (
-    LoadingFailedEvent,
-    LoadingFinishedEvent,
-    RequestWillBeSentEvent,
-    ResponseReceivedEvent,
-)
+from cdp_use.cdp.network.events import LoadingFailedEvent, ResponseReceivedEvent
 from cdp_use.cdp.runtime.events import ConsoleAPICalledEvent, ExceptionThrownEvent
 
 from cloud_computer.async_cleanup import finish_cleanup
-from cloud_computer.browser_settle import FRESH_REQUEST, Traffic
 from cloud_computer.browser_startup import ReadySession
 from cloud_computer.contracts import BrowserDiagnostics, DiagnosticEntry
 
@@ -48,10 +40,6 @@ _RESOURCES = {
     "Preflight",
     "Other",
 }
-_STAY_OPEN_OR_UNANSWERED = {"WebSocket", "EventSource", "Media", "Ping", "CSPViolationReport"}
-_CHANGE_ONLY_LOOKS = {"Image", "Font", "TextTrack"}
-_NOT_FOR_THIS_PAGE_NOW = {"Prefetch", "Manifest"}
-_SETTLING_IGNORES = _STAY_OPEN_OR_UNANSWERED | _CHANGE_ONLY_LOOKS | _NOT_FOR_THIS_PAGE_NOW
 _CLASSES = {
     "Error",
     "TypeError",
@@ -61,36 +49,6 @@ _CLASSES = {
     "URIError",
     "EvalError",
 }
-
-
-class _Requests:
-    def __init__(self) -> None:
-        self._open: dict[str, tuple[float, bool]] = {}
-        self._last = 0.0
-
-    def clear(self) -> None:
-        self._open.clear()
-        self._last = 0.0
-
-    def started(self, request: str, *, document: bool) -> None:
-        now = time.monotonic()
-        if len(self._open) >= 500:
-            self._open = {key: row for key, row in self._open.items() if now - row[0] < 30}
-        if len(self._open) < 500:
-            self._open[request] = (now, document)
-        self._last = now
-
-    def ended(self, request: str) -> None:
-        if self._open.pop(request, None) is not None:
-            self._last = time.monotonic()
-
-    def traffic(self) -> Traffic:
-        now = time.monotonic()
-        return Traffic(
-            fresh=sum(now - started < FRESH_REQUEST for started, _ in self._open.values()),
-            quiet_for=now - self._last,
-            opening=any(document for _, document in self._open.values()),
-        )
 
 
 class Diagnostics:
@@ -110,12 +68,10 @@ class Diagnostics:
         self._source = ""
         self._rows: dict[tuple[str, str, int | None, str, str], DiagnosticEntry] = {}
         self._events, self._omitted = 0, 0
-        self._requests = _Requests()
 
     def clear(self) -> None:
         """Fence synchronous callbacks immediately; asynchronous close drains the owned socket."""
         self._authority = None
-        self._requests.clear()
         self._rows.clear()
         self._events, self._omitted = 0, 0
         self._source = ""
@@ -172,17 +128,6 @@ class Diagnostics:
         self._watch = asyncio.create_task(self._monitor(client))
 
     def _register(self, client: CDPClient, source: str) -> None:
-        def sent(info: RequestWillBeSentEvent, session_id: str | None = None) -> None:
-            kind = info.get("type", "Other")
-            if session_id == source and kind not in _SETTLING_IGNORES and self._owned():
-                top = self._binding[1] if self._binding else None
-                document = kind == "Document" and info.get("frameId") == top
-                self._requests.started(info["requestId"], document=document)
-
-        def finished(info: LoadingFinishedEvent, session_id: str | None = None) -> None:
-            if session_id == source:
-                self._requests.ended(info["requestId"])
-
         def response(info: ResponseReceivedEvent, session_id: str | None = None) -> None:
             status = info["response"]["status"]
             if session_id == source and 400 <= status <= 599:
@@ -190,7 +135,6 @@ class Diagnostics:
 
         def failed(info: LoadingFailedEvent, session_id: str | None = None) -> None:
             if session_id == source:
-                self._requests.ended(info["requestId"])
                 self._record("network", resource=info["type"])
 
         def console(info: ConsoleAPICalledEvent, session_id: str | None = None) -> None:
@@ -204,8 +148,6 @@ class Diagnostics:
                 name = remote.get("className", "")
                 self._record("exception", error_class=name if name in _CLASSES else "Error")
 
-        client.register.Network.requestWillBeSent(sent)
-        client.register.Network.loadingFinished(finished)
         client.register.Network.responseReceived(response)
         client.register.Network.loadingFailed(failed)
         client.register.Runtime.consoleAPICalled(console)
@@ -241,12 +183,6 @@ class Diagnostics:
                     "error_class": error_class,
                 }
             )
-
-    def traffic(self) -> Traffic | None:
-        """The bound tab's requests since this observer attached; None unless it still observes
-        the tab in front."""
-        listening = self._client is not None and self._listening(self._client)
-        return self._requests.traffic() if listening and self._owned() else None
 
     async def read(self) -> BrowserDiagnostics:
         """Inspect the current observer without reloading or retrying any website action."""

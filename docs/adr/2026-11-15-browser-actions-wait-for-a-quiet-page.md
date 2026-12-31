@@ -12,13 +12,13 @@ come, and the privacy check refused a page until it had.
 Now one settling step follows every action and comes before the page read (`browser_settle.py`,
 inside `browser_operations.perform`), adapted from browser-use 1.0.5's `settle()`. A probe in its
 own isolated world, which the page's scripts cannot see, counts changes in the page and its
-same-site frames. Settling ends once the document is parsed, nothing changed for 80 ms since the
-input, and the tab has no request under 1.5 s old in flight, pictures, fonts and streams aside
-(from the diagnostics observer's
-existing connection) and no download of this action still arriving: at most 0.8 s past the input or a
-new document's parse, or 3 s while a new document is on its way. It never fails the action, and it runs inside the operation's dialog race,
-so a dialog opening meanwhile belongs to the action. The probe before and after gives the action's
-change line: navigated, changed, none, or loading when a new page was still on its way.
+same-site frames. Settling ends once the document is parsed, nothing changed for 80 ms since the input, and the tab
+has no request under 1.5 s old in flight, pictures, fonts and streams aside (from the driver's own
+Chrome connection, independently of the diagnostics observer) and no download of this action still
+arriving: at most 0.8 s past the input or a new document's parse, or 3 s while a new document is on
+its way. It never fails the action, and it runs inside the operation's dialog race, so a dialog
+opening meanwhile belongs to the action. The probe before and after gives the action's change line:
+navigated, changed, none, or loading when a new page was still on its way.
 
 What that replaces, and what it costs:
 
