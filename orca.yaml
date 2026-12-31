@@ -1,0 +1,6 @@
+scripts:
+  setup: |
+    uv sync --locked
+    node scripts/install-bun.mjs
+    uv run python scripts/desktop_packages.py
+setupAgentStartupPolicy: wait-for-setup

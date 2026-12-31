@@ -7,11 +7,22 @@ python3 scripts/desktop_packages.py [desktop dir]
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+
+def find_bun() -> Path | None:
+    """The Bun the desktop scripts run: on PATH, else where scripts/install-bun.mjs puts it
+    (~/.bun/bin), which a non-interactive shell may not have on PATH."""
+    on_path = shutil.which("bun")
+    if on_path:
+        return Path(on_path)
+    pinned = Path.home() / ".bun" / "bin" / ("bun.exe" if sys.platform == "win32" else "bun")
+    return pinned if os.access(pinned, os.X_OK) else None
 
 
 def locked(desktop: Path) -> set[str]:
@@ -69,11 +80,11 @@ def main() -> int:
     desktop = (
         Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "desktop"
     )
-    bun = shutil.which("bun")
+    bun = find_bun()
     if bun is None:
         print("bun is missing: node scripts/install-bun.mjs (it installs to ~/.bun/bin)")
         return 1
-    return 0 if install(desktop, Path(bun)) else 1
+    return 0 if install(desktop, bun) else 1
 
 
 if __name__ == "__main__":
