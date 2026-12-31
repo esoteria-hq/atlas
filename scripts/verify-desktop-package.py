@@ -8,8 +8,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-HELPERLESS: set[str] = set()
-
 
 def verify(executable: Path, version: str, commit: str) -> None:
     with tempfile.TemporaryDirectory(prefix="atlas-package-") as temporary:
@@ -31,16 +29,11 @@ def verify(executable: Path, version: str, commit: str) -> None:
             actual["version"] != version
             or actual["identityVersion"] != version
             or actual["build"] != commit
-            or actual["helper"] is not (actual.get("platform") not in HELPERLESS)
+            or actual["helper"] is not True
             or actual["codingSkills"] is not True
         ):
             raise ValueError(f"packaged app does not match requested release: {actual}")
-        carries = (
-            "its coding skills"
-            if actual.get("platform") in HELPERLESS
-            else "its helper and coding skills"
-        )
-        print(f"packaged Atlas {version} runs commit {commit} with {carries}")
+        print(f"packaged Atlas {version} runs commit {commit} with its helper and coding skills")
 
 
 if __name__ == "__main__":

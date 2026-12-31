@@ -613,7 +613,6 @@ def _error_row(scenario: Scenario, model: str, run_id: str, message: str) -> Jso
 
 def run(
     scenario: Scenario,
-    build: bool = False,
     *,
     model: str | None = None,
     upstream: httpx2.AsyncBaseTransport | None = None,
@@ -622,7 +621,6 @@ def run(
     look_every: float = _SECONDS_BETWEEN_LOOKS,
     longest: float = _DEFAULT_LONGEST_SECONDS,
 ) -> Json:
-    _ = build
     chosen_model = model or config.language_model().model
     run_id = f"{datetime.now(UTC):%Y-%m-%d-%H-%M-%S}-{os.getpid()}"
     api = api_of(chosen_model)
@@ -739,9 +737,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default=None, help="language model to evaluate")
     parser.add_argument("--limit", type=int, default=None, help="maximum scenarios to run")
     parser.add_argument("--out", type=Path, default=None, help="path for the JSON report")
-    parser.add_argument(
-        "--no-build", action="store_true", help="kept for CLI compatibility; runs headless"
-    )
     args = parser.parse_args(argv)
     if not os.environ.get("TYPESAFE_API_KEY"):
         print(
@@ -754,7 +749,7 @@ def main(argv: list[str] | None = None) -> int:
         chosen = chosen[: args.limit]
     results: list[Json] = []
     for scenario in [each for each in chosen for _ in range(args.repeat)]:
-        result = run(scenario, build=not args.no_build, model=chosen_model)
+        result = run(scenario, model=chosen_model)
         results.append(result)
         seen: Json = result.get("seen", {})
         status = (

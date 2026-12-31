@@ -76,7 +76,7 @@ def _python_words(file: Path) -> dict[int, list[str]]:
         return {}
     words: dict[int, list[str]] = {}
     for index, token in enumerate(tokens):
-        if token.type not in {tokenize.STRING, _FSTRING_MIDDLE}:
+        if token.type not in {tokenize.STRING, tokenize.FSTRING_MIDDLE}:
             continue
         before = tokens[index - 1].type if index else None
         after = tokens[index + 1].type if index + 1 < len(tokens) else None
@@ -87,6 +87,3 @@ def _python_words(file: Path) -> dict[int, list[str]]:
         for number in range(token.start[0], token.end[0] + 1):
             words.setdefault(number, []).append(token.string)
     return words
-
-
-_FSTRING_MIDDLE = getattr(tokenize, "FSTRING_MIDDLE", -1)
