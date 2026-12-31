@@ -17,7 +17,6 @@ import {
 import { BOX, Group } from "./settings-parts";
 import { useMicrophoneSettings } from "./use-microphone-settings";
 
-type Editor = { kind: "closed" } | { kind: "microphone" | "backups"; draft: AudioPreferences };
 export function MicrophoneSettings({
   more,
 }: {
@@ -33,13 +32,13 @@ export function MicrophoneSettings({
 function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; more: ReactNode }) {
   const state = useMicrophoneSettings(audio);
   const [advanced, setAdvanced] = useState(false);
-  const [editor, setEditor] = useState<Editor>({ kind: "closed" });
+  const [draft, setDraft] = useState<AudioPreferences | null>(null);
   const { preferences, inputs, saving, message } = state;
-  const open = (kind: "microphone" | "backups") => {
+  const openBackups = () => {
     if (!preferences || saving) return;
     state.clearMessage();
     state.refresh();
-    setEditor({ kind, draft: preferences });
+    setDraft(preferences);
   };
   const defaultName =
     inputs.kind === "ready" ? inputs.devices.find((device) => device.isDefault)?.name : undefined;
@@ -109,31 +108,30 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
             inputs={inputs}
             saving={saving}
             onSave={(next) => void state.save(next)}
-            onBackups={() => open("backups")}
+            onBackups={openBackups}
           />
         )}
       </div>
-      {message && editor.kind === "closed" && (
+      {message && !draft && (
         <p role="status" className="m-0 text-faint text-ink-2">
           {message}
         </p>
       )}
-      {editor.kind !== "closed" && (
+      {draft && (
         <MicrophoneDialog
-          kind={editor.kind}
-          draft={editor.draft}
+          draft={draft}
           inputs={inputs}
           saving={saving}
           message={message}
-          onDraft={(draft) => setEditor({ ...editor, draft })}
+          onDraft={setDraft}
           onClose={() => {
             if (!saving) {
-              setEditor({ kind: "closed" });
+              setDraft(null);
               state.clearMessage();
             }
           }}
           onSave={async () => {
-            if (await state.save(editor.draft)) setEditor({ kind: "closed" });
+            if (await state.save(draft)) setDraft(null);
           }}
         />
       )}
