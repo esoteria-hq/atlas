@@ -172,7 +172,7 @@ internal static class ScreenCommands
                     (float)(rect.Height * scale));
             }
         }
-        var jpeg = WindowPicture.Jpeg(scaled) ?? throw new Refusal("capture_failed");
+        var jpeg = WindowPicture.Jpeg(scaled);
         var excludedJson = new JsonArray();
         foreach (var rect in excludedRects)
         {
