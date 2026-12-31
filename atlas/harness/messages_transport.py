@@ -7,7 +7,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, cast
 
@@ -53,6 +53,7 @@ from atlas.model_providers import OPENROUTER_NO_TRAINING_PROVIDER
 from atlas.store import allowances, traces
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
+from atlas.tools.registry import SEND_TO_USER
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,9 @@ _STREAM_ERRORS = {
     "overloaded_error": 529,
 }
 _TOO_LONG = "prompt is too long"
+# platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming, read
+# 2026-12-25: without it Anthropic holds each value of a tool's input back until it is all written.
+_EAGER = "eager_input_streaming"
 _CUT_OFF = "Atlas's reply was cut off before it finished."
 _DECLINED = "The model declined to answer this. Try asking another way."
 
@@ -269,6 +273,7 @@ class MessagesTransport:
         self._clock = clock
         self._openrouter = openrouter
         self._effort_mode: EffortMode = "full"
+        self._eager_send = not openrouter
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
@@ -316,18 +321,31 @@ class MessagesTransport:
                     refused,
                 )
                 self._effort_mode = fallback
+            except _EagerRefused:
+                logger.warning("%s refused %s for %s", self._name, _EAGER, self.model)
+                self._eager_send = False
 
-    async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
-        body = self._shape.responses_body(request)
-        chosen_effort = effective_effort(request.effort, self._effort_mode)
+    def _sent(self, request: ModelRequest, effort: Effort | None, *, eager: bool) -> dict[str, Any]:
+        """The request as Anthropic reads it; `eager` asks for a SendToUser's words as the model
+        writes them."""
         sent = messages_request(
-            body,
-            effort=chosen_effort,
+            self._shape.responses_body(request),
+            effort=effort,
             summaries=request.reasoning_summary != "none",
             failed_calls=_failed_calls(request),
         )
         if self._openrouter and sent["messages"]:
             _mark_last_block_ephemeral(cast(list[JsonObject], sent["messages"]))
+        tools = cast(list[JsonObject], sent.get("tools", []))
+        for tool in tools if eager else []:
+            if tool["name"] == SEND_TO_USER:
+                tool[_EAGER] = True
+        return sent
+
+    async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
+        chosen_effort = effective_effort(request.effort, self._effort_mode)
+        eager = self._eager_send
+        sent = self._sent(request, chosen_effort, eager=eager)
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
         tokens = input_tokens(request)
@@ -352,7 +370,7 @@ class MessagesTransport:
         try:
             if traced is not None:
                 yield CallTraced(traced.id)
-            open_calls: dict[int, str] = {}
+            open_calls: dict[int, _OpenCall] = {}
             extra_body = (
                 {"provider": dict(OPENROUTER_NO_TRAINING_PROVIDER)} if self._openrouter else None
             )
@@ -363,7 +381,7 @@ class MessagesTransport:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
-                    for part in _parts(event, open_calls):
+                    for part in _parts(event, open_calls, eager=eager):
                         accumulated.add(part)
                         yield part
                 try:
@@ -371,15 +389,13 @@ class MessagesTransport:
                 except RuntimeError as error:
                     failure = (None, "incomplete", f"{self._name} ended before answering")
                     raise ModelError(plainly(None), retryable=True) from error
-            if final.stop_reason is None:
-                failure = (None, "incomplete", f"{self._name} ended before finishing")
-                raise ModelError(plainly(None), retryable=True)
-            if final.stop_reason in _OUTPUT_LIMITS:
-                failure = (None, "incomplete:max_output_tokens", f"{self._name} stopped it")
-                raise OutputLimitReached(_CUT_OFF)
-            if final.stop_reason == "refusal":
-                failure = (None, "refusal", f"{self._name} declined")
-                raise ModelError(_DECLINED, retryable=False)
+            # An eager call can end unfinished; it may run only once the model stopped to call it.
+            stopped_to_call = final.stop_reason == "tool_use" and not open_calls
+            unmade = eager and not stopped_to_call and (open_calls or accumulated.tool_calls)
+            if (ended := _ended_early(final.stop_reason, unmade=bool(unmade))) is not None:
+                code, how, error = ended
+                failure = (None, code, f"{self._name} {how}")
+                raise error
             usage = self._usage(final.usage)
             reply, ending = (
                 accumulated.reply(usage=usage, call_id=traced.id if traced else None),
@@ -393,11 +409,18 @@ class MessagesTransport:
         except anthropic.APIStatusError as error:
             status = _status(error)
             failure = (status, None, f"{self._name} error {status}")
+            if status == 400 and eager and _EAGER in str(error.message):
+                raise _EagerRefused(plainly(status), status=status) from error
             if status == 400 and chosen_effort is not None and refuses_effort(str(error.message)):
                 raise EffortRefused(plainly(status), status=status) from error
             raise _model_error(error, self._name) from error
         except anthropic.APIConnectionError as error:
             failure = (None, "unreached", f"{self._name} couldn't be reached")
+            raise ModelError(plainly(None), retryable=True) from error
+        except ValueError as error:
+            # The SDK reads a call's input as it arrives, and gives up on one that can't be JSON.
+            failure = (None, "unreadable", f"{self._name} sent a call that isn't JSON")
+            logger.warning("%s's stream couldn't be read: %s", self._name, type(error).__name__)
             raise ModelError(plainly(None), retryable=True) from error
         finally:
             if ending != "answered":
@@ -490,7 +513,47 @@ async def _watched(events: AsyncIterator[Any], limits: Limits, heard: Heard) -> 
         yield event
 
 
-def _parts(event: Any, open_calls: dict[int, str]) -> list[StreamPart]:
+def _ended_early(stop_reason: str | None, *, unmade: bool) -> tuple[str, str, ModelError] | None:
+    """Why a whole stream is no answer, as its Trace says it and as the turn hears it; `unmade`
+    when it ended on a call the model never finished making."""
+    if stop_reason is None:
+        return "incomplete", "ended before finishing", ModelError(plainly(None), retryable=True)
+    if stop_reason in _OUTPUT_LIMITS:
+        return "incomplete:max_output_tokens", "stopped it", OutputLimitReached(_CUT_OFF)
+    if stop_reason == "refusal":
+        return "refusal", "declined", ModelError(_DECLINED, retryable=False)
+    if unmade:
+        return "incomplete", "ended inside a call", ModelError(plainly(None), retryable=True)
+    return None
+
+
+class _EagerRefused(ModelError):
+    """The provider refused `eager_input_streaming`."""
+
+
+@dataclass
+class _OpenCall:
+    id: str
+    eager: bool
+    # What an eager call wrote so far, which nobody checked.
+    written: list[str] = field(default_factory=list[str])
+
+    def wrote(self, piece: str) -> None:
+        if self.eager:
+            self.written.append(piece)
+
+    def arguments(self, read: object) -> str:
+        """The call's arguments: what the SDK `read`, or, when what was written isn't whole, what
+        was written, which the tool refuses (the SDK reads a cut one as if it ended there)."""
+        written = "".join(self.written)
+        try:
+            json.loads(written or "{}")
+        except ValueError:
+            return written
+        return json.dumps(read, separators=(",", ":"))
+
+
+def _parts(event: Any, open_calls: dict[int, _OpenCall], *, eager: bool) -> list[StreamPart]:
     match event.type:
         case "text":
             return [TextDelta(event.text)]
@@ -499,20 +562,21 @@ def _parts(event: Any, open_calls: dict[int, str]) -> list[StreamPart]:
             if block.type in _THINKING:
                 return [ReasoningStarted()]
             if block.type == "tool_use":
-                open_calls[event.index] = block.id
+                open_calls[event.index] = _OpenCall(block.id, eager)
                 return [ToolCallStart(block.id, block.name)]
             return []
         case "content_block_delta":
             delta = event.delta
             if (
                 delta.type == "input_json_delta"
-                and (call_id := open_calls.get(event.index)) is not None
+                and (call := open_calls.get(event.index)) is not None
                 and delta.partial_json
             ):
-                return [ToolCallArgsDelta(call_id, delta.partial_json)]
+                call.wrote(delta.partial_json)
+                return [ToolCallArgsDelta(call.id, delta.partial_json)]
             return []
         case "content_block_stop":
-            open_calls.pop(event.index, None)
+            call = open_calls.pop(event.index, None)
             block = event.content_block
             if block.type in _THINKING:
                 stored = cast(JsonObject, block.model_dump(mode="json", exclude_none=True))
@@ -520,14 +584,8 @@ def _parts(event: Any, open_calls: dict[int, str]) -> list[StreamPart]:
                     [ReasoningThought(block.thinking)] if getattr(block, "thinking", "") else []
                 )
                 return [*thought, ReasoningDone(stored)]
-            if block.type == "tool_use":
-                return [
-                    ToolCallDone(
-                        ToolCall(
-                            block.id, block.name, json.dumps(block.input, separators=(",", ":"))
-                        )
-                    )
-                ]
+            if block.type == "tool_use" and call is not None:
+                return [ToolCallDone(ToolCall(block.id, block.name, call.arguments(block.input)))]
             return []
         case _:
             return []
