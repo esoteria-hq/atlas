@@ -213,19 +213,53 @@ def test_stream_speech_pcm_dispatches_clauses_incrementally(
 
     config = CallTtsConfig(choice=LocalTtsChoice(tts_models.KOKORO_82M, "af_heart"), speed=1.2)
 
-    async def _collect() -> list[bytes]:
+    async def _collect(tts_config: CallTtsConfig) -> list[bytes]:
         return [
             chunk
-            async for chunk in stream_speech_pcm(_deltas(), config, downloads=LocalTtsDownloads())
+            async for chunk in stream_speech_pcm(
+                _deltas(), tts_config, downloads=LocalTtsDownloads()
+            )
         ]
 
-    pcm = asyncio.run(_collect())
+    pcm = asyncio.run(_collect(config))
     assert len(pcm) == 2
     assert spoken_clauses == [
         ("First sentence ready!", 1.2),
         ("Second sentence follows here.", 1.2),
     ]
 
-    # Verify other choice variants are accepted cleanly by type/dispatch.
-    assert ServerTtsChoice("http://127.0.0.1:8000", "qwen3-tts", "alloy").backend_id == "tts-server"
-    assert DeepgramTtsChoice("aura-2-thalia-en").backend_id == "deepgram-aura-2"
+    server_calls: list[tuple[str, tts_server.TtsServerStreamRequest]] = []
+
+    async def fake_server_stream(
+        text: str, req: tts_server.TtsServerStreamRequest
+    ) -> AsyncIterator[bytes]:
+        server_calls.append((text, req))
+        yield b"\x02\x03"
+
+    deepgram_calls: list[tuple[str, str, int]] = []
+
+    async def fake_deepgram_stream(
+        text: str, voice: str, *, sample_rate: int = CALL_TTS_SAMPLE_RATE
+    ) -> AsyncIterator[bytes]:
+        deepgram_calls.append((text, voice, sample_rate))
+        yield b"\x04\x05"
+
+    monkeypatch.setattr(tts_server, "speak_pcm_stream", fake_server_stream)
+    monkeypatch.setattr(deepgram_speak, "speak_pcm_stream", fake_deepgram_stream)
+
+    server_config = CallTtsConfig(
+        choice=ServerTtsChoice("http://127.0.0.1:8000", "qwen3-tts", "alloy"),
+        speed=1.25,
+    )
+    assert asyncio.run(_collect(server_config)) == [b"\x02\x03", b"\x02\x03"]
+    assert [(t, r.address, r.model, r.voice, r.speed) for t, r in server_calls] == [
+        ("First sentence ready!", "http://127.0.0.1:8000", "qwen3-tts", "alloy", 1.25),
+        ("Second sentence follows here.", "http://127.0.0.1:8000", "qwen3-tts", "alloy", 1.25),
+    ]
+
+    deepgram_config = CallTtsConfig(choice=DeepgramTtsChoice("aura-2-thalia-en"))
+    assert asyncio.run(_collect(deepgram_config)) == [b"\x04\x05", b"\x04\x05"]
+    assert deepgram_calls == [
+        ("First sentence ready!", "aura-2-thalia-en", CALL_TTS_SAMPLE_RATE),
+        ("Second sentence follows here.", "aura-2-thalia-en", CALL_TTS_SAMPLE_RATE),
+    ]

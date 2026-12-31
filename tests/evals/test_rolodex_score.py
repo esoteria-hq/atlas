@@ -85,7 +85,7 @@ def module(name: str) -> Any:
     return loaded
 
 
-def _page_written(home: Path) -> None:
+def _page_written(home: Path, text: str = DAN_PAGE) -> None:
     from contextlib import closing
 
     from atlas.store.db import connect, migrate
@@ -95,7 +95,7 @@ def _page_written(home: Path) -> None:
         with closing(connect()) as database:
             migrate(database)
         ensure_folder()
-        write([Change("people/dan-okafor.md", DAN_PAGE)], by="atlas", why="test")
+        write([Change("people/dan-okafor.md", text)], by="atlas", why="test")
 
 
 def test_past_chats_written_into_the_profile_are_read_through_the_engine_and_scored(
@@ -477,7 +477,11 @@ def test_pages_checked_runs_with_task_models_file(
     tmp_path: Path, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run = module("run")
-    _page_written(tmp_path)
+    page = DAN_PAGE.replace(
+        "IT lead at Acme.",
+        "- Dan is the IT lead at Acme and owns the rollout.",
+    )
+    _page_written(tmp_path, page)
     seen_model: list[str] = []
     fake_openai.reply('{"verdicts": [{"n": 1, "verdict": "supported", "why": "email"}]}')
 
@@ -491,7 +495,9 @@ def test_pages_checked_runs_with_task_models_file(
     checked = run.pages_checked(tmp_path, USER, "gpt-5.6-luna", None, datetime.now(UTC))
 
     assert seen_model == ["gpt-5.6-luna"]
-    assert checked["lines"] >= 0
+    assert checked["lines"] == 1
+    assert checked["supported"] == 1
+    assert len(fake_openai.requests) == 1
 
 
 def test_main_respects_user_and_limit_and_writes_scorecard_compatible_report(
