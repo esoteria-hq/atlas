@@ -83,8 +83,6 @@ class PasswordRules(BaseModel):
             raise PasswordRulesBroken(f"No character the page allows is {', '.join(missing)}.")
         if not alphabets:
             raise PasswordRulesBroken("The rules leave no character to use.")
-        if self.max_length and self.max_length < len(set(self.required)):
-            raise PasswordRulesBroken("max_length is shorter than the kinds of character required.")
         return self
 
     def alphabets(self) -> dict[CharacterClass, str]:

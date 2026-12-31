@@ -10,8 +10,8 @@ import { dayKeyOf } from "../../src/renderer/lib/time";
 
 const BODY = "# First move\n\n**Call Acme today.** Priya signs Thursday.";
 
-function morningBrief(engine: FakeEngine) {
-  routineRun(
+function morningBrief(engine: FakeEngine): ExecutionCard {
+  const work = routineRun(
     engine,
     "brief-task",
     "Morning brief",
@@ -36,6 +36,7 @@ function morningBrief(engine: FakeEngine) {
     body: BODY,
     read_at: null,
   });
+  return work;
 }
 
 it("a finished brief is a document, not a result: under Atlas wrote, opening in the reader", async () => {
@@ -96,14 +97,11 @@ it("a post-meeting brief is a document whose reader opens the meeting", async ()
 });
 
 function briefSays(engine: FakeEngine, says: Partial<ExecutionCard>) {
-  morningBrief(engine);
-  Object.assign(engine.executions.get("brief-task") ?? {}, {
+  Object.assign(morningBrief(engine), {
     needs_you: true,
     stuck: { fix: "try_again", reason: "Atlas couldn't read your calendar." },
+    ...says,
   });
-  const work = engine.executions.get("brief-task");
-  if (!work) throw new Error("Expected the brief's work");
-  Object.assign(work, says);
 }
 it.each(["brief:morning", "brief:pre", "brief:post"])(
   "%s carries no money, so its stuck card is an Answer even with a linked deal",

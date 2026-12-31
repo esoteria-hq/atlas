@@ -3,6 +3,7 @@ export { sectionOfPage, useOpenPage } from "./open-page";
 export {
   accountInitials,
   andList,
+  dayLabel,
   dueWords,
   firstNameOf,
   fmtAmount,
@@ -11,7 +12,6 @@ export {
 } from "./people-words";
 export { daysGoneQuiet, isCold } from "./rolodex-tabs";
 export {
-  dayOf,
   kindWord,
   linkName,
   newestTouch,

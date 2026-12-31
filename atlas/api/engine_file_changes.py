@@ -366,7 +366,6 @@ def _check_changeable(reach: Reach, files: "EngineFiles", real: str) -> None:
     if reach.off_limits(real) or _is_startup_path(reach, real):
         raise off_limits(files.name)
     fixed = {
-        fold(os.path.dirname(reach.home)) if os.path.dirname(reach.home) == reach.home else "",
         fold(os.sep),
         fold(reach.home),
         *(fold(os.path.join(reach.home, name)) for name in _HOME_FOLDERS),

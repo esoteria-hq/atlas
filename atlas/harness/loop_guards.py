@@ -271,8 +271,6 @@ class _Counts:
             return self._cycle_note(name)
         if browser_note:
             return browser_note
-        if name == "WaitForPage":
-            return ""
         previous = self.no_progress.get(key)
         same = previous[1] + 1 if previous and previous[0] == observation.result else 1
         self.no_progress[key] = (observation.result, same)

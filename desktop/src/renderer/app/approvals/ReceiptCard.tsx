@@ -16,17 +16,15 @@ interface Receipt {
 
 export function ReceiptCard({ card }: { card: ApprovalCard }) {
   const receipt = receiptOf(card);
-  const purchase = card.body.kind === "finance.buy" ? card.body.purchase : null;
-  const picture = usePicture(card, !!purchase?.receipt);
+  const picture = useCardPicture(
+    card.id,
+    card.body.kind === "finance.buy" && !!card.body.purchase.receipt,
+  );
   if (!receipt) return null;
   const money = { financial: card.financial, worth: worthOf(card), category: card.category };
   return (
     <CardFrame label="Receipt" book={bookOf(money)}>
-      <CardHead
-        icon={purchase ? "finance" : "card"}
-        kind="Receipt"
-        tag={<CategoryTag {...money} />}
-      />
+      <CardHead icon="finance" kind="Receipt" tag={<CategoryTag {...money} />} />
       <div className="flex min-w-0 items-center gap-3">
         {picture ? (
           <img
@@ -39,7 +37,7 @@ export function ReceiptCard({ card }: { card: ApprovalCard }) {
             aria-hidden="true"
             className="grid size-16 flex-none place-items-center rounded-inset bg-paper text-ink-3"
           >
-            <Icon name={purchase ? "finance" : "card"} />
+            <Icon name="finance" />
           </span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -76,8 +74,4 @@ function receiptOf(card: ApprovalCard): Receipt | null {
     };
   }
   return null;
-}
-
-function usePicture(card: ApprovalCard, paid: boolean): string | null {
-  return useCardPicture(card.id, paid);
 }

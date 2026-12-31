@@ -3,7 +3,6 @@ import { deliver, deliveredView } from "../dictate/deliver";
 import type { ComposePorts } from "./ports";
 import type { Answer, Working } from "./press-phase";
 import type { MessageCompletePayload } from "../../contract/generated";
-import { toTypeOf } from "./engine-fields";
 
 /** Control cards and read-only replies must never offer insertion. */
 export function draftOffer(
@@ -20,7 +19,7 @@ export function draftOffer(
     !done.acted &&
     !done.checked_in &&
     working.destination !== "none" &&
-    (ports.writing ? !!owner && toTypeOf(done) === true : toTypeOf(done) !== false);
+    (ports.writing ? !!owner && done.to_type === true : done.to_type !== false);
   const edit =
     insertable && ports.writing && owner
       ? { id: ports.newPressId(), owner, replace: working.destination === "replace" }

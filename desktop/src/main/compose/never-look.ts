@@ -61,12 +61,6 @@ export function neverLookMatch(
   return null;
 }
 
-export function neverLookOf(
-  capture: Pick<Capture, "app" | "bundleId" | "page">,
-): "unchecked_browser" | "blocked_app" | null {
-  return neverLookMatch(capture)?.why ?? null;
-}
-
 /** A capture as a press keeps it: for a never-look window only the app's name (and its bundle id,
  * which stays on this computer), with why no picture; any other capture as it came. */
 export function onlyTheName(capture: Capture): Capture {

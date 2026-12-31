@@ -42,10 +42,6 @@ def add_command(commands: "CommandParsers") -> None:
     )
 
 
-def _install_dir() -> Path:
-    return paths.install_dir()
-
-
 def probe_engine() -> tuple[bool, str]:
     """Check whether the local engine responds on `/health`."""
     server_url = "http://127.0.0.1:8700"
@@ -120,7 +116,7 @@ def detect_supervisor() -> str:
     unit = paths.systemd_user_unit(SYSTEMD_UNIT)
     if has_systemd and unit.is_file():
         return "systemd"
-    if (_install_dir() / "atlas-service").is_file():
+    if (paths.install_dir() / "atlas-service").is_file():
         return "processes"
     return "systemd" if has_systemd else "none"
 
@@ -135,12 +131,8 @@ def mac_domain() -> str:
     return f"gui/{uid}"
 
 
-def _mac_plist() -> Path:
-    return paths.mac_launch_agent(MAC_LABEL)
-
-
 def _launchd_control(action: str, domain: str, target: str) -> int:
-    plist = _mac_plist()
+    plist = paths.mac_launch_agent(MAC_LABEL)
     if action == "start":
         if not plist.is_file():
             sys.stderr.write(f"atlas service start: {plist} is not installed.\n")
@@ -170,7 +162,7 @@ def _run_launchd(action: str, lines: int) -> int:
         sys.stdout.write(f"Supervisor: launchd ({target}, {state})\n{detail}\n")
         return 0 if ok else 1
     if action == "logs":
-        log_path = _install_dir() / "logs" / "engine.log"
+        log_path = paths.install_dir() / "logs" / "engine.log"
         if not log_path.is_file():
             logs_dir = paths.service_logs_dir(platform="darwin")
             if logs_dir is not None and (logs_dir / "engine.log").is_file():
@@ -194,9 +186,9 @@ def _run_systemd(action: str, lines: int) -> int:
 
 
 def _run_processes(action: str, lines: int) -> int:
-    helper = _install_dir() / "atlas-service"
+    helper = paths.install_dir() / "atlas-service"
     if action == "logs":
-        return _tail_file(_install_dir() / "logs" / "engine.log", lines)
+        return _tail_file(paths.install_dir() / "logs" / "engine.log", lines)
     if action == "status":
         res = run_subprocess([str(helper), "status"], check_output=True)
         ok, detail = probe_engine()
@@ -210,7 +202,7 @@ def _run_processes(action: str, lines: int) -> int:
 def _run_schtasks(action: str, lines: int) -> int:
     task = f"Atlas engine ({getpass.getuser()})"
     if action == "logs":
-        return _tail_file(_install_dir() / "logs" / "engine.log", lines)
+        return _tail_file(paths.install_dir() / "logs" / "engine.log", lines)
     if action == "status":
         res = run_subprocess(["schtasks.exe", "/Query", "/TN", task], check_output=True)
         registered = "registered" if res.returncode == 0 else "not registered"

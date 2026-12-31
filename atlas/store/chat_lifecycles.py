@@ -7,29 +7,6 @@ from typing import Literal, Never
 from atlas.store.lifecycle import Lifecycle
 from atlas.work_areas import WorkArea
 
-
-def _set_once(table: str) -> Lifecycle[WorkArea | Literal["unset"], Never]:
-    """`table.area`, set once: no later rule moves it, so working out an area twice ends the same
-    as once."""
-    return Lifecycle[WorkArea | Literal["unset"], Never](
-        table=table,
-        column="area",
-        moves={
-            "unset": ("make", "sales", "marketing", "finance", "operations"),
-            "make": (),
-            "sales": (),
-            "marketing": (),
-            "finance": (),
-            "operations": (),
-        },
-        groups={},
-        starts=("unset",),
-        rests=("unset", "make", "sales", "marketing", "finance", "operations"),
-        literals=("atlas.work_areas.WorkArea",),
-        unset="unset",
-    )
-
-
 _ALL_AREA_STATES: tuple[WorkArea | Literal["unset"], ...] = (
     "unset",
     "make",
@@ -52,8 +29,25 @@ WORK_AREAS = Lifecycle[WorkArea | Literal["unset"], Never](
     literals=("atlas.work_areas.WorkArea",),
     unset="unset",
 )
-# A card's own work area, as its rules give it when it is made (`work_area_rules.card_made`).
-CARD_WORK_AREAS = _set_once("approvals")
+# A card's own work area, as its rules give it when it is made (`work_area_rules.card_made`):
+# set once so no later rule moves it.
+CARD_WORK_AREAS = Lifecycle[WorkArea | Literal["unset"], Never](
+    table="approvals",
+    column="area",
+    moves={
+        "unset": ("make", "sales", "marketing", "finance", "operations"),
+        "make": (),
+        "sales": (),
+        "marketing": (),
+        "finance": (),
+        "operations": (),
+    },
+    groups={},
+    starts=("unset",),
+    rests=_ALL_AREA_STATES,
+    literals=("atlas.work_areas.WorkArea",),
+    unset="unset",
+)
 
 type SecretRequestState = Literal["waiting", "saved", "declined", "ended"]
 

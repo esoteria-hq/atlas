@@ -4,11 +4,6 @@ import { useEffect, useState } from "react";
 import type { CommerceListResult, DeliveryView, WatchView } from "../../contract/generated";
 import { AlreadyDone, reason } from "../../shared/engine-client";
 import { useEngine } from "../api/engine-context";
-import {
-  deleteCommerceWatch,
-  listCommerceTracking,
-  toggleCommerceWatch,
-} from "../api/engine-commerce-tracking";
 import { attempt } from "../lib/attempt";
 
 const COMMERCE_TRACKING_KEY = ["commerce-tracking"] as const;
@@ -53,14 +48,16 @@ export function useCommerceTracking(sessionId = ""): CommerceTrackingState {
 
   const read = useQuery({
     queryKey,
-    queryFn: () => listCommerceTracking(engine, sessionId ? { session_id: sessionId } : {}),
+    queryFn: () => engine.request("commerce.list", sessionId ? { session_id: sessionId } : {}),
     retry: false,
   });
 
   const toggleWatch = async (watchId: string, active: boolean): Promise<boolean> => {
     setProblem(null);
     setPendingIds((ids) => (ids.includes(watchId) ? ids : [...ids, watchId]));
-    const result = await attempt(toggleCommerceWatch(engine, { watch_id: watchId, active }));
+    const result = await attempt(
+      engine.once("commerce.watch_toggle", { watch_id: watchId, active }),
+    );
     setPendingIds((ids) => ids.filter((id) => id !== watchId));
     if (!result.ok) {
       setProblem(reason(result.error));
@@ -85,7 +82,7 @@ export function useCommerceTracking(sessionId = ""): CommerceTrackingState {
   const deleteWatch = async (watchId: string): Promise<boolean> => {
     setProblem(null);
     setPendingIds((ids) => (ids.includes(watchId) ? ids : [...ids, watchId]));
-    const result = await attempt(deleteCommerceWatch(engine, { watch_id: watchId }));
+    const result = await attempt(engine.once("commerce.watch_delete", { watch_id: watchId }));
     setPendingIds((ids) => ids.filter((id) => id !== watchId));
     if (!result.ok) {
       setProblem(reason(result.error));

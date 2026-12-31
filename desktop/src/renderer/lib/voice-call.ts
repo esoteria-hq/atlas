@@ -77,24 +77,6 @@ const BARGE_IN_SUSTAINED_MS = 220;
 const BARGE_IN_GRACE_MS = 180;
 const BARGE_IN_COOLDOWN_MS = 600;
 
-const VALID_STATES: ReadonlySet<string> = new Set<VoiceCallStateKind>([
-  "connecting",
-  "listening",
-  "thinking",
-  "speaking",
-  "muted",
-  "ended",
-]);
-
-const VALID_ERROR_CODES: ReadonlySet<string> = new Set<VoiceCallErrorCode>([
-  "bad_request",
-  "session_not_found",
-  "call_already_active",
-  "stt_unavailable",
-  "tts_unavailable",
-  "model_error",
-]);
-
 function workletAssetUrl(): string {
   const env = (import.meta as { env?: { BASE_URL?: unknown } }).env;
   const base = typeof env?.BASE_URL === "string" && env.BASE_URL ? env.BASE_URL : "./";
@@ -110,7 +92,6 @@ function asNumber(value: unknown, fallback = 0): number {
 }
 
 function parseStateKind(value: unknown): VoiceCallStateKind | null {
-  if (typeof value !== "string" || !VALID_STATES.has(value)) return null;
   switch (value) {
     case "connecting":
     case "listening":
@@ -125,20 +106,17 @@ function parseStateKind(value: unknown): VoiceCallStateKind | null {
 }
 
 function parseErrorCode(value: unknown): VoiceCallErrorCode {
-  if (typeof value === "string" && VALID_ERROR_CODES.has(value)) {
-    switch (value) {
-      case "bad_request":
-      case "session_not_found":
-      case "call_already_active":
-      case "stt_unavailable":
-      case "tts_unavailable":
-      case "model_error":
-        return value;
-      default:
-        break;
-    }
+  switch (value) {
+    case "bad_request":
+    case "session_not_found":
+    case "call_already_active":
+    case "stt_unavailable":
+    case "tts_unavailable":
+    case "model_error":
+      return value;
+    default:
+      return "model_error";
   }
-  return "model_error";
 }
 
 function parseReady(raw: Record<string, unknown>): VoiceCallReady {
@@ -246,7 +224,6 @@ export class Pcm24Player {
   enqueue(pcmBuffer: ArrayBuffer): void {
     if (this.closed || pcmBuffer.byteLength < 2) return;
     const sampleCount = Math.floor(pcmBuffer.byteLength / 2);
-    if (sampleCount === 0) return;
 
     const ctx = this.ensureContext();
     if (ctx.state === "suspended") {

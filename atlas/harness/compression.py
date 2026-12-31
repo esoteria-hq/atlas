@@ -664,14 +664,7 @@ def _tail_start(messages: Sequence[Message]) -> int:
     latest_rep = max((i for i, m in enumerate(messages) if m.role == "user"), default=None)
     if start == 0 and latest_rep is not None:
         start = latest_rep
-    start = _atomic_boundary(messages, start)
-    if (
-        latest_rep is not None
-        and latest_rep < start
-        and sum(sizes[latest_rep:]) <= TAIL_CEILING_TOKENS
-    ):
-        start = _atomic_boundary(messages, latest_rep)
-    return start
+    return _atomic_boundary(messages, start)
 
 
 def _tokens(messages: Iterable[Message]) -> int:

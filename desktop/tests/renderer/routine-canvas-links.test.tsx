@@ -1,6 +1,7 @@
 // Routine linked_canvases render on routine cards and sheets and deep-link into Make.
 import { act, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import type { RoutineView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -31,7 +32,7 @@ it("lists linked_canvases on a routine card and sheet and opens them in Make", a
       live_consent: "none",
     },
   ];
-  const baseRoutine = {
+  const baseRoutine: RoutineView = {
     skipped: [],
     id: "weekly-rev",
     name: "Weekly pipeline",
@@ -43,7 +44,7 @@ it("lists linked_canvases on a routine card and sheet and opens them in Make", a
     runs: [],
     linked_canvases: [],
   };
-  engine.routines.set("weekly-rev", baseRoutine as never);
+  engine.routines.set("weekly-rev", baseRoutine);
 
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
@@ -61,7 +62,7 @@ it("lists linked_canvases on a routine card and sheet and opens them in Make", a
         last_updated_at: createdAt,
       },
     ],
-  } as never);
+  });
   await act(async () => {
     engine.pages.changed(["routines"]);
   });

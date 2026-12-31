@@ -244,7 +244,9 @@ class _Change:
         if action == "create":
             if not given["title"] or not given["start"] or not given["end"]:
                 raise _Refused("A new event needs title, start and end.")
-            payload["other_zone"] = _beside(stated, zone, "", _parsed(payload["start"]))
+            payload["other_zone"] = _beside(
+                stated, zone, "", datetime.fromisoformat(payload["start"])
+            )
             guests = [a for a in payload["attendees"] if a.lower() != reach.account]
             return cls(reach, payload, guests, reach.account, zone)
         event_id = text(args, "event_id")
@@ -322,7 +324,7 @@ class _Change:
                 return f"{_VERBS[self.payload['response']]} {title}"
 
     def _when(self) -> str:
-        start = _parsed(self.payload["start"])
+        start = datetime.fromisoformat(self.payload["start"])
         return time_zones.event_time(start, self.zone, self.payload.get("other_zone"))
 
     def done(self) -> str:
@@ -339,7 +341,7 @@ class _Change:
 
 
 async def _day_around(context: ToolContext, payload: JsonObject, zone: tzinfo) -> JsonObject:
-    starts = _parsed(payload["start"]).astimezone(zone)
+    starts = datetime.fromisoformat(payload["start"]).astimezone(zone)
     day = starts.date()
     try:
         reaches = _calendars(context, None)
@@ -543,10 +545,6 @@ def _moment(value: str | None, zone: tzinfo) -> datetime | None:
                 f"{value!r} isn't a date or time (YYYY-MM-DD or YYYY-MM-DDTHH:MM)."
             ) from error
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=zone)
-
-
-def _parsed(value: str) -> datetime:
-    return datetime.fromisoformat(value)
 
 
 def _iso(moment: datetime | None) -> str | None:

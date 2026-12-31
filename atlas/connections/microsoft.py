@@ -134,29 +134,6 @@ class _Outlook:
             lambda token: outlook.attachment(http, token, message_id, attachment_id)
         )
 
-    async def bulk_modify_messages(
-        self,
-        line: Line,
-        message_ids: Sequence[str],
-        operation: outlook.BulkMailOp,
-        *,
-        destination_folder_id: str | None = None,
-    ) -> outlook.BulkMailResult:
-        http = line.http
-        return await line.call(
-            lambda token: outlook.bulk_modify_messages(
-                http,
-                token,
-                message_ids,
-                operation,
-                destination_folder_id=destination_folder_id,
-            )
-        )
-
-    async def export_eml(self, line: Line, message_id: str) -> bytes:
-        http = line.http
-        return await line.call(lambda token: outlook.export_eml(http, token, message_id))
-
     async def signature(self, line: Line) -> str:
         # Outlook keeps signatures in the user's mail app, where Microsoft Graph can't read them.
         return ""
@@ -513,14 +490,22 @@ async def bulk_modify_messages(
     destination_folder_id: str | None = None,
 ) -> outlook.BulkMailResult:
     """Apply a bulk Outlook mail operation through Microsoft Graph `$batch`."""
-    return await _OUTLOOK.bulk_modify_messages(
-        line, message_ids, operation, destination_folder_id=destination_folder_id
+    http = line.http
+    return await line.call(
+        lambda token: outlook.bulk_modify_messages(
+            http,
+            token,
+            message_ids,
+            operation,
+            destination_folder_id=destination_folder_id,
+        )
     )
 
 
 async def export_eml(line: Line, message_id: str) -> bytes:
     """Download an Outlook message as raw RFC 822 `.eml` bytes."""
-    return await _OUTLOOK.export_eml(line, message_id)
+    http = line.http
+    return await line.call(lambda token: outlook.export_eml(http, token, message_id))
 
 
 async def _draft(line: Line, email: Outgoing) -> str:

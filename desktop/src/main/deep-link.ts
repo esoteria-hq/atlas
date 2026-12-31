@@ -26,7 +26,6 @@ export function parseDeepLink(raw: string): MainWindowPage | null {
   const parsed = URL.parse(raw);
   if (!parsed || parsed.protocol !== `${ATLAS_SCHEME}:`) return null;
   if (parsed.username || parsed.password || parsed.port) return null;
-  if (parsed.search || parsed.hash) return null;
   if (parsed.pathname !== "" && parsed.pathname !== "/") return null;
   return ALLOWED_TARGETS.get(parsed.hostname.toLowerCase()) ?? null;
 }

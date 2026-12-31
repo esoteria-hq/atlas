@@ -178,11 +178,8 @@ class Reading:
         self._dispatched = dispatched
         self._references = references
 
-    def _started(self) -> BrowserSession:
-        return self._session
-
     async def pixel_frame(self) -> Frame:
-        session = self._started()
+        session = self._session
         await self._off_parked_tabs(session)
         page = await session.must_get_current_page()
         try:
@@ -205,12 +202,12 @@ class Reading:
             raise RepTookOver("A sign-in page requires Take over and explicit Hand back.")
 
     async def pixel_target(self, x: int, y: int) -> str:
-        session = self._started()
+        session = self._session
         return await (await VisualTarget.at(session, x, y)).evidence(session)
 
     async def summary(self, edit: Edit | None = None) -> Page:
         """One protected DOM observation, including visible formatting and challenges."""
-        session = self._started()
+        session = self._session
         current = await session.get_current_page()
         if current is not None:
             await refuse_filled_credentials(
@@ -259,7 +256,7 @@ class Reading:
     async def read(self, start: int = 0) -> PageText:
         """The page in front as clean Markdown with its links, made by browser-use's own reader,
         behind the same privacy check as a picture."""
-        session = self._started()
+        session = self._session
         try:
             async with within(self._give_up_after * 2):
                 await self._off_parked_tabs(session)
@@ -335,7 +332,7 @@ class Reading:
         return str(_format_find_results(data, selector)) if data.get("total") else ""
 
     async def _page_script(self, script: str) -> dict[str, object]:
-        session = self._started()
+        session = self._session
         try:
             async with within(self._give_up_after):
                 await self._off_parked_tabs(session)
@@ -366,7 +363,7 @@ class Reading:
     async def options(self, ref: int) -> str:
         """Every option of the dropdown or menu numbered `ref`: browser-use's dropdown_options.
         A read: the page isn't read again after it, behind the privacy check as any read."""
-        session = self._started()
+        session = self._session
         try:
             async with within(self._give_up_after):
                 await self._off_parked_tabs(session)
@@ -388,7 +385,7 @@ class Reading:
     async def pdf(self, *, landscape: bool = False) -> bytes:
         """The page in front printed to a PDF as Chrome's Print to PDF makes it, behind the same
         privacy check as a picture."""
-        session = self._started()
+        session = self._session
         try:
             async with within(self._give_up_after * 2):
                 await self._off_parked_tabs(session)
@@ -416,7 +413,7 @@ class Reading:
     async def picture(self, *, whole_page: bool = False, numbered: bool = False) -> Picture:
         """What the page in front looks like, as a JPEG of the screen, or with `whole_page` of all
         of it; `numbered` boxes each element Atlas can act on with the number ClickElement takes."""
-        session = self._started()
+        session = self._session
         try:
             async with within(self._give_up_after):
                 await self._off_parked_tabs(session)

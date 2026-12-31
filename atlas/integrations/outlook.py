@@ -401,31 +401,30 @@ async def _message(http: httpx.AsyncClient, access_token: str, message: Json) ->
     inside: list[InsidePicture] = []
     # Graph's hasAttachments leaves out every file marked inline: a signature's logo, and a photo
     # Apple Mail attaches inline. So every message's are listed.
-    if "id" in message:
-        listed = await _get(
-            http,
-            access_token,
-            f"/me/messages/{segment(str(message['id']))}/attachments",
-            {"$select": "id,name,size,contentType,isInline,contentId"},
-        )
-        for item in listed.get("value", []):
-            mime_type = str(item.get("contentType") or "application/octet-stream")
-            content_id = str(item.get("contentId") or "").strip().strip("<>").strip()
-            if content_id and content_id.lower() in shown:
-                inside.append(
-                    InsidePicture(
-                        content_id=content_id, mime_type=mime_type, attachment_id=str(item["id"])
-                    )
-                )
-                continue
-            attachments.append(
-                Attachment(
-                    name=str(item.get("name", "")),
-                    size=int(item.get("size", 0)),
-                    attachment_id=str(item["id"]),
-                    mime_type=mime_type,
+    listed = await _get(
+        http,
+        access_token,
+        f"/me/messages/{segment(str(message['id']))}/attachments",
+        {"$select": "id,name,size,contentType,isInline,contentId"},
+    )
+    for item in listed.get("value", []):
+        mime_type = str(item.get("contentType") or "application/octet-stream")
+        content_id = str(item.get("contentId") or "").strip().strip("<>").strip()
+        if content_id and content_id.lower() in shown:
+            inside.append(
+                InsidePicture(
+                    content_id=content_id, mime_type=mime_type, attachment_id=str(item["id"])
                 )
             )
+            continue
+        attachments.append(
+            Attachment(
+                name=str(item.get("name", "")),
+                size=int(item.get("size", 0)),
+                attachment_id=str(item["id"]),
+                mime_type=mime_type,
+            )
+        )
     return MailMessage(
         message_id=str(message["id"]),
         sender=_person(message.get("from")),

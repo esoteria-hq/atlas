@@ -92,11 +92,7 @@ _READ_ACTIONS: frozenset[str] = frozenset(
 def normalize_customer_id(raw: str, field: str = "customer_id") -> str:
     """Validate and normalize a 10-digit Google Ads Customer ID (hyphens stripped)."""
     candidate = raw.strip()
-    if (
-        not candidate
-        or _CONTROL_CHARS.search(candidate)
-        or not _HYPHENATED_DIGITS.fullmatch(candidate)
-    ):
+    if not _HYPHENATED_DIGITS.fullmatch(candidate):
         raise ProviderError(
             "needs_reconnect",
             f"Enter a valid 10-digit Google Ads {field} (for example 123-456-7890).",

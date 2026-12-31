@@ -254,10 +254,7 @@ def _c_edit_ratio() -> CheckResult:
         decided_at=NOW.timestamp(),
         decided_by="pressed",
     )
-    ratio = (
-        cards_log._edited(card)  # pyright: ignore[reportPrivateUsage] - benchmark tests edit ratio
-        or 0.0
-    )
+    ratio = cards_log.edit_ratio(card) or 0.0
     ok = ratio >= 0.70
     return CheckResult(
         "3_cards_lessons",

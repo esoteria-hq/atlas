@@ -79,7 +79,7 @@ describe("corrections", () => {
     const engine = new FakeEngine();
     const { run } = await midReply(engine);
 
-    await engineDoes(() => run.correctedElsewhere("Globex first"));
+    await engineDoes(() => run.corrected("Globex first"));
 
     expect(said()).toEqual(["youHow are my deals?", "atlasAcme renewsGlobex first"]);
   });
@@ -147,7 +147,7 @@ it("keeps an accepted correction accepted if its RPC acknowledgement connection 
   const { user, messageBox, run } = await midReply(engine);
   engine.handlers["prompt.submit"] = () => undefined;
   await user.type(messageBox(), "Omit Globex{Enter}");
-  await engineDoes(() => run.correctedElsewhere("Omit Globex"));
+  await engineDoes(() => run.corrected("Omit Globex"));
   await engineDoes(() => engine.sockets.at(-1)?.lose());
   expect(
     within(sessionLog()).queryByText(/Waiting to confirm whether Atlas received this message/),

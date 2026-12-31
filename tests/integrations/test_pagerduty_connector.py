@@ -9,10 +9,10 @@ import httpx
 import pytest
 
 from atlas import paths
+from atlas.apps_devops_connectors import PAGERDUTY_APP
 from atlas.integrations import api_apps, api_keys, pagerduty_webhooks
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.keys import KeyRefused
-from atlas.integrations.pagerduty_api import PAGERDUTY_APP
 
 type Json = dict[str, Any]
 

@@ -105,14 +105,9 @@ def switched_off(agent: str | None, *, its_job: bool = False) -> str | None:
     return f"The user's own {name} isn't available in Atlas yet.{_ATLAS_INSTEAD}"
 
 
-def offered() -> tuple[CodingAgentName, ...]:
-    """Every coding agent a job may go to now."""
-    return offered_coding_agents()
-
-
 def agent_is() -> str:
     """What the model is told `agent` takes, of the coding agents offered now."""
-    *others, last = offered()
+    *others, last = offered_coding_agents()
     return f"`agent` is {', '.join(others)} or {last}." if others else f"`agent` is {last}."
 
 
@@ -167,7 +162,7 @@ def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
 def _default(choices: coding_agent_choices.Choices) -> CodingAgentName:
     return (
         DEFAULT_AGENT
-        if switched_off(choices.default) or choices.default not in offered()
+        if switched_off(choices.default) or choices.default not in offered_coding_agents()
         else choices.default
     )
 

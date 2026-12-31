@@ -84,7 +84,7 @@ async def apps_api_search(args: JsonObject, context: ToolContext) -> str:
     if query is None:
         return tool_error("query is required: what the user wants, in a few words.")
     named = text(args, "app")
-    only = _app(named) if named else None
+    only = discoverable_app(named) if named else None
     reading = _in_a_reading(context)
     if reading and named and not (only and _a_reading_reaches(only)):
         return tool_error(_READING_REACHES_A_CRM)
@@ -111,7 +111,7 @@ async def apps_api_search(args: JsonObject, context: ToolContext) -> str:
     connected = [
         reach
         for reach in reachable_from(context, "apps")
-        if (app := _app(reach.connection.provider))
+        if (app := discoverable_app(reach.connection.provider))
         and (only is None or app == only)
         and (not reading or _a_reading_reaches(app))
     ]
@@ -163,7 +163,7 @@ async def _actions(reaches: list[Reach]) -> tuple[dict[str, list[AppAction]], li
     actions: dict[str, list[AppAction]] = {}
     problems: list[JsonObject] = []
     for reach in reaches:
-        app = cast(App, _app(reach.connection.provider))
+        app = cast(App, discoverable_app(reach.connection.provider))
         try:
             read = await app_actions.actions(reach)
         except (ProviderError, httpx.HTTPError) as error:
@@ -281,7 +281,7 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
         if _in_a_reading(context):
             return tool_error(_READING_REACHES_A_CRM)
         return await custom_mcp.call(args, context)
-    app = _app(named)
+    app = discoverable_app(named)
     if app is None:
         return tool_error(_no_app(named, context))
     if app.shelf == "finance":
@@ -599,10 +599,6 @@ def _not_in_compose(app: App, action: str, runs: Runs) -> str:
 
 def _not_answering(app: App) -> str:
     return f"{app.name} didn't answer. Try again in a moment."
-
-
-def _app(named: str) -> App | None:
-    return discoverable_app(named)
 
 
 def _no_app(named: str, context: ToolContext) -> str:

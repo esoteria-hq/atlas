@@ -291,11 +291,6 @@ export class FakeRun {
     this.engine.publish(this.sessionId, "message.correction", { message_id: messageId, text });
   }
 
-  /** The user sent `text` from another computer while the run worked. */
-  correctedElsewhere(text: string): void {
-    this.corrected(text);
-  }
-
   /** The engine starts compressing the session before the run's next model call. */
   compacting(): void {
     this.engine.publish(this.sessionId, "status.update", {

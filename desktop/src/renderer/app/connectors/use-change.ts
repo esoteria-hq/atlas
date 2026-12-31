@@ -2,18 +2,15 @@
 import { useState } from "react";
 import { attempt } from "../../lib/attempt";
 
-async function askThen<T>(asking: () => Promise<T>, after: (result: T) => void): Promise<void> {
-  after(await asking());
-}
-
 export function useChange(failed: string) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const run = async <T>(asking: () => Promise<T>, after: (result: T) => void) => {
     setBusy(true);
     setProblem(null);
-    const changed = await attempt(askThen(asking, after));
-    if (!changed.ok) setProblem(failed);
+    const changed = await attempt(asking());
+    if (changed.ok) after(changed.value);
+    else setProblem(failed);
     setBusy(false);
   };
   return { busy, problem, run };

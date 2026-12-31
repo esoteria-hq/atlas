@@ -244,7 +244,7 @@ internal static class Recorder
         }
         private void WireMic(IWaveIn source)
         {
-            source.DataAvailable += (_, e) => micLeg?.Push(e.Buffer, e.BytesRecorded);
+            source.DataAvailable += (_, e) => micLeg.Push(e.Buffer, e.BytesRecorded);
             source.RecordingStopped += (_, e) => { if (ReferenceEquals(source, mic) && e.Exception is not null) micDied = true; };
         }
 
@@ -297,7 +297,7 @@ internal static class Recorder
                 Thread.Sleep(WindowMs);
                 var due = clock.ElapsedMilliseconds / WindowMs;
                 while (emitted < due) { EmitWindow(); emitted++; }
-                if (!micSilentWarned && micLeg is not null && totalMs >= MicSilentCheckMs && micMs == 0 && sysMs > 0)
+                if (!micSilentWarned && totalMs >= MicSilentCheckMs && micMs == 0 && sysMs > 0)
                 {
                     micSilentWarned = true;
                     MeetingOutput.Emit("warning mic_silent");
@@ -321,7 +321,7 @@ internal static class Recorder
         private void EmitWindow()
         {
             var system = sysLeg.Take(windowSamples);
-            var microphone = micLeg?.Take(windowSamples) ?? Array.Empty<float>();
+            var microphone = micLeg.Take(windowSamples);
             var chunk = new byte[windowSamples * 4];
             float sysSq = 0, micSq = 0;
             for (var i = 0; i < windowSamples; i++)

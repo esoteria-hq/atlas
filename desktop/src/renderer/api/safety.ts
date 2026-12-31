@@ -17,20 +17,6 @@ export function useSafety() {
   return useQuery(safetyQuery(useEngine()));
 }
 
-function asSafetyState(state: SafetyState): SafetyState {
-  return {
-    active: state.active,
-    reason: state.reason,
-    engaged_at: state.engaged_at,
-    engaged_by: state.engaged_by,
-    released_at: state.released_at,
-    hourly_spent_usd: state.hourly_spent_usd,
-    hourly_cap_usd: state.hourly_cap_usd,
-    daily_spent_usd: state.daily_spent_usd,
-    daily_cap_usd: state.daily_cap_usd,
-  };
-}
-
 /** Mutations for emergency stop/resume and rolling USD spend caps; keeps `SAFETY_KEY` in sync. */
 export function useSafetyActions() {
   const engine = useEngine();
@@ -41,9 +27,8 @@ export function useSafetyActions() {
       await queries.invalidateQueries({ queryKey: SAFETY_KEY, exact: true });
       return null;
     }
-    const clean = asSafetyState(next);
-    queries.setQueryData<SafetyState>(SAFETY_KEY, clean);
-    return clean;
+    queries.setQueryData<SafetyState>(SAFETY_KEY, next);
+    return next;
   };
 
   return {

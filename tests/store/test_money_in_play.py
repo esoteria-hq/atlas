@@ -59,10 +59,6 @@ def _approved(database: sqlite3.Connection, card_id: str) -> None:
     assert approvals.start_sending(database, card_id, card.payload, now=NOW, by="pressed")
 
 
-def _sending(database: sqlite3.Connection, card_id: str) -> None:
-    _approved(database, card_id)
-
-
 def _ended(status: Any) -> Callable[[sqlite3.Connection, str], None]:
     def end(database: sqlite3.Connection, card_id: str) -> None:
         _approved(database, card_id)
@@ -73,7 +69,7 @@ def _ended(status: Any) -> Callable[[sqlite3.Connection, str], None]:
 
 @pytest.mark.parametrize(
     "becomes",
-    [_sending, _ended("sent"), _ended("unknown"), _ended("failed")],
+    [_approved, _ended("sent"), _ended("unknown"), _ended("failed")],
     ids=["sending", "sent", "unknown", "failed with Try again"],
 )
 def test_a_draft_that_may_go_or_has_gone_keeps_its_money_in_play(

@@ -34,7 +34,7 @@ import { useShorterThan } from "../../lib/use-window-height";
 import { ResultCard } from "../cards/ResultCard";
 import { ReasonPlace } from "../cards/DismissReasons";
 import { $whyDismissed, leavingFinding } from "../../store/dismiss-reasons";
-import { HomeMore, HomeRow, HomeRows, HomeSection, newName, ROW_TIME } from "./home-parts";
+import { FoldRow, HomeRow, HomeRows, HomeSection, newName, ROW_TIME } from "./home-parts";
 import { HomeResult, ownWordsMarked } from "./HomeResult";
 import { homeByWords } from "./result-words";
 import { docIcon, headingOf, kindName, titleLook, topLine, unreadName } from "../documents";
@@ -278,7 +278,7 @@ export function HomeOutput() {
             }
           })}
           {rows.length < lines.length && (
-            <HomeMore
+            <FoldRow
               words={`${lines.length - rows.length} more today`}
               onOpen={() => setAll(true)}
             />

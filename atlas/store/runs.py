@@ -169,22 +169,20 @@ def _record_start(database: sqlite3.Connection, run_id: str, start: Start) -> No
     memory_names = list(start.memory.keys())
     state_names = list(start.state.keys())
     entries: list[trace_texts.Entry] = [
-        trace_texts.text_entry(start.memory[name]) for name in memory_names
+        trace_texts.Entry(start.memory[name]) for name in memory_names
     ]
     for name in state_names:
         part = start.state[name]
         if name == "messages" and isinstance(part, list):
             raw_items = [_encode_json(item) for item in cast(list[Any], part)]
             raw_blob = "[" + ", ".join(raw_items) + "]"
-            entries.append(
-                trace_texts.text_entry(
-                    raw_blob,
-                    scrub=False,
-                    prepare=lambda items=raw_items: "[" + ", ".join(keep.scrub_texts(items)) + "]",
-                )
-            )
+
+            def _prepare_messages(items: list[str] = raw_items) -> str:
+                return "[" + ", ".join(keep.scrub_texts(items)) + "]"
+
+            entries.append(trace_texts.Entry(raw_blob, scrub=False, prepare=_prepare_messages))
         else:
-            entries.append(trace_texts.text_entry(_encode_json(part)))
+            entries.append(trace_texts.Entry(_encode_json(part)))
     refs = keep.keep_all(entries)
     named = {name: refs[index][trace_texts.REF] for index, name in enumerate(memory_names)}
     offset = len(memory_names)

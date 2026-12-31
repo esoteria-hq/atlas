@@ -211,11 +211,6 @@ class LoginDetails(BaseModel):
 _CARD_DIGITS = re.compile(r"[^\d]")
 
 
-def _normalize_card_number(raw: str) -> str:
-    """Strip whitespace and dashes from a payment card number."""
-    return _CARD_DIGITS.sub("", raw)
-
-
 def _luhn_valid(digits: str) -> bool:
     """True when `digits` has 12 to 19 ASCII digits and passes Luhn check."""
     if not (12 <= len(digits) <= 19 and digits.isascii() and digits.isdigit()):
@@ -279,7 +274,7 @@ class PaymentCardDetails(BaseModel):
         raw = value.get_secret_value() if isinstance(value, SecretStr) else value
         if not isinstance(raw, str):
             return value
-        digits = _normalize_card_number(raw)
+        digits = _CARD_DIGITS.sub("", raw)
         if not _luhn_valid(digits):
             raise ValueError("Enter a valid payment card number.")
         return digits

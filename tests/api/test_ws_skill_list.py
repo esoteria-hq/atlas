@@ -55,12 +55,8 @@ def _subagent(body: Json) -> bool:
     return "Your assignment:" in prompt_sent(body)
 
 
-def _section(instructions: str) -> str:
-    return skill_list(instructions)
-
-
 def _lines(instructions: str) -> list[str]:
-    return [line for line in _section(instructions).splitlines() if line.startswith("- ")]
+    return [line for line in skill_list(instructions).splitlines() if line.startswith("- ")]
 
 
 def test_a_long_description_is_listed_whole_while_the_list_fits(
@@ -88,7 +84,7 @@ def test_with_300_personal_skills_past_the_budget_every_built_in_is_still_listed
 
     listed = _lines(instructions)
     assert set(built_in) <= set(listed)
-    assert OMITTED in _section(instructions)
+    assert OMITTED in skill_list(instructions)
     left_out = next(f"my-way-{n:03}" for n in range(300) if f"- my-way-{n:03}" not in listed)
     for name in [built_in[-1][2:].split(":", 1)[0], left_out]:
         loaded = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
@@ -157,7 +153,7 @@ _NOTE = len(SHORTENED) + 1
 
 
 def _held_to_share(instructions: str, window: int) -> None:
-    lines = _section(instructions).splitlines()
+    lines = skill_list(instructions).splitlines()
     listed = lines[lines.index(YOUR_SKILLS) + 1 :]
     assert sum(len(line) + 1 for line in listed) <= int(window * LIST_SHARE) * 4
 
@@ -182,7 +178,7 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
     window(cuts.dropping)
     dropped = _chat(rpc, fake_openai)
     assert _lines(dropped) == [f"- {name}" for name in cuts.names]
-    assert _section(dropped).splitlines()[-1] == SHORTENED
+    assert skill_list(dropped).splitlines()[-1] == SHORTENED
     assert OMITTED not in dropped
     _held_to_share(dropped, cuts.dropping)
 
@@ -190,7 +186,7 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
     left_out = _chat(rpc, fake_openai)
     assert {f"- {name}" for name in cuts.names[50:]} <= set(_lines(left_out))
     assert len(_lines(left_out)) < len(cuts.names)
-    assert OMITTED in _section(left_out)
+    assert OMITTED in skill_list(left_out)
 
 
 def test_over_budget_cut_first_skills_are_cut_before_any_other_skill_is_shortened(

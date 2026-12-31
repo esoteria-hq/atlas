@@ -115,7 +115,7 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
     (`action_decision.sends`); or why there is none (the same email already waits, or the user's
     typed yes sends the one that does)."""
     try:
-        email = await _written(args, context)
+        email = await _described(args, context)
     except _Refused as refused:
         return tool_error(str(refused))
     if typed := await typed_yes.said_to_send(
@@ -202,7 +202,7 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
         )
     email: _Email | None = None
     try:
-        email = await _written(args, context)
+        email = await _described(args, context)
         if waiting := _card_for(context, email):
             return tool_error(
                 f"Nothing was saved: this email waits on its card (card {waiting.id}). Don't also"
@@ -268,10 +268,6 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
         f"{_as_atlas_made(email)}{email_compose.skipped_note(email.forwarding)}"
     )
     return json.dumps({"message": message}, ensure_ascii=False)
-
-
-async def _written(args: JsonObject, context: ToolContext) -> _Email:
-    return await _described(args, context)
 
 
 @dataclass(frozen=True)

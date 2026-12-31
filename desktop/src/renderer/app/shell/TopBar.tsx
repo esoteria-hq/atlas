@@ -41,7 +41,6 @@ export function TopBar({
   const crumbs = meta?.crumbs.length ? meta.crumbs : [[sectionLabel(nav.section)] as const];
   const parent = crumbs.at(-2)?.[1];
   const heading = usePageHeading();
-  const canBack = crumbs.length > 1 || navigator.canGoBack();
   const deep = crumbs.length > 1;
 
   return (
@@ -66,7 +65,7 @@ export function TopBar({
         aria-label="Breadcrumb"
         className="flex min-w-0 shrink-[999] items-center gap-2 text-meta text-ink-3"
       >
-        {deep && canBack && (
+        {deep && (
           <Button
             variant="ghost"
             size="icon-sm"

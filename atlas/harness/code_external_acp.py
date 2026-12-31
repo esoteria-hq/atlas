@@ -38,10 +38,6 @@ type AcpPermissionKind = Literal[
 ]
 type AcpMcpTransport = Literal["stdio", "http", "sse"]
 
-_VALID_PERMISSION_KINDS: frozenset[str] = frozenset(
-    {"allow_once", "allow_always", "reject_once", "reject_always"}
-)
-
 
 @dataclass(frozen=True)
 class AcpMcpServer:
@@ -114,8 +110,7 @@ def _parse_acp_options(params: JsonObject | None) -> tuple[AcpPermissionOption, 
         oid = text_at(opt, "optionId") or text_at(opt, "id")
         if not oid:
             continue
-        raw_kind = text_at(opt, "kind")
-        kind = _parse_option_kind(raw_kind) if raw_kind in _VALID_PERMISSION_KINDS else "other"
+        kind = _parse_option_kind(text_at(opt, "kind"))
         parsed.append(AcpPermissionOption(option_id=oid, kind=kind, name=text_at(opt, "name")))
     return tuple(parsed)
 

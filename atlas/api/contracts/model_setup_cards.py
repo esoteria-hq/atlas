@@ -13,10 +13,6 @@ type ModelCapability = Literal["image", "video", "audio"]
 type ModelSetupCardState = Literal["waiting", "configured", "not_now"]
 
 
-def _no_providers() -> list["ModelSetupProvider"]:
-    return []
-
-
 class ModelSetupProvider(BaseModel):
     """One cloud provider that can satisfy a model setup card."""
 
@@ -65,7 +61,7 @@ class ModelSetupCard(BaseModel):
         ),
     )
     providers: list[ModelSetupProvider] = Field(
-        default_factory=_no_providers,
+        default_factory=list[ModelSetupProvider],
         description="Cloud providers the card offers for inline key setup while it waits.",
     )
 

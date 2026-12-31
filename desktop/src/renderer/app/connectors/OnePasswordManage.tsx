@@ -7,7 +7,6 @@ import type { Connector } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import {
   connectOnePassword,
-  DISCONNECTED_ONEPASSWORD_STATUS,
   disconnectOnePassword,
   type OnePasswordStatusView,
   setOnePasswordAutoFill,
@@ -49,7 +48,7 @@ export function OnePasswordManage({
   const queries = useQueryClient();
   const liveStatusQuery = useOnePasswordStatus();
   const liveDeviceQuery = useLocalOnePasswordDetection();
-  const status = liveStatusQuery.data ?? initialStatus ?? DISCONNECTED_ONEPASSWORD_STATUS;
+  const status = liveStatusQuery.data ?? initialStatus;
   const device = liveDeviceQuery.data ?? initialDevice;
 
   const { busy, problem, run } = useChange(

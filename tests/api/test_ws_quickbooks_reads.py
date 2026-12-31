@@ -59,10 +59,6 @@ def read(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Jso
     return result
 
 
-def asked(fake: FakeQuickBooks) -> Json:
-    return fake.reads[-1].query
-
-
 def test_has_acme_paid_is_read_from_its_unpaid_invoices_in_canadian_dollars(
     fake_openai: FakeOpenAI, rpc: Rpc, esoteria: FakeQuickBooks
 ) -> None:
@@ -77,7 +73,7 @@ def test_has_acme_paid_is_read_from_its_unpaid_invoices_in_canadian_dollars(
         "currency": "CAD",
         "display": "1,500.50 CAD",
     }
-    assert asked(esoteria) == {
+    assert esoteria.reads[-1].query == {
         "minorversion": "75",
         "query": "SELECT * FROM Invoice WHERE CustomerRef = '58' AND Balance > '0'"
         " ORDERBY TxnDate DESC MAXRESULTS 100",

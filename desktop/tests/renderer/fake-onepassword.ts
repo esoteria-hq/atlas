@@ -2,16 +2,16 @@ import { RPC_ERROR_CODES, type RpcMethods } from "../../src/contract/generated";
 import type { Handler } from "./fake-approval-cards-engine";
 
 export class FakeOnePassword {
-  status = {
+  status: Required<RpcMethods["onepassword.status"]["result"]> = {
     connected: false,
-    mode: "disconnected" as const,
-    account_label: null as string | null,
-    app_version: null as string | null,
+    mode: "disconnected",
+    account_label: null,
+    app_version: null,
     auto_fill: false,
     active_leases: 0,
     detected_on_device: false,
-    detected_platform: null as string | null,
-    pairing_error: null as string | null,
+    detected_platform: null,
+    pairing_error: null,
   };
 
   readonly requests: RpcMethods["onepassword.list_requests"]["result"]["requests"] = [];
@@ -24,7 +24,7 @@ export class FakeOnePassword {
       this.status = {
         ...this.status,
         connected: true,
-        mode: (params.mode ?? "local_desktop_relay") as never,
+        mode: params.mode ?? "local_desktop_relay",
         account_label: params.account_label ?? this.status.account_label,
         app_version: params.app_version ?? this.status.app_version,
         auto_fill: params.auto_fill ?? this.status.auto_fill,

@@ -6,9 +6,9 @@ from typing import Any
 import httpx
 import pytest
 
+from atlas.apps_devops_connectors import INTERCOM_APP
 from atlas.integrations import api_apps, api_keys
 from atlas.integrations.errors import ProviderError
-from atlas.integrations.intercom_api import INTERCOM_APP
 from atlas.integrations.keys import KeyRefused
 
 type Json = dict[str, Any]

@@ -113,7 +113,7 @@ export function spokenFor(view: Shown): string {
       if (card?.waiting && card.unreached) return `${card.summary}. ${OUT_OF_REACH}`;
       if (card?.waiting && !card.asked) return `${card.summary}. Needs a click.`;
       if (card?.waiting)
-        return `${card.summary}. Say ${card.clickOnly || !card.asked ? "Not now" : `${card.yes} or Not now`}.`;
+        return `${card.summary}. Say ${card.clickOnly ? "Not now" : `${card.yes} or Not now`}.`;
       if (card?.outcome) return card.outcome;
       if (view.text && view.seen)
         return view.seen.mark === "eye"

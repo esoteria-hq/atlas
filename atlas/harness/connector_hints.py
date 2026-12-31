@@ -56,7 +56,6 @@ _CASE_SENSITIVE_NAMES = frozenset(
         "mem",
         "meticulous",
         "modem",
-        "monday",
         "mural",
         "orthogonal",
         "outreach",
@@ -75,7 +74,6 @@ _CASE_SENSITIVE_NAMES = frozenset(
         "streak",
         "wonder",
         "workable",
-        "x",
     }
 )
 

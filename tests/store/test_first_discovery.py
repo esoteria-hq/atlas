@@ -5,7 +5,6 @@ import json
 import sqlite3
 from dataclasses import replace
 
-from atlas.api.first_discovery import bulk
 from atlas.integrations.mail_types import MailHeaders
 from atlas.store import first_discovery as discovery
 from atlas.store import observations
@@ -115,8 +114,8 @@ def test_after_forget_everything_the_conversation_a_batch_found_something_in_is_
 def test_a_person_marking_their_own_mail_is_not_bulk() -> None:
     plain = MailHeaders("p", "m", "t", 0.0, "Pricing", None)
 
-    assert not bulk(replace(plain, auto_submitted="no"))
-    assert not bulk(plain)
-    assert bulk(replace(plain, auto_submitted="auto-replied"))
-    assert bulk(replace(plain, precedence="junk"))
-    assert bulk(replace(plain, list_id="<news.acme.com>"))
+    assert not replace(plain, auto_submitted="no").bulk
+    assert not plain.bulk
+    assert replace(plain, auto_submitted="auto-replied").bulk
+    assert replace(plain, precedence="junk").bulk
+    assert replace(plain, list_id="<news.acme.com>").bulk

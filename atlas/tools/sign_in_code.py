@@ -4,7 +4,7 @@ connected Gmail or Outlook without asking (docs/specs/2026-10-29-cloud-computer.
 import asyncio
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 
 import httpx
@@ -187,7 +187,9 @@ async def _front_origin(computer: CloudComputer, asker: Asker) -> str:
 
 
 async def _newest(reaches: list[Reach], domain: str, since: float) -> _SignInEmail | None:
-    fields = SearchFields(sender=domain, after=datetime.fromtimestamp(since, _zone()).date())
+    fields = SearchFields(
+        sender=domain, after=datetime.fromtimestamp(since, rep_timezone() or UTC).date()
+    )
     searched = await asyncio.gather(*(_threads(reach, fields) for reach in reaches))
     candidates = [
         (thread.received, reach, thread.thread_id)
@@ -308,10 +310,6 @@ def _said(found: _SignInEmail) -> str:
 
 def _when(received: float) -> str:
     return datetime.fromtimestamp(received, UTC).isoformat(timespec="seconds")
-
-
-def _zone() -> tzinfo:
-    return rep_timezone() or UTC
 
 
 _DESCRIPTION = (

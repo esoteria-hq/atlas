@@ -20,7 +20,8 @@ from atlas.memory.store import MemoryStore
 from atlas.store import code_sessions, sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
-from atlas.tools.code_script_exec import ScriptWebHandlers, run_script, scrubbed_runner_env
+from atlas.tools.code_local_sandbox import scrub_sandbox_env
+from atlas.tools.code_script_exec import ScriptWebHandlers, run_script
 from atlas.tools.code_script_tools import CODE_SCRIPT_TS_SURFACE, code_script
 from atlas.tools.code_skill_tools import code_skill
 from atlas.tools.declarations import declared_now
@@ -201,7 +202,7 @@ def test_scrubbed_runner_env_strips_secrets_and_keeps_runtime_vars(
     monkeypatch.setenv("NODE_API_KEY", "should-be-stripped")
     monkeypatch.setenv("NODE_OPTIONS", "--max-old-space-size=512")
 
-    env = scrubbed_runner_env()
+    env = scrub_sandbox_env()
     assert "PATH" in env
     assert env.get("NODE_OPTIONS") == "--max-old-space-size=512"
     for blocked in (

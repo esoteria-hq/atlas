@@ -278,15 +278,11 @@ def _match(match: Json, channel_names: dict[str, str] | None = None) -> Json:
 _TOKEN_RE = re.compile(r'"([^"]*)"|(\S+)')
 
 
-def _strings() -> list[str]:
-    return []
-
-
 @dataclass
 class _SearchQuery:
-    terms: list[str] = field(default_factory=_strings)
-    channels: list[str] = field(default_factory=_strings)
-    authors: list[str] = field(default_factory=_strings)
+    terms: list[str] = field(default_factory=list[str])
+    channels: list[str] = field(default_factory=list[str])
+    authors: list[str] = field(default_factory=list[str])
     after: date | None = None
     before: date | None = None
     has_link: bool = False

@@ -7,7 +7,7 @@ import { readConnection } from "../connection";
 import type { KeyPort } from "../global-key";
 import type { Helper } from "../helper";
 import type { Teaching } from "../listening";
-import { DictateGesture } from "../hotkeys";
+import { KeyGesture } from "../hotkeys";
 import { type ComposeOnMic, dictateHears } from "../one-mic";
 import { createElectronClipboard } from "./clipboard";
 import type { PasteKey } from "./deliver";
@@ -18,7 +18,7 @@ import { TakeController } from "./take";
 import { voiceOpener } from "./voice";
 
 export interface Dictate {
-  gesture: DictateGesture;
+  gesture: KeyGesture;
   controller: TakeController;
 }
 
@@ -61,7 +61,8 @@ export function startDictate(shared: {
   });
   shared.capsule.onShown = (view) => controller.writing?.shown(view);
   shared.capsule.onFree = () => controller.writing?.free();
-  const gesture: DictateGesture = new DictateGesture(
+  const gesture: KeyGesture = new KeyGesture(
+    "dictate",
     dictateHears(controller, () => gesture, shared.compose),
   );
   return { gesture, controller };

@@ -16,13 +16,12 @@ import type {
   MacFolderEntry,
 } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere, MacFolder } from "../../preload/bridge";
-import { MOST_PREVIEWED } from "../../shared/mac-file-kinds";
+import { kindOf, MOST_PREVIEWED } from "../../shared/mac-file-kinds";
 import { folderNames } from "../../shared/mac-folders";
 import { errorCode } from "../../shared/narrow";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import { Fingerprints } from "./files";
 import { FOLDER_PATHS } from "./folders";
-import { kindOf } from "./kinds";
 import { entryIn, NotOnDisk, onDisk } from "./names";
 import { offLimitsOn } from "./off-limits";
 import { folded, wordsOf } from "./words";

@@ -212,10 +212,6 @@ def _filled(fill: ManagerFill) -> str:
     )
 
 
-def _offered() -> bool:
-    return cloud_computer_configured()
-
-
 _DESCRIPTION = (
     "The user's password manager (1Password or Bitwarden) in the cloud computer's browser. At a "
     "username-and-password sign-in where no Vault login fits, call it with status first: it says "
@@ -250,7 +246,7 @@ register(
         "parameters": PasswordManagerArguments.model_json_schema(),
     },
     password_manager,
-    check_fn=_offered,
+    check_fn=cloud_computer_configured,
     device="cloud computer",
     namespace="cloud-computer",
     step=("check", "your password manager"),

@@ -10,7 +10,7 @@ from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.plain_headings import permission_title
 from atlas.approvals import approvals, rule_changes
 from atlas.store import action_permissions, auto_review_blocks, mac_execution, permission_levels
-from atlas.store.approvals import Card, JsonObject
+from atlas.store.approvals import Card
 from atlas.store.lifecycles import APPROVALS
 from atlas.tool_names import current_name
 from atlas.tools import mac_app_permission, screen_lease
@@ -147,12 +147,12 @@ def _floor_risk(card: Card) -> str | None:
     return None if effect is None else _KEPT_RISK[effect]
 
 
-def _call_risk(payload: JsonObject) -> str | None:
-    tool = current_name(str(payload.get("tool") or ""))
+def _call_risk(card: Card) -> str | None:
+    tool = current_name(str(card.payload.get("tool") or ""))
     if tool in RAW_REQUESTS:
         return RAW_REQUEST
     if effects(tool).review == "card" or tool == "RunAppAction":
-        effect = kept_effect("tool.action", payload)
+        effect = kept_effect("tool.action", card.payload)
         return None if effect is None else _KEPT_RISK[effect]
     return None
 
@@ -162,32 +162,8 @@ def _has_rule(card: Card) -> bool:
     return isinstance(rule, str) and bool(rule.strip())
 
 
-def _auto_review_title(card: Card, _view: ApprovalCard, _does: str) -> str:
-    return auto_review_title(card)
-
-
-def _check_rule_to_save(database: sqlite3.Connection, card: Card, now: float | None = None) -> None:
-    auto_review_cards.check_rule_to_save(database, card, now=now)
-
-
-def _save_rule(database: sqlite3.Connection, card: Card, now: float) -> None:
-    auto_review_cards.save_rule(database, card, now=now)
-
-
-def _rule_kept(_view: ApprovalCard) -> str:
-    return ADDED_RULE
-
-
-def _auto_review_risk(card: Card) -> str | None:
-    return _call_risk(card.payload)
-
-
-def _starts_at_once(_card: Card) -> str | None:
-    return STARTS_AT_ONCE
-
-
-def _runs_as_written(_card: Card) -> str | None:
-    return RAW_REQUEST
+def _fixed_risk(text: str) -> Callable[[Card], str | None]:
+    return lambda _card: text
 
 
 # A card holding one action the user's permission level held: a question naming the app
@@ -203,14 +179,18 @@ HELD = KindPolicy(
     always_kept=_level_kept,
     risk=_floor_risk,
 )
-AUTO_REVIEW = replace(
-    HELD,
-    title=_auto_review_title,
+AUTO_REVIEW = KindPolicy(
+    title=lambda card, _view, _does: auto_review_title(card),
+    yes=HELD.yes,
+    no=HELD.no,
     offers_always=_has_rule,
-    check_always=_check_rule_to_save,
-    always_allow=_save_rule,
-    always_kept=_rule_kept,
-    risk=_auto_review_risk,
+    check_always=lambda database, card, now=None: auto_review_cards.check_rule_to_save(
+        database, card, now=now
+    ),
+    always_allow=lambda database, card, now: auto_review_cards.save_rule(database, card, now=now),
+    always_allowed=HELD.always_allowed,
+    always_kept=lambda _view: ADDED_RULE,
+    risk=_call_risk,
 )
 # Asking to use an app on the user's computer changes nothing by itself, so it has no risk;
 # its Allow lasts the request.
@@ -231,8 +211,8 @@ SCREEN_CONTROL = KindPolicy(
     no=DONT_ALLOW,
     offers_always=lambda _card: False,
 )
-LAUNCH = replace(HELD, risk=_starts_at_once)
-REQUEST = replace(HELD, risk=_runs_as_written)
+LAUNCH = replace(HELD, risk=_fixed_risk(STARTS_AT_ONCE))
+REQUEST = replace(HELD, risk=_fixed_risk(RAW_REQUEST))
 # An offer ("Add rule?", "Save as a skill?", a Lessons offer) is no held action: it keeps its own
 # title and yes, and its no is Not now.
 OFFER = KindPolicy(no=rule_changes.NOT_NOW)

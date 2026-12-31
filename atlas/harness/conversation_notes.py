@@ -31,7 +31,7 @@ from atlas.harness.task_context import child_blocker, worked_for
 from atlas.harness.task_note import task_note
 from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY, without_forgotten
 from atlas.source_evidence import ContextNote, context_of
-from atlas.store import reactions, subagent_reports, task_sources, tasks
+from atlas.store import github_events, reactions, subagent_reports, task_sources, tasks
 from atlas.store.approvals import take_outcomes, told_in
 from atlas.store.db import transaction
 from atlas.store.frozen_prompts import freeze_system_prompt, frozen_system_prompt
@@ -267,7 +267,7 @@ def _woken_news(run: "RunContext") -> list[tuple[list[str], str]]:
     told = [
         (command_news.take(run.connection, task.id), command_news.WOKEN),
         (coding_job_news.take(run.connection, task.id), coding_job_news.WOKEN),
-        (github_event_news.take(run.connection, task.id), github_event_news.WOKEN),
+        (github_events.take_news(run.connection, task.id), github_event_news.WOKEN),
         (
             comeback_news.take(run.connection, task.id, now=run.now(), zone=run.zone),
             comeback_news.WOKEN,
@@ -284,7 +284,7 @@ def _tell_news(run: "RunContext", result_id: int) -> None:
         if task := run.tool_context.run_state.task:
             news += command_news.take(run.connection, task.id)
             news += coding_job_news.take(run.connection, task.id)
-            news += github_event_news.take(run.connection, task.id)
+            news += github_events.take_news(run.connection, task.id)
         news += [note for note in (_delegate_note(run), run.reminder) if note]
         news += run.guide_reminders
         news += search_reminders.after_step(run.connection, run.session_id)

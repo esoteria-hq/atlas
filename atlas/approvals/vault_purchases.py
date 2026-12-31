@@ -10,7 +10,7 @@ from typing import cast
 from atlas.approvals import checkouts, purchase_totals, purchases
 from atlas.approvals.checkouts import Paid
 from atlas.connections.reach import Using
-from atlas.integrations.cloud_computer import CloudComputerError, NoAnswer
+from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError, NoAnswer
 from atlas.integrations.cloud_computer_checkout import (
     BillingAddress,
     HandedBackCause,
@@ -71,11 +71,8 @@ async def _verified_checkout_card(
 
 
 async def _live_checkout_problem(
-    computer: object, card: Card, database: sqlite3.Connection
+    computer: CloudComputer, card: Card, database: sqlite3.Connection
 ) -> tuple[str, HandedBackCause] | None:
-    from atlas.integrations.cloud_computer import CloudComputer
-
-    assert isinstance(computer, CloudComputer)
     try:
         page = await computer.snapshot(_checkout_asker(card, database))
     except (NoAnswer, CloudComputerError) as error:

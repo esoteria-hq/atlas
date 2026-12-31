@@ -111,8 +111,6 @@ def list_events(
         values.append(direction)
     if since is not None:
         since = _time(since)
-        if since is None:
-            raise ValueError("Give a nonnegative Unix time.")
         clauses.append("received_at>=?")
         values.append(since)
     rows = database.execute(

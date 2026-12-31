@@ -134,7 +134,7 @@ class CloudStt:
         voices = voice_detector.Voices(local_stt.installed_voice_detector())
 
         async def hear(pcm: bytes) -> str:
-            encoded = await asyncio.to_thread(_encode_audio, pcm)
+            encoded = await asyncio.to_thread(cloud_speech.encode_pcm16_mp3, pcm, rate=RATE)
             return await hear_call(self._model, key, encoded, language=language)
 
         return WholeTakeStream(
@@ -294,7 +294,7 @@ async def _heard_words(
     language = voice_language()
     words: list[Json] = []
     for start, end in await asyncio.to_thread(_parts, pcm):
-        encoded = await asyncio.to_thread(_encode_audio, pcm[start:end])
+        encoded = await asyncio.to_thread(cloud_speech.encode_pcm16_mp3, pcm[start:end], rate=RATE)
         text = await hear(model, key, encoded, language=language)
         words += _spread(text.split(), start / 2 / RATE, end / 2 / RATE, channel)
     return words
@@ -327,8 +327,3 @@ def _spread(said: list[str], start: float, end: float, channel: int | None) -> l
         }
         for index, word in enumerate(said)
     ]
-
-
-def _encode_audio(pcm: bytes) -> bytes:
-    """`pcm` (16 kHz mono PCM16) encoded as compact 32 kbps mono MP3."""
-    return cloud_speech.encode_pcm16_mp3(pcm, rate=RATE)

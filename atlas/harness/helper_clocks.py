@@ -123,10 +123,6 @@ class ProgressPingClock:
         self._last_ping_at = now
         self.ping_count += 1
 
-    @staticmethod
-    def format_progress_ping(completed_steps: int, last_tool: str | None, elapsed_s: float) -> str:
-        return format_progress_ping(completed_steps, last_tool, elapsed_s)
-
 
 @dataclass
 class CacheKeepaliveTracker:

@@ -71,12 +71,9 @@ def _until(condition: Callable[[], bool]) -> None:
         time.sleep(0.01)
 
 
-def _transport() -> OpenAITransport:
-    return OpenAITransport(None, model=config.language_model().model, profile="dana")
-
-
 def _reply(request: ModelRequest) -> ModelReply:
-    return asyncio.run(_transport().reply(request))
+    transport = OpenAITransport(None, model=config.language_model().model, profile="dana")
+    return asyncio.run(transport.reply(request))
 
 
 def test_a_chat_gets_its_title_from_claude_with_no_tools_and_no_key(

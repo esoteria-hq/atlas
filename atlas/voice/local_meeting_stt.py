@@ -297,7 +297,7 @@ async def _hear(
     remote, mic = folder / "remote.wav", folder / "mic.wav"
     inputs = folder / "windows"
     inputs.mkdir()
-    late, windows = await _prepare(audio, remote, mic, inputs)
+    late, windows = await _in_thread(lambda: _channels(audio, remote, mic, inputs))
     if not windows:
         return MeetingTranscript([], speaker_bleed=late is not None)
     output = folder / "words"
@@ -327,12 +327,6 @@ async def _hear(
         assign_speakers(mic_words, await _diarize(installed, mic))
     turns = await asyncio.to_thread(turns_from_words, far_words + mic_words, speakers, asides)
     return MeetingTranscript(turns, speaker_bleed=late is not None)
-
-
-async def _prepare(
-    audio: Path, remote: Path, mic: Path, inputs: Path
-) -> tuple[float | None, list[_Window]]:
-    return await _in_thread(lambda: _channels(audio, remote, mic, inputs))
 
 
 def split_channels(audio: Path, remote: Path, mic: Path) -> float | None:

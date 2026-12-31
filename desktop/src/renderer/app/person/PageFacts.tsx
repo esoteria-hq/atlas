@@ -14,7 +14,15 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW, rovingRows } from "../../components/use-roving-list";
 import { type Fact, Facts, PageSection, present, Quiet } from "./record-parts";
-import { dayOf, dueWords, fmtAmount, kindWord, linkName, newestTouch, stageWord } from "../rolodex";
+import {
+  dayLabel,
+  dueWords,
+  fmtAmount,
+  kindWord,
+  linkName,
+  newestTouch,
+  stageWord,
+} from "../rolodex";
 
 export function PageKey({ link, onOpen }: { link: PageLink; onOpen: (path: string) => void }) {
   return <Quiet onClick={() => onOpen(link.path)}>{linkName(link)}</Quiet>;
@@ -126,7 +134,7 @@ export function InlineHandles({ page, now }: { page: RolodexPage; now: number })
     ? [
         stageWord(deal.stage),
         deal.amount !== null ? fmtAmount(deal.amount, deal.currency) : null,
-        deal.close ? `closes ${inSentence(dayOf(deal.close, now, zone))}` : null,
+        deal.close ? `closes ${inSentence(dayLabel(deal.close, now, zone))}` : null,
       ]
         .filter(Boolean)
         .join(" · ")
@@ -230,7 +238,7 @@ export function TopFacts({
   const relation = entry.kind === "person" ? kindWord(entry) : null;
   const touchedDay =
     entry.kind === "person"
-      ? dayOf(entry.last_touch ?? newestTouch(page.sections), now, zone)
+      ? dayLabel(entry.last_touch ?? newestTouch(page.sections), now, zone)
       : null;
   const facts = present([
     entry.kind === "deal" && entry.company
@@ -246,7 +254,7 @@ export function TopFacts({
     deal && deal.amount !== null
       ? { term: "Amount", value: fmtAmount(deal.amount, deal.currency), content: true }
       : null,
-    deal?.close ? { term: "Closes", value: dayOf(deal.close, now, zone), content: true } : null,
+    deal?.close ? { term: "Closes", value: dayLabel(deal.close, now, zone), content: true } : null,
     site ? { term: "Website", value: site, content: true } : null,
     domains.length > 0 ? { term: "Email at", value: domains.join(", "), content: true } : null,
     page.people.length > 0
@@ -266,7 +274,7 @@ export function TopFacts({
       ? { term: "Your labels", value: entry.labels.join(", "), content: true }
       : null,
     entry.left_out ? { term: "Left out", value: LEFT_OUT[entry.left_out] } : null,
-    { term: "Page updated", value: dayOf(entry.updated, now, zone), content: true },
+    { term: "Page updated", value: dayLabel(entry.updated, now, zone), content: true },
   ] satisfies (Fact | null)[]);
   return (
     <PageSection label={TOP_FACTS[entry.kind]}>
@@ -346,7 +354,7 @@ export function Deals({
               {[
                 stageWords(deal),
                 deal.amount !== null ? fmtAmount(deal.amount, deal.currency) : null,
-                deal.close ? `closes ${inSentence(dayOf(deal.close, now, zone))}` : null,
+                deal.close ? `closes ${inSentence(dayLabel(deal.close, now, zone))}` : null,
               ]
                 .filter(Boolean)
                 .join("\u00a0· ")}

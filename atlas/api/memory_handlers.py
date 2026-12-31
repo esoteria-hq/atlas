@@ -30,7 +30,7 @@ from atlas.api.contracts.memory import (
     SellingField,
     VoiceFile,
 )
-from atlas.api.memory_origin import Origins, wrote
+from atlas.api.memory_origin import Origins
 from atlas.api.method_answers import rpc
 from atlas.memory import archive, daily, heard, log, rep_word, your_voice
 from atlas.memory.addressing import as_you
@@ -304,7 +304,7 @@ def _learned(memory: _Memory) -> list[LearnedLine]:
             )
         )
     for change in reversed(changes):
-        if not wrote(change) or change.learning is not None:
+        if not log.wrote(change) or change.learning is not None:
             continue
         origin = memory.origins.of(change)
         learned.append(

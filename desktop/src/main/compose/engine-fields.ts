@@ -2,10 +2,6 @@
 import type { MessageCompletePayload } from "../../contract/generated";
 import { type AnswerVisual, answerVisualOf } from "../../shared/answer-visual";
 
-/** Whether the answer is text to put somewhere (true) or an answer to read (false); null when the
- * answer didn't say. */
-export const toTypeOf = (done: MessageCompletePayload): boolean | null => done.to_type ?? null;
-
 /** The answer's small visual, held to its bounds; null without one. */
 export const visualOf = (done: MessageCompletePayload): AnswerVisual | null =>
   answerVisualOf(Reflect.get(done, "visual"));

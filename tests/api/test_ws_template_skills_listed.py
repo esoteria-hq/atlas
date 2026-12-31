@@ -43,17 +43,13 @@ SALES = {
 }
 
 
-def _section(instructions: str) -> str:
-    return skill_list(instructions)
-
-
 def test_template_skills_are_omitted_from_turn_1_while_core_skills_stay_listed(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     fake_openai.reply("Ready.")
     rpc.submit(rpc.call("session.create")["session_id"], "How did my call with Acme go?")
 
-    section = _section(prompt_sent(fake_openai.requests[-1]))
+    section = skill_list(prompt_sent(fake_openai.requests[-1]))
     listed = set(skill_names(section))
     assert set(template_skills()) >= SALES
     assert not (set(template_skills()) & listed)

@@ -103,10 +103,6 @@ class Entry(NamedTuple):
     prepare: Callable[[], str] | None = None
 
 
-def text_entry(text: str, *, scrub: bool = True, prepare: Callable[[], str] | None = None) -> Entry:
-    return Entry(text, scrub, prepare)
-
-
 def _item_entry(item: Json) -> Entry:
     """One input item: a reasoning item exactly (its encrypted content goes back to the model
     as it came), any other scrubbed, its pictures and videos as their fingerprints."""
@@ -278,7 +274,7 @@ def keep_body(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]
     instructions_at: int | None = None
     if isinstance(body.get("instructions"), str):
         instructions_at = len(entries)
-        entries.append(text_entry(body["instructions"]))
+        entries.append(Entry(body["instructions"]))
     list_ranges: list[tuple[str, int, int]] = []
     for key in ("input", "messages", "contents"):
         if isinstance(body.get(key), list):
@@ -290,7 +286,7 @@ def keep_body(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]
         tools_at = len(entries)
         tools_val = body["tools"]
         entries.append(
-            text_entry(
+            Entry(
                 _encode_json(tools_val),
                 scrub=False,
                 prepare=lambda tools_val=tools_val: _encode_json(

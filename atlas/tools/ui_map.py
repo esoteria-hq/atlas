@@ -28,7 +28,8 @@ def _mapped() -> list[JsonObject]:
     return cast(list[JsonObject], loaded["surfaces"])
 
 
-def _surfaces() -> dict[str, JsonObject]:
+def visible_surfaces() -> dict[str, JsonObject]:
+    """Desktop app surfaces visible to this profile (hosted vs. self-hosted)."""
     self_hosted = config.capabilities().self_hosted_copy
     return {
         surface["id"]: surface
@@ -63,7 +64,8 @@ def _about(entry: JsonObject) -> str:
     return _said(entry, "about")
 
 
-def _rows(surface: JsonObject) -> list[JsonObject]:
+def visible_rows(surface: JsonObject) -> list[JsonObject]:
+    """Rows of `surface` visible to this profile, with profile-specific labels and paths."""
     self_hosted = config.capabilities().self_hosted_copy
     rows = cast(list[JsonObject], surface["rows"])
     return [
@@ -88,22 +90,12 @@ def _likeness(item: str, row: JsonObject) -> float:
     )
 
 
-def visible_surfaces() -> dict[str, JsonObject]:
-    """Desktop app surfaces visible to this profile (hosted vs. self-hosted)."""
-    return _surfaces()
-
-
-def visible_rows(surface: JsonObject) -> list[JsonObject]:
-    """Rows of `surface` visible to this profile, with profile-specific labels and paths."""
-    return _rows(surface)
-
-
 def ui_map(args: JsonObject, context: ToolContext) -> str:
-    surfaces = _surfaces()
+    surfaces = visible_surfaces()
     surface = surfaces.get(text(args, "surface") or "")
     if surface is None:
         return tool_error("No such surface. Use one of these ids.", surfaces=sorted(surfaces))
-    rows = _rows(surface)
+    rows = visible_rows(surface)
     found: dict[str, Any] = {"surface": surface["id"], "title": surface["title"]}
     item = text(args, "item")
     if item is None:

@@ -156,7 +156,7 @@ def prospect_list(args: JsonObject, context: ToolContext) -> str:
             "ask": listed.ask,
             "size": listed.size,
             "kept": listed.kept,
-            "source": shown_source(listed.source),
+            "source": listed.source,
             "page": wanted,
             "pages": pages,
             "rows": [shown_row(row) for row in page.rows],
@@ -284,11 +284,6 @@ def _whole(args: JsonObject, name: str) -> int | None:
 
 def named_list(listed: ProspectList) -> dict[str, Any]:
     return {"list_id": listed.id, "list": listed.name}
-
-
-def shown_source(source: str) -> str:
-    """Where a list's people came from, as the model reads it."""
-    return source
 
 
 def shown_row(row: ProspectRow) -> dict[str, Any]:

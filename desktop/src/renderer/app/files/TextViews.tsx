@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 import { Markdown } from "../../components/markdown";
-import type { Coloured } from "./code-colours";
+import type { Coloured } from "../../lib/code-colours";
 import { SheetGrid } from "./SheetGrid";
 
 const MOST_ROWS = 10_000;
@@ -144,7 +144,7 @@ function ColouredLine({ runs }: { runs: Coloured[] }) {
   ));
 }
 
-const loadColours = () => import("./code-colours");
+const loadColours = () => import("../../lib/code-colours");
 
 function useColours(language: string | undefined, text: string): Coloured[][] | null {
   const [coloured, setColoured] = useState<{ text: string; lines: Coloured[][] } | null>(null);

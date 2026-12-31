@@ -646,15 +646,12 @@ def in_random_order(machine: type[Writers]) -> None:
     )
 
 
-_in_random_order = in_random_order
-
-
 def test_the_task_writers_in_random_order_keep_their_promises() -> None:
-    _in_random_order(TaskWriters)
+    in_random_order(TaskWriters)
 
 
 def test_the_card_writers_in_random_order_keep_their_promises() -> None:
-    _in_random_order(CardWriters)
+    in_random_order(CardWriters)
 
 
 def test_hypothesis_reads_no_local_constants() -> None:

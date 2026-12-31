@@ -234,11 +234,6 @@ def _text(text: Json) -> str:
     ).strip()
 
 
-def should_skip_outline(edited_slide_count: int) -> bool:
-    """Return True when a targeted edit touches only 1 or 2 slides and needs no outline step."""
-    return 1 <= edited_slide_count <= 2
-
-
 def _copy_object_id(object_id: str, insertion_index: int | None) -> str:
     cleaned = _SAFE_OBJECT_ID_RE.sub("_", object_id).strip("_") or "slide"
     suffix = f"_copy_{insertion_index}" if insertion_index is not None else "_copy"

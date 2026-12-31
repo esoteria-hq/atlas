@@ -710,10 +710,7 @@ async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
                 return
         req.state.interrupted = req.state.interrupted or _stop_signalled(req.control)
     finally:
-        send_cancel = req.state.interrupted or (
-            req.state.steered and not req.state.awaiting_steer_cancel
-        )
-        cancel_lines = _remote_cancel_lines(parser, interrupted=send_cancel)
+        cancel_lines = _remote_cancel_lines(parser, interrupted=req.state.interrupted)
         if running or req.state.interrupted or req.state.keep_stdin_open:
             await _stop_remote_job(req.devices, req.device_id, job_id, cancel_lines)
     yield req.build_final(req.descriptor, exit_code)

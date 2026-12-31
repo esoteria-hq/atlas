@@ -72,9 +72,9 @@ def _read(node: ast.Attribute, time_names: set[str], loops: set[str]) -> str | N
     if isinstance(value, ast.Name) and value.id in time_names and node.attr in MONOTONIC:
         return f"time.{node.attr}"
     if node.attr in TIMERS:
-        return f"{_named(value)}.{node.attr}"
+        return f"{ast.unparse(value)}.{node.attr}"
     if node.attr == "time" and _is_loop(value, loops):
-        return f"{_named(value)}.time"
+        return f"{ast.unparse(value)}.time"
     return None
 
 
@@ -110,10 +110,6 @@ def _is_loop(value: ast.expr, loops: set[str]) -> bool:
         return True
     name = value.attr if isinstance(value, ast.Attribute) else getattr(value, "id", "")
     return name in loops or name == "loop" or name.endswith("_loop")
-
-
-def _named(value: ast.expr) -> str:
-    return ast.unparse(value)
 
 
 def allowances(source: str) -> dict[int, tuple[int, str]]:

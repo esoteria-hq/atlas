@@ -19,7 +19,7 @@ def check(database: sqlite3.Connection, card: Card) -> None:
     action. Raises AuthorityChanged before anything is dispatched."""
     if card.connection_id is None or find_connection(database, card.connection_id) is None:
         return
-    action = _action(card)
+    action = action_of(card)
     if (
         action is not None
         and not permission_levels.permission(database, card.connection_id, action).enabled
@@ -50,10 +50,6 @@ def guard(
 
 def action_of(card: Card) -> str | None:
     """None when the card names none."""
-    return _action(card)
-
-
-def _action(card: Card) -> str | None:
     payload = card.payload
     if card.kind == "app.launch" or (
         card.kind == "credits.spend" and payload.get("work") == "app.action"

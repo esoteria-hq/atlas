@@ -64,7 +64,7 @@ import { WorkAsks } from "../cards/WorkAsks";
 import { useAskedRow } from "./asked-row";
 import { useRowCountdown } from "./row-countdown";
 import { RowQuickActions, rowPreview } from "./RowQuickActions";
-import { HomeMore, HomeRow, HomeRows } from "../home/home-parts";
+import { FoldRow, HomeRow, HomeRows } from "../home/home-parts";
 import { after, nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
 import { bringOpenedIntoView } from "../shell/open-in-view";
@@ -401,7 +401,7 @@ export function NeedsList({
           <HomeRows>
             {oneListWithOpenCard(drawn, open, rowOf, opened)}
             {more && hidden > 0 && (
-              <HomeMore
+              <FoldRow
                 words={`${hidden} more ${hidden === 1 ? "needs" : "need"} you`}
                 onOpen={() => more(hidden)}
               />
@@ -496,7 +496,7 @@ function NeedGroups({
       })}
       {folded && rest > 0 && (
         <HomeRows>
-          <HomeMore
+          <FoldRow
             words={`${rest} more ${rest === 1 ? "is" : "are"} ready for your yes`}
             figure={money}
             onOpen={() => setUnfolded(true)}

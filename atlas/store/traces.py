@@ -253,11 +253,7 @@ def tool_called(
             )
     except sqlite3.Error:
         logger.exception("Could not trace tool call %s", call_id)
-    kind = (
-        ("failed in its result" if failed_inside else None)
-        if ok
-        else _failure_kind(output, ok=False)
-    )
+    kind = ("failed in its result" if failed_inside else None) if ok else _failure_kind(output)
     if kind is not None:
         _log_failure(database, running.id, name, kind)
 
@@ -274,16 +270,12 @@ def _log_failure(database: sqlite3.Connection, run_id: str, name: str, kind: str
 _RAISED = re.compile(r"Tool execution failed: (\w+):")
 
 
-def _failure_kind(output: str, ok: bool) -> str | None:
-    if ok and not _failed_inside(output):
-        return None
-    if not ok:
-        try:
-            said: object = json.loads(output)
-        except json.JSONDecodeError:
-            return "failed"
-        return _failure_kind_parsed(said)
-    return "failed in its result"
+def _failure_kind(output: str) -> str:
+    try:
+        said: object = json.loads(output)
+    except json.JSONDecodeError:
+        return "failed"
+    return _failure_kind_parsed(said)
 
 
 def _failure_kind_parsed(said: object) -> str:

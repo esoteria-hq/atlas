@@ -174,17 +174,6 @@ class Delegations:
         views = [await self._view_async(parent, c, steps=checked) for c in shown]
         return json.dumps({"children": views})
 
-    def _permitted(
-        self, subagent_type: SubagentType, readonly: bool, parent: tasks.Task, context: ToolContext
-    ) -> frozenset[str]:
-        return subagent_tools(
-            self.database,
-            subagent_type,
-            readonly=readonly,
-            parent=parent,
-            offered=context.catalog.offered,
-        )
-
     def _of_the_conversation(self, parent: tasks.Task) -> list[tasks.Task]:
         return [
             child
@@ -236,16 +225,12 @@ class Delegations:
         return depth > limit
 
     async def _start(
-        self,
-        args: JsonObject,
-        context: ToolContext,
-        parent: tasks.Task,
-        children: list[tasks.Task],
+        self, args: JsonObject, context: ToolContext, parent: tasks.Task, children: list[tasks.Task]
     ) -> str:
-        policy = config.execution_policy()
+        policy, db, offered = config.execution_policy(), self.database, context.catalog.offered
         if self._depth_exceeded(parent, policy.delegation_depth):
             return tool_error("This task has reached the configured delegation depth.")
-        started = _started(args, context.catalog.offered)
+        started = _started(args, offered)
         if isinstance(started, str):
             return tool_error(started)
         subagent_type, description, prompt = started
@@ -280,14 +265,15 @@ class Delegations:
                 "only one runs at a time. Steer it with MessageSubagent, or start this once it "
                 "finishes."
             )
-        permitted = self._permitted(subagent_type, readonly, parent, context)
-        lacks = _lacks(prompt, subagent_type, readonly, context.catalog.offered - permitted)
+        permitted = subagent_tools(
+            db, subagent_type, readonly=readonly, parent=parent, offered=offered
+        )
+        lacks = _lacks(prompt, subagent_type, readonly, offered - permitted)
         if previous:
             return json.dumps(await self._view_async(parent, previous))
         if resumed is None and _child_sessions(children) >= policy.children_per_task:
             return tool_error("This task has reached its child limit; use existing child results.")
-        queued = task_counts.ready(self.database)
-        if queued >= policy.queued_tasks:
+        if task_counts.ready(self.database) >= policy.queued_tasks:
             return tool_error("The profile task queue is full; wait for existing work to finish.")
         session_id = resumed.session_id if resumed else uuid.uuid4().hex
         raw_isolated = args.get("isolated_worktree", False)
