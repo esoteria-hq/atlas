@@ -61,8 +61,6 @@ export interface LocalCodeTools {
   stopAll(): void;
 }
 
-/** Creates the 15 sandboxed workspace `code.*` handlers and their background-job lifecycle
- * hooks. */
 export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   void preloadShellAstParser();
   const maxInlineChars = ports.options?.maxInlineChars ?? DEFAULT_MAX_INLINE_CHARS;

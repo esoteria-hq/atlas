@@ -260,7 +260,6 @@ function pushBox(
     const p2 = p[face.idx[2]];
     const p3 = p[face.idx[3]];
     if (!p0 || !p1 || !p2 || !p3) continue;
-    // Backface test in screen space (shoelace area) skips rear faces of closed boxes.
     const cross = (p1.sx - p0.sx) * (p2.sy - p0.sy) - (p1.sy - p0.sy) * (p2.sx - p0.sx);
     if (Math.abs(cross) < 0.01) continue;
     const depth = (p0.cz + p1.cz + p2.cz + p3.cz) / 4;

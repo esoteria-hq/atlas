@@ -450,7 +450,6 @@ type DriverState =
   | { kind: "frozen" }
   | { kind: "disposed" };
 
-/** Drives the capsule's 5 bar elements directly on animation frames without React re-renders. */
 export class WaveDriver {
   readonly voice: VoiceFrame;
   readonly bind: (container: HTMLElement | null) => void;

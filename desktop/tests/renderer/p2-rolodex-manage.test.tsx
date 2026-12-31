@@ -1,4 +1,3 @@
-// P2-C4: Manually adding a person/company and merging duplicates in the Rolodex UI.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

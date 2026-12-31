@@ -211,8 +211,6 @@ export interface DiagramEdge {
 const NODE_WIDTH = 150;
 const NODE_HEIGHT = 48;
 
-// ---- Self-contained Canvas-iframe SVG-to-PNG export ----
-
 export function Diagram(props: {
   nodes: DiagramNode[];
   edges: DiagramEdge[];

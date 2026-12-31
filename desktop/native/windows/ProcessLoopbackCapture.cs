@@ -1,4 +1,3 @@
-// Windows meeting capture from old Atlas: WASAPI system audio and microphone, stereo AAC.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
