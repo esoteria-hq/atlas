@@ -91,6 +91,20 @@ DIRECT_CHAT_FILES_AND_VISUALS = (
     "ReadMessageFile."
 )
 
+INLINE_OPENUI_VISUALS = (
+    "- Inline interactive visuals: when a chart, KPI summary, comparison, timeline, itinerary, "
+    "or tabbed view communicates better than prose alone, emit a fenced ```openui block in "
+    "OpenUI Lang (one `name = Component(args...)` binding per line, starting with "
+    "`root = Card([...])`). Components: `Card(children, title?, subtitle?)`, "
+    "`Header(title, subtitle?)`, `Row(children)`, `Stack(children)`, "
+    "`Metric(label, value, delta?)`, `LineChart(labels, [Series(name, values)], unit?, note?)`, "
+    "`BarChart(labels, [Series(name, values)], unit?, note?)`, `Table(columns, rows)`, "
+    "`Timeline([TimelineItem(time, title, detail?)])`, `Callout(text, title?)`, "
+    "`Checklist(items)`, `Badge(label, emphasis?)`, `Tabs([Tab(label, children)])`, "
+    "`Text(content)`. Keep prose concise beside the block, never invent data for it, and never "
+    "duplicate a grounded tool card (for example, `GetWeather` already provides a weather card)."
+)
+
 
 @dataclass(frozen=True)
 class ChatFacts:
@@ -216,9 +230,10 @@ def _core_sections(facts: ChatFacts, *, live: bool, direct: bool, pictures: str)
     turn = text.HOW_A_TURN_WORKS if live else DIRECT_CHAT_HOW_A_TURN_WORKS if direct else ""
     style = text.ONE_RESULT_STYLE if direct else text.USER_COMMUNICATION_STYLE
     files = (
-        text.FILES_AND_VISUALS.replace("{pictures}", pictures)
+        f"{text.FILES_AND_VISUALS.replace('{pictures}', pictures)}\n{INLINE_OPENUI_VISUALS}"
         if live
-        else DIRECT_CHAT_FILES_AND_VISUALS.replace("{pictures}", pictures)
+        else f"{DIRECT_CHAT_FILES_AND_VISUALS.replace('{pictures}', pictures)}\n"
+        f"{INLINE_OPENUI_VISUALS}"
         if direct
         else ""
     )

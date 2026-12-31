@@ -75,7 +75,10 @@ artifact.
   open, view, or check a page in Atlas's browser or computer, or asks for a screenshot. Previously
   the bullet mentioned only "desktop work", so chats browsing in Atlas's browser rarely attached an
   inline screenshot in chat. `chat_sections.py` stays within its baseline line count by reflowing
-  `FILES_AND_VISUALS`.
+  `FILES_AND_VISUALS`. Both Teammate and Direct Chats also append `INLINE_OPENUI_VISUALS` from
+  `chat_instructions.py`, documenting the closed Atlas ```` ```openui ```` inline visual catalog
+  (charts, metrics, tables, timelines, tabs, checklists, callouts) while keeping grounded tool
+  cards like `GetWeather` authoritative.
 - Where you work (`chat_sections.py`, `chat_instructions.py`, `delegating_prompt.py`): added
   `LISTENING_AUDIO` smart medium routing so podcasts, interviews, lectures, calls, and voice notes
   (even on YouTube or web media links) go audio-first via the `listenAudio` Subagent (`audio_url`
