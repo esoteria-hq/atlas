@@ -23,7 +23,14 @@ from atlas.harness import (
     subscription_waterfall,
 )
 from atlas.harness.agent import Agent
-from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
+from atlas.harness.events import (
+    MessageComplete,
+    MessageSent,
+    MessageSentDelta,
+    MessageSentRetract,
+    RunEvent,
+    SubscriptionFallback,
+)
 from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
 from atlas.store import model_holds, model_keys, sessions
 from atlas.store import subscription_waterfall as waterfall_store
@@ -398,6 +405,41 @@ def test_a_chat_on_a_plans_model_carries_on_with_the_other_plan_at_its_limit(
             assert claude.sessions[-1].options.model == "claude-sonnet-5-5"
         kept = sessions.find_session(db, "pinned")
         assert kept is not None and kept.model_override == pinned
+
+
+def test_words_claude_was_writing_at_its_limit_go_before_the_other_plan_answers() -> None:
+    with closing(connect()) as db, _fakes() as (claude, codex):
+        model_keys.choose_subscription(db, "claude", model="claude-sonnet-5-5", now=NOW)
+        backup = SubscriptionSpec("chatgpt", version="0.172.0", model="gpt-6-luna")
+        waterfall_store.save_backup(db, backup, now=NOW + 1)
+        send = "mcp__atlas__SendToUser"
+        cut = fake_claude.Cut(send, "send-cut", ('{"content": "Half',), told=False, limit=NOW + 600)
+        claude.turn(fake_claude.Step(cut))
+        codex.turn(fake_codex.Step("ChatGPT carried on."))
+        sessions.create_session(
+            db, "cut", source="chat", model=config.language_model().model, now=NOW
+        )
+        agent = Agent(
+            db,
+            None,
+            language_model=config.language_model(),
+            profile="dana",
+            clock=lambda: datetime.fromtimestamp(NOW, tz=UTC),
+        )
+
+        async def talk() -> list[RunEvent]:
+            run = agent.run("cut", "Sum it up", trigger="chat", toolset="chat")
+            return [event async for event in run.events]
+
+        shown = [
+            event
+            for event in asyncio.run(talk())
+            if isinstance(event, MessageSentDelta | MessageSentRetract | MessageSent)
+        ]
+        assert shown[:2] == [MessageSentDelta("send-cut", "Half"), MessageSentRetract("send-cut")]
+        assert [e.message.content for e in shown[2:] if isinstance(e, MessageSent)] == [
+            "ChatGPT carried on."
+        ]
 
 
 def test_code_session_failover_auto_return_and_side_call_routing(tmp_path: Path) -> None:

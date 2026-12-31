@@ -8,7 +8,7 @@ from contextlib import closing
 import pytest
 
 from atlas.api.inflight_reply import InflightReply
-from atlas.harness.events import AiChanged, MessageDelta, RunEvent
+from atlas.harness.events import AiChanged, MessageDelta, MessageSentDelta, RunEvent
 from atlas.harness.who_answers import Answering, noted
 from atlas.store import ai_changes, tasks
 from atlas.store.ai_changes import AiChange
@@ -19,6 +19,7 @@ from atlas.store.sessions import Message, add_message, create_session
 pytestmark = pytest.mark.anyio
 
 NOW = 1_800_000_000.0
+WORDS = MessageDelta("A")
 
 
 @pytest.fixture
@@ -29,7 +30,11 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 async def _turn(
-    database: sqlite3.Connection, ai: str, *, from_atlas: bool = False
+    database: sqlite3.Connection,
+    ai: str,
+    *,
+    from_atlas: bool = False,
+    says: RunEvent = WORDS,
 ) -> list[AiChange]:
     """A turn `ai` answers, the user's or one Atlas woke for itself: the changes it noted."""
     shown = DisplayMetadata(from_atlas=from_atlas, hidden=from_atlas)
@@ -46,9 +51,10 @@ async def _turn(
     )
 
     async def answers() -> AsyncGenerator[RunEvent]:
-        yield MessageDelta("A")
+        yield says
 
     events = [event async for event in noted(answers(), database, task, Answering(ai, NOW))]
+    assert events[-1] == says, "a change shows above what the new AI says"
     add_message(database, "c", Message("assistant", "A"), now=NOW)
     return [event.change for event in events if isinstance(event, AiChanged)]
 
@@ -59,6 +65,14 @@ async def test_a_wake_of_atlass_own_does_not_hide_the_change_the_user_sees(
     assert await _turn(database, "Claude") == []
     assert await _turn(database, "ChatGPT", from_atlas=True) == []
     assert await _turn(database, "ChatGPT") == [AiChange("ChatGPT", "Claude")]
+
+
+async def test_a_change_shows_as_soon_as_the_new_ais_message_does(
+    database: sqlite3.Connection,
+) -> None:
+    await _turn(database, "ChatGPT")
+    changes = await _turn(database, "Claude", says=MessageSentDelta("send-1", "A"))
+    assert changes == [AiChange("Claude", "ChatGPT")]
 
 
 async def test_a_change_right_after_a_summary_is_kept_where_the_chat_shows_it(
