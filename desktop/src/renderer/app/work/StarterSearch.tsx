@@ -1,8 +1,5 @@
-// The search over an area's full list of starters: one search field above `AllStarters`, typing
-// filters by title and by the sentence it starts with. And the `New` mark a new starter ends in,
-// where `Start` sits at rest (area-starts.ts). `AllStarters` takes the field as its `search` and
-// the shown starters as its list.
-import { type ReactNode, useState } from "react";
+// The search over an area's list of starters (`StartGallery`): one search field whose words filter
+// by title and by the sentence it starts with, plus the `New` mark a new starter ends in.
 import { SearchField } from "../../components/ui/search-field";
 
 export const NEW_WORD = "New";
@@ -42,16 +39,6 @@ export function StarterSearch({
       className="max-w-[360px]"
     />
   );
-}
-
-export function useStarterSearch<T extends Findable>(
-  starters: readonly T[],
-): { search: ReactNode; shown: T[] } {
-  const [words, setWords] = useState("");
-  return {
-    search: <StarterSearch value={words} onValue={setWords} />,
-    shown: filterStarters(starters, words),
-  };
 }
 
 export function NewMark() {
