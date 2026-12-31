@@ -224,8 +224,10 @@ export class MeetingOutbox {
         const audioPath = this.audio(live.recording_id);
         const info = await stat(audioPath).catch(() => null);
         if (info === null || info.size === 0) {
-          if (!stillBeingWritten(liveInfo))
-            await removeEmptyTake(livePath, audioPath, info !== null);
+          if (!stillBeingWritten(liveInfo)) {
+            await rm(livePath, { force: true });
+            await rm(audioPath, { force: true });
+          }
           continue;
         }
         if (stillBeingWritten(info)) continue;
@@ -371,13 +373,4 @@ export class MeetingOutbox {
     await writeFile(`${path}.partial`, JSON.stringify(value), { mode: 0o600 });
     await rename(`${path}.partial`, path);
   }
-}
-
-async function removeEmptyTake(
-  livePath: string,
-  audioPath: string,
-  hasAudio: boolean,
-): Promise<void> {
-  await rm(livePath, { force: true });
-  if (hasAudio) await rm(audioPath, { force: true });
 }

@@ -55,28 +55,20 @@ const STOPPED = `Stopped recording. ${TRANSCRIPT}`;
 const MEETING_ENDED = `Your meeting ended, so Atlas stopped recording. ${TRANSCRIPT}`;
 const NOT_SAVED = "This recording couldn't be saved: the recorder caught no audio.";
 
-interface Told {
-  line: string;
-}
 const TOLD = {
-  micSilent: {
-    line: "Atlas can't hear your microphone. The other side of the call is still recorded.",
-  },
-  callQuiet: {
-    line: "Atlas stopped hearing the call. Stop the recording and start a new one to keep going.",
-  },
-  unanswered: { line: `No answer, so Atlas stopped recording. ${TRANSCRIPT}` },
-  stopped: { line: "Your recording stopped. What it caught is saved." },
-  forcing: {
-    line: "The recorder isn't responding. Atlas is forcing it to stop and checking the saved audio.",
-  },
-  forced: { line: "The recorder had to be stopped forcibly. What it caught is saved." },
-  stoppedEmpty: { line: "Your recording stopped before it could save anything." },
-} satisfies Record<string, Told>;
+  micSilent: "Atlas can't hear your microphone. The other side of the call is still recorded.",
+  callQuiet:
+    "Atlas stopped hearing the call. Stop the recording and start a new one to keep going.",
+  unanswered: `No answer, so Atlas stopped recording. ${TRANSCRIPT}`,
+  stopped: "Your recording stopped. What it caught is saved.",
+  forcing:
+    "The recorder isn't responding. Atlas is forcing it to stop and checking the saved audio.",
+  forced: "The recorder had to be stopped forcibly. What it caught is saved.",
+  stoppedEmpty: "Your recording stopped before it could save anything.",
+} as const;
 
-const lost = (title: string): Told => ({
-  line: `Your recording of "${title}" couldn't be saved: the recorder caught no audio. Write down what mattered while it's fresh.`,
-});
+const lost = (title: string): string =>
+  `Your recording of "${title}" couldn't be saved: the recorder caught no audio. Write down what mattered while it's fresh.`;
 
 function roomKey(link: string | null | undefined): string | null {
   if (!link) return null;
@@ -141,7 +133,6 @@ export class MeetingController {
     }
     if (this.offer) {
       if (!detected && this.offer.detected) this.withdraw();
-      else if (now >= this.offer.expires) this.lapse();
       return;
     }
     if (this.state.state !== "idle" || !this.ports.idle()) return;
@@ -341,7 +332,7 @@ export class MeetingController {
     this.answerBy = Infinity;
     this.ports.rest(null);
     this.update({ state: "saving" });
-    if (this.unanswered) this.tell(TOLD.unanswered);
+    if (this.unanswered) this.say(TOLD.unanswered);
     else if (!unexpected && reason !== "quit")
       this.say(reason === "schedule" ? MEETING_ENDED : STOPPED);
     if (!unexpected && reason !== "quit") this.ports.cue("recording-stopped");
@@ -349,8 +340,8 @@ export class MeetingController {
       .stop(reason)
       .then(
         (outcome) => {
-          if (outcome === "forced") this.tell(TOLD.forced);
-          else if (unexpected || outcome === "interrupted") this.tell(TOLD.stopped);
+          if (outcome === "forced") this.say(TOLD.forced);
+          else if (unexpected || outcome === "interrupted") this.say(TOLD.stopped);
           this.update({ state: "idle" });
         },
         (error: unknown) => {
@@ -358,7 +349,7 @@ export class MeetingController {
             this.say(error.message);
             this.update({ state: "idle", problem: error.message });
           } else {
-            this.tell(unexpected ? TOLD.stoppedEmpty : lost(title));
+            this.say(unexpected ? TOLD.stoppedEmpty : lost(title));
             this.update({ state: "idle", problem: NOT_SAVED });
           }
         },
@@ -371,15 +362,11 @@ export class MeetingController {
 
   private warned(warning: CaptureWarning): void {
     if (warning === "stop_forced") {
-      if (this.state.state === "saving") this.tell(TOLD.forcing);
+      if (this.state.state === "saving") this.say(TOLD.forcing);
       return;
     }
     if (this.state.state !== "recording") return;
-    this.tell(warning === "mic_silent" ? TOLD.micSilent : TOLD.callQuiet);
-  }
-
-  private tell(told: Told): void {
-    this.say(told.line);
+    this.say(warning === "mic_silent" ? TOLD.micSilent : TOLD.callQuiet);
   }
 
   private say(text: string): void {
