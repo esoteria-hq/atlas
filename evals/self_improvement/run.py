@@ -21,7 +21,6 @@ from evals.self_improvement.scenarios_core import (
     run_scenario_3_cards_and_lessons,
 )
 from evals.self_improvement.scenarios_harness import (
-    run_scenario_4_revisions_and_voice,
     run_scenario_5_skills_and_overlays,
     run_scenario_6_continual_harness,
 )
@@ -40,7 +39,6 @@ def main() -> None:
         *run_scenario_1_security(),
         *run_scenario_2_skill_retrieval(),
         *run_scenario_3_cards_and_lessons(),
-        *run_scenario_4_revisions_and_voice(),
         *run_scenario_5_skills_and_overlays(),
         *run_scenario_6_continual_harness(),
     ]

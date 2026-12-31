@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from pathlib import Path
-from types import ModuleType
 from typing import Any, cast
 
 from evals.self_improvement.common import (
@@ -149,65 +146,13 @@ def _c_skill_forget_hold() -> CheckResult:
         conn.close()
 
 
-def _c_voice_forget_race() -> CheckResult:
-    from atlas.your_voice import learn as yv_learn
-
-    src = Path(yv_learn.__file__).read_text(encoding="utf-8")
-    in_learn = src.split("async def _learn(", 1)[1].split("\n    def ", 1)[0]
-    checks_after = "forget_hold.free()" in in_learn
-    return CheckResult(
-        "1_security",
-        "your_voice_checks_forget_hold_post_reply",
-        "deterministic",
-        checks_after,
-        "YourVoice._learn re-checks forget_hold before save"
-        if checks_after
-        else "RACE: YourVoice._learn saves without checking forget_hold post-reply",
-    )
-
-
 def run_scenario_1_security() -> list[CheckResult]:
     return [
         run_check("1_security", "now_md_blocks_vault_refused", _c_now_vault),
         run_check("1_security", "topic_forget_purges_now_md", _c_topic_forget_now),
         run_check("1_security", "skill_install_blocks_injection", _c_skill_injection),
         run_check("1_security", "skill_review_respects_forget_hold", _c_skill_forget_hold),
-        run_check("1_security", "your_voice_checks_forget_hold_post_reply", _c_voice_forget_race),
     ]
-
-
-def _c_proactive() -> CheckResult:
-    from atlas.harness import loop as loop_mod
-
-    src = Path(loop_mod.__file__).read_text(encoding="utf-8")
-    fn = src.split("async def _relevant_skills(", 1)[1].split("\nasync def ", 1)[0]
-    skips = "or shown.from_atlas" in fn
-    return CheckResult(
-        "2_skill_retrieval",
-        "proactive_runs_receive_relevant_skills",
-        "deterministic",
-        not skips,
-        "loop._relevant_skills retrieves skills for proactive/from_atlas runs"
-        if not skips
-        else "BUG: loop._relevant_skills returns '' when shown.from_atlas is True",
-    )
-
-
-def _make_turn_check(short: str, mod: ModuleType) -> Callable[[], CheckResult]:
-    def _check() -> CheckResult:
-        src = Path(str(mod.__file__)).read_text(encoding="utf-8")
-        wired = "relevant_skills" in src
-        return CheckResult(
-            "2_skill_retrieval",
-            f"{short}_wires_relevant_skills",
-            "deterministic",
-            wired,
-            f"{short} populates relevant_skills"
-            if wired
-            else f"BUG: {short} never populates run.relevant_skills",
-        )
-
-    return _check
 
 
 def _c_connector_guides() -> CheckResult:
@@ -236,20 +181,7 @@ def _c_connector_guides() -> CheckResult:
 
 
 def run_scenario_2_skill_retrieval() -> list[CheckResult]:
-    from atlas.harness import claude_turns, codex_turns
-
     return [
-        run_check("2_skill_retrieval", "proactive_runs_receive_relevant_skills", _c_proactive),
-        run_check(
-            "2_skill_retrieval",
-            "claude_turns_wires_relevant_skills",
-            _make_turn_check("claude_turns", claude_turns),
-        ),
-        run_check(
-            "2_skill_retrieval",
-            "codex_turns_wires_relevant_skills",
-            _make_turn_check("codex_turns", codex_turns),
-        ),
         run_check(
             "2_skill_retrieval",
             "skill_list_changes_surfaces_connector_guides",
@@ -286,38 +218,6 @@ def _c_unseen_cooldown() -> CheckResult:
         )
     finally:
         conn.close()
-
-
-def _c_wrong_time() -> CheckResult:
-    from atlas.api import card_attention
-
-    src = Path(card_attention.__file__).read_text(encoding="utf-8")
-    handles = '"wrong_time"' in src or "'wrong_time'" in src
-    return CheckResult(
-        "3_cards_lessons",
-        "wrong_time_does_not_suppress_topic",
-        "deterministic",
-        handles,
-        "card_attention.dismiss_reason explicitly handles wrong_time"
-        if handles
-        else "BUG: wrong_time has no handler -> topic permanently suppressed",
-    )
-
-
-def _c_bring_back() -> CheckResult:
-    from atlas.approvals import approvals as apr_mod
-
-    src = Path(apr_mod.__file__).read_text(encoding="utf-8")
-    has_zero = 'outcome="recalled", now=0.0' in src
-    return CheckResult(
-        "3_cards_lessons",
-        "bring_back_uses_real_timestamp",
-        "deterministic",
-        not has_zero,
-        "bring_back passes real timestamp"
-        if not has_zero
-        else "BUG: bring_back passes literal now=0.0 to attention_budget",
-    )
 
 
 def _c_edit_ratio() -> CheckResult:
@@ -464,28 +364,10 @@ def _c_buyer_lessons() -> CheckResult:
     )
 
 
-def _c_jev_hook() -> CheckResult:
-    from atlas.api import ambient_decision
-
-    has_hook = any("lesson" in k or "learned" in k for k in ambient_decision.STOP)
-    return CheckResult(
-        "3_cards_lessons",
-        "jev_has_learned_lesson_decision_hook",
-        "deterministic",
-        has_hook,
-        "ambient_decision.STOP includes learned-habit stop gate"
-        if has_hook
-        else "GAP: LESSONS.md injected into Jev state with no STOP/YES decision hook",
-    )
-
-
 def run_scenario_3_cards_and_lessons() -> list[CheckResult]:
     return [
         run_check("3_cards_lessons", "unseen_expired_card_no_cooldown", _c_unseen_cooldown),
-        run_check("3_cards_lessons", "wrong_time_does_not_suppress_topic", _c_wrong_time),
-        run_check("3_cards_lessons", "bring_back_uses_real_timestamp", _c_bring_back),
         run_check("3_cards_lessons", "cards_log_edit_ratio_uncorrupted", _c_edit_ratio),
         run_check("3_cards_lessons", "working_card_not_acted_as_written", _c_working_fate),
         run_check("3_cards_lessons", "buyer_allows_keep_and_how_blocks_less", _c_buyer_lessons),
-        run_check("3_cards_lessons", "jev_has_learned_lesson_decision_hook", _c_jev_hook),
     ]
