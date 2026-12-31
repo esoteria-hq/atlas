@@ -625,9 +625,6 @@ def _task_note() -> str:
     return TASK_NOTE
 
 
-_RECORD = "People and Open items"
-
-
 def _people(names: frozenset[str]) -> str:
     if "SearchRolodex" not in names:
         return ""

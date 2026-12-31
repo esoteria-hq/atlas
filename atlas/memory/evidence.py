@@ -50,7 +50,6 @@ _WHERE_WORDS: dict[Where, str] = {
     "message": "in a message",
     "atlas_work": "in Atlas's own work",
     "what_atlas_knows": "on What Atlas knows",
-    "mac_files": "in your files on this Mac",
 }
 _BY_WORDS = {"you": "you said", "heard": "heard"}
 
