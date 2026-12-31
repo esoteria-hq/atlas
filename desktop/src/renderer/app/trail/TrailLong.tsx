@@ -17,7 +17,7 @@ type Part =
   | { kind: "end"; key: string };
 
 type SheetPart =
-  | { kind: "row"; key: string; record: TrailEntry; weight: Weight; last: boolean; slice: Slice }
+  | { kind: "row"; key: string; record: TrailEntry; weight: Weight; slice: Slice }
   | {
       kind: "behind";
       key: string;
@@ -33,13 +33,12 @@ interface Unplaced {
 
 function sheetOf(day: Day, shown: boolean): SheetPart[] {
   const lines = (records: readonly TrailEntry[], weight: Weight) =>
-    records.map((record, i): Unplaced => ({
+    records.map((record): Unplaced => ({
       place: (slice) => ({
         kind: "row",
         key: record.id,
         record,
         weight,
-        last: i === records.length - 1,
         slice,
       }),
     }));

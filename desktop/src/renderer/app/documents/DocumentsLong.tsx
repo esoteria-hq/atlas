@@ -7,8 +7,8 @@ import { DocRow, Keeps } from "./doc-rows";
 import { type DocTab, dayGroups, groupOf, shownAt } from "./documents-words";
 
 type Part =
-  | { kind: "head"; key: string; label: string; first: boolean }
-  | { kind: "row"; key: string; doc: DocSummary; when: string; kinds: boolean }
+  | { kind: "head"; key: string; label: string }
+  | { kind: "row"; key: string; doc: DocSummary; when: string }
   | { kind: "keeps"; key: string; tab: DocTab };
 
 function partsOf(
@@ -19,32 +19,29 @@ function partsOf(
 ): Part[] {
   if (tab === "all")
     return [
-      ...dayGroups(earlier, list.today).flatMap((group, g): Part[] => [
+      ...dayGroups(earlier, list.today).flatMap((group): Part[] => [
         {
           kind: "head",
           key: `day:${group.day}`,
           label: group.day === list.today ? "Earlier today" : group.label,
-          first: g === 0,
         },
         ...group.docs.map((doc): Part => ({
           kind: "row",
           key: doc.id,
           doc,
           when: clockOf(new Date(shownAt(doc))),
-          kinds: true,
         })),
       ]),
       { kind: "keeps", key: "keeps", tab },
     ];
   const group = groupOf(earlier, tab);
   return [
-    { kind: "head", key: `kind:${tab}`, label: group.label, first: true },
+    { kind: "head", key: `kind:${tab}`, label: group.label },
     ...group.docs.map((doc): Part => ({
       kind: "row",
       key: doc.id,
       doc,
       when: shortWhenOf(new Date(doc.at), now),
-      kinds: false,
     })),
     { kind: "keeps", key: "keeps", tab },
   ];
