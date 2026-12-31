@@ -95,11 +95,10 @@ def test_sleeping_computer_releases_unused_runtime_reservations(
     task = rpc.call("task.list", {"session_id": session})["tasks"][0]
     assert rpc.call("cost.read", {"task_id": task["id"]})["reserved_or_uncertain_usd"] > 0
     clock.now += timedelta(seconds=1300)
-    costs = rpc.call("cost.read", {"task_id": task["id"]})
     deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
+    while True:
         costs = rpc.call("cost.read", {"task_id": task["id"]})
-        if costs["reserved_or_uncertain_usd"] == 0:
+        if costs["reserved_or_uncertain_usd"] == 0 or time.monotonic() >= deadline:
             break
         time.sleep(0.1)
     assert costs["reserved_or_uncertain_usd"] == 0

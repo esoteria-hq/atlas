@@ -77,13 +77,6 @@ def cards(events: list[Json]) -> list[Json]:
     return [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
 
 
-def approve(rpc: Rpc, card: Json) -> Json:
-    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
-    while (event := rpc.event())["payload"].get("card", {}).get("status") in (None, "sending"):
-        pass
-    return event["payload"]["card"]
-
-
 def test_a_big_answer_is_trimmed_to_the_fields_asked_for(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:

@@ -60,10 +60,6 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, li
     return session_id, rpc.submit(session_id, "Start my Hunter sequence 42")
 
 
-def output_of(fake_openai: FakeOpenAI, call_id: str) -> str:
-    return result_item(fake_openai, call_id)["output"]
-
-
 def tool_output(fake_openai: FakeOpenAI) -> Json:
     return tools_own(result_item(fake_openai, "call-1"))
 

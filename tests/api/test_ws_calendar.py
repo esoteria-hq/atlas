@@ -54,20 +54,6 @@ def run_tool(
     return result, events
 
 
-def approve(rpc: Rpc, card: Json, edits: Json | None = None) -> Json:
-    params: Json = {"approval_id": card["id"], "decision": "approve"}
-    if edits:
-        params["edits"] = edits
-    rpc.call("approval.decide", params)
-    while True:
-        event = rpc.event()
-        if event["type"] == "approval.update" and event["payload"]["card"]["status"] not in (
-            "pending",
-            "sending",
-        ):
-            return event["payload"]["card"]
-
-
 def card_of(events: list[Json]) -> Json | None:
     return next((e["payload"]["card"] for e in events if e["type"] == "approval.request"), None)
 

@@ -26,10 +26,6 @@ def utc(day: int, hour: int) -> datetime:
     return datetime(2026, 10, day, hour, tzinfo=UTC)
 
 
-def span(day: int, start: int, end: int) -> Json:
-    return {"start": utc(day, start).isoformat(), "end": utc(day, end).isoformat()}
-
-
 def free_busy(rpc: Rpc, attendees: list[str], **more: object) -> Json:
     return rpc.call("calendar.free_busy", {**WEEK, "attendees": attendees, **more})
 

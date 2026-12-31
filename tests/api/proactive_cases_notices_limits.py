@@ -3,7 +3,6 @@
 cards arriving quietly."""
 
 from datetime import timedelta
-from typing import Any
 
 from atlas.api.card_endings import EVERY
 from atlas.tools.card_arrival import ARRIVES_QUIETLY
@@ -27,7 +26,7 @@ from tests.api.test_ws_linear import client as client
 from tests.api.test_ws_linear import linear as linear
 
 
-def capped(n: int, ringing: int, **row: Any) -> tuple[Step, ...]:
+def capped(n: int, ringing: int) -> tuple[Step, ...]:
     labels = [f"c{i}" for i in range(n)]
     steps: list[Step] = []
     for label in labels:

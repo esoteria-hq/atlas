@@ -1,6 +1,5 @@
 """Private outcomes keep exact source identities and one history across verified handoffs."""
 
-import json
 from typing import Any
 
 import pytest
@@ -219,11 +218,6 @@ def test_private_check_survives_origin_chat_deletion_and_stops_on_early_resoluti
     assert "Its sources: " in check_input
     assert "thread-po" in check_input
     assert "mail.thread" in check_input
-    outcome = next(
-        json.loads(part["output"])["item"]
-        for part in reversed(fake_openai.requests[-1]["input"])
-        if part.get("type") == "function_call_output"
-    )
     another = rpc.call("session.create")["session_id"]
     outcome = perform(fake_openai, rpc, another, {"action": "get", "id": item["id"]})["item"]
     resolved = perform(
