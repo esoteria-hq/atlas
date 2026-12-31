@@ -149,8 +149,10 @@ class InflightReply:
                 self.waiting = run_payloads.waiting_payload(event) if wait else None
             case ToolOutputDelta():
                 self._printed(event)
-            case ToolComplete(call_id=call_id, ok=ok, summary=summary, at=at):
-                outcome = StepOutcome(ok, summary, at, code_detail(event.detail))
+            case ToolComplete(call_id=call_id, ok=ok, summary=summary, at=at, cards=cards):
+                outcome = StepOutcome(
+                    ok, summary, at, code_detail(event.detail), result_cards=cards
+                )
                 finish_tool_step(self.parts, call_id, outcome)
             case Thinking() if not self.quiet:
                 self._thought(event)

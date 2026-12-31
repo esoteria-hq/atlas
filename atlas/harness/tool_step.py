@@ -3,11 +3,12 @@ tool run as its own task (`tool_call.run_call`) with its waits on busy providers
 reported, and its result saved right after it ran (`tool_results.save_result`), then reported with
 an Atlas Code step's structured outcome (`code_step_detail`)."""
 
+import json
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from atlas.harness.code_advisor import LOOP_ADVISOR_ESCALATION_NOTE
 from atlas.harness.code_step_detail import extract_code_detail
@@ -23,6 +24,25 @@ from atlas.tools.registry import ToolContext, ToolOutcome, concrete_call
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
+
+
+def _result_info_cards(name: str, output: str) -> tuple[dict[str, Any], ...]:
+    """Return tool-owned info cards for Direct Chat steps where SendToUser is not offered."""
+    if name != "GetWeather" or not output:
+        return ()
+    try:
+        parsed: object = json.loads(output)
+    except ValueError:
+        return ()
+    if not isinstance(parsed, dict):
+        return ()
+    data = cast(dict[str, Any], parsed)
+    if data.get("card_id") is not None:
+        return ()
+    card = data.get("card")
+    if isinstance(card, dict) and cast(dict[str, Any], card).get("kind") == "weather":
+        return (cast(dict[str, Any], card),)
+    return ()
 
 
 def _advisor_escalation(run: "RunContext", name: str, offered: frozenset[str], note: str) -> str:
@@ -117,6 +137,7 @@ async def run_tool(
             answered.ends_run,
             at=run.now(),
             detail=extract_code_detail(name, answered.output),
+            cards=_result_info_cards(name, answered.output) if answered.ok else (),
         )
         return
     context = _step_context(run, call, name, offered, turn)
@@ -154,4 +175,5 @@ async def run_tool(
                 at=run.now(),
                 parks=event.parks,
                 detail=extract_code_detail(name, event.output),
+                cards=_result_info_cards(name, event.output) if event.ok else (),
             )

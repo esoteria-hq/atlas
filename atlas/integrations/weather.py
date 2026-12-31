@@ -11,6 +11,7 @@ from typing import Any, cast
 
 import httpx
 
+from atlas.info_card_shapes import WeatherCard, WeatherDay, WeatherHour
 from atlas.integrations.public_address import PublicOnly
 from atlas.integrations.web_pictures import USER_AGENT
 
@@ -31,6 +32,8 @@ _DAILY_FIELDS = (
     "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,"
     "precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max"
 )
+_HOURLY_FIELDS = "temperature_2m,precipitation_probability,weather_code,is_day"
+_FORECAST_HOURS = 24
 
 _WMO_CONDITIONS: dict[int, str] = {
     0: "Clear sky",
@@ -118,20 +121,79 @@ class DailyForecast:
 
 
 @dataclass(frozen=True)
+class HourlyForecast:
+    time: str
+    condition: str
+    temperature_c: float
+    temperature_f: float
+    precipitation_probability_pct: int
+    is_day: bool
+
+
+@dataclass(frozen=True)
 class WeatherForecast:
     location: WeatherLocation
     current: CurrentWeather
     daily: tuple[DailyForecast, ...]
+    hourly: tuple[HourlyForecast, ...] = ()
     cached: bool = False
 
     def to_payload(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "provider": PROVIDER,
             "cached": self.cached,
             "location": asdict(self.location),
             "current": asdict(self.current),
             "daily": [asdict(day) for day in self.daily],
         }
+        if self.hourly:
+            payload["hourly"] = [asdict(hour) for hour in self.hourly]
+        return payload
+
+    def to_card(self) -> WeatherCard:
+        return WeatherCard(
+            location=self.location.name,
+            region=self.location.region,
+            country=self.location.country,
+            timezone=self.location.timezone,
+            observed_at=self.current.observed_at,
+            condition=self.current.condition,
+            temperature_c=self.current.temperature_c,
+            temperature_f=self.current.temperature_f,
+            feels_like_c=self.current.feels_like_c,
+            feels_like_f=self.current.feels_like_f,
+            humidity_pct=self.current.humidity_pct,
+            precipitation_mm=self.current.precipitation_mm,
+            wind_kmh=self.current.wind_kmh,
+            is_day=self.current.is_day,
+            provider=PROVIDER,
+            daily=[
+                WeatherDay(
+                    date=day.date,
+                    condition=day.condition,
+                    high_c=day.high_c,
+                    low_c=day.low_c,
+                    high_f=day.high_f,
+                    low_f=day.low_f,
+                    precipitation_probability_pct=day.precipitation_probability_pct,
+                    wind_max_kmh=day.wind_max_kmh,
+                    sunrise=day.sunrise,
+                    sunset=day.sunset,
+                )
+                for day in self.daily
+            ],
+            hourly=[
+                WeatherHour(
+                    time=hour.time,
+                    condition=hour.condition,
+                    temperature_c=hour.temperature_c,
+                    temperature_f=hour.temperature_f,
+                    precipitation_probability_pct=hour.precipitation_probability_pct,
+                    is_day=hour.is_day,
+                )
+                for hour in self.hourly
+            ],
+        )
 
 
 type _CacheKey = tuple[str, int]
@@ -307,7 +369,33 @@ def _parse_forecast(location: WeatherLocation, data: dict[str, Any]) -> WeatherF
                 sunset=_str(_item(daily_map.get("sunset"), idx)),
             )
         )
-    return WeatherForecast(location=resolved, current=current, daily=tuple(days), cached=False)
+    hourly_raw = data.get("hourly")
+    hourly_map = cast(dict[str, Any], hourly_raw) if isinstance(hourly_raw, dict) else {}
+    times_raw = hourly_map.get("time")
+    times = [str(t) for t in cast(list[object], times_raw)] if isinstance(times_raw, list) else []
+    hours: list[HourlyForecast] = []
+    for idx, hour_time in enumerate(times[:_FORECAST_HOURS]):
+        hour_temp_c = _float(_item(hourly_map.get("temperature_2m"), idx))
+        hour_is_day = _item(hourly_map.get("is_day"), idx)
+        hours.append(
+            HourlyForecast(
+                time=hour_time,
+                condition=_condition_name(_item(hourly_map.get("weather_code"), idx)),
+                temperature_c=hour_temp_c,
+                temperature_f=_c_to_f(hour_temp_c),
+                precipitation_probability_pct=_int(
+                    _item(hourly_map.get("precipitation_probability"), idx)
+                ),
+                is_day=bool(hour_is_day) if isinstance(hour_is_day, int | bool) else True,
+            )
+        )
+    return WeatherForecast(
+        location=resolved,
+        current=current,
+        daily=tuple(days),
+        hourly=tuple(hours),
+        cached=False,
+    )
 
 
 def _cache_key(
@@ -331,6 +419,7 @@ def _cached(key: _CacheKey, now: float) -> WeatherForecast | None:
         location=forecast.location,
         current=forecast.current,
         daily=forecast.daily,
+        hourly=forecast.hourly,
         cached=True,
     )
 
@@ -387,8 +476,10 @@ async def fetch_forecast(query: WeatherQuery, *, now: float | None = None) -> We
                     "longitude": resolved.longitude,
                     "timezone": "auto",
                     "forecast_days": clamped_days,
+                    "forecast_hours": _FORECAST_HOURS,
                     "current": _CURRENT_FIELDS,
                     "daily": _DAILY_FIELDS,
+                    "hourly": _HOURLY_FIELDS,
                 },
             )
             if response.status_code != 200:

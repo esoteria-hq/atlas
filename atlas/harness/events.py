@@ -92,6 +92,9 @@ class ToolComplete:
     # An Atlas Code step's structured outcome (`code_step_detail.extract_code_detail`): its diff,
     # exit code, output or review, in the shape of the API's CodeStepDetail; None for any other.
     detail: dict[str, Any] | None = None
+    # Tool-owned info cards surfaced directly by a non-SendToUser chat step (e.g. Direct Chat
+    # GetWeather); empty when SendToUser cards own presentation.
+    cards: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)

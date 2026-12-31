@@ -220,3 +220,70 @@ class PortfolioCard(BaseModel):
         description="Individual holdings and cash balances.",
     )
     url: str | None = Field(default=None, description="Optional external link.")
+
+
+class WeatherDay(BaseModel):
+    """One daily forecast entry inside a WeatherCard."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: str = Field(description="ISO calendar date (e.g. '2026-12-28').")
+    condition: str = Field(description="Human-readable weather condition (e.g. 'Moderate rain').")
+    high_c: float = Field(description="Daily high temperature in Celsius.")
+    low_c: float = Field(description="Daily low temperature in Celsius.")
+    high_f: float = Field(description="Daily high temperature in Fahrenheit.")
+    low_f: float = Field(description="Daily low temperature in Fahrenheit.")
+    precipitation_probability_pct: int = Field(
+        default=0, ge=0, le=100, description="Peak precipitation probability percentage."
+    )
+    wind_max_kmh: float = Field(default=0.0, description="Peak wind speed in km/h.")
+    sunrise: str | None = Field(
+        default=None, description="Local sunrise ISO timestamp; null if none."
+    )
+    sunset: str | None = Field(
+        default=None, description="Local sunset ISO timestamp; null if none."
+    )
+
+
+class WeatherHour(BaseModel):
+    """One hourly forecast entry inside a WeatherCard."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    time: str = Field(description="Local ISO timestamp (e.g. '2026-12-28T13:00').")
+    condition: str = Field(description="Human-readable condition for the hour.")
+    temperature_c: float = Field(description="Temperature in Celsius.")
+    temperature_f: float = Field(description="Temperature in Fahrenheit.")
+    precipitation_probability_pct: int = Field(
+        default=0, ge=0, le=100, description="Precipitation probability percentage."
+    )
+    is_day: bool = Field(default=True, description="Whether this hour is daytime.")
+
+
+class WeatherCard(BaseModel):
+    """Live weather and multi-day/hourly forecast card produced directly by GetWeather."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["weather"] = "weather"
+    location: str = Field(description="City or place name (e.g. 'Mountain View').")
+    region: str | None = Field(default=None, description="State or region; null when unknown.")
+    country: str | None = Field(default=None, description="Country name; null when unknown.")
+    timezone: str = Field(default="UTC", description="IANA timezone identifier.")
+    observed_at: str = Field(default="", description="Observation local ISO timestamp.")
+    condition: str = Field(description="Current condition label (e.g. 'Moderate rain').")
+    temperature_c: float = Field(description="Current temperature in Celsius.")
+    temperature_f: float = Field(description="Current temperature in Fahrenheit.")
+    feels_like_c: float = Field(description="Feels-like temperature in Celsius.")
+    feels_like_f: float = Field(description="Feels-like temperature in Fahrenheit.")
+    humidity_pct: int = Field(default=0, ge=0, le=100, description="Relative humidity percentage.")
+    precipitation_mm: float = Field(default=0.0, description="Current precipitation in mm.")
+    wind_kmh: float = Field(default=0.0, description="Current wind speed in km/h.")
+    is_day: bool = Field(default=True, description="Whether it is currently daytime.")
+    provider: str = Field(default="open-meteo", description="Weather data provider name.")
+    daily: list[WeatherDay] = Field(
+        default_factory=list[WeatherDay], description="Daily forecast entries."
+    )
+    hourly: list[WeatherHour] = Field(
+        default_factory=list[WeatherHour], description="Upcoming hourly forecast entries."
+    )

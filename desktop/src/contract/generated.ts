@@ -9305,6 +9305,46 @@ export interface PortfolioHolding {
   change_pct?: number | null;
 }
 
+/** One daily forecast entry inside a WeatherCard. */
+export interface WeatherDay {
+  /** ISO calendar date (e.g. '2026-12-28'). */
+  date: string;
+  /** Human-readable weather condition (e.g. 'Moderate rain'). */
+  condition: string;
+  /** Daily high temperature in Celsius. */
+  high_c: number;
+  /** Daily low temperature in Celsius. */
+  low_c: number;
+  /** Daily high temperature in Fahrenheit. */
+  high_f: number;
+  /** Daily low temperature in Fahrenheit. */
+  low_f: number;
+  /** Peak precipitation probability percentage. */
+  precipitation_probability_pct?: number;
+  /** Peak wind speed in km/h. */
+  wind_max_kmh?: number;
+  /** Local sunrise ISO timestamp; null if none. */
+  sunrise?: string | null;
+  /** Local sunset ISO timestamp; null if none. */
+  sunset?: string | null;
+}
+
+/** One hourly forecast entry inside a WeatherCard. */
+export interface WeatherHour {
+  /** Local ISO timestamp (e.g. '2026-12-28T13:00'). */
+  time: string;
+  /** Human-readable condition for the hour. */
+  condition: string;
+  /** Temperature in Celsius. */
+  temperature_c: number;
+  /** Temperature in Fahrenheit. */
+  temperature_f: number;
+  /** Precipitation probability percentage. */
+  precipitation_probability_pct?: number;
+  /** Whether this hour is daytime. */
+  is_day?: boolean;
+}
+
 /** Structured stay pricing, cancellation terms, and safe photo previews for a hotel card. */
 export interface HotelStay {
   /** Total stay cost including taxes/fees: "$620 total". */
@@ -9525,6 +9565,45 @@ export interface PortfolioCard {
   url?: string | null;
 }
 
+/** Live weather and forecast card produced directly by GetWeather. */
+export interface WeatherCard {
+  kind: "weather";
+  /** City or place name (e.g. 'Mountain View'). */
+  location: string;
+  /** State or region; null when unknown. */
+  region?: string | null;
+  /** Country name; null when unknown. */
+  country?: string | null;
+  /** IANA timezone identifier. */
+  timezone?: string;
+  /** Observation local ISO timestamp. */
+  observed_at?: string;
+  /** Current condition label (e.g. 'Moderate rain'). */
+  condition: string;
+  /** Current temperature in Celsius. */
+  temperature_c: number;
+  /** Current temperature in Fahrenheit. */
+  temperature_f: number;
+  /** Feels-like temperature in Celsius. */
+  feels_like_c: number;
+  /** Feels-like temperature in Fahrenheit. */
+  feels_like_f: number;
+  /** Relative humidity percentage. */
+  humidity_pct?: number;
+  /** Current precipitation in mm. */
+  precipitation_mm?: number;
+  /** Current wind speed in km/h. */
+  wind_kmh?: number;
+  /** Whether it is currently daytime. */
+  is_day?: boolean;
+  /** Weather data provider name. */
+  provider?: string;
+  /** Daily forecast entries. */
+  daily?: WeatherDay[];
+  /** Upcoming hourly forecast entries. */
+  hourly?: WeatherHour[];
+}
+
 /** A hotel option or stay Atlas found. */
 export interface HotelCard {
   kind: "hotel";
@@ -9626,7 +9705,8 @@ export type InfoCard =
   | EventCard
   | InboxCleanupCard
   | FinanceSpendCard
-  | PortfolioCard;
+  | PortfolioCard
+  | WeatherCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.

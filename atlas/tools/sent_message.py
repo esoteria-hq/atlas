@@ -366,6 +366,20 @@ def _inbox_cleanup_fallback(card: dict[str, Any]) -> tuple[object, list[object]]
     ]
 
 
+def _weather_fallback(card: dict[str, Any]) -> tuple[object, list[object]]:
+    place = str(card.get("location") or "Weather")
+    region = card.get("region")
+    heading = f"{place}, {region}" if region else place
+    temp_c = card.get("temperature_c")
+    temp_f = card.get("temperature_f")
+    temp_text = (
+        f"{temp_c}°C ({temp_f}°F)"
+        if isinstance(temp_c, int | float) and isinstance(temp_f, int | float)
+        else None
+    )
+    return heading, [card.get("condition"), temp_text]
+
+
 _FALLBACK_BY_KIND: dict[str, Callable[[dict[str, Any]], tuple[object, list[object]]]] = {
     "product": _product_fallback,
     "shipment": _shipment_fallback,
@@ -377,6 +391,7 @@ _FALLBACK_BY_KIND: dict[str, Callable[[dict[str, Any]], tuple[object, list[objec
     "inbox_cleanup": _inbox_cleanup_fallback,
     "finance_spend": _finance_spend_fallback,
     "portfolio": _portfolio_fallback,
+    "weather": _weather_fallback,
 }
 
 

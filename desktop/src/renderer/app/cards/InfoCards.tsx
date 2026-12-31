@@ -31,6 +31,7 @@ import { InteractivePlaceCard, PlacesMapGroup } from "./InteractivePlaceCard";
 import { InteractivePortfolioCard } from "./InteractivePortfolioCard";
 import { ProductCarousel } from "./ProductCard";
 import { ShipmentCardView } from "./ShipmentCard";
+import { WeatherCardView } from "./WeatherCard";
 
 type CardRun =
   | { kind: "products"; items: ProductCard[]; startIndex: number }
@@ -144,6 +145,8 @@ function renderCard(card: InfoCard) {
       return <InteractiveFinanceCard card={card} />;
     case "portfolio":
       return <InteractivePortfolioCard card={card} />;
+    case "weather":
+      return <WeatherCardView card={card} />;
   }
 }
 
