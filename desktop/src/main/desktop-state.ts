@@ -250,15 +250,6 @@ export function writeCapsuleInRecordings(on: boolean, path = PATH): void {
 const countOf = (taught: unknown): number =>
   isFiniteNumber(taught) && taught > 0 ? Math.floor(taught) : 0;
 
-/** How many presses the capsule has taught the gesture on: it teaches the
- * first three that heard words. */
-export const readPressesTaught = (path = PATH): number =>
-  countOf(knownFields(path)?.["presses_taught"]);
-
-export function writePressesTaught(count: number, path = PATH): void {
-  writeRaw(path, { presses_taught: count });
-}
-
 /** A count of what was taught, as each press or answer asks: read from the file once, then kept
  * here, and written only as one counts. A count the file couldn't give is read again at the next
  * count, never counted on from nothing, and one that can't be saved stands for this launch. */

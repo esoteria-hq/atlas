@@ -23,13 +23,11 @@ import {
   readFoldersAsked,
   readKeyChoices,
   readOpenAtLoginSet,
-  readPressesTaught,
   readSounds,
   readWriting,
   writeDesktopState,
   writeFoldersAsked,
   writeKeyChoices,
-  writePressesTaught,
   writeSounds,
   writeWriting,
 } from "../../src/main/desktop-state";
@@ -467,16 +465,17 @@ describe("the desktop's own state", () => {
 describe("the presses taught", () => {
   it("are read from the file once and kept in step with it as presses count", () => {
     const path = fresh();
-    writePressesTaught(1, path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ presses_taught: 1 }));
     const presses = pressesTaught(path);
     expect(presses.taught()).toBe(1);
 
-    writePressesTaught(5, path);
+    writeFileSync(path, JSON.stringify({ presses_taught: 5 }));
     expect(presses.taught()).toBe(1);
 
     presses.count();
     expect(presses.taught()).toBe(2);
-    expect(readPressesTaught(path)).toBe(2);
+    expect(JSON.parse(readFileSync(path, "utf8")).presses_taught).toBe(2);
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
@@ -493,11 +492,11 @@ describe("the presses taught", () => {
       } finally {
         chmodSync(path, 0o600);
       }
-      expect(readPressesTaught(path)).toBe(2);
+      expect(JSON.parse(readFileSync(path, "utf8")).presses_taught).toBe(2);
 
       presses.count();
       expect(presses.taught()).toBe(3);
-      expect(readPressesTaught(path)).toBe(3);
+      expect(JSON.parse(readFileSync(path, "utf8")).presses_taught).toBe(3);
     },
   );
 });

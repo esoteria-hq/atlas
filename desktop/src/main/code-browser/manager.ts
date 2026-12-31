@@ -108,7 +108,6 @@ interface CodeBrowserManagerOptions {
 interface ManagedView {
   readonly viewId: string;
   readonly ownerId: number;
-  readonly sessionId: string;
   readonly host: CodeBrowserHostWindow;
   readonly view: CodeBrowserViewPort;
   destroyed: boolean;
@@ -148,10 +147,6 @@ export class CodeBrowserManager {
     if (!host || host.isDestroyed()) {
       return { ok: false, error: "Atlas's window is unavailable for browser preview." };
     }
-    const sessionId =
-      typeof params?.sessionId === "string" && params.sessionId.trim()
-        ? params.sessionId.trim()
-        : "default";
 
     let initialUrl: string | null = null;
     if (params?.url !== undefined && params.url !== null && params.url !== "") {
@@ -174,7 +169,6 @@ export class CodeBrowserManager {
     const managed: ManagedView = {
       viewId,
       ownerId,
-      sessionId,
       host,
       view,
       destroyed: false,

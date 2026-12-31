@@ -599,18 +599,12 @@ function startKeys({
 
   // Onboarding's own answer, read once its state could be read, or the user finishing it.
   let onboarded = false;
-  void finishKeySetup(
-    helper,
-    grantPorts,
-    openedAtLogin,
-    capsule,
-    keyChoices,
-    keyWatch,
-    meetings,
-  ).then(() => {
-    onboarded = true;
-    keysChanged();
-  });
+  void finishKeySetup(helper, grantPorts, openedAtLogin, keyChoices, keyWatch, meetings).then(
+    () => {
+      onboarded = true;
+      keysChanged();
+    },
+  );
   return {
     meetings,
     helper,
@@ -768,7 +762,6 @@ function finishKeySetup(
   helper: Helper,
   grantPorts: GrantPorts,
   openedAtLogin: boolean,
-  capsule: CapsuleWindow,
   keyChoices: KeyChoicesRunner,
   keyWatch: KeyWatch,
   meetings: MeetingController,
