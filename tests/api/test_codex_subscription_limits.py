@@ -2,13 +2,21 @@
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
+import pytest
+
+from atlas import config
+from atlas.harness import claude_subscription, claude_turns, model_tries, own_model
 from atlas.harness.codex_turns import AT_ITS_LIMIT
 from tests.api.rpc import Rpc
 from tests.api.task_statuses import task_of, until_status
+from tests.fakes import fake_claude
 from tests.fakes.clock import MovableClock
+from tests.fakes.fake_claude import FakeClaude
 from tests.fakes.fake_codex import Call, FakeCodex, Started, Step, reviewing
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import quiet_for
 
 type Json = dict[str, Any]
@@ -133,10 +141,20 @@ def test_a_chat_at_the_plans_limit_waits_for_the_reset_then_answers_by_itself(
 
 
 def test_leaving_the_plan_at_its_limit_clears_the_banner(
-    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+    rpc: Rpc, fake_codex: FakeCodex, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
+    config.save_line("model", "null")
+    rpc.call("model_key.use_subscription", {"name": "chatgpt"})
     fake_codex.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
-    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana at Acme?")
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Dana runs sales at Acme.", "end_turn": True})
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who is Dana at Acme?")
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
     health = rpc.call("model.health")
     assert (health["kind"], health["fix"], health["problem"]) == (
         "plan_limit",
@@ -145,8 +163,117 @@ def test_leaving_the_plan_at_its_limit_clears_the_banner(
     )
     assert health["resets_at"] is not None
 
-    rpc.call("model_key.leave_subscription", {})
+    left = rpc.call("model_key.leave_subscription", {})
+
+    assert left["use"] != "chatgpt-subscription"
+    assert left["subscription"] is None
+    assert until_status(rpc, task["id"], "completed", "failed")["status"] == "completed"
+    assert len(fake_codex.runs) == 1
     assert rpc.call("model.health")["problem"] is None
+
+
+def test_leaving_a_config_pinned_plan_at_its_limit_keeps_the_banner_and_wait(
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+) -> None:
+    fake_codex.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who is Dana at Acme?")
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
+
+    left = rpc.call("model_key.leave_subscription", {})
+
+    assert left["use"] == "chatgpt-subscription"
+    assert left["subscription"]["in_config"] is True
+    assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
+    assert quiet_for(0.5, lambda: len(fake_codex.runs) > 1)
+    still = task_of(rpc, task["id"])
+    assert (still["status"], still["wait_reason"]) == ("waiting", "plan-limit")
+    assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
+
+
+def test_leaving_the_backup_while_primary_is_at_its_limit_keeps_the_banner_and_wait(
+    rpc: Rpc,
+    fake_codex: FakeCodex,
+    clock: MovableClock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config.save_line("model", "null")
+    claude_bin = fake_claude.claude_program(tmp_path / "claude-bin")
+    monkeypatch.setattr(claude_subscription, "users_claude", lambda: claude_bin)
+    claude = FakeClaude()
+    claude.answer("ok")
+    claude_turns.use_client(claude.connect)
+    try:
+        rpc.call("model_key.use_subscription", {"name": "chatgpt"})
+        rpc.call("model_key.use_subscription", {"name": "claude", "role": "backup"})
+        rpc.call("model_key.set_at_limit", {"at_limit": "wait"})
+        fake_codex.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
+        session = rpc.call("session.create")["session_id"]
+
+        rpc.submit(session, "Who is Dana at Acme?")
+
+        [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+        assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
+
+        left = rpc.call("model_key.leave_subscription", {"name": "claude"})
+
+        assert left["subscription"]["name"] == "chatgpt"
+        assert left["waterfall"]["backup"] is None
+        assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
+        assert quiet_for(0.5, lambda: len(fake_codex.runs) > 1)
+        still = task_of(rpc, task["id"])
+        assert (still["status"], still["wait_reason"]) == ("waiting", "plan-limit")
+        assert len(fake_codex.runs) == 1
+    finally:
+        claude_turns.use_client(None)
+
+
+def test_saving_a_companion_key_while_plan_is_at_its_limit_keeps_the_banner_and_wait(
+    rpc: Rpc,
+    fake_codex: FakeCodex,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config.save_line("model", "null")
+    rpc.call("model_key.use_subscription", {"name": "chatgpt"})
+    fake_codex.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Who is Dana at Acme?")
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
+
+    async def fake_check_key(_chosen: object, _key: object) -> str:
+        return "works"
+
+    async def fake_try_model(_chosen: object, _model: str, _key: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(own_model, "check_key", fake_check_key)
+    monkeypatch.setattr(model_tries, "try_model", fake_try_model)
+
+    saved = rpc.call(
+        "model_key.save",
+        {
+            "provider": "openai",
+            "model": "gpt-6-luna",
+            "key": "sk-companion-key-12345678",
+            "keep_subscription": True,
+        },
+    )
+
+    assert saved["use"] == "chatgpt-subscription"
+    assert saved["provider"] == "openai"
+    assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
+    assert quiet_for(0.5, lambda: len(fake_codex.runs) > 1)
+    still = task_of(rpc, task["id"])
+    assert (still["status"], still["wait_reason"]) == ("waiting", "plan-limit")
+    assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
 
 
 def test_auto_review_at_the_plans_limit_fails_safe_without_running(
