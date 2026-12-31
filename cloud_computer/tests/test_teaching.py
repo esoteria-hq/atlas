@@ -394,7 +394,11 @@ def test_a_demonstration_gives_the_user_the_fields_atlas_privately_filled(
     held = HeldFills()
     browser._session = cast(  # pyright: ignore[reportPrivateUsage] - a Chrome session stood in for: the test has no display to record
         "ReadySession",
-        SimpleNamespace(held_fills=held, dialogs=SimpleNamespace(suspend=no_dialog_to_stop)),
+        SimpleNamespace(
+            held_fills=held,
+            dialogs=SimpleNamespace(suspend=no_dialog_to_stop),
+            clear_traffic=lambda: None,
+        ),
     )
     held.filled("sign-in-page", 7, SecretStr("atlas-filled-4417"))
     control = Control(state_file=tmp_path / "control.json")
