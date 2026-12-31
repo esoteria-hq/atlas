@@ -68,8 +68,8 @@ def release(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def checked_at(database: sqlite3.Connection) -> float | None:
-    """None before the upkeep ever looked."""
-    return jobs.last_started(database, JOB)
+    """When the upkeep's last completed pass started; None before one finished."""
+    return jobs.last_completed(database, JOB)
 
 
 def next_at(database: sqlite3.Connection) -> float:

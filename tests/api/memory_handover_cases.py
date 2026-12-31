@@ -68,11 +68,7 @@ def until(happened: Callable[[], bool], what: str) -> None:
 def checked_at() -> float | None:
     """When the upkeep's last completed check started; None before one finished."""
     with closing(connect()) as database:
-        (started,) = database.execute(
-            "SELECT MAX(started_at) FROM job_runs WHERE job_id = ? AND status = 'ok'",
-            (memory_upkeep.JOB,),
-        ).fetchone()
-    return None if started is None else float(started)
+        return memory_upkeep.checked_at(database)
 
 
 def daily(home: Path) -> list[Json]:

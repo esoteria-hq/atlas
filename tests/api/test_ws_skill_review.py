@@ -45,7 +45,7 @@ def wait_until(happened: Any, what: str) -> None:
 
 def reviewed_at() -> float | None:
     with closing(connect()) as database:
-        return jobs.last_started(database, skill_review.JOB)
+        return jobs.last_completed(database, skill_review.JOB)
 
 
 def reviewed(clock: MovableClock) -> None:

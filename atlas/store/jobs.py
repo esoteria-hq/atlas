@@ -264,10 +264,10 @@ def still_running(database: sqlite3.Connection, job_run_id: int) -> bool:
     return row is not None and row[0] == "running"
 
 
-def last_started(database: sqlite3.Connection, job_id: str) -> float | None:
-    """When the job's last run started; None before it ever ran."""
+def last_completed(database: sqlite3.Connection, job_id: str) -> float | None:
+    """When the job's last run that ended well started; None before one finished."""
     (at,) = database.execute(
-        "SELECT MAX(started_at) FROM job_runs WHERE job_id = ?", (job_id,)
+        "SELECT MAX(started_at) FROM job_runs WHERE job_id = ? AND status = 'ok'", (job_id,)
     ).fetchone()
     return None if at is None else float(at)
 

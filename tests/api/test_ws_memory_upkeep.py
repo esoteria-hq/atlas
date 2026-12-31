@@ -126,6 +126,7 @@ def test_an_hour_with_nothing_new_makes_no_model_call(
     )
     clock.now += timedelta(hours=1)
     wait_until(lambda: entries_on_disk(isolated_home, "USER.md") == ["Lives in Pune"], "learned")
+    upkeep_checked(clock)
 
     clock.now += timedelta(minutes=59)
     time.sleep(0.5)
@@ -327,6 +328,7 @@ def test_a_changed_fact_keeps_its_previous_value_and_dates_in_the_line(
     )
     clock.now += timedelta(hours=1)
     wait_until(lambda: entries_on_disk(isolated_home, "USER.md") == ["Lives in Bangalore"], "first")
+    upkeep_checked(clock)
     user_says(fake_openai, rpc, chat, "I moved to Delhi this week")
     fake_openai.reply(
         {
