@@ -522,16 +522,11 @@ def _connect_asked(database: sqlite3.Connection, task_id: str) -> tuple[str, str
     return (str(row[1]), connector) if isinstance(connector, str) and connector else None
 
 
-def _newest_ask(database: sqlite3.Connection, task_id: str) -> tuple[str, str] | None:
-    newest = question_steps.newest(database, task_id)
-    return (newest[0], json.dumps(newest[1])) if newest else None
-
-
 def _question(database: sqlite3.Connection, task_id: str) -> str | None:
-    row = _newest_ask(database, task_id)
+    newest = question_steps.newest(database, task_id)
     try:
-        asked: object = json.loads(row[1])["questions"][0]["question"] if row else None
-    except (ValueError, KeyError, IndexError, TypeError):
+        asked: object = newest[1]["questions"][0]["question"] if newest else None
+    except (KeyError, IndexError, TypeError):
         return None
     return (asked.strip() or None) if isinstance(asked, str) else None
 
@@ -664,5 +659,5 @@ def _notice_key(database: sqlite3.Connection, task_id: str, key: str | None) -> 
         return "approval:" + card[0] if card else key
     if key != "answer":
         return key
-    question = _newest_ask(database, task_id)
+    question = question_steps.newest(database, task_id)
     return "answer:" + question[0] if question else key

@@ -35,7 +35,7 @@ def decided(database: sqlite3.Connection, run: runs.Run, *, now: float) -> tuple
         return None
     outcome, reason = _decided(database, run, now=now)
     held = rounds.of_task(database, run.task_id) if run.trigger == "round" else None
-    if held is not None and not held.note and run.ending not in ("waiting", "yielded"):
+    if held is not None and not held.note and run.ending != "waiting":
         reason = "it left no Round note" + (f"; {reason}" if reason else "")
     return outcome, reason
 

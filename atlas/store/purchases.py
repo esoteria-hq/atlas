@@ -28,12 +28,12 @@ def purchases(database: sqlite3.Connection, status: Literal["pending", "sending"
 def note_payload(database: sqlite3.Connection, card_id: str, payload: JsonObject) -> Card | None:
     """The waiting card's payload as Link moved it (its `link_status`). None, changing nothing,
     when the card no longer waits."""
-    return _swap(
-        database,
-        card_id,
-        "UPDATE approvals SET payload = ? WHERE id = ? AND status = 'pending'",
-        (json.dumps(payload), card_id),
-    )
+    with transaction(database):
+        changed = database.execute(
+            "UPDATE approvals SET payload = ? WHERE id = ? AND status = 'pending'",
+            (json.dumps(payload), card_id),
+        ).rowcount
+    return find_card(database, card_id) if changed else None
 
 
 def settle_waiting(
@@ -103,11 +103,3 @@ def wake_if_under_way(database: sqlite3.Connection, *, now: float) -> None:
             f" AND EXISTS (SELECT 1 FROM approvals WHERE {_UNDER_WAY})",
             (now, JOB),
         )
-
-
-def _swap(
-    database: sqlite3.Connection, card_id: str, statement: str, values: tuple[object, ...]
-) -> Card | None:
-    with transaction(database):
-        changed = database.execute(statement, values).rowcount
-    return find_card(database, card_id) if changed else None

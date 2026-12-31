@@ -39,7 +39,7 @@ def for_prompt(
     if focus_block:
         sections.append(focus_block)
 
-    glance_lines = _recent_glances(database, since=since, zone=zone)
+    glance_lines = glances_since(database, since=since, zone=zone)
     if glance_lines:
         sections.append("Recent 24h Glances (newest per window):\n" + "\n".join(glance_lines))
 
@@ -92,12 +92,6 @@ def glances_since(
         if len(lines) >= limit:
             break
     return lines
-
-
-def _recent_glances(
-    database: sqlite3.Connection, *, since: float, zone: ZoneInfo | None
-) -> list[str]:
-    return glances_since(database, since=since, zone=zone, limit=_MAX_GLANCES)
 
 
 def _recent_chats(

@@ -57,7 +57,7 @@ def permission(database: sqlite3.Connection, connection_id: str, action: str) ->
     return (
         kept.get(action)
         or kept.get(own_action(action))
-        or _default(database, connection_id, action)
+        or ActionPermission(enabled=_mcp_selection(database, connection_id) is None)
     )
 
 
@@ -311,11 +311,6 @@ def _tool_digest(saved: custom_mcp.SavedMcp, action: str) -> str:
         if str(tool["name"]) == action:
             return str(tool.get("digest") or "")
     return ""
-
-
-def _default(database: sqlite3.Connection, connection_id: str, action: str) -> ActionPermission:
-    selection = _mcp_selection(database, connection_id)
-    return ActionPermission(enabled=selection is None)
 
 
 def _mcp_selection(database: sqlite3.Connection, connection_id: str) -> dict[str, bool] | None:

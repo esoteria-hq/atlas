@@ -538,7 +538,7 @@ def _approval_line(
         if fate in ("dismissed", "failed")
         else None,
         decided_at=card.decided_at if card.decided_by is not None else None,
-        edited=_edited(card) if fate == "acted after edits" else None,
+        edited=edit_ratio(card) if fate == "acted after edits" else None,
         edit_summary=_edit_summary(card) if fate == "acted after edits" else None,
         discussed=bool(work.owner and work.owner.discussion_session_id),
         after=_after(database, work, card, fate, outcome.state),
@@ -655,10 +655,6 @@ def _diff_text(proposed: approvals.JsonObject, payload: approvals.JsonObject) ->
 
 def edit_ratio(card: approvals.Card) -> float | None:
     """Prose-weighted edit ratio between Atlas's proposed payload and the user's final payload."""
-    return _edited(card)
-
-
-def _edited(card: approvals.Card) -> float | None:
     if card.proposed_payload is None:
         return None
     before, after = _diff_text(card.proposed_payload, card.payload)

@@ -83,7 +83,7 @@ def lines(upload_id: str, start: int, count: int) -> tuple[Upload, list[str]] | 
     upload = next((u for u in _all() if u.id == upload_id), None)
     if upload is None:
         return None
-    text = (_folder_path() / f"{upload_id}.csv").read_text(encoding="utf-8")
+    text = (paths.rolodex_uploads_dir() / f"{upload_id}.csv").read_text(encoding="utf-8")
     kept = [line for line in text.splitlines() if line.strip()]
     return upload, kept[max(start, 1) - 1 : max(start, 1) - 1 + count]
 
@@ -91,7 +91,7 @@ def lines(upload_id: str, start: int, count: int) -> tuple[Upload, list[str]] | 
 def rows(upload: Upload) -> int:
     """The people or rows of the file the user handed in, and those of the parts of the same file
     kept before it."""
-    text = (_folder_path() / f"{upload.id}.csv").read_text(encoding="utf-8")
+    text = (paths.rolodex_uploads_dir() / f"{upload.id}.csv").read_text(encoding="utf-8")
     try:
         records = [
             ",".join(record)
@@ -112,7 +112,7 @@ def last_linkedin() -> Upload | None:
 
 
 def forget_all() -> None:
-    folder = _folder_path()
+    folder = paths.rolodex_uploads_dir()
     _UPLOADS_CACHE.pop(folder, None)
     delete_folder(folder)
 
@@ -131,7 +131,7 @@ _UPLOADS_CACHE: dict[Path, tuple[_FolderStamp, tuple[Upload, ...]]] = {}
 
 
 def _all() -> list[Upload]:
-    folder = _folder_path()
+    folder = paths.rolodex_uploads_dir()
     try:
         st = folder.stat()
     except OSError:
@@ -163,12 +163,8 @@ def _count(text: str) -> int:
     return sum(1 for line in text.splitlines() if line.strip())
 
 
-def _folder_path() -> Path:
-    return paths.rolodex_uploads_dir()
-
-
 def _ensure_folder() -> Path:
-    folder = _folder_path()
+    folder = paths.rolodex_uploads_dir()
     folder.mkdir(parents=True, exist_ok=True)
     os.chmod(folder, 0o700)
     return folder

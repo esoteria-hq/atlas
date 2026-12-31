@@ -303,7 +303,9 @@ def _generation(
         "langfuse.observation.metadata.status": call.status,
     }
     if call.first_token_at is not None:
-        attributes["langfuse.observation.completion_start_time"] = _iso(call.first_token_at)
+        attributes["langfuse.observation.completion_start_time"] = datetime.fromtimestamp(
+            call.first_token_at, UTC
+        ).isoformat()
     failure = None
     if call.status == "failed":
         failure = f"{call.error_status} {call.error_code}: {call.error_message}"
@@ -414,7 +416,3 @@ def export(spans: list[Json], *, scope: str = "atlas.traces") -> Json:
 
 def _json(value: Any) -> str:
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
-
-
-def _iso(at: float) -> str:
-    return datetime.fromtimestamp(at, UTC).isoformat()
