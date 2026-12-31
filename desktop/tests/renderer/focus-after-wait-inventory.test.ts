@@ -59,11 +59,6 @@ const SHOWN_CALLS: readonly (readonly [string, string, typeof RULE | typeof FRAM
 ];
 
 const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
-  [
-    "app/approvals/ApprovalCardView.tsx",
-    'fields.current?.querySelector<HTMLElement>(`[aria-label="${focusOn.current}"]`)?.focus();',
-    STATE,
-  ],
   ["app/approvals/ApprovalsPage.tsx", "sheet.focus({ preventScroll: true });", RULE],
   ["app/approvals/in-place.tsx", "if (focused) box.current?.focus();", STATE],
   ["app/cards/DismissReasons.tsx", 'node.querySelector<HTMLElement>("button")?.focus();', RULE],
@@ -289,7 +284,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(93);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(92);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

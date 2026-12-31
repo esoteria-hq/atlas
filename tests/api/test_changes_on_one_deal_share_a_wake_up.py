@@ -3,7 +3,6 @@
 
 import json
 from contextlib import closing
-from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -26,8 +25,6 @@ from tests.waits import quiet_for, until
 
 clock = one_run.clock
 app_options = one_run.app_options
-
-type Body = dict[str, Any]
 
 KICKOFF = "Kickoff for the pilot"
 

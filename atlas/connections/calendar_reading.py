@@ -50,11 +50,5 @@ def source_key(reach: Reach, meeting_id: str) -> str:
     return f"calendar:{reach.account}:{meeting_id}"
 
 
-# The layout of an Exchange global object id, and how it holds a UID from outside.
-_GLOBAL_OBJECT_ID = bytes.fromhex("040000008200E00074C5B7101A82E008")
-_VCAL_UID = b"vCal-Uid\x01\x00\x00\x00"
-_DATE, _SIZE, _DATA = slice(16, 20), slice(36, 40), 40
-
-
 def _reading(reach: Reach) -> CalendarReading:
     return needed(reach.clients.calendar_reading, reach)

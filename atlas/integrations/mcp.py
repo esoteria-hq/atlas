@@ -25,7 +25,6 @@ _ACCEPT = "application/json, text/event-stream"
 _INITIALIZE, _CALL = 1, 2
 # The most pages of a tool list Atlas reads: a server that pages on past it lists too much.
 MOST_PAGES = 20
-_MOST_PAGES = MOST_PAGES
 # The MCP annotations Auto Review's reviewer is given (the 2025-06-18 spec's `ToolAnnotations`):
 # the title as words, each hint as true or false.
 ANNOTATIONS = ("title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
@@ -194,7 +193,7 @@ async def call_tool_result(
     result = await _with_session(
         http, url, access_token, server=server, strict=strict, headers=headers, call=invoke
     )
-    if strict and not _valid_tool_result(result):
+    if strict and not valid_tool_result(result):
         raise ProviderError("failed", f"{server} returned a malformed MCP tool result.")
     return result
 
@@ -210,13 +209,13 @@ async def list_tools(
 ) -> list[McpTool]:
     """Every tool the MCP server at `url` lists, page after page, in its order; a tool without a
     name is left out, one without an input schema takes no arguments. Raises ProviderError as
-    `call_tool` does (`failed` too for a list that pages on past `_MOST_PAGES`); httpx errors when
+    `call_tool` does (`failed` too for a list that pages on past `MOST_PAGES`); httpx errors when
     the server doesn't answer."""
 
     async def fetch(session: _Session) -> list[McpTool]:
         tools: list[McpTool] = []
         cursor: object = None
-        for page in range(_MOST_PAGES):
+        for page in range(MOST_PAGES):
             params: dict[str, Any] = {"cursor": cursor} if isinstance(cursor, str) else {}
             result = await _request(
                 http, session, _CALL + page, "tools/list", params, server=server
@@ -224,9 +223,9 @@ async def list_tools(
             if strict and not isinstance(result.get("tools"), list):
                 raise ProviderError("failed", "The MCP server did not return a tools list.")
             listed = cast(list[object], result.get("tools") or [])
-            if strict and not all(_valid_definition(t) for t in listed):
+            if strict and not all(valid_definition(t) for t in listed):
                 raise ProviderError("failed", "The MCP server returned malformed tool definitions.")
-            tools += [tool for tool in map(_tool, listed) if tool is not None]
+            tools += [tool for tool in map(parse_tool, listed) if tool is not None]
             cursor = result.get("nextCursor")
             if not isinstance(cursor, str) or not cursor:
                 return tools
@@ -241,9 +240,6 @@ def valid_definition(value: object) -> bool:
     entry = json_object(value)
     schema = entry.get("inputSchema")
     return isinstance(entry.get("name"), str) and bool(entry["name"]) and isinstance(schema, dict)
-
-
-_valid_definition = valid_definition
 
 
 def parse_tool(listed: object) -> McpTool | None:
@@ -267,9 +263,6 @@ def parse_tool(listed: object) -> McpTool | None:
         annotations,
         _app(json_object(entry.get("_meta"))),
     )
-
-
-_tool = parse_tool
 
 
 def _app(meta: dict[str, Any]) -> str:
@@ -477,9 +470,6 @@ def valid_tool_result(result: dict[str, Any]) -> bool:
         if entry["type"] == "text" and not isinstance(entry.get("text"), str):
             return False
     return True
-
-
-_valid_tool_result = valid_tool_result
 
 
 def tool_answer(result: dict[str, Any], server: str) -> dict[str, Any]:

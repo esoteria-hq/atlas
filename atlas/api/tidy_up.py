@@ -1,6 +1,5 @@
 """The hourly tidy-up of what is in front of the user, a job of its own beside the rounds."""
 
-import logging
 import sqlite3
 import uuid
 
@@ -20,8 +19,6 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
-
-logger = logging.getLogger(__name__)
 
 # How often the tidy-up runs.
 EVERY = 3600.0

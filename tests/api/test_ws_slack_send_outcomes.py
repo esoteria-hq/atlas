@@ -1,7 +1,5 @@
 """What becomes of an approved Slack card, as for an email card."""
 
-from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,8 +11,6 @@ from tests.api.slack_cards import (
 )
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_slack import FakeSlack
-
-type Json = dict[str, Any]
 
 TO_DEALS = {"channel": "#deals", "text": "Acme signs Thursday."}
 

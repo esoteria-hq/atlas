@@ -79,7 +79,6 @@ export function Composer({
   quoted = null,
   onClearQuote,
   onJumpToQuote,
-  quiet: _quiet = false,
   placeholder,
   handles,
   codeSession = null,
@@ -107,7 +106,6 @@ export function Composer({
   quoted?: QuotedReply | null | undefined;
   onClearQuote?: (() => void) | undefined;
   onJumpToQuote?: ((messageId: string) => void) | undefined;
-  quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
   /** The Atlas Code workspace this chat works in: the box grows its code controls and strip. */

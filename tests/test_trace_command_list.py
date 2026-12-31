@@ -15,7 +15,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, task_note
 from tests.test_cost_report import researched
 from tests.trace_command_cases import atlas, atlas_subprocess, chat, woke, write_up_read
-from tests.trace_command_cases import dana as dana
 
 
 def test_trace_list_prints_each_run_newest_first_with_how_it_ended(

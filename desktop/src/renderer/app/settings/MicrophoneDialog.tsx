@@ -2,17 +2,9 @@
 import type { AudioInputs, AudioPreferences } from "../../../shared/audio-preferences";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
-import {
-  availableChoices,
-  choiceName,
-  choiceValue,
-  primaryChoice,
-  withPrimary,
-} from "./microphone-choices";
 import { MicrophoneOrder } from "./MicrophoneOrder";
 
 export function MicrophoneDialog({
-  kind,
   draft,
   inputs,
   saving,
@@ -21,7 +13,6 @@ export function MicrophoneDialog({
   onClose,
   onSave,
 }: {
-  kind: "microphone" | "backups";
   draft: AudioPreferences;
   inputs: AudioInputs;
   saving: boolean;
@@ -30,7 +21,6 @@ export function MicrophoneDialog({
   onClose(): void;
   onSave(): Promise<void>;
 }) {
-  const choices = availableChoices({ inputs, saved: draft.microphones });
   const names =
     inputs.kind === "ready" ? [...new Set(inputs.devices.map((device) => device.name))] : null;
   return (
@@ -41,43 +31,10 @@ export function MicrophoneDialog({
       }}
     >
       <DialogContent size="md" className="gap-4 overflow-y-auto p-5">
-        <DialogTitle className="m-0 font-display text-title">
-          {kind === "microphone" ? "Choose a microphone" : "Microphone backup order"}
-        </DialogTitle>
+        <DialogTitle className="m-0 font-display text-title">Microphone backup order</DialogTitle>
         <p className="m-0 text-meta text-ink-2">Changes apply to your next recording.</p>
         <fieldset disabled={saving} className="m-0 flex flex-col gap-3 border-0 p-0">
-          {kind === "microphone" ? (
-            choices.map((choice) => (
-              <label
-                key={choiceValue(choice)}
-                className="flex cursor-pointer items-center gap-3 rounded-paper border border-hair p-3 text-meta"
-              >
-                <input
-                  type="radio"
-                  name="microphone"
-                  value={choiceValue(choice)}
-                  checked={choiceValue(primaryChoice(draft.microphones)) === choiceValue(choice)}
-                  onChange={() =>
-                    onDraft({
-                      ...draft,
-                      microphones: withPrimary({
-                        order: draft.microphones,
-                        value: choiceValue(choice),
-                      }),
-                    })
-                  }
-                />
-                <span>
-                  {choiceName(choice)}
-                  {choice.kind === "device" && names !== null && !names.includes(choice.name)
-                    ? " (not connected)"
-                    : ""}
-                </span>
-              </label>
-            ))
-          ) : (
-            <BackupOrders draft={draft} names={names} onDraft={onDraft} />
-          )}
+          <BackupOrders draft={draft} names={names} onDraft={onDraft} />
         </fieldset>
         {inputs.kind === "unavailable" && (
           <p role="status" className="m-0 text-faint text-ink-3">

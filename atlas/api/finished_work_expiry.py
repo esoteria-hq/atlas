@@ -113,9 +113,6 @@ async def reclaim_free_space(database: sqlite3.Connection) -> None:
         await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
 
 
-_give_back_space = reclaim_free_space
-
-
 async def keep_expiring(
     agent: Agent,
     sessions: LiveSessions,

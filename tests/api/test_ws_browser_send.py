@@ -10,11 +10,10 @@ from atlas.integrations.cloud_computer_types import Parked, ParkedField, SendRes
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
 from tests.api.spoken_decisions import approve as approve_spoken
-from tests.api.tool_runs import browse_heard, in_computer_use, permitted_capabilities, tool_output
+from tests.api.tool_runs import browse_heard, permitted_capabilities, tool_output
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
 from tests.fakes.reviewer import allowed, hold_what_reaches_people, review
-from tests.fakes.side_calls import is_side_call
 from tests.waits import HANG_GUARD, until
 
 # A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
@@ -36,10 +35,6 @@ def nobody_asked(fake_openai: FakeOpenAI) -> None:
 
 def user_asked(fake_openai: FakeOpenAI) -> None:
     review(fake_openai, allowed(), allowed(), allowed("The user asked for this message."))
-
-
-def chat(body: Json) -> bool:
-    return not in_computer_use(body) and not is_side_call(body)
 
 
 def chat_task(rpc: Rpc, session_id: str) -> Json:

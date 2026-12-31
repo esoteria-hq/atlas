@@ -29,7 +29,6 @@ from atlas.tools.untrusted import FROM_OTHERS
 from atlas.tools.wording import counted
 
 _TEXT_CHARS = 30_000
-_NO_WORDS = "No words were heard on this recording."
 _NO_AUDIO_MODEL = (
     "Atlas has no native audio understanding model configured yet. Add a cloud key or local audio"
     " server in Settings › Models › Audio, or call ListenToAudio with mode='transcript' for speech"

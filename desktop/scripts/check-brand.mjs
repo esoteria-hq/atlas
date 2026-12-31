@@ -71,9 +71,6 @@ const COLOUR_AS_IS = new Map([
   ["main/sign-in-relay-page.ts", 0],
 ]);
 
-// Retired hues are banned everywhere, including Canvas themes.
-const RETIRED_AS_IS = new Set();
-
 // No string holds an emoji or a typed star (a rating says "Rated 4.6"; Fable 2026-11-13).
 const WORDS_AS_IS = new Map();
 
@@ -319,7 +316,7 @@ function checkSource() {
         for (const hex of colours) {
           if (BANNED.has(hex) && !COLOUR_AS_IS.has(file))
             fail("retired", at, `#${hex} is a banned brand token`);
-          if (retired(hex) && !COLOUR_AS_IS.has(file) && !RETIRED_AS_IS.has(file))
+          if (retired(hex) && !COLOUR_AS_IS.has(file))
             fail("retired", at, `#${hex} is a retired hue`);
           if (inRenderer && !BRAND.has(hex)) bump(counts.colour, file, at);
         }

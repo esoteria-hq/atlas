@@ -38,7 +38,7 @@ def mac_chrome_service(mac: Computer) -> list[str]:
     return program[program.index(str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")) + 1 :]
 
 
-def path_with_no_chrome(computer: Computer, tmp_path: Path) -> str:
+def path_with_no_chrome(computer: Computer) -> str:
     (Path(computer.env["FAKES"]) / "google-chrome").unlink()
     return computer.env["PATH"]
 
@@ -210,7 +210,7 @@ def test_a_downloaded_chrome_that_isnt_the_pinned_one_fails_with_10_and_keeps_no
     linux = computer(tmp_path)
 
     installed = linux.install(
-        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux)
     )
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
@@ -225,7 +225,7 @@ def test_a_downloaded_chrome_that_isnt_the_pinned_one_fails_with_10_and_keeps_no
 
 def test_on_linux_with_no_unzip_chrome_is_still_fetched_and_checked(tmp_path: Path) -> None:
     linux = computer(tmp_path)
-    path = path_with_no_chrome(linux, tmp_path)
+    path = path_with_no_chrome(linux)
     (Path(linux.env["FAKES"]) / "unzip").unlink()
     (tmp_path / "host-tools" / "unzip").unlink(missing_ok=True)
 
@@ -264,9 +264,7 @@ def test_a_chrome_fetched_and_checked_before_is_used_again_and_named_to_the_serv
     fetched.write_text("#!/bin/sh\n")
     fetched.chmod(0o755)
 
-    installed = linux.install(
-        "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
-    )
+    installed = linux.install("--from", str(linux.source), path=path_with_no_chrome(linux))
 
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert not chrome_downloaded(linux.log())
@@ -292,7 +290,7 @@ def test_where_userns_is_restricted_and_no_chrome_is_installed_it_says_how_to_ge
     linux.env["USERNS_RESTRICTED"] = "1"
 
     installed = linux.install(
-        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux)
     )
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
@@ -312,9 +310,7 @@ def test_where_userns_is_restricted_atlas_keeps_why_and_the_command_for_the_app(
     linux = computer(tmp_path)
     linux.env["USERNS_RESTRICTED"] = "1"
 
-    installed = linux.install(
-        "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
-    )
+    installed = linux.install("--from", str(linux.source), path=path_with_no_chrome(linux))
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
     assert (
@@ -332,9 +328,7 @@ def test_in_a_terminal_the_restricted_computer_gets_the_words_the_command_and_to
     linux = computer(tmp_path)
     linux.env["USERNS_RESTRICTED"] = "1"
 
-    installed = linux.install(
-        "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
-    )
+    installed = linux.install("--from", str(linux.source), path=path_with_no_chrome(linux))
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
     shown = [line.strip() for line in installed.stdout.splitlines()]
@@ -379,7 +373,7 @@ def test_where_userns_is_restricted_a_chrome_that_cant_start_is_passed_over(
 @pytest.mark.parametrize("how", ["the snap's own command", "Ubuntu's script that runs the snap"])
 def test_ubuntus_snap_chromium_is_never_used(tmp_path: Path, how: str) -> None:
     linux = computer(tmp_path)
-    path = path_with_no_chrome(linux, tmp_path)
+    path = path_with_no_chrome(linux)
     if how == "the snap's own command":
         snap = tmp_path / "snapd" / "usr" / "bin" / "snap"
         snap.parent.mkdir(parents=True)
@@ -438,7 +432,7 @@ def test_a_chrome_that_cant_start_fails_with_10_and_chromes_own_reason(tmp_path:
     a_fetched_chrome(linux, STOPS_ON_IT)
 
     installed = linux.install(
-        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux)
     )
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
@@ -452,9 +446,7 @@ def test_a_chrome_that_cant_start_leaves_chromes_reason_for_the_app(tmp_path: Pa
     linux = computer(tmp_path)
     a_fetched_chrome(linux, STOPS_ON_IT)
 
-    installed = linux.install(
-        "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
-    )
+    installed = linux.install("--from", str(linux.source), path=path_with_no_chrome(linux))
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
     assert (
@@ -470,9 +462,7 @@ def test_in_a_terminal_a_chrome_that_cant_start_gets_its_reason_and_to_run_it_ag
     linux = computer(tmp_path)
     a_fetched_chrome(linux, STOPS_ON_IT)
 
-    installed = linux.install(
-        "--from", str(linux.source), path=path_with_no_chrome(linux, tmp_path)
-    )
+    installed = linux.install("--from", str(linux.source), path=path_with_no_chrome(linux))
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
     shown = [line.strip() for line in installed.stdout.splitlines()]
@@ -498,7 +488,7 @@ def test_a_passed_over_chromes_reason_is_never_given_for_a_later_failure(tmp_pat
 def test_on_arm64_linux_an_installed_chrome_that_cant_start_says_why(tmp_path: Path) -> None:
     linux = computer(tmp_path)
     linux.env["FAKE_ARCH"] = "aarch64"
-    path = path_with_no_chrome(linux, tmp_path)
+    path = path_with_no_chrome(linux)
     a_program(
         linux,
         "chromium",
@@ -574,7 +564,7 @@ def test_a_rerun_whose_download_fails_keeps_the_service_of_a_chrome_still_there(
     chromium = elsewhere / "chromium"
     chromium.write_text('#!/bin/bash\necho "chromium $*" >> "$LOG"\n')
     chromium.chmod(0o755)
-    path = path_with_no_chrome(linux, tmp_path)
+    path = path_with_no_chrome(linux)
     assert linux.install("--from", str(linux.source), path=f"{elsewhere}:{path}").returncode == 0
 
     rerun = linux.install("--machine", path=path)
@@ -591,7 +581,7 @@ def test_a_rerun_that_set_the_service_up_on_a_chrome_that_starts_keeps_it_when_s
 ) -> None:
     linux = computer(tmp_path)
     assert linux.install("--from", str(linux.source)).returncode == 0
-    path = path_with_no_chrome(linux, tmp_path)
+    path = path_with_no_chrome(linux)
     fetched = a_fetched_chrome(linux, 'echo "chrome $*" >> "$LOG"\n')
     linux.env["FAIL_CHROME_SERVICE"] = "1"
 
@@ -645,7 +635,7 @@ def test_a_chrome_its_sandbox_stops_gets_the_words_for_google_chrome_though_unre
     )
 
     installed = linux.install(
-        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux)
     )
 
     assert installed.returncode == 10, installed.stdout + installed.stderr
@@ -677,7 +667,7 @@ def test_non_debian_apparmor_refusal_does_not_suggest_apt(tmp_path: Path) -> Non
     linux.os_release.write_text('ID=fedora\nNAME="Fedora Linux"\n')
 
     installed = linux.install(
-        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux, tmp_path)
+        "--from", str(linux.source), "--machine", path=path_with_no_chrome(linux)
     )
 
     assert installed.returncode == 10, installed.stdout + installed.stderr

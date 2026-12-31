@@ -372,12 +372,6 @@ def test_only_slacks_own_markup_notifies_everyone(
     assert tool_output(fake_openai).get("warnings") == ([warning] if warning else None)
 
 
-MENTIONS = (
-    "<@U0SAM>, <@U0PRIYA> says Acme signs Thursday &amp; <https://acme.com/deal|the deal> is in"
-    " <#C0ACME>."
-)
-
-
 ACME = SlackWorkspace("T0ACME", "Acme", "acme")
 ROWAN_AT_ACME = SlackMember("U0ROWANA", "rowan@example.com", real_name="Rowan K", handle="rowan")
 PRIYA_AT_ACME = SlackMember("U0PRIYAA", "priya@acme.com", real_name="Priya Rao", handle="priya")

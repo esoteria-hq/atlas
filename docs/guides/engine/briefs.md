@@ -57,7 +57,7 @@ alone, labelled as Atlas's guess;
 waiting on the user, or held behind such work, never counts, `tasks.queued_count`);
 `write_up.rate {verdict up|down|null, note?}` keeps the verdict in `write_up_verdicts`, and every
 later write-up's instructions carry the five newest verdicts with their notes, and whether to
-bring the Deal update (`brief_execution._crm`: on until the user's `UpdateBriefNotes` set_crm
+bring the Deal update (`brief_execution.crm_mode`: on until the user's `UpdateBriefNotes` set_crm
 switch turns it off, nothing more on a rewrite, and then the run is given no EditCrmRecord and
 `tools/write_up_crm` refuses its CRM change actions; while on, `_deals_told` tells the run the
 open deals with a CRM link at the outside attendees' companies, counted, so with more than one it

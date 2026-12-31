@@ -14,7 +14,6 @@ import {
   sentenceOf,
   stopReasonLabel,
   waitsOn,
-  whenSaid,
 } from "../../src/renderer/app/routines/routine-words";
 
 const routine = (over: Partial<Routine>): Routine => ({
@@ -343,9 +342,6 @@ describe("a routine in a sentence", () => {
     expect(often({ kind: "github", repo: "acme/site", events: ["pr-opened"] })).toBe(
       "On GitHub events in acme/site",
     );
-    expect(whenSaid({ kind: "github", repo: "acme/site", events: ["pr-opened"] }, null)).toBe(
-      "On GitHub events in acme/site",
-    );
   });
 
   it("the row's words fit in 40 characters", () => {
@@ -374,11 +370,6 @@ describe("a schedule in words", () => {
     expect(cronSaid("30 * * * *")).toBe("Every hour at 30 past");
     expect(cronSaid("0 * * * 1-5")).toBeNull();
   });
-});
-
-it("timed routines with no next run never claim an app event", () => {
-  expect(whenSaid({ kind: "schedule", cron: "0 16 * * 5" }, null)).toBe("Every Friday at 4 pm");
-  expect(whenSaid({ kind: "once", at: 1793404800 }, null)).toBe("Once");
 });
 
 it("Edit reads an end in the routine's clock rather than this computer's", () => {

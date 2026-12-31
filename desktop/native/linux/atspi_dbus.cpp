@@ -983,17 +983,6 @@ std::optional<AtspiWalkResult> AtspiClient::walk_window(
   return result;
 }
 
-bool AtspiClient::check_is_password(const AtspiRef& ref, const RequestBudget& budget,
-                                    const std::string& x11_bus_prop) {
-  if (budget.expired()) return false;
-  std::string addr = resolve_bus_address(x11_bus_prop);
-  if (addr.empty()) return false;
-  DBusConnection* c = impl_->open_a11y(addr);
-  if (!c) return false;
-  Impl::ScopedConn guard(impl_, c);
-  return is_password_role(impl_->get_role_name(c, ref));
-}
-
 AtspiOpResult AtspiClient::do_action(const AtspiRef& ref, const std::string& action_name,
                                      const RequestBudget& budget, const std::string& x11_bus_prop) {
   if (budget.expired()) return {false, "automation_failed", ""};

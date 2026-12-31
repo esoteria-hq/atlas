@@ -57,8 +57,6 @@ export interface Area {
   also: readonly string[];
   /** Connector categories whose things belong here. */
   apps: readonly Category[];
-  /** The page's one fixed sentence, or null. Null on every area. */
-  ask: string | null;
   /** The kinds its starters are of, in tab order. */
   kinds: readonly StarterKind[];
   starters: readonly Starter[];
@@ -73,7 +71,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in Make",
     also: ["visuals", "creative", "assets", "images", "pictures", "design", "decks"],
     apps: ["design"],
-    ask: null,
     kinds: [],
     starters: [],
   },
@@ -85,7 +82,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in sales",
     also: ["outreach", "prospecting", "pipeline", "campaigns", "deals", "crm"],
     apps: ["sales"],
-    ask: null,
     kinds: [
       { id: "people", word: "People", mark: "people" },
       { id: "outreach", word: "Outreach", mark: "mail" },
@@ -102,7 +98,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in marketing",
     also: ["ads", "content", "social", "launch", "competitors", "seo"],
     apps: ["marketing"],
-    ask: null,
     kinds: [
       { id: "plans", word: "Plans", mark: "flag" },
       { id: "content", word: "Content", mark: "doc" },
@@ -118,7 +113,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in finance",
     also: ["invoices", "cash", "spend", "payments", "subscriptions", "books"],
     apps: ["finance"],
-    ask: null,
     kinds: [
       { id: "cash", word: "Cash", mark: "trend" },
       { id: "books", word: "Books", mark: "list" },
@@ -134,7 +128,6 @@ export const AREAS: readonly Area[] = [
     inWords: "in operations",
     also: ["ops", "contracts", "vendors", "hiring", "events", "tasks", "scheduling"],
     apps: ["productivity", "operations", "support", "hr"],
-    ask: null,
     kinds: [
       { id: "time", word: "Time", mark: "cal" },
       { id: "people", word: "People", mark: "people" },

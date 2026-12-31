@@ -1,7 +1,6 @@
 // How each kind of approval card shows (its face) and how the user changes it, chosen by its kind.
 import type { ReactNode } from "react";
 import type { ApprovalCard } from "../../../contract/generated";
-import type { CardEdits } from "../../store/chat";
 import { AutoReviewShown } from "./AutoReviewCard";
 import { BrowserShown } from "./BrowserCard";
 import { CalendarShown } from "./CalendarCard";
@@ -20,18 +19,9 @@ import { SkillShown } from "./SkillCard";
 import { SlackInPlace, SlackShown } from "./SlackCard";
 import { TextInPlace, TextShown } from "./TextCard";
 
-export interface EditorProps {
-  disabled: boolean;
-  yes: string;
-  onYes: (edits: CardEdits) => void;
-  onSaveDraft: (edits: CardEdits) => void;
-  onCancel: () => void;
-}
-
 export type Face = {
   shown: ReactNode;
-  editor: ((props: EditorProps) => ReactNode) | null;
-  /** Its fields as inputs while it waits, in place of `shown`; no editor of its own. */
+  /** Its fields as inputs while it waits, in place of `shown`. */
   inPlace?: (props: InPlaceProps) => ReactNode;
 } | null;
 
@@ -54,10 +44,9 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
             }
           />
         ),
-        editor: null,
       };
     case "mac_app.use":
-      return { shown: <LastsTheRequest />, editor: null };
+      return { shown: <LastsTheRequest /> };
     case "screen_control.lease":
       return {
         shown: (
@@ -65,12 +54,10 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
             Stops immediately on {body.screen_control.shortcut}, mouse movement, or Stop.
           </p>
         ),
-        editor: null,
       };
     case "email.send":
       return {
         shown: <EmailShown card={card} email={body.email} off={off} />,
-        editor: null,
         inPlace: (props) => <EmailInPlace card={card} email={body.email} off={off} {...props} />,
       };
     case "calendar.change":
@@ -82,24 +69,20 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
             changed={waiting ? card.changed_in_revision : undefined}
           />
         ),
-        editor: null,
       };
     case "slack.send":
       return {
         shown: <SlackShown card={card} slack={body.slack} off={off} />,
-        editor: null,
         inPlace: (props) => <SlackInPlace card={card} slack={body.slack} off={off} {...props} />,
       };
     case "notes.append":
       return {
         shown: <NoteShown note={body.note} />,
-        editor: null,
         inPlace: (props) => <NoteInPlace note={body.note} {...props} />,
       };
     case "imessage.send":
       return {
         shown: <TextShown card={card} draft={body.text_message} off={off} />,
-        editor: null,
         inPlace: (props) => (
           <TextInPlace card={card} draft={body.text_message} off={off} {...props} />
         ),
@@ -107,12 +90,10 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
     case "browser.send":
       return {
         shown: <BrowserShown cardId={card.id} page={body.browser} />,
-        editor: null,
       };
     case "crm.change":
       return {
         shown: <CrmShown change={body.crm} />,
-        editor: null,
       };
     case "google.request":
     case "microsoft.request":
@@ -120,35 +101,31 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
     case "tool.request":
       return null;
     case "rule.change":
-      return { shown: <RuleShown rule={body.rule} done={done} />, editor: null };
+      return { shown: <RuleShown rule={body.rule} done={done} /> };
     case "skill.save":
-      return { shown: <SkillShown skill={body.skill} done={done} />, editor: null };
+      return { shown: <SkillShown skill={body.skill} done={done} /> };
     case "lessons.offer":
-      return { shown: <OfferShown offer={body.offer} done={done} />, editor: null };
+      return { shown: <OfferShown offer={body.offer} done={done} /> };
     case "credits.app_action":
-      return { shown: <AppActionShown action={body.app_action} done={done} />, editor: null };
+      return { shown: <AppActionShown action={body.app_action} done={done} /> };
     case "credits.spend":
       return {
         shown: <CostShown spend={body.spend} done={done} />,
-        editor: null,
         inPlace: (props) => <CostInPlace spend={body.spend} {...props} />,
       };
     case "instantly.send":
       return {
         shown: <LaunchShown campaign={body.campaign} done={done} waiting={waiting} />,
-        editor: null,
       };
     case "app.launch":
       return {
         shown: <AppLaunchShown launch={body.app_launch} done={done} />,
-        editor: null,
       };
     case "finance.write":
       return {
         shown: (
           <FinanceShown change={body.finance} heading={card.heading || card.summary} done={done} />
         ),
-        editor: null,
       };
     case "finance.buy":
       return {
@@ -160,7 +137,6 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
             revision={card.content_revision}
           />
         ),
-        editor: null,
       };
     default: {
       const _exhaustive: never = body;

@@ -136,7 +136,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
       <AtlasLine
         text={resolved.text}
         acts={resolved.acts}
-        ask={{ cue: `Fix ${short}'s page`, seen: "ask for a fix", run: fix }}
+        ask={{ cue: `Fix ${short}'s page`, run: fix }}
       />
     ) : undefined;
   const askIntro = ({ through, target, contextOnly }: IntroRequest) => {

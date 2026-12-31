@@ -683,8 +683,6 @@ def test_m12_rolodex_uploads_preserves_earlier_and_enforces_total_size(
     assert continued.earlier == 2
 
     # Appending past MOST_BYTES must raise ValueError.
-    big_part = "name,email\n" + ("E,e@example.com\n" * 15)
-    assert len(big_part.encode("utf-8")) <= 300
     monkeypatch.setattr(rolodex_uploads, "MOST_BYTES", 100)
     with pytest.raises(ValueError, match="over 5 MB"):
         rolodex_uploads.save(

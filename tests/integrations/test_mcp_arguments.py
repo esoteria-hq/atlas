@@ -46,7 +46,6 @@ def test_parse_arguments_rejects_non_object_values(raw: object) -> None:
 
 def test_extract_context_defaults_reads_known_query_params_and_metadata() -> None:
     defaults = extract_context_defaults(
-        "stripe",
         "https://mcp.stripe.com/mcp?livemode=false&stripe_context=acct_123&ignored=nope",
         metadata={"cloudId": "cloud-99", "token": "must-not-extract"},
     )
@@ -60,13 +59,12 @@ def test_extract_context_defaults_reads_known_query_params_and_metadata() -> Non
 
 def test_extract_context_defaults_prefers_metadata_over_url_and_handles_empty_url() -> None:
     defaults = extract_context_defaults(
-        "atlassian",
         "https://mcp.atlassian.com/v1/mcp?cloudId=from-url&livemode=true",
         metadata={"cloudId": "from-metadata"},
     )
     assert defaults == {"cloudId": "from-metadata", "livemode": True}
 
-    assert extract_context_defaults(None, "", None) == {}
+    assert extract_context_defaults("", None) == {}
 
 
 def test_repair_arguments_fills_host_context_defaults_without_overwriting() -> None:

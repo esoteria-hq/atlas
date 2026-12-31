@@ -124,7 +124,6 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         import asyncio
 
         from atlas import config, log_lines
-        from atlas.harness.openai_transport import client_from_config
         from atlas.integrations.providers import providers_from_config
         from atlas.integrations.tokens import prime_credentials
         from atlas.proactive import run_metrics
@@ -141,7 +140,6 @@ def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
             db.connect(),
             providers,
             clock,
-            openai=client_from_config(),
             after_look=(run_metrics.publisher(),),
         )
         asyncio.run(_worker_watched(worker, providers, clock))

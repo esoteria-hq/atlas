@@ -3,7 +3,6 @@
 // own Playwright Chromium, and prints what went wrong as JSON.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 
 const desktop = new URL("../../desktop/", import.meta.url);
 const { chromium } = createRequire(new URL("package.json", desktop))("playwright-core");

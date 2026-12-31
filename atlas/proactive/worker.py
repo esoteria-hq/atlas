@@ -11,13 +11,11 @@ from datetime import UTC, datetime, timedelta
 from typing import NoReturn, Protocol
 
 import yaml
-from openai import AsyncOpenAI
 
 from atlas import host_load
 from atlas.connections.reach import Using
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
-from atlas.proactive.builtin_jobs import builtin_jobs
 from atlas.proactive.jobs import Counts, JobKind, RowJobKind
 from atlas.store import emergency_stop, forget_hold, jobs, runs, trace_outbox
 
@@ -56,9 +54,8 @@ class _Stopped(Exception): ...
 
 class Worker:
     """One profile's worker, on its database, with the providers its jobs reach the user's
-    accounts through, its clock, the OpenAI client its jobs call the model through (None: none
-    do) and the user's cloud computer (None: none of its jobs uses one). It runs the jobs of
-    `kinds` only; a job of another kind is left alone."""
+    accounts through, its clock, and the user's cloud computer (None: none of its jobs uses one).
+    It runs the jobs of `kinds` only; a job of another kind is left alone."""
 
     def __init__(
         self,
@@ -67,7 +64,6 @@ class Worker:
         clock: Clock,
         *,
         kinds: Mapping[str, JobKind | RowJobKind] | None = None,
-        openai: AsyncOpenAI | None = None,
         cloud_computer: CloudComputer | None = None,
         after_look: Sequence[AfterLook] = (),
         ran: Callable[[], None] = lambda: None,
@@ -76,9 +72,7 @@ class Worker:
         self._after_look = after_look
         self._ran = ran
         self._clock = clock
-        self._kinds: Mapping[str, JobKind | RowJobKind] = (
-            kinds if kinds is not None else builtin_jobs(openai)
-        )
+        self._kinds: Mapping[str, JobKind | RowJobKind] = kinds if kinds is not None else {}
 
     @property
     def database(self) -> sqlite3.Connection:

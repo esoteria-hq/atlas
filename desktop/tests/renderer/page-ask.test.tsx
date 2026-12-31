@@ -10,6 +10,8 @@ import { calendarAsk, documentsListAsk, trailAsk } from "../../src/renderer/app/
 import { phrasesSaid } from "../../src/renderer/store/say";
 import { atlasSuggests } from "./atlas-suggests";
 import { FakeEngine } from "./fake-engine";
+import { fakeBridge } from "./fake-bridge";
+import { FakeComputer } from "./fake-grants";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
 import { openMainWindow, searchTo } from "./open-main-window";
 import { sessionLog } from "./open-session";
@@ -220,25 +222,35 @@ describe("the page ask at the foot of a document", () => {
   });
 
   it("PageAskBox ignores submit while busy and keeps focus in the field", async () => {
-    const onAsk = vi.fn();
-    const field = createRef<HTMLTextAreaElement>();
-    render(
-      <PageAskBox
-        spec={calendarAsk({ month: "October 2026", today: [], next: null, connected: true })}
-        field={field}
-        text="Follow-up question"
-        busy
-        onText={() => {}}
-        onAsk={onAsk}
-      />,
-    );
-    const user = userEvent.setup();
-    const textbox = screen.getByRole("textbox", { name: "Ask about your calendar" });
-    await user.click(textbox);
-    await user.keyboard("{Enter}");
+    const before = window.atlas;
+    window.atlas = fakeBridge({
+      computer: new FakeComputer(),
+      server: null,
+      checked: () => "signed-in",
+    });
+    try {
+      const onAsk = vi.fn();
+      const field = createRef<HTMLTextAreaElement>();
+      render(
+        <PageAskBox
+          spec={calendarAsk({ month: "October 2026", today: [], next: null, connected: true })}
+          field={field}
+          text="Follow-up question"
+          busy
+          onText={() => {}}
+          onAsk={onAsk}
+        />,
+      );
+      const user = userEvent.setup();
+      const textbox = screen.getByRole("textbox", { name: "Ask about your calendar" });
+      await user.click(textbox);
+      await user.keyboard("{Enter}");
 
-    expect(onAsk).not.toHaveBeenCalled();
-    expect(textbox).toHaveFocus();
+      expect(onAsk).not.toHaveBeenCalled();
+      expect(textbox).toHaveFocus();
+    } finally {
+      window.atlas = before;
+    }
   });
 });
 

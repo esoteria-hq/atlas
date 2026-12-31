@@ -11,7 +11,6 @@ from atlas.browser_state import browser_tools
 from atlas.harness.agent import Agent
 from atlas.store.db import connect
 from tests.api.cloud_computers import name_cloud_computer
-from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Rpc
 from tests.api.test_ws_browser import PRICING, PRICING_SNAPSHOT
 from tests.api.tool_runs import browse
@@ -60,8 +59,6 @@ def _browser_reviews(fake_openai: FakeOpenAI) -> list[Json]:
 def _chat(fake_openai: FakeOpenAI, rpc: Rpc, words: str, *calls: ToolCall) -> str:
     if any(call.name in browser_tools() for call in calls):
         return browse(fake_openai, rpc, words, *calls)
-    if any(call.name == "routine" for call in calls):
-        fake_openai.reply(READ_THE_SKILL)
     for call in calls:
         fake_openai.reply(call)
     fake_openai.reply("Done.")

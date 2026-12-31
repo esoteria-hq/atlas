@@ -22,7 +22,7 @@ export function linkedInSources(engine: EngineClient): Pick<ConnectorsApi, Linke
           landed = await engine
             .once("rolodex.upload_linkedin", {
               name: found.name,
-              text: part.text,
+              text: part,
               continues: i > 0,
             })
             .then(answerOf);
@@ -60,15 +60,14 @@ async function connectionsFile(file: File): Promise<{ name: string; text: string
   }
 }
 
-function partsOf(text: string): { text: string; before: number }[] {
+function partsOf(text: string): string[] {
   const records = recordsOf(text);
   const header = records.findIndex((r) => /^first name,last name,url\b/i.test(r.trim()));
   const rows = records.slice(header + 1);
-  if (header < 0 || rows.length <= PART_ROWS) return [{ text, before: 0 }];
-  const parts: { text: string; before: number }[] = [];
+  if (header < 0 || rows.length <= PART_ROWS) return [text];
+  const parts: string[] = [];
   for (let at = 0; at < rows.length; at += PART_ROWS) {
-    const part = `${records[header]}\n${rows.slice(at, at + PART_ROWS).join("\n")}\n`;
-    parts.push({ text: part, before: header + at });
+    parts.push(`${records[header]}\n${rows.slice(at, at + PART_ROWS).join("\n")}\n`);
   }
   return parts;
 }

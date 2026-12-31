@@ -35,7 +35,6 @@ DATA_SUFFIXES = frozenset(
         ".bin",
     }
 )
-_DATA_SUFFIXES = DATA_SUFFIXES
 _ADMITTED_AT_MOST = 4096
 _admitted: OrderedDict[tuple[str, str, str], str | None] = OrderedDict()
 _kept: dict[str, str | None] | None = None
@@ -281,7 +280,7 @@ _SCANNER = _scanner()
 def _inspect(files: dict[str, bytes], *, shipped: bool) -> str | None:
     for name, content in files.items():
         path = PurePosixPath(name)
-        if path.parts[0] in {"assets", "templates"} and path.suffix.lower() in _DATA_SUFFIXES:
+        if path.parts[0] in {"assets", "templates"} and path.suffix.lower() in DATA_SUFFIXES:
             continue
         try:
             text = content.decode("utf-8")

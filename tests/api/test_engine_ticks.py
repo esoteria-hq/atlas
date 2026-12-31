@@ -11,7 +11,6 @@ import pytest
 from atlas.api.tidy_up import TidyUp
 from atlas.config import language_model
 from atlas.harness.agent import Agent
-from atlas.harness.openai_transport import OpenAITransport
 from atlas.store.db import connect
 from tests.api.tidy_ups import a_card_on_its_item
 from tests.fakes.clock import MovableClock
@@ -29,13 +28,6 @@ def clock() -> MovableClock:
 def database() -> Iterator[sqlite3.Connection]:
     with closing(connect()) as connection:
         yield connection
-
-
-@pytest.fixture
-def transport(fake_openai: FakeOpenAI, database: sqlite3.Connection) -> OpenAITransport:
-    return OpenAITransport(
-        fake_openai.client(), model=language_model().model, profile="dana", database=database
-    )
 
 
 def _tidy_ups(database: sqlite3.Connection) -> list[str]:

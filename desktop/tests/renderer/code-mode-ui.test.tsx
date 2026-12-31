@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CodeSessionView, RpcMethod, SkillView } from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
@@ -25,7 +25,6 @@ import { createUnsent } from "../../src/renderer/store/unsent";
 import { EngineClient } from "../../src/shared/engine-client";
 import { DEV_SERVER, fakeBridge } from "./fake-bridge";
 import { FakeComputer } from "./fake-grants";
-import { signIn } from "./open-main-window";
 
 const CODE_SESSION: CodeSessionView = {
   session_id: "code-1",
@@ -95,7 +94,7 @@ function renderReply(target: Reply) {
         <NavigatorContext value={createNavigator("home")}>
           <SidePaneContext value={createSidePane()}>
             <ChatContext value={stores}>
-              <CodeReplyView reply={target} newest rating={null} askAgain={null} />
+              <CodeReplyView reply={target} newest askAgain={null} />
             </ChatContext>
           </SidePaneContext>
         </NavigatorContext>
@@ -200,10 +199,6 @@ function startComposer() {
 }
 
 describe("Code Mode UI in CodeReplyView", () => {
-  afterEach(() => {
-    signIn.verdict = "signed-in";
-  });
-
   it("renders a CodeScript step with call count, mutated badge, output, spilled path, and collapsible code", async () => {
     const user = userEvent.setup();
     renderReply(

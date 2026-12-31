@@ -67,11 +67,6 @@ export function useOverviewChanges() {
       setEdit(null);
       setError("");
     },
-    saved: () => {
-      setEdit(null);
-      void reread();
-      setSaid("Memory updated.");
-    },
     save: () =>
       change(async () => {
         if (!edit || !edit.text.trim()) return;

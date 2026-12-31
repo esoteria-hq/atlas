@@ -12,8 +12,6 @@ from atlas.store.chat_lifecycles import CARD_WORK_AREAS
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
 
-CHANGE = "202612061400_card_work_areas.sql"
-
 
 def _card(database: sqlite3.Connection, card_id: str, session_id: str) -> None:
     database.execute(

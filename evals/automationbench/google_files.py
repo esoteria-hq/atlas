@@ -55,8 +55,6 @@ class GoogleFiles:
             params = {**sent.params, "q": ""} if "q" in sent.params else sent.params
             return Asked(sent.method, sent.url, params, sent.body)
         if request.url.host == "sheets.googleapis.com":
-            if request.method == "POST" and _GET_BY_DATA_FILTER.match(request.url.path):
-                return Asked("GET", sent.url.removesuffix(":getByDataFilter"), sent.params, None)
             url, body = _rewrite_values_path_request(request, sent)
             params = _rewrite_ranges_param(sent.params)
             if url != sent.url or params is not sent.params or body is not sent.body:

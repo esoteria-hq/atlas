@@ -1,7 +1,7 @@
 // Connectors from the engine: the tiles this Atlas really offers, signing in, connections, and
 // Remove.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import {
   APOLLO,
@@ -41,8 +41,6 @@ const tilesIn = (region: HTMLElement) =>
     .map((tile) => tile.getAttribute("aria-label"));
 const engineRequests = (engine: FakeEngine, method: string) =>
   engine.requests.filter((request) => request.method === method).map((request) => request.params);
-
-afterEach(() => vi.useRealTimers());
 
 describe("Connectors from the engine", () => {
   it("Add an app lists only what this Atlas offers, on its shelves", async () => {

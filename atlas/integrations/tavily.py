@@ -151,14 +151,6 @@ class Tavily:
         self._pages: dict[str, tuple[datetime, Page]] = {}
         self._pictures: set[str] = set()
 
-    async def search(
-        self, query: str, *, limit: int, time_range: TimeRange | None = None, news: bool = False
-    ) -> list[Found]:
-        """Compatibility search; evidence-aware callers use search_evidence."""
-        return (
-            await self.search_evidence(query, limit=limit, time_range=time_range, news=news)
-        ).results
-
     async def search_evidence(
         self,
         query: str,

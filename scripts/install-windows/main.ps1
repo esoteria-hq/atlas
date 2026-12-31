@@ -371,7 +371,7 @@ function Uninstall-Atlas {
 function Read-Flags([object[]]$Arguments) {
   $script:From = ""; $script:RefFlag = ""; $script:PortFlag = ""; $script:BrowserFlag = ""
   $script:ListenFlag = ""; $script:ListenGiven = ""
-  $script:AtBootFlag = ""; $script:AtBootGiven = ""
+  $script:AtBootGiven = ""
   $script:NoApp = $false; $script:NoWeb = $false; $script:WebBuild = $false
   $script:Machine = $false; $script:Uninstall = $false; $script:RemoveData = $false
   $script:Prewarm = $false; $script:Update = $false
@@ -399,8 +399,8 @@ function Read-Flags([object[]]$Arguments) {
       "nobrowser" { $script:BrowserFlag = "no" }
       "browser" { $script:BrowserFlag = "yes" }
       "nolisten" { $script:ListenGiven = "no" }
-      "atboot" { $script:AtBootFlag = "yes"; $script:AtBootGiven = "yes" }
-      "noatboot" { $script:AtBootFlag = "no"; $script:AtBootGiven = "no" }
+      "atboot" { $script:AtBootGiven = "yes" }
+      "noatboot" { $script:AtBootGiven = "no" }
       "machine" { $script:Machine = $true }
       "prewarm" { $script:Prewarm = $true }
       "update" { $script:Update = $true }

@@ -12,7 +12,7 @@ import sqlite3
 import tempfile
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -293,7 +293,6 @@ class _ActiveCall:
     call_id: str
     session_id: str
     on_work_landed: WorkLandedCallback
-    nudges: list[VoiceCallNudge] = field(default_factory=list[VoiceCallNudge])
 
 
 class VoiceCallRegistry:

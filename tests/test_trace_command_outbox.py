@@ -10,7 +10,6 @@ from atlas.store import trace_outbox
 from atlas.store.db import connect
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.trace_command_cases import ANSWER, atlas, chat, refused_copy
-from tests.trace_command_cases import dana as dana
 
 
 def test_trace_size_says_how_much_the_traces_hold(

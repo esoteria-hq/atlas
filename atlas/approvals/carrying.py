@@ -239,9 +239,7 @@ async def _send_slack(card: Card, reach: Reach) -> _Done:
 
 
 async def _change_crm(card: Card, reach: Reach) -> _Done:
-    record_id, note_problem = await crm_changes.make(
-        card, reach, reach.using.database, now=reach.now()
-    )
+    record_id, note_problem = await crm_changes.make(card, reach, now=reach.now())
     link = result_links.of_crm_record(reach, card.payload, record_id)
     return _Done(record_id, link, problem=note_problem or None)
 

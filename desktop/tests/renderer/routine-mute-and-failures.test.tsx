@@ -2,11 +2,9 @@
 // pre-check script indicator on Routines.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FakeRoutines } from "./fake-routines";
 import { at, openRoutines, routine } from "./routines-world";
-
-afterEach(() => vi.useRealTimers());
 
 describe("Routines mute, failure details, pause reasons and pre-check scripts", () => {
   it("shows inline run/failure counts, real failure details, pause reasons and pre-check script", async () => {

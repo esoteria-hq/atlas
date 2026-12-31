@@ -20,10 +20,9 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   its holds on spending (uncertain, still counted, `allowances.settle_interrupted`; a cloud
   computer hold no time window owns is released, `computer_costs.settle_interrupted`).
 
-- Jobs: `atlas worker` is `atlas.proactive.worker.Worker(database, providers, clock, kinds=,
-  openai=)` (`kinds` default `builtin_jobs(openai)`, empty since the Rolodex's reading became a
-  run the engine starts, `api.rolodex_reading`; a job row of a kind no longer there is never
-  claimed);
+- Jobs: `atlas worker` is `atlas.proactive.worker.Worker(database, providers, clock, kinds=)`
+  (`kinds` defaults to `{}`, empty since the Rolodex's reading became a run the engine starts,
+  `api.rolodex_reading`; a job row of a kind no longer there is never claimed);
   each look (every `LOOK_EVERY`, 5 s; one that finds the database held past its wait by another
   process ends, and the next tries again) claims due jobs one at a time on a lease
   (`atlas.store.jobs.claim_due_job`), renewed every third of it while the run goes on
@@ -34,7 +33,7 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   the run is still the job's, so a late run never frees another's lease. Its next run is moved on
   before it runs, and the run recorded in
   `job_runs`; a job failing a day in a row makes one stuck card (`store/stuck_cards.py`), off
-  again once it runs well. A new job is a kind in `atlas/proactive/builtin_jobs.py` (`JobKind(run, longest_run,
+  again once it runs well. A new job is a kind registered in `Worker`'s `kinds` (`JobKind(run, longest_run,
   lease=, every=)`; `run` takes a `Using` and returns its counts (while it runs, `store.runs.job` names
   its job run, so a model call it makes outside any agent run is traced under it:
   `traces.job_calls`, `atlas trace show job:<id>`); the engine, not `atlas worker`, copies the

@@ -17,7 +17,6 @@ from atlas.memory.sections import page_file, point_id, voice_lines
 from atlas.memory.store import KeptOut, MemoryRefused, RepChange, change_for_rep
 
 type MemoryFile = Literal["about", "context", "preferences", "business", "voice"]
-type AddableFile = Literal["about", "context", "preferences", "business", "voice"]
 type _MemoryTargetFile = Literal["about", "context", "preferences", "business"]
 
 _TARGETS: dict[_MemoryTargetFile, Target] = {
@@ -93,13 +92,13 @@ def remove(point: str, *, at: datetime, kept_out: KeptOut) -> str:
     return json.dumps(undo, ensure_ascii=False)
 
 
-def add_line(file: AddableFile, text: str, *, at: datetime, kept_out: KeptOut) -> bool:
+def add_line(file: MemoryFile, text: str, *, at: datetime, kept_out: KeptOut) -> bool:
     """Keep a new line in `file`, said `at`; False when the file has it already. About you takes
     a line naming an empty card field ("Timezone: Europe/Oslo") as that field, else as a Note."""
     return add_lines(file, [text], at=at, kept_out=kept_out)
 
 
-def add_lines(file: AddableFile, texts: Sequence[str], *, at: datetime, kept_out: KeptOut) -> bool:
+def add_lines(file: MemoryFile, texts: Sequence[str], *, at: datetime, kept_out: KeptOut) -> bool:
     """Keep each of `texts` as a new line in `file` in one write, said `at`, all or none: a
     refusal of any (MemoryRefused) writes nothing. False when the file has every one already."""
     words = [_one_line(text) for text in texts]

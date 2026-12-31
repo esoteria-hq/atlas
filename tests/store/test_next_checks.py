@@ -8,7 +8,6 @@ from atlas.store import execution_cards, next_check_authority, next_checks, open
 from atlas.store.db import connect
 from tests.store.work_origins import NOW, asked
 
-UPGRADE = "202611151400_next_checks_live_on_the_item.sql"
 GOAL = {
     "goal_key": "acme-contract",
     "text": "Acme's contract is out for signature.",

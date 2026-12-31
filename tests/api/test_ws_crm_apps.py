@@ -1,6 +1,5 @@
 """Attio, Close, folk and Streak, the CRMs that sign in through their MCP servers."""
 
-from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
@@ -13,8 +12,6 @@ from tests.api.source_observations import expected_source
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor, VendorUser
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.mcp_vendors import serve_attio_tools, serve_close_tools
-
-type Json = dict[str, Any]
 
 PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 

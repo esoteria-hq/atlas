@@ -10,7 +10,6 @@ export function ViewHead({
   onOpenBeside,
 }: {
   server: string;
-  raised?: boolean;
   fromHelper?: boolean;
   onOpenBeside?: () => void;
 }) {

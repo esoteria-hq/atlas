@@ -232,7 +232,6 @@ class VoiceCallSession:
         if self._options.greet:
             self._schedule_turn(
                 prompt="[call_connected] Open the call with one short natural spoken line.",
-                store_user_turn=False,
             )
 
     async def update_settings(
@@ -366,7 +365,6 @@ class VoiceCallSession:
         landed = self._pending_work.pop(0)
         self._schedule_turn(
             prompt=f"[work_landed] {landed}",
-            store_user_turn=False,
             work_landed_summary=landed,
         )
 
@@ -558,13 +556,12 @@ class VoiceCallSession:
                 "replaced": replaced,
             }
         )
-        self._schedule_turn(prompt=None, store_user_turn=False)
+        self._schedule_turn(prompt=None)
 
     def _schedule_turn(
         self,
         *,
         prompt: str | None = None,
-        store_user_turn: bool = False,
         work_landed_summary: str | None = None,
         commit_utterance: bool = False,
     ) -> None:

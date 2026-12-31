@@ -9,8 +9,6 @@ from atlas.store import chat_list, sessions
 from atlas.store.db import connect
 from atlas.store.session_search import MessageMatch, matching_messages
 
-UPGRADE = "202612011200_past_chat_search_reads_the_chats_title.sql"
-
 
 def _chat(database: sqlite3.Connection, session_id: str, title: str, *words: str) -> None:
     sessions.create_session(database, session_id, source="chat", model="gpt-6-luna", now=1)

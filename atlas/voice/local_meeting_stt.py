@@ -27,7 +27,6 @@ from atlas.local_models import (
 )
 from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.voice.bleed import RATE, cleaned_stereo
-from atlas.voice.bleed import stereo_samples as stereo_samples
 from atlas.voice.meeting_stt import (
     Json,
     MeetingTranscript,

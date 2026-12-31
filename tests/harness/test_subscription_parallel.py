@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from atlas import config
-from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete, ToolComplete, ToolStart
@@ -35,18 +34,6 @@ from tests.fakes.reviewer import allowed
 pytestmark = pytest.mark.anyio
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
-MODEL = LanguageModelConfig(
-    model="deepseek-flash",
-    effort=Efforts(
-        run="high",
-        compression_summary="high",
-        memory_upkeep="high",
-        title="none",
-        rolodex="low",
-        vision="medium",
-    ),
-    compress_at_tokens=250_000,
-)
 
 
 @pytest.fixture

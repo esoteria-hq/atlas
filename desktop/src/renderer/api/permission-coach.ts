@@ -38,9 +38,8 @@ export function useDragPreviewPng(iconSrc: string): string | undefined {
       const styles = getComputedStyle(document.documentElement);
       const ink = styles.getPropertyValue("--color-ink").trim();
       const paper = styles.getPropertyValue("--color-paper-2").trim();
-      const done = styles.getPropertyValue("--color-done").trim();
       const hair = styles.getPropertyValue("--color-hair").trim();
-      if (!ink || !paper || !done) return;
+      if (!ink || !paper) return;
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(2, 2, 172, 84, 28);

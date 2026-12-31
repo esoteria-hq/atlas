@@ -54,19 +54,6 @@ def run_tool(
     return result, events
 
 
-def card_of(events: list[Json]) -> Json:
-    return next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
-
-
-def approve(rpc: Rpc, card: Json) -> Json:
-    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
-    while True:
-        event = rpc.event()
-        status = event["payload"].get("card", {}).get("status")
-        if event["type"] == "approval.update" and status not in ("pending", "sending"):
-            return event["payload"]["card"]
-
-
 def acme_call() -> OutlookEvent:
     return OutlookEvent(
         "ev-1",

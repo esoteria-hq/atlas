@@ -3,7 +3,7 @@
 // Esoteria's privacy policy and how to delete your data, and an Agree that alone starts the
 // sign-in. And the choice to keep what Atlas read or delete it, on Disconnect and Switch account.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { agreeToGoogle } from "./google-notice";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
@@ -49,8 +49,6 @@ const removes = (engine: FakeEngine) =>
       const { request_key: _, ...rest } = params as Record<string, unknown>;
       return rest;
     });
-
-afterEach(() => vi.useRealTimers());
 
 describe("Connect Google's notice", () => {
   it("says what Atlas reads, keeps and sends where before Google asks, and opens Google only on Agree", async () => {

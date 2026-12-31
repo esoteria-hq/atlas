@@ -37,10 +37,6 @@ function fakePicker(initial: PickedRegion | null = SAMPLE_PICK) {
   const port: PointPickerPort = {
     pick: () => {
       picks += 1;
-      if (pending)
-        return new Promise<PickedRegion | null>((resolve) => {
-          pending = resolve;
-        });
       return Promise.resolve(next);
     },
     cancel: () => {
@@ -63,10 +59,6 @@ function fakePicker(initial: PickedRegion | null = SAMPLE_PICK) {
           pending = resolve;
         });
       };
-    },
-    resolve: (value: PickedRegion | null) => {
-      pending?.(value);
-      pending = null;
     },
   };
 }

@@ -1,13 +1,5 @@
 // An approval card's view in the one card layout: its head, body, keys and settled receipt.
-import {
-  type MouseEvent,
-  type ReactNode,
-  Fragment,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, Fragment, useContext, useEffect, useRef, useState } from "react";
 import { type CardWorth, worthOf } from "../../api/worth";
 import {
   CardFrame,
@@ -45,7 +37,6 @@ import {
   heldBack,
   useSendItMyself,
   WaitingInLink,
-  yesKey,
 } from "./card-bars";
 import { useCardVoice, useWaitsOn } from "./card-voice";
 import { useFailedBefore } from "./failed-before";
@@ -81,25 +72,6 @@ interface ApprovalCardViewProps {
   /** In a chat: once settled it shrinks to its settled line. */
   settles?: boolean | undefined;
   letter?: boolean | undefined;
-}
-
-function useEditAt(can: boolean, editing: boolean, edit: () => void) {
-  const fields = useRef<HTMLFieldSetElement>(null);
-  const focusOn = useRef<string | null>(null);
-  useEffect(() => {
-    if (!editing || focusOn.current === null) return;
-    fields.current?.querySelector<HTMLElement>(`[aria-label="${focusOn.current}"]`)?.focus();
-    focusOn.current = null;
-  }, [editing]);
-  const editAt = (event: MouseEvent<HTMLDivElement>) => {
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-    if (target.closest("button, a, input, textarea, select")) return;
-    if (window.getSelection()?.toString()) return;
-    focusOn.current = target.closest<HTMLElement>("[data-field]")?.dataset.field ?? null;
-    edit();
-  };
-  return { fields, editAt: can ? editAt : undefined };
 }
 
 export function ApprovalCardView({
@@ -188,12 +160,9 @@ export function ApprovalCardView({
         card={card}
         face={shown.face}
         voice={voice}
-        waiting={waiting}
         deciding={deciding}
         inPlace={inPlace}
-        filesKept={shown.filesKept}
         onSend={shown.send}
-        onSaveDraft={shown.saveDraft}
       />
       {card.paused_by_rule && <PausedByRule rule={card.paused_by_rule} waiting={waiting} />}
       {!card.paused_by_rule && card.pause_source === "needs_approval" && (
@@ -226,7 +195,6 @@ export function ApprovalCardView({
       {waiting && !counting && (
         <WaitingKeys
           card={card}
-          face={shown.face}
           voice={voice}
           lit={shown.lit}
           deciding={deciding}
@@ -357,7 +325,6 @@ function useApprovalCard(part: CardPart, given: CardWorth | undefined, from?: Ca
     money,
     face,
     inPlace: inPlace ? placed : null,
-    filesKept,
     recipients,
     decide,
     send,
@@ -409,34 +376,18 @@ function CardBody({
   card,
   face,
   voice,
-  waiting,
   deciding,
   inPlace,
-  filesKept,
   onSend,
-  onSaveDraft,
 }: {
   card: ApprovalCard;
   face: ReturnType<typeof faceOf>;
   voice: Voice;
-  waiting: boolean;
   deciding: boolean;
   inPlace: InPlace | null;
-  filesKept: CardEdits | undefined;
   onSend: () => void;
-  onSaveDraft: (edits?: CardEdits) => void;
 }) {
-  const { editing, setEditing, spoken } = voice;
-  const { fields, editAt } = useEditAt(
-    waiting && !!face?.editor && !card.review_problem && !deciding && !spoken,
-    editing,
-    () => setEditing(true),
-  );
-  const stopEditing = () => {
-    voice.discardDraft();
-    voice.resetFiles();
-    setEditing(false);
-  };
+  const { spoken } = voice;
   return (
     <CardDraftContext
       value={{
@@ -448,7 +399,7 @@ function CardBody({
         onKeptOver: voice.onKeptOver,
       }}
     >
-      <fieldset ref={fields} disabled={deciding || !!spoken} className="m-0 min-w-0 border-0 p-0">
+      <fieldset disabled={deciding || !!spoken} className="m-0 min-w-0 border-0 p-0">
         {inPlace && face?.inPlace ? (
           <Fragment key={voice.fresh}>
             {face.inPlace({
@@ -457,30 +408,10 @@ function CardBody({
               marked: revisedLabels(card.changed_in_revision),
             })}
           </Fragment>
-        ) : editing && waiting && face?.editor ? (
-          <Fragment key={voice.fresh}>
-            {face.editor({
-              disabled: deciding || !!spoken || !!card.review_problem,
-              yes: yesKey(card),
-              onYes: (edits) => {
-                voice.forget();
-                press(
-                  card.id,
-                  "approve",
-                  card.yes_word,
-                  { ...edits, ...filesKept },
-                  card,
-                  voice.draft(),
-                );
-              },
-              onCancel: stopEditing,
-              onSaveDraft,
-            })}
-          </Fragment>
+        ) : face ? (
+          face.shown
         ) : (
-          <div onClick={editAt} className={editAt ? "cursor-text" : undefined}>
-            {face ? face.shown : <RequestShown card={card} />}
-          </div>
+          <RequestShown card={card} />
         )}
       </fieldset>
     </CardDraftContext>
@@ -489,7 +420,6 @@ function CardBody({
 
 function WaitingKeys({
   card,
-  face,
   voice,
   lit,
   deciding,
@@ -501,7 +431,6 @@ function WaitingKeys({
   onSaveDraft,
 }: {
   card: ApprovalCard;
-  face: ReturnType<typeof faceOf>;
   voice: Voice;
   lit: boolean;
   deciding: boolean;
@@ -531,7 +460,7 @@ function WaitingKeys({
       lit={lit}
       deciding={deciding}
       ready={!inPlace || (inPlace.draft?.ready ?? true)}
-      canChange={(!!face?.editor || !!inPlace) && !card.review_problem}
+      canChange={!!inPlace && !card.review_problem}
       shortens={voice.shortens}
       menu={
         hasApprovalMenu(card) && !reconnectLocksKeys ? (

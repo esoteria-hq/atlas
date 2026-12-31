@@ -56,15 +56,6 @@ def consent(rpc: Rpc) -> tuple[str, dict[str, str]]:
     return f"{parts.scheme}://{parts.netloc}{parts.path}", dict(parse_qsl(parts.query))
 
 
-def approve_until_settled(rpc: Rpc, card: Json) -> Json:
-    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
-    while True:
-        event = rpc.event()
-        status = event["payload"].get("card", {}).get("status")
-        if event["type"] == "approval.update" and status not in ("pending", "sending"):
-            return event["payload"]["card"]
-
-
 def test_connect_microsoft_opens_microsofts_consent_page_for_work_and_personal_accounts(
     rpc: Rpc,
 ) -> None:

@@ -553,10 +553,6 @@ class CodingAgentParams(BaseModel):
         " its running turn at its next step, or interrupt its running turn now (only"
         " when the user asks to stop, cancel, or restart its current work).",
     )
-    interrupt: bool | None = Field(
-        default=None,
-        description="Legacy for reply: true is mode interrupt.",
-    )
     images: list[CodingAttachment] | None = Field(
         default=None,
         description="Optional for launch and reply: images the coding agent needs to"

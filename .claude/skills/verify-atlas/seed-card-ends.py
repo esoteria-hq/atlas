@@ -11,7 +11,6 @@ from atlas.store.db import connect
 from tests.api.card_drafts import a_card_with_a_draft
 
 now = datetime.now(UTC)
-made = {}
 own, own_draft, _ = a_card_with_a_draft(now)
 deadline_card, deadline_draft, item = a_card_with_a_draft(now + timedelta(seconds=1))
 plain, plain_draft, _ = a_card_with_a_draft(now + timedelta(seconds=2))

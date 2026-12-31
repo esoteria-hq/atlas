@@ -52,12 +52,11 @@ describe("the areas table", () => {
     }
   });
 
-  it("holds 50 starters at most, each of a kind its area lists, and no example sentence", () => {
+  it("holds 50 starters at most, each of a kind its area lists", () => {
     const all = AREAS.flatMap((area) => area.starters);
     expect(all.length).toBeLessThanOrEqual(50);
     expect(all).toHaveLength(50);
     for (const area of AREAS) {
-      expect(area.ask).toBeNull();
       const kinds = area.kinds.map((k) => k.id);
       for (const starter of area.starters) expect(kinds).toContain(starter.kind);
     }

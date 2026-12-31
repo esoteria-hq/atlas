@@ -1,9 +1,5 @@
 """Routine configuration, execution cards and event admission dispatched on the shared socket."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from atlas.api import (
     card_attention,
     executions,
@@ -15,9 +11,6 @@ from atlas.api import (
     routines,
 )
 from atlas.api.method_answers import rpc
-
-if TYPE_CHECKING:
-    pass
 
 ROUTINE_ANSWERS = (
     rpc(

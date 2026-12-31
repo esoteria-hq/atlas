@@ -82,7 +82,6 @@ function startMachineEngine(options?: {
   sshHosts?: SshHostEntry[];
   reposByDevice?: Record<string, CodeGitRepoEntry[]>;
   onConnectSsh?: (params: Record<string, unknown>) => Promise<unknown>;
-  onDisconnectSsh?: (params: Record<string, unknown>) => Promise<unknown>;
   onCreateNodeCommand?: (params: Record<string, unknown>) => Promise<unknown>;
 }) {
   window.atlas = fakeBridge({
@@ -151,7 +150,6 @@ function startMachineEngine(options?: {
       });
     }
     if (method === "code_device.disconnect_ssh") {
-      if (options?.onDisconnectSsh) return options.onDisconnectSsh(params);
       return Promise.resolve({ disconnected: true });
     }
     if (method === "code_device.create_node_command") {

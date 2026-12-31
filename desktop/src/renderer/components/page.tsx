@@ -142,11 +142,9 @@ function Stats({ stats }: { stats: readonly Stat[] }) {
   );
 }
 
-/** Pressing the line asks about the page: `cue` says so at rest after the Compose key; `seen` is
- * the words printed after "and" when the cue's own words don't start with Ask. */
+/** Pressing the line asks about the page: `cue` says so at rest after the Compose key. */
 export interface LineKey {
   cue: string;
-  seen?: string;
   run: () => void;
 }
 
