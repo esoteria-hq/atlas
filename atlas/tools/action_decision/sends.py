@@ -48,9 +48,6 @@ def _makes_drafts(tool: Declaration) -> bool:
     return tool.connector.drafts is not None
 
 
-_COMMENTS = frozenset({"CreateLinearComment", "CreateFigmaComment"})
-
-
 def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False) -> bool | None:
     """True when `card`, just proposed, goes now through Auto Review (`auto_review_gate`), which
     may still keep it on its card (a block, a failed review, no reviewer); False when it waits for

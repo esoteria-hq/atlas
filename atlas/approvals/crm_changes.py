@@ -3,7 +3,6 @@ record read back, then the Rolodex page kept in step with what the CRM says now.
 
 import datetime
 import logging
-import sqlite3
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -27,9 +26,7 @@ class Unconfirmed(Exception):
     message says so, for the user."""
 
 
-async def make(
-    card: Card, reach: Reach, database: sqlite3.Connection, *, now: float
-) -> tuple[str, str]:
+async def make(card: Card, reach: Reach, *, now: float) -> tuple[str, str]:
     """Make the card's change and keep its Rolodex page in step; the record's CRM id, and why its
     note wasn't added ("" otherwise). Raises ProviderError (refused, or done otherwise than
     asked), Unconfirmed, and httpx errors when the CRM stops answering mid-way."""

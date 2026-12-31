@@ -113,13 +113,10 @@ async def cancel(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(shown(job, await heard(job, receipt, context)), ensure_ascii=False)
 
 
-def without_a_model(
-    agent: CodingAgentName, context: ToolContext, nothing: str, *, on_the_mac: bool = True
-) -> str | None:
+def without_a_model(agent: CodingAgentName, context: ToolContext, nothing: str) -> str | None:
     """The call's error, saying `nothing` happened, when the model relay can't call a model
     for Atlas's coding agent now (on a subscription with no key); None for a coding agent it
     doesn't serve, or when it can."""
-    del on_the_mac
     if not requires_relay(agent) or context.services.coding_wire is None:
         return None
     wire = context.services.coding_wire(messages=True)
@@ -142,8 +139,7 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
     mode = reply_mode(args)
     if mode is None:
         return tool_error("`mode` is queue, steer or interrupt.")
-    on_the_mac = job.place == MAC
-    if refused := without_a_model(job.agent, context, "Nothing was sent.", on_the_mac=on_the_mac):
+    if refused := without_a_model(job.agent, context, "Nothing was sent."):
         return refused
     if job.place == MAC:
         return await coding_on_the_mac.reply(job, args, context)

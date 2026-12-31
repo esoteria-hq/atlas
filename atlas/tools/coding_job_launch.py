@@ -102,7 +102,7 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     if not isinstance(picked, Chosen):
         return picked
     agent, where = picked.agent, picked.where
-    if refused := without_a_model(agent, context, "Nothing started.", on_the_mac=where == MAC):
+    if refused := without_a_model(agent, context, "Nothing started."):
         return refused
     model = text(args, "model")
     if model is not None and (refused := model_refused(agent, model)) is not None:

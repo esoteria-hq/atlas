@@ -22,7 +22,6 @@ from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext, register, schema_from_model
 from atlas.tools.ui_map import visible_rows, visible_surfaces
 
-type CapabilityKind = Literal["local_capability", "atlas_feature", "connector"]
 type ConnectorLiveStatus = Literal["connected", "needs_reconnect", "not_connected"]
 
 _MAX_CAPABILITIES = 8
