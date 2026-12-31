@@ -18,7 +18,7 @@ one; a change for the work at hand alone is not. A lasting change to a built-in 
 personal version too, which loads wherever the skill does (`docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md`); Brief notes are retired, and
 `UpdateBriefNotes` keeps only list, set_meetings, which meetings get a pre- or post-meeting
 brief, and set_crm {on}, whether a write-up brings its Deal update (`brief_notes.updates_crm`, on
-until switched off; `brief_execution._crm` tells the write-up run, and a rewrite changes nothing
+until switched off; `brief_execution.crm_mode` tells the write-up run, and a rewrite changes nothing
 more; off or on a rewrite the run has no EditCrmRecord and `write_up_crm` refuses its other CRM
 changes) (add, edit and remove answer where the change goes now). `UpdateSkill` takes any name and
 saves the skill under its valid form
