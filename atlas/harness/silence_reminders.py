@@ -10,7 +10,7 @@ from typing import cast
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.registry import REACT_TO_MESSAGE, SEND_TO_USER, concrete_call
 
-ACK_AFTER = 1
+ACK_AFTER = 2
 SEND_AFTER = 6
 
 VOICE_MEMO_SILENCE = (
@@ -79,6 +79,8 @@ def due(history: Sequence[Message], *, delegates: bool) -> str:
             shown = message.display_metadata
             if message.summary or shown.hidden or shown.from_atlas:
                 return ""
+            if shown.out_of_band:
+                continue
             break
         if message.role == "tool":
             if _ended_turn(message):

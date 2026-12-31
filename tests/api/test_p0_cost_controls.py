@@ -47,7 +47,7 @@ def test_background_runs_default_to_medium_effort_independent_of_chat_effort(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     efforts = config.language_model().effort
-    assert efforts.run == "high"
+    assert efforts.run == "medium"
     assert efforts.background_run == "medium"
     assert efforts.subagent_run == "medium"
     assert efforts.memory_upkeep == "low"
@@ -56,7 +56,7 @@ def test_background_runs_default_to_medium_effort_independent_of_chat_effort(
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Say hello")
     chat_call = next(body for body in fake_openai.requests if not is_side_call(body))
-    assert chat_call["reasoning"]["effort"] == "high"
+    assert chat_call["reasoning"]["effort"] == "medium"
 
     routine = rpc.call(
         "routine.save",
@@ -103,7 +103,7 @@ def test_cost_read_includes_recorded_token_totals(rpc: Rpc, fake_openai: FakeOpe
     assert overall["output_tokens"] >= for_task["output_tokens"]
 
 
-def test_compose_uses_low_effort_and_brief_thinking_nudge_while_chat_stays_high(
+def test_compose_uses_low_effort_and_brief_thinking_nudge_while_chat_defaults_medium(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     fake_openai.reply("[to read]\nThursday works.")
@@ -123,7 +123,7 @@ def test_compose_uses_low_effort_and_brief_thinking_nudge_while_chat_stays_high(
     )
 
     efforts = config.language_model().effort
-    assert efforts.run == "high"
+    assert efforts.run == "medium"
     assert efforts.compose == "low"
 
     before_chat = len(fake_openai.requests)
@@ -135,7 +135,7 @@ def test_compose_uses_low_effort_and_brief_thinking_nudge_while_chat_stays_high(
         for body in fake_openai.requests[before_chat:]
         if body.get("reasoning", {}).get("effort") != "none"
     )
-    assert chat_call["reasoning"]["effort"] == "high"
+    assert chat_call["reasoning"]["effort"] == "medium"
 
 
 def test_compose_effort_respects_per_model_override(

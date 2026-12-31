@@ -58,19 +58,26 @@ def _reminded(history: list[Message], reminder: str) -> list[Message]:
 SAID = ("SendToUser", {"content": "Looking into Acme now."})
 
 
-def test_a_turn_opened_with_two_calls_and_no_send_is_told_to_acknowledge() -> None:
+def test_a_turn_opened_with_three_calls_and_no_send_is_told_to_acknowledge() -> None:
     assert due([_asked(), *_reads(1)], delegates=True) == ""
-    assert due([_asked(), *_reads(2)], delegates=True) == START_OF_TURN_ACK
+    assert due([_asked(), *_reads(2)], delegates=True) == ""
+    assert due([_asked(), *_reads(3)], delegates=True) == START_OF_TURN_ACK
     two = _step(("WebSearch", {"query": "Acme"}), ("WebFetch", {"url": "https://acme.test"}))
-    assert due([_asked(), *two], delegates=True) == START_OF_TURN_ACK
+    assert due([_asked(), *two], delegates=True) == ""
+    three = _step(
+        ("WebSearch", {"query": "Acme"}),
+        ("WebFetch", {"url": "https://acme.test"}),
+        ("SearchRolodex", {"query": "Acme"}),
+    )
+    assert due([_asked(), *three], delegates=True) == START_OF_TURN_ACK
 
 
 def test_an_acknowledgement_or_a_reaction_first_needs_no_acknowledgement_reminder() -> None:
     assert due([_asked(), *_step(SAID), *_reads(6)], delegates=True) == ""
     reacted = _step(("ReactToMessage", {"message_address": "t1u", "reaction": "👍"}))
-    assert due([_asked(), *reacted, *_reads(2)], delegates=True) == ""
+    assert due([_asked(), *reacted, *_reads(3)], delegates=True) == ""
     attached = _step(("SendToUser", {"type": "attachment", "url": "file:///data/home/a.png"}))
-    assert due([_asked(), *attached, *_reads(2)], delegates=True) == START_OF_TURN_ACK
+    assert due([_asked(), *attached, *_reads(3)], delegates=True) == START_OF_TURN_ACK
 
 
 def test_more_than_six_calls_since_the_last_send_bring_one_update_reminder() -> None:
@@ -90,15 +97,18 @@ def test_the_count_starts_again_from_the_reminder_and_from_each_send() -> None:
     assert due([*reminded, *update, *_reads(3)], delegates=True) == ""
 
 
-def test_an_ignored_acknowledgement_reminder_comes_again_after_two_more_calls() -> None:
-    reminded = _reminded([_asked(), *_reads(2)], START_OF_TURN_ACK)
-    assert due([*reminded, *_reads(1)], delegates=True) == ""
-    assert due([*reminded, *_reads(2)], delegates=True) == START_OF_TURN_ACK
+def test_an_ignored_acknowledgement_reminder_comes_again_after_three_more_calls() -> None:
+    reminded = _reminded([_asked(), *_reads(3)], START_OF_TURN_ACK)
+    assert due([*reminded, *_reads(2)], delegates=True) == ""
+    assert due([*reminded, *_reads(3)], delegates=True) == START_OF_TURN_ACK
 
 
-def test_a_message_sent_while_atlas_works_opens_a_turn_of_its_own() -> None:
+def test_a_mid_turn_followup_after_acknowledgement_never_forces_a_second_ack() -> None:
     history = [_asked(), *_step(SAID), *_reads(2), _asked("Also check Globex.", out_of_band=True)]
-    assert due([*history, *_reads(2)], delegates=True) == START_OF_TURN_ACK
+    assert due([*history, *_reads(3)], delegates=True) == ""
+    assert due([*history, *_reads(5)], delegates=True) == DELEGATING_SEND_TO_USER_SILENCE
+    unacked = [_asked(), *_reads(1), _asked("Also check Globex.", out_of_band=True)]
+    assert due([*unacked, *_reads(2)], delegates=True) == START_OF_TURN_ACK
 
 
 def test_turns_nobody_opened_get_no_reminder() -> None:

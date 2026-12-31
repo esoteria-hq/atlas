@@ -530,7 +530,7 @@ def test_the_engine_starts_without_the_claude_extra() -> None:
 def test_claude_subscription_applies_chosen_reasoning_effort(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:
-    assert rpc.call("model_key.get")["effort"] == "high"
+    assert rpc.call("model_key.get")["effort"] == "medium"
     for chosen in ("xhigh", "max", "low"):
         updated = rpc.call("model_key.set_effort", {"effort": chosen})
         assert updated["effort"] == chosen

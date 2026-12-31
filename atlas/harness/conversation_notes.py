@@ -119,10 +119,9 @@ OUTPUT_LIMIT_NOTE = (
 )
 
 FIRST_STEP_PACE = (
-    "[Opening step: if this needs tools or a lookup, keep thinking brief on this step and go "
-    "straight to a short SendToUser acknowledgement and your first tool call, then do your full "
-    "analysis once tool results return. If you are answering directly without tools, think as "
-    "thoroughly as the answer needs.]"
+    "[Opening step: keep thinking brief. Run quick 1-2 call lookups directly without an "
+    "acknowledgement turn; for longer work, send one short SendToUser acknowledgement with your "
+    "first tool call. If answering without tools, think as deeply as needed.]"
 )
 
 

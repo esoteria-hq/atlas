@@ -645,7 +645,7 @@ def test_codex_standby_falls_back_cold_when_idle_process_dies(
 def test_codex_standby_refuses_when_account_switches_to_api_key_while_idle(
     rpc: Rpc, fake_codex: FakeCodex
 ) -> None:
-    rpc.call("model_key.save_background", {"mode": "inherit", "effort": "high"})
+    rpc.call("model_key.save_background", {"mode": "inherit", "effort": "medium"})
     _run_codex_routine(rpc, fake_codex, "Morning check", "Check morning inbox")
     assert len(fake_codex.started) == 1
     fake_codex.account = "apiKey"
@@ -678,7 +678,7 @@ def test_codex_standby_evicts_on_effort_change_and_boots_fresh_with_new_effort(
 def test_codex_standby_from_routine_serves_fresh_chat_and_warm_follow_up_on_one_process(
     rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
 ) -> None:
-    rpc.call("model_key.save_background", {"mode": "inherit", "effort": "high"})
+    rpc.call("model_key.save_background", {"mode": "inherit", "effort": "medium"})
     _run_codex_routine(rpc, fake_codex, "Pre-chat check", "Check inbox before chat")
     clock.now += timedelta(seconds=30)
 

@@ -411,6 +411,38 @@ def test_how_a_turn_works_guides_delta_only_post_progress_updates() -> None:
     assert "only what is new" in section.lower()
     assert "never repeat" in section.lower()
     assert "mid-turn" in section.lower()
+    assert "even a quick lookup" not in section.lower()
+    assert "second acknowledgement" in section.lower()
+    assert "ready answer first" in section.lower()
+
+
+def test_quick_weather_lookup_does_not_count_toward_delegation_nudge() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from atlas.harness import after_step
+    from atlas.harness.loop import RunContext
+
+    run = cast(
+        RunContext,
+        SimpleNamespace(
+            tool_context=SimpleNamespace(
+                run=SimpleNamespace(kind=SimpleNamespace(own_conversation=True, name="chat"))
+            ),
+            handed_off=False,
+            own_rounds=0,
+            delegate_note="",
+        ),
+    )
+    assert after_step.nudge(run, ["GetWeather"], started=False) is False
+    assert run.own_rounds == 0
+    assert run.delegate_note == ""
+    assert after_step.nudge(run, ["WebSearch"], started=False) is True
+    assert run.own_rounds == 1
+    assert run.delegate_note == ""
+    assert after_step.nudge(run, ["WebFetch"], started=False) is True
+    assert run.own_rounds == 2
+    assert run.delegate_note != ""
 
 
 class _FakeClock:

@@ -108,7 +108,7 @@ def test_the_request_names_the_model_effort_privacy_and_output_limit(
     sent = ("model", "reasoning", "store", "include", "max_output_tokens", "stream")
     assert {key: request[key] for key in sent} == {
         "model": "gpt-6-luna",
-        "reasoning": {"effort": "high", "summary": "auto"},
+        "reasoning": {"effort": "medium", "summary": "auto"},
         "store": False,
         "include": ["reasoning.encrypted_content"],
         "max_output_tokens": 32_000,

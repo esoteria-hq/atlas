@@ -176,7 +176,7 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     assert "notify=[]" in codex.argv
     assert 'developer_instructions=""' in codex.argv
     assert 'personality="none"' in codex.argv
-    assert 'model_reasoning_effort="high"' in codex.argv
+    assert 'model_reasoning_effort="medium"' in codex.argv
     assert "memories.use_memories=false" in codex.argv
     assert "memories.generate_memories=false" in codex.argv
     assert (codex.thread["sandbox"], codex.thread["approvalPolicy"]) == ("read-only", "never")
@@ -575,8 +575,8 @@ def test_codex_subscription_applies_chosen_reasoning_effort(
     from atlas.harness.model_apis import OPENAI
 
     assert OPENAI.effort("max") == "xhigh"
-    assert rpc.call("model_key.get")["effort"] == "high"
-    for chosen in ("xhigh", "max", "ultra", "medium"):
+    assert rpc.call("model_key.get")["effort"] == "medium"
+    for chosen in ("xhigh", "max", "ultra", "high"):
         assert rpc.call("model_key.set_effort", {"effort": chosen})["effort"] == chosen
         fake_codex.turn(Step(_said(ANSWER)))
         session = rpc.call("session.create")["session_id"]
