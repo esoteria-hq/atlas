@@ -62,9 +62,6 @@ def test_a_config_from_before_rounds_still_loads_and_its_end_of_day_hour_does_no
     assert "end_of_day_hour" not in settings.model_dump()
 
 
-@pytest.mark.parametrize(
-    "section,key", [("rolodex", "ai_concurrency"), ("llm_wiki", "concurrency")]
-)
 def _settled_config(text: str) -> None:
     file = paths.config_file()
     file.parent.mkdir(parents=True, exist_ok=True)

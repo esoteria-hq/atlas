@@ -7,7 +7,6 @@ from pathlib import Path
 from atlas.store.db import connect
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.trace_command_cases import at_hour, atlas, chat, ran_at, refused, sessions_listed
-from tests.trace_command_cases import dana as dana
 
 
 def test_trace_list_session_prints_that_sessions_runs_oldest_first(isolated_home: Path) -> None:

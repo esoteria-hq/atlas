@@ -1,7 +1,6 @@
 """Tests for scripts/install_web_bundle.py: packing, Ed25519 signing/verification, SHA-512
 integrity checks, safe extraction, local copy, and HTTP downgrade refusal."""
 
-import functools
 import http.server
 import io
 import tarfile
@@ -58,8 +57,6 @@ def _seed_built_checkout(root: Path) -> None:
 
 @contextmanager
 def _serve_dir(directory: Path) -> Generator[str]:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
-
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args: object, **kwargs: object) -> None:
             super().__init__(*args, directory=str(directory), **kwargs)  # pyright: ignore[reportArgumentType] - SimpleHTTPRequestHandler forwards socket args
@@ -67,7 +64,6 @@ def _serve_dir(directory: Path) -> Generator[str]:
         def log_message(self, format: str, *args: object) -> None:
             return
 
-    _ = handler
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

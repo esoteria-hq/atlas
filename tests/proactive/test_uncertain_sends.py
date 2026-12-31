@@ -4,7 +4,6 @@ import asyncio
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -23,8 +22,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.proactive.test_card_press_copy import ended_run, pressed
 from tests.proactive.test_side_call_copy import side_call
 from tests.trace_command_cases import atlas, chat
-
-type Json = dict[str, Any]
 
 START = datetime(2026, 10, 10, 9, 0, tzinfo=UTC)
 

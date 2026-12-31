@@ -33,9 +33,6 @@ class Server:
         self.ran: list[tuple[str, ...]] = []
         self.running: set[str] = set()
 
-    def home(self, profile: profiles.Profile) -> Path:
-        return profile.atlas_home
-
     def notes(self, profile: profiles.Profile) -> list[str]:
         with sqlite3.connect(paths.database(profile.atlas_home)) as reading:
             found = [body for (body,) in reading.execute("SELECT body FROM notes")]
