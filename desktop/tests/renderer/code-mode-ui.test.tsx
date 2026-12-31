@@ -94,7 +94,7 @@ function renderReply(target: Reply) {
         <NavigatorContext value={createNavigator("home")}>
           <SidePaneContext value={createSidePane()}>
             <ChatContext value={stores}>
-              <CodeReplyView reply={target} newest rating={null} askAgain={null} />
+              <CodeReplyView reply={target} newest askAgain={null} />
             </ChatContext>
           </SidePaneContext>
         </NavigatorContext>

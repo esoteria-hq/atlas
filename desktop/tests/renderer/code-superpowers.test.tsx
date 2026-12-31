@@ -363,7 +363,7 @@ describe("CodeReplyView Allow for session on approval cards", () => {
               <SidePaneContext value={createSidePane()}>
                 <ChatContext value={stores}>
                   <DecideContext value={decide}>
-                    <CodeReplyView reply={makeReply([part])} newest rating={null} askAgain={null} />
+                    <CodeReplyView reply={makeReply([part])} newest askAgain={null} />
                   </DecideContext>
                 </ChatContext>
               </SidePaneContext>

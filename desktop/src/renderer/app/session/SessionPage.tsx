@@ -355,7 +355,6 @@ export function SessionPage() {
       quoted={quoted}
       onClearQuote={() => setQuotedIn(null)}
       onJumpToQuote={jumpToQuote}
-      quiet={chatHidden && waiting > 0}
       placeholder={
         holdsWork
           ? SAY_WHAT_TO_CHANGE

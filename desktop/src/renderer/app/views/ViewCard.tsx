@@ -219,12 +219,7 @@ function CardView({
         raised && "raise",
       )}
     >
-      <ViewHead
-        server={card.server}
-        raised={raised}
-        fromHelper={fromHelper}
-        onOpenBeside={onOpenBeside}
-      />
+      <ViewHead server={card.server} fromHelper={fromHelper} onOpenBeside={onOpenBeside} />
       {failed ? (
         <ViewFailed
           card={card}

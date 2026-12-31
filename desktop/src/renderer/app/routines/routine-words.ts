@@ -2,14 +2,13 @@
 // runs.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesModel.ts and
 // RoutinesSentence.ts.
-import type { RoutineStopReason, RoutineTrigger } from "../../../contract/generated";
+import type { RoutineStopReason } from "../../../contract/generated";
 import {
   type Routine,
   type RoutineReading,
   type RoutineSuggestion,
   type Run,
   type SkipReason,
-  endsSaid,
   eventSaid,
   scheduleSaid,
   sentenceOf,
@@ -286,35 +285,6 @@ export function howOften(
 export function cadenceOf(runs: string): string {
   const said = lower(runs);
   return said.length <= 40 ? said : `${said.slice(0, 39).replace(/\s+\S*$/, "")}…`;
-}
-
-export function whenSaid(
-  trigger: RoutineTrigger | null | undefined,
-  nextAt: number | null,
-  endsAt?: number | null,
-): string {
-  const ends = endsSaid(endsAt);
-  return `${runsSaid(trigger, nextAt)}${ends ? ` · until ${ends}` : ""}`;
-}
-
-function runsSaid(trigger: RoutineTrigger | null | undefined, nextAt: number | null): string {
-  const schedule = trigger?.kind === "schedule" ? trigger.cron : null;
-  const timezone =
-    trigger?.kind === "schedule" || trigger?.kind === "once" ? trigger.timezone : null;
-  const zone =
-    timezone && timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone
-      ? ` (${timezone})`
-      : "";
-  const watching = watchingSaid(trigger);
-  const runs = `${schedule ? scheduleSaid(schedule) : "Once"}${zone}${watching ? `, ${watching}` : ""}`;
-  if (nextAt === null) return eventSaid(trigger) ?? runs;
-  const next = new Date(nextAt * 1000).toLocaleString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: timezone ?? undefined,
-  });
-  return `${runs} · ${schedule ? "next " : ""}${next.replace(",", "")}${schedule ? "" : `, ${clockIn(nextAt * 1000, timezone)}`}`;
 }
 
 export const PAGE_WORDS = {

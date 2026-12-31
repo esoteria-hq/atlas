@@ -22,7 +22,7 @@ interface PtyTabItem {
 
 type PtyTabStatus =
   | { kind: "starting" }
-  | { kind: "running"; shellName: string }
+  | { kind: "running" }
   | { kind: "exited"; exitCode: number | null }
   | { kind: "error"; message: string };
 
@@ -86,11 +86,6 @@ function readTerminalFontFamily(): string {
   if (typeof document === "undefined") return FALLBACK_MONO;
   const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim();
   return mono || FALLBACK_MONO;
-}
-
-function shellBasename(shellPath: string): string {
-  const parts = shellPath.split(/[\\/]+/).filter(Boolean);
-  return parts.at(-1) ?? shellPath;
 }
 
 type PtyPaneHandles = readonly [
@@ -224,7 +219,7 @@ function createPtyPaneController({
       ptyId = result.ptyId;
       lastCols = terminal.cols;
       lastRows = terminal.rows;
-      onStatus({ kind: "running", shellName: shellBasename(result.shell) });
+      onStatus({ kind: "running" });
       if (initialCommand) bridge.write(result.ptyId, `${initialCommand}\r`);
       scheduleFit();
       if (focusFree(host.closest("main"))) terminal.focus();

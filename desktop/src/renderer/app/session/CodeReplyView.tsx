@@ -28,7 +28,7 @@ import { AskedCardsFor } from "../cards/AskedCards";
 import { CodingJobCards } from "../cards/CodingJobCard";
 import { AiChangeNote } from "./AiChangeNote";
 import { InfoCards } from "../cards/InfoCards";
-import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
+import { type AskAgain, AnswerKeys } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
 import {
   ADVISOR_TOOL,
@@ -123,7 +123,6 @@ export function CodeReplyView({
   stopping?: boolean;
   statusLine?: string | null;
   statusNote?: string | null;
-  rating?: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: ((quote: QuotedReply) => void) | undefined;
   plan?: ReactNode;
