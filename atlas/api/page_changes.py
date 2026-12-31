@@ -67,8 +67,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-type _DbVersion = tuple[int, int]
-
 
 @dataclass(frozen=True)
 class _LastRead:
@@ -325,7 +323,6 @@ class PageChanges:
         self._reader_db: sqlite3.Connection | None = None
         self._settle_db: sqlite3.Connection | None = None
         self._reader_epoch = 0
-        self._last_data_version: _DbVersion | None = None
         self._last_connections_state: object = None
         self._last_settle_change: tuple[int, int] | None = None
         self._stamped: dict[tuple[ChangedPage, ...], _Stamped] = {}
@@ -531,7 +528,6 @@ class PageChanges:
         self._reader_epoch += 1
         self._read_at.clear()
         self._served_at.clear()
-        self._last_data_version = None
         self._last_connections_state = None
         self._last_settle_change = None
         self._stamped.clear()
@@ -585,13 +581,11 @@ class PageChanges:
             database = self._reader_database()
             (version,) = database.execute("PRAGMA data_version").fetchone()
             data_version = (self._reader_epoch, int(version))
-            self._last_data_version = data_version
             if stamps.needs_refresh(data_version, need):
                 database.execute("BEGIN")
                 try:
                     (version,) = database.execute("PRAGMA data_version").fetchone()
                     data_version = (self._reader_epoch, int(version))
-                    self._last_data_version = data_version
                     stamps.refresh(database, data_version, need)
                 finally:
                     if database.in_transaction:

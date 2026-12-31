@@ -282,7 +282,7 @@ def _write_up(
 ) -> tuple[str, frozenset[str] | None]:
     if kind != "post":
         return instruction, None
-    crm = _crm(database, edition)
+    crm = crm_mode(database, edition)
     told = instruction + _rewriting(edition) + _CRM_TOLD[crm]
     if crm == "on":
         told += _deals_told(database, (meeting or {}).get("attendees") or [])
@@ -307,9 +307,6 @@ def crm_mode(database: sqlite3.Connection, edition: str) -> Literal["on", "off",
     if not _updates_crm_here(database):
         return "off"
     return "rewrite" if edition == "rewrite" else "on"
-
-
-_crm = crm_mode
 
 
 _CRM_TOLD = {
