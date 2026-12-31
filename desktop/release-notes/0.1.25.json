@@ -1,0 +1,27 @@
+{
+  "new": [
+    {
+      "name": "Live streaming Claude replies",
+      "sentence": "Chats on Claude plans and Anthropic keys now stream replies word by word as they are written."
+    },
+    {
+      "name": "Faster built-in voice",
+      "sentence": "Read aloud, voice memos, and voice calls with Atlas's own voice start speaking in about a second without pauses."
+    },
+    {
+      "name": "Quicker everyday chat replies",
+      "sentence": "Chats default to faster reasoning and answer quick lookups directly without extra waiting messages."
+    },
+    {
+      "name": "Instant Rolodex lookups",
+      "sentence": "Looking someone up in the Rolodex answers right away after imports while search indexing finishes in the background."
+    }
+  ],
+  "fixed": [
+    "Dictate and Compose now stay docked at the bottom of your active display instead of jumping across the screen.",
+    "Words before and after web searches on Claude and ChatGPT plans now separate cleanly instead of running together.",
+    "Live status updates in coding chats now follow the session's chosen model instead of falling back to the default.",
+    "Fixed dozens of edge-case bugs across chats, tools, Settings, dark mode contrast, and desktop dictation."
+  ],
+  "more_fixes": 0
+}
