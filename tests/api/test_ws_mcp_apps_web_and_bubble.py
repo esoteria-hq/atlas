@@ -140,7 +140,6 @@ def test_serves_mcp_app_with_profile_bearer_or_cookie_and_mints_view_token(
     database, client, _, profile_token = web_env
     card = _seed_card(database)
 
-    # Bearer header authentication
     by_bearer = client.get(
         f"/mcp-apps/{card.id}",
         headers={"Authorization": f"Bearer {profile_token}"},
@@ -149,13 +148,11 @@ def test_serves_mcp_app_with_profile_bearer_or_cookie_and_mints_view_token(
     assert by_bearer.text == APP_HTML
     assert "connect-src" not in by_bearer.headers["content-security-policy"]
 
-    # Same-origin cookie authentication (matching Web Canvas security)
     client.cookies.set(AUTH_COOKIE, profile_token)
     by_cookie = client.get(f"/mcp-apps/{card.id}")
     assert by_cookie.status_code == 200
     assert by_cookie.text == APP_HTML
 
-    # Token mint endpoint returns a valid signed URL
     minted = client.post(
         f"/mcp-apps/{card.id}/token",
         headers={"Authorization": f"Bearer {profile_token}"},
@@ -177,11 +174,9 @@ def test_refuses_missing_invalid_wrong_card_or_expired_token_and_404s_unknown_ca
     card = _seed_card(database)
     other = _seed_card(database, tool_call_id="call-2")
 
-    # Unauthenticated request -> 401
     assert client.get(f"/mcp-apps/{card.id}").status_code == 401
     assert client.post(f"/mcp-apps/{card.id}/token").status_code == 401
 
-    # Malformed / forged token -> 401
     assert (
         client.get(f"/mcp-apps/{card.id}", params={"token": "not-a-valid-token"}).status_code == 401
     )
@@ -189,15 +184,12 @@ def test_refuses_missing_invalid_wrong_card_or_expired_token_and_404s_unknown_ca
     tampered = valid[:-1] + ("0" if valid[-1] != "0" else "1")
     assert client.get(f"/mcp-apps/{card.id}", params={"token": tampered}).status_code == 401
 
-    # Token minted for another card -> 401
     other_token = issue_mcp_app_view_token(other.id, secret=SIGNING_SECRET, now=clock.now)
     assert client.get(f"/mcp-apps/{card.id}", params={"token": other_token}).status_code == 401
 
-    # Expired token -> 401
     clock.now += VIEW_TOKEN_TTL_SECONDS + 5.0
     assert client.get(f"/mcp-apps/{card.id}", params={"token": valid}).status_code == 401
 
-    # Valid auth for non-existent card -> 404
     missing_token = issue_mcp_app_view_token("missing-card", secret=SIGNING_SECRET, now=clock.now)
     assert client.get("/mcp-apps/missing-card", params={"token": missing_token}).status_code == 404
     assert (
