@@ -16,7 +16,6 @@ from atlas.connections import mail, mail_reading
 from atlas.connections.reach import Reach, Using
 from atlas.harness.agent import Agent
 from atlas.integrations.errors import ProviderError
-from atlas.integrations.mail_types import MailHeaders
 from atlas.proactive import events
 from atlas.store import connections, observations, tasks, waits
 from atlas.store import first_discovery as discovery
@@ -116,7 +115,7 @@ async def collect(agent: Agent, using: Using) -> None:
                     [
                         (h.thread_id, h.received, h.provider_id)
                         for h in page.messages
-                        if not h.promotion and not bulk(h)
+                        if not h.promotion and not h.bulk
                     ],
                     page.cursor,
                 )
@@ -128,11 +127,6 @@ async def collect(agent: Agent, using: Using) -> None:
         if pending:
             _admit(agent, using, reach, pending)
             return
-
-
-def bulk(headers: MailHeaders) -> bool:
-    """Mail sent to many by a list or a machine, by the same headers the Rolodex reads."""
-    return headers.bulk
 
 
 def _recover(using: Using) -> bool:

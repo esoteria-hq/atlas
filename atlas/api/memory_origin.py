@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from atlas import files_computer
 from atlas.api.contracts.memory import MemorySource
-from atlas.memory import daily, log
+from atlas.memory import daily
 from atlas.memory.daily import Learned
 from atlas.memory.log import MemoryChange
 from atlas.store import finished_work, glances
@@ -46,11 +46,6 @@ class Origin:
                 f" in {self.source.channel}" if self.source.channel else ""
             )
         return f"From your chat “{self.source.title}”" if self.source.title else "From a chat"
-
-
-def wrote(change: MemoryChange) -> bool:
-    """A change that wrote its line (never a remove or a move, nor an Undo putting one back)."""
-    return log.wrote(change)
 
 
 class Origins:

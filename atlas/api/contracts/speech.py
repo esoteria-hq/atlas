@@ -86,14 +86,6 @@ class SpeechVoiceOption(BaseModel):
     note: str
 
 
-def _no_languages() -> list[SpeechLanguageOption]:
-    return []
-
-
-def _no_voices() -> list[SpeechVoiceOption]:
-    return []
-
-
 class LocalTtsModelView(BaseModel):
     """Built-in local ONNX voice-memo TTS model and its download state."""
 
@@ -106,7 +98,7 @@ class LocalTtsModelView(BaseModel):
     state: LocalTtsState
     received: int | None = None
     total: int | None = None
-    voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+    voices: list[SpeechVoiceOption] = Field(default_factory=list[SpeechVoiceOption])
 
 
 class LocalTtsServerView(BaseModel):
@@ -129,7 +121,7 @@ class CloudTtsView(BaseModel):
     id: str
     name: str
     available: bool
-    voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+    voices: list[SpeechVoiceOption] = Field(default_factory=list[SpeechVoiceOption])
 
 
 class TtsView(BaseModel):
@@ -158,8 +150,8 @@ class SpeechView(BaseModel):
     cloud: list[CloudSpeechModelView]
     language: str = "auto"
     voice: str = "af_heart"
-    languages: list[SpeechLanguageOption] = Field(default_factory=_no_languages)
-    voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+    languages: list[SpeechLanguageOption] = Field(default_factory=list[SpeechLanguageOption])
+    voices: list[SpeechVoiceOption] = Field(default_factory=list[SpeechVoiceOption])
     tts: TtsView | None = None
 
 

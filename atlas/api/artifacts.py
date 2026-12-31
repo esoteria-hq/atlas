@@ -185,7 +185,7 @@ async def text_preview(connection: Connection, params: ArtifactParams) -> Artifa
     if file is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "This file is no longer kept.")
     try:
-        content = _whole(connection.database, file)
+        content = published_files.whole(connection.database, file)
     except (ValueError, OSError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return await file_reads.words(content, file.media_type, file.name)
@@ -201,7 +201,7 @@ async def sheets(connection: drive_reads.Reading, params: ArtifactParams) -> Art
 
     async def kept() -> ArtifactSheetsResult:
         try:
-            content = _whole(connection.database, found)
+            content = published_files.whole(connection.database, found)
         except (ValueError, OSError) as error:
             raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
         return await file_reads.sheets(content, found.media_type, found.name)
@@ -210,10 +210,6 @@ async def sheets(connection: drive_reads.Reading, params: ArtifactParams) -> Art
     if placed is None or office_kind(file.name) != "spreadsheet":
         return await kept()
     return await drive_reads.sheets(connection, file, placed, kept)
-
-
-def _whole(database: sqlite3.Connection, file: published_files.PublishedFile) -> bytes:
-    return published_files.whole(database, file)
 
 
 def view(
@@ -328,7 +324,7 @@ async def save_to_drive(
     if file is None:
         return ArtifactDriveResult(refused="file_missing")
     try:
-        content = _whole(connection.database, file)
+        content = published_files.whole(connection.database, file)
         if unplaced(drive, connection.database, file):
             placed = await place_noted(drive, connection.database, file, content)
             url = placed.drive_file.link

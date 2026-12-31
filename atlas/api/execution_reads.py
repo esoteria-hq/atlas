@@ -206,8 +206,7 @@ def work_for(card: execution_cards.Card, reads: Reads) -> Work:
         stuck is not None
         or waiting
         or any(
-            t.id in family
-            and not t.superseded
+            not t.superseded
             and t.status == "waiting"
             and waits.meaning(t.wait_reason) in {"question", "stuck", None}
             for t in members

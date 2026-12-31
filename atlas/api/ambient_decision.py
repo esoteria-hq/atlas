@@ -379,7 +379,7 @@ def watched(database: sqlite3.Connection, item: open_items.Item) -> bool:
     return (
         item.status == "open"
         and item.monitoring not in OPEN_ITEM_MONITORING.group("inactive")
-        and _asked_for(database, item)
+        and asked_words(database, item) is not None
     )
 
 
@@ -544,10 +544,6 @@ def _item_line(database: sqlite3.Connection, item: open_items.Item) -> str:
         )
         + ")"
     )
-
-
-def _asked_for(database: sqlite3.Connection, item: open_items.Item) -> bool:
-    return asked_words(database, item) is not None
 
 
 def rules(memory: Path | None = None) -> str:

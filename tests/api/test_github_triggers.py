@@ -12,7 +12,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from atlas.api import github_event_context, github_events
+from atlas.api import github_events, source_authority
 from atlas.integrations.tokens import Tokens, save_tokens
 from atlas.store import (
     coding_job_repositories,
@@ -485,12 +485,12 @@ def test_github_event_context_verifies_connected_account_authority(
         occurred_at=now,
         context={"account_grants": observations.grants_of(github_connection)},
     )
-    assert github_event_context.current(database, obs) is True
+    assert source_authority.admitted(database, obs) is True
 
     connections.mark_needs_reconnect(
         database, github_connection, "Token revoked.", reason=None, now=now + 1
     )
-    assert github_event_context.current(database, obs) is False
+    assert source_authority.admitted(database, obs) is False
 
     stale_grants = observations.Observation(
         source=github_events.GITHUB_SOURCE,
@@ -508,5 +508,5 @@ def test_github_event_context_verifies_connected_account_authority(
         scopes=("repo", "read:org"),
         now=now + 2,
     )
-    assert github_event_context.current(database, obs) is True
-    assert github_event_context.current(database, stale_grants) is False
+    assert source_authority.admitted(database, obs) is True
+    assert source_authority.admitted(database, stale_grants) is False

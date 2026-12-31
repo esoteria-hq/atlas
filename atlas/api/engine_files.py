@@ -7,7 +7,7 @@ import base64
 import binascii
 import json
 import os
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -312,15 +312,13 @@ def _read_cursor(cursor: str) -> tuple[float, str]:
     return float(changed), path
 
 
-def _answers() -> Iterator[tuple[str, _Answer]]:
-    yield "files.changed", changed
-    yield "files.scope", scope
-    yield "files.read", read
-    yield "files.search", search
-    yield "files.list", list_folder
-    yield "files.write", write
-    yield "files.patch", patch
-    yield "files.change", change
-
-
-_ANSWERS: dict[str, _Answer] = dict(_answers())
+_ANSWERS: dict[str, _Answer] = {
+    "files.changed": changed,
+    "files.scope": scope,
+    "files.read": read,
+    "files.search": search,
+    "files.list": list_folder,
+    "files.write": write,
+    "files.patch": patch,
+    "files.change": change,
+}

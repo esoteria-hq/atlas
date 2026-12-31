@@ -30,10 +30,6 @@ class ImessageSearchParams(BaseModel):
     cursor: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def _missing_id(value: str | None) -> bool:
-    return value is None
-
-
 def _unset(value: object) -> bool:
     return value is None or value == [] or value == {}
 
@@ -78,7 +74,7 @@ class TextMessage(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    message_id: str | None = Field(default=None, exclude_if=_missing_id)
+    message_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     chat_id: str = Field(description="The conversation it is in, for imessage_read.")
     chat: str = Field(
         description=(
@@ -161,10 +157,6 @@ class ImessageSearchResult(BaseModel):
     )
 
 
-def _no_ids(value: bool) -> bool:
-    return not value
-
-
 class ImessageReadParams(BaseModel):
     """One conversation, by its id from a search, or the user's one-to-one with `person`: its
     newest texts before `before` (ISO 8601; null: now), newest first; with `cursor` (a page's
@@ -178,18 +170,16 @@ class ImessageReadParams(BaseModel):
     before: str | None
     limit: int
     cursor: str | None = None
-    include_ids: bool = Field(default=False, exclude_if=_no_ids)
+    include_ids: bool = Field(default=False, exclude_if=lambda value: not value)
     full: bool = Field(
-        default=False, exclude_if=_no_ids, description="As ImessageSearchParams' `full`."
+        default=False,
+        exclude_if=lambda value: not value,
+        description="As ImessageSearchParams' `full`.",
     )
 
 
 # The service a conversation goes over, as Messages names it; the Mac says iMessage for any other.
 type ImessageService = Literal["iMessage", "SMS", "RCS"]
-
-
-def _unsaid(value: ImessageService | None) -> bool:
-    return value is None
 
 
 class Conversation(BaseModel):
@@ -203,7 +193,7 @@ class Conversation(BaseModel):
     )
     service: ImessageService | None = Field(
         default=None,
-        exclude_if=_unsaid,
+        exclude_if=lambda value: value is None,
         description="The service it goes over. A Mac running an older Atlas leaves it out.",
     )
 
@@ -229,10 +219,6 @@ class ImessageReadResult(BaseModel):
     )
 
 
-def _no_files(files: list[str]) -> bool:
-    return not files
-
-
 class ImessageSendParams(BaseModel):
     """A text sent from Messages as the user: into the conversation `chat_id` (a group, or a
     one-to-one over the service it uses: iMessage, SMS or RCS), else to `to`'s handle over
@@ -245,7 +231,7 @@ class ImessageSendParams(BaseModel):
     chat_id: str | None
     to: str | None
     text: str
-    files: list[str] = Field(default_factory=list[str], exclude_if=_no_files)
+    files: list[str] = Field(default_factory=list[str], exclude_if=lambda files: not files)
 
 
 class ImessageSendResult(BaseModel):

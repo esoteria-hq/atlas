@@ -37,7 +37,7 @@ from atlas.api.contracts.trail import (
     TrailUndoResult,
 )
 from atlas.api.contracts.worth import Worth
-from atlas.api.memory_origin import Origins, wrote
+from atlas.api.memory_origin import Origins
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import skill_suggestions
@@ -110,7 +110,7 @@ def trail_answers(
         else trail_kept.kept_since(database, zone, since)
     )
     changes, reviewed = log.read(), _lessons_learned()
-    memory = {_MEMORY + change.id: change for change in changes or [] if wrote(change)}
+    memory = {_MEMORY + change.id: change for change in changes or [] if log.wrote(change)}
     worded = [*kept, *how_much_moved.learned(changes or []), *(reviewed or [])]
     entries: list[Entry | Placed] = [
         *worded,

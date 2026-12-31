@@ -12,7 +12,14 @@ from atlas.authority import AuthorityChanged
 from atlas.connections import instantly_reads
 from atlas.connections.reach import Reach
 from atlas.integrations.errors import ProviderError
-from atlas.store import campaign_providers, campaigns, connections, observations, source_positions
+from atlas.store import (
+    campaign_events,
+    campaign_providers,
+    campaigns,
+    connections,
+    observations,
+    source_positions,
+)
 from atlas.store.db import transaction
 from atlas.store.proactive_lifecycles import WAKE_UPS
 
@@ -35,15 +42,14 @@ def _owned(database: sqlite3.Connection, account: str, identifier: str) -> dict[
     ):
         return None
     event = next(
-        (event for event in campaign_events(database, row[0]) if event["id"] == identifier), None
+        (
+            event
+            for event in campaign_events.list_events(database, row[0], limit=100)
+            if event["id"] == identifier
+        ),
+        None,
     )
     return {"campaign": campaign, "binding": binding, "event": event} if event else None
-
-
-def campaign_events(database: sqlite3.Connection, campaign_id: str) -> list[dict[str, Any]]:
-    from atlas.store.campaign_events import list_events
-
-    return list_events(database, campaign_id, limit=100)
 
 
 def collect(reach: Reach) -> None:
