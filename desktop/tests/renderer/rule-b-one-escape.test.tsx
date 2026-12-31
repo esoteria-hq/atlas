@@ -1,5 +1,5 @@
 // Escape closes the topmost open thing, wherever focus is.
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { WAITING } from "../../preview/world-cards";
 import { FakeEngine } from "./fake-engine";
@@ -57,14 +57,12 @@ it("one layer per press: a menu over an open card closes first, the card on the 
   const { user } = await openMainWindow({ engine: cards() });
   await railTo(user, /^Needs you/);
   const card = await screen.findByRole("region", { name: /^Email to sam/ });
-  const more = screen.queryAllByRole("button", { name: /^More/ }).find((b) => card.contains(b));
-  if (more) {
-    await user.click(more);
-    await screen.findByRole("menu");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    expect(screen.getByRole("region", { name: /^Email to sam/ })).toBeInTheDocument();
-  }
+  const more = within(card).getByRole("button", { name: /^More/ });
+  await user.click(more);
+  await screen.findByRole("menu");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(screen.getByRole("region", { name: /^Email to sam/ })).toBeInTheDocument();
   act(() => card.focus());
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("region", { name: /^Email to sam/ })).toBeNull());

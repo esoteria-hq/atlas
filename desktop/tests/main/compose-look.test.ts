@@ -41,6 +41,7 @@ describe("the look, named", () => {
       picture: { kind: "none", reason: "unchecked_browser" },
     };
     await press(compose, "what is this?");
+    await vi.advanceTimersByTimeAsync(700);
     expect(lines(compose).filter((l) => /Looking at|Can't see/.test(l))).toEqual([]);
   });
 });

@@ -156,6 +156,7 @@ describe("a press over a never-look window", () => {
     });
     expect(selections).toBe(0);
     expect(compose.rings).toEqual([]);
+    await vi.advanceTimersByTimeAsync(700);
     const lines = compose.capsule.views.flatMap((view) =>
       view.kind === "working" && view.line ? [view.line] : [],
     );
