@@ -54,7 +54,6 @@ from atlas.harness import (
     model_server,
     model_tries,
     own_model,
-    plan_usage,
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
@@ -67,7 +66,7 @@ from atlas.model_providers import (
     provider,
     server_address,
 )
-from atlas.store import model_holds, model_keys, tried_models
+from atlas.store import model_keys, tried_models
 from atlas.store.model_keys import KeyRefused
 from atlas.store.subscription_waterfall import SubscriptionSpec
 from atlas.store.vault import VaultUnavailable
@@ -192,7 +191,7 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
     """Check the key with its provider and try the model with one small call
     (`model_tries.try_model`), then keep them; with no key, the one saved before
     (`model_keys.kept`), checked again. The check was a call that worked, so work
-    held for want of a key goes on at once (`_works`): a chat whose title call was refused
+    held for want of a key goes on at once (`clear_holds`): a chat whose title call was refused
     meanwhile is named as its run carries on (`Titler.chat_goes_on`), and a routine's description
     comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
     lifted."""
@@ -209,13 +208,15 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
             key,
             now=connection.accounts.clock().timestamp(),
             server=server,
-            keep_subscription=params.keep_subscription,
+            keep_subscription=(
+                params.keep_subscription or subscription_choice.in_config() is not None
+            ),
         )
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    _works(connection)
+    model_key_fallback_handlers.clear_holds(connection)
     return view(connection)
 
 
@@ -465,7 +466,7 @@ async def use_subscription(
     connection: RpcConnection, params: ModelKeyUseSubscriptionParams
 ) -> ModelKeyView:
     """Check the subscription named, then run the user's chats on it in place of any other, and let
-    work held for want of a key go on at once (`_works`). A key saved stays, for the work the
+    work held for want of a key go on at once (`clear_holds`). A key saved stays, for the work the
     subscription doesn't run yet."""
     if params.name == "chatgpt":
         return await _use_chatgpt(connection, params)
@@ -497,7 +498,7 @@ async def _use_claude(
         SubscriptionSpec("claude", token=token, sign_in=params.sign_in, model=chosen_model),
         now=connection.accounts.clock().timestamp(),
     )
-    _works(connection)
+    model_key_fallback_handlers.clear_holds(connection)
     return view(connection)
 
 
@@ -527,25 +528,19 @@ async def _use_chatgpt(
         SubscriptionSpec("chatgpt", sign_in=sign_in, version=checked.version, model=chosen_model),
         now=connection.accounts.clock().timestamp(),
     )
-    _works(connection)
+    model_key_fallback_handlers.clear_holds(connection)
     return view(connection)
-
-
-def _works(connection: RpcConnection) -> None:
-    connection.agent.warm_chats.evict_all()
-    plan_usage.forget_readings()
-    model_holds.works(
-        connection.database,
-        now=connection.accounts.clock().timestamp(),
-        release_plan_limit=True,
-    )
 
 
 async def leave_subscription(
     connection: RpcConnection, params: ModelKeyLeaveSubscriptionParams
 ) -> ModelKeyView:
-    model_keys.leave_subscription(connection.database, name=params.name)
-    _works(connection)
+    database = connection.database
+    pinned = subscription_choice.in_config()
+    if pinned is not None and (params.name is None or params.name == pinned):
+        return view(connection)
+    if model_keys.leave_subscription(database, name=params.name):
+        model_key_fallback_handlers.clear_holds(connection)
     return view(connection)
 
 

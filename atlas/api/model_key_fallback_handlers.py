@@ -22,7 +22,13 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.config_supplies import at_plan_limit
-from atlas.harness import codex_program, plan_usage, subscription_waterfall, who_answers
+from atlas.harness import (
+    codex_program,
+    plan_usage,
+    subscription_choice,
+    subscription_waterfall,
+    who_answers,
+)
 from atlas.store import model_holds, model_keys, plan_limit_waits
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import KeyRefused
@@ -106,6 +112,29 @@ def save_subscription_for_role(
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
 
+def active_subscription_limited(database: sqlite3.Connection, *, now: float) -> bool:
+    """Whether a $0 subscription is connected and no runnable subscription is available at `now`."""
+    return bool(subscription_waterfall.connected_subscriptions(database)) and not (
+        subscription_waterfall.ordered_subscriptions(database, now=now)
+    )
+
+
+def clear_holds(connection: RpcConnection) -> None:
+    """Clear model holds after a model-key or subscription change, preserving `plan_limit` holds
+    and `plan-limit` waiting tasks while the active subscription path is still cooling down."""
+    connection.agent.warm_chats.evict_all()
+    plan_usage.forget_readings()
+    now = connection.accounts.clock().timestamp()
+    database = connection.database
+    if active_subscription_limited(database, now=now):
+        found = model_holds.problem(database)
+        if found is None or found.kind == "plan_limit":
+            return
+        model_holds.works(database, now=now, release_plan_limit=False)
+        return
+    model_holds.works(database, now=now, release_plan_limit=True)
+
+
 def make_answers(
     view_of: Callable[[RpcConnection], ModelKeyView],
 ) -> tuple[MethodAnswer, ...]:
@@ -114,15 +143,18 @@ def make_answers(
     async def swap_subscriptions(
         connection: RpcConnection, _: ModelKeySwapSubscriptionsParams
     ) -> ModelKeyView:
+        if subscription_choice.in_config() is not None:
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                "Remove the model line from config.yaml before swapping subscriptions.",
+            )
         now = connection.accounts.clock().timestamp()
         if waterfall_store.swap(connection.database, now=now) is None:
             raise RpcError(
                 RpcErrorCode.INVALID_PARAMS,
                 "Connect both Claude and ChatGPT subscriptions before swapping them.",
             )
-        model_holds.works(connection.database, now=now, release_plan_limit=True)
-        connection.agent.warm_chats.evict_all()
-        plan_usage.forget_readings()
+        clear_holds(connection)
         return view_of(connection)
 
     async def approve_paid_fallback(
