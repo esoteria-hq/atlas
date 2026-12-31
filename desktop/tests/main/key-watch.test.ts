@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KeyWatch } from "../../src/main/keys";
 import type { HelperReply } from "../../src/main/helper/protocol";
-import type { CapsuleView } from "../../src/preload/bridge";
 import type { KeysHealth } from "../../src/shared/key-health";
 import { DEFAULT_KEYS, type KeyChoices } from "../../src/shared/keys";
 
@@ -23,7 +22,6 @@ function watch(
   const replies = [...(options.replies ?? [])];
   const held: string[] = [];
   const taken = new Set(options.taken ?? []);
-  const shown: CapsuleView[] = [];
   const told: KeysHealth[] = [];
   const logged: string[] = [];
   const helper = {
@@ -58,7 +56,7 @@ function watch(
   const choose = (next: KeyChoices) => {
     keys = next;
   };
-  return { keyWatch, helper, held, shown, told, logged, choose, taken };
+  return { keyWatch, helper, held, told, logged, choose, taken };
 }
 
 describe("the keys watched", () => {
@@ -73,17 +71,16 @@ describe("the keys watched", () => {
   });
 
   it("armed at once says nothing and holds no backup", async () => {
-    const { keyWatch, held, shown, logged } = watch({ replies: [{ ok: true }] });
+    const { keyWatch, held, logged } = watch({ replies: [{ ok: true }] });
     await keyWatch.start();
     expect(keyWatch.now.trouble).toBeNull();
     expect(held).toEqual([]);
-    expect(shown).toEqual([]);
     expect(logged).toEqual([]);
     keyWatch.stop();
   });
 
   it("a missing permission is named at once, logged, and Dictate moves to ⌥⇧Space", async () => {
-    const { keyWatch, held, shown, told, logged } = watch({
+    const { keyWatch, held, told, logged } = watch({
       replies: [{ ok: false, error: "accessibility_denied" }],
     });
     await keyWatch.start();
@@ -93,7 +90,6 @@ describe("the keys watched", () => {
     });
     expect(held).toEqual(["Alt+Shift+Space"]);
     expect(told.at(-1)?.trouble).toBe("accessibility_denied");
-    expect(shown).toEqual([]);
     expect(logged).toEqual([
       "Atlas's keys aren't armed: accessibility_denied",
       "Dictate is on its backup key while fn can't be heard.",
@@ -129,7 +125,7 @@ describe("the keys watched", () => {
   });
 
   it("a helper that fails is told only once it fails twice, once a launch, never on the capsule", async () => {
-    const { keyWatch, shown, logged } = watch({
+    const { keyWatch, logged } = watch({
       replies: [
         { ok: false, error: "helper_exited" },
         { ok: false, error: "helper_exited" },
@@ -141,7 +137,6 @@ describe("the keys watched", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     const afterTwo = logged.length;
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(shown).toEqual([]);
     expect(afterTwo).toBeGreaterThan(atFirst);
     expect(logged.filter((line) => line.startsWith("Atlas's keys aren't armed"))).toEqual([
       "Atlas's keys aren't armed: helper_exited",
@@ -185,10 +180,9 @@ describe("the keys watched", () => {
   });
 
   it("names the globe key's other job while Dictate is on fn, and not on a chord", async () => {
-    const { keyWatch, choose, shown, logged } = watch({ replies: [{ ok: true }], globe: 2 });
+    const { keyWatch, choose, logged } = watch({ replies: [{ ok: true }], globe: 2 });
     await keyWatch.start();
     expect(keyWatch.now.globeKeyAlso).toBe("opens the emoji picker");
-    expect(shown).toEqual([]);
     expect(logged).toContain(
       "macOS also opens the emoji picker on every fn press. Settings, Voice and keys can set the globe key to Do Nothing",
     );

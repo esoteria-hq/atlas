@@ -280,7 +280,7 @@ describe("writeRichClipboard", () => {
 
 describe("selectedRichContent", () => {
   it("returns selected text and HTML when selection lies inside the container", () => {
-    const { container } = render(
+    render(
       <div data-testid="reply">
         <p>
           Hello <strong>world</strong> today
@@ -301,7 +301,6 @@ describe("selectedRichContent", () => {
     expect(selected).not.toBeNull();
     expect(selected?.text).toBe("Hello world today");
     expect(selected?.html).toContain("<strong>world</strong>");
-    expect(container).toBeTruthy();
   });
 
   it("strips button, .markdown-copy, script, and style chrome from selected content", () => {

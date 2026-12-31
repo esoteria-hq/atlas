@@ -21,7 +21,6 @@ describe("where the capsule stands", () => {
     expect(bounds.y + bounds.height).toBe(work.y + work.height);
     expect(bounds.height).toBe(114);
     expect(bounds.width).toBe(600);
-    expect(38).toBeLessThanOrEqual(40);
     expect(sheetRoom(work).sheetWidest).toBe(w < 1440 ? 420 : 480);
   });
 

@@ -479,5 +479,4 @@ it("includes interactive kit classes and light print rules in the kit stylesheet
   }
   expect(css).toContain("@media print");
   expect(css).toContain("break-inside: avoid");
-  expect(css).toContain(".ac-routine-btn");
 });

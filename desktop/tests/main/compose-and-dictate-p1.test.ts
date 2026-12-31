@@ -67,8 +67,6 @@ describe("D1: secure_input and Windows private-window capture privacy", () => {
   });
 });
 
-describe("D2: Windows KeyTap reconciles stale modifier bits against GetAsyncKeyState", () => {});
-
 describe("D3: Compose Tab insertion target on Windows and Linux", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -110,8 +108,6 @@ describe("D3: Compose Tab insertion target on Windows and Linux", () => {
     expect(compose.clipboard.written).toEqual([]);
   });
 });
-
-describe("D4: Windows deferred browser selection copy avoids Ctrl+Alt+Shift+C", () => {});
 
 describe("D5: Compose double-press while transcribing preserves Press 1 context", () => {
   beforeEach(() => vi.useFakeTimers());

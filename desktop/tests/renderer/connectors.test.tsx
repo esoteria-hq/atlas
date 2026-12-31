@@ -165,12 +165,6 @@ describe("Connectors: adding apps", () => {
     await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "zebra");
     expect(screen.getByRole("heading", { name: "No app called “zebra”." })).toBeInTheDocument();
     expect(screen.queryByText(/^Try a tool's name/)).toBeNull();
-  });
-
-  it("a search that finds nothing connected suggests tools that are connected", async () => {
-    const { user } = await openConnectors();
-    await user.type(await screen.findByRole("searchbox", { name: "Search connectors" }), "zebra");
-    expect(screen.getByRole("heading", { name: "No app called “zebra”." })).toBeInTheDocument();
     expect(screen.queryByText(/HubSpot or Stripe/)).toBeNull();
   });
 

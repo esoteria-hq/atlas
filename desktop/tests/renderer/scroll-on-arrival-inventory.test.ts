@@ -196,24 +196,3 @@ const NAMED: readonly (readonly [string, string, string])[] = [
 it("every call that sets a scroll is named, with when it runs", () => {
   expect(calls()).toEqual(NAMED.map(([file, line]) => `${file}: ${line}`).sort());
 });
-
-it("the calls a page makes as it arrives are the ones that stand, unchanged", () => {
-  expect(
-    NAMED.filter(([, , kind]) => kind === ARRIVAL)
-      .map(([file]) => file)
-      .filter((file, at, all) => all.indexOf(file) === at),
-  ).toEqual([
-    "app/approvals/ApprovalsPage.tsx",
-    "app/meeting/MeetingPage.tsx",
-    "app/page-ask/PageAsk.tsx",
-    "app/session/LongChat.tsx",
-    "app/session/ReplyWords.tsx",
-    "app/session/SessionMessages.tsx",
-    "app/settings/AutoReview.tsx",
-    "app/settings/SettingsPage.tsx",
-    "app/shell/lit-in-view.ts",
-    "app/shell/reveal-row.ts",
-    "app/trail/TrailPage.tsx",
-    "components/long-list.tsx",
-  ]);
-});

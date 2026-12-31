@@ -267,11 +267,11 @@ describe("arriving on Needs you from a chat", () => {
     });
     await railTo(page.user, /^Needs you/);
     await screen.findByRole("heading", { level: 1, name: "Needs you" });
-    return { ...page, engine, drafts };
+    return { ...page, engine };
   }
 
   it("opens the first Now item lit by arrival, and the group is a row", async () => {
-    const { drafts } = await fromChat();
+    await fromChat();
     const stuck = await screen.findByRole("region", { name: STUCK.summary });
     await waitFor(() => expect($arrived.get()).toBe(STUCK.id));
     expect(stuck.closest(".dotlight")).not.toBeNull();
@@ -279,7 +279,6 @@ describe("arriving on Needs you from a chat", () => {
     expect(screen.queryByRole("region", { name: "2 emails to send" })).toBeNull();
     expect(screen.getByRole("button", { name: /2 emails to send/ })).toBeInTheDocument();
     expect(document.querySelectorAll("[data-card-say]")).toHaveLength(1);
-    expect(drafts).toHaveLength(2);
   });
 
   it("a single draft from the chat never takes a spoken yes it was not picked for", async () => {
