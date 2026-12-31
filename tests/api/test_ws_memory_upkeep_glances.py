@@ -370,6 +370,7 @@ def test_an_hour_with_no_new_glance_makes_no_model_call(
     fake_openai.reply({"learnings": []}, when=is_memory_upkeep_call)
     clock.now += timedelta(hours=1)
     wait_until(lambda: len(upkeep_calls(fake_openai)) == 1, "the first pass")
+    upkeep_checked(clock)
 
     clock.now += timedelta(hours=1)
     upkeep_checked(clock)

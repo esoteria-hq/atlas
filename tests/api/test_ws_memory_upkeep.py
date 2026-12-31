@@ -126,6 +126,7 @@ def test_an_hour_with_nothing_new_makes_no_model_call(
     )
     clock.now += timedelta(hours=1)
     wait_until(lambda: entries_on_disk(isolated_home, "USER.md") == ["Lives in Pune"], "learned")
+    upkeep_checked(clock)
 
     clock.now += timedelta(minutes=59)
     time.sleep(0.5)
@@ -327,6 +328,7 @@ def test_a_changed_fact_keeps_its_previous_value_and_dates_in_the_line(
     )
     clock.now += timedelta(hours=1)
     wait_until(lambda: entries_on_disk(isolated_home, "USER.md") == ["Lives in Bangalore"], "first")
+    upkeep_checked(clock)
     user_says(fake_openai, rpc, chat, "I moved to Delhi this week")
     fake_openai.reply(
         {
@@ -426,6 +428,32 @@ def test_what_atlas_knows_says_when_memory_was_last_and_is_next_kept_up_to_date(
     facts = rpc.call("memory.files")["business"]
 
     assert (facts["rewritten_at"], facts["next_at"]) == (looked, looked + 3600)
+
+
+def test_what_atlas_knows_keeps_the_previous_check_time_while_a_pass_is_still_running(
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, isolated_home: Path
+) -> None:
+    upkeep_checked(clock)
+    before = clock.now.timestamp()
+    chat = rpc.call("session.create")["session_id"]
+    user_says(fake_openai, rpc, chat, "I'm Rowan")
+    hold = Hold()
+    fake_openai.reply(
+        hold,
+        {"learnings": [answered_learning("I'm Rowan", "Rowan", section="name")]},
+        when=is_memory_upkeep_call,
+    )
+
+    clock.now += timedelta(hours=1)
+    hold.wait_reached()
+
+    assert rpc.call("memory.files")["business"]["rewritten_at"] == before
+
+    hold.release()
+    upkeep_checked(clock)
+
+    assert rpc.call("memory.files")["business"]["rewritten_at"] == clock.now.timestamp()
+    assert entries_on_disk(isolated_home, "USER.md") == ["Name: Rowan"]
 
 
 def test_the_upkeep_never_learns_again_what_the_user_said_to_forget(
