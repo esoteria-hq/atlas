@@ -17288,6 +17288,238 @@ export interface TeachingListResult {
   demonstrations: TeachingView[];
 }
 
+// atlas.api.contracts.teammate_outcomes: Teammate Outcomes over the WebSocket: measurable goals,
+// readings, ROI tasks, versioned approval cards, spend tracking, and budget caps.
+
+export type OutcomeCadence = "hourly" | "daily" | "weekly";
+
+export type OutcomeDirection = "up" | "down";
+
+export type OutcomeStatus =
+  | "proposed"
+  | "scoping"
+  | "awaiting_approval"
+  | "running"
+  | "paused_budget"
+  | "completed"
+  | "stopped";
+
+export type OutcomeBudgetPeriod = "none" | "lifetime" | "monthly";
+
+export type OutcomeTaskStatus = "todo" | "working" | "done";
+
+export type OutcomeCardKind = "metric" | "plan" | "change" | "budget" | "complete" | "stop";
+
+export type OutcomeCardState = "pending" | "approved" | "declined" | "superseded";
+
+export type OutcomeMetricAnswer = "track" | "dismiss";
+
+export type OutcomeMetricAnswerResult = "approved" | "declined" | "already_resolved";
+
+export type OutcomePlanDecision = "approve" | "decline";
+
+export type OutcomePlanDecisionResult = "approved" | "declined" | "superseded";
+
+export type OutcomeEndMode = "complete" | "stop";
+
+/** One dated measurement point on a Teammate Outcome. */
+export interface TeammateOutcomeReadingView {
+  id: string;
+  observed_at: number;
+  value: number;
+  note?: string;
+}
+
+/** One ROI-ordered work area on a Teammate Outcome. */
+export interface TeammateOutcomeTaskView {
+  title: string;
+  expected_effect?: string;
+  estimated_usd?: number | null;
+  status: OutcomeTaskStatus;
+}
+
+/** Full-tree USD spend accrued for a Teammate Outcome and its budget status. */
+export interface TeammateOutcomeSpendView {
+  period: OutcomeBudgetPeriod;
+  limit_usd?: number | null;
+  period_spent_usd: number;
+  total_spent_usd: number;
+  exceeded?: boolean;
+}
+
+/** Previously approved Outcome fields shown as a diff on change or budget cards. */
+export interface TeammateOutcomePreviousView {
+  title: string;
+  goal: string;
+  target?: number | null;
+  direction: OutcomeDirection;
+  budget_period: OutcomeBudgetPeriod;
+  budget_usd?: number | null;
+}
+
+/** Versioned proposal currently waiting for user approval on an Outcome. */
+export interface TeammateOutcomePendingProposalView {
+  kind: OutcomeCardKind;
+  revision: number;
+  title: string;
+  goal: string;
+  target?: number | null;
+  direction: OutcomeDirection;
+  budget_period: OutcomeBudgetPeriod;
+  budget_usd?: number | null;
+  tasks?: TeammateOutcomeTaskView[];
+  note?: string;
+  previous?: TeammateOutcomePreviousView | null;
+}
+
+/** Compact active Outcome summary attached to a Teammate roster entry. */
+export interface TeammateOutcomeSummary {
+  id: string;
+  title: string;
+  metric_name: string;
+  unit: string;
+  direction: OutcomeDirection;
+  status: OutcomeStatus;
+  baseline?: number | null;
+  latest_value?: number | null;
+  target?: number | null;
+  spend: TeammateOutcomeSpendView;
+  has_pending_approval?: boolean;
+}
+
+/** One versioned inline Outcome decision card rendered in a Teammate chat. */
+export interface TeammateOutcomeCardView {
+  id: string;
+  outcome_id: string;
+  teammate_id: string;
+  session_id: string;
+  kind: OutcomeCardKind;
+  revision: number;
+  state: OutcomeCardState;
+  title: string;
+  goal: string;
+  metric_name: string;
+  unit: string;
+  cadence: OutcomeCadence;
+  direction: OutcomeDirection;
+  baseline?: number | null;
+  target?: number | null;
+  budget_period: OutcomeBudgetPeriod;
+  budget_usd?: number | null;
+  tasks?: TeammateOutcomeTaskView[];
+  note?: string;
+  previous?: TeammateOutcomePreviousView | null;
+  created_at: number;
+  resolved_at?: number | null;
+}
+
+/** Full Teammate Outcome detail view including readings, ROI tasks, and spend. */
+export interface TeammateOutcomeView {
+  id: string;
+  teammate_id: string;
+  session_id: string;
+  title: string;
+  goal: string;
+  metric_name: string;
+  unit: string;
+  cadence: OutcomeCadence;
+  direction: OutcomeDirection;
+  baseline?: number | null;
+  latest_value?: number | null;
+  target?: number | null;
+  info: string;
+  status: OutcomeStatus;
+  revision: number;
+  budget_period: OutcomeBudgetPeriod;
+  budget_usd?: number | null;
+  tasks: TeammateOutcomeTaskView[];
+  readings: TeammateOutcomeReadingView[];
+  spend: TeammateOutcomeSpendView;
+  pending_approval?: TeammateOutcomePendingProposalView | null;
+  report_routine_id?: string | null;
+  started_at?: number | null;
+  completed_at?: number | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface TeammateOutcomeGetParams {
+  teammate_id: string;
+}
+
+export interface TeammateOutcomeGetResult {
+  outcome?: TeammateOutcomeView | null;
+  recent: TeammateOutcomeView[];
+  cards: TeammateOutcomeCardView[];
+}
+
+export interface TeammateOutcomeListParams {
+  teammate_id?: string | null;
+  include_closed?: boolean;
+}
+
+export interface TeammateOutcomeListResult {
+  outcomes: TeammateOutcomeView[];
+}
+
+export interface TeammateOutcomeStartParams {
+  request_key?: string | null;
+  teammate_id: string;
+  goal: string;
+}
+
+export interface TeammateOutcomeStartResult {
+  started: boolean;
+  task_id?: string | null;
+}
+
+export interface TeammateOutcomeAnswerMetricParams {
+  request_key?: string | null;
+  outcome_id: string;
+  answer: OutcomeMetricAnswer;
+}
+
+export interface TeammateOutcomeAnswerMetricResult {
+  result: OutcomeMetricAnswerResult;
+  outcome: TeammateOutcomeView;
+}
+
+export interface TeammateOutcomeDecidePlanParams {
+  request_key?: string | null;
+  outcome_id: string;
+  revision: number;
+  decision: OutcomePlanDecision;
+  budget_period?: OutcomeBudgetPeriod | null;
+  budget_usd?: number | null;
+}
+
+export interface TeammateOutcomeDecidePlanResult {
+  result: OutcomePlanDecisionResult;
+  outcome: TeammateOutcomeView;
+}
+
+export interface TeammateOutcomeUpdateBudgetParams {
+  request_key?: string | null;
+  outcome_id: string;
+  budget_period: OutcomeBudgetPeriod;
+  budget_usd?: number | null;
+}
+
+export interface TeammateOutcomeUpdateBudgetResult {
+  outcome: TeammateOutcomeView;
+  resumed: boolean;
+}
+
+export interface TeammateOutcomeStopParams {
+  request_key?: string | null;
+  outcome_id: string;
+  mode: OutcomeEndMode;
+}
+
+export interface TeammateOutcomeStopResult {
+  outcome: TeammateOutcomeView;
+}
+
 // atlas.api.contracts.teammates: Persistent Teammates over the WebSocket: roster, profiles, private
 // memories, and handoffs.
 
@@ -17339,6 +17571,7 @@ export interface TeammateView {
   coding_count?: number;
   waiting_count?: number;
   last_activity_at?: number | null;
+  active_outcome?: TeammateOutcomeSummary | null;
 }
 
 /** One entry in a Teammate's private profile or dated journal. */
@@ -20985,6 +21218,32 @@ export interface RpcMethods {
   };
   /** Add or edit one entry in a Teammate's private profile or journal memory. */
   "teammate.memory_write": { params: TeammateMemoryWriteParams; result: TeammateMemoryWriteResult };
+  /** Track or dismiss a proposed Outcome metric card. */
+  "teammate.outcome_answer_metric": {
+    params: TeammateOutcomeAnswerMetricParams;
+    result: TeammateOutcomeAnswerMetricResult;
+  };
+  /** Approve or decline a versioned Outcome plan, change, budget, completion, or stop card. */
+  "teammate.outcome_decide_plan": {
+    params: TeammateOutcomeDecidePlanParams;
+    result: TeammateOutcomeDecidePlanResult;
+  };
+  /** Fetch a Teammate's active Outcome, recent closed Outcomes, and inline decision cards. */
+  "teammate.outcome_get": { params: TeammateOutcomeGetParams; result: TeammateOutcomeGetResult };
+  /** List Teammate Outcomes across one or all Teammates. */
+  "teammate.outcome_list": { params: TeammateOutcomeListParams; result: TeammateOutcomeListResult };
+  /** Start a new Outcome scoping conversation on a Teammate's chat session. */
+  "teammate.outcome_start": {
+    params: TeammateOutcomeStartParams;
+    result: TeammateOutcomeStartResult;
+  };
+  /** Directly mark an active Outcome completed or stopped. */
+  "teammate.outcome_stop": { params: TeammateOutcomeStopParams; result: TeammateOutcomeStopResult };
+  /** Update an active Outcome's USD budget cap and resume it if previously paused by budget. */
+  "teammate.outcome_update_budget": {
+    params: TeammateOutcomeUpdateBudgetParams;
+    result: TeammateOutcomeUpdateBudgetResult;
+  };
   /** Start a fresh conversation session for a Teammate while preserving its memory and routines. */
   "teammate.reset": { params: TeammateResetParams; result: TeammateResetResult };
   /** Promote a Teammate to Primary, demoting the previous Primary atomically. */

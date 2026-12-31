@@ -287,6 +287,8 @@ GOES_WITH_IT = frozenset(
         "tasks.session_id",
         "tasks.parent_id",
         "teammate_memories.source_session_id",
+        "teammate_outcomes.session_id",
+        "teammate_outcome_cards.session_id",
         "trace_calls.run_id",
         "trace_calls.job_run_id",
         "trace_experiments.source_run_id",

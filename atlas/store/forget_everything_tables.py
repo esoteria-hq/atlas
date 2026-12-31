@@ -537,6 +537,9 @@ TABLES: dict[str, Fate] = {
     "user_references": Forgotten("references"),
     "teammates": Forgotten("teammates"),
     "teammate_memories": GoesWith("teammates"),
+    "teammate_outcomes": GoesWith("teammates"),
+    "teammate_outcome_readings": GoesWith("teammates"),
+    "teammate_outcome_cards": GoesWith("teammates"),
     **_all(
         Forgotten("self-improvement history"),
         "draft_revisions",

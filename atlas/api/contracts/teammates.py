@@ -9,6 +9,7 @@ from atlas.api.contracts.code_tools import CodeApprovalMode
 from atlas.api.contracts.events import Effort
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.routines import RoutineStuckFix
+from atlas.api.contracts.teammate_outcomes import TeammateOutcomeSummary
 
 type TeammateMemoryKind = Literal["profile", "journal"]
 type HandoffDirection = Literal["incoming", "outgoing"]
@@ -67,6 +68,7 @@ class TeammateView(BaseModel):
     coding_count: int = 0
     waiting_count: int = 0
     last_activity_at: float | None = None
+    active_outcome: TeammateOutcomeSummary | None = None
 
 
 class TeammateMemoryView(BaseModel):
@@ -579,6 +581,7 @@ __all__ = [
     "TeammateLoginAttention",
     "TeammateMemoriesParams",
     "TeammateMemoriesResult",
+    "TeammateOutcomeSummary",
     "TeammateMemoryDeleteParams",
     "TeammateMemoryDeleteResult",
     "TeammateMemoryKind",

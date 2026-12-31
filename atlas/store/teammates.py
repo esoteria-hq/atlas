@@ -442,6 +442,22 @@ def delete_teammate(database: sqlite3.Connection, teammate_id: str, *, now: floa
             (teammate_id,),
         )
         database.execute(
+            "UPDATE teammate_outcome_readings SET deleted = 1 "
+            "WHERE deleted = 0 AND outcome_id IN "
+            "(SELECT id FROM teammate_outcomes WHERE teammate_id = ?)",
+            (teammate_id,),
+        )
+        database.execute(
+            "UPDATE teammate_outcome_cards SET state = 'superseded', resolved_at = ? "
+            "WHERE teammate_id = ? AND state = 'pending'",
+            (now, teammate_id),
+        )
+        database.execute(
+            "UPDATE teammate_outcomes SET deleted = 1, pending_approval_json = NULL, "
+            "updated_at = ? WHERE teammate_id = ? AND deleted = 0",
+            (now, teammate_id),
+        )
+        database.execute(
             "UPDATE routines SET deleted = 1, enabled = 0, next_at = NULL"
             " WHERE teammate_id = ? AND deleted = 0",
             (teammate_id,),
@@ -628,6 +644,9 @@ def _forget_all(forgetting: Forgetting) -> None:
     ]
     with transaction(database):
         database.execute("UPDATE routines SET teammate_id = NULL WHERE teammate_id IS NOT NULL")
+        database.execute("DELETE FROM teammate_outcome_cards")
+        database.execute("DELETE FROM teammate_outcome_readings")
+        database.execute("DELETE FROM teammate_outcomes")
         database.execute("DELETE FROM teammate_memories")
         database.execute("DELETE FROM teammates")
     for session_id in empty_sessions:
