@@ -493,23 +493,31 @@ export function useNewestFileOnceDone(
     const finished = wasStreaming.current && !streaming;
     wasStreaming.current = streaming;
     if (!finished || sessionId === null) return;
+    let alive = true;
     void queries
       .fetchQuery({
         queryKey: sessionFilesKey(sessionId),
         queryFn: () => filesApi.sessionFiles(sessionId),
       })
-      .then(({ files }) => {
-        const made = storedReplyId(replyId)
-          ? files.filter(answer.made)
-          : madeFiles.claim(replyId, files, storedAnswers(chat.$chat.get().messages));
-        const named = [...sent.split("\n").filter(Boolean), ...mediaPaths(words)].flatMap(
-          (path) => namedFile(files, path, answer) ?? [],
-        );
-        const sentHere = named.filter((file) => file.kind !== "image");
-        for (const file of sentHere) pane.follow(sessionId, fileItem(file));
-        const newest = sentHere.at(-1) ?? made.find((file) => file.kind !== "image");
-        if (newest) pane.offer(sessionId, fileItem(newest));
-      });
+      .then(
+        ({ files }) => {
+          if (!alive) return;
+          const made = storedReplyId(replyId)
+            ? files.filter(answer.made)
+            : madeFiles.claim(replyId, files, storedAnswers(chat.$chat.get().messages));
+          const named = [...sent.split("\n").filter(Boolean), ...mediaPaths(words)].flatMap(
+            (path) => namedFile(files, path, answer) ?? [],
+          );
+          const sentHere = named.filter((file) => file.kind !== "image");
+          for (const file of sentHere) pane.follow(sessionId, fileItem(file));
+          const newest = sentHere.at(-1) ?? made.find((file) => file.kind !== "image");
+          if (newest) pane.offer(sessionId, fileItem(newest));
+        },
+        () => undefined,
+      );
+    return () => {
+      alive = false;
+    };
   }, [
     streaming,
     words,
