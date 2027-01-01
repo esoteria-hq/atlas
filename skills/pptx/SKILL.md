@@ -1,6 +1,6 @@
 ---
 name: pptx
-description: "Use it any time a .pptx file is involved as input or output: read, edit, combine or split presentations, decks and slides, and how WriteDocument writes a deck: each slide on one of the deck's layouts, with tables, charts and speaker notes, every slide checked. For a new deck, or a change the user wants to a deck's slides, read the slides skill first. Trigger on deck, slides, presentation, PPT, PowerPoint, or a .pptx filename."
+description: "Use it any time a .pptx file is involved as input or output: read, edit, combine or split presentations, decks and slides, and how Atlas writes a deck: each slide on one of the deck's layouts, with tables, charts and speaker notes, every slide checked. For a new deck, or a change the user wants to a deck's slides, read the slides skill first. Trigger on deck, slides, presentation, PPT, PowerPoint, or a .pptx filename."
 requires_tools: [WriteDocument, CheckDocument]
 ---
 # PPTX files

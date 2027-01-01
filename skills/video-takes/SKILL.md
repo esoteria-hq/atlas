@@ -1,6 +1,6 @@
 ---
 name: "video-takes"
-description: "Use before every GenerateVideo call: image-to-video from a checked first frame."
+description: "Use before generating any video take: image-to-video from a checked first frame."
 ---
 
 ---

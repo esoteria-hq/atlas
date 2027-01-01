@@ -1,6 +1,6 @@
 ---
 name: "video-frames"
-description: "Use before drawing any character, place, prop or shot first frame with GenerateImage."
+description: "Use before generating any character, place, prop, or shot first frame image."
 ---
 
 ---

@@ -1,6 +1,6 @@
 ---
 name: code-changes
-description: "When the user asks for any coding work in a repository (fix a bug in our repo, build or change a feature, refactor, find out why the code behaves the way it does, build an app from scratch), read this before you act: it hands the work to a coding job with CodingAgent and says what to do while it runs. A quick look at a file, a diff or a pull request that changes nothing is the source-control skill's."
+description: "When the user asks for any coding work in a repository (fix a bug in our repo, build or change a feature, refactor, find out why the code behaves the way it does, build an app from scratch), read this before you act: it hands the work to a coding job and says what to do while it runs. A quick look at a file, a diff or a pull request that changes nothing is the source-control skill's."
 ---
 
 # Code changes
