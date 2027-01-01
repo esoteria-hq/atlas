@@ -65,7 +65,7 @@ export async function check({ page, verify, rpc, evidence }) {
   await button("Disconnect").click();
   const confirm = page.getByRole("dialog", { name: "Disconnect Linear?" });
   await confirm.getByRole("button", { name: "Disconnect" }).click();
-  await button("Connect again").waitFor();
+  await confirm.waitFor({ state: "hidden" });
   await button("Connect Linear").waitFor({ timeout: 60_000 });
   await page.screenshot({ path: join(evidence, "disconnected.png") });
   const after = event();
