@@ -23,6 +23,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { IconName } from "../components/icon";
+import { useReachNow } from "../store/reach";
 import { dateIn, clockIn } from "../lib/time";
 import { cap, lower } from "../lib/words";
 import {
@@ -393,7 +394,8 @@ const recheck = (runs: readonly { status: string }[] | undefined): number | fals
 /** The routines, read again while the page is open (more often while a run the user started is
  * going), or only when an engine that follows them says they changed. */
 export function useRoutines() {
-  return useQuery(routinesQuery(useRoutinesApi()));
+  const open = useReachNow() === "open";
+  return useQuery({ ...routinesQuery(useRoutinesApi()), enabled: open });
 }
 
 export const routinesQuery = (sources: Pick<RoutinesApi, "routines">) =>

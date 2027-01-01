@@ -2,6 +2,7 @@
 // it.
 import { useQuery } from "@tanstack/react-query";
 import { useOutOfDate } from "../components/out-of-date";
+import { useReachNow } from "../store/reach";
 import { useChatApi } from "./chat-engine";
 import { kept } from "./page-copy";
 
@@ -38,14 +39,15 @@ export function useSessionMarks(): {
   outOfDate: boolean;
 } {
   const api = useChatApi();
-  const extras = useQuery({ queryKey: EXTRAS_KEY, queryFn: () => api.chatExtras() });
+  const open = useReachNow() === "open";
+  const extras = useQuery({ queryKey: EXTRAS_KEY, queryFn: () => api.chatExtras(), enabled: open });
   const on = (extras.data ?? NO_EXTRAS).marks;
   const read = useQuery({
     queryKey: MARKS_KEY,
     queryFn: () => api.sessionMarks(),
-    enabled: on,
+    enabled: on && open,
     ...kept,
-    refetchInterval: on ? MARKS_EVERY_MS : false,
+    refetchInterval: on && open ? MARKS_EVERY_MS : false,
   });
   const outOfDate = useOutOfDate([read]);
   return {

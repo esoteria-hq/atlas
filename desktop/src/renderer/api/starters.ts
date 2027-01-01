@@ -2,6 +2,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useOutOfDate } from "../components/out-of-date";
+import { useReachNow } from "../store/reach";
 import type {
   DayStarter,
   StartersTodayResult,
@@ -78,7 +79,8 @@ export function useStarters(enabled = true): {
   outOfDate: boolean;
 } {
   const [visitedAt] = useState(() => Date.now());
-  const read = useQuery({ ...startersQuery(useChatApi(), visitedAt), enabled });
+  const open = useReachNow() === "open";
+  const read = useQuery({ ...startersQuery(useChatApi(), visitedAt), enabled: enabled && open });
   const outOfDate = useOutOfDate(enabled ? [read] : []);
   return { starters: read.data ?? (read.isError ? NO_STARTERS : NOT_READ), outOfDate };
 }

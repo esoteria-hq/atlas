@@ -17,6 +17,7 @@ import { keepNow, kept } from "../../api/page-copy";
 import { useOutOfDate } from "../../components/out-of-date";
 import { isRecord } from "../../../shared/narrow";
 import { useEachEnding } from "../../store/screen";
+import { useReachNow } from "../../store/reach";
 import { needsTheRep, WORKING_WAITS } from "../../lib/wait-words";
 
 const LIVE = new Set(["ready", "running"]);
@@ -53,10 +54,11 @@ export function useTasks({
   running?: boolean | ((tasks: TaskView[]) => boolean);
 }) {
   const engine = useEngine();
+  const open = useReachNow() === "open";
   const reads = !!sessionId || !!taskId;
   const read = useQuery({
     ...tasksQuery(engine, sessionId, taskId),
-    enabled: reads,
+    enabled: reads && open,
     refetchInterval: (query) => {
       const tasks = query.state.data?.tasks ?? [];
       const goes = typeof running === "function" ? running(tasks) : running;
@@ -67,8 +69,8 @@ export function useTasks({
   const { refetch } = read;
   const stopped = running === false;
   useEffect(() => {
-    if (reads && stopped) void refetch();
-  }, [reads, stopped, refetch]);
+    if (reads && open && stopped) void refetch();
+  }, [reads, open, stopped, refetch]);
   return read;
 }
 
@@ -148,9 +150,10 @@ export function useHandOvers({
   working: boolean;
 }): TaskView[] {
   const engine = useEngine();
+  const open = useReachNow() === "open";
   const read = useQuery({
     queryKey: ["durable-tasks", sessionId, "hand-overs"],
-    enabled: !!sessionId,
+    enabled: !!sessionId && open,
     queryFn: () => engine.request("task.list", { session_id: sessionId, hand_overs: true }),
     refetchInterval: (query) => {
       const tasks = query.state.data?.tasks ?? [];

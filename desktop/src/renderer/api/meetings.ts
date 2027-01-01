@@ -8,6 +8,7 @@ import type {
   MeetingBriefState,
 } from "../../contract/generated";
 import { followed } from "./followed-pages";
+import { useReachNow } from "../store/reach";
 import { useMeetingsApi } from "./live-meetings";
 import type { MeetingView, MeetingVisualImage } from "./meeting";
 import { kept } from "./page-copy";
@@ -142,7 +143,8 @@ export interface RecordingActionsApi {
 
 /** The meetings from `from` to `to` (ms); null when this Atlas can't read a calendar. */
 export function useMeetings(from: number, to: number, enabled = true) {
-  return useQuery({ ...meetingsQuery(useMeetingsApi(), from, to), enabled });
+  const open = useReachNow() === "open";
+  return useQuery({ ...meetingsQuery(useMeetingsApi(), from, to), enabled: enabled && open });
 }
 
 const REACH = 14 * 3_600_000;

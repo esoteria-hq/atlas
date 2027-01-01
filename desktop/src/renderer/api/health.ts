@@ -3,6 +3,7 @@ import { type Query, useQuery } from "@tanstack/react-query";
 import type { ModelProblemKind } from "../../contract/generated";
 import { useConnectorsApi } from "./engine-connectors";
 import { followed } from "./followed-pages";
+import { useReachNow } from "../store/reach";
 
 /** What broke when Atlas's AI model can't run: its message, recovery action, and reset time. */
 export interface ModelHealthAlert {
@@ -62,9 +63,11 @@ const MODEL_OFF_EVERY_MS = 60_000;
 
 export function useHealth() {
   const connectors = useConnectorsApi();
+  const open = useReachNow() === "open";
   return useQuery({
     queryKey: HEALTH_KEY,
     queryFn: () => connectors.health(),
+    enabled: open,
     ...followed(["connections", "model", "browser"], ({ state }: Query<HealthAlert | null>) =>
       state.data?.kind === "model" ? MODEL_OFF_EVERY_MS : false,
     ),

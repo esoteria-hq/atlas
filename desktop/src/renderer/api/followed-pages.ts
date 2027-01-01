@@ -8,6 +8,7 @@ import { kept } from "./page-copy";
 import { invalidateHere, readAgainOneAtATime } from "./read-again";
 
 const following = new Set<ChangedPage>();
+let disconnected = false;
 
 /** Spread into a read of what `page` shows (or every page of a list, for a read that rests on
  * several), in place of `kept` and its timer: kept as `kept` is, read again `every` ms (or never,
@@ -24,7 +25,7 @@ export function followed<Q>(
     meta: { ...kept.meta, pages },
     staleTime: () => (told() ? Infinity : kept.staleTime),
     refetchInterval: (query: Q) =>
-      told() ? false : typeof every === "function" ? every(query) : every,
+      disconnected || told() ? false : typeof every === "function" ? every(query) : every,
   };
 }
 
@@ -65,13 +66,16 @@ export function followPages(engine: EngineClient, queries: QueryClient): () => v
       following.add(page);
     }
   });
+  disconnected = engine.state !== "open";
   const offState = engine.onState((state) => {
-    if (state !== "open") following.clear();
+    disconnected = state !== "open";
+    if (disconnected) following.clear();
   });
   return () => {
     offEvent();
     offState();
     following.clear();
+    disconnected = false;
   };
 }
 
