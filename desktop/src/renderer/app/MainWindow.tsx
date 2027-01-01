@@ -401,11 +401,7 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
       healthAfterRun(queries, ended);
       const open = chat.$chat.get().sessionId;
       if (ended !== undefined) {
-        if (open)
-          void queries.invalidateQueries(
-            { queryKey: sessionFilesKey(open) },
-            { cancelRefetch: false },
-          );
+        if (open) void queries.invalidateQueries({ queryKey: sessionFilesKey(open) });
         invalidateTeammates(queries);
         void queries.invalidateQueries({ queryKey: PROFILE_COSTS });
         void queries.invalidateQueries({ queryKey: MODEL_KEY });
