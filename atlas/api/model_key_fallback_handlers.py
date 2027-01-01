@@ -22,7 +22,13 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.config_supplies import at_plan_limit
-from atlas.harness import codex_program, plan_usage, subscription_waterfall, who_answers
+from atlas.harness import (
+    codex_program,
+    plan_usage,
+    subscription_choice,
+    subscription_waterfall,
+    who_answers,
+)
 from atlas.store import model_holds, model_keys, plan_limit_waits
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import KeyRefused
@@ -106,6 +112,45 @@ def save_subscription_for_role(
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
 
+_SUBSCRIPTION_LIMIT_CAUSES = frozenset(
+    {"chatgpt plan limit", "claude plan limit", "subscription plan limit"}
+)
+
+
+def _limited_subscription_labels(database: sqlite3.Connection, *, now: float) -> set[str]:
+    """Labels (`ChatGPT`, `Claude`) of connected subscriptions still blocking waits at `now`; empty
+    when no subscription is active or an uncooled subscription can serve."""
+    connected = subscription_waterfall.connected_subscriptions(database)
+    if not connected or subscription_waterfall.ordered_subscriptions(database, now=now):
+        return set()
+    cooldowns = waterfall_store.active_cooldowns(database, now=now)
+    return {who_answers.PLAN_LABEL[name] for name in connected if name in cooldowns}
+
+
+def clear_holds(connection: RpcConnection) -> None:
+    """Clear model holds after a model-key or subscription change, preserving active subscription
+    `plan_limit` holds and waits while still releasing `model` holds and non-subscription waits."""
+    connection.agent.warm_chats.evict_all()
+    plan_usage.forget_readings()
+    now = connection.accounts.clock().timestamp()
+    database = connection.database
+    limited = _limited_subscription_labels(database, now=now)
+    if not limited:
+        model_holds.works(database, now=now, release_plan_limit=True)
+        return
+    kept = plan_limit_waits.waiting_on(database, limited)
+    found = model_holds.problem(database)
+    if (
+        found is not None
+        and found.kind == "plan_limit"
+        and found.cause in _SUBSCRIPTION_LIMIT_CAUSES
+    ):
+        model_holds.release_held(database, now=now)
+        model_holds.release_plan_limit_waits(database, now=now, keep=kept)
+        return
+    model_holds.works(database, now=now, release_plan_limit=True, keep=kept)
+
+
 def make_answers(
     view_of: Callable[[RpcConnection], ModelKeyView],
 ) -> tuple[MethodAnswer, ...]:
@@ -114,15 +159,18 @@ def make_answers(
     async def swap_subscriptions(
         connection: RpcConnection, _: ModelKeySwapSubscriptionsParams
     ) -> ModelKeyView:
+        if subscription_choice.in_config() is not None:
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                "Remove the model line from config.yaml before swapping subscriptions.",
+            )
         now = connection.accounts.clock().timestamp()
         if waterfall_store.swap(connection.database, now=now) is None:
             raise RpcError(
                 RpcErrorCode.INVALID_PARAMS,
                 "Connect both Claude and ChatGPT subscriptions before swapping them.",
             )
-        model_holds.works(connection.database, now=now, release_plan_limit=True)
-        connection.agent.warm_chats.evict_all()
-        plan_usage.forget_readings()
+        clear_holds(connection)
         return view_of(connection)
 
     async def approve_paid_fallback(

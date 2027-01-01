@@ -150,6 +150,25 @@ def _plan_limit_waiting(database: sqlite3.Connection) -> int:
     ).fetchone()[0]
 
 
+def release_held(database: sqlite3.Connection, *, now: float) -> None:
+    """Release tasks paused on `wait_reason='model'` without clearing `model_problem` or
+    `plan-limit` waits."""
+    if not held(database):
+        return
+    with transaction(database):
+        _release(database, "", now)
+
+
+def release_plan_limit_waits(
+    database: sqlite3.Connection, *, now: float, keep: Collection[str] = ()
+) -> None:
+    """Release tasks waiting on `plan-limit` except `keep`, without clearing `model_problem`."""
+    if not _plan_limit_waiting(database):
+        return
+    with transaction(database):
+        _release_plan_limit(database, now=now, keep=keep)
+
+
 def works(
     database: sqlite3.Connection,
     *,
@@ -160,28 +179,40 @@ def works(
     """Every held run goes on, in the order it was held; cheap while there is no problem. With
     `release_plan_limit`, what waits on a plan's limit too, but for the tasks `keep`."""
     has_problem = problem(database) is not None
-    if not has_problem and not (release_plan_limit and _plan_limit_waiting(database)):
+    has_held = held(database) > 0
+    if (
+        not has_problem
+        and not has_held
+        and not (release_plan_limit and _plan_limit_waiting(database))
+    ):
         return
     with transaction(database):
         if has_problem:
             database.execute("DELETE FROM model_problem")
+        if has_problem or has_held:
             _release(database, "", now)
         if release_plan_limit:
-            kept = json.dumps(sorted(keep))
-            database.execute(
-                "DELETE FROM task_retries WHERE task_id IN "
-                "(SELECT id FROM tasks WHERE status='waiting' "
-                "AND wait_reason=? AND stop_requested=0) "
-                "AND task_id NOT IN (SELECT value FROM json_each(?))",
-                (waits.PLAN_LIMIT, kept),
-            )
-            database.execute(
-                "UPDATE tasks SET status='ready',wait_reason=NULL,updated_at=?,"
-                "queue_order=(SELECT COALESCE(MAX(queue_order),0)+1 FROM tasks) "
-                "WHERE status='waiting' AND wait_reason=? AND stop_requested=0 "
-                "AND id NOT IN (SELECT value FROM json_each(?))",
-                (now, waits.PLAN_LIMIT, kept),
-            )
+            _release_plan_limit(database, now=now, keep=keep)
+
+
+def _release_plan_limit(
+    database: sqlite3.Connection, *, now: float, keep: Collection[str] = ()
+) -> None:
+    kept = json.dumps(sorted(keep))
+    database.execute(
+        "DELETE FROM task_retries WHERE task_id IN "
+        "(SELECT id FROM tasks WHERE status='waiting' "
+        "AND wait_reason=? AND stop_requested=0) "
+        "AND task_id NOT IN (SELECT value FROM json_each(?))",
+        (waits.PLAN_LIMIT, kept),
+    )
+    database.execute(
+        "UPDATE tasks SET status='ready',wait_reason=NULL,updated_at=?,"
+        "queue_order=(SELECT COALESCE(MAX(queue_order),0)+1 FROM tasks) "
+        "WHERE status='waiting' AND wait_reason=? AND stop_requested=0 "
+        "AND id NOT IN (SELECT value FROM json_each(?))",
+        (now, waits.PLAN_LIMIT, kept),
+    )
 
 
 def try_again(database: sqlite3.Connection, *, now: float) -> None:

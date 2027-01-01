@@ -164,6 +164,18 @@ def chats(database: sqlite3.Connection) -> set[str]:
     return {row[0] for row in rows}
 
 
+def waiting_on(database: sqlite3.Connection, plans: Collection[str]) -> set[str]:
+    """Tasks currently waiting on a plan limit whose `plan` is in `plans`."""
+    if not plans:
+        return set()
+    marks = ",".join("?" for _ in plans)
+    rows = database.execute(
+        f"SELECT task_id {_WAITING} AND plan IN ({marks})",
+        (waits.PLAN_LIMIT, *plans),
+    )
+    return {row[0] for row in rows}
+
+
 def choice_made(
     database: sqlite3.Connection, choice: AtPlanLimit, plans: Collection[str], *, now: float
 ) -> None:
