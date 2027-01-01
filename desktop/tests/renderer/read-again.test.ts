@@ -124,3 +124,29 @@ it("reads a followed page once more, not once per naming, when the engine names 
   unsub();
   stop();
 });
+
+it("stops fallback polling on a followed page while the engine socket is closed", () => {
+  const listeners = new Set<(state: string) => void>();
+  const { engine } = eventsEngine();
+  Object.assign(engine, {
+    onState: (listener: (state: string) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+  const queries = client();
+  const stop = followPages(engine, queries);
+  const options = {
+    ...followed("documents", 5_000),
+    queryKey: ["documents"],
+    queryFn: async () => [],
+  };
+  const query = queries.getQueryCache().build(queries, options);
+
+  expect(options.refetchInterval(query)).toBe(5_000);
+  for (const listener of listeners) listener("reconnecting");
+  expect(options.refetchInterval(query)).toBe(false);
+  for (const listener of listeners) listener("open");
+  expect(options.refetchInterval(query)).toBe(5_000);
+  stop();
+});
