@@ -55,7 +55,8 @@ describe("Connectors redesign", () => {
     expect(within(previewGroup).queryByRole("switch")).toBeNull();
 
     await user.click(within(previewGroup).getByRole("button", { name: /Notion Create Page/ }));
-    expect(await within(previewGroup).findByText("Use the page schema.")).toBeVisible();
+    const fileView = await within(previewGroup).findByRole("region", { name: "Skill file view" });
+    expect(within(fileView).getByText("Use the page schema.")).toBeVisible();
 
     cleanup();
 

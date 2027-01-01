@@ -134,6 +134,7 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/evals/test_tools_and_memory.py", "run_path"): BY_FOLDER,
     ("tests/scripts/test_cloud_computer_extensions.py", "spec_from_file_location"): BY_INFRA,
     ("tests/scripts/test_verify_desktop_package.py", "spec_from_file_location"): BY_FOLDER,
+    ("tests/scripts/test_verify_explore.py", "spec_from_file_location"): BY_FOLDER,
     ("evals/chat-next-steps/run.py", "spec_from_file_location"): BY_FOLDER,
     ("evals/noise/live.py", "spec_from_file_location"): BY_FOLDER,
     ("evals/chat-titles/run.py", "spec_from_file_location"): BY_FOLDER,

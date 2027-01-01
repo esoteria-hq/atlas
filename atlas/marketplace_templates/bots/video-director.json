@@ -55,7 +55,7 @@
       "name": "video-frames",
       "slug": "video-frames",
       "bundledSlug": "video-frames",
-      "description": "Use before drawing any character, place, prop or shot first frame with GenerateImage.",
+      "description": "Use before generating any character, place, prop, or shot first frame image.",
       "content": "---\nname: video-frames\ndescription: >-\n  Use before drawing any character, place, prop or shot first frame with\n  GenerateImage.\n---\n# Frames: ingredients first, every angle from one master\n\nMake ingredients, then combine; never invent a frame from scratch.\n\n## Ingredients (GenerateImage)\n- Style line first (video-look).\n- Character main image: waist up, plain light-grey background, soft even frontal daylight, neutral expression, mouth closed.\n- Place image: nobody in it, every prop and light source in place.\n- Props as their own images when they matter.\n- User photos: restage once as a main image; only people the user may depict.\n\n## Masters and angles\n1. Blocking: where everyone stands, facing, sides, light.\n2. Master (16:9): full shot of the whole set-up; redraw until it matches.\n3. Reverse master for opposite angles.\n4. Each angle once as an edit of the master (at most 2–3 references).\n5. Reuse frames; don't redraw. Frame at the film's aspect. Check sides, props, no letterbox, speakers' mouths closed.\n"
     },
     {
@@ -69,7 +69,7 @@
       "name": "video-takes",
       "slug": "video-takes",
       "bundledSlug": "video-takes",
-      "description": "Use before every GenerateVideo call: image-to-video from a checked first frame.",
+      "description": "Use before generating any video take: image-to-video from a checked first frame.",
       "content": "---\nname: video-takes\ndescription: >-\n  Use before every GenerateVideo call: image-to-video from a checked first\n  frame.\n---\n# Takes: how every clip is made\n\n## References\nDefault image-to-video: `image_path` = checked first frame; `reference_image_paths` = main image of each person visible. Tie with \"Dana is the woman in <IMAGE_1>\". Never pass a scene master or character sheet to a take.\n\n## Prompt structure\nStyle line → what must stay → action → one camera move → sound line → continuity close (people, place, props, light stay as opening picture; nobody else; no text/logo/brand).\n- Still: \"Locked-off camera on a tripod, no movement at all…\"\n- Moving: one slow steady move; subject stays in frame.\nWhere nobody speaks: \"mouth stays closed\"; sound line \"no voices\". Never name crowd chatter/laughter in prompts.\n\n## Length\n2–5 s typical; 720p for the film. Round of three per shot when planned (as planned + two variants).\n"
     },
     {

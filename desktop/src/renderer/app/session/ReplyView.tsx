@@ -1,8 +1,8 @@
 // One of Atlas's replies (old Atlas `.at`): its messages, corrections and cards, never its steps
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
-import { useQueryClient } from "@tanstack/react-query";
+import { isCancelledError, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import type { SeenCard } from "../../../contract/generated";
 import { useCardSeen } from "../../api/card-seen";
 import {
@@ -489,40 +489,53 @@ export function useNewestFileOnceDone(
   const sessionId = useSessionId();
   const pane = useSidePane();
   const wasStreaming = useRef(streaming);
+
+  const offerFrom = useEffectEvent((targetSessionId: string, files: SessionFile[]) => {
+    const made = storedReplyId(replyId)
+      ? files.filter(answer.made)
+      : madeFiles.claim(replyId, files, storedAnswers(chat.$chat.get().messages));
+    const named = [...sent.split("\n").filter(Boolean), ...mediaPaths(words)].flatMap(
+      (path) => namedFile(files, path, answer) ?? [],
+    );
+    const sentHere = named.filter((file) => file.kind !== "image");
+    for (const file of sentHere) pane.follow(targetSessionId, fileItem(file));
+    const newest = sentHere.at(-1) ?? made.find((file) => file.kind !== "image");
+    if (newest) pane.offer(targetSessionId, fileItem(newest));
+  });
+
   useEffect(() => {
     const finished = wasStreaming.current && !streaming;
     wasStreaming.current = streaming;
     if (!finished || sessionId === null) return;
-    void queries
-      .fetchQuery({
-        queryKey: sessionFilesKey(sessionId),
-        queryFn: () => filesApi.sessionFiles(sessionId),
-      })
-      .then(({ files }) => {
-        const made = storedReplyId(replyId)
-          ? files.filter(answer.made)
-          : madeFiles.claim(replyId, files, storedAnswers(chat.$chat.get().messages));
-        const named = [...sent.split("\n").filter(Boolean), ...mediaPaths(words)].flatMap(
-          (path) => namedFile(files, path, answer) ?? [],
+    let alive = true;
+    const load = (retries = 0): void => {
+      void queries
+        .fetchQuery({
+          queryKey: sessionFilesKey(sessionId),
+          queryFn: () => filesApi.sessionFiles(sessionId),
+        })
+        .then(
+          ({ files }) => {
+            if (!alive || chat.$chat.get().sessionId !== sessionId) return;
+            offerFrom(sessionId, files);
+          },
+          (error) => {
+            if (
+              isCancelledError(error) &&
+              retries < 3 &&
+              alive &&
+              chat.$chat.get().sessionId === sessionId
+            ) {
+              load(retries + 1);
+            }
+          },
         );
-        const sentHere = named.filter((file) => file.kind !== "image");
-        for (const file of sentHere) pane.follow(sessionId, fileItem(file));
-        const newest = sentHere.at(-1) ?? made.find((file) => file.kind !== "image");
-        if (newest) pane.offer(sessionId, fileItem(newest));
-      });
-  }, [
-    streaming,
-    words,
-    sent,
-    replyId,
-    answer,
-    sessionId,
-    queries,
-    filesApi,
-    pane,
-    chat,
-    madeFiles,
-  ]);
+    };
+    load();
+    return () => {
+      alive = false;
+    };
+  }, [streaming, sessionId, queries, filesApi, chat]);
 }
 
 function storedAnswers(messages: readonly { id: string; role: string }[]): Set<string> {

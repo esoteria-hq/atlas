@@ -117,9 +117,12 @@ export function SkillPreviewModal({
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-faint font-medium text-ink-3">Instructions (SKILL.md)</span>
-            <div className="rounded-paper bg-paper p-3.5 text-meta text-ink-2 shadow-line">
+            <section
+              aria-label="Skill file view"
+              className="rounded-paper bg-paper p-3.5 text-meta text-ink-2 shadow-line"
+            >
               <Markdown text={stripSkillFrontmatter(skill.content)} />
-            </div>
+            </section>
           </div>
         </div>
       )}

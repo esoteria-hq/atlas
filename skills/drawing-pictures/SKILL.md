@@ -1,6 +1,6 @@
 ---
 name: drawing-pictures
-description: "When you make a picture yourself with DrawPicture because no image model is set up, or the user wants one drawn in code (an illustration, poster, card, logo, icon, sticker, social graphic, explainer, wallpaper or lifelike scene): read this before the first draw. A chart from data is data-visualization; a page to read is canvas."
+description: "When you make a picture yourself because no image model is set up, or the user wants one drawn in code (an illustration, poster, card, logo, icon, sticker, social graphic, explainer, wallpaper or lifelike scene): read this before the first draw. A chart from data is data-visualization; a page to read is canvas."
 requires_tools: [DrawPicture]
 ---
 

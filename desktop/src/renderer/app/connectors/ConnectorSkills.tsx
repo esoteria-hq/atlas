@@ -137,9 +137,9 @@ function SkillPreview({ id }: { id: string }) {
       ) : read.isError || !read.data ? (
         <p className="m-0 text-faint text-ink-3">Could not load this skill.</p>
       ) : (
-        <div className="max-h-56 overflow-auto">
+        <section aria-label="Skill file view" className="max-h-56 overflow-auto">
           <Markdown text={read.data.content} />
-        </div>
+        </section>
       )}
     </div>
   );

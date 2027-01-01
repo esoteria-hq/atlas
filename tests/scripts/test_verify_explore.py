@@ -1,11 +1,16 @@
 """verify-atlas's explore: Bombadil drives only a throwaway scripted run on Linux, only on the main
 window, and its trace is summed up by rule, by step and by what memory came back down to."""
 
+import asyncio
+import importlib.util
 import json
 import os
 import subprocess
 from pathlib import Path
 
+import httpx2
+
+from atlas import paths
 from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -232,3 +237,43 @@ assert.deepEqual(selectMain([capsule]), []);
 assert.deepEqual(selectMain([main, {{...main, targetId:'other'}}]), []);
 """)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_fixture_model_answers_routine_completion_wakes(tmp_path: Path) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "fixture_model", ROOT / ".claude/skills/verify-atlas/fixture_model.py"
+    )
+    assert spec and spec.loader
+    fixture_model = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fixture_model)
+
+    with paths.profile_at(tmp_path / "atlas"):
+        model = fixture_model.scripted_model()
+
+    body = {
+        "model": "gpt-6-luna",
+        "stream": False,
+        "input": [
+            {
+                "type": "message",
+                "role": "user",
+                "content": (
+                    "[BackgroundTaskCompletion] Your routine \u201cRenewals\u201d "
+                    "(routine_id: r1, task_id: t1) finished."
+                ),
+            }
+        ],
+    }
+    response = asyncio.run(
+        model.handle_async_request(
+            httpx2.Request("POST", "https://api.openai.com/v1/responses", json=body)
+        )
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    tool_calls = [item for item in payload["output"] if item["type"] == "function_call"]
+    assert len(tool_calls) == 1
+    assert tool_calls[0]["name"] == "SendToUser"
+    args = json.loads(tool_calls[0]["arguments"])
+    assert args["end_turn"] is True
+    assert args["content"]
