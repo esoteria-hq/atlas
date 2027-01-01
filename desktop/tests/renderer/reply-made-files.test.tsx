@@ -1,6 +1,7 @@
-// ReplyView post-run sessionFiles fetch: cancellation, failure, and unmount safety.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render } from "@testing-library/react";
+// ReplyView and MainWindow post-run sessionFiles fetch: cancellation recovery, rerenders, failure,
+// session switches, and unmount safety.
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import {
@@ -14,11 +15,14 @@ import { createChat, type Reply } from "../../src/renderer/store/chat";
 import { createMadeFiles } from "../../src/renderer/store/made-files";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
 import { createSessionList } from "../../src/renderer/store/sessions";
-import { createSidePane, SidePaneContext } from "../../src/renderer/store/side-pane";
+import { createSidePane, fileItem, SidePaneContext } from "../../src/renderer/store/side-pane";
 import { createUnsent } from "../../src/renderer/store/unsent";
 import { EngineClient } from "../../src/shared/engine-client";
 import { DEV_SERVER, fakeBridge } from "./fake-bridge";
+import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
+import { openMainWindow } from "./open-main-window";
+import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 import { applyTestSources, installNullSources } from "./test-sources";
 
 const SESSION_ID = "session-1";
@@ -40,7 +44,7 @@ const SAMPLE_FILE: SessionFile = {
   plan: false,
 };
 
-function makeReply(status: Reply["status"]): Reply {
+function makeReply(status: Reply["status"], overrides: Partial<Reply> = {}): Reply {
   return {
     id: "reply-1",
     role: "atlas",
@@ -58,6 +62,7 @@ function makeReply(status: Reply["status"]): Reply {
     rating: null,
     callIds: [],
     waiting: null,
+    ...overrides,
   };
 }
 
@@ -69,6 +74,26 @@ function deferred<T>() {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+function trackUnhandledRejections() {
+  const unhandled: unknown[] = [];
+  const onProcessRejection = (reason: unknown) => {
+    unhandled.push(reason);
+  };
+  const onWindowRejection = (event: PromiseRejectionEvent) => {
+    unhandled.push(event.reason);
+    event.preventDefault();
+  };
+  process.on("unhandledRejection", onProcessRejection);
+  window.addEventListener("unhandledrejection", onWindowRejection);
+  return {
+    unhandled,
+    stop() {
+      process.off("unhandledRejection", onProcessRejection);
+      window.removeEventListener("unhandledrejection", onWindowRejection);
+    },
+  };
 }
 
 function mountReply(sessionFiles: (sessionId: string) => Promise<SessionFiles>) {
@@ -88,11 +113,12 @@ function mountReply(sessionFiles: (sessionId: string) => Promise<SessionFiles>) 
   chat.attach(SESSION_ID);
 
   const pane = createSidePane();
+  const madeFiles = createMadeFiles();
   const stores = {
     chat,
     sessions: createSessionList(engine, { queries }),
     unsent: createUnsent(),
-    madeFiles: createMadeFiles(),
+    madeFiles,
   };
 
   const wrap = (reply: Reply) => (
@@ -112,8 +138,12 @@ function mountReply(sessionFiles: (sessionId: string) => Promise<SessionFiles>) 
   const view = render(wrap(makeReply("streaming")));
   return {
     queries,
+    chat,
     pane,
-    finishStreaming: () => view.rerender(wrap(makeReply("complete"))),
+    madeFiles,
+    rerenderReply: (reply: Reply) => view.rerender(wrap(reply)),
+    finishStreaming: (overrides?: Partial<Reply>) =>
+      view.rerender(wrap(makeReply("complete", overrides))),
     unmount: view.unmount,
   };
 }
@@ -125,18 +155,8 @@ async function flushPromises() {
 }
 
 describe("ReplyView post-run sessionFiles fetch", () => {
-  it("does not emit an unhandled rejection when sessionFiles is invalidated mid-flight", async () => {
-    const unhandled: unknown[] = [];
-    const onProcessRejection = (reason: unknown) => {
-      unhandled.push(reason);
-    };
-    const onWindowRejection = (event: PromiseRejectionEvent) => {
-      unhandled.push(event.reason);
-      event.preventDefault();
-    };
-    process.on("unhandledRejection", onProcessRejection);
-    window.addEventListener("unhandledrejection", onWindowRejection);
-
+  it("recovers when sessionFiles is invalidated mid-flight and still claims and offers the file", async () => {
+    const rejections = trackUnhandledRejections();
     const first = deferred<SessionFiles>();
     const second = deferred<SessionFiles>();
     let calls = 0;
@@ -146,7 +166,8 @@ describe("ReplyView post-run sessionFiles fetch", () => {
     });
 
     try {
-      const { queries, finishStreaming } = mountReply(sessionFiles);
+      const { queries, pane, madeFiles, finishStreaming } = mountReply(sessionFiles);
+      const offerSpy = vi.spyOn(pane, "offer");
 
       await act(async () => {
         finishStreaming();
@@ -158,28 +179,112 @@ describe("ReplyView post-run sessionFiles fetch", () => {
       });
 
       first.resolve(EMPTY_FILES);
-      second.resolve(EMPTY_FILES);
+      second.resolve({ files: [SAMPLE_FILE], homeProjects: new Set() });
       await flushPromises();
 
-      expect(unhandled).toEqual([]);
+      expect(rejections.unhandled).toEqual([]);
+      expect(madeFiles.$claims.get()["reply-1"]).toEqual([SAMPLE_FILE.id]);
+      expect(offerSpy).toHaveBeenCalledWith(SESSION_ID, fileItem(SAMPLE_FILE));
     } finally {
-      process.off("unhandledRejection", onProcessRejection);
-      window.removeEventListener("unhandledrejection", onWindowRejection);
+      rejections.stop();
+    }
+  });
+
+  it("keeps the post-run file offer across rerenders when replyId reconciles and words update", async () => {
+    const request = deferred<SessionFiles>();
+    const sessionFiles = vi.fn(() => request.promise);
+
+    const { pane, madeFiles, finishStreaming, rerenderReply } = mountReply(sessionFiles);
+    const followSpy = vi.spyOn(pane, "follow");
+    const offerSpy = vi.spyOn(pane, "offer");
+
+    await act(async () => {
+      finishStreaming();
+    });
+    expect(sessionFiles).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      rerenderReply(
+        makeReply("complete", {
+          id: "s1",
+          parts: [{ kind: "text", text: "Ready.\nMEDIA:~/summary.pdf" }],
+        }),
+      );
+    });
+
+    request.resolve({ files: [SAMPLE_FILE], homeProjects: new Set() });
+    await flushPromises();
+
+    expect(followSpy).toHaveBeenCalledWith(SESSION_ID, fileItem(SAMPLE_FILE));
+    expect(offerSpy).toHaveBeenCalledWith(SESSION_ID, fileItem(SAMPLE_FILE));
+    expect(madeFiles.$claims.get()).toEqual({});
+  });
+
+  it("supersedes a stale mid-run sessionFiles fetch when MainWindow finishes a run", async () => {
+    const rejections = trackUnhandledRejections();
+    const stale = deferred<SessionFiles>();
+    const fresh = deferred<SessionFiles>();
+    let phase: "initial" | "stale" | "fresh" = "initial";
+    const sessionFiles = vi.fn(() => {
+      if (phase === "initial") return Promise.resolve(EMPTY_FILES);
+      if (phase === "stale") {
+        phase = "fresh";
+        return stale.promise;
+      }
+      return fresh.promise;
+    });
+
+    try {
+      const engine = new FakeEngine();
+      engine.stored.createdWith("existing", { chat_mode: "direct" });
+      engine.seed(
+        "existing",
+        [
+          ["rep", "Hi"],
+          ["atlas", "Hello!"],
+        ],
+        "Existing chat",
+      );
+      const { user } = await openMainWindow({ engine, sources: { sessionFiles } });
+      await openFromRail("Existing chat");
+      await flushPromises();
+      expect(sessionFiles).toHaveBeenCalled();
+
+      await user.type(messageBox(), "Make the summary PDF{Enter}");
+      const run = await engine.nextRun();
+      await flushPromises();
+
+      phase = "stale";
+      const beforeStale = sessionFiles.mock.calls.length;
+      await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      expect(sessionFiles).toHaveBeenCalledTimes(beforeStale + 1);
+
+      await engineDoes(() => {
+        run.delta("Done.");
+        run.complete();
+      });
+
+      expect(sessionFiles.mock.calls.length).toBeGreaterThanOrEqual(beforeStale + 2);
+
+      await act(async () => {
+        stale.resolve(EMPTY_FILES);
+        fresh.resolve({ files: [SAMPLE_FILE], homeProjects: new Set() });
+      });
+      await flushPromises();
+
+      expect(rejections.unhandled).toEqual([]);
+      expect(await within(sessionLog()).findByText("summary.pdf")).toBeInTheDocument();
+    } finally {
+      focusManager.setFocused(undefined);
+      rejections.stop();
     }
   });
 
   it("does not emit an unhandled rejection when sessionFiles fails", async () => {
-    const unhandled: unknown[] = [];
-    const onProcessRejection = (reason: unknown) => {
-      unhandled.push(reason);
-    };
-    const onWindowRejection = (event: PromiseRejectionEvent) => {
-      unhandled.push(event.reason);
-      event.preventDefault();
-    };
-    process.on("unhandledRejection", onProcessRejection);
-    window.addEventListener("unhandledrejection", onWindowRejection);
-
+    const rejections = trackUnhandledRejections();
     const request = deferred<SessionFiles>();
     const sessionFiles = vi.fn(() => request.promise);
 
@@ -194,10 +299,9 @@ describe("ReplyView post-run sessionFiles fetch", () => {
       request.reject(new Error("engine offline"));
       await flushPromises();
 
-      expect(unhandled).toEqual([]);
+      expect(rejections.unhandled).toEqual([]);
     } finally {
-      process.off("unhandledRejection", onProcessRejection);
-      window.removeEventListener("unhandledrejection", onWindowRejection);
+      rejections.stop();
     }
   });
 
@@ -218,5 +322,29 @@ describe("ReplyView post-run sessionFiles fetch", () => {
     await flushPromises();
 
     expect(offerSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not offer a file after chat switches to another session", async () => {
+    const request = deferred<SessionFiles>();
+    const sessionFiles = vi.fn(() => request.promise);
+
+    const { chat, pane, madeFiles, finishStreaming } = mountReply(sessionFiles);
+    const offerSpy = vi.spyOn(pane, "offer");
+
+    await act(async () => {
+      finishStreaming();
+    });
+    expect(sessionFiles).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      chat.attach("session-2");
+    });
+    await act(async () => {
+      request.resolve({ files: [SAMPLE_FILE], homeProjects: new Set() });
+    });
+    await flushPromises();
+
+    expect(offerSpy).not.toHaveBeenCalled();
+    expect(madeFiles.$claims.get()).toEqual({});
   });
 });
