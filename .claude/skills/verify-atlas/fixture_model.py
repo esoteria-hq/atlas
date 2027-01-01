@@ -97,11 +97,25 @@ def scripted_model() -> FakeOpenAI:
             and "Globex renewed for another year" in _last_user_words(body)
         ),
     )
+    model.fallback_reply(
+        ToolCall(
+            "SendToUser",
+            {
+                "content": "Your routine finished and I logged the update.",
+                "end_turn": True,
+            },
+        ),
+        when=_primary_routine_delivery,
+    )
     return model
 
 
 def _primary_proactivity_delivery(body: dict[str, Any]) -> bool:
     return "[BackgroundTaskCompletion] Atlas surfaced a " in _last_user_words(body)
+
+
+def _primary_routine_delivery(body: dict[str, Any]) -> bool:
+    return "[BackgroundTaskCompletion] Your routine " in _last_user_words(body)
 
 
 def _last_user_words(body: dict[str, Any]) -> str:
