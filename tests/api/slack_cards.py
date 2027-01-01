@@ -73,13 +73,15 @@ def decide(rpc: Rpc, card: Json, decision: str, edits: Json | None = None) -> Js
     return rpc.call("approval.decide", params)["card"]
 
 
-def updates_until_settled(rpc: Rpc) -> list[Json]:
-    """The approval.update events up to the one with a final status."""
+def updates_until_settled(rpc: Rpc, card_id: str | None = None) -> list[Json]:
+    """The approval.update events up to the one with a final status, for `card_id` when given."""
     updates: list[Json] = []
     while not updates or updates[-1]["status"] in ("pending", "sending"):
         event = rpc.event()
         if event["type"] == "approval.update":
-            updates.append(event["payload"]["card"])
+            card = event["payload"]["card"]
+            if card_id is None or card["id"] == card_id:
+                updates.append(card)
     return updates
 
 

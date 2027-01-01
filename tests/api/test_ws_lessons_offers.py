@@ -123,7 +123,7 @@ def test_stop_bringing_these_is_offered_and_its_yes_writes_the_preference_and_ta
 
     decide(rpc, card, "approve")
 
-    assert updates_until_settled(rpc)[-1]["status"] == "sent"
+    assert updates_until_settled(rpc, card["id"])[-1]["status"] == "sent"
     assert STOP_LINE in preferences_now()
     assert lessons_now() == []
     [removed] = [change for change in lessons.history() if change.op == "remove"]
@@ -158,7 +158,7 @@ def test_stop_bringing_rests_on_the_lesson_as_the_same_review_rewords_it(
     assert lessons_now() == [reworded]
     [card] = offer_cards_now(rpc)
     decide(rpc, card, "approve")
-    assert updates_until_settled(rpc)[-1]["status"] == "sent"
+    assert updates_until_settled(rpc, card["id"])[-1]["status"] == "sent"
     assert STOP_LINE in preferences_now()
     assert lessons_now() == [], "the yes takes out the lesson as reworded"
 
@@ -181,7 +181,7 @@ def test_send_these_without_asking_names_the_person_and_its_yes_adds_the_allow_r
 
     decide(rpc, card, "approve")
 
-    assert updates_until_settled(rpc)[-1]["status"] == "sent"
+    assert updates_until_settled(rpc, card["id"])[-1]["status"] == "sent"
     [rule] = rpc.call("auto_review.read")["allow_automatically"]
     assert (rule["text"], rule["source"]) == (TO_DANA, "card")
     with closing(connect()) as database:
@@ -242,7 +242,7 @@ def test_a_yes_to_send_slack_dms_without_asking_covers_that_dm_and_no_other_of_t
 
     decide(rpc, shown, "approve")
 
-    assert updates_until_settled(rpc)[-1]["status"] == "sent"
+    assert updates_until_settled(rpc, shown["id"])[-1]["status"] == "sent"
     with closing(connect()) as database:
         assert auto_review_rules.allows(database, rule, conversation="D_OURS")
         assert not auto_review_rules.allows(database, rule, conversation="D_THEIRS")
@@ -279,7 +279,7 @@ def test_a_send_without_asking_card_for_a_kind_under_the_floor_adds_nothing(
 
     decide(rpc, shown, "approve")
 
-    last = updates_until_settled(rpc)[-1]
+    last = updates_until_settled(rpc, shown["id"])[-1]
     assert (last["status"], last["lifecycle"]["problem"]) == ("failed", offer_cards.UNDER_THE_FLOOR)
     assert rpc.call("auto_review.read")["allow_automatically"] == []
     assert card.id == shown["id"]
@@ -300,7 +300,7 @@ def test_still_want_these_takes_out_the_users_standing_check_on_its_yes(
 
     decide(rpc, card, "approve")
 
-    assert updates_until_settled(rpc)[-1]["status"] == "sent"
+    assert updates_until_settled(rpc, card["id"])[-1]["status"] == "sent"
     assert WATCH not in paths.heartbeat_file().read_text()
 
 
