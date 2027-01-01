@@ -34,7 +34,7 @@ export async function check({ page, verify, rpc, evidence }) {
 
   await page.reload();
   const rail = page.getByRole("navigation", { name: "Atlas" });
-  await rail.getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Routines|\d+ routines? on)$/ }).click();
   await page.getByRole("switch", { name: "Market read", checked: true }).click();
   await page.getByRole("switch", { name: "Market read", checked: false }).waitFor();
   await waitForRoutine("engine did not pause Market read", ({ paused }) => !paused.enabled);
@@ -59,13 +59,13 @@ export async function check({ page, verify, rpc, evidence }) {
   const before = event();
   assert.equal(before.receipt.accepted, true);
   verify("fixture", "settle");
-  await rail.getByRole("button", { name: /account and settings/i }).click();
-  await page.getByRole("menuitem", { name: /Connectors/ }).click();
+  await rail.getByRole("button", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: /^Connectors\b/ }).click();
   await button("Manage Linear").click();
   await button("Disconnect").click();
   const confirm = page.getByRole("dialog", { name: "Disconnect Linear?" });
   await confirm.getByRole("button", { name: "Disconnect" }).click();
-  await button("Undo disconnecting Linear").waitFor();
+  await button("Connect again").waitFor();
   await button("Connect Linear").waitFor({ timeout: 60_000 });
   await page.screenshot({ path: join(evidence, "disconnected.png") });
   const after = event();

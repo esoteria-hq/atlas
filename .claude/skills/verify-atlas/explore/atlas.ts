@@ -38,10 +38,19 @@ const badTags = extract((state) => {
 
 export const moneyLabelsHaveFigures = always(() => badTags.current.length === 0);
 
-/** The words on screen, but never what the user typed (fields, their own messages) or a
- * developer's record of a task's steps. */
+/** The words on screen, excluding user-entered text, recorded task steps, and verbatim skill or
+ * template instruction viewers. */
 function shownWords(document: Document): string {
-  const skip = 'input, textarea, [contenteditable], [aria-label="Recorded task steps"]';
+  const skip = [
+    "input",
+    "textarea",
+    "[contenteditable]",
+    '[aria-label="Recorded task steps"]',
+    '[aria-label="Skill file view"]',
+    '[aria-label="Template memories"]',
+    '[aria-label="Template skills"]',
+    '[aria-label="Template routines"]',
+  ].join(", ");
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const words: string[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -108,7 +117,19 @@ function offLimitsAt({ x, y }: Point<Range>): boolean {
 
 const area = extract(({ document }) => {
   if (document.querySelector('main [role="log"][aria-label="Messages"]')) return "Chat";
-  const sections = ["Home", "Needs you", "Routines", "Connectors", "Settings", "Work", "Calendar", "People"];
+  const sections = [
+    "Home",
+    "Needs you",
+    "Routines",
+    "Connectors",
+    "Plugins",
+    "Activity",
+    "Library",
+    "Settings",
+    "Work",
+    "Calendar",
+    "People",
+  ];
   return sections.find((name) => document.title.endsWith(name + " · Atlas")) ?? "Other";
 });
 
@@ -122,7 +143,7 @@ const decisions = allowedClicks.filter((action) => {
   const { accessibleName, textContent } = action.Click.fingerprint;
   const label = accessibleName ?? textContent ?? "";
   return label !== area.current &&
-    /^(Needs you|Routines|Start a new chat|Connectors|Send|Discard|Edit|Disconnect|Pause|Resume|Undo)\b|account and settings|needs your yes/i.test(label);
+    /^(Needs you|Routines|\d+ routines? on|Plugins|Start a new chat|Connectors|Send|Discard|Edit|Disconnect|Pause|Resume|Undo)\b|account and settings|needs your yes/i.test(label);
 });
 
 export const moves = weighted([
