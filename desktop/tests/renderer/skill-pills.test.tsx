@@ -70,11 +70,14 @@ describe("Skill pills in replies", () => {
 
     await user.click(briefPill);
     const dialog = await screen.findByRole("dialog", { name: "Morning brief" });
-    expect(
-      within(dialog).getByText("Summarizes the day's meetings and key follow-ups."),
-    ).toBeVisible();
+    const description = within(dialog).getByText(
+      "Summarizes the day's meetings and key follow-ups.",
+    );
+    expect(description).toBeVisible();
     expect(within(dialog).getByText("Built-in")).toBeVisible();
-    expect(within(dialog).getByText("Gather today's calendar events.")).toBeVisible();
+    const fileView = within(dialog).getByRole("region", { name: "Skill file view" });
+    expect(within(fileView).getByText("Gather today's calendar events.")).toBeVisible();
+    expect(fileView).not.toContainElement(description);
     // Read-only modal has no toggle switch or remove button.
     expect(within(dialog).queryByRole("switch")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Remove/i })).toBeNull();
