@@ -146,21 +146,27 @@ function runGitWithStdin(
       env: { ...env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
       windowsHide: true,
     });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdoutChunks.push(chunk);
     });
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderrChunks.push(chunk);
     });
     child.on("error", (error) => {
-      resolveDone({ ok: false, stdout, stderr: error.message });
+      resolveDone({
+        ok: false,
+        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+        stderr: error.message,
+      });
     });
     child.on("close", (code) => {
-      resolveDone({ ok: code === 0, stdout, stderr });
+      resolveDone({
+        ok: code === 0,
+        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+        stderr: Buffer.concat(stderrChunks).toString("utf8"),
+      });
     });
     child.stdin.end(stdinText, "utf8");
   });

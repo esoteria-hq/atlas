@@ -6,6 +6,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
 import { COMPUTER } from "../computer-word";
@@ -61,8 +62,14 @@ export function collected(
       windowsHide: true,
     });
     let output = "";
-    child.stdout.setEncoding("utf8").on("data", (text: string) => (output += text));
-    child.stderr.setEncoding("utf8").on("data", (text: string) => (output += text));
+    // Decode raw Buffers instead of using Readable.setEncoding("utf8"), which can stall
+    // maybeReadMore_ when a synchronous read delivers only leading bytes of a UTF-8 sequence.
+    const stdoutDecoder = new StringDecoder("utf8");
+    const stderrDecoder = new StringDecoder("utf8");
+    child.stdout.on("data", (chunk: Buffer) => (output += stdoutDecoder.write(chunk)));
+    child.stdout.on("end", () => (output += stdoutDecoder.end()));
+    child.stderr.on("data", (chunk: Buffer) => (output += stderrDecoder.write(chunk)));
+    child.stderr.on("end", () => (output += stderrDecoder.end()));
     child.on("error", (error) => resolve({ code: null, output: error.message }));
     child.on("close", (code) => resolve({ code, output }));
   });
