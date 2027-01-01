@@ -146,7 +146,9 @@ it("stops fallback polling on a followed page while the engine socket is closed"
   expect(options.refetchInterval(query)).toBe(5_000);
   for (const listener of listeners) listener("reconnecting");
   expect(options.refetchInterval(query)).toBe(false);
+  expect(options.staleTime()).toBe(Infinity);
   for (const listener of listeners) listener("open");
   expect(options.refetchInterval(query)).toBe(5_000);
+  expect(options.staleTime()).toBeLessThan(Infinity);
   stop();
 });

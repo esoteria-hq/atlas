@@ -291,6 +291,25 @@ describe("reaching Atlas", () => {
     );
   });
 
+  it("returning to Home while offline keeps cached data free of read failures", async () => {
+    vi.useFakeTimers();
+    const engine = new FakeEngine();
+    await openMainWindow({ engine });
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await act(async () => engine.drop());
+    await wait(OFFLINE_AFTER_MS);
+    expect(banner("Offline")).toBeInTheDocument();
+
+    const rail = within(screen.getByRole("navigation", { name: "Atlas" }));
+    fireEvent.click(rail.getByRole("button", { name: /^Needs you/ }));
+    await wait(0);
+    fireEvent.click(rail.getByRole("button", { name: "Home" }));
+    await wait(0);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("a hidden or minimised window checks only every 10 s while Atlas is out of reach, and at once when it's shown again", async () => {
     vi.useFakeTimers();
     const engine = new FakeEngine();
