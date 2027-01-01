@@ -112,27 +112,43 @@ def save_subscription_for_role(
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
 
 
-def _active_subscription_limited(database: sqlite3.Connection, *, now: float) -> bool:
-    """Whether a $0 subscription is connected and no runnable subscription is available at `now`."""
-    return bool(subscription_waterfall.connected_subscriptions(database)) and not (
-        subscription_waterfall.ordered_subscriptions(database, now=now)
-    )
+_SUBSCRIPTION_LIMIT_CAUSES = frozenset(
+    {"chatgpt plan limit", "claude plan limit", "subscription plan limit"}
+)
+
+
+def _limited_subscription_labels(database: sqlite3.Connection, *, now: float) -> set[str]:
+    """Labels (`ChatGPT`, `Claude`) of connected subscriptions still blocking waits at `now`; empty
+    when no subscription is active or an uncooled subscription can serve."""
+    connected = subscription_waterfall.connected_subscriptions(database)
+    if not connected or subscription_waterfall.ordered_subscriptions(database, now=now):
+        return set()
+    cooldowns = waterfall_store.active_cooldowns(database, now=now)
+    return {who_answers.PLAN_LABEL[name] for name in connected if name in cooldowns}
 
 
 def clear_holds(connection: RpcConnection) -> None:
-    """Clear model holds after a model-key or subscription change, preserving `plan_limit` holds
-    and `plan-limit` waiting tasks while the active subscription path is still cooling down."""
+    """Clear model holds after a model-key or subscription change, preserving active subscription
+    `plan_limit` holds and waits while still releasing `model` holds and non-subscription waits."""
     connection.agent.warm_chats.evict_all()
     plan_usage.forget_readings()
     now = connection.accounts.clock().timestamp()
     database = connection.database
-    if _active_subscription_limited(database, now=now):
-        found = model_holds.problem(database)
-        if found is None or found.kind == "plan_limit":
-            return
-        model_holds.works(database, now=now, release_plan_limit=False)
+    limited = _limited_subscription_labels(database, now=now)
+    if not limited:
+        model_holds.works(database, now=now, release_plan_limit=True)
         return
-    model_holds.works(database, now=now, release_plan_limit=True)
+    kept = plan_limit_waits.waiting_on(database, limited)
+    found = model_holds.problem(database)
+    if (
+        found is not None
+        and found.kind == "plan_limit"
+        and found.cause in _SUBSCRIPTION_LIMIT_CAUSES
+    ):
+        model_holds.release_held(database, now=now)
+        model_holds.release_plan_limit_waits(database, now=now, keep=kept)
+        return
+    model_holds.works(database, now=now, release_plan_limit=True, keep=kept)
 
 
 def make_answers(

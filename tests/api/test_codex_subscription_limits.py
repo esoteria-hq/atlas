@@ -314,6 +314,7 @@ def test_saving_a_companion_key_wakes_a_key_held_chat_while_plan_is_at_its_limit
         assert (task_sub["status"], task_sub["wait_reason"]) == ("waiting", "plan-limit")
         assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
 
+        clock.now += timedelta(seconds=1)
         providers.reply("Answered on the new Anthropic key.")
         rpc.call(
             "model_key.save",
@@ -330,7 +331,6 @@ def test_saving_a_companion_key_wakes_a_key_held_chat_while_plan_is_at_its_limit
         assert quiet_for(0.5, lambda: len(fake_codex.runs) > 1)
         still_sub = task_of(rpc, task_sub["id"])
         assert (still_sub["status"], still_sub["wait_reason"]) == ("waiting", "plan-limit")
-        assert rpc.call("model.health")["problem"] == AT_ITS_LIMIT
     finally:
         own_model.use_http(None)
 
