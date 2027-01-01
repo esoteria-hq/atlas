@@ -23,6 +23,7 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNow } from "../../lib/use-now";
 import { type Approvals, useApprovals } from "../../store/approvals";
+import { useReachNow } from "../../store/reach";
 
 const SET_ASIDE = ["set-aside-cards"];
 
@@ -35,11 +36,13 @@ interface Aside {
 
 export function useSetAside() {
   const engine = useEngine();
+  const open = useReachNow() === "open";
   const waitingIds = useStore(useApprovals().$approvals).parts.map((part) => part.card.id);
   const workIds = (useExecutionCards().data?.cards ?? []).map((work) => work.id);
   const queries = useQueryClient();
   return useQuery({
     queryKey: [...SET_ASIDE, waitingIds.join(","), workIds.join(",")],
+    enabled: open,
     queryFn: async ({ queryKey }): Promise<Aside[]> => {
       const [approvals, works] = await Promise.all([
         engine.request("approval.list", { set_aside: true }),

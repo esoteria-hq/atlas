@@ -5,6 +5,7 @@ import type { DiscoveryStatus } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
+import { useReachNow } from "../store/reach";
 
 export const FIRST_DISCOVERY = ["first-discovery"];
 const KEY = FIRST_DISCOVERY;
@@ -45,7 +46,8 @@ export function useFirstDiscovery() {
       offConnections();
     };
   }, [engine, queries]);
-  return useQuery(firstDiscoveryQuery(engine));
+  const open = useReachNow() === "open";
+  return useQuery({ ...firstDiscoveryQuery(engine), enabled: open });
 }
 
 export function discoveryWords(state: DiscoveryStatus | undefined): string | null {

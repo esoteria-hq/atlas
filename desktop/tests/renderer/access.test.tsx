@@ -3,7 +3,9 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
+import { MARKS_EVERY_MS } from "../../src/renderer/api/chat-extras";
 import { HIDDEN_MS, SOON_MS } from "../../src/renderer/store/reach";
+import { EngineClient } from "../../src/shared/engine-client";
 import { LONGEST_WAIT_MS, NETWORK_BACK_MS } from "../../src/shared/redial";
 import {
   OFFLINE_AFTER_MS,
@@ -249,6 +251,63 @@ describe("reaching Atlas", () => {
       await wait(LONG_OFFLINE_MS);
       expect(banner("Offline")).toBeInTheDocument();
     }
+  });
+
+  it("while offline, the window stops polling the engine and keeps Home free of read failures until Atlas is back", async () => {
+    vi.useFakeTimers();
+    const engine = new FakeEngine();
+    await openMainWindow({ engine });
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await act(async () => engine.drop());
+    await wait(OFFLINE_AFTER_MS);
+    expect(banner("Offline")).toBeInTheDocument();
+
+    const offlineRequests: string[] = [];
+    const origRequest = EngineClient.prototype.request;
+    const spy = vi.spyOn(EngineClient.prototype, "request").mockImplementation(function (
+      this: EngineClient,
+      ...args
+    ) {
+      offlineRequests.push(String(args[0]));
+      return origRequest.apply(this, args);
+    });
+    try {
+      await wait(LONG_OFFLINE_MS);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(offlineRequests).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const marksBefore = engine.calls.filter((method) => method === "session.marks").length;
+    signIn.verdict = "signed-in";
+    engine.refusing = false;
+    await wait(BACK_WITHIN_MS);
+    expect(banner("Offline")).not.toBeInTheDocument();
+    await wait(MARKS_EVERY_MS);
+    expect(engine.calls.filter((method) => method === "session.marks").length).toBeGreaterThan(
+      marksBefore,
+    );
+  });
+
+  it("returning to Home while offline keeps cached data free of read failures", async () => {
+    vi.useFakeTimers();
+    const engine = new FakeEngine();
+    await openMainWindow({ engine });
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await act(async () => engine.drop());
+    await wait(OFFLINE_AFTER_MS);
+    expect(banner("Offline")).toBeInTheDocument();
+
+    const rail = within(screen.getByRole("navigation", { name: "Atlas" }));
+    fireEvent.click(rail.getByRole("button", { name: /^Needs you/ }));
+    await wait(0);
+    fireEvent.click(rail.getByRole("button", { name: "Home" }));
+    await wait(0);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("a hidden or minimised window checks only every 10 s while Atlas is out of reach, and at once when it's shown again", async () => {

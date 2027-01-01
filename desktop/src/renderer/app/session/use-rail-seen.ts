@@ -6,6 +6,7 @@ import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
 import { EngineContext } from "../../api/engine-context";
 import { every } from "../../lib/timers";
 import { useNavigator } from "../../store/nav";
+import { useReachNow } from "../../store/reach";
 import {
   isFresh,
   loadSeen,
@@ -102,11 +103,12 @@ export function useRailSeen(): RailSeen {
   useEffect(() => {
     if (marksSaid) refreshList();
   }, [marksSaid, refreshList]);
+  const open = useReachNow() === "open";
   const working = marks !== null && Object.values(marks).includes("working");
   useEffect(() => {
-    if (!working) return;
+    if (!working || !open) return;
     return every(MARKS_EVERY_MS, refreshList);
-  }, [working, refreshList]);
+  }, [working, open, refreshList]);
 
   const freshOf = (session: SessionListEntry) =>
     isFresh(session, next, here, marks?.[session.id] ?? null);

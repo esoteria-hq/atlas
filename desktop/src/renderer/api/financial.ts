@@ -10,6 +10,7 @@ import type {
 } from "../../contract/generated";
 import { useWorthApi } from "./engine-worth";
 import { followed, unfollowed } from "./followed-pages";
+import { useReachNow } from "../store/reach";
 import type { WorthApi } from "./worth";
 import { byCurrency, figureList, preciseMoney } from "../../shared/money";
 
@@ -31,7 +32,8 @@ export function useFinancial() {
       state();
     };
   }, [engine, queries]);
-  return useQuery({ ...financialQuery(api), enabled: !!api.financial }).data;
+  const open = useReachNow() === "open";
+  return useQuery({ ...financialQuery(api), enabled: open && !!api.financial }).data;
 }
 
 /** Home's money line and What Atlas did's doors (`financial.summary`). */
@@ -43,8 +45,9 @@ export type WorkArea = NonNullable<FinancialSummaryParams["area"]>;
 /** One work area's money (`financial.summary { area }`), read again whenever Home's is. */
 export function useAreaFinancial(area: WorkArea) {
   const api = useWorthApi();
+  const open = useReachNow() === "open";
   useFinancial();
-  return useQuery({ ...areaFinancialQuery(api, area), enabled: !!api.financial }).data;
+  return useQuery({ ...areaFinancialQuery(api, area), enabled: open && !!api.financial }).data;
 }
 
 export const areaFinancialQuery = (sources: Pick<WorthApi, "financial">, area: WorkArea) =>

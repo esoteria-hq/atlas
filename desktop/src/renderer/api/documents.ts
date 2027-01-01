@@ -5,6 +5,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { type Backs, useBacks } from "./backs";
 import { useDocumentsApi } from "./engine-documents";
 import { followed } from "./followed-pages";
+import { useReachNow } from "../store/reach";
 import type { DocumentSummary, PrimaryDeliveryLink } from "../../contract/generated";
 import type { Link } from "./trail";
 
@@ -145,7 +146,8 @@ export interface DocumentsApi {
 }
 
 export function useDocuments() {
-  return useQuery(documentsQuery(useDocumentsApi(), useBacks()));
+  const open = useReachNow() === "open";
+  return useQuery({ ...documentsQuery(useDocumentsApi(), useBacks()), enabled: open });
 }
 
 export const documentsQuery = (api: Pick<DocumentsApi, "documents">, backs: Backs) =>
@@ -159,9 +161,11 @@ export const documentsQuery = (api: Pick<DocumentsApi, "documents">, backs: Back
 export function useDocument(id: string) {
   const api = useDocumentsApi();
   const backs = useBacks();
+  const open = useReachNow() === "open";
   return useQuery({
     queryKey: ["document", id],
     queryFn: () => api.document(id),
+    enabled: open,
     refetchInterval: backs.briefs ? 5000 : false,
   });
 }
