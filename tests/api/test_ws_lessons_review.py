@@ -22,7 +22,7 @@ from atlas.store.db import connect, transaction
 from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.fakes.holds import Hold
+from tests.fakes.holds import Hold, Quiet
 from tests.fakes.side_calls import is_lessons_review_call
 from tests.store.cards_log_records import draft, seen, sent, users_reply, wake_up
 from tests.waits import HANG_GUARD
@@ -336,6 +336,25 @@ def test_code_refuses_a_bring_less_line_its_cards_dont_hold_up(
     assert f"refused add {QUIETLY!r}: {reason}" in caplog.text
     assert file_text() == before, "nothing was learned"
     assert status_lines(rpc, clock) == []
+
+
+def test_reviewed_waits_for_a_slow_review_past_seeded_prior_runs(
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+    request: pytest.FixtureRequest,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="atlas.api.lessons_review")
+    cited = _corrected_before(clock)
+    fake_openai.reply(
+        Quiet(0.1),
+        {"edits": [edit("add", "bring_less", cited)], "offer": None},
+        when=is_lessons_review_call,
+    )
+
+    reviewed(request)
+
+    assert f"refused add {QUIETLY!r}: removed_by_user" in caplog.text
 
 
 def test_a_line_the_user_removes_while_the_review_thinks_stays_removed(
