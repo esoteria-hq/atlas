@@ -251,4 +251,36 @@ describe("what a coding job's push hears from git and gh", () => {
       expect(ran).toEqual({ code: 0, output: message });
     },
   );
+
+  it.each(["stdout", "stderr"])(
+    "finishes reading %s when a multi-byte character splits right after earlier output",
+    async (pipe) => {
+      const rounds = 60;
+      const expected = "x😀".repeat(rounds);
+      const splitsAfterOutput = `
+      const { setTimeout: pause } = require("node:timers/promises");
+      const [pipe, count] = process.argv.slice(1);
+      const lead = Buffer.from([0xf0]);
+      const rest = Buffer.from([0x9f, 0x98, 0x80]);
+      (async () => {
+        for (let i = 0; i < Number(count); i++) {
+          process[pipe].write("x");
+          const until = process.hrtime.bigint() + BigInt((i % 20) * 5_000);
+          while (process.hrtime.bigint() < until) {}
+          process[pipe].write(lead);
+          await pause(2);
+          process[pipe].write(rest);
+          await pause(2);
+        }
+      })();`;
+
+      const ran = await collected(
+        { program: process.execPath, args: ["-e", splitsAfterOutput, pipe, String(rounds)] },
+        process.cwd(),
+        { PATH: process.env["PATH"] },
+      );
+
+      expect(ran).toEqual({ code: 0, output: expected });
+    },
+  );
 });
