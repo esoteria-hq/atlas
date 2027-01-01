@@ -23,7 +23,7 @@ export function followed<Q>(
   return {
     ...kept,
     meta: { ...kept.meta, pages },
-    staleTime: () => (told() ? Infinity : kept.staleTime),
+    staleTime: () => (disconnected || told() ? Infinity : kept.staleTime),
     refetchInterval: (query: Q) =>
       disconnected || told() ? false : typeof every === "function" ? every(query) : every,
   };

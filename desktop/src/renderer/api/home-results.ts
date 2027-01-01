@@ -9,6 +9,7 @@ import { useRepZone } from "./settings";
 import { recordOf } from "./engine-trail";
 import { dayStartIn } from "../lib/time";
 import { followed } from "./followed-pages";
+import { useReachNow } from "../store/reach";
 import type { TrailEntry } from "./trail";
 
 export const homeResultsQuery = (engine: EngineClient) =>
@@ -31,7 +32,8 @@ export const homeResultsQuery = (engine: EngineClient) =>
   });
 
 export function useHomeResults() {
-  return useQuery(homeResultsQuery(useEngine()));
+  const open = useReachNow() === "open";
+  return useQuery({ ...homeResultsQuery(useEngine()), enabled: open });
 }
 
 /** Today's records on the user's clock (`zone`), seen or not, newest first, read only as far back
@@ -56,7 +58,8 @@ export const todayRecordsQuery = (engine: EngineClient, zone: string | undefined
   });
 
 export function useTodayRecords() {
-  return useQuery(todayRecordsQuery(useEngine(), useRepZone()));
+  const open = useReachNow() === "open";
+  return useQuery({ ...todayRecordsQuery(useEngine(), useRepZone()), enabled: open });
 }
 
 const MOST_SHOWN = 500;
