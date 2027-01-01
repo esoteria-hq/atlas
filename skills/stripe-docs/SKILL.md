@@ -2,7 +2,7 @@
 name: stripe-docs
 description: >-
   Use when the user or agent needs to read, search, or look up Stripe
-  documentation or API reference. Prefer this over curl or WebFetch for any
+  documentation or API reference. Prefer this over curl or built-in web fetching for any
   docs.stripe.com content. Use to fetch gated documentation.
 ---
 

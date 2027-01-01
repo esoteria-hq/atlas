@@ -1,6 +1,6 @@
 ---
 name: slack-messaging
-description: "Use when writing, drafting, scheduling, or improving a Slack message, announcement, or reply sent via Atlas's Slack tools (DraftExternalMessage, slack_schedule_message). Covers Slack markdown formatting, message structure, thread etiquette, reactions, and scheduling, and points to the right dialect for canvases and Block Kit."
+description: "Use when writing, drafting, scheduling, or improving a Slack message, announcement, or reply sent via Atlas's Slack tools. Covers Slack markdown formatting, message structure, thread etiquette, reactions, and scheduling, and points to the right dialect for canvases and Block Kit."
 ---
 
 # Slack Messaging Best Practices

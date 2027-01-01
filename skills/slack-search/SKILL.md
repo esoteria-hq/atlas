@@ -1,6 +1,6 @@
 ---
 name: slack-search
-description: "Use when locating messages, files, channels, or people across Slack, or gathering context before answering, with Atlas's Slack search tools (SearchSlack, FindSlackPeopleAndChannels). Covers search modifiers (in:, from:, before:), file-type filters, natural-language vs. keyword search, and reading results in context."
+description: "Use when locating messages, files, channels, or people across Slack, or gathering context before answering, with Atlas's Slack search tools. Covers search modifiers (in:, from:, before:), file-type filters, natural-language vs. keyword search, and reading results in context."
 ---
 
 # Slack Search

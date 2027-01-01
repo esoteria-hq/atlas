@@ -48,8 +48,8 @@ function shownWords(document: Document): string {
     '[aria-label="Recorded task steps"]',
     '[aria-label="Skill file view"]',
     '[aria-label="Template memories"]',
-    '[aria-label="Template skills"]',
-    '[aria-label="Template routines"]',
+    '[aria-label="Template skills"] pre',
+    '[aria-label="Template routines"] pre',
   ].join(", ");
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const words: string[] = [];
