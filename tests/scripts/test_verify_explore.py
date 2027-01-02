@@ -14,6 +14,7 @@ from atlas import paths
 from tests.waits import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[2]
+DESKTOP_PACKAGE = (ROOT / "desktop/package.json").as_uri()
 WINDOW = (ROOT / ".claude/skills/verify-atlas/explore-window.mjs").as_uri()
 EXPLORE = (ROOT / ".claude/skills/verify-atlas/explore-run.mjs").as_uri()
 
@@ -235,6 +236,115 @@ const capsule = {{ targetId: 'two', type: 'page', url: url + '#capsule' }};
 assert.deepEqual(selectMain([capsule, main]), [main]);
 assert.deepEqual(selectMain([capsule]), []);
 assert.deepEqual(selectMain([main, {{...main, targetId:'other'}}]), []);
+""")
+    assert checked.returncode == 0, checked.stderr
+
+
+def _stub_devtools_js(ws_path: str, main_url: str, capsule_url: str) -> str:
+    return f"""
+const devtools = createServer((req, res) => {{
+  res.setHeader('Content-Type', 'application/json');
+  if (req.url === '/json/version') {{
+    const url = `ws://${{host}}:${{devtools.address().port}}{ws_path}`;
+    res.end(JSON.stringify({{ Browser: 'Chrome/Test', webSocketDebuggerUrl: url }}));
+  }} else if (req.url === '/json/list') {{
+    res.end(JSON.stringify([
+      {{ id: 'capsule-id', type: 'page', url: {capsule_url!r} }},
+      {{ id: 'main-id', type: 'page', url: {main_url!r} }},
+    ]));
+  }} else {{
+    res.statusCode = 404;
+    res.end();
+  }}
+}});
+const devtoolsWs = new WebSocketServer({{
+  server: devtools,
+  path: {ws_path!r},
+  perMessageDeflate: true,
+}});
+let upstreamUpgradeHeader = null;
+let upstreamExtensions = null;
+devtoolsWs.on('connection', (upstream, request) => {{
+  upstreamUpgradeHeader = request.headers['sec-websocket-extensions'] ?? '';
+  upstreamExtensions = upstream.extensions;
+  upstream.on('message', (raw) => {{
+    const msg = JSON.parse(raw.toString());
+    const result = msg.method === 'Target.getTargets'
+      ? {{
+          targetInfos: [
+            {{ targetId: 'capsule-id', type: 'page', url: {capsule_url!r} }},
+            {{ targetId: 'main-id', type: 'page', url: {main_url!r} }},
+          ],
+        }}
+      : {{ echoed: msg.method, params: msg.params }};
+    upstream.send(JSON.stringify({{ id: msg.id, result }}));
+  }});
+}});
+"""
+
+
+def test_explore_proxy_forwards_cdp_without_negotiating_permessage_deflate() -> None:
+    main_url = "file:///repo/desktop/out/renderer/index.html"
+    capsule_url = f"{main_url}#capsule"
+    stub = _stub_devtools_js("/devtools/browser/test", main_url, capsule_url)
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ once }} from 'node:events';
+import {{ createServer }} from 'node:http';
+import {{ createRequire }} from 'node:module';
+import {{ withMainDebugger }} from {WINDOW!r};
+
+const {{ WebSocket, WebSocketServer }} = createRequire({DESKTOP_PACKAGE!r})('ws');
+const host = '127.0.0.1';
+{stub}
+devtools.listen(0, host);
+await once(devtools, 'listening');
+try {{
+  await withMainDebugger(devtools.address().port, async (proxyUrl, selectedUrl) => {{
+    assert.equal(selectedUrl, {main_url!r});
+    const version = await (await fetch(`${{proxyUrl}}/json/version`)).json();
+    const client = new WebSocket(version.webSocketDebuggerUrl, {{ perMessageDeflate: false }});
+    await once(client, 'open');
+    try {{
+      const sendCdp = async (payload) => {{
+        const next = once(client, 'message');
+        client.send(JSON.stringify(payload));
+        const [reply] = await next;
+        return JSON.parse(reply.toString());
+      }};
+      const targets = await sendCdp({{ id: 1, method: 'Target.getTargets' }});
+      assert.deepEqual(targets.result.targetInfos, [
+        {{ targetId: 'main-id', type: 'page', url: {main_url!r} }},
+      ]);
+      const roundTrip = await sendCdp({{
+        id: 2,
+        method: 'Debugger.resume',
+        params: {{ terminateOnResume: false }},
+      }});
+      assert.deepEqual(roundTrip.result, {{
+        echoed: 'Debugger.resume',
+        params: {{ terminateOnResume: false }},
+      }});
+    }} finally {{
+      client.close();
+      await once(client, 'close');
+    }}
+  }});
+  assert.doesNotMatch(
+    upstreamUpgradeHeader,
+    /permessage-deflate/i,
+    'upstream proxy upgrade must not offer permessage-deflate',
+  );
+  assert.doesNotMatch(
+    upstreamExtensions,
+    /permessage-deflate/i,
+    'upstream proxy socket must not negotiate permessage-deflate',
+  );
+}} finally {{
+  for (const socket of devtoolsWs.clients) socket.terminate();
+  devtoolsWs.close();
+  devtools.close();
+}}
 """)
     assert checked.returncode == 0, checked.stderr
 
