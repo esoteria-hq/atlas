@@ -23,10 +23,12 @@ export async function withMainDebugger(port, run) {
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify({ ...version, webSocketDebuggerUrl: `ws://${host}:${server.address().port}${path}` }));
   });
-  const clients = new WebSocketServer({ server, path });
+  // Keep loopback CDP uncompressed. Electron DevTools stalls >5 s inflating multi-MB
+  // Bombadil Fetch.fulfillRequest frames, tripping Bombadil's 5 s Debugger.resume timeout.
+  const clients = new WebSocketServer({ server, path, perMessageDeflate: false });
   clients.on("connection", (client) => {
     client.pause();
-    const browser = new WebSocket(version.webSocketDebuggerUrl);
+    const browser = new WebSocket(version.webSocketDebuggerUrl, { perMessageDeflate: false });
     const close = () => {
       client.terminate();
       browser.terminate();
